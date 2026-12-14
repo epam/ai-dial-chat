@@ -24,7 +24,7 @@ The app and lib side of project chats: `ConversationPage` reading through `Conve
 | `canDuplicate` | `boolean` | the read-only Duplicate action |
 | `notFoundMessageKey` | optional `ProjectsI18nKeys` | the toast when the conversation cannot be loaded; the page's own message when unset |
 
-**Default value.** `regularConversationDataSource` (`apps/chat/src/utils/regular-conversation-data-source.ts`) wraps exactly today's calls:
+**Default value.** `regularConversationDataSource` (`apps/chat/src/hooks/conversation/regular-conversation-data-source.ts`) wraps exactly today's calls:
 
 - `conversationStreamTransport`;
 - `server-api/conversations.api.ts`;
@@ -34,7 +34,7 @@ The app and lib side of project chats: `ConversationPage` reading through `Conve
 
 The provider supplies it at `AppRoot` level, so `/conversations/*` and `/` behave exactly as before. `useConversationDataSource` returns the nearest provided value, or the regular one when no provider overrides it (it needs `ConversationsContext`, so it fails outside `ConversationsProvider`), which keeps a bare `<ConversationPage />` working as before.
 
-**Project value.** `createProjectConversationDataSource({ projectId, canEdit })` (`apps/chat/src/utils/project-conversation-data-source.ts`, which binds the shared factory of the same name in `@epam/ai-dial-chat-hooks/project` to the app's project requests, CSRF store, routes and viewed-mark queue) uses:
+**Project value.** `createProjectConversationDataSource({ projectId, canEdit })` (`apps/chat/src/hooks/projects/project-conversation-data-source.ts`, which binds the shared factory of the same name in `@epam/ai-dial-chat-hooks/project` to the app's project requests, CSRF store, routes and viewed-mark queue) uses:
 
 - `createChatStreamApi({ completionsBasePath: '/api/v1/projects/{encodeURIComponent(projectId)}/conversations' })`, plus `getProjectConversation` for the transport;
 - `server-api/project-conversations.api.ts` for get, save and delete;

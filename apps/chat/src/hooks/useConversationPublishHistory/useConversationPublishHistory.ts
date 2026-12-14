@@ -1,4 +1,4 @@
-import { mapPublishConversationResultDto } from '@epam/ai-dial-chat-hooks';
+import { mapPublishConversationResultDto } from '@epam/ai-dial-chat-hooks/catalog';
 import type { PublishHistoryEntry } from '@epam/ai-dial-publish-panel';
 import { useCallback, useRef, useState } from 'react';
 import { getConversationPublishHistory } from '../../server-api/conversation-publish.api';

@@ -13,9 +13,10 @@ The backend SHALL expose authenticated `POST /api/v1/catalog/{entityType}/{entit
 
 - required `folderPath: string`, validated with `IsDialCorePath` (see "A publish folder path is validated like DIAL Core, not like a new name");
 - optional `version?: string`, validated with `@IsOptional()` and `@IsString()`;
-- optional `author?: string`, validated with `@IsOptional()`, `@IsString()`, `@MaxLength(200)`, and `@Matches(/^[^\p{Cc}]*$/u)`.
+- optional `author?: string`, validated with `@IsOptional()`, `@IsString()`, `@MaxLength(200)`, and `@Matches(/^[^\p{Cc}]*$/u)`;
+- optional `rules?: PublishRuleDto[]`, validated and gated as specified by the access-rules requirement below.
 
-`PublishCatalogEntityDto` SHALL NOT declare a `rules` field. Because the global `ValidationPipe` uses `forbidNonWhitelisted`, a request that still sends `rules` SHALL be rejected with 400 before Core is called. The `createPublication` body built by `PublishService.publish` SHALL NOT contain a `rules` key, so DIAL Core leaves the target folder's existing publication rules untouched.
+A request without `rules` SHALL produce a `createPublication` body with no `rules` key, so DIAL Core leaves the target folder's existing publication rules untouched. A request with `rules` is handled by the access-rules requirement below.
 
 Existing callers MAY continue sending `version`. When it is absent or empty, `PublishService` SHALL recover it from a versioned `{name}__{version}` resource id. An unversioned Prompt or Skill SHALL use an empty string in `PublishResultDto.version`, and the Core publication title SHALL contain only the decoded resource name without a synthetic version or trailing space.
 
@@ -64,9 +65,9 @@ A successful request SHALL return 201 with the existing `PublishResultDto` shape
 }
 ```
 
-The endpoint SHALL return 400 for invalid path/body input, 401 for an unauthenticated caller, 403 when Core denies target-folder write access, 429 when DIAL Core rejects the request due to its rate limit, 502 for an upstream non-OK response, and 503 when Core is unavailable. Structured Core errors SHALL continue through `mapDialHttpStatus` with the upstream message. A successful publish SHALL invalidate `publish-history:{bucket}:{entityType}:{entityId}`.
+The endpoint SHALL return 400 for invalid path/body input, 401 for an unauthenticated caller, 403 when Core denies target-folder write access or when `rules` is sent while `features.orgUnitsEnabled` is enabled for the caller, 429 when DIAL Core rejects the request due to its rate limit, 502 for an upstream non-OK response, and 503 when Core is unavailable. Structured Core errors SHALL continue through `mapDialHttpStatus` with the upstream message. A successful publish SHALL invalidate `publish-history:{bucket}:{entityType}:{entityId}`.
 
-OpenAPI operation `publishCatalogEntity` SHALL expose `PublishCatalogEntityDto.version?: string` and `PublishCatalogEntityDto.author?: string` alongside the unchanged `PublishResultDto`; frontend callers SHALL use the normal generated method through `apps/chat/src/server-api/publish.api.ts`. Because `author` is optional, the regenerated client SHALL stay source-compatible with request literals that omit it.
+OpenAPI operation `publishCatalogEntity` SHALL expose `PublishCatalogEntityDto.version?: string`, `PublishCatalogEntityDto.author?: string` and `PublishCatalogEntityDto.rules?: PublishRuleDto[]` alongside the unchanged `PublishResultDto`; frontend callers SHALL use the normal generated method through `apps/chat/src/server-api/publish.api.ts`. Because `author` and `rules` are optional, the regenerated client SHALL stay source-compatible with request literals that omit them.
 
 #### Scenario: Owned skill is published without version
 
@@ -126,12 +127,12 @@ OpenAPI operation `publishCatalogEntity` SHALL expose `PublishCatalogEntityDto.v
 
 #### Scenario: Invalid request is rejected before Core
 
-- **WHEN** `entityType`, `entityId`, `folderPath`, `version`, or `author` fails DTO validation, or the body carries a field the DTO does not declare (such as `rules`)
+- **WHEN** `entityType`, `entityId`, `folderPath`, `version`, `author`, or `rules` fails DTO validation, or the body carries a field the DTO does not declare
 - **THEN** the request returns 400 without calling Core
 
-#### Scenario: Core request carries no rules
+#### Scenario: Core request without rules carries no rules key
 
-- **WHEN** a valid publish request reaches `PublishService.publish`
+- **WHEN** a valid publish request without `rules` reaches `PublishService.publish`
 - **THEN** the `createPublication` body has no `rules` key, and the folder's existing Core rules are unchanged
 
 #### Scenario: Core rejects publication
@@ -665,3 +666,80 @@ Every function the fixtures module exports SHALL declare its return type. Splitt
 - **WHEN** the sorted full test names of the four files are compared with those of the former `publish.service.spec.ts`
 - **THEN** both lists are identical, and each file passes when run alone
 
+### Requirement: Publish request accepts optional, validated access rules
+`PublishCatalogEntityDto` SHALL gain an optional `rules?: PublishRuleDto[]` field (`@IsOptional`, `@IsArray`, `@ArrayMaxSize(20)`, `@ValidateNested({ each: true })`, `@Type(() => PublishRuleDto)`). `PublishRuleDto` (new, `apps/chat-api/src/publish/dto/publish-rule.dto.ts`) SHALL validate:
+- `source: string` — `@IsString`, `@IsNotEmpty`, `@MaxLength(200)`.
+- `function: PublishRuleFunction` — `@IsEnum(PublishRuleFunction)`, where `PublishRuleFunction` has exactly the members `Equal = 'EQUAL'`, `Contain = 'CONTAIN'`, `Regex = 'REGEX'`.
+- `targets: string[]` — `@IsArray`, `@ArrayMinSize(1)`, `@ArrayMaxSize(20)`, `@IsString({ each: true })`, `@IsNotEmpty({ each: true })`, `@MaxLength(200, { each: true })`.
+
+`source` values SHALL NOT be validated against `publish.publicationFilterSources` (or any other allowlist) at the DTO layer — DIAL Core's own `Rule.source` field is untyped `string`, and Core treats an unrecognized source as "never matches" rather than a validation error; enforcing an allowlist here would require the DTO layer to read live, operator-configurable config-registry state, which is a layering violation for a pure request-shape validator. The frontend still only ever offers the configured sources in its selector, so an out-of-allowlist `source` reaching this endpoint can only come from a deliberately hand-crafted request, which Core already neutralizes harmlessly.
+
+`function: REGEX` rules are not required to have `targets.length === 1` at the DTO layer (the same `@ArrayMaxSize(20)` applies uniformly); the UI enforces "exactly one pattern for REGEX" before submission, and a non-UI client sending more than one target under `REGEX` is harmless (Core would only ever evaluate meaningfully against the rule as DIAL Core's own semantics define, and is not a security concern this backend needs to additionally police).
+
+The controller SHALL forward `dto.rules` as the optional `rules` field of the `PublishRequest` object (`apps/chat-api/src/publish/publish-request.ts`). `PublishService.publish` SHALL add `rules` to the `createPublication` body only when it is defined, passing it through unchanged; when `rules` is absent the body SHALL contain no `rules` key (never `rules: []`), so DIAL Core keeps the target folder's stored rules.
+
+**Feature gate.** Rules and org units are mutually exclusive. While `features.orgUnitsEnabled` is enabled for the caller, `PublishController.publish` SHALL refuse a body whose `rules` is defined (an empty array included) with 403 `ForbiddenException`, before calling DIAL Core. The flag SHALL be evaluated through `FeatureFlagsService.isEnabled(FeatureKey.OrgUnitsEnabled, context)` with the same per-user context `FeatureGuard` builds (`appId`, `userId`, roles), so the BFF and the client's `useFeatureFlag('orgUnitsEnabled')` agree. A body without `rules` is unaffected by the flag.
+
+#### Scenario: Valid EQUAL rule is accepted
+- **WHEN** a publish request includes `rules: [{ source: 'title', function: 'EQUAL', targets: ['Internal Tools'] }]`
+- **THEN** the request passes validation and Core receives that exact rule object
+
+#### Scenario: Valid multi-target CONTAIN rule is accepted
+- **WHEN** a publish request includes `rules: [{ source: 'roles', function: 'CONTAIN', targets: ['engineering', 'support'] }]`
+- **THEN** the request passes validation and Core receives that exact rule object
+
+#### Scenario: Valid REGEX rule with one target is accepted
+- **WHEN** a publish request includes `rules: [{ source: 'dial_roles', function: 'REGEX', targets: ['^eng-.*] }]`
+- **THEN** the request passes validation and Core receives that exact rule object
+
+#### Scenario: Missing rules field sends no rules key
+- **WHEN** a publish request omits `rules` entirely
+- **THEN** validation passes, `dto.rules` resolves to `undefined`, and the `createPublication` body has no `rules` key
+
+#### Scenario: Empty rules array is accepted while org units are disabled
+- **WHEN** `features.orgUnitsEnabled` is disabled for the caller and a publish request includes `rules: []`
+- **THEN** validation passes and Core receives `rules: []`, the publisher's explicit choice to clear the folder's rules
+
+#### Scenario: Rules are refused while org units are enabled
+- **WHEN** `features.orgUnitsEnabled` is enabled for the caller and a publish request includes `rules` (any array, empty included)
+- **THEN** the endpoint answers 403 and DIAL Core is not called
+
+#### Scenario: A request without rules is unaffected by the flag
+- **WHEN** `features.orgUnitsEnabled` is enabled for the caller and a publish request has no `rules`
+- **THEN** the request is handled exactly as before this change, and the Core body has no `rules` key
+
+#### Scenario: Invalid function enum value is rejected with 400
+- **WHEN** a publish request includes a rule with `function: 'MATCHES'` (not a member of `PublishRuleFunction`)
+- **THEN** the `ValidationPipe` rejects the request with 400 before it reaches the service or Core
+
+#### Scenario: Empty source string is rejected with 400
+- **WHEN** a publish request includes a rule with `source: ''`
+- **THEN** the `ValidationPipe` rejects the request with 400
+
+#### Scenario: Empty targets array is rejected with 400
+- **WHEN** a publish request includes a rule with `targets: []`
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@ArrayMinSize(1)`)
+
+#### Scenario: A target that is an empty string is rejected with 400
+- **WHEN** a publish request includes a rule with `targets: ['engineering', '']`
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@IsNotEmpty({ each: true })`)
+
+#### Scenario: More than 20 rules is rejected with 400
+- **WHEN** a publish request includes 21 rule objects
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@ArrayMaxSize(20)` on `PublishCatalogEntityDto.rules`)
+
+#### Scenario: More than 20 targets in one rule is rejected with 400
+- **WHEN** a publish request includes a rule with 21 entries in `targets`
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@ArrayMaxSize(20)` on `PublishRuleDto.targets`)
+
+#### Scenario: A source or target string longer than 200 characters is rejected with 400
+- **WHEN** a publish request includes a rule with a `source` or a `targets` entry longer than 200 characters
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@MaxLength(200)`)
+
+#### Scenario: Malformed nested rule object is rejected with 400
+- **WHEN** a publish request includes `rules: [{ source: 123, function: 'CONTAIN', targets: 'engineering' }]` (wrong types, not arrays/strings as required)
+- **THEN** the `ValidationPipe` rejects the request with 400, since `@ValidateNested` + `@Type(() => PublishRuleDto)` validates the nested object's own decorators
+
+#### Scenario: An unrecognized source is accepted, not rejected
+- **WHEN** a publish request includes a rule with `source: 'not_a_configured_source'` that is not present in `publish.publicationFilterSources`
+- **THEN** the request still passes DTO validation and is forwarded to Core unchanged — the backend does not enforce source-allowlist membership

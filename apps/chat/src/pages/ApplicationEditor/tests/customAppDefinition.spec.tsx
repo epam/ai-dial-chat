@@ -9,7 +9,7 @@ import {
   type ResourceSaveAdapter,
   ResourceSaveOutcome,
   type ResourceSaveResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -252,9 +252,20 @@ describe('ApplicationEditorPage — custom app', () => {
     expect(updateApplication).not.toHaveBeenCalled();
   });
 
+  /*
+   * Fills a field the case only needs filled. One paste commits the value in a
+   * single input event: typing it key by key re-renders the whole editor once
+   * per character, which under a loaded parallel run pushed these cases past
+   * the 5 s test timeout. Cases that test typing itself still type.
+   */
+  const fillField = async (field: HTMLElement, value: string) => {
+    await user.click(field);
+    await user.paste(value);
+  };
+
   const fillValidForm = async () => {
-    await user.type(getNameInput(), 'My app');
-    await user.type(getCompletionUrlInput(), 'https://api.example.com/chat');
+    await fillField(getNameInput(), 'My app');
+    await fillField(getCompletionUrlInput(), 'https://api.example.com/chat');
   };
 
   it('renders the Metadata and Setup sections together with no step navigation', () => {

@@ -12,7 +12,7 @@ import {
 import {
   createRegularConversationDataSource,
   isRegularConversationReadOnly,
-} from '../utils/regular-conversation-data-source';
+} from '../hooks/conversation/regular-conversation-data-source';
 import { useUser } from './auth/UserContext';
 import { useConversations } from './ConversationsContext';
 

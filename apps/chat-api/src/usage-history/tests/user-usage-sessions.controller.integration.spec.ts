@@ -204,6 +204,45 @@ describe('UserUsageSessionsController (integration)', () => {
 
       expect(analytics.requests).toEqual([]);
     });
+
+    describe('with a date', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-09T15:00:00.000Z'));
+      });
+
+      it.each([
+        ['a period with a date', '?period=today&date=2026-12-09'],
+        ['a future date', '?date=2026-12-10'],
+        ['a date before the previous month', '?date=2026-10-31'],
+        ['an impossible date', '?date=2026-02-30'],
+        ['a malformed date', '?date=2026-12-9'],
+        ['a date with a time', '?date=2026-12-09T00:00:00Z'],
+        ['an empty date', '?date='],
+        ['a repeated date', '?date=2026-12-08&date=2026-12-09'],
+        ['a date with a cost object alone', '?date=2026-12-08&costObject=eng'],
+      ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
+        await request(app?.getHttpServer())
+          .get(`${SESSIONS_PATH}${query}`)
+          .expect(400);
+
+        expect(analytics.requests).toEqual([]);
+      });
+
+      it('answers a rejected date in the validation error shape', async () => {
+        const response = await request(app?.getHttpServer())
+          .get(`${SESSIONS_PATH}?date=2026-02-30`)
+          .expect(400);
+
+        expect(response.body).toEqual({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: [
+            'date must be a UTC date from 2026-11-01 through 2026-12-09',
+          ],
+        });
+      });
+    });
   });
 
   it('rejects a request without a session with 401 and calls no upstream', async () => {
@@ -270,6 +309,70 @@ describe('UserUsageSessionsController (integration)', () => {
     expect(JSON.stringify(bounds?.body)).toContain(
       '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}',
     );
+  });
+
+  it('returns the sessions of one past date through HTTP with no-store', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?date=2026-11-30`)
+      .expect(200);
+
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.body).toMatchObject({
+      available: true,
+      period: {
+        date: '2026-11-30',
+        from: '2026-11-30T00:00:00.000Z',
+        to: '2026-12-01T00:00:00.000Z',
+      },
+      totals: { sessions: 1, turns: 5, requests: 7, spend: 0.071201 },
+      daily: [{ date: '2026-11-30', sessions: 1, durationMs: 1907250 }],
+      truncated: false,
+    });
+    expect(response.body.period).not.toHaveProperty('name');
+    expect(response.body.sessions).toHaveLength(1);
+    const queries = analytics.requests.filter(
+      (recorded) => recorded.path === QUERY_PATH,
+    );
+    expect(queries).toHaveLength(4);
+    for (const recorded of queries) {
+      const body = JSON.stringify(recorded.body);
+      expect(body).toContain(
+        `"value":"${Date.parse('2026-11-30T00:00:00.000Z')}"`,
+      );
+      expect(body).toContain(
+        `"value":"${Date.parse('2026-12-01T00:00:00.000Z')}"`,
+      );
+    }
+  });
+
+  it('passes the budget of a date request to every query and echoes it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?date=2026-11-30&${BUDGET_QUERY}`)
+      .expect(200);
+
+    expect(response.body.budget).toEqual({
+      costObject: 'engineering',
+      policy: 'policies/company/pro',
+    });
+    const queries = analytics.requests.filter(
+      (recorded) => recorded.path === QUERY_PATH,
+    );
+    expect(queries).toHaveLength(4);
+    for (const recorded of queries) {
+      expect(JSON.stringify(recorded.body)).toContain(
+        '"value":"policies/company/pro"',
+      );
+    }
   });
 
   it('passes the budget to every query and echoes it', async () => {

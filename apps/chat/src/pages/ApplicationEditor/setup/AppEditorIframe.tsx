@@ -4,15 +4,19 @@ import type {
   ApplicationExternalServiceDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  decodeToolsetId,
+  mapDeploymentDetailsDtoToEntityDetails,
+  mapToolsetCredentials,
+  normalizeDeploymentId,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
   ExternalServiceAuthStatus,
   ExternalServiceAuthType,
   ExternalServiceCredentialsLevel,
   ExternalServiceLoginOutcomeType,
-  mapDeploymentDetailsDtoToEntityDetails,
-  mapToolsetCredentials,
+} from '@epam/ai-dial-chat-hooks/external-services';
+import {
+  decodeToolsetId,
   navigateToolsetOAuthPopup,
-  normalizeDeploymentId,
   normalizeToolsetId,
   openToolsetOAuthPopup,
   resolveToolsetCredentialsLevel,
@@ -24,7 +28,7 @@ import {
   ToolsetOAuthResultType,
   toToolsetOAuthSettings,
   waitForToolsetOAuthResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   ElementSize,
@@ -58,11 +62,14 @@ import { useFeatureFlag } from '../../../context/AppConfigContext';
 import { useUser } from '../../../context/auth/UserContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useTheme } from '../../../context/ThemeContext';
+import {
+  getDeploymentDetails,
+  getToolset,
+  listExternalServices,
+  logoutToolset,
+} from '../../../hooks/application-editor/app-editor-iframe-requests';
 import { useExternalServiceLogin } from '../../../hooks/externalServices/useExternalServiceLogin';
 import { useUiFeature } from '../../../hooks/useUiFeature';
-import { getDeploymentDetails } from '../../../server-api/deployments';
-import { listExternalServices } from '../../../server-api/external-services';
-import { getToolset, logoutToolset } from '../../../server-api/toolsets';
 import type {
   ExternalServiceLoginResultPayload,
   ToolsetLoginResultPayload,

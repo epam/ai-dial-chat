@@ -307,8 +307,8 @@ Scheduling rules:
 - The timer SHALL be cleared on unmount and re-derived whenever `usage` changes.
 - On `visibilitychange` to `visible`, the tab SHALL re-check whether the boundary has elapsed, since
   a suspended device may have fired the timer late or not at all.
-- The re-fetch SHALL be silent: the full-tab loading spinner SHALL NOT be re-shown, and no
-  announcement is made.
+- The re-fetch SHALL be silent: no section's loading skeleton SHALL be shown, and no announcement is
+  made.
 - If the re-fetch rejects, the existing `usageError` notification path applies and the previously
   rendered figures remain on screen.
 

@@ -70,6 +70,18 @@ describe('Toolbar — mobile', () => {
     ).toEqual(['View', 'Sorting', 'Filtering']);
   });
 
+  it('omits Filtering when there are no topics and none applied', async () => {
+    setupToolbar({ filterValues: new Set<string>() });
+
+    const sheet = await openSheet();
+
+    expect(
+      within(sheet)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['View', 'Sorting']);
+  });
+
   it('applies a view mode on pick and closes the sheet', async () => {
     const props = setupToolbar();
 

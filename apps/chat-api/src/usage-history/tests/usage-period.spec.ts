@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
-import { resolveUsageComparison, resolveUsageWindow } from '../usage-period';
+import {
+  parseUtcDate,
+  resolveUsageComparison,
+  resolveUsageDateBounds,
+  resolveUsageDayWindow,
+  resolveUsageWindow,
+} from '../usage-period';
 
 const resolve = (period: UsageHistoryPeriod, iso: string) => {
   const window = resolveUsageWindow(period, new Date(iso));
@@ -241,4 +247,101 @@ describe('resolveUsageComparison', () => {
       resolveUsageComparison(UsageHistoryPeriod.Week, now).current,
     ).toEqual(resolveUsageWindow(UsageHistoryPeriod.Week, now));
   });
+});
+
+describe('parseUtcDate', () => {
+  it('reads a calendar date as its UTC midnight', () => {
+    expect(parseUtcDate('2026-12-09')).toBe(
+      Date.parse('2026-12-09T00:00:00.000Z'),
+    );
+  });
+
+  it('accepts the 29th of February in a leap year', () => {
+    expect(parseUtcDate('2024-02-29')).toBe(
+      Date.parse('2024-02-29T00:00:00.000Z'),
+    );
+  });
+
+  it.each([
+    '2026-02-29',
+    '2026-02-30',
+    '2026-13-01',
+    '2026-00-10',
+    '2026-12-00',
+    '2026-12-9',
+    '20261209',
+    '2026-12-09T00:00:00Z',
+    ' 2026-12-09',
+    '',
+  ])('rejects %j', (value) => {
+    expect(parseUtcDate(value)).toBeUndefined();
+  });
+});
+
+describe('resolveUsageDateBounds', () => {
+  it.each([
+    ['2026-12-09T15:00:00.000Z', '2026-11-01', '2026-12-09'],
+    ['2027-01-01T00:00:00.000Z', '2026-12-01', '2027-01-01'],
+    ['2026-03-31T23:59:59.999Z', '2026-02-01', '2026-03-31'],
+  ])(
+    'at %s runs from the 1st of the previous month (%s) through today (%s)',
+    (now, earliest, latest) => {
+      expect(resolveUsageDateBounds(new Date(now))).toEqual({
+        earliest,
+        latest,
+      });
+    },
+  );
+});
+
+describe('resolveUsageDayWindow', () => {
+  const resolveDay = (date: string, iso: string) => {
+    const window = resolveUsageDayWindow(date, new Date(iso));
+    return {
+      from: window.from.toISOString(),
+      to: window.to.toISOString(),
+      dates: window.dates,
+    };
+  };
+
+  it('runs a past day from its midnight to the next one and lists that date alone', () => {
+    expect(resolveDay('2026-12-01', '2026-12-02T10:00:00.000Z')).toEqual({
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-02T00:00:00.000Z',
+      dates: ['2026-12-01'],
+    });
+  });
+
+  it('ends the current day at the request instant, as the today window does', () => {
+    const now = new Date('2026-12-02T10:00:00.000Z');
+
+    expect(resolveUsageDayWindow('2026-12-02', now)).toEqual(
+      resolveUsageWindow(UsageHistoryPeriod.Today, now),
+    );
+  });
+
+  it('returns an empty window that still lists the current date at midnight UTC', () => {
+    expect(resolveDay('2026-12-02', '2026-12-02T00:00:00.000Z')).toEqual({
+      from: '2026-12-02T00:00:00.000Z',
+      to: '2026-12-02T00:00:00.000Z',
+      dates: ['2026-12-02'],
+    });
+  });
+
+  it('keeps a whole past day when the request is later than its next midnight', () => {
+    expect(resolveDay('2026-11-01', '2026-12-09T15:00:00.000Z')).toEqual({
+      from: '2026-11-01T00:00:00.000Z',
+      to: '2026-11-02T00:00:00.000Z',
+      dates: ['2026-11-01'],
+    });
+  });
+
+  it.each(['2026-12-03', '2026-02-30', '2026-12-2'])(
+    'throws a RangeError for %j, a future or malformed date',
+    (date) => {
+      expect(() =>
+        resolveUsageDayWindow(date, new Date('2026-12-02T23:59:59.999Z')),
+      ).toThrow(RangeError);
+    },
+  );
 });

@@ -1,6 +1,5 @@
 import { useAttachmentCanvas } from '@epam/ai-dial-attachment-canvas';
 import type { ItemDetailsTexts } from '@epam/ai-dial-catalog';
-import { useSkillDetailsPanelData } from '@epam/ai-dial-chat-hooks';
 import { SkillDetailsSidePanel } from '@epam/ai-dial-skills';
 import { memo, useCallback, useLayoutEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,11 +10,7 @@ import {
 } from '../../constants/translation-keys';
 import { useFavoriteApplications } from '../../context/FavoriteApplicationsContext';
 import { useSkills } from '../../context/SkillsContext';
-import {
-  downloadSkillFile,
-  getSkillMetadata,
-  listSkillFiles,
-} from '../../server-api/skills.api';
+import { useSkillDetailsPanelData } from '../../hooks/skills/useSkillDetailsPanelData';
 import { buildSkillOverviewLabels } from '../../utils/catalog';
 import { buildDeploymentFolderLabels } from '../../utils/map-deployment-to-catalog-item';
 import { SkillDetailsFilePreview } from '../CatalogView/SkillDetailsFilePreview';
@@ -57,11 +52,6 @@ const SkillDetailsPanelContainer: FC<Props> = ({ skillId, onClose }) => {
     if (skillId != null) closeCanvas();
   }, [skillId, closeCanvas]);
 
-  const skillDetailsApi = useMemo(
-    () => ({ downloadSkillFile, listSkillFiles, getSkillMetadata }),
-    [],
-  );
-
   const folderLabels = useMemo(() => buildDeploymentFolderLabels(t), [t]);
   const skillOverviewLabels = useMemo(() => buildSkillOverviewLabels(t), [t]);
 
@@ -71,7 +61,6 @@ const SkillDetailsPanelContainer: FC<Props> = ({ skillId, onClose }) => {
     isStarred,
     onLoadSkillDetailsFile,
   } = useSkillDetailsPanelData({
-    api: skillDetailsApi,
     skills,
     sharedWithMe,
     publicSkills,

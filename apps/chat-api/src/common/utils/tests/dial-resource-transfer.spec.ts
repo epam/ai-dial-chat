@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { DialClientService } from '../../../dial/dial-client.service';
@@ -128,6 +129,94 @@ describe('listDialResourceFolders', () => {
       headers: {},
       params: { query: { token: 'next' } },
     });
+  });
+
+  it('follows every page of a files folder, sending each next token', async () => {
+    const getFileMetadata = vi
+      .fn()
+      .mockResolvedValueOnce(
+        page(
+          [
+            { name: 'Reports', nodeType: 'FOLDER' },
+            { name: 'notes.txt', nodeType: 'ITEM' },
+          ],
+          'next',
+        ),
+      )
+      .mockResolvedValueOnce(page([{ name: 'Design', nodeType: 'FOLDER' }]));
+
+    const folders = await listDialResourceFolders(
+      makeClient({ getFileMetadata }),
+      DialResourceType.Files,
+      {},
+      'b1',
+      '',
+      logger,
+    );
+
+    expect(folders).toEqual([
+      { name: 'Reports', path: 'Reports' },
+      { name: 'Design', path: 'Design' },
+    ]);
+    expect(getFileMetadata).toHaveBeenNthCalledWith(1, 'b1', '', {
+      headers: {},
+      params: { query: { token: undefined } },
+    });
+    expect(getFileMetadata).toHaveBeenNthCalledWith(2, 'b1', '', {
+      headers: {},
+      params: { query: { token: 'next' } },
+    });
+  });
+
+  it('sends the page limit and a per-page deadline when given', async () => {
+    const getFileMetadata = vi
+      .fn()
+      .mockResolvedValueOnce(page([], 'next'))
+      .mockResolvedValueOnce(page([]));
+
+    await listDialResourceFolders(
+      makeClient({ getFileMetadata }),
+      DialResourceType.Files,
+      {},
+      'b1',
+      '',
+      logger,
+      { limit: 1000, timeoutMs: 5000 },
+    );
+
+    expect(getFileMetadata).toHaveBeenNthCalledWith(1, 'b1', '', {
+      headers: {},
+      params: { query: { token: undefined, limit: 1000 } },
+      signal: expect.any(AbortSignal),
+    });
+    expect(getFileMetadata).toHaveBeenNthCalledWith(2, 'b1', '', {
+      headers: {},
+      params: { query: { token: 'next', limit: 1000 } },
+      signal: expect.any(AbortSignal),
+    });
+    expect(getFileMetadata.mock.calls[0][2].signal).not.toBe(
+      getFileMetadata.mock.calls[1][2].signal,
+    );
+  });
+
+  it('maps a timed-out page to 503', async () => {
+    const getFileMetadata = vi.fn().mockRejectedValue(
+      Object.assign(new Error('The operation was aborted'), {
+        name: 'TimeoutError',
+      }),
+    );
+
+    await expect(
+      listDialResourceFolders(
+        makeClient({ getFileMetadata }),
+        DialResourceType.Files,
+        {},
+        'b1',
+        '',
+        logger,
+        { timeoutMs: 5000 },
+      ),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('lists a nested folder with a trailing slash and relative paths', async () => {
@@ -437,6 +526,7 @@ describe('transferDialResource for files', () => {
     ).rejects.toBeInstanceOf(ConflictException);
     expect(getFileMetadata).toHaveBeenCalledWith('public', destination.path, {
       headers: {},
+      params: { query: { token: undefined } },
     });
   });
 });

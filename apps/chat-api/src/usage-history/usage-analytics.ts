@@ -2,13 +2,13 @@ import type { AnalyticsComponents } from '@epam/ai-dial-typescript-sdk';
 import {
   BadRequestException,
   ForbiddenException,
-  HttpException,
   type Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import type { DialAnalyticsClientService } from '../dial/dial-analytics-client.service';
+import { describeDialAnalyticsFailure } from '../dial/dial-analytics-failure';
 import {
   handleDialAnalyticsFailure,
   readDialAnalyticsData,
@@ -61,13 +61,17 @@ export const BUDGET_COLUMNS_HINT =
   'dial_usage_log needs the `sensitive` clearance, with a `columns` allowlist that keeps it to ' +
   "`budget_policy` (see the chat-api README, 'Columns each feature reads')";
 
-/** An identifier for logs: never the token, a body or a row value. */
-export const describeError = (error: unknown): string => {
-  if (error instanceof HttpException) {
-    return `${error.constructor.name} (${error.getStatus()})`;
-  }
-  return error instanceof Error ? error.name : 'unknown error';
-};
+/**
+ * What happened to a DIAL Analytics call, for a log line: the raw ADAS status
+ * (`DIAL Analytics answered 503`) or what happened instead (`DIAL Analytics
+ * timed out`, `… was unreachable`, `… answered an unreadable body`), never a
+ * mapped exception's class or status, the token, a body or a row value. Any
+ * other error was thrown here, after ADAS answered (a row this module cannot
+ * map), so it is named by its class as a failure to read the answer.
+ */
+export const describeAnalyticsOutcome = (error: unknown): string =>
+  describeDialAnalyticsFailure(error) ??
+  `chat-api could not read the DIAL Analytics answer (${error instanceof Error ? error.name : 'non-error value'})`;
 
 export const isRefusal = (error: unknown): boolean =>
   error instanceof UnauthorizedException || error instanceof ForbiddenException;
@@ -197,7 +201,7 @@ const reportForbidden = (
   error: unknown,
 ): UsageHistoryUnavailableReason => {
   logger.warn(
-    `${subject} refused: DIAL Analytics answered ${describeError(error)} ` +
+    `${subject} refused: ${describeAnalyticsOutcome(error)} ` +
       `to the caller's session token, a configuration problem; ${FORBIDDEN_HINT}`,
   );
   return UsageHistoryUnavailableReason.Forbidden;
@@ -208,9 +212,7 @@ const reportUnavailable = (
   subject: string,
   error: unknown,
 ): UsageHistoryUnavailableReason => {
-  logger.error(
-    `${subject} unavailable: DIAL Analytics failed with ${describeError(error)}`,
-  );
+  logger.error(`${subject} unavailable: ${describeAnalyticsOutcome(error)}`);
   return UsageHistoryUnavailableReason.Unavailable;
 };
 
@@ -249,7 +251,7 @@ export const reportQueryFailure = (
   }
   if (error instanceof BadRequestException && !ownRowsAccepted) {
     logger.warn(
-      `${subject} refused: DIAL Analytics answered ${describeError(error)} ` +
+      `${subject} refused: ${describeAnalyticsOutcome(error)} ` +
         `to a usage query; ${OWN_ROWS_HINT}`,
     );
     return UsageHistoryUnavailableReason.Forbidden;

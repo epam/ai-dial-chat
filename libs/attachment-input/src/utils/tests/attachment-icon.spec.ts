@@ -32,6 +32,14 @@ import { getAttachmentIcon } from '../attachment';
 
 describe('getAttachmentIcon', () => {
   it.each([
+    'text/html;profile=dial-inline',
+    'Text/HTML; charset=utf-8',
+    'text/html;profile=mcp-app',
+  ])('shows the HTML icon for %s, as for text/html', (type) => {
+    expect(getAttachmentIcon(type)).toBe(IconFileTypeHtml);
+  });
+
+  it.each([
     ['image/jpeg', IconFileTypeJpg],
     ['image/png', IconFileTypePng],
     ['image/svg+xml', IconFileTypeSvg],

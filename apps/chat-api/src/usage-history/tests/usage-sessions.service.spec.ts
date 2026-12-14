@@ -3,10 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
   type FakeResponse,
   type RecordedRequest,
+  refusedAnalyticsUrl,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
@@ -140,6 +142,7 @@ const executed = (server: FakeAnalyticsServer): RecordedRequest[] =>
 
 describe('UsageSessionsService', () => {
   let analytics: FakeAnalyticsServer;
+  let analyticsCalls: ReturnType<typeof trackAnalyticsCalls>;
   let service: UsageSessionsService;
   let logs: Record<
     'log' | 'debug' | 'warn' | 'error',
@@ -147,7 +150,10 @@ describe('UsageSessionsService', () => {
   >;
 
   const sessions = (period = UsageHistoryPeriod.Week, budget?: typeof BUDGET) =>
-    service.getUsageSessions(TOKEN, period, budget);
+    service.getUsageSessions(TOKEN, { period }, budget);
+
+  const sessionsOn = (date: string, budget?: typeof BUDGET) =>
+    service.getUsageSessions(TOKEN, { date }, budget);
 
   const logged = (): string =>
     JSON.stringify(Object.values(logs).flatMap((spy) => spy.mock.calls));
@@ -164,6 +170,7 @@ describe('UsageSessionsService', () => {
     );
 
   beforeEach(async () => {
+    analyticsCalls = trackAnalyticsCalls();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     analytics = await startFakeAnalytics(adas());
@@ -189,8 +196,13 @@ describe('UsageSessionsService', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-    vi.restoreAllMocks();
+    /*
+     * A failed request can leave calls in flight, each logging its outcome:
+     * let them finish against the fake while this test's spies still hold.
+     */
+    await analyticsCalls.settled();
     await analytics.close();
+    vi.restoreAllMocks();
   });
 
   describe('available sessions', () => {
@@ -697,7 +709,11 @@ describe('UsageSessionsService', () => {
       });
 
       it('narrows the day bounds to the budget', async () => {
-        await service.getUsageSessions(TOKEN, UsageHistoryPeriod.Week, BUDGET);
+        await service.getUsageSessions(
+          TOKEN,
+          { period: UsageHistoryPeriod.Week },
+          BUDGET,
+        );
 
         const [bounds] = boundsRequests();
         const filter = JSON.stringify(
@@ -729,6 +745,22 @@ describe('UsageSessionsService', () => {
   });
 
   describe('unavailable states', () => {
+    it('logs a refused connection as unreachable, not as a 503 ADAS never sent', async () => {
+      vi.stubEnv('ANALYTICS_URL', await refusedAnalyticsUrl());
+      service = buildService();
+
+      await expect(sessions()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+
+      expect(logs.error).toHaveBeenCalledWith(
+        'Usage sessions (week) unavailable: DIAL Analytics was unreachable',
+      );
+      expect(logged()).not.toContain('503');
+      expect(logged()).not.toContain('Exception');
+    });
+
     it('answers not_configured without any outbound request when ANALYTICS_URL is unset', async () => {
       vi.stubEnv('ANALYTICS_URL', undefined);
       service = buildService();
@@ -877,6 +909,274 @@ describe('UsageSessionsService', () => {
       const line = JSON.stringify(logs.error.mock.calls);
       expect(line).toContain('Usage sessions (month)');
       expect(line).toContain('502');
+    });
+  });
+  describe('one date', () => {
+    const DAY = '2026-12-01';
+    const DAY_SESSION = '5b0e7f42-1d3a-4e6b-8c9d-7a2f1e0d3c4b';
+
+    /* The rows ADAS answers for 2026-12-01 alone: two sessions of that date. */
+    const DAY_ROWS: Record<Doc, FakeResponse> = {
+      page: rows(
+        {
+          usage_session_id: DAY_SESSION,
+          usage_session_source: 'chat_id',
+          usage_client: 'chat',
+          usage_first_request: '2026-12-01 21:00:00.000',
+          usage_latest_request: '2026-12-01 21:30:00.500',
+          usage_latest_request_rank: '2026-12-01T21:30:00.500Z',
+          usage_turns: 2,
+          usage_requests: 3,
+          usage_spend: '0.300000000000',
+          usage_prompt_tokens: 4000,
+          usage_cached_tokens: 1000,
+        },
+        {
+          usage_session_id: SESSION_ID,
+          usage_session_source: 'x-claude-code-session-id',
+          usage_client: 'claudecode',
+          usage_first_request: '2026-12-01 08:00:00.000',
+          usage_latest_request: '2026-12-01 08:10:00.000',
+          usage_latest_request_rank: '2026-12-01T08:10:00.000Z',
+          usage_turns: 1,
+          usage_requests: 2,
+          usage_spend: '0.020000000000',
+          usage_prompt_tokens: 900,
+          usage_cached_tokens: 800,
+        },
+      ),
+      totals: rows(
+        {
+          usage_has_session: true,
+          usage_sessions: 2,
+          usage_turns: 3,
+          usage_requests: 5,
+          usage_spend: '0.320000000000',
+        },
+        {
+          usage_has_session: false,
+          usage_sessions: 1,
+          usage_turns: 1,
+          usage_requests: 1,
+          usage_spend: '0.010000000000',
+        },
+      ),
+      daily: rows({ usage_day: DAY, usage_sessions: 2 }),
+      bounds: rows(
+        {
+          usage_day: `${DAY} 00:00:00.000`,
+          usage_session_id: SESSION_ID,
+          usage_first_request: '2026-12-01 08:00:00.000',
+          usage_latest_request: '2026-12-01 08:10:00.000',
+        },
+        {
+          usage_day: `${DAY} 00:00:00.000`,
+          usage_session_id: DAY_SESSION,
+          usage_first_request: '2026-12-01 21:00:00.000',
+          usage_latest_request: '2026-12-01 21:30:00.500',
+        },
+      ),
+      mcp: rows(
+        { usage_session_id: DAY_SESSION, usage_mcp_calls: 5 },
+        { usage_session_id: SESSION_ID, usage_mcp_calls: 0 },
+      ),
+    };
+
+    const dayAdas = (queries: Partial<Record<Doc, FakeResponse>> = {}) =>
+      adas({ queries: { ...DAY_ROWS, ...queries } });
+
+    /* The `[from, to)` bounds of a query document, as ISO instants. */
+    const boundsOf = (request: RecordedRequest): [string, string] => {
+      const { filter } = request.body as {
+        filter: { args: { args: [unknown, { value: string }] }[] };
+      };
+      return [0, 1].map((index) =>
+        new Date(Number(filter.args[index].args[1].value)).toISOString(),
+      ) as [string, string];
+    };
+
+    it('answers a past date with its sessions, one daily entry and the date echoed', async () => {
+      analytics.setHandler(dayAdas());
+
+      await expect(sessionsOn(DAY)).resolves.toEqual({
+        available: true,
+        period: {
+          date: DAY,
+          from: '2026-12-01T00:00:00.000Z',
+          to: '2026-12-02T00:00:00.000Z',
+        },
+        currency: 'USD',
+        totals: { sessions: 2, turns: 3, requests: 5, spend: 0.32 },
+        withoutSession: { requests: 1, spend: 0.01 },
+        daily: [{ date: DAY, sessions: 2, durationMs: 2400500 }],
+        sessions: [
+          {
+            id: DAY_SESSION,
+            source: 'chat_id',
+            client: 'chat',
+            firstRequestAt: '2026-12-01T21:00:00.000Z',
+            lastRequestAt: '2026-12-01T21:30:00.500Z',
+            turns: 2,
+            requests: 3,
+            spend: 0.3,
+            promptTokens: 4000,
+            cachedPromptTokens: 1000,
+            mcpCalls: 5,
+          },
+          {
+            id: SESSION_ID,
+            source: 'x-claude-code-session-id',
+            client: 'claudecode',
+            firstRequestAt: '2026-12-01T08:00:00.000Z',
+            lastRequestAt: '2026-12-01T08:10:00.000Z',
+            turns: 1,
+            requests: 2,
+            spend: 0.02,
+            promptTokens: 900,
+            cachedPromptTokens: 800,
+            mcpCalls: 0,
+          },
+        ],
+        truncated: false,
+      });
+      expect(logs.warn).not.toHaveBeenCalled();
+      expect(logs.error).not.toHaveBeenCalled();
+    });
+
+    it('bounds every query by the date, so each figure counts only its rows', async () => {
+      analytics.setHandler(dayAdas());
+
+      await sessionsOn(DAY);
+
+      const queries = executed(analytics);
+      expect(queries.map((request) => docOf(request.body)).sort()).toEqual([
+        'bounds',
+        'daily',
+        'mcp',
+        'page',
+        'totals',
+      ]);
+      for (const request of queries) {
+        expect(boundsOf(request)).toEqual([
+          '2026-12-01T00:00:00.000Z',
+          '2026-12-02T00:00:00.000Z',
+        ]);
+      }
+    });
+
+    it('adds up to the date when the page is not truncated', async () => {
+      analytics.setHandler(dayAdas());
+
+      const result = await sessionsOn(DAY);
+
+      const listed = result.sessions ?? [];
+      const [entry] = result.daily ?? [];
+      expect(result.totals?.sessions).toBe(entry.sessions);
+      expect(result.totals?.sessions).toBe(listed.length);
+      expect(result.totals?.requests).toBe(
+        listed.reduce((sum, session) => sum + session.requests, 0),
+      );
+      expect(entry.durationMs).toBe(
+        listed.reduce(
+          (sum, session) =>
+            sum +
+            Date.parse(session.lastRequestAt) -
+            Date.parse(session.firstRequestAt),
+          0,
+        ),
+      );
+    });
+
+    it('sends the documents of period=today for the current date', async () => {
+      await sessions(UsageHistoryPeriod.Today);
+      const today = executed(analytics).map((request) => request.body);
+      analytics.requests.length = 0;
+
+      const result = await sessionsOn('2026-12-02');
+
+      expect(executed(analytics).map((request) => request.body)).toEqual(today);
+      expect(result.period).toEqual({
+        date: '2026-12-02',
+        from: '2026-12-02T00:00:00.000Z',
+        to: '2026-12-02T10:00:00.000Z',
+      });
+    });
+
+    it('makes six ADAS calls in three steps, with one day-bounds read over the whole date', async () => {
+      analytics.setHandler(dayAdas());
+
+      await sessionsOn(DAY);
+
+      expect(analytics.requests).toHaveLength(6);
+      const bounds = executed(analytics).filter(
+        (request) => docOf(request.body) === 'bounds',
+      );
+      expect(bounds.map(boundsOf)).toEqual([
+        ['2026-12-01T00:00:00.000Z', '2026-12-02T00:00:00.000Z'],
+      ]);
+    });
+
+    it('sends no day-bounds read and no MCP count for a date without sessions', async () => {
+      analytics.setHandler(
+        dayAdas({
+          page: rows(),
+          totals: rows(),
+          daily: rows(),
+        }),
+      );
+
+      const result = await sessionsOn(DAY);
+
+      expect(
+        executed(analytics)
+          .map((r) => docOf(r.body))
+          .sort(),
+      ).toEqual(['daily', 'page', 'totals']);
+      expect(result.daily).toEqual([{ date: DAY, sessions: 0, durationMs: 0 }]);
+    });
+
+    it('answers unavailable with one error line for a date with 1000 sessions', async () => {
+      analytics.setHandler(
+        dayAdas({ daily: rows({ usage_day: DAY, usage_sessions: 1000 }) }),
+      );
+
+      await expect(sessionsOn(DAY)).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+      expect(executed(analytics).map((r) => docOf(r.body))).not.toContain(
+        'bounds',
+      );
+      expect(logs.error).toHaveBeenCalledOnce();
+      expect(JSON.stringify(logs.error.mock.calls)).toContain('1000');
+    });
+
+    it('names the date in the error line when a query fails', async () => {
+      analytics.setHandler(dayAdas({ page: { status: 502 } }));
+
+      await sessionsOn(DAY);
+
+      expect(logs.error).toHaveBeenCalledOnce();
+      const line = JSON.stringify(logs.error.mock.calls);
+      expect(line).toContain(`Usage sessions (${DAY})`);
+      expect(line).toContain('502');
+    });
+
+    it('narrows every priced query of the date to the budget and echoes it', async () => {
+      analytics.setHandler(dayAdas());
+
+      const result = await sessionsOn(DAY, BUDGET);
+
+      expect(result.budget).toEqual(BUDGET);
+      for (const request of executed(analytics)) {
+        const body = JSON.stringify(request.body);
+        if (docOf(request.body) === 'mcp') {
+          expect(body).not.toContain('budget_');
+        } else {
+          expect(body).toContain('"engineering"');
+          expect(body).toContain('"policies/company/pro"');
+        }
+      }
     });
   });
 });

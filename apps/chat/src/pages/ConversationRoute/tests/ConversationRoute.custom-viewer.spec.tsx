@@ -124,9 +124,11 @@ vi.mock('../../../context/overlay/OverlayContext', () => ({
   useOptionalOverlay: () => undefined,
 }));
 vi.mock('../../../server-api/conversations.api');
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/conversation')
+    >();
   return {
     ...actual,
     useToolsMenu: () => ({

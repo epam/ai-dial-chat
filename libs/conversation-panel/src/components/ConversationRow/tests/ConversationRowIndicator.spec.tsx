@@ -115,6 +115,7 @@ const baseItem = {
 const renderIndicator = (
   item: Partial<typeof baseItem> & {
     isUnread?: boolean;
+    hasDraft?: boolean;
     leadingIcon?: React.ReactNode;
   } = {},
   props: { isActive?: boolean } = {},
@@ -153,6 +154,14 @@ describe('ConversationRow — Indicator variant', () => {
 
     expect(screen.getByRole('button', { name: 'My chat' })).toBeTruthy();
     expect(screen.queryByText('Unread')).toBeNull();
+  });
+
+  it('shows the draft marker after the title in Indicator rows', () => {
+    renderIndicator({ hasDraft: true });
+    expect(
+      screen.getByRole('button', { name: 'My chat (draft)' }),
+    ).toBeTruthy();
+    expect(screen.getByText('(draft)')).toBeTruthy();
   });
 
   it('announces the unread state and sets the title semi-bold', () => {

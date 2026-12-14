@@ -1,6 +1,6 @@
 import type { CatalogItem } from '@epam/ai-dial-catalog';
 import type { PromptResponseDto } from '@epam/ai-dial-chat-api-client';
-import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks';
+import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks/catalog';
 import { triggerBrowserDownload } from '@epam/ai-dial-chat-hooks/utils';
 import {
   CatalogEntityType,

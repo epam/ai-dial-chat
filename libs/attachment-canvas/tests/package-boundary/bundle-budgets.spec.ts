@@ -36,6 +36,13 @@ import {
  * (`CanvasLoadingSkeleton`): the placeholder is the first thing the body
  * shows, so it is eager-path code; the closure measured 19,511 gzip.
  *
+ * Both entry ceilings were raised for the inline HTML widgets change (Issue #9984):
+ * `HtmlInlinePreview` (and the `useHtmlPreviewFrame` and `useLoadedHtml` hooks it is
+ * built from) is exported from the package root, so its code is part of the static
+ * closure. Raw 66,500 -> 69,000 and gzip 20,000 -> 21,000; the closure measured
+ * 68,358 / 20,719. The component stays out of `apps/chat`'s first paint, which
+ * reaches it only through the lazy message chunk.
+ *
  * `dist/index.css` grew from 4,015 to 8,888 bytes when the build started
  * appending the Tailwind utilities this package's components reference
  * (tools/vite-lib-tailwind-utilities.mjs). Those bytes are layout the
@@ -65,11 +72,11 @@ describe('entry static JavaScript closure size budget', () => {
   );
 
   it('stays within the eager-entry raw size budget', () => {
-    expect(raw).toBeLessThanOrEqual(66_500);
+    expect(raw).toBeLessThanOrEqual(69_000);
   });
 
   it('stays within the eager-entry gzip size budget', () => {
-    expect(gzip).toBeLessThanOrEqual(20_000);
+    expect(gzip).toBeLessThanOrEqual(21_000);
   });
 });
 

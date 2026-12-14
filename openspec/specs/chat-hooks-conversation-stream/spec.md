@@ -647,7 +647,7 @@ It SHALL NOT apply to:
 - `options.settlesGenerationId` is the id of the generation whose rejected terminal save this call recovers. The host sends it with the save so the backend stores the answer over that generation's live marker (`foreground-generation-lock` "A client recovery save can settle its generation's live marker").
 - It resolves with the saved conversation and rejects on any failure.
 - The host implements it against its own client save. The library SHALL NOT construct an endpoint path, read credentials, or import a generated client for it.
-- In this repository the app adapter in `apps/chat/src/utils/conversation-stream-transport.ts` implements it with `saveConversation` from `apps/chat/src/server-api/conversations.api.ts`, which passes `settlesGenerationId` in the generated client's `SaveConversationBodyDto`.
+- In this repository the app adapter in `apps/chat/src/hooks/conversation/conversation-stream-transport.ts` implements it with `saveConversation` from `apps/chat/src/server-api/conversations.api.ts`, which passes `settlesGenerationId` in the generated client's `SaveConversationBodyDto`.
 
 When the conditions above hold and the transport implements `saveConversation`, the hook SHALL:
 
