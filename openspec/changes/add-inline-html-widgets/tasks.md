@@ -38,8 +38,8 @@ flag, no i18n; strings, URLs and actions arrive as props.
 
 ## 5. Feature flag
 
-- [ ] 5.1 Add `INLINE_HTML_WIDGETS_ENABLED` to `apps/chat-api/src/config/env/feature-flags.env.ts` with the fail-closed transform used by `ALLOW_VISUALIZER_SEND_MESSAGES` (`apps/chat-api/src/config/env/client-ui.env.ts`), add `features.inlineHtmlWidgets` to `config-registry.constants.ts` (client, boolean, default `false`, `localOnlyKey(LocalOnlyReason.SecurityPolicy)`), and update the env snapshot in `apps/chat-api/src/config/tests/environment-composition.spec.ts` and `apps/chat-api/src/app-config/tests/config-registry/env-resolution.fixtures.ts`. Verification: `npm run test:file -- apps/chat-api/src/config/tests/environment-composition.spec.ts` and the env-resolution suite cover unset, `true`, `yes` and `maybe`.
-- [ ] 5.2 Add the variable to `apps/chat-api/README.md` and `apps/chat-api/.env.template`, then run `npm run validate:docs` and `npm run verify:changed`.
+- [x] 5.1 Add `INLINE_HTML_WIDGETS_ENABLED` to `apps/chat-api/src/config/env/client-ui.env.ts` next to `ALLOW_VISUALIZER_SEND_MESSAGES`, with the same fail-closed transform, add `features.inlineHtmlWidgets` to `config-registry.constants.ts` (client, boolean, default `false`, `localOnlyKey(LocalOnlyReason.SecurityPolicy)`), and update the env snapshot in `apps/chat-api/src/config/tests/environment-composition.spec.ts` and `apps/chat-api/src/app-config/tests/config-registry/env-resolution.fixtures.ts`. Verification: `npm run test:file -- apps/chat-api/src/config/tests/environment-composition.spec.ts` and the env-resolution suite cover unset, `true`, `yes` and `maybe`.
+- [x] 5.2 Add the variable to `apps/chat-api/README.md` and `apps/chat-api/.env.template`, then run `npm run validate:docs` and `npm run verify:changed`.
 
 ## 6. App wiring
 

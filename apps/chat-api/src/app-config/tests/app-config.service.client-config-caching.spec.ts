@@ -376,6 +376,7 @@ describe('AppConfigService', () => {
         'projectsEnabled',
         'defaultDeploymentPinned',
         'visualizerSendMessages',
+        'inlineHtmlWidgets',
         'usageLimitsControl',
         'orgUnitsEnabled',
         'orgUnitEditPublishedEnabled',

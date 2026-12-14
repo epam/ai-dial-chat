@@ -836,6 +836,22 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     management: localOnlyKey(LocalOnlyReason.SecurityPolicy),
   },
   {
+    key: 'features.inlineHtmlWidgets',
+    type: 'feature',
+    valueType: 'boolean',
+    visibility: 'client',
+    defaultValue: false,
+    critical: false,
+    description:
+      'When enabled, an assistant attachment of type `text/html;profile=dial-inline` ' +
+      'is rendered inline in its message as a sandboxed widget, with scripts running ' +
+      'in an isolated frame. Off by default; any other attachment of type `text/html` ' +
+      'stays an ordinary attachment.',
+    owner: 'chat-team',
+    envVar: 'INLINE_HTML_WIDGETS_ENABLED',
+    management: localOnlyKey(LocalOnlyReason.SecurityPolicy),
+  },
+  {
     key: 'features.usageLimitsControl',
     type: 'feature',
     valueType: 'boolean',

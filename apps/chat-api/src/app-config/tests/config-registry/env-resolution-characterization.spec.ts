@@ -356,6 +356,12 @@ const KEY_EXPECTATIONS: Readonly<
     [EnvCaseName.NonDefault]: { provider: true, effective: true },
     [EnvCaseName.Empty]: { provider: false, effective: false },
   },
+  'features.inlineHtmlWidgets': {
+    [EnvCaseName.Absent]: { provider: undefined, effective: false },
+    [EnvCaseName.TypedDefault]: { provider: false, effective: false },
+    [EnvCaseName.NonDefault]: { provider: true, effective: true },
+    [EnvCaseName.Empty]: { provider: false, effective: false },
+  },
   'features.usageLimitsControl': {
     [EnvCaseName.Absent]: { provider: undefined, effective: false },
     [EnvCaseName.TypedDefault]: { provider: false, effective: false },

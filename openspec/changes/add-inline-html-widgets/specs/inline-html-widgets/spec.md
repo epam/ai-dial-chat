@@ -39,8 +39,8 @@ widgets.
 ### Requirement: Inline HTML widgets are behind an off-by-default feature flag
 
 `chat-api` SHALL accept an optional boolean environment variable
-`INLINE_HTML_WIDGETS_ENABLED` on its feature-flag environment class
-(`apps/chat-api/src/config/env/feature-flags.env.ts`), default `false`, parsed
+`INLINE_HTML_WIDGETS_ENABLED` on its client-UI environment class
+(`apps/chat-api/src/config/env/client-ui.env.ts`), default `false`, parsed
 fail-closed as `ALLOW_VISUALIZER_SEND_MESSAGES` is: only `true`, `1` or `yes`
 (trimmed, case-insensitive) enable it; any other value leaves it off. The config registry
 (`apps/chat-api/src/app-config/config-registry/config-registry.constants.ts`)

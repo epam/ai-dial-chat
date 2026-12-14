@@ -211,7 +211,7 @@ message render in attachment order, one under another, after the MCP preview.
 ### D8. Feature flag
 
 Registry key `features.inlineHtmlWidgets`, env `INLINE_HTML_WIDGETS_ENABLED` in
-`apps/chat-api/src/config/env/feature-flags.env.ts` (boolean, default `false`),
+`apps/chat-api/src/config/env/client-ui.env.ts` (boolean, default `false`),
 visibility `client`, `localOnlyKey(LocalOnlyReason.SecurityPolicy)`, as
 `features.visualizerSendMessages`. Only `apps/chat` reads it; libs take the
 result as "render or not".
