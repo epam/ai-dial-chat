@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import { RESERVED_MARKER_NAME } from '../../dial-file-manager.model';
 import { FileNameValidationErrorReason } from '../../dial-file-manager.types';
 import {
-  getItemParentFolderName,
   getNewFolderNameError,
   getParentFolderName,
   getPathParentFolderName,
@@ -161,37 +160,6 @@ describe('file-name-validation', () => {
     });
   });
 
-  describe('getItemParentFolderName', () => {
-    const itemAt = (path: string): DialFile => makeFile({ path });
-
-    it('returns the name of the folder holding a nested item', () => {
-      expect(
-        getItemParentFolderName(itemAt('/My files/reports/draft'), 'My files'),
-      ).toBe('reports');
-    });
-
-    it('ignores a trailing slash on a folder item', () => {
-      expect(
-        getItemParentFolderName(itemAt('/My files/reports/draft/'), 'My files'),
-      ).toBe('reports');
-    });
-
-    it('returns undefined for an item directly in the listing root', () => {
-      expect(
-        getItemParentFolderName(itemAt('/My files/reports'), 'My files'),
-      ).toBeUndefined();
-      expect(
-        getItemParentFolderName(itemAt('reports'), 'My files'),
-      ).toBeUndefined();
-    });
-
-    it('returns the name of a real folder that is called like the root', () => {
-      expect(
-        getItemParentFolderName(itemAt('/My files/My files/draft'), 'My files'),
-      ).toBe('My files');
-    });
-  });
-
   describe('getPathParentFolderName', () => {
     it('reads the parent folder name from a virtual path', () => {
       expect(getPathParentFolderName('/My files/reports/Q1', 'My files')).toBe(
@@ -209,7 +177,14 @@ describe('file-name-validation', () => {
       expect(
         getPathParentFolderName('/My files/Q1', 'My files'),
       ).toBeUndefined();
+      expect(getPathParentFolderName('reports', 'My files')).toBeUndefined();
       expect(getPathParentFolderName(undefined, 'My files')).toBeUndefined();
+    });
+
+    it('returns the name of a real folder that is called like the root', () => {
+      expect(
+        getPathParentFolderName('/My files/My files/draft', 'My files'),
+      ).toBe('My files');
     });
   });
 
@@ -301,10 +276,42 @@ describe('file-name-validation', () => {
       ).toBe(false);
     });
 
-    it('ignores a folder that keeps its parent, as in a duplicate or a rename', () => {
+    it('ignores a folder whose path does not change, as in a no-op rename', () => {
+      expect(
+        hasSameAsParentTransferItem(
+          [
+            makeFolderItem(
+              '/My files/reports/reports',
+              '/My files/reports/reports/',
+            ),
+          ],
+          'My files',
+        ),
+      ).toBe(false);
+    });
+
+    it('flags a rename that gives a folder its parent name', () => {
       expect(
         hasSameAsParentTransferItem(
           [makeFolderItem('/My files/reports/x', '/My files/reports/reports')],
+          'My files',
+        ),
+      ).toBe(true);
+    });
+
+    it('flags a copy into the same parent that is named like the parent', () => {
+      expect(
+        hasSameAsParentTransferItem(
+          [makeFolderItem('/My files/x copy/x', '/My files/x copy/x copy')],
+          'My files',
+        ),
+      ).toBe(true);
+    });
+
+    it('allows a rename within the same parent to a different name', () => {
+      expect(
+        hasSameAsParentTransferItem(
+          [makeFolderItem('/My files/reports/x', '/My files/reports/y')],
           'My files',
         ),
       ).toBe(false);

@@ -3,7 +3,7 @@
 PR #10205 added `FileNameValidationErrorReason.SameAsParent` and enforced it where a folder is named:
 `getNewFolderNameError` and `getRenameNameError` in
 `libs/chat-hooks/src/files/useDialFileMutations/file-name-validation.ts`, fed by
-`getParentFolderName` / `getItemParentFolderName`, which return `undefined` for the listing root.
+`getParentFolderName` / `getPathParentFolderName`, which return `undefined` for the listing root.
 The comparison is a private `isSameAsParentName` in the same file.
 
 A folder also acquires a new parent without being named, by Copy to, Move to and cut-and-paste. That
@@ -78,19 +78,19 @@ keeps `FileManagerDestinationPanel` free of the display-label concern that the h
 The new reason is checked last, after "moved into itself" and "source folder", which are the more
 fundamental refusals.
 
-### D4. The guard looks only at items whose parent changes
+### D4. The guard exempts only an unchanged path
 
-A folder gets a new parent in Copy to, Move to and paste. Duplicate (same parent) and rename (same
-parent) keep the old parent, and have their own rules: rename goes through `onRenameValidate`, and
-Duplicate's name is chosen by the kit. Applying the guard to them would also risk a regression:
-`onRenameValidate` deliberately lets a folder that already shares its parent's name keep it, and a
-no-op rename must not start failing. So the guard filters on `getParentFolderPath(source) !==
-getParentFolderPath(destination)` (the same equality `prepareMoveRenameItems` uses to split rename
-from move) and then compares the placed folder's final name with its destination parent's name.
+A folder gets a new parent in Copy to, Move to and paste, and a new name in rename and Duplicate.
+The one case that must keep working is a no-op: `onRenameValidate` deliberately lets a folder that
+already shares its parent's name keep it, so an existing `reports/reports` whose `sourceUrl` equals
+its `destinationUrl` (after trailing-slash normalisation) is not refused. Every other folder item is
+judged on its final name against its destination parent's name, so a direct `onMoveToFiles` rename
+`reports/x` to `reports/reports` or a same-parent copy to that name is refused too, as the spec's
+"any host that calls the controller directly" promises. An earlier version exempted any item whose
+parent was unchanged; that let those direct calls through and was narrowed after review.
 
-Known residual edge, accepted: Duplicate of a folder `x` inside a folder called `x copy` produces
-`x copy/x copy`. The kit names the copy; the rule is not applied there. If Product wants it, it is
-a follow-up on the Duplicate naming, not on this guard.
+This also closes the Duplicate edge: Duplicate of `x` inside a folder called `x copy` would produce
+`x copy/x copy`, and the guard now refuses it.
 
 ### D5. Refuse the whole batch with an Error notification, no partial run
 
@@ -109,12 +109,11 @@ is typed to `DialFileManagerI18nKeys` and adding a duplicate `dialFileManager.*`
 English string is what `all-ts.md` "Avoid duplicate translation values" forbids. The same reuse is
 what `buildValidationErrorMessage` already does for `SameAsParent`.
 
-### D6. The helper reads `destinationUrl`, and `getItemParentFolderName` gets a path-only sibling
+### D6. The helper reads `destinationUrl` through the path-only `getPathParentFolderName`
 
-`getItemParentFolderName(item: DialFile, rootLabel)` reads `item.path`. The transfer guard has a
-`DialCopiedItem`, not a `DialFile`, so the path-reading body is extracted as
-`getPathParentFolderName(path, rootLabel)` and `getItemParentFolderName` delegates to it; behaviour
-and tests are unchanged. The guard then takes the folder's final name from the last non-empty
+The rename validator holds a `DialFile` and the transfer guard a `DialCopiedItem`, so the
+parent-name reading takes a path: `getPathParentFolderName(path, rootLabel)`. `onRenameValidate`
+calls it with `item.path`; there is no separate `DialFile` wrapper. The guard then takes the folder's final name from the last non-empty
 segment of `destinationUrl` and its parent from `getPathParentFolderName(destinationUrl, rootLabel)`.
 Using the destination path rather than the source name means a "keep both" rename produced by the
 conflict resolver is judged on the name that will actually be created.
@@ -159,7 +158,7 @@ through the kit's existing `getDisabledReason` handling, which exposes it by too
   against both layers, so a change to one fails the other's suite.
 - **Existing same-name nesting.** Not touched, by design. A user can still move such a folder
   elsewhere, and a folder inside it is judged against its own destination only.
-- **Guard false positive on paths with unusual roots.** `getItemParentFolderName` already handles a
+- **Guard false positive on paths with unusual roots.** `getPathParentFolderName` already handles a
   missing `parentPath` and trailing slashes for the validators; the transfer helper reuses that code
   and its tests are extended with the virtual and API path forms.
 - **Notification for a path that should be unreachable.** From the panel the guard never fires, so

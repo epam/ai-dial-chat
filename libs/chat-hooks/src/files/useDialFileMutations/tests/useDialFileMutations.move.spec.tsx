@@ -117,6 +117,66 @@ describe('useDialFileMutations', () => {
         expect(onNotification).not.toHaveBeenCalled();
       });
 
+      it('refuses a direct rename that gives a folder its parent name', async () => {
+        const {
+          result,
+          filesApi,
+          onNotification,
+          invalidateFolders,
+          bumpRetry,
+        } = renderMutations();
+
+        await act(async () => {
+          result.current.onMoveToFiles(
+            [folderMove('/My files/reports/x', '/My files/reports/reports')],
+            '/My files/reports',
+            '/My files/reports',
+          );
+        });
+
+        expect(filesApi.renameFiles).not.toHaveBeenCalled();
+        expect(filesApi.moveFiles).not.toHaveBeenCalled();
+        expect(onNotification).toHaveBeenCalledOnce();
+        expect(onNotification).toHaveBeenCalledWith({
+          variant: NotificationVariant.Error,
+          reason: FileManagerNotificationReason.TransferSameAsParentFolder,
+        });
+        expect(result.current.isRenaming).toBe(false);
+        expect(invalidateFolders).not.toHaveBeenCalled();
+        expect(bumpRetry).not.toHaveBeenCalled();
+      });
+
+      it('does not refuse an item whose source and destination are the same existing reports/reports', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+        vi.mocked(filesApi.renameFiles).mockResolvedValue({
+          results: [
+            {
+              sourcePath: 'reports/reports/',
+              destinationPath: 'reports/reports/',
+              success: true,
+            },
+          ],
+        });
+
+        await act(async () => {
+          result.current.onMoveToFiles(
+            [
+              folderMove(
+                '/My files/reports/reports',
+                '/My files/reports/reports/',
+              ),
+            ],
+            '/My files/reports',
+            '/My files/reports',
+          );
+        });
+
+        await waitFor(() =>
+          expect(filesApi.renameFiles).toHaveBeenCalledOnce(),
+        );
+        expect(onNotification).not.toHaveBeenCalled();
+      });
+
       it('still renames a folder to a name that is not its parent name', async () => {
         const { result, filesApi, onNotification } = renderMutations();
         vi.mocked(filesApi.renameFiles).mockResolvedValue({

@@ -2,10 +2,7 @@
  * Pure name checks behind the create-folder and rename validators of
  * `useDialFileMutations`; the hooks wrap them in `useCallback`.
  */
-import {
-  getParentFolderPath,
-  isSameAsParentFolderName,
-} from '@epam/ai-dial-chat-shared';
+import { isSameAsParentFolderName } from '@epam/ai-dial-chat-shared';
 import type {
   DialCopiedItem,
   DialFile,
@@ -53,23 +50,21 @@ export const getPathParentFolderName = (
   );
 };
 
-/** Returns the name of the folder that holds `item`, read from `item.path`, or `undefined` when `item` sits in the listing root. */
-export const getItemParentFolderName = (
-  item: DialFile,
-  rootLabel: string,
-): string | undefined => getPathParentFolderName(item.path, rootLabel);
-
-/** Returns true when a folder in `items` that moves to another parent folder would sit directly inside a folder with its own name; the section root has no name and never matches. */
+/** Returns true when a folder in `items` would end up directly inside a folder with its own name; an item whose path does not change and the section root, which has no name, never match. */
 export const hasSameAsParentTransferItem = (
   items: DialCopiedItem[],
   rootLabel: string,
 ): boolean =>
   items.some((item) => {
     if (item.nodeType !== DialFileNodeType.FOLDER) return false;
-    /* Duplicate and rename keep the parent; the kit names the copy and `onRenameValidate` checks the rename. */
+    /*
+     * Only an unchanged path is exempt: a no-op rename of an existing
+     * `reports/reports` must keep working, while a rename or Duplicate that
+     * produces a same-named child (`reports/x` to `reports/reports`) is refused.
+     */
     if (
-      getParentFolderPath(item.sourceUrl) ===
-      getParentFolderPath(item.destinationUrl)
+      item.sourceUrl.replace(/\/+$/, '') ===
+      item.destinationUrl.replace(/\/+$/, '')
     ) {
       return false;
     }

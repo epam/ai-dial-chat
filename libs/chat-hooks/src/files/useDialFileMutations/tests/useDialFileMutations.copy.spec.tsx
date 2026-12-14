@@ -100,17 +100,31 @@ describe('useDialFileMutations', () => {
         expect(onNotification).not.toHaveBeenCalled();
       });
 
-      it('still duplicates a folder inside its own parent', async () => {
+      it('still duplicates a folder inside its own parent under another name', async () => {
         const { result, filesApi, onNotification } = renderMutations();
         vi.mocked(filesApi.copyFiles).mockResolvedValue({
           results: [
             {
               sourcePath: 'reports/x/',
-              destinationPath: 'reports/reports/',
+              destinationPath: 'reports/x copy/',
               success: true,
             },
           ],
         });
+
+        await act(async () => {
+          result.current.onCopyFiles(
+            [folderCopy('/My files/reports/x', '/My files/reports/x copy')],
+            '/My files/reports',
+          );
+        });
+
+        await waitFor(() => expect(filesApi.copyFiles).toHaveBeenCalledOnce());
+        expect(onNotification).not.toHaveBeenCalled();
+      });
+
+      it('refuses a copy into its own parent that is named like the parent', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
 
         await act(async () => {
           result.current.onCopyFiles(
@@ -119,8 +133,12 @@ describe('useDialFileMutations', () => {
           );
         });
 
-        await waitFor(() => expect(filesApi.copyFiles).toHaveBeenCalledOnce());
-        expect(onNotification).not.toHaveBeenCalled();
+        expect(filesApi.copyFiles).not.toHaveBeenCalled();
+        expect(onNotification).toHaveBeenCalledOnce();
+        expect(onNotification).toHaveBeenCalledWith({
+          variant: NotificationVariant.Error,
+          reason: FileManagerNotificationReason.TransferSameAsParentFolder,
+        });
       });
     });
     it('invalidates cache and reports a success event on full copy success', async () => {

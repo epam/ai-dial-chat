@@ -28,7 +28,7 @@ import type {
   UseDialFileMutationsResult,
 } from './dial-file-mutations.types';
 import {
-  getItemParentFolderName,
+  getPathParentFolderName,
   getRenameNameError,
   hasSameAsParentTransferItem,
 } from './file-name-validation';
@@ -98,7 +98,7 @@ export const useDialFileTransfer = ({
         item,
         currentFolder?.items ?? [],
         forbiddenSymbolsRegExp,
-        getItemParentFolderName(item, rootLabel),
+        getPathParentFolderName(item.path, rootLabel),
       ),
     [forbiddenSymbolsRegExp, currentFolder, rootLabel],
   );

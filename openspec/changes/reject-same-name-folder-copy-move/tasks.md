@@ -70,19 +70,20 @@ only through its root entry, as it does today, so no entry point, peer or bounda
 ## 3. Execution guard in `chat-hooks`
 
 - [x] 3.1 In `libs/chat-hooks/src/files/useDialFileMutations/file-name-validation.ts` extract the path
-      reading of `getItemParentFolderName` into `getPathParentFolderName(path, rootLabel)` (design D6;
-      `getItemParentFolderName` delegates, behaviour unchanged). Add an exported pure helper that takes
-      `DialCopiedItem[]` and `rootLabel` and returns whether any folder item whose source and
-      destination parent folders differ (compare with `getParentFolderPath` from
-      `@epam/ai-dial-chat-shared`, as `prepareMoveRenameItems` does) would sit under a parent whose
+      reading into `getPathParentFolderName(path, rootLabel)` (design D6; `onRenameValidate` calls it
+      with `item.path`, and the one-line `getItemParentFolderName` alias is removed). Add an exported pure helper that takes
+      `DialCopiedItem[]` and `rootLabel` and returns whether any folder item whose path changes
+      (`sourceUrl` differs from `destinationUrl` after trailing slashes are dropped, design D4)
+      would sit under a parent whose
       name `isSameAsParentFolderName` matches: the folder's name is the last non-empty segment of
       `destinationUrl`, its parent from `getPathParentFolderName(destinationUrl, rootLabel)`, the
       section root never matching. JSDoc on every export.
 - [x] 3.2 Unit tests in `libs/chat-hooks/src/files/useDialFileMutations/tests/file-name-validation.spec.ts`:
       conflicting folder; case and trailing-slash forms; both the virtual (`/My files/...`) and API path
       forms; destination parent is the root (allowed, including a folder named like the root label);
-      file item ignored; same-parent item (Duplicate / rename) ignored; mixed batch with one conflict;
-      grandparent name allowed; `getItemParentFolderName` results unchanged.
+      file item ignored; unchanged path ignored; rename or copy within the parent to the parent's name
+      flagged; mixed batch with one conflict;
+      grandparent name allowed; `getPathParentFolderName` results unchanged.
   - Verification: `npm run test:file -- libs/chat-hooks/src/files/useDialFileMutations/tests/file-name-validation.spec.ts`
 - [x] 3.3 Add `TransferSameAsParentFolder = 'transferSameAsParentFolder'` with a JSDoc to
       `FileManagerNotificationReason` in `libs/chat-hooks/src/files/dial-file-manager.types.ts`. In
