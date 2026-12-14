@@ -6,7 +6,7 @@ import {
   UnpublishOutcome,
   type DeploymentItemDto,
 } from '@epam/ai-dial-chat-api-client';
-import { PublishTargetTakenError } from '@epam/ai-dial-chat-hooks';
+import { PublishTargetTakenError } from '@epam/ai-dial-chat-hooks/catalog';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { PublicationRuleFunction } from '@epam/ai-dial-publish-panel';
 import { renderHook, waitFor } from '@testing-library/react';

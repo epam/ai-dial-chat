@@ -545,6 +545,7 @@
     "startedYesterday": "Yesterday {{time}}"
   },
   "conversationPanel": {
+    "draftLabel": "(draft)",
     "updatingTitles": "Updating conversation names…",
     "loading": "Loading conversations",
     "pinnedProjectsLoading": "Loading pinned projects",

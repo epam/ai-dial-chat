@@ -1,4 +1,5 @@
 export enum ConversationPanelI18nKeys {
+  DraftLabel = 'conversationPanel.draftLabel',
   UpdatingTitles = 'conversationPanel.updatingTitles',
   Loading = 'conversationPanel.loading',
   PinnedProjectsLoading = 'conversationPanel.pinnedProjectsLoading',

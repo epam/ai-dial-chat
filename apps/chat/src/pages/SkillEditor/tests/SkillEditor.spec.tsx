@@ -1,11 +1,11 @@
 import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
 import {
   isResourceCreateAdapter,
-  OrgUnitsStatus,
   type ResourceSaveAdapter,
   ResourceSaveOutcome,
   type ResourceSaveResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   act,

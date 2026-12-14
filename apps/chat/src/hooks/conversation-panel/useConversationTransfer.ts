@@ -1,9 +1,5 @@
 import { ResponseError } from '@epam/ai-dial-chat-api-client';
-import {
-  getApiErrorDetails,
-  safeDecodeURIComponent,
-  useImportFilePicker,
-} from '@epam/ai-dial-chat-hooks';
+import { useImportFilePicker } from '@epam/ai-dial-chat-hooks/conversation';
 import {
   ConversationTransferWarningCode,
   useConversationExport,
@@ -12,6 +8,10 @@ import {
   type ConversationTransferSuccessEvent,
   type ConversationTransferWarningEvent,
 } from '@epam/ai-dial-chat-hooks/conversation-transfer';
+import {
+  getApiErrorDetails,
+  safeDecodeURIComponent,
+} from '@epam/ai-dial-chat-hooks/utils';
 import {
   ConversationTransferErrorCode,
   toConversationTransferQueueItems as toTransferQueueItems,

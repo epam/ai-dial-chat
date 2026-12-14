@@ -1,4 +1,4 @@
-import { useShareLink } from '@epam/ai-dial-chat-hooks';
+import { useShareLink } from '@epam/ai-dial-chat-hooks/sharing';
 import { ShareLinkAccess, SharePopover } from '@epam/ai-dial-share';
 import type { FC } from 'react';
 import { memo } from 'react';

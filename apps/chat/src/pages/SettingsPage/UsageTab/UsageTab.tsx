@@ -1,16 +1,16 @@
 import {
-  formatUsageResetTime,
-  resolveSpendingLimitsMode,
-  SpendingLimitsMode,
-  omitAccountCostStats,
-  useUsageData,
-} from '@epam/ai-dial-chat-hooks';
-import {
   mapBudgetsToDashboard,
   mapOverallCostLimitsToPeriodStatuses,
   mapUsageDataToDashboard,
   mapUserUsageToModelLimits,
 } from '@epam/ai-dial-chat-hooks/usage';
+import {
+  formatUsageResetTime,
+  resolveSpendingLimitsMode,
+  SpendingLimitsMode,
+  omitAccountCostStats,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
+import { useUsageData } from '@epam/ai-dial-chat-hooks/utils';
 import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
 import {
   ModelLimitsSection,

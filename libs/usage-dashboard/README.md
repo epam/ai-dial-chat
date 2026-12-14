@@ -487,6 +487,28 @@ grid's accessible name — is omitted while loading.
 />
 ```
 
+#### Hiding columns
+
+Pass `hiddenColumns` (default: none) to leave columns out of the table, headers included. The members of
+`ModelLimitsColumn` are `Item`, `Day`, `Week`, `Month` and `Status`. The section never hides a column on its own;
+the host decides, and should memoize the array.
+
+```tsx
+import {
+  ModelLimitsColumn,
+  ModelLimitsSection,
+} from '@epam/ai-dial-usage-dashboard';
+
+const hiddenColumns = [ModelLimitsColumn.Week, ModelLimitsColumn.Month];
+
+<ModelLimitsSection
+  rows={rows}
+  labels={labels}
+  periodStatuses={periodStatuses}
+  hiddenColumns={hiddenColumns}
+/>;
+```
+
 ## Types
 
 - `UsageLimitStatus` — `Default | RunningLow | LimitReached`
@@ -505,13 +527,14 @@ grid's accessible name — is omitted while loading.
 - `SpendingBudgetsSectionTypography` — typography class overrides
 - `ModelLimitStatus` — `WithinLimits | RunningLow | LimitReached | NoLimit | Unavailable`
 - `ModelLimitMetricKind` — `Finite | Unlimited | Unavailable`
+- `ModelLimitsColumn` — `Item | Day | Week | Month | Status`
 - `ModelLimitMetricCell` — `{ kind, usedLabel?, totalLabel?, usedPercent?, status?, supportingLabel?, ariaLabel }`
 - `ModelLimitPeriodCell` — `{ tokens: ModelLimitMetricCell, cost: ModelLimitMetricCell }`
 - `ModelLimitPeriodStatus` — `{ status, tooltipLabel?, resetLabel?, resetIsoValue?, resetAriaLabel? }`
 - `ModelLimitPeriodStatuses` — `{ day, week, month }`
 - `ModelLimitRow` — `{ id, name, version?, avatarSrc?, typeLabel?, day, week, month, status }`
 - `ModelLimitsLabels` — `{ headingLabel, itemColumnLabel, dayColumnLabel, weekColumnLabel, monthColumnLabel, statusColumnLabel, tokensLabel, costLabel, modelTypeLabel, noLimitLabel, unavailableLabel, withinLimitsBadgeLabel, runningLowBadgeLabel, limitReachedBadgeLabel, noLimitBadgeLabel, unavailableBadgeLabel, emptyStateLabel, loadingLabel? }`
-- `ModelLimitsSectionProps` — `{ rows, labels, periodStatuses, styles?, isLoading? }`
+- `ModelLimitsSectionProps` — `{ rows, labels, periodStatuses, styles?, hiddenColumns?, isLoading? }`
 - `ModelLimitsStyles` — `{ colors?, typography? }`
 - `ModelLimitsColors` — CSS-custom-property color overrides for cell content: heading, heading count, name, model type, version, value, secondary value, progress, indicator, badge and neutral status colors
 - `ModelLimitsTypography` — typography class overrides

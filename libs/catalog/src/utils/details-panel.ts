@@ -6,7 +6,6 @@ import type {
 import type { CSSProperties } from 'react';
 import type { PublishedFolder } from '../models/details-panel';
 import type { ItemDetailsColors } from '../models/item-details-props';
-import { DetailsConfirmationKind } from '../types/details-confirmation';
 import {
   CredentialsLevel,
   ToolsetAuthenticationType,
@@ -86,20 +85,6 @@ export const defaultDeleteApiKeyConfirmMessage = (
   level === CredentialsLevel.Global
     ? 'Are you sure you want to delete the organization API key?'
     : 'Are you sure you want to delete your personal API key?';
-
-/*
- * Whether confirming a given step takes the item out of the caller's own
- * view. `Delete` destroys it and `Unshare` drops the caller's own grant, so
- * both close the whole panel; `Logout` and `RevokeAccess` leave the item
- * exactly where it was for the caller — revoking removes *other people's*
- * access — so those return to the details content instead.
- */
-/** Confirmation kinds that close the details panel once confirmed. */
-export const CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW =
-  new Set<DetailsConfirmationKind>([
-    DetailsConfirmationKind.Delete,
-    DetailsConfirmationKind.Unshare,
-  ]);
 
 /** Maps the details panel color overrides to the CSS custom properties its stylesheets read. */
 export const getDetailsPanelCssVars = (

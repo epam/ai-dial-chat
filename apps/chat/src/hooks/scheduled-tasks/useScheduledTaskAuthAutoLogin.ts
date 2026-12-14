@@ -2,8 +2,8 @@ import type {
   OfflineCredentialsConnectSettings,
   OfflineCredentialsLoginOutcome,
   OfflineCredentialsStatusResult,
-} from '@epam/ai-dial-chat-hooks';
-import { mapOfflineCredentialsResponse } from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/offline-credentials';
+import { mapOfflineCredentialsResponse } from '@epam/ai-dial-chat-hooks/offline-credentials';
 import { useCallback } from 'react';
 import { getOfflineCredentials } from '../../server-api/offline-credentials';
 import { useOfflineCredentialsLogin } from '../offlineCredentials/useOfflineCredentialsLogin';

@@ -1,4 +1,7 @@
-import { useOrgUnits, type UseOrgUnitsResult } from '@epam/ai-dial-chat-hooks';
+import {
+  useOrgUnits,
+  type UseOrgUnitsResult,
+} from '@epam/ai-dial-chat-hooks/utils';
 import {
   createContext,
   FC,

@@ -1,7 +1,7 @@
 import {
   prepareDownloadDestination,
   type UseDialFileManagerOptions,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import { triggerBrowserDownload } from '@epam/ai-dial-chat-hooks/utils';
 import { DialFileManagerActions } from '@epam/ai-dial-react-file-manager';
 import { useCallback, useEffect, useMemo } from 'react';

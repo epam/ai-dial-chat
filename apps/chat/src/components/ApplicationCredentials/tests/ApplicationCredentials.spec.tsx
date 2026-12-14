@@ -1,5 +1,5 @@
 import type { ApplicationExternalServiceDto } from '@epam/ai-dial-chat-api-client';
-import { ExternalServiceLoginOutcomeType } from '@epam/ai-dial-chat-hooks';
+import { ExternalServiceLoginOutcomeType } from '@epam/ai-dial-chat-hooks/external-services';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

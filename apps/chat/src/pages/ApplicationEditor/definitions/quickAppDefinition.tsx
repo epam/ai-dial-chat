@@ -1,6 +1,6 @@
 import { type DeploymentCreationFormValues } from '@epam/ai-dial-builder-form';
 import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
-import { isQuickAppSchema } from '@epam/ai-dial-chat-hooks';
+import { isQuickAppSchema } from '@epam/ai-dial-chat-hooks/utils';
 import {
   AppsEditorI18nKeys,
   BasicI18nKeys,

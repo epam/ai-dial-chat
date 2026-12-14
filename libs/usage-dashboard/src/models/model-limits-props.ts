@@ -218,6 +218,20 @@ export interface ModelLimitsStyles {
   typography?: ModelLimitsTypography;
 }
 
+/** Identifies one column of `ModelLimitsSection`; the values are the grid column ids. */
+export enum ModelLimitsColumn {
+  /** The model identity column. */
+  Item = 'item',
+  /** The current UTC day column. */
+  Day = 'day',
+  /** The current UTC week column. */
+  Week = 'week',
+  /** The current UTC month column. */
+  Month = 'month',
+  /** The overall status column. */
+  Status = 'status',
+}
+
 /** Props for `ModelLimitsSection`. */
 export interface ModelLimitsSectionProps {
   /** Rows to render, in display order. Each renders as one table row. */
@@ -228,6 +242,8 @@ export interface ModelLimitsSectionProps {
   periodStatuses: ModelLimitPeriodStatuses;
   /** Style overrides applied as CSS custom properties and typography class overrides. */
   styles?: ModelLimitsStyles;
+  /** Columns to leave out of the table, headers included. Memoize the array to avoid rebuilding the columns on every render. Defaults to no hidden column. */
+  hiddenColumns?: ModelLimitsColumn[];
   /** Whether the host is loading the rows for the first time; the table draws its skeleton rows and the heading hides the row count. Keep it `false` while refreshing rows already shown, which it would hide. Defaults to `false`. */
   isLoading?: boolean;
 }
