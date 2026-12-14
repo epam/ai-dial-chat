@@ -485,6 +485,59 @@ describe('NestOtelLogger', () => {
         expect(error.response.data.id_token).toBe(ID_TOKEN);
       });
 
+      it('masks the session and PKCE tokens chat-api stores under short keys', () => {
+        const writes = captureWrites();
+        const logger = new NestOtelLogger(ALL_LEVELS);
+        const session = {
+          at: 'session-access-token',
+          rt: 'session-refresh-token',
+          it: 'session-id-token',
+          csrf: 'session-csrf-token',
+        };
+        const transaction = {
+          codeVerifier: 'pkce-verifier',
+          tokenRequest: { code_verifier: 'pkce-verifier-wire' },
+        };
+
+        logger.warn(
+          'Session refresh failed',
+          new Error('refresh failed', { cause: { session, transaction } }),
+          'RefreshService',
+        );
+
+        const consoleText = writes.join('');
+        expect(consoleText).toContain('[REDACTED]');
+        for (const secret of [
+          ...Object.values(session),
+          transaction.codeVerifier,
+          transaction.tokenRequest.code_verifier,
+        ]) {
+          expect(consoleText).not.toContain(secret);
+        }
+      });
+
+      /* Pins the documented limit of `redact`: it sees only property keys. */
+      it('does not mask fetch Request/Response headers or rawHeaders values', () => {
+        const writes = captureWrites();
+        const logger = new NestOtelLogger(ALL_LEVELS);
+        const error = Object.assign(new Error('upstream failed'), {
+          request: new Request('https://core.example/openai/models', {
+            headers: { Authorization: BEARER },
+          }),
+          response: new Response(null, {
+            headers: { 'set-cookie': 'session=abc123' },
+          }),
+          rawHeaders: ['Api-Key', 'dial-api-key'],
+        });
+
+        logger.warn('Upstream call failed', error, 'DialService');
+
+        const consoleText = writes.join('');
+        expect(consoleText).toContain(BEARER);
+        expect(consoleText).toContain('session=abc123');
+        expect(consoleText).toContain('dial-api-key');
+      });
+
       it('leaves secrets interpolated into a string message as they are', () => {
         const writes = captureWrites();
         const logger = new NestOtelLogger(ALL_LEVELS);

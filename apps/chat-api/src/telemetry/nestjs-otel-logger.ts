@@ -29,8 +29,14 @@ const getOtelLogger = () => logs.getLogger('chat-api', packageJson.version);
  * in a logged object, error, `Headers` or URL (its `redact` option; matched at
  * any depth and case-insensitively, so `Authorization` and `authorization`
  * are one entry). The case-insensitive match does not join `snake_case` and
- * `camelCase`, so both spellings are listed. String messages and stacks are
- * not touched: a secret interpolated into a message is still printed.
+ * `camelCase`, so both spellings are listed.
+ *
+ * The redactor sees only property keys, so it does not cover:
+ * - string messages and stacks: a secret interpolated into a message is still printed;
+ * - the headers of a fetch `Request` or `Response`, which live in internal slots,
+ *   not in properties;
+ * - positional arrays such as `IncomingMessage.rawHeaders`, where a header value is
+ *   an array element, not the value of a named key.
  */
 export const LOG_REDACT_KEYS: readonly string[] = [
   'authorization',
@@ -51,6 +57,14 @@ export const LOG_REDACT_KEYS: readonly string[] = [
   'password',
   /* `openid-client`'s `RPError` copies the rejected ID token onto itself as `jwt`. */
   'jwt',
+  /* `SessionPayload` and `KnownToken` keep the access, refresh and ID tokens and the CSRF token under short keys. */
+  'at',
+  'rt',
+  'it',
+  'csrf',
+  /* `AuthTransaction` keeps the PKCE verifier as `codeVerifier`; the token request sends it as `code_verifier`. */
+  'codeVerifier',
+  'code_verifier',
 ];
 
 /* `ConsoleLogger.isStackFormat`: a first line, then an indented `at file:line:col` frame. */
@@ -143,8 +157,10 @@ export class NestOtelLogger extends ConsoleLogger {
    * default). The exported OTel record does not depend on this option.
    *
    * `redact` masks `LOG_REDACT_KEYS` in every object the console line prints,
-   * so a header or token inside an error or a structured parameter never
-   * reaches stdout even if a call site passes one.
+   * so a header or token held as a named property of an error or a
+   * structured parameter is printed as `[REDACTED]` even if a call site passes
+   * one. It is a backstop, not a guarantee: see `LOG_REDACT_KEYS` for what it
+   * does not cover (strings, fetch `Request`/`Response` headers, `rawHeaders`).
    */
   constructor(logLevels: LogLevel[]) {
     super({
