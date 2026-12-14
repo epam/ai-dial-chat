@@ -3,6 +3,7 @@ import type {
   ResourceFoldersResponseDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
+  createMergedFolderLister,
   mapResourceDependencyDto,
   ResourceNameConflictKind,
   ResourceSaveVersionError,
@@ -20,6 +21,7 @@ import {
   OrgUnitFolderGuardPurpose,
   OrgUnitsStatus,
 } from '@epam/ai-dial-chat-hooks/utils';
+import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   type CatalogEntityType,
   type OrgUnitNamespace,
@@ -53,6 +55,8 @@ import {
   type SaveNotifiableEntity,
   useResourceSaveNotification,
 } from '../../hooks/resource-save/useResourceSaveNotification';
+import { useUiFeature } from '../../hooks/useUiFeature';
+import { listFileFolders } from '../../server-api/files.api';
 import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   publishApiClient,
@@ -74,7 +78,7 @@ interface Props {
   onClose: () => void;
   /** The resource-specific save operations. */
   adapter: ResourceSaveAdapter;
-  /** Lists one level of the resource type's Personal folders. */
+  /** Lists one level of the resource type's Personal folders; the container merges it with the user's File Manager folders. */
   listPersonalFolders: (path: string) => Promise<ResourceFoldersResponseDto>;
   /** Full id of the saved resource being edited. */
   resourceId: string;
@@ -152,6 +156,15 @@ const ResourceSavePanelContainer: FC<Props> = ({
     [editorAdapter, t],
   );
   const organization = usePublishFolders();
+  // File Manager folders join Personal only where the File Manager itself is reachable.
+  const isFileManagerEnabled = useUiFeature(OverlayFeature.FileManager);
+  const listMergedPersonalFolders = useMemo(
+    () =>
+      isFileManagerEnabled
+        ? createMergedFolderLister([listPersonalFolders, listFileFolders])
+        : listPersonalFolders,
+    [isFileManagerEnabled, listPersonalFolders],
+  );
   const { canSaveDirectlyTo, getDisabledReason, canCreateFolderIn } =
     useOrgUnitFolderGuards({
       purpose: OrgUnitFolderGuardPurpose.Save,
@@ -277,7 +290,7 @@ const ResourceSavePanelContainer: FC<Props> = ({
     currentFolderPath,
     currentVersion,
     versionPattern: RESOURCE_VERSION_PATTERN,
-    listPersonalFolders,
+    listPersonalFolders: listMergedPersonalFolders,
     organizationFolders: canPublish ? organization : undefined,
     publishClient,
     canSaveDirectlyTo,
