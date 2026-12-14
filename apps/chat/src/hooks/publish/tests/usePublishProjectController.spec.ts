@@ -13,7 +13,9 @@ import { usePublishDependencyIconResolver } from '../usePublishDependencyIconRes
 import { usePublishProjectController } from '../usePublishProjectController';
 
 vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks/catalog')>()),
+  ...(await importOriginal<
+    typeof import('@epam/ai-dial-chat-hooks/catalog')
+  >()),
   usePublishHistory: vi.fn(() => []),
   usePublishDependencies: vi.fn(() => ({ dependencies: [], isLoading: false })),
   usePublishTargetGuard: vi.fn(() => ({})),

@@ -1,4 +1,7 @@
-import { type StartScheduledTaskApi, useStartScheduledTask as useStartScheduledTaskState } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
+import {
+  type StartScheduledTaskApi,
+  useStartScheduledTask as useStartScheduledTaskState,
+} from '@epam/ai-dial-chat-hooks/scheduled-tasks';
 import {
   getScheduledTaskRun,
   startScheduledTask,

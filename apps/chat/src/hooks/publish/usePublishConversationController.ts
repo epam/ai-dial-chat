@@ -1,4 +1,7 @@
-import { mapResourceDependencyDto, usePublishDependencies } from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  mapResourceDependencyDto,
+  usePublishDependencies,
+} from '@epam/ai-dial-chat-hooks/catalog';
 import type {
   PublicationRule,
   PublishDependency,

@@ -1,4 +1,8 @@
-import { useSigninInterrupt as useSigninInterruptState, type UseSigninInterruptOptions, type UseSigninInterruptResult } from '@epam/ai-dial-chat-hooks/external-services';
+import {
+  useSigninInterrupt as useSigninInterruptState,
+  type UseSigninInterruptOptions,
+  type UseSigninInterruptResult,
+} from '@epam/ai-dial-chat-hooks/external-services';
 import { getExternalService } from '../../server-api/external-services';
 import { getToolset } from '../../server-api/toolsets';
 

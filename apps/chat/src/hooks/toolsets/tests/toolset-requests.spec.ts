@@ -17,7 +17,9 @@ import {
 } from '../toolset-requests';
 
 vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks/catalog')>()),
+  ...(await importOriginal<
+    typeof import('@epam/ai-dial-chat-hooks/catalog')
+  >()),
   createToolsetCreateAdapter: vi.fn(() => 'create-adapter'),
   createToolsetSaveAdapter: vi.fn(() => 'save-adapter'),
 }));

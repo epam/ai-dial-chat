@@ -1,4 +1,7 @@
-import { createOAuthCallbackExchange, useOAuthCallbackCompletion as useOAuthCallbackCompletionState } from '@epam/ai-dial-chat-hooks/oauth';
+import {
+  createOAuthCallbackExchange,
+  useOAuthCallbackCompletion as useOAuthCallbackCompletionState,
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { signInExternalService } from '../../server-api/external-services';
 import { signInOfflineCredentials } from '../../server-api/offline-credentials';
 import { loginToolset } from '../../server-api/toolsets';

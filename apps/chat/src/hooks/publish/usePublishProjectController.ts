@@ -1,4 +1,12 @@
-import { mapPublishHistoryEntryDto, mapResourceDependencyDto, type PublishTargetGuard, toPublishRuleDto, usePublishDependencies, usePublishHistory, usePublishTargetGuard } from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  mapPublishHistoryEntryDto,
+  mapResourceDependencyDto,
+  type PublishTargetGuard,
+  toPublishRuleDto,
+  usePublishDependencies,
+  usePublishHistory,
+  usePublishTargetGuard,
+} from '@epam/ai-dial-chat-hooks/catalog';
 import type {
   PublicationRule,
   PublishDependency,

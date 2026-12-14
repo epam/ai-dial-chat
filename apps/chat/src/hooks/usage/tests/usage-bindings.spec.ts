@@ -48,7 +48,8 @@ describe('usage bindings', () => {
     const { rerender } = renderHook(() => useDeploymentUsageLimits('gpt-4'));
     rerender();
 
-    const calls = vi.mocked(usageLimitHooks.useDeploymentUsageLimits).mock.calls;
+    const calls = vi.mocked(usageLimitHooks.useDeploymentUsageLimits).mock
+      .calls;
     expect(calls[0]).toEqual([
       'gpt-4',
       { getDeploymentUsage, getAccountUsage: getUserUsage },

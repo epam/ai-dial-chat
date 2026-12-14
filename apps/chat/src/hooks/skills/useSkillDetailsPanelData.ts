@@ -1,4 +1,8 @@
-import { useSkillDetailsPanelData as useSkillDetailsPanelDataState, type UseSkillDetailsPanelDataOptions, type UseSkillDetailsPanelDataResult } from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  useSkillDetailsPanelData as useSkillDetailsPanelDataState,
+  type UseSkillDetailsPanelDataOptions,
+  type UseSkillDetailsPanelDataResult,
+} from '@epam/ai-dial-chat-hooks/catalog';
 import {
   downloadSkillFile,
   getSkillMetadata,

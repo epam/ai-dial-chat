@@ -1,4 +1,8 @@
-import { useAttachmentUpload as useAttachmentUploadState, type UseAttachmentUploadParams, type UseAttachmentUploadResult } from '@epam/ai-dial-chat-hooks/conversation';
+import {
+  useAttachmentUpload as useAttachmentUploadState,
+  type UseAttachmentUploadParams,
+  type UseAttachmentUploadResult,
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { filesApi } from '../../server-api/api-client';
 
 /** Parameters of the app's `useAttachmentUpload`: the lib's, without the client. */

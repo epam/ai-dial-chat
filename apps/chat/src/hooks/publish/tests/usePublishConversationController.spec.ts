@@ -10,7 +10,9 @@ import { usePublishConversationController } from '../usePublishConversationContr
 import { usePublishDependencyIconResolver } from '../usePublishDependencyIconResolver';
 
 vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks/catalog')>()),
+  ...(await importOriginal<
+    typeof import('@epam/ai-dial-chat-hooks/catalog')
+  >()),
   usePublishDependencies: vi.fn(() => ({ dependencies: [], isLoading: false })),
 }));
 vi.mock('../../../server-api/conversation-publish.api', () => ({

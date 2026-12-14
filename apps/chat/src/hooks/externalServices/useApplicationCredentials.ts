@@ -1,4 +1,7 @@
-import { useApplicationCredentials as useApplicationCredentialsState, type UseApplicationCredentialsParams } from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  useApplicationCredentials as useApplicationCredentialsState,
+  type UseApplicationCredentialsParams,
+} from '@epam/ai-dial-chat-hooks/catalog';
 import {
   externalServicesApi,
   offlineCredentialsApi,

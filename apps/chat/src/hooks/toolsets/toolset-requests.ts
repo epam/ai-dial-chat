@@ -2,7 +2,10 @@ import type {
   CreateToolsetBodyDto,
   DialToolsetDto,
 } from '@epam/ai-dial-chat-api-client';
-import { createToolsetCreateAdapter, createToolsetSaveAdapter } from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  createToolsetCreateAdapter,
+  createToolsetSaveAdapter,
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { McpDeploymentKind } from '@epam/ai-dial-mcp-apps';
 import type { ToolsetAuthFormData } from '@epam/ai-dial-toolset-editor';
 import { toolsetsApi } from '../../server-api/api-client';
