@@ -146,7 +146,9 @@ SHALL scroll inside the iframe. The bootstrap page SHALL report the content
 height by `postMessage` when the render message asks for it; the widget SHALL
 accept a height only from its own iframe's window and only when it is a finite
 positive number, and SHALL clamp every accepted value. Messages from any other
-source SHALL be ignored.
+source SHALL be ignored. Until the first accepted size message, and when none
+arrives, the frame body SHALL stay at the 100px minimum with the content
+scrolling inside.
 
 #### Scenario: Short content
 
@@ -157,6 +159,11 @@ source SHALL be ignored.
 
 - **WHEN** a widget's content is 5000px tall on a 900px-tall viewport
 - **THEN** the frame body is 540px tall (`60dvh`) and the content scrolls inside it
+
+#### Scenario: No size message arrives
+
+- **WHEN** a widget's HTML leaves a `<script>` unclosed, so the bootstrap's measuring script never runs
+- **THEN** the frame body stays 100px tall and the content scrolls inside it
 
 #### Scenario: Forged size message from another window
 
@@ -279,7 +286,9 @@ The repository SHALL document, for agent authors, how to return an inline HTML
 widget: the attachment `type` `text/html;profile=dial-inline`, `url` (a DIAL
 file) or `data` (inline text), the 1 MiB limit, the isolation rules (no network,
 inline scripts and styles only, `https:` images, styles and fonts allowed), the
-height limits, and that the operator must set `INLINE_HTML_WIDGETS_ENABLED=true`.
+height limits (including that viewport units such as `100vh`, and `height: 100%`
+on the root, make the widget follow the frame instead of its content, so authors
+should avoid them), and that the operator must set `INLINE_HTML_WIDGETS_ENABLED=true`.
 It lives in a new `docs/inline-html-widgets.md`, linked from
 `apps/chat-api/README.md` next to the variable and from `docs/architecture.md`.
 

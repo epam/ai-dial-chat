@@ -137,6 +137,11 @@ own scrolling.
   the closest "long content inside a message" precedent; `60dvh` is used by the
   skill editor and handles mobile browser chrome; 100px is the MCP inline
   preview's minimum body height. One relative rule fits desktop and mobile.
+- *No size yet:* until the first accepted size message, and for good if none
+  arrives, the frame body is at the 100px minimum and the content scrolls inside.
+  The measuring script is appended after the agent's HTML, so markup that
+  swallows it (an unclosed `<script>`, `<style>`, `<textarea>` or `<!--`) leaves
+  the widget at the minimum height.
 - *The listener:* one `message` listener per widget, removed on unmount, that
   ignores everything not from its own frame. The host page gets no other new
   listener. A host `message` listener that trusts any sender is how a
@@ -238,6 +243,12 @@ are added.
 - **[Fake chat UI]** A widget can draw something that looks like chat controls.
   → It is confined to its bordered frame with the chat's own header; it cannot
   draw outside it, navigate the page or submit forms.
+- **[Viewport units in content]** Content sized by the frame's own viewport
+  (`min-height: 100vh`, `height: 100%` on the root) makes the measured height
+  depend on the frame height, so the widget stays at the 100px minimum or grows
+  to `60dvh` instead of following its content. The clamp keeps it bounded. →
+  Not fixable on the host side; documented for agent authors in
+  `docs/inline-html-widgets.md`.
 - **[Size flip]** The 1 MiB gate is known only after the fetch, so an oversized
   widget shows a skeleton and then turns into a tile. → Rare, and the same
   limit the canvas applies.
