@@ -14,8 +14,7 @@ import {
   CatalogFolderRootKind,
   type CatalogFolderSelection,
 } from '../../types/catalog-folders';
-import { CatalogViewMode } from '../../types/view-mode';
-import { resolveTabText } from '../../utils/catalog-tabs';
+import { CatalogViewMode, ListMountState } from '../../types/view-mode';
 import type { ResolvedCatalogTitles } from '../../utils/catalog-titles';
 import { getTabCreateButtonConfig } from '../../utils/create-menu';
 import { getCatalogMarkdownLabels } from '../../utils/item-details-texts';
@@ -24,11 +23,9 @@ import { CardGridSkeleton } from '../CardGrid/CardGridSkeleton';
 import { ListView } from '../ListView/ListView';
 import { PersonalEmptyState } from '../PersonalEmptyState/PersonalEmptyState';
 import type { CreateButtonProps } from './CreateButton';
-import { ListMountState } from './hooks/useCatalogViewMode';
 
 export interface CatalogResultsProps extends Pick<
   CatalogProps,
-  | 'titles'
   | 'detailsTexts'
   | 'renderEmptyState'
   | 'createMenuByTab'
@@ -60,7 +57,6 @@ export interface CatalogResultsProps extends Pick<
 
 /** The Browse results slot: the skeleton, then an empty state, the card grid or the list view. */
 export const CatalogResults: FC<CatalogResultsProps> = ({
-  titles,
   resolvedTitles,
   detailsTexts,
   renderEmptyState,
@@ -90,6 +86,10 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
 }) => {
   const {
     noResultsTitle,
+    noResultsDescription,
+    emptyTitle: resolveEmptyTitle,
+    emptyDescription: resolveEmptyDescription,
+    noFolderLabel,
     myAppsEmptyTitle,
     myAppsEmptyDescription,
     featuredLabel,
@@ -101,11 +101,10 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
   const isNarrowed = query !== '' || filters.size > 0;
   const emptyTitle = isNarrowed
     ? noResultsTitle(query, activeTab)
-    : (resolveTabText(titles?.emptyTitle, activeTab) ?? 'No items yet');
+    : resolveEmptyTitle(activeTab);
   const emptyDescription = isNarrowed
-    ? (titles?.noResultsDescription ??
-      'Try a different search term or check your filters.')
-    : resolveTabText(titles?.emptyDescription, activeTab);
+    ? noResultsDescription
+    : resolveEmptyDescription(activeTab);
   /* Keyed on the strings, not `detailsTexts`, which hosts often pass inline;
    * a fresh object here would invalidate every virtual grid row. */
   const {
@@ -137,7 +136,7 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
       noResultsTitle: emptyTitle,
       noResultsDescription: emptyDescription,
       featuredLabel,
-      noFolderLabel: titles?.noFolderLabel,
+      noFolderLabel,
       credentialsBadgeLoggedOutLabel:
         detailsTexts?.credentialsBadgeLoggedOutLabel,
       /* The card stars read the same labels as the details panel's star. */
@@ -148,7 +147,7 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
       emptyTitle,
       emptyDescription,
       featuredLabel,
-      titles?.noFolderLabel,
+      noFolderLabel,
       detailsTexts?.credentialsBadgeLoggedOutLabel,
       detailsTexts?.addToFavoritesAriaLabel,
       detailsTexts?.removeFromFavoritesAriaLabel,

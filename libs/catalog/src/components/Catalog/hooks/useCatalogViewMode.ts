@@ -1,12 +1,5 @@
 import { startTransition, useCallback, useState } from 'react';
-import { CatalogViewMode } from '../../../types/view-mode';
-
-/** Whether the list view's table is mounted, and if so whether it is only prepared (hidden) or shown. */
-export enum ListMountState {
-  Unmounted = 'unmounted',
-  Prepared = 'prepared',
-  Shown = 'shown',
-}
+import { CatalogViewMode, ListMountState } from '../../../types/view-mode';
 
 interface UseCatalogViewModeParams {
   initialViewMode: CatalogViewMode;

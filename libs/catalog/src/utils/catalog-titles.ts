@@ -1,6 +1,7 @@
 import type { SelectOption } from '@epam/ai-dial-ui-kit';
 import type { CatalogTitles } from '../models/catalog-props';
 import { CatalogSortKey } from '../types/sort';
+import { resolveTabText } from './catalog-tabs';
 
 /** The `Catalog` copy with every English default applied. */
 export interface ResolvedCatalogTitles {
@@ -10,6 +11,13 @@ export interface ResolvedCatalogTitles {
   browseTitle: string;
   searchPlaceholder: string;
   noResultsTitle: (query: string, activeTab: string) => string;
+  noResultsDescription: string;
+  /** The empty-tab title for the active tab. */
+  emptyTitle: (activeTab: string) => string;
+  /** The empty-tab description for the active tab; `undefined` when the host sets none. */
+  emptyDescription: (activeTab: string) => string | undefined;
+  /** Optional: `undefined` when the host sets none. */
+  noFolderLabel: string | undefined;
   myAppsEmptyTitle: (activeTab: string) => string;
   myAppsEmptyDescription: string;
   featuredLabel: string;
@@ -25,9 +33,9 @@ export interface ResolvedCatalogTitles {
 
 /**
  * Applies the English defaults to the host's `titles`, so `Catalog` reads one
- * resolved value per label instead of repeating each fallback inline. Titles
- * that keep their own per-tab or optional semantics (`emptyTitle`,
- * `noResultsDescription`, the folder and filter labels) are not resolved here.
+ * resolved value per label instead of repeating each fallback inline. Per-tab
+ * titles resolve to a function of the active tab. The folder and filter labels
+ * other than `noFolderLabel` are not resolved here.
  */
 export const resolveCatalogTitles = (
   titles: CatalogTitles | undefined,
@@ -39,6 +47,14 @@ export const resolveCatalogTitles = (
   searchPlaceholder:
     titles?.searchPlaceholder ?? 'Search models, tools, agents…',
   noResultsTitle: titles?.noResultsTitle ?? (() => 'No items found'),
+  noResultsDescription:
+    titles?.noResultsDescription ??
+    'Try a different search term or check your filters.',
+  emptyTitle: (activeTab) =>
+    resolveTabText(titles?.emptyTitle, activeTab) ?? 'No items yet',
+  emptyDescription: (activeTab) =>
+    resolveTabText(titles?.emptyDescription, activeTab),
+  noFolderLabel: titles?.noFolderLabel,
   myAppsEmptyTitle: titles?.myAppsEmptyTitle ?? (() => 'No personal items yet'),
   myAppsEmptyDescription:
     titles?.myAppsEmptyDescription ??

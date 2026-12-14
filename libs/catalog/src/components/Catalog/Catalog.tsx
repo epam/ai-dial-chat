@@ -226,7 +226,6 @@ export const Catalog: FC<CatalogProps> = ({
     detailsPanelItem,
     isDetailsOpen,
     isDetailsLoading,
-    isSelectedItemStarred,
     handleOpenDetails,
     handleCloseDetails,
     handleLogin,
@@ -234,13 +233,15 @@ export const Catalog: FC<CatalogProps> = ({
     handleRepair,
   } = useCatalogDetails({
     items,
-    favorites,
     initialDetailsItemId,
     onFetchDetails,
     onLogin,
     onLogout,
     onRepair,
   });
+  const isDetailsItemStarred =
+    detailsPanelItem != null &&
+    favorites.some((f) => f.id === detailsPanelItem.id);
 
   const { folderFiltered, tabFiltered, tabCounts } = useCatalogResults({
     visibleItems,
@@ -502,7 +503,6 @@ export const Catalog: FC<CatalogProps> = ({
           <TabRowPlaceholder />
         )}
         <CatalogResults
-          titles={titles}
           resolvedTitles={resolvedTitles}
           detailsTexts={detailsTexts}
           renderEmptyState={renderEmptyState}
@@ -537,7 +537,7 @@ export const Catalog: FC<CatalogProps> = ({
           renderCredentials={renderCredentials}
           item={detailsPanelItem}
           isOpen={isDetailsOpen}
-          isStarred={isSelectedItemStarred}
+          isStarred={isDetailsItemStarred}
           isDetailsLoading={isDetailsLoading}
           isReadonly={isReadonly}
           onClose={handleCloseDetails}

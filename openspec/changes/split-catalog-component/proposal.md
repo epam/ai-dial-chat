@@ -30,11 +30,11 @@ The code moves verbatim into private modules. The public API and the rendered ou
   - `fetchDetails`, open, close, and `retryDetailsUntil` with `POST_AUTH_REFRESH_ATTEMPTS`/`POST_AUTH_REFRESH_DELAY_MS`;
   - the login, logout and repair wrappers;
   - the `initialDetailsItemId` effect, the items-sync effect and the open-on-next-frame effect;
-  - `detailsPanelItem` and `isSelectedItemStarred`.
+  - `detailsPanelItem`. `Catalog` computes the panel's starred flag from `detailsPanelItem` and the favorites.
 - `components/Catalog/hooks/useCatalogFavoritesStrip.ts`: non-hidden favorites, Favorites skeleton timing, the rendered/hand-off/leaving state and the strip's visibility rule.
-- `components/Catalog/hooks/useCatalogViewMode.ts`: view mode, the list mount state (`ListMountState`), the view-mode intent and change handlers.
-- `components/Catalog/CatalogResults.tsx`: the results slot (skeleton, custom/personal/default empty state, `CardGrid`, `ListView`), with the empty-state copy and the `cardGridTitles`/`cardMarkdownLabels` memos it alone uses.
-- `src/utils/catalog-titles.ts`: `resolveCatalogTitles(titles)`, a pure function that returns every default string and the sort options that `Catalog` resolves inline today.
+- `components/Catalog/hooks/useCatalogViewMode.ts`: view mode, the list mount state, the view-mode intent and change handlers. `ListMountState` moves to `src/types/view-mode.ts`.
+- `components/Catalog/CatalogResults.tsx`: the results slot (skeleton, custom/personal/default empty state, `CardGrid`, `ListView`), with the choice of empty-state copy and the `cardGridTitles`/`cardMarkdownLabels` memos it alone uses.
+- `src/utils/catalog-titles.ts`: `resolveCatalogTitles(titles)`, a pure function that returns every default string, including the per-tab empty copy, and the sort options that `Catalog` resolves inline today.
 - `Catalog.tsx` keeps the prop destructuring, the hook calls, the heading and Create button, the Favorites row, the toolbar, the tab row and the `DetailsPanel` forwarding.
 - New unit specs for every new hook and `resolveCatalogTitles`.
 - The "Only the active details request may update panel state" requirement of `catalog-item-details-fetch` names `useCatalogDetails` as the owner of the request token, instead of `Catalog.tsx`.

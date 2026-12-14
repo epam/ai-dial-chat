@@ -26,10 +26,7 @@ type UseCatalogDetailsParams = Pick<
   | 'onLogin'
   | 'onLogout'
   | 'onRepair'
-> & {
-  /** Non-hidden favorites, to tell whether the open item is starred. */
-  favorites: CatalogItem[];
-};
+>;
 
 /**
  * The details panel's state machine: which item is open, the open/close
@@ -39,7 +36,6 @@ type UseCatalogDetailsParams = Pick<
  */
 export const useCatalogDetails = ({
   items,
-  favorites,
   initialDetailsItemId,
   onFetchDetails,
   onLogin,
@@ -252,9 +248,6 @@ export const useCatalogDetails = ({
     };
   }, [selectedItem, fetchedDetails]);
 
-  const isSelectedItemStarred =
-    selectedItem != null && favorites.some((f) => f.id === selectedItem.id);
-
   useEffect(() => {
     if (selectedItem == null) return;
     const rafId = requestAnimationFrame(() => setIsDetailsOpen(true));
@@ -266,7 +259,6 @@ export const useCatalogDetails = ({
     isDetailsOpen,
     /* The panel shows its loading state only until the first result lands; a post-auth refetch keeps the previous snapshot. */
     isDetailsLoading: isDetailsLoading && fetchedDetails == null,
-    isSelectedItemStarred,
     handleOpenDetails,
     handleCloseDetails,
     handleLogin,

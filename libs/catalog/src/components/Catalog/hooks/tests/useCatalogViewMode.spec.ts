@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { CatalogViewMode } from '../../../../types/view-mode';
-import { ListMountState, useCatalogViewMode } from '../useCatalogViewMode';
+import { CatalogViewMode, ListMountState } from '../../../../types/view-mode';
+import { useCatalogViewMode } from '../useCatalogViewMode';
 
 const render = (initialViewMode: CatalogViewMode, canPrepareList: boolean) =>
   renderHook(

@@ -28,7 +28,7 @@ The hooks go in `libs/catalog/src/components/Catalog/hooks/`, one hook per file.
 
 `src/hooks/` stays for hooks shared across components, such as `useCatalogScrollToTop`, which `CatalogPickerModal` also uses.
 
-The pure `resolveCatalogTitles` goes in `src/utils/catalog-titles.ts`, beside `utils/catalog-tabs.ts` and `utils/catalog-filter.ts`.
+The pure `resolveCatalogTitles` goes in `src/utils/catalog-titles.ts`, beside `utils/catalog-tabs.ts` and `utils/catalog-filter.ts`. It holds every English default, including the per-tab empty copy (`emptyTitle(tab)`, `emptyDescription(tab)`), `noResultsDescription` and `noFolderLabel`, so no default is repeated in a component.
 
 None of the new modules is added to `src/index.ts` or `src/entry-points/*`.
 
@@ -46,13 +46,15 @@ _Alternative:_ `src/hooks/`. Rejected: that folder signals reuse across componen
    - `favorites` (non-hidden) and `favoritesLoading`;
    - `isFavoritesRendered`, `isFavoritesSkeletonHandoff` and `isFavoritesLeaving`;
    - `handleFavoritesExitComplete` and `isFavoritesVisible`.
-4. `useCatalogDetails({ items, favorites, initialDetailsItemId, onFetchDetails, onLogin, onLogout, onRepair })` returns:
-   - `detailsPanelItem`, `isDetailsOpen`, `isDetailsLoading`, `fetchedDetails` and `isSelectedItemStarred`;
+4. `useCatalogDetails({ items, initialDetailsItemId, onFetchDetails, onLogin, onLogout, onRepair })` returns:
+   - `detailsPanelItem`, `isDetailsOpen` and `isDetailsLoading`. `fetchedDetails` stays inside the hook: `isDetailsLoading` is returned as `isDetailsLoading && fetchedDetails == null`, so a post-auth refetch keeps the previous snapshot;
    - `handleOpenDetails`, `handleCloseDetails`, `handleLogin` and `handleLogout`;
    - `handleRepair`, which is `undefined` when `onRepair` is absent, as today's `onRepair ? handleRepair : undefined`.
 5. `useCatalogResults({ visibleItems, sortKey, query, filters, folderSelection, folderRoots, activeTab, tabs })` returns `folderFiltered`, `tabFiltered` and `tabCounts: Record<string, number>`.
 6. `useCatalogViewMode({ initialViewMode, canPrepareList })` returns `viewMode`, `listMountState`, `handleViewModeIntent` and `handleViewModeChange`. `canPrepareList` is computed in `Catalog` from `browseLoading.showContent && tabFiltered.length > 0`.
 7. `useCatalogScrollToTop` is called as today.
+
+`Catalog` computes the details panel's `isStarred` itself, from `detailsPanelItem?.id` and the non-hidden `favorites`. The details hook owns no favorites state, so it takes no `favorites` parameter and the call order does not tie it to `useCatalogFavoritesStrip`.
 
 The tab-row scroll effect and its `tabsRowRef` stay in `Catalog` because they touch the DOM. They are declared after `useCatalogBrowseState`, so the first-tab default effect still commits first.
 
@@ -62,11 +64,11 @@ The tab-row scroll effect and its `tabsRowRef` stay in `Catalog` because they to
 - `tabFiltered`, `query`, `filters`, `activeTab`, `folderSelection` and `viewMode`;
 - `listMountState`, `listViewRef` and `handleRowsScroll`;
 - the open-details handler (`onCardClick ?? handleOpenDetails`);
-- the resolved titles, the create-button props, and the props it forwards to `CardGrid` and `ListView`.
+- the resolved titles (no raw `titles`), the create-button props, and the props it forwards to `CardGrid` and `ListView`.
 
 `CatalogResults` owns:
 
-- the empty-title and empty-description resolution;
+- the choice between the no-results copy and the empty-tab copy, both read from the resolved titles;
 - `customEmptyState` and `isPersonalEmptyStateVisible`;
 - `emptyStateCreateButton`;
 - `cardMarkdownLabels` and `cardGridTitles`.
@@ -83,7 +85,7 @@ Every moved `useState`, `useRef`, `useCallback`, `useMemo` and `useEffect` keeps
 
 `POST_AUTH_REFRESH_ATTEMPTS`, `POST_AUTH_REFRESH_DELAY_MS` and their comment move into `useCatalogDetails.ts`.
 
-`ListMountState` moves to `useCatalogViewMode.ts`, still a string enum, and `CatalogResults` imports it from there.
+`ListMountState` moves to `src/types/view-mode.ts`, next to `CatalogViewMode`, still a string enum. `useCatalogViewMode` and `CatalogResults` import it from there. `src/index.ts` exports `CatalogViewMode` by name, so `ListMountState` stays private.
 
 ### D4: Per-tab counts become a memo
 
@@ -96,7 +98,7 @@ This is the only change that is not a verbatim move. It is safe because the pred
 ### D5: Effect order
 
 - Inside `useCatalogDetails`, effects keep their declaration order: close-timeout cleanup, `initialDetailsItemId`, items sync, then open on the next frame.
-- Across hooks, effects can now interleave differently from today, for example the details effects relative to the Favorites rendered effect. They touch disjoint state, so no ordering between them is observable.
+- Across hooks, the declaration order of all effects is unchanged from the base `Catalog.tsx`, because the hooks are called in the order their effects were declared.
 - The one cross-concern dependency, the first-tab default effect before the tab-row scroll, is preserved by the call order in D2.
 
 ### D6: Memoisation

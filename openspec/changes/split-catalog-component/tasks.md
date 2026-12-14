@@ -1,5 +1,3 @@
-Branch: `chore/split-catalog-component`, in the worktree `C:\tmp\split-catalog`.
-
 Per-slice check:
 
 - run `vitest run src/components/Catalog` in `libs/catalog`, with `Catalog.spec.tsx` and `Catalog.mobile.spec.tsx` unedited;
@@ -31,7 +29,7 @@ Architecture guard for every slice: the moved code stays inside `libs/catalog`. 
 ## 4. Favorites strip and view mode
 
 - [x] 4.1 Extract `components/Catalog/hooks/useCatalogFavoritesStrip.ts`: non-hidden favorites, `useSkeletonTiming` for Favorites, rendered/hand-off/leaving state, `handleFavoritesExitComplete` and `isFavoritesVisible` (design D3).
-- [x] 4.2 Extract `components/Catalog/hooks/useCatalogViewMode.ts`, with `ListMountState` moved there as a string enum.
+- [x] 4.2 Extract `components/Catalog/hooks/useCatalogViewMode.ts`, with `ListMountState` moved to `src/types/view-mode.ts` as a string enum.
 - [x] 4.3 Unit specs `hooks/tests/useCatalogFavoritesStrip.spec.ts` (leaving after the last favorite is removed, skeleton hand-off, read-only hides the strip) and `hooks/tests/useCatalogViewMode.spec.ts` (intent prepares the list only when `canPrepareList`, first list switch shows it, initial list view starts shown).
 
 ## 5. Details state
@@ -55,11 +53,20 @@ Architecture guard for every slice: the moved code stays inside `libs/catalog`. 
 - [x] 7.1 Confirm that both Catalog specs are byte-identical to the baseline (SHA-1), that `src/components/Catalog` still passes 209 of 209 tests plus the new specs, and that the `src/index.ts` export list is unchanged.
 
   Both specs match the baseline SHA-1 (`cd49766…`, `f51b0c9…`). `src/components/Catalog` passes 209 of 209. The new specs pass 41 of 41 (titles 5, browse state 7, results 7, favorites strip 6, view mode 5, details 11). `src/index.ts` and `src/entry-points` have no diff. A mutation that dropped the request-token guard failed 3 `useCatalogDetails` cases.
-- [x] 7.2 Run the whole `libs/catalog` Vitest suite, `tsc` on the lib's tsconfig and ESLint on `libs/catalog/src`. Nx is not run in the junctioned worktree. Then run `npm run validate:docs`, `npm run validate:specs` and `openspec validate split-catalog-component`.
+- [x] 7.2 Run the whole `libs/catalog` Vitest suite, `tsc` on the lib's tsconfig and ESLint on `libs/catalog/src`. Then run `npm run validate:docs`, `npm run validate:specs` and `openspec validate split-catalog-component`.
 
   Results:
   - `libs/catalog` Vitest: 1332 tests in 88 files pass.
   - `tsc -p tsconfig.lib.json`: 0 errors. `tsc -b tsconfig.spec.json`: 0 errors. Build mode is required because the spec config references the lib config. A plain `-p` run buried errors under TS6305 noise, which is how CI caught what the first push missed: two new specs built `CatalogItem` from a `Partial` spread without the `as CatalogItem` cast the other specs use.
   - ESLint: 0 problems. Prettier: clean.
   - `validate:docs` and `validate:specs` (0 errors) pass, and `openspec validate --strict` passes.
-- [x] 7.3 Follow-up note, not done in this change: the component-level cases in `Catalog.spec.tsx` that duplicate the new hook specs (details race, controlled and uncontrolled sort, filter and tab) are candidates for the next test-cleanup pass.
+  - CI on the PR head ran the Nx targets green: `Workspace lint and typecheck (all projects)`, the four `Unit tests` shards and `Packed library checks`.
+- [x] 7.3 Follow-up note, not done in this change: the component-level cases in `Catalog.spec.tsx` that duplicate the new hook specs (details race, controlled and uncontrolled sort, filter and tab) are candidates for the next test-cleanup pass. That pass also adds a `Catalog.spec.tsx` case for the details panel's `isStarred`, which `Catalog` now computes (8.2) and this change cannot add without editing the characterization spec.
+
+## 8. Review follow-ups
+
+- [x] 8.1 Resolve the per-tab empty copy, `noResultsDescription` and `noFolderLabel` in `resolveCatalogTitles`, and drop the raw `titles` prop from `CatalogResults`.
+- [x] 8.2 Drop the `favorites` parameter of `useCatalogDetails`; `Catalog` computes the details panel's `isStarred`.
+- [x] 8.3 Run the post-login retry bail-out case of `useCatalogDetails.spec.ts` on fake timers.
+- [x] 8.4 Move `ListMountState` to `src/types/view-mode.ts`.
+- [x] 8.5 Make D2 and D5 of `design.md` state the returned API and the unchanged effect order.

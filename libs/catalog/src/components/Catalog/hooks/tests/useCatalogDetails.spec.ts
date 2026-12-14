@@ -44,7 +44,6 @@ const render = (initial: Partial<Params>) =>
     (props: Partial<Params>) =>
       useCatalogDetails({
         items: [ITEM_A, ITEM_B],
-        favorites: [],
         ...props,
       }),
     { initialProps: initial },
@@ -154,24 +153,33 @@ describe('useCatalogDetails', () => {
   });
 
   it('stops the post-login refetch once the panel closes between attempts', async () => {
-    const onFetchDetails = vi.fn().mockResolvedValue(undefined);
-    const onLogin = vi.fn().mockResolvedValue(undefined);
-    const { result } = render({ onFetchDetails, onLogin });
-    await act(() => result.current.handleOpenDetails(ITEM_A));
-    onFetchDetails.mockClear();
+    vi.useFakeTimers();
+    try {
+      const onFetchDetails = vi.fn().mockResolvedValue(undefined);
+      const onLogin = vi.fn().mockResolvedValue(undefined);
+      const { result } = render({ onFetchDetails, onLogin });
+      await act(() => result.current.handleOpenDetails(ITEM_A));
+      onFetchDetails.mockClear();
 
-    let login!: Promise<void>;
-    act(() => {
-      login = result.current.handleLogin(ITEM_A, {
-        level: CredentialsLevel.User,
+      let login!: Promise<void>;
+      act(() => {
+        login = result.current.handleLogin(ITEM_A, {
+          level: CredentialsLevel.User,
+        });
       });
-    });
-    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledTimes(1));
-    act(() => result.current.handleCloseDetails());
-    await act(() => login);
+      /* Settle the login and the first refetch; the loop then sleeps before the next attempt. */
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(onFetchDetails).toHaveBeenCalledTimes(1);
 
-    expect(onLogin).toHaveBeenCalledTimes(1);
-    expect(onFetchDetails).toHaveBeenCalledTimes(1);
+      act(() => result.current.handleCloseDetails());
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      await act(() => login);
+
+      expect(onLogin).toHaveBeenCalledTimes(1);
+      expect(onFetchDetails).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('follows a corrected copy of the open item in items', async () => {
@@ -199,14 +207,6 @@ describe('useCatalogDetails', () => {
     rerender({ onFetchDetails, initialDetailsItemId: undefined });
     rerender({ onFetchDetails, initialDetailsItemId: 'b' });
     await waitFor(() => expect(onFetchDetails).toHaveBeenCalledTimes(2));
-  });
-
-  it('marks the open item as starred when it is a favorite', async () => {
-    const { result } = render({ favorites: [ITEM_A] });
-
-    await act(() => result.current.handleOpenDetails(ITEM_A));
-
-    expect(result.current.isSelectedItemStarred).toBe(true);
   });
 
   it('exposes handleRepair only when the host supplies onRepair', () => {

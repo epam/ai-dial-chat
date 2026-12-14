@@ -25,6 +25,24 @@ describe('resolveCatalogTitles', () => {
     });
     expect(resolved.noResultsTitle('q', 'tab')).toBe('No items found');
     expect(resolved.myAppsEmptyTitle('tab')).toBe('No personal items yet');
+    expect(resolved.noResultsDescription).toBe(
+      'Try a different search term or check your filters.',
+    );
+    expect(resolved.emptyTitle('tab')).toBe('No items yet');
+    expect(resolved.emptyDescription('tab')).toBeUndefined();
+    expect(resolved.noFolderLabel).toBeUndefined();
+  });
+
+  it('resolves per-tab empty copy as a string or a function of the tab', () => {
+    const resolved = resolveCatalogTitles({
+      emptyTitle: (tab) => `No ${tab} yet`,
+      emptyDescription: 'Add one to get started.',
+      noFolderLabel: 'No folder',
+    });
+
+    expect(resolved.emptyTitle('agents')).toBe('No agents yet');
+    expect(resolved.emptyDescription('agents')).toBe('Add one to get started.');
+    expect(resolved.noFolderLabel).toBe('No folder');
   });
 
   it('lets a supplied title win over its default', () => {
