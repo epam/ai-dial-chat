@@ -13,11 +13,11 @@ import { memo, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { AppsEditorI18nKeys } from '../../../constants/translation-keys';
+import { requestApplicationSchema } from '../../../hooks/application-editor/application-schema-request';
 import type {
   ApplicationSetupProps,
   SchemaApplicationSetup,
 } from '../../../models/application-editor';
-import { getApplicationSchema } from '../../../server-api/application-schemas';
 import { AppsEditorQuery } from '../../../types/apps-editor';
 import {
   getSchemaTopLevelDefaults,
@@ -51,10 +51,8 @@ const SchemaAppSetup: FC<Props> = ({
       }
       setHasLoadError(false);
       try {
-        // The DTO is the schema document the BFF returns verbatim; a failed request rejects and is handled below.
-        const loaded = (await getApplicationSchema(
-          schemaId,
-        )) as unknown as JsonSchema;
+        // A failed request rejects and is handled below.
+        const loaded = await requestApplicationSchema(schemaId);
         if (!isCancelled) setSchema(loaded);
       } catch {
         if (!isCancelled) setHasLoadError(true);

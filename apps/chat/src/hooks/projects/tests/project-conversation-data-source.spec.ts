@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ProjectsI18nKeys } from '../../constants/translation-keys';
+import { ProjectsI18nKeys } from '../../../constants/translation-keys';
 import {
   attachToProjectGeneration,
   deleteProjectConversation,
   getProjectConversation,
   markProjectConversationViewed,
   saveProjectConversation,
-} from '../../server-api/project-conversations.api';
+} from '../../../server-api/project-conversations.api';
 import { createProjectConversationDataSource } from '../project-conversation-data-source';
 
-vi.mock('../../server-api/project-conversations.api', () => ({
+vi.mock('../../../server-api/project-conversations.api', () => ({
   attachToProjectGeneration: vi.fn(),
   deleteProjectConversation: vi.fn(),
   getProjectConversation: vi.fn(),

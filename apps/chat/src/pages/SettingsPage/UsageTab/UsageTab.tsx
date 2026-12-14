@@ -10,7 +10,6 @@ import {
   SpendingLimitsMode,
   omitAccountCostStats,
 } from '@epam/ai-dial-chat-hooks/usage-limits';
-import { useUsageData } from '@epam/ai-dial-chat-hooks/utils';
 import { Spinner, LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
 import {
   ModelLimitsSection,
@@ -35,7 +34,7 @@ import { useNotification } from '../../../context/NotificationContext';
 import { useModelNameResolver } from '../../../hooks/catalog/useModelNameResolver';
 import { useResolveCatalogIconUrl } from '../../../hooks/catalog/useResolveCatalogIconUrl';
 import { useLanguage } from '../../../hooks/language/useLanguage';
-import { getUserUsage } from '../../../server-api/user-limits';
+import { useUsageData } from '../../../hooks/usage/useUsageData';
 import { resolveLocalizedText } from '../../../utils/locale';
 
 /*
@@ -64,7 +63,7 @@ const UsageTab: FC = () => {
     usage,
     isLoading: isUsageLoading,
     usageError,
-  } = useUsageData(getUserUsage, true, refreshToken);
+  } = useUsageData(true, refreshToken);
   const { items: deploymentItems, isLoading: isDeploymentsLoading } =
     useDeployments();
   const {

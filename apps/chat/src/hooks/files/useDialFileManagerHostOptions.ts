@@ -7,19 +7,19 @@ import { DialFileManagerActions } from '@epam/ai-dial-react-file-manager';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  buildFileManagerNotificationOptions,
+  buildValidationErrorMessage,
+  handleFileOperationSuccess,
+} from '../../components/DialFileManagerShell/file-manager-notification-adapter';
+import {
   ButtonsI18nKeys,
   DialFileManagerI18nKeys,
 } from '../../constants/translation-keys';
 import { useNotification } from '../../context/NotificationContext';
 import { useOrgUnitsContext } from '../../context/OrgUnitsContext';
-import { useMaxUploadFileSizeLabel } from '../../hooks/files/useMaxUploadFileSizeLabel';
-import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { dialFilesApiAdapter } from '../../server-api/dial-files-api.adapter';
-import {
-  buildFileManagerNotificationOptions,
-  buildValidationErrorMessage,
-  handleFileOperationSuccess,
-} from './file-manager-notification-adapter';
+import { useOperationNotification } from '../useOperationNotification';
+import { useMaxUploadFileSizeLabel } from './useMaxUploadFileSizeLabel';
 
 /** Options `useDialFileManager` needs beyond the per-call-site `bucket`/`activeTab`/`rootLabel`/`variant`/`actionProfile`/`forbiddenSymbolsRegExp` values. */
 type DialFileManagerHostOptions = Pick<

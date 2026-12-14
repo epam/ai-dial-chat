@@ -3,8 +3,6 @@ import type {
   ResourceFoldersResponseDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  createMergedFolderLister,
-  mapResourceDependencyDto,
   ResourceNameConflictKind,
   ResourceSaveVersionError,
   useResourceSavePanel,
@@ -21,7 +19,6 @@ import {
   OrgUnitFolderGuardPurpose,
   OrgUnitsStatus,
 } from '@epam/ai-dial-chat-hooks/utils';
-import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   type CatalogEntityType,
   type OrgUnitNamespace,
@@ -48,20 +45,14 @@ import {
 } from '../../context/AppConfigContext';
 import { useOrgUnitsContext } from '../../context/OrgUnitsContext';
 import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuards';
-import { usePublishDependencyIconResolver } from '../../hooks/publish/usePublishDependencyIconResolver';
 import { usePublishFolders } from '../../hooks/publish/usePublishFolders';
 import { useResourceVersionHistory } from '../../hooks/publish/useResourceVersionHistory';
 import {
   type SaveNotifiableEntity,
   useResourceSaveNotification,
 } from '../../hooks/resource-save/useResourceSaveNotification';
-import { useUiFeature } from '../../hooks/useUiFeature';
-import { listFileFolders } from '../../server-api/files.api';
-import { getPublishRules } from '../../server-api/publish-rules.api';
-import {
-  publishApiClient,
-  publishCatalogEntity,
-} from '../../server-api/publish.api';
+import { useResourceSavePersonalFolders } from '../../hooks/resource-save/useResourceSavePersonalFolders';
+import { useResourceSavePublishing } from '../../hooks/resource-save/useResourceSavePublishing';
 import { NotifiableEntity } from '../../types/entity-notification';
 import {
   getAccessRulesLabels,
@@ -112,14 +103,6 @@ interface Props {
   returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
-const publishClient = {
-  publishCatalogEntity,
-  checkPublishTarget: (
-    ...args: Parameters<typeof publishApiClient.checkPublishTarget>
-  ) => publishApiClient.checkPublishTarget(...args),
-  getPublishRules,
-};
-
 /** App adapter for the Save panel: translated copy, notifications and the app's API clients around `useResourceSavePanel`. */
 const ResourceSavePanelContainer: FC<Props> = ({
   isOpen,
@@ -156,15 +139,8 @@ const ResourceSavePanelContainer: FC<Props> = ({
     [editorAdapter, t],
   );
   const organization = usePublishFolders();
-  // File Manager folders join Personal only where the File Manager itself is reachable.
-  const isFileManagerEnabled = useUiFeature(OverlayFeature.FileManager);
-  const listMergedPersonalFolders = useMemo(
-    () =>
-      isFileManagerEnabled
-        ? createMergedFolderLister([listPersonalFolders, listFileFolders])
-        : listPersonalFolders,
-    [isFileManagerEnabled, listPersonalFolders],
-  );
+  const listMergedPersonalFolders =
+    useResourceSavePersonalFolders(listPersonalFolders);
   const { canSaveDirectlyTo, getDisabledReason, canCreateFolderIn } =
     useOrgUnitFolderGuards({
       purpose: OrgUnitFolderGuardPurpose.Save,
@@ -214,20 +190,8 @@ const ResourceSavePanelContainer: FC<Props> = ({
   /* Access rules and org units are mutually exclusive; rules are offered only while org units are off. */
   const arePublishAccessRulesEnabled = usePublishAccessRulesEnabled();
 
-  const resolveDependencyIcon = usePublishDependencyIconResolver();
-  const loadDependencies = useMemo(
-    () =>
-      dependencyValues &&
-      (async () =>
-        (
-          await publishApiClient.getApplicationValuesPublishDependencies(
-            dependencyValues,
-          )
-        ).dependencies.map((dependency) =>
-          mapResourceDependencyDto(dependency, resolveDependencyIcon),
-        )),
-    [dependencyValues, resolveDependencyIcon],
-  );
+  const { publishClient, loadDependencies } =
+    useResourceSavePublishing(dependencyValues);
 
   const isOrgUnitsEnabled = useFeatureFlag('orgUnitsEnabled');
   const {

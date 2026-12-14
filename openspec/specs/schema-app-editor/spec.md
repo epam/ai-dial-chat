@@ -39,7 +39,7 @@ While `useDeployments().isLoading` is true and `schemas` is empty, the page SHAL
 
 ### Requirement: The schema-app Setup renders the schema with SchemaRenderer
 
-`SchemaAppSetup` (`apps/chat/src/pages/ApplicationEditor/setup/SchemaAppSetup.tsx`) SHALL load the full JSON schema for `AppsEditorQuery.Schema` through `getApplicationSchema(schemaId)` (`apps/chat/src/server-api/application-schemas.ts`) in a `useEffect` with a cancelled flag, and render it with the kit's 2.0 `SchemaRenderer` (`variant={SchemaRendererVariant.Flat}`), which replaced the former 1.0 `DialSchemaRenderer`. Its `onChange` and `onDefaultValues` SHALL both write the whole value into the setup's `properties`. An empty schema id fails without a request.
+`SchemaAppSetup` (`apps/chat/src/pages/ApplicationEditor/setup/SchemaAppSetup.tsx`) SHALL load the full JSON schema for `AppsEditorQuery.Schema` through `requestApplicationSchema(schemaId)` (`apps/chat/src/hooks/application-editor/application-schema-request.ts`, which calls `getApplicationSchema` in `apps/chat/src/server-api/application-schemas.ts`) in a `useEffect` with a cancelled flag, and render it with the kit's 2.0 `SchemaRenderer` (`variant={SchemaRendererVariant.Flat}`), which replaced the former 1.0 `DialSchemaRenderer`. Its `onChange` and `onDefaultValues` SHALL both write the whole value into the setup's `properties`. An empty schema id fails without a request.
 
 `skipUntouched` SHALL be on while no submit is blocked and off while a missing required property blocks it (`skipUntouched={!errors.properties}`), so after a blocked Create/Save every missing required field is marked invalid, not only the touched ones (WCAG 3.3.1).
 

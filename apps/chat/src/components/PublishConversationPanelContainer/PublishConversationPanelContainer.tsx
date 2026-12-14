@@ -1,8 +1,4 @@
 import {
-  mapResourceDependencyDto,
-  usePublishDependencies,
-} from '@epam/ai-dial-chat-hooks/catalog';
-import {
   OrgUnitFolderGuardPurpose,
   toPublishDisabledReason,
 } from '@epam/ai-dial-chat-hooks/utils';
@@ -14,7 +10,7 @@ import {
   usePublishFlow,
 } from '@epam/ai-dial-publish-panel';
 import type { FC, RefObject } from 'react';
-import { memo, useCallback, useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
@@ -28,16 +24,11 @@ import {
   usePublishAccessRulesEnabled,
 } from '../../context/AppConfigContext';
 import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuards';
-import { usePublishDependencyIconResolver } from '../../hooks/publish/usePublishDependencyIconResolver';
+import { usePublishConversationController } from '../../hooks/publish/usePublishConversationController';
 import { usePublishErrorNotification } from '../../hooks/publish/usePublishErrorNotification';
 import { usePublishFolders } from '../../hooks/publish/usePublishFolders';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useUserProfile } from '../../hooks/user-profile/useUserProfile';
-import {
-  getConversationPublishDependencies,
-  publishConversation,
-} from '../../server-api/conversation-publish.api';
-import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   EntityOperation,
   NotifiableEntity,
@@ -126,20 +117,11 @@ const PublishConversationPanelContainer: FC<Props> = ({
 
   const resource: PublishResourceSummary = { title: conversationTitle };
 
-  const resolveDependencyIcon = usePublishDependencyIconResolver();
-  const loadDependencies = useCallback(
-    async (path: string) =>
-      (await getConversationPublishDependencies(path)).dependencies.map(
-        (dependency) =>
-          mapResourceDependencyDto(dependency, resolveDependencyIcon),
-      ),
-    [resolveDependencyIcon],
-  );
-  const dependencies = usePublishDependencies({
-    isOpen,
-    entityId: conversationPath,
-    loadDependencies,
-  });
+  const {
+    dependencies,
+    publishConversation,
+    fetchExistingRules,
+  } = usePublishConversationController({ isOpen, conversationPath });
 
   const publishFlow = usePublishFlow<PublishResourceSummary>({
     item: resource,
@@ -155,15 +137,10 @@ const PublishConversationPanelContainer: FC<Props> = ({
       _publishCredentials,
       rules,
     ) => {
-      await publishConversation(
-        conversationPath,
-        folderPath.join('/'),
-        author,
-        rules,
-      );
+      await publishConversation(folderPath, author, rules);
     },
     onFetchExistingRules: arePublishAccessRulesEnabled
-      ? (folderPath) => getPublishRules(folderPath.join('/'))
+      ? fetchExistingRules
       : undefined,
     onPublishSuccess: (_item, folderPath) => {
       rememberPublishFolder(folderPath);
