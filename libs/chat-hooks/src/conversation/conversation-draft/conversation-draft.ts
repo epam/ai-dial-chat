@@ -28,6 +28,10 @@ export interface ConversationDraftStore {
   remove: (conversationId: string) => void;
   /** Removes every draft the store holds. */
   clear: () => void;
+  /** Returns a stable snapshot of the stored draft ids; optional for host stores. */
+  listIds?(): readonly string[];
+  /** Subscribes to changes of the draft-id set and returns an unsubscribe function; optional for host stores. */
+  subscribe?(listener: () => void): () => void;
 }
 
 /** Options shared by both store factories. */

@@ -190,6 +190,51 @@ default for an unread title), and `styles.typography.fontFamily` sets its `font-
 (`--cp-list-font-family`). `ConversationPanel` forwards `fontFamily` but not
 `fontClassName`, which there names the title.
 
+#### Draft marker
+
+`ConversationItem.hasDraft` (default `false`) adds a visible label immediately
+after the title, in both row variants. The label is part of the row's link or
+button name, stays whole when the title ellipsizes, and remains outside the
+title's search highlight and tooltip. A row can show both draft and unread
+indicators. Without the flag its markup and spacing are unchanged.
+
+These overrides are available on `ConversationList`, `ConversationListSection`
+(`styles.list`) and `ConversationPanel`:
+
+| Field                                   | Default                                 | Meaning                                                |
+| --------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| `labels.draftLabel`                     | `'(draft)'`                             | Visible marker, including its punctuation.             |
+| `styles.typography.draftLabelClassName` | `'dial-small-text'`                     | Marker typography, independent of unread title weight. |
+| `styles.colors.draftLabel`              | `--text-secondary` (`#57647a` fallback) | Marker color through `--cp-draft-label`.               |
+
+The host decides which rows to flag; this library does not inspect drafts or
+storage. It adds no public `dial-cp-*` class for the marker.
+
+```tsx
+import {
+  ConversationList,
+  type ConversationItem,
+} from '@epam/ai-dial-conversation-panel';
+
+const conversations: ConversationItem[] = [
+  { id: 'quarterly-plan', title: 'Quarterly plan', hasDraft: true },
+];
+
+<ConversationList
+  conversations={conversations}
+  onSelectConversation={(id) => console.log(id)}
+  labels={{
+    emptyLabel: 'No chats',
+    noResultsLabel: 'No results',
+    draftLabel: '(brouillon)',
+  }}
+  styles={{
+    typography: { draftLabelClassName: 'dial-tiny-text' },
+    colors: { draftLabel: 'var(--text-primary)' },
+  }}
+/>;
+```
+
 ### ConversationListHeader
 
 The "Chats and tasks" row for a host that lays the list out itself: a title
@@ -734,6 +779,7 @@ interface ConversationItem {
   href?: string;
   leadingIcon?: ReactNode;
   isUnread?: boolean;
+  hasDraft?: boolean;
 }
 ```
 
@@ -746,6 +792,8 @@ interface ConversationItem {
   and the trigger takes its place; the label keeps announcing the state. The
   dot color is `colors.unreadDot`. `Indicator` rows show the unread state in
   their leading dot instead.
+- `hasDraft` displays `labels.draftLabel` after the title. Defaults to `false`;
+  the label, typography and color defaults are listed under [Draft marker](#draft-marker).
 
 ```tsx
 import type { ConversationItem } from '@epam/ai-dial-conversation-panel';

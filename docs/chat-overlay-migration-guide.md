@@ -774,6 +774,11 @@ list must include `conversation-drafts` to keep drafts. Leave it out to disable
 them; drafts stored while the key was on are then discarded. The New Chat
 screen never keeps a draft.
 
+The same `conversation-drafts` key enables the main sidebar's "(draft)"
+marker for inactive conversations with unsent input. Omitting the key disables
+the marker too. Pinned-project trees and project page lists show no marker;
+title search and highlighting never include the marker text.
+
 Disabled by default and enabled explicitly:
 
 ```text
