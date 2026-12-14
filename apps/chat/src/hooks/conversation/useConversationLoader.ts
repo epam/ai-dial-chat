@@ -58,6 +58,11 @@ interface Params {
   getGeneration: GenerationRegistry['getGeneration'];
   /** The load-time tool restore `useFormSchemaToolSync` returns. */
   restoreToolsForLoadedConversation: (id: string, messages: Message[]) => void;
+  /** The load-time orchestrator model restore `useOrchestratorModelSync` returns. */
+  restoreOrchestratorModelForLoadedConversation: (
+    id: string,
+    messages: Message[],
+  ) => void;
   setConversation: Dispatch<SetStateAction<Conversation | null>>;
   setIsFetching: Dispatch<SetStateAction<boolean>>;
   setLoadedConversationId: Dispatch<SetStateAction<string | undefined>>;
@@ -93,6 +98,7 @@ export const useConversationLoader = ({
   restoreBufferedGeneration,
   getGeneration,
   restoreToolsForLoadedConversation,
+  restoreOrchestratorModelForLoadedConversation,
   setConversation,
   setIsFetching,
   setLoadedConversationId,
@@ -169,6 +175,7 @@ export const useConversationLoader = ({
         }
 
         restoreToolsForLoadedConversation(id, result.messages);
+        restoreOrchestratorModelForLoadedConversation(id, result.messages);
 
         const lastMsg = result.messages[result.messages.length - 1];
 
@@ -269,6 +276,7 @@ export const useConversationLoader = ({
       navigate,
       restoreSelectedItemId,
       restoreToolsForLoadedConversation,
+      restoreOrchestratorModelForLoadedConversation,
       startStream,
       resumeIfAwaitingGeneration,
       restoreBufferedGeneration,

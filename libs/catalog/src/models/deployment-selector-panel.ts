@@ -26,6 +26,10 @@ export interface DeploymentSelectorPanelLabels {
   unavailableLabel?: string;
   /** Text announced while the list is loading. Default: `'Loading models…'`. */
   loadingLabel?: string;
+  /** Accessible label and header text for a multi-model row's "Use with" submenu/chevron. Default: `'Use with'`. */
+  useWithLabel?: string;
+  /** Accessible label for the mobile stacked "Use with" view's back control. Default: `'Back'`. */
+  backLabel?: string;
 }
 
 /** Color overrides for `DeploymentSelectorPanel`, applied as CSS custom properties. */
@@ -40,6 +44,10 @@ export interface DeploymentSelectorPanelColors {
   footerBorder?: string;
   /** Filled star icon color. Fallback: `--text-warning-icon`. */
   starFilled?: string;
+  /** Divider color between a multi-model row and its "Use with" chevron. Fallback: `--stroke-tertiary`. */
+  submenuDivider?: string;
+  /** "Use with" chevron icon color. Fallback: `--text-secondary`. */
+  submenuChevron?: string;
 }
 
 /** Props for `DeploymentSelectorPanel`. */
@@ -72,6 +80,8 @@ export interface DeploymentSelectorPanelProps {
   onToggleFavorite: (id: string, isFavorite: boolean) => Promise<void> | void;
   /** Called when the footer button is clicked. The panel calls `onClose` after it. */
   onBrowseCatalog?: () => void;
+  /** Called with an item's id and a `const` from its `orchestratorModelOptions` when the user picks one in the "Use with" submenu. The panel does not call `onClose` after it. */
+  onSelectOrchestratorModel?: (itemId: string, modelId: string) => void;
   /** Called by the panel to request that the parent popover close. */
   onClose: () => void;
   /** Localized string overrides. */

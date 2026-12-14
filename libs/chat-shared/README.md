@@ -181,6 +181,7 @@ import type {
 } from '@epam/ai-dial-chat-shared';
 import type { Theme, UserProfile, DialModel } from '@epam/ai-dial-chat-shared';
 import type { EntityHeaderItem } from '@epam/ai-dial-chat-shared';
+import type { OrchestratorModelOption } from '@epam/ai-dial-chat-shared';
 import {
   BackgroundGenerationStatus,
   CatalogEntityType,
@@ -228,6 +229,10 @@ without indexes it refers to the parent's array position (see `mapStages` in
 ### Conversation custom view state
 
 `Conversation.customViewState?: Record<string, unknown>` is an open, feature-keyed container for conversation-level view state that rides the existing save/read of the conversation. It is absent on every conversation that has none. A host reads and writes individual keys of this record at the application edge; the model itself imposes no schema on the keys.
+
+### Orchestrator model options
+
+`OrchestratorModelOption` (`const`/`title`) is one entry in a deployment configuration schema's `orchestrator_model` property `oneOf` array — the same `DeploymentConfigurationSchemaProperty.oneOf` shape `StarterOption` (`@epam/ai-dial-chat-shared`, documented in `libs/starter-buttons/README.md`) already uses for the `starter`/`button` property. `@epam/ai-dial-chat-hooks`'s `getOrchestratorModelOptions`/`getOrchestratorModelDefault` extract it.
 
 ### Annotation selectors
 

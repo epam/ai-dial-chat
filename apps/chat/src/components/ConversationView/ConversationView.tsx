@@ -31,6 +31,7 @@ import {
   mergeClasses,
   type Message as MessageType,
   type MessageRating,
+  type OrchestratorModelOption,
   type RequestSkill,
   type StarterOption,
   type ToolMenuItem,
@@ -187,6 +188,14 @@ interface Props {
   onToolToggle?: (toolId: string) => void;
   toolsMenuTitle?: string;
   toolsChipLabels?: ToolsChipLabels;
+  /** The active deployment's orchestrator model choices, when it offers two or more. */
+  orchestratorModelOptions?: OrchestratorModelOption[];
+  /** The orchestrator model id currently picked for the active deployment. */
+  selectedOrchestratorModelId?: string;
+  /** Sets the current orchestrator model pick for the active deployment. */
+  onOrchestratorModelChange?: (modelId: string) => void;
+  /** Presets the orchestrator model pick to apply once a given deployment becomes active (e.g. a pick made in the "Use with" submenu of a favorites-list row that isn't yet selected). */
+  presetOrchestratorModelSelection?: (itemId: string, modelId: string) => void;
   /**
    * Neutral content rendered inside the scrollable message container, above
    * the message list (e.g. the scheduled-task conversation summary banner).
@@ -251,6 +260,10 @@ const ConversationView: FC<Props> = ({
   onToolToggle,
   toolsMenuTitle,
   toolsChipLabels,
+  orchestratorModelOptions,
+  selectedOrchestratorModelId,
+  onOrchestratorModelChange,
+  presetOrchestratorModelSelection,
   topContent,
   hasMessageTimestamps = false,
 }) => {
@@ -259,7 +272,10 @@ const ConversationView: FC<Props> = ({
     renderOverlay,
     catalogModal,
     onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
+  } = useDeploymentSelectorOverlay({
+    selectedOrchestratorModelId,
+    onSelectOrchestratorModel: presetOrchestratorModelSelection,
+  });
   const { t } = useTranslation();
   /* The view's first commit is the first screen: deferred overlays and
    * preloads wait for it (`scheduleAfterLoadIdle`), so they stay out of the
@@ -280,7 +296,11 @@ const ConversationView: FC<Props> = ({
     fixedDeploymentItems,
     isInputDisabled,
     modelSelectorLabels,
-  } = useConversationDeploymentState({ fixedModel });
+  } = useConversationDeploymentState({
+    fixedModel,
+    orchestratorModelOptions,
+    selectedOrchestratorModelId,
+  });
   /* Set only while the reload notification is shown. */
   const retryConversationReload = hasConversationReloadError
     ? onRetryConversationReload
@@ -952,6 +972,12 @@ const ConversationView: FC<Props> = ({
                   selectedDeployment?.id ?? activeDeploymentId
                 }
                 onDeploymentChange={fixedModel ? undefined : setSelectedItemId}
+                onOrchestratorModelChange={
+                  fixedModel
+                    ? undefined
+                    : (_deploymentId, modelId) =>
+                        onOrchestratorModelChange?.(modelId)
+                }
                 isModelSelectorDisabled={isModelFixed}
                 isSendDisabled={
                   isDisabledSendEnabled ||

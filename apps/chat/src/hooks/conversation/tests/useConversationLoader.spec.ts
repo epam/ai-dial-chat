@@ -34,6 +34,7 @@ const mocks = {
   resumeIfAwaitingGeneration: vi.fn(),
   getGeneration: vi.fn(),
   restoreToolsForLoadedConversation: vi.fn(),
+  restoreOrchestratorModelForLoadedConversation: vi.fn(),
   setConversation: vi.fn(),
   setIsFetching: vi.fn(),
   setLoadedConversationId: vi.fn(),
@@ -62,6 +63,8 @@ const buildParams = (overrides: Partial<LoaderParams> = {}): LoaderParams => ({
   restoreBufferedGeneration: (_id, conversation) => conversation,
   getGeneration: mocks.getGeneration,
   restoreToolsForLoadedConversation: mocks.restoreToolsForLoadedConversation,
+  restoreOrchestratorModelForLoadedConversation:
+    mocks.restoreOrchestratorModelForLoadedConversation,
   setConversation: mocks.setConversation,
   setIsFetching: mocks.setIsFetching,
   setLoadedConversationId: mocks.setLoadedConversationId,

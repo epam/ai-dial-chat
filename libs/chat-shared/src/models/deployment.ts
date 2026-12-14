@@ -1,3 +1,4 @@
+import type { OrchestratorModelOption } from './deployment-configuration';
 import type { DeploymentFeatures } from './deployment-features';
 
 /** A host-agnostic view model for a single deployment shown in UI components. */
@@ -28,4 +29,8 @@ export interface DeploymentItem {
   isHidden?: boolean;
   /** Topics associated with the deployment. */
   topics?: string[];
+  /** Orchestrator model choices this deployment offers, when it has two or more. Empty or omitted means the item has no "Use with" submenu. */
+  orchestratorModelOptions?: OrchestratorModelOption[];
+  /** The currently picked orchestrator model id, when `orchestratorModelOptions` is non-empty. */
+  selectedOrchestratorModelId?: string;
 }

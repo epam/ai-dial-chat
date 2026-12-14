@@ -9,13 +9,13 @@ import {
 
 /** Whether at least one tool toggle in `value` is active. */
 export const hasActiveToolConfig = (
-  value: Record<string, boolean> | undefined,
+  value: Record<string, unknown> | undefined,
 ): boolean => value != null && Object.keys(value).length > 0;
 
 /** Returns `customContent` with `configuration_value` set to the active tool toggles, or `customContent` unchanged when none is active. */
 export const withToolConfiguration = (
   customContent: MessageCustomContent | undefined,
-  toolConfigurationValue: Record<string, boolean> | undefined,
+  toolConfigurationValue: Record<string, unknown> | undefined,
 ): MessageCustomContent | undefined =>
   hasActiveToolConfig(toolConfigurationValue)
     ? { ...customContent, configuration_value: toolConfigurationValue }

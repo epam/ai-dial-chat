@@ -92,8 +92,30 @@ export interface ModelSelectorLabels {
   searchPlaceholder?: string;
   /** Accessible label for the close button in the mobile bottom-sheet. Defaults to `'Close'`. */
   closeLabel?: string;
+  /** Accessible label for the back control in the mobile "Use with" stacked view. Defaults to `'Back'`. */
+  backLabel?: string;
   /** Tooltip shown when the selected deployment is no longer available (e.g. removed from the catalog). Defaults to `'This deployment is no longer available'`. */
   unavailableTooltip?: string;
+  /**
+   * Display name of the model currently picked for the selected agent's
+   * multiple orchestrator models. Rendered as a second line under the
+   * agent's name/version in the `modelPickerOverlay` chip. Absent when the
+   * agent has no such pick (a single-model agent, or none made yet).
+   */
+  pickedModelLabel?: string;
+  /**
+   * Already-translated tooltip shown on the `modelPickerOverlay` chip
+   * instead of the default `name · version` summary while `pickedModelLabel`
+   * is set (e.g. `'Agent: Agent47 / Model: GPT-4o'`). The lib performs no
+   * translation, so the host must supply the complete string.
+   */
+  agentModelTooltip?: string;
+  /**
+   * Heading of the "Use with" submenu listing a multi-model deployment's
+   * orchestrator models, and the submenu's accessible name. Defaults to
+   * `'Use with'`.
+   */
+  useWithLabel?: string;
 }
 
 /** Color overrides for the model menu, applied as CSS custom properties. */
@@ -116,6 +138,10 @@ export interface ModelMenuColors {
   checkIcon?: string;
   /** Background of the desktop dropdown panel when `modelPickerOverlay` supplies the content. Defaults to `--bg-layer-raised`. */
   overlayBackground?: string;
+  /** Color of the inline divider between a multi-model row's label and its "Use with" chevron. Defaults to `--stroke-tertiary`. */
+  submenuDivider?: string;
+  /** Color of the chevron that opens a multi-model row's "Use with" submenu. Defaults to `--text-primary`. */
+  submenuChevron?: string;
 }
 
 /**
@@ -413,6 +439,8 @@ export interface InputProps {
   selectedDeploymentId?: string | null;
   /** Called when the user selects a different deployment from the dropdown. Receives the selected item's `id`. */
   onDeploymentChange?: (id: string) => void;
+  /** Called with a deployment id and a picked model id when the user chooses one from a multi-model deployment row's "Use with" submenu, in the built-in dropdown (no `modelPickerOverlay`). */
+  onOrchestratorModelChange?: (deploymentId: string, modelId: string) => void;
   /** Labels shown inside the model selector dropdown for the trigger and various loading states. */
   modelSelectorLabels?: ModelSelectorLabels;
   /** Heading text shown in the mobile bottom-sheet add-menu. Defaults to `'Menu'`. */

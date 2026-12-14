@@ -7,6 +7,7 @@ import {
   StatusEvent,
   isStatusMessage,
 } from '@epam/ai-dial-chat-shared';
+import { ORCHESTRATOR_MODEL_PROPERTY_KEY } from './orchestrator-model-option';
 
 /**
  * Returns `true` when `message` is the actively-streaming assistant response.
@@ -94,6 +95,22 @@ export const getLastUserMessageToolConfiguration = (
     }
   }
   return undefined;
+};
+
+/**
+ * Returns `{ orchestrator_model: <pick> }` from the last user message's
+ * `configuration_value`, or `undefined` when it carries no such key. Used to
+ * restore the orchestrator model pick when a conversation is (re-)loaded,
+ * mirroring `getLastUserMessageToolConfiguration`.
+ */
+export const getLatestOrchestratorModelSelection = (
+  messages: Message[],
+): Record<'orchestrator_model', string> | undefined => {
+  const configurationValue = getLastUserMessageToolConfiguration(messages);
+  const value = configurationValue?.[ORCHESTRATOR_MODEL_PROPERTY_KEY];
+  return typeof value === 'string'
+    ? { [ORCHESTRATOR_MODEL_PROPERTY_KEY]: value }
+    : undefined;
 };
 
 /*

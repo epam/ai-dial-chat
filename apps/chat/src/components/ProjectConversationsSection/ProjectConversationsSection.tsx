@@ -2,6 +2,7 @@ import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog'
 import {
   attachmentsToDtos,
   hasActiveToolConfig,
+  useOrchestratorModelPicker,
   useToolsMenu,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import {
@@ -109,10 +110,30 @@ const ProjectConversationsSection: FC<Props> = ({
     error: deploymentsError,
   } = useDeployments();
   const {
+    orchestratorModelOptions,
+    orchestratorModelConfigurationValue,
+    selectedOrchestratorModelId,
+    onOrchestratorModelChange,
+    presetOrchestratorModelSelection,
+  } = useOrchestratorModelPicker({
+    selectedItemId,
+    selectedDeploymentConfiguration,
+  });
+  const handleSelectOrchestratorModel = useCallback(
+    (itemId: string, modelId: string) => {
+      setSelectedItemId(itemId);
+      presetOrchestratorModelSelection(itemId, modelId);
+    },
+    [setSelectedItemId, presetOrchestratorModelSelection],
+  );
+  const {
     renderOverlay,
     catalogModal,
     onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
+  } = useDeploymentSelectorOverlay({
+    selectedOrchestratorModelId,
+    onSelectOrchestratorModel: handleSelectOrchestratorModel,
+  });
 
   /* A model restored from a viewed chat must not leak into a new project chat, as on the new-conversation screen. */
   useEffect(() => {
@@ -131,6 +152,13 @@ const ProjectConversationsSection: FC<Props> = ({
         />
       ),
     },
+  );
+  const mergedToolConfigurationValue = useMemo(
+    (): Record<string, boolean | string> =>
+      orchestratorModelConfigurationValue
+        ? { ...toolConfigurationValue, ...orchestratorModelConfigurationValue }
+        : toolConfigurationValue,
+    [toolConfigurationValue, orchestratorModelConfigurationValue],
   );
   const selectedDeployment = useMemo(
     () => findDeploymentByIdOrReference(deployments, selectedItemId),
@@ -164,9 +192,23 @@ const ProjectConversationsSection: FC<Props> = ({
           iconUrl: iconUrl ? resolveCatalogIconUrl(iconUrl) : undefined,
           type,
           inputAttachmentTypes,
+          /* Only the active deployment's `/configuration` schema has been
+             fetched (`DeploymentsContext.selectedDeploymentConfiguration`),
+             so only its row can show a "Use with" submenu here. */
+          ...(id === selectedItemId && {
+            orchestratorModelOptions,
+            selectedOrchestratorModelId,
+          }),
         }),
       ),
-    [deployments, language, resolveCatalogIconUrl],
+    [
+      deployments,
+      language,
+      resolveCatalogIconUrl,
+      selectedItemId,
+      orchestratorModelOptions,
+      selectedOrchestratorModelId,
+    ],
   );
 
   /* The chat page renders from this instead of waiting for the project details, which read the whole project. */
@@ -196,8 +238,10 @@ const ProjectConversationsSection: FC<Props> = ({
             firstMessage: message,
             deploymentId: selectedItemId,
             attachments: attachmentsToDtos(attachments || []),
-            configurationValue: hasActiveToolConfig(toolConfigurationValue)
-              ? toolConfigurationValue
+            configurationValue: hasActiveToolConfig(
+              mergedToolConfigurationValue,
+            )
+              ? mergedToolConfigurationValue
               : undefined,
             skills: skillsForSend,
           },
@@ -241,7 +285,7 @@ const ProjectConversationsSection: FC<Props> = ({
       selectedSkills,
       showErrorNotification,
       t,
-      toolConfigurationValue,
+      mergedToolConfigurationValue,
     ],
   );
 
@@ -334,6 +378,9 @@ const ProjectConversationsSection: FC<Props> = ({
               onCreateConversation={handleCreateConversation}
               modelPickerOverlay={renderOverlay}
               onModelPickerOpenChange={onModelPickerOpenChange}
+              orchestratorModelOptions={orchestratorModelOptions}
+              selectedOrchestratorModelId={selectedOrchestratorModelId}
+              onOrchestratorModelChange={onOrchestratorModelChange}
               toolsMenuItems={toolsMenuItems}
               onToolToggle={onToolToggle}
               toolsMenuTitle={t(ToolsI18nKeys.MenuTitle)}

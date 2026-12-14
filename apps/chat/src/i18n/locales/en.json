@@ -400,7 +400,9 @@
     "refetchToolsetsFailed": "Failed to refresh toolsets. The Catalog list may be out of date.",
     "refetchDeploymentsFailed": "Failed to refresh applications. The Catalog list may be out of date.",
     "browseCatalogLabel": "Catalog",
-    "unavailableTooltip": "This deployment is no longer available"
+    "unavailableTooltip": "This deployment is no longer available",
+    "useWithLabel": "Use with",
+    "agentModelTooltip": "Agent: {{agentName}} / Model: {{modelName}}"
   },
   "promptSelector": {
     "addMenuLabel": "Prompts",

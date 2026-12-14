@@ -27,6 +27,8 @@ interface Props {
   deployments?: DeploymentItem[];
   selectedDeploymentId?: string | null;
   onDeploymentChange?: (id: string) => void;
+  /** Called with a deployment id and a picked model id when the user chooses one from a multi-model row's "Use with" submenu, in the built-in dropdown. */
+  onOrchestratorModelChange?: (deploymentId: string, modelId: string) => void;
   modelSelectorLabels?: ModelSelectorLabels;
   /** Host styling hooks for the menu panel, search row and deployment rows. */
   menuStyles?: ModelMenuStyles;
@@ -56,6 +58,7 @@ export const ModelSelectorControl: FC<Props> = ({
   deployments,
   selectedDeploymentId,
   onDeploymentChange,
+  onOrchestratorModelChange,
   modelSelectorLabels,
   menuStyles,
   nameClassName = 'dial-small-text',
@@ -99,6 +102,8 @@ export const ModelSelectorControl: FC<Props> = ({
     onDeploymentChange,
     modelSelectorLabels,
     styles: menuStyles,
+    onOrchestratorModelChange,
+    onRequestClose: () => setIsModelSheetOpen(false),
   });
 
   if (!deployments) {
@@ -217,11 +222,14 @@ export const ModelSelectorControl: FC<Props> = ({
             deployments={deployments}
             selectedDeploymentId={selectedDeploymentId}
             onSelect={(id) => onDeploymentChange?.(id)}
+            onOrchestratorModelChange={onOrchestratorModelChange}
             loadingLabel={modelSelectorLabels?.loading}
             errorLabel={modelSelectorLabels?.error}
             emptyLabel={modelSelectorLabels?.empty}
             style={style}
             menuStyles={menuStyles}
+            useWithLabel={modelSelectorLabels?.useWithLabel}
+            backLabel={modelSelectorLabels?.backLabel}
           />
         )}
       </>
@@ -229,9 +237,13 @@ export const ModelSelectorControl: FC<Props> = ({
   }
 
   if (modelPickerOverlay) {
-    const chipTooltip = selectedVersion
+    const pickedModelLabel = modelSelectorLabels?.pickedModelLabel;
+    const defaultChipTooltip = selectedVersion
       ? `${selectedLabel} · ${selectedVersion}`
       : selectedLabel;
+    const chipTooltip = pickedModelLabel
+      ? (modelSelectorLabels?.agentModelTooltip ?? defaultChipTooltip)
+      : defaultChipTooltip;
 
     return (
       <>
@@ -286,17 +298,30 @@ export const ModelSelectorControl: FC<Props> = ({
               iconAfter={caretIcon}
               textClassName="min-w-0"
               label={
-                <span className="flex max-w-[180px] min-w-0 items-baseline gap-1">
-                  <span
-                    className={mergeClasses(
-                      'max-w-[180px] shrink-0 truncate',
-                      nameClassName,
-                      styles.modelSelectorName,
+                <span className="flex max-w-[180px] min-w-0 flex-col">
+                  <span className="flex max-w-[180px] min-w-0 items-baseline gap-1">
+                    <span
+                      className={mergeClasses(
+                        'max-w-[180px] shrink-0 truncate',
+                        nameClassName,
+                        styles.modelSelectorName,
+                      )}
+                    >
+                      {selectedLabelPlaceholder ?? selectedLabel}
+                    </span>
+                    {!selectedLabelPlaceholder && selectedVersion && (
+                      <span
+                        className={mergeClasses(
+                          'min-w-0 truncate',
+                          versionClassName,
+                          styles.modelSelectorVersion,
+                        )}
+                      >
+                        {selectedVersion}
+                      </span>
                     )}
-                  >
-                    {selectedLabelPlaceholder ?? selectedLabel}
                   </span>
-                  {!selectedLabelPlaceholder && selectedVersion && (
+                  {!selectedLabelPlaceholder && pickedModelLabel && (
                     <span
                       className={mergeClasses(
                         'min-w-0 truncate',
@@ -304,7 +329,7 @@ export const ModelSelectorControl: FC<Props> = ({
                         styles.modelSelectorVersion,
                       )}
                     >
-                      {selectedVersion}
+                      {pickedModelLabel}
                     </span>
                   )}
                 </span>

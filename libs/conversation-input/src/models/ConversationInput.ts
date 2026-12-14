@@ -348,6 +348,8 @@ export interface ConversationInputProps {
   selectedDeploymentId?: string | null;
   /** Called when the user selects a different deployment from the dropdown. Receives the selected item's `id`. */
   onDeploymentChange?: (id: string) => void;
+  /** Called with a deployment id and a picked model id when the user chooses one from a multi-model deployment row's "Use with" submenu, in the built-in dropdown (no `modelPickerOverlay`). */
+  onOrchestratorModelChange?: (deploymentId: string, modelId: string) => void;
   /** Labels shown inside the model selector dropdown for the trigger and various loading states. */
   modelSelectorLabels?: ModelSelectorLabels;
   /** Accessible label for the send button. */

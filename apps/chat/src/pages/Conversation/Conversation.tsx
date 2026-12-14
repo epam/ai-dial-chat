@@ -7,6 +7,7 @@ import {
   getConversationPath,
   useConversationHandlers,
   useConversationStream,
+  useOrchestratorModelPicker,
   useToolsMenu,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import { ActiveScheduledTaskStatus } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
@@ -59,6 +60,7 @@ import { useConversationDisplayNameWatch } from '../../hooks/conversation/useCon
 import { useConversationLoader } from '../../hooks/conversation/useConversationLoader';
 import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToolSync';
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
+import { useOrchestratorModelSync } from '../../hooks/conversation/useOrchestratorModelSync';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
 import { useSourcesSidebarConversationSync } from '../../hooks/conversation/useSourcesSidebarConversationSync';
@@ -168,6 +170,17 @@ export const ConversationPage: FC<Props> = ({
         stroke={DIAL_KIT_ICON_STROKE}
       />
     ),
+  });
+  const {
+    orchestratorModelOptions,
+    selectedOrchestratorModelId,
+    onOrchestratorModelChange,
+    orchestratorModelConfigurationValue,
+    restoreOrchestratorModelSelection,
+    presetOrchestratorModelSelection,
+  } = useOrchestratorModelPicker({
+    selectedItemId: currentSelectedItemId,
+    selectedDeploymentConfiguration,
   });
   /*
    * `toolsMenuItems` is a new array on every render (the inline `toolIcon`
@@ -303,6 +316,9 @@ export const ConversationPage: FC<Props> = ({
     toolIds,
     restoreToolConfiguration,
   });
+
+  const restoreOrchestratorModelForLoadedConversation =
+    useOrchestratorModelSync({ restoreOrchestratorModelSelection });
 
   const addStatusMessage = useCallback(
     (msg: Message) => {
@@ -452,6 +468,7 @@ export const ConversationPage: FC<Props> = ({
     restoreBufferedGeneration,
     getGeneration,
     restoreToolsForLoadedConversation,
+    restoreOrchestratorModelForLoadedConversation,
     setConversation,
     setIsFetching,
     setLoadedConversationId,
@@ -498,7 +515,10 @@ export const ConversationPage: FC<Props> = ({
     resolveModelId,
     onConversationDeleted: handleConversationDeleted,
     showNetworkError: handleNetworkUploadError,
-    toolConfigurationValue,
+    toolConfigurationValue: {
+      ...toolConfigurationValue,
+      ...orchestratorModelConfigurationValue,
+    },
   });
 
   useOverlayConversationLoadedNotice({
@@ -763,6 +783,12 @@ export const ConversationPage: FC<Props> = ({
                 onToolToggle={onToolToggle}
                 toolsMenuTitle={t(ToolsI18nKeys.MenuTitle)}
                 toolsChipLabels={toolsChipLabels}
+                orchestratorModelOptions={orchestratorModelOptions}
+                selectedOrchestratorModelId={selectedOrchestratorModelId}
+                onOrchestratorModelChange={onOrchestratorModelChange}
+                presetOrchestratorModelSelection={
+                  presetOrchestratorModelSelection
+                }
                 topContent={topContent}
                 hasMessageTimestamps
               />

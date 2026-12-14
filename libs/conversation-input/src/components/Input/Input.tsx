@@ -100,6 +100,7 @@ export const Input = forwardRef<InputHandle, InputProps>(
       deployments,
       selectedDeploymentId,
       onDeploymentChange,
+      onOrchestratorModelChange,
       modelSelectorLabels,
       initialAttachments = [],
       hideAddButton = false,
@@ -708,6 +709,7 @@ export const Input = forwardRef<InputHandle, InputProps>(
                     deployments={deployments}
                     selectedDeploymentId={selectedDeploymentId}
                     onDeploymentChange={onDeploymentChange}
+                    onOrchestratorModelChange={onOrchestratorModelChange}
                     modelSelectorLabels={modelSelectorLabels}
                     menuStyles={modelMenu}
                     nameClassName={typography?.modelSelectorNameClassName}

@@ -7,6 +7,7 @@ import {
   getStarterConversationText,
   getStartersFromSchema,
   hasActiveToolConfig,
+  useOrchestratorModelPicker,
   useToolsMenu,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import {
@@ -333,6 +334,17 @@ const ConversationRoute: FC = () => {
     },
   );
 
+  const {
+    orchestratorModelOptions,
+    selectedOrchestratorModelId,
+    onOrchestratorModelChange,
+    orchestratorModelConfigurationValue,
+    presetOrchestratorModelSelection,
+  } = useOrchestratorModelPicker({
+    selectedItemId: visibleSelectedItemId,
+    selectedDeploymentConfiguration,
+  });
+
   const resolveCatalogIconUrl = useResolveCatalogIconUrl();
   const deploymentItems: DeploymentItem[] = useMemo(
     () =>
@@ -351,9 +363,23 @@ const ConversationRoute: FC = () => {
           iconUrl: iconUrl ? resolveCatalogIconUrl(iconUrl) : undefined,
           type,
           inputAttachmentTypes,
+          /* Only the active deployment's `/configuration` schema has been
+             fetched (`DeploymentsContext.selectedDeploymentConfiguration`),
+             so only its row can show a "Use with" submenu here. */
+          ...(id === visibleSelectedItemId && {
+            orchestratorModelOptions,
+            selectedOrchestratorModelId,
+          }),
         }),
       ),
-    [items, language, resolveCatalogIconUrl],
+    [
+      items,
+      language,
+      resolveCatalogIconUrl,
+      visibleSelectedItemId,
+      orchestratorModelOptions,
+      selectedOrchestratorModelId,
+    ],
   );
 
   const {
@@ -405,6 +431,11 @@ const ConversationRoute: FC = () => {
       if (!selectedItemId || customViewer) return;
       const attachmentDtos = attachmentsToDtos(attachments || []);
       const hasToolConfig = hasActiveToolConfig(toolConfigurationValue);
+      const mergedConfigurationValue = {
+        ...(hasToolConfig ? toolConfigurationValue : undefined),
+        ...orchestratorModelConfigurationValue,
+      };
+      const hasConfig = Object.keys(mergedConfigurationValue).length > 0;
       const skillsForSend = selectedSkills;
       resetSkillMentions();
 
@@ -414,7 +445,7 @@ const ConversationRoute: FC = () => {
           message,
           selectedItemId,
           attachmentDtos,
-          hasToolConfig ? toolConfigurationValue : undefined,
+          hasConfig ? mergedConfigurationValue : undefined,
           undefined,
           skillsForSend,
         );
@@ -468,6 +499,7 @@ const ConversationRoute: FC = () => {
       selectedItemId,
       customViewer,
       toolConfigurationValue,
+      orchestratorModelConfigurationValue,
       isIsolatedView,
       isolatedModelId,
       selectedSkills,
@@ -490,6 +522,7 @@ const ConversationRoute: FC = () => {
         const mergedConfigurationValue = {
           ...starterConfig,
           ...toolConfigurationValue,
+          ...orchestratorModelConfigurationValue,
         };
         const hasConfig = Object.keys(mergedConfigurationValue).length > 0;
         const createAndNavigate = async () => {
@@ -533,6 +566,7 @@ const ConversationRoute: FC = () => {
       showErrorNotification,
       t,
       toolConfigurationValue,
+      orchestratorModelConfigurationValue,
       isIsolatedView,
       isolatedModelId,
     ],
@@ -542,7 +576,10 @@ const ConversationRoute: FC = () => {
     renderOverlay,
     catalogModal,
     onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
+  } = useDeploymentSelectorOverlay({
+    selectedOrchestratorModelId,
+    onSelectOrchestratorModel: presetOrchestratorModelSelection,
+  });
 
   // TODO: remove in next release
   if (isIsolatedModelNotFound) {
@@ -585,6 +622,9 @@ const ConversationRoute: FC = () => {
         onCreateConversation={handleCreateConversation}
         modelPickerOverlay={renderOverlay}
         onModelPickerOpenChange={onModelPickerOpenChange}
+        orchestratorModelOptions={orchestratorModelOptions}
+        selectedOrchestratorModelId={selectedOrchestratorModelId}
+        onOrchestratorModelChange={onOrchestratorModelChange}
         toolsMenuItems={toolsMenuItems}
         onToolToggle={onToolToggle}
         toolsMenuTitle={t(ToolsI18nKeys.MenuTitle)}

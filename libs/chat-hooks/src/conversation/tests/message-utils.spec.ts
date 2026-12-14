@@ -10,6 +10,7 @@ import {
   getFormSchemaToolSyncKey,
   getLastDeploymentId,
   getLastUserMessageToolConfiguration,
+  getLatestOrchestratorModelSelection,
   getLatestToolConfiguration,
   getToolConfigurationFromFormSchema,
   isMessageStreaming,
@@ -187,6 +188,32 @@ describe('getLastUserMessageToolConfiguration', () => {
     expect(getLastUserMessageToolConfiguration([withConfig])).toEqual({
       deep_research: true,
     });
+  });
+});
+
+/*
+ * ---------------------------------------------------------------------------
+ * getLatestOrchestratorModelSelection
+ * ---------------------------------------------------------------------------
+ */
+
+describe('getLatestOrchestratorModelSelection', () => {
+  it('returns undefined when the last user message has no configuration_value', () => {
+    expect(
+      getLatestOrchestratorModelSelection([userMessage(), assistantMessage()]),
+    ).toBeUndefined();
+  });
+
+  it('returns the orchestrator_model key from the last user message', () => {
+    const withConfig: Message = {
+      ...userMessage('second'),
+      custom_content: {
+        configuration_value: { orchestrator_model: 'claude-sonnet-5-5' },
+      },
+    };
+    expect(
+      getLatestOrchestratorModelSelection([assistantMessage(), withConfig]),
+    ).toEqual({ orchestrator_model: 'claude-sonnet-5-5' });
   });
 });
 
