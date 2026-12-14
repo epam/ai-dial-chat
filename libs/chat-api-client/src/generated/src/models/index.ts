@@ -2029,6 +2029,12 @@ export interface ClientConfigDto {
    */
   allowedConnectOrigins?: Array<string>;
   /**
+   * Cross-origin image origins from MARKDOWN_IMAGE_ALLOWED_ORIGINS, including leading *. subdomain patterns, that Markdown messages may fetch. Empty by default: every external Markdown image is blocked and shown as a placeholder.
+   * @type {Array<string>}
+   * @memberof ClientConfigDto
+   */
+  markdownImageAllowedOrigins?: Array<string>;
+  /**
    * When set, the complete list of OverlayFeature values that are enabled (replace semantics). Sourced from ENABLED_UI_FEATURES, filtered to recognized values. When null, the compiled-in DEFAULT_ENABLED_UI_FEATURES baseline is used. Does not affect an overlay host that supplies its own enabledFeatures.
    * @type {Array<string>}
    * @memberof ClientConfigDto

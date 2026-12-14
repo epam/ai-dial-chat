@@ -1,6 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CHAT_SHARED_CLASS } from '../../../constants/public-class-names';
+import { MarkdownImagePolicyProvider } from '../../MarkdownImagePolicy/MarkdownImagePolicyProvider';
 import { MarkdownRenderer } from '../MarkdownRenderer';
 
 vi.mock('react-syntax-highlighter', () => ({
@@ -883,13 +885,13 @@ describe('MarkdownRenderer', () => {
         },
       ],
       [
-        'leaves non-file URLs unchanged',
+        'leaves same-origin non-file URLs unchanged',
         {
-          content: '![logo](https://example.com/logo.png)',
+          content: `![logo](${window.location.origin}/logo.png)`,
           role: 'img',
           accessibleName: 'logo',
           attribute: 'src',
-          expected: 'https://example.com/logo.png',
+          expected: `${window.location.origin}/logo.png`,
         },
       ],
     ])(
@@ -918,6 +920,151 @@ describe('MarkdownRenderer', () => {
       expect(
         screen.getByText('x', { selector: 'a' }).getAttribute('href'),
       ).toBe('');
+    });
+  });
+
+  describe('image policy', () => {
+    const EXTERNAL = 'https://other.example/x.png?d=secret';
+
+    const getExternalImageAttributes = () =>
+      // eslint-disable-next-line testing-library/no-node-access
+      Array.from(document.querySelectorAll('[src], [srcset]')).flatMap(
+        (element) =>
+          ['src', 'srcset']
+            .map((name) => element.getAttribute(name) ?? '')
+            .filter((value) => value.includes('other.example')),
+      );
+
+    it.each([
+      ['a markdown image', `![chart](${EXTERNAL})`],
+      ['a raw HTML image', `<img src="${EXTERNAL}" alt="chart">`],
+      ['a protocol-relative image', '![chart](//other.example/x.png)'],
+      [
+        'a backslash-prefixed raw HTML image',
+        '<img src="/\\other.example/x.png" alt="chart">',
+      ],
+    ])(
+      'blocks %s and shows the placeholder with its alt text',
+      (_name, content) => {
+        render(<MarkdownRenderer content={content} />);
+
+        expect(screen.queryByRole('img')).toBeNull();
+        expect(screen.getByText('External image blocked: chart')).toBeTruthy();
+        expect(getExternalImageAttributes()).toEqual([]);
+      },
+    );
+
+    it('shows the label alone when the blocked image has no alt text', () => {
+      render(<MarkdownRenderer content={`![](${EXTERNAL})`} />);
+
+      expect(screen.getByText('External image blocked')).toBeTruthy();
+    });
+
+    it.each([
+      ['an empty markdown image', '![chart]()'],
+      ['a raw HTML image without src', '<img alt="chart">'],
+      ['a data URL image', '![chart](data:image/png;base64,AAAA)'],
+    ])(
+      'renders %s as a plain img without src, not as blocked',
+      (_name, content) => {
+        render(<MarkdownRenderer content={content} />);
+
+        expect(screen.queryByText(/External image blocked/)).toBeNull();
+        const image = screen.getByRole('img', { name: 'chart' });
+        expect(image.hasAttribute('src')).toBe(false);
+      },
+    );
+
+    it('drops srcset from a raw HTML picture source', () => {
+      render(
+        <MarkdownRenderer
+          content={`<picture><source srcset="${EXTERNAL}"><img src="files/b/a.png" alt="a"></picture>`}
+        />,
+      );
+
+      expect(getExternalImageAttributes()).toEqual([]);
+      expect(screen.getByRole('img', { name: 'a' })).toBeTruthy();
+    });
+
+    it('renders an image whose origin the provider allows and still blocks others', () => {
+      const policy = {
+        isExternalImageAllowed: (url: URL) =>
+          url.origin === 'https://img.example.com',
+      };
+      render(
+        <MarkdownImagePolicyProvider policy={policy}>
+          <MarkdownRenderer
+            content={`![ok](https://img.example.com/a.png) ![no](${EXTERNAL})`}
+          />
+        </MarkdownImagePolicyProvider>,
+      );
+
+      expect(screen.getByRole('img', { name: 'ok' }).getAttribute('src')).toBe(
+        'https://img.example.com/a.png',
+      );
+      expect(screen.getByText('External image blocked: no')).toBeTruthy();
+    });
+
+    it('never calls the provider for a same-origin image', () => {
+      const isExternalImageAllowed = vi.fn(() => false);
+      render(
+        <MarkdownImagePolicyProvider policy={{ isExternalImageAllowed }}>
+          <MarkdownRenderer content="![chart](files/bucket/chart.png)" />
+        </MarkdownImagePolicyProvider>,
+      );
+
+      expect(screen.getByRole('img', { name: 'chart' })).toBeTruthy();
+      expect(isExternalImageAllowed).not.toHaveBeenCalled();
+    });
+
+    it('uses the provider label for the placeholder', () => {
+      render(
+        <MarkdownImagePolicyProvider
+          policy={{
+            isExternalImageAllowed: () => false,
+            labels: { blockedImage: 'Bild blockiert' },
+          }}
+        >
+          <MarkdownRenderer content={`![x](${EXTERNAL})`} />
+        </MarkdownImagePolicyProvider>,
+      );
+
+      expect(screen.getByText('Bild blockiert: x')).toBeTruthy();
+    });
+
+    it('gives a consumer img override no external src', () => {
+      const img = vi.fn(({ src }: { src?: string }) => <span>{src}</span>);
+      render(
+        <MarkdownRenderer content={`![x](${EXTERNAL})`} components={{ img }} />,
+      );
+
+      expect(img).toHaveBeenCalled();
+      expect(img.mock.calls.every(([props]) => !props.src)).toBe(true);
+    });
+
+    it('blocks an external image while streaming', async () => {
+      render(
+        <MarkdownRenderer
+          content={`![x](${EXTERNAL})`}
+          isStreaming
+          streamCharactersPerSecond={100000}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('External image blocked: x')).toBeTruthy();
+      });
+      expect(getExternalImageAttributes()).toEqual([]);
+    });
+
+    it('carries the public class on the placeholder', () => {
+      render(<MarkdownRenderer content={`![x](${EXTERNAL})`} />);
+
+      expect(
+        screen
+          .getByText('External image blocked: x')
+          .parentElement?.classList.contains(CHAT_SHARED_CLASS.blockedImage),
+      ).toBe(true);
     });
   });
 

@@ -17,12 +17,16 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
+import { useMarkdownImagePolicy } from '../../hooks/useMarkdownImagePolicy';
 import { useStreamedMarkdownContent } from '../../hooks/useStreamedMarkdownContent';
 import { CodeBlockTheme } from '../../types/code-editor';
+import { MarkdownImageUrlVerdict } from '../../types/markdown-image';
 import { buildCssVars } from '../../utils/build-css-vars';
 import { preprocessLaTeX } from '../../utils/latex';
 import { rehypeRawAsText } from '../../utils/markdown-html';
+import { classifyMarkdownImageUrl } from '../../utils/markdown-image-url';
 import { mergeClasses } from '../../utils/merge-class';
+import { BlockedMarkdownImage } from './BlockedMarkdownImage/BlockedMarkdownImage';
 import { MarkdownCodeBlock } from './CodeBlock/CodeBlock';
 import { rehypePreserveSpaces } from './markdown-whitespace';
 import styles from './MarkdownRenderer.module.scss';
@@ -88,6 +92,8 @@ export interface MarkdownRendererClassNames extends MarkdownTableClassNames {
   tableHeaderFont?: string;
   /** Extra classes on the scrollable wrapper around block (display) LaTeX formulas. */
   mathBlock?: string;
+  /** Typography class of the placeholder shown instead of a blocked image. Defaults to `'dial-tiny-text'`. */
+  blockedImage?: string;
 }
 
 /** Props for {@link MarkdownRenderer}. */
@@ -109,9 +115,10 @@ export interface MarkdownRendererProps {
   components?: Components;
   /**
    * Rewrites `href` and `src` values before they are rendered. The result is
-   * still passed through react-markdown's protocol allowlist. Hosts use this
-   * to map DIAL file ids (`files/{bucket}/{path}`) to download URLs. Defaults
-   * to no extra rewrite.
+   * still passed through react-markdown's protocol allowlist, and an image
+   * `src` must then be same-origin or allowed by the nearest
+   * `MarkdownImagePolicyProvider`. Hosts use this to map DIAL file ids
+   * (`files/{bucket}/{path}`) to download URLs. Defaults to no extra rewrite.
    */
   urlTransform?: (url: string) => string;
   /** Extra rehype plugins, applied after the built-in KaTeX pass. Defaults to none. */
@@ -174,6 +181,8 @@ export interface MarkdownRendererColors {
   mathScrollbar?: string;
   /** Focus-visible outline color of a scrollable display formula. Defaults to `--stroke-focus`. */
   mathFocus?: string;
+  /** Text and icon color of the placeholder shown instead of a blocked image. Defaults to `--text-primary`. */
+  blockedImageText?: string;
 }
 
 /**
@@ -290,6 +299,9 @@ const sanitizeRehypePlugin: NonNullable<Options['rehypePlugins']>[number] = [
        * DOM clobbering — `data-*` attributes are exempt.
        */
       cit: ['dataId'],
+      /* No `srcSet`: react-markdown's URL transform never visits it, so a
+         raw-HTML `<picture><source srcset>` would bypass the image policy. */
+      source: [],
       /* Only KaTeX's own wrapper classes — a class from raw model HTML is
            still dropped. `katex` is what marks a formula for MarkdownMathBlock. */
       span: [
@@ -316,16 +328,45 @@ const hasMathContent = (text: string): boolean =>
 /** Stable empty classNames object used as the default when no `classNames` prop is passed. */
 const EMPTY_CLASS_NAMES: MarkdownRendererClassNames = {};
 
+/*
+ * Elements whose `src` the browser fetches as an image. The sanitize schema
+ * strips every `source` attribute (`source: []`), so `source` only reaches
+ * the transform with a `src` when a host `rehypePlugins` entry adds one after
+ * sanitizing; it stays listed so such a plugin cannot bypass the policy.
+ */
+const IMAGE_SOURCE_TAGS = new Set(['img', 'source']);
+
+/*
+ * hast elements whose `src` the policy blanked. react-markdown hands the
+ * `img` component the same node object it passed to the URL transform, so the
+ * placeholder is shown only for an image that was really blocked, not for one
+ * whose `src` was empty or unfetchable to begin with.
+ */
+const policyBlockedImageNodes = new WeakSet<object>();
+
 /**
- * Applies an optional host rewrite, then react-markdown's protocol allowlist.
- * Hosts map DIAL `files/{bucket}/{path}` ids to download URLs without the
- * renderer constructing `/api` paths itself.
+ * Applies an optional host rewrite, then react-markdown's protocol allowlist,
+ * then blanks an image `src` the image policy does not allow. Hosts map DIAL
+ * `files/{bucket}/{path}` ids to download URLs without the renderer
+ * constructing `/api` paths itself.
  */
 const composeUrlTransform = (
   hostTransform: ((url: string) => string) | undefined,
+  isExternalImageAllowed: (url: URL) => boolean,
 ): UrlTransform => {
-  if (hostTransform == null) return defaultUrlTransform;
-  return (url) => defaultUrlTransform(hostTransform(url));
+  return (url, key, node) => {
+    const safeUrl = defaultUrlTransform(
+      hostTransform ? hostTransform(url) : url,
+    );
+    if (key !== 'src' || !IMAGE_SOURCE_TAGS.has(node.tagName)) return safeUrl;
+    const verdict = classifyMarkdownImageUrl(safeUrl, isExternalImageAllowed);
+    if (verdict === MarkdownImageUrlVerdict.Allowed) return safeUrl;
+    /* An empty `src` makes no request; the `img` component renders the placeholder. */
+    if (verdict === MarkdownImageUrlVerdict.Blocked) {
+      policyBlockedImageNodes.add(node);
+    }
+    return '';
+  };
 };
 
 /**
@@ -529,6 +570,16 @@ const buildMarkdownComponents = (
       {children}
     </blockquote>
   ),
+  /* `composeUrlTransform` has already blanked a blocked `src`. An empty `src`
+     the policy did not blank (`![x]()`, a `data:` URL) renders as a plain
+     `img` without `src`, which shows its alt text and fetches nothing. */
+  img: ({ node, src, alt, ...props }) => {
+    if (src) return <img src={src} alt={alt} {...props} />;
+    if (node != null && policyBlockedImageNodes.has(node)) {
+      return <BlockedMarkdownImage alt={alt} textClassName={cn.blockedImage} />;
+    }
+    return <img alt={alt} {...props} />;
+  },
   a: ({ href, children }) => (
     <a
       href={href}
@@ -732,11 +783,13 @@ export const MarkdownRenderer: FC<MarkdownRendererProps> = memo(
       '--cm-code-inline-text': colors?.inlineCodeText,
       '--cm-math-scrollbar': colors?.mathScrollbar,
       '--cm-math-focus': colors?.mathFocus,
+      '--cm-blocked-image-text': colors?.blockedImageText,
     });
 
+    const { isExternalImageAllowed } = useMarkdownImagePolicy();
     const effectiveUrlTransform = useMemo(
-      () => composeUrlTransform(urlTransform),
-      [urlTransform],
+      () => composeUrlTransform(urlTransform, isExternalImageAllowed),
+      [urlTransform, isExternalImageAllowed],
     );
 
     const mergedComponents = useMemo(

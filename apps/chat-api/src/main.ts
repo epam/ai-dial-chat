@@ -141,10 +141,15 @@ async function bootstrap() {
   const allowedConnectOrigins = configService.get('ALLOWED_CONNECT_ORIGINS', {
     infer: true,
   });
+  const allowedImageOrigins = configService.get(
+    'MARKDOWN_IMAGE_ALLOWED_ORIGINS',
+    { infer: true },
+  );
   app.use(
     helmet(
       createHelmetOptions(allowedIframeOrigins ?? [], secureTransport, {
         allowedConnectOrigins,
+        allowedImageOrigins,
       }),
     ),
   );
@@ -199,6 +204,7 @@ async function bootstrap() {
     await createFrontendMiddleware({
       allowedIframeOrigins: allowedIframeOrigins ?? [],
       allowedConnectOrigins,
+      allowedImageOrigins,
       secureTransport,
       cspMode: configService.get('CSP_MODE', { infer: true }),
       allowStyleAttributes: configService.get('CSP_ALLOW_STYLE_ATTRIBUTES', {

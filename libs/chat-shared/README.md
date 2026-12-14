@@ -155,6 +155,9 @@ markdown-only host. There is nothing left to avoid by doing so: the markdown sta
 as dependencies of this package, and the root entry no longer reaches the grid either, so
 a root import of the same names installs and bundles the same thing. The root entry
 continues to re-export these names, so existing root imports do not need to change.
+`MarkdownImagePolicyProvider`, `useMarkdownImagePolicy` and the policy types are
+exported from both entries and share one context, so a provider imported from either
+reaches every `MarkdownRenderer`.
 
 ```tsx
 import {
@@ -408,6 +411,17 @@ must explicitly override `components.cit` to turn it into interactive UI.
 Pass `urlTransform` to rewrite `href`/`src` values (for example mapping DIAL
 `files/{bucket}/{path}` ids to host download URLs) before they are rendered;
 the result still goes through react-markdown's protocol allowlist.
+An image is then fetched only when its final URL is same-origin with the page
+or the nearest `MarkdownImagePolicyProvider` allows it (see
+[Markdown image policy](#markdownimagepolicyprovider-and-usemarkdownimagepolicy));
+any other `http(s)` image, from markdown or raw HTML, renders as an inline
+placeholder with its alt text and makes no request. An image whose `src` is
+empty or could never be fetched (`![x]()`, a stripped `data:` URL) is not
+reported as blocked: it renders as an `img` without `src`. `srcset` is always
+stripped.
+`colors.blockedImageText` recolors the placeholder (`--cm-blocked-image-text`,
+default `--text-primary`) and `classNames.blockedImage` sets its typography
+(default `'dial-tiny-text'`).
 Raw HTML in `content` is parsed into elements (then sanitized) by default; set
 `isRawHtmlEnabled={false}` to show it as the literal characters instead, for
 text a person typed, such as a question about `<div>`. `rehypePlugins` adds
@@ -1466,6 +1480,44 @@ const useLeaveGuard = (isDirty: boolean) => {
 </UnsavedChangesProvider>;
 ```
 
+### MarkdownImagePolicyProvider and useMarkdownImagePolicy
+
+Decides which cross-origin images `MarkdownRenderer` may fetch. Without a
+provider every cross-origin image is blocked, so a host that never mounts one
+fails closed. Same-origin images always render and never reach the callback.
+
+- `MarkdownImagePolicyProvider` takes `policy` (`MarkdownImagePolicy`):
+  `isExternalImageAllowed(url: URL) => boolean`, called only for a parsed
+  cross-origin `http(s)` URL, and optional `labels`
+  (`MarkdownImagePolicyLabels`) with `blockedImage` (default
+  `'External image blocked'`). Memoize `policy` in the host.
+- `useMarkdownImagePolicy()` returns the nearest policy, or the blocking
+  default outside a provider; it does not throw.
+
+Only allow origins you control. An allowed origin that echoes its URL to a
+third party, such as an open image resizer, lets the image URL carry
+conversation text there again.
+
+```tsx
+import {
+  MarkdownImagePolicyProvider,
+  type MarkdownImagePolicy,
+} from '@epam/ai-dial-chat-shared';
+import { useMemo } from 'react';
+
+const policy = useMemo<MarkdownImagePolicy>(
+  () => ({
+    isExternalImageAllowed: (url) => url.origin === 'https://img.example.com',
+    labels: { blockedImage: t('chat.blockedExternalImage') },
+  }),
+  [t],
+);
+
+<MarkdownImagePolicyProvider policy={policy}>
+  <App />
+</MarkdownImagePolicyProvider>;
+```
+
 ## Utilities
 
 ```tsx
@@ -1935,6 +1987,7 @@ elements therefore carry a stable public class.
 | `table`           | `dial-chat-shared-table`             | The bordered container of a Markdown table                    |
 | `tableScroll`     | `dial-chat-shared-table-scroll`      | The scrolling box around a table, which owns its overflow     |
 | `mathBlock`       | `dial-chat-shared-math-block`        | The scrolling box around a display-math block                 |
+| `blockedImage`    | `dial-chat-shared-blocked-image`     | The inline placeholder shown instead of a blocked image       |
 
 ```tsx
 import { CHAT_SHARED_CLASS } from '@epam/ai-dial-chat-shared';

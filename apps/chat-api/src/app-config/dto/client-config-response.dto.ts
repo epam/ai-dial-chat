@@ -195,6 +195,15 @@ export class ClientConfigDto {
   })
   allowedConnectOrigins?: string[];
 
+  @ApiPropertyOptional({
+    description:
+      'Cross-origin image origins from MARKDOWN_IMAGE_ALLOWED_ORIGINS, including leading *. subdomain patterns, that Markdown messages may fetch. Empty by default: every external Markdown image is blocked and shown as a placeholder.',
+    type: [String],
+    default: [],
+    example: ['https://img.example.com'],
+  })
+  markdownImageAllowedOrigins?: string[];
+
   @ApiProperty({
     description:
       'When set, the complete list of OverlayFeature values that are enabled (replace semantics). Sourced from ENABLED_UI_FEATURES, filtered to recognized values. When null, the compiled-in DEFAULT_ENABLED_UI_FEATURES baseline is used. Does not affect an overlay host that supplies its own enabledFeatures.',

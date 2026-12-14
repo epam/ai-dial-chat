@@ -101,6 +101,9 @@ export {
   useUnsavedChanges,
   type UnsavedChangesContextValue,
 } from './components/UnsavedChangesProvider/unsaved-changes-context';
+export * from './models/markdown-image-policy';
+export * from './components/MarkdownImagePolicy/MarkdownImagePolicyProvider';
+export * from './hooks/useMarkdownImagePolicy';
 
 /*
  * Explicit `/index` avoids a declaration-resolution collision with this

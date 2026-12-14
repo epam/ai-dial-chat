@@ -711,6 +711,19 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     management: localOnlyKey(LocalOnlyReason.SecurityPolicy),
   },
   {
+    key: 'markdown.allowedImageOrigins',
+    type: 'config',
+    valueType: 'json',
+    visibility: 'client',
+    defaultValue: [],
+    critical: false,
+    description:
+      'Cross-origin image origins Markdown messages may fetch; also appended to CSP img-src. Empty blocks every external Markdown image.',
+    owner: 'chat-team',
+    envVar: 'MARKDOWN_IMAGE_ALLOWED_ORIGINS',
+    management: localOnlyKey(LocalOnlyReason.SecurityPolicy),
+  },
+  {
     key: 'overlay.allowedOrigins',
     type: 'config',
     valueType: 'json',
