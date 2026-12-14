@@ -4,10 +4,16 @@ export interface MarkdownImagePolicyLabels {
   blockedImage?: string;
 }
 
-/** Decides which cross-origin Markdown images may be fetched; same-origin images always render. */
+/** What the renderer knows about a Markdown image URL besides the URL itself. */
+export interface MarkdownImageUrlContext {
+  /** Whether the URL has the page's own origin. */
+  isSameOrigin: boolean;
+}
+
+/** Decides which Markdown images may be fetched, same-origin ones included. */
 export interface MarkdownImagePolicy {
-  /** Returns whether a cross-origin `http(s)` image URL may be fetched. Never called for same-origin URLs. */
-  isExternalImageAllowed: (url: URL) => boolean;
+  /** Returns whether an `http(s)` image URL, resolved against the page, may be fetched. */
+  isImageAllowed: (url: URL, context: MarkdownImageUrlContext) => boolean;
   /** Strings of the blocked-image placeholder. */
   labels?: MarkdownImagePolicyLabels;
 }

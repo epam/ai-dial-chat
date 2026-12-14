@@ -48,7 +48,7 @@ describe('BlockedMarkdownImage', () => {
     render(
       <MarkdownImagePolicyProvider
         policy={{
-          isExternalImageAllowed: () => false,
+          isImageAllowed: () => false,
           labels: { blockedImage: 'صورة محظورة' },
         }}
       >

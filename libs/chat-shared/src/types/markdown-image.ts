@@ -1,8 +1,8 @@
 /** Outcome of `classifyMarkdownImageUrl`. */
 export enum MarkdownImageUrlVerdict {
-  /** Same-origin, or cross-origin and accepted by the host policy. */
+  /** An `http(s)` URL the image policy accepts. */
   Allowed = 'allowed',
-  /** A fetchable cross-origin `http(s)` URL the host policy does not accept. */
+  /** A fetchable `http(s)` URL the image policy does not accept, same-origin or not. */
   Blocked = 'blocked',
   /** Empty, unparsable or not `http(s)`: the browser would never fetch it as an image. */
   Unfetchable = 'unfetchable',

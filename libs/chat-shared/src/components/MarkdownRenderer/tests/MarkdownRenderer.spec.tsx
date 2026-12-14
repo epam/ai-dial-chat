@@ -988,8 +988,7 @@ describe('MarkdownRenderer', () => {
 
     it('renders an image whose origin the provider allows and still blocks others', () => {
       const policy = {
-        isExternalImageAllowed: (url: URL) =>
-          url.origin === 'https://img.example.com',
+        isImageAllowed: (url: URL) => url.origin === 'https://img.example.com',
       };
       render(
         <MarkdownImagePolicyProvider policy={policy}>
@@ -1005,23 +1004,36 @@ describe('MarkdownRenderer', () => {
       expect(screen.getByText('External image blocked: no')).toBeTruthy();
     });
 
-    it('never calls the provider for a same-origin image', () => {
-      const isExternalImageAllowed = vi.fn(() => false);
+    it('renders a same-origin image without a provider', () => {
+      render(<MarkdownRenderer content="![chart](files/bucket/chart.png)" />);
+
+      expect(screen.getByRole('img', { name: 'chart' })).toBeTruthy();
+    });
+
+    it('blocks a same-origin image the provider rejects', () => {
+      const isImageAllowed = vi.fn(() => false);
       render(
-        <MarkdownImagePolicyProvider policy={{ isExternalImageAllowed }}>
-          <MarkdownRenderer content="![chart](files/bucket/chart.png)" />
+        <MarkdownImagePolicyProvider policy={{ isImageAllowed }}>
+          <MarkdownRenderer content="![chart](/api/v1/deployment-route/app/x?d=secret)" />
         </MarkdownImagePolicyProvider>,
       );
 
-      expect(screen.getByRole('img', { name: 'chart' })).toBeTruthy();
-      expect(isExternalImageAllowed).not.toHaveBeenCalled();
+      expect(screen.queryByRole('img')).toBeNull();
+      expect(screen.getByText('External image blocked: chart')).toBeTruthy();
+      expect(isImageAllowed).toHaveBeenCalledWith(
+        new URL(
+          '/api/v1/deployment-route/app/x?d=secret',
+          window.location.href,
+        ),
+        { isSameOrigin: true },
+      );
     });
 
     it('uses the provider label for the placeholder', () => {
       render(
         <MarkdownImagePolicyProvider
           policy={{
-            isExternalImageAllowed: () => false,
+            isImageAllowed: () => false,
             labels: { blockedImage: 'Bild blockiert' },
           }}
         >

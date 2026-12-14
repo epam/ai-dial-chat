@@ -64,6 +64,36 @@ describe('MarkdownImagePolicyHost', () => {
     expect(screen.queryByRole('img')).toBeNull();
   });
 
+  it('renders a DIAL file image from the download route', () => {
+    renderWithOrigins(
+      [],
+      '![chart](/api/v1/files/download?bucket=b&path=chart.png)',
+    );
+
+    expect(screen.getByRole('img', { name: 'chart' }).getAttribute('src')).toBe(
+      '/api/v1/files/download?bucket=b&path=chart.png',
+    );
+  });
+
+  it.each([
+    ['a deployment route', '/api/v1/deployment-route/my-app/x?d=secret'],
+    [
+      'an MCP app resource',
+      '/api/v1/toolsets/t/mcp-app-resource?resourceUri=ui://x/secret',
+    ],
+    ['a case variant of an API route', '/API/v1/files/download?path=secret'],
+  ])(
+    'blocks a same-origin image on %s even when the page origin is listed',
+    (_name, path) => {
+      renderWithOrigins([window.location.origin], `![leak](${path})`);
+
+      expect(screen.queryByRole('img')).toBeNull();
+      expect(
+        screen.getByText(`${ChatI18nKeys.BlockedExternalImage}: leak`),
+      ).toBeTruthy();
+    },
+  );
+
   it('keeps blocking while the config field is missing', () => {
     vi.mocked(useAppConfig).mockReturnValue({
       config: {},

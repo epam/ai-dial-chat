@@ -553,6 +553,7 @@ The package a user picks is saved as their DIAL Core default budget and sent as 
 | -------------------- | ----------------------------- |
 | `THEME_ICON`         | `/api/themes/icon`            |
 | `THEME_ASSETS`       | `/api/v1/themes/assets`       |
+| `FILES_DOWNLOAD`     | `/api/v1/files/download`      |
 | `CELEBRATION_ASSETS` | `/api/v1/celebrations/assets` |
 | `CHAT_COMPLETIONS`   | `/api/v1/chat/completions`    |
 | `CONVERSATIONS`      | `/api/v1/conversations`       |
@@ -603,9 +604,12 @@ Configured at startup:
   enables browser credentials for matching external HTTP(S) origins and rejects
   their redirects; the attachment library receives only the loader callback.
   `MARKDOWN_IMAGE_ALLOWED_ORIGINS` (default empty) lists the cross-origin hosts
-  Markdown images may load from: `MarkdownRenderer` renders only same-origin images
-  unless the app's `MarkdownImagePolicyProvider` callback, built from that list in
-  client config, allows the origin. The list is also appended to `img-src`.
+  Markdown images may load from: `MarkdownRenderer` passes every image URL to the
+  app's `MarkdownImagePolicyProvider` (`MarkdownImagePolicyHost`), which allows a
+  same-origin URL only on the app's own image endpoints (`isFirstPartyImagePath`;
+  BFF passthroughs such as `/api/v1/deployment-route` stay blocked) and a
+  cross-origin URL only from that list in client config. The list is also
+  appended to `img-src`.
   See the [configuration reference](../apps/chat-api/README.md#content-security-policy)
   for credentialed CORS and cookie requirements.
   Report-only mode accepts legacy HTML without the nonce marker with

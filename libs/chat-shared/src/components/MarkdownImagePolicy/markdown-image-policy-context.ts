@@ -4,11 +4,11 @@ import type {
   MarkdownImagePolicyLabels,
 } from '../../models/markdown-image-policy';
 
-/** Policy read by Markdown surfaces with no `MarkdownImagePolicyProvider` above them: every cross-origin image is blocked. */
+/** Policy read by Markdown surfaces with no `MarkdownImagePolicyProvider` above them: same-origin images render, cross-origin ones are blocked. */
 export const DEFAULT_MARKDOWN_IMAGE_POLICY: MarkdownImagePolicy & {
   labels: Required<MarkdownImagePolicyLabels>;
 } = {
-  isExternalImageAllowed: () => false,
+  isImageAllowed: (_url, { isSameOrigin }) => isSameOrigin,
   labels: { blockedImage: 'External image blocked' },
 };
 

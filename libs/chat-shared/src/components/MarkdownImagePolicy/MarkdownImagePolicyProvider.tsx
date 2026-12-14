@@ -7,7 +7,7 @@ import {
 
 /** Props for {@link MarkdownImagePolicyProvider}. */
 export interface MarkdownImagePolicyProviderProps {
-  /** Which cross-origin images Markdown below may fetch, and the placeholder strings. Memoize it in the host. */
+  /** Which images Markdown below may fetch, and the placeholder strings. Memoize it in the host. */
   policy: MarkdownImagePolicy;
   /** Subtree whose Markdown surfaces use the policy. */
   children: ReactNode;
@@ -19,7 +19,7 @@ export const MarkdownImagePolicyProvider: FC<
 > = ({ policy, children }) => {
   const value = useMemo<MarkdownImagePolicy>(
     () => ({
-      isExternalImageAllowed: policy.isExternalImageAllowed,
+      isImageAllowed: policy.isImageAllowed,
       labels: { ...DEFAULT_MARKDOWN_IMAGE_POLICY.labels, ...policy.labels },
     }),
     [policy],

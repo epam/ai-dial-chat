@@ -411,8 +411,9 @@ must explicitly override `components.cit` to turn it into interactive UI.
 Pass `urlTransform` to rewrite `href`/`src` values (for example mapping DIAL
 `files/{bucket}/{path}` ids to host download URLs) before they are rendered;
 the result still goes through react-markdown's protocol allowlist.
-An image is then fetched only when its final URL is same-origin with the page
-or the nearest `MarkdownImagePolicyProvider` allows it (see
+An image is then fetched only when the nearest `MarkdownImagePolicyProvider`
+allows its final URL, or, with no provider, when that URL is same-origin with
+the page (see
 [Markdown image policy](#markdownimagepolicyprovider-and-usemarkdownimagepolicy));
 any other `http(s)` image, from markdown or raw HTML, renders as an inline
 placeholder with its alt text and makes no request. An image whose `src` is
@@ -1541,21 +1542,25 @@ const useLeaveGuard = (isDirty: boolean) => {
 
 ### MarkdownImagePolicyProvider and useMarkdownImagePolicy
 
-Decides which cross-origin images `MarkdownRenderer` may fetch. Without a
-provider every cross-origin image is blocked, so a host that never mounts one
-fails closed. Same-origin images always render and never reach the callback.
+Decides which images `MarkdownRenderer` may fetch. Every parsed `http(s)`
+image URL reaches the policy, same-origin ones included. Without a provider
+same-origin images render and every cross-origin image is blocked.
 
 - `MarkdownImagePolicyProvider` takes `policy` (`MarkdownImagePolicy`):
-  `isExternalImageAllowed(url: URL) => boolean`, called only for a parsed
-  cross-origin `http(s)` URL, and optional `labels`
-  (`MarkdownImagePolicyLabels`) with `blockedImage` (default
-  `'External image blocked'`). Memoize `policy` in the host.
-- `useMarkdownImagePolicy()` returns the nearest policy, or the blocking
+  `isImageAllowed(url: URL, context: MarkdownImageUrlContext) => boolean`,
+  where `context.isSameOrigin` says whether `url` has the page's origin, and
+  optional `labels` (`MarkdownImagePolicyLabels`) with `blockedImage`
+  (default `'External image blocked'`). Memoize `policy` in the host.
+- `useMarkdownImagePolicy()` returns the nearest policy, or the same-origin-only
   default outside a provider; it does not throw.
 
-Only allow origins you control. An allowed origin that echoes its URL to a
-third party, such as an open image resizer, lets the image URL carry
-conversation text there again.
+Same-origin is not the same as first-party. If your origin serves routes that
+forward their path or query to someone else (a proxy to an application route or
+an MCP server, say), mount a provider that allows only your own image endpoints
+for same-origin URLs; the lib knows none of your routes. Likewise, only allow
+cross-origin origins you control: one that echoes its URL to a third party,
+such as an open image resizer, lets the image URL carry conversation text there
+again.
 
 ```tsx
 import {
@@ -1566,7 +1571,10 @@ import { useMemo } from 'react';
 
 const policy = useMemo<MarkdownImagePolicy>(
   () => ({
-    isExternalImageAllowed: (url) => url.origin === 'https://img.example.com',
+    isImageAllowed: (url, { isSameOrigin }) =>
+      isSameOrigin
+        ? url.pathname.startsWith('/files/')
+        : url.origin === 'https://img.example.com',
     labels: { blockedImage: t('chat.blockedExternalImage') },
   }),
   [t],

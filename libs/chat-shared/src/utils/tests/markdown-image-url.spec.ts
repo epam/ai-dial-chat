@@ -9,13 +9,25 @@ describe('classifyMarkdownImageUrl', () => {
     ['a relative path', 'files/bucket/a.png'],
     ['a root-relative BFF path', '/api/v1/files/download?bucket=b&path=a.png'],
     ['an absolute same-origin URL', `${window.location.origin}/a.png`],
-  ])('allows %s without asking the host', (_name, url) => {
-    const isExternalImageAllowed = vi.fn(denyAll);
+  ])('asks the host about %s as same-origin', (_name, url) => {
+    const isImageAllowed = vi.fn(() => true);
 
-    expect(classifyMarkdownImageUrl(url, isExternalImageAllowed)).toBe(
+    expect(classifyMarkdownImageUrl(url, isImageAllowed)).toBe(
       MarkdownImageUrlVerdict.Allowed,
     );
-    expect(isExternalImageAllowed).not.toHaveBeenCalled();
+    expect(isImageAllowed).toHaveBeenCalledWith(
+      new URL(url, window.location.href),
+      { isSameOrigin: true },
+    );
+  });
+
+  it('blocks a same-origin URL the host rejects', () => {
+    expect(
+      classifyMarkdownImageUrl(
+        '/api/v1/deployment-route/app/x?d=secret',
+        denyAll,
+      ),
+    ).toBe(MarkdownImageUrlVerdict.Blocked);
   });
 
   it.each([
@@ -23,23 +35,26 @@ describe('classifyMarkdownImageUrl', () => {
     ['an http URL', 'http://other.example/a.png'],
     ['a protocol-relative URL', '//other.example/a.png'],
     ['a backslash-prefixed URL', '/\\other.example/a.png'],
-  ])('blocks %s by default', (_name, url) => {
-    expect(classifyMarkdownImageUrl(url, denyAll)).toBe(
+  ])('asks the host about %s as cross-origin', (_name, url) => {
+    const isImageAllowed = vi.fn(denyAll);
+
+    expect(classifyMarkdownImageUrl(url, isImageAllowed)).toBe(
       MarkdownImageUrlVerdict.Blocked,
     );
+    expect(isImageAllowed).toHaveBeenCalledWith(expect.any(URL), {
+      isSameOrigin: false,
+    });
   });
 
   it('passes the parsed cross-origin URL to the host', () => {
-    const isExternalImageAllowed = vi.fn(() => true);
+    const isImageAllowed = vi.fn(() => true);
 
     expect(
-      classifyMarkdownImageUrl(
-        '//img.example.com/a.png',
-        isExternalImageAllowed,
-      ),
+      classifyMarkdownImageUrl('//img.example.com/a.png', isImageAllowed),
     ).toBe(MarkdownImageUrlVerdict.Allowed);
-    expect(isExternalImageAllowed).toHaveBeenCalledWith(
+    expect(isImageAllowed).toHaveBeenCalledWith(
       new URL(`${window.location.protocol}//img.example.com/a.png`),
+      { isSameOrigin: false },
     );
   });
 
@@ -52,12 +67,12 @@ describe('classifyMarkdownImageUrl', () => {
   ])(
     'marks %s unfetchable even when the host allows everything',
     (_name, url) => {
-      const isExternalImageAllowed = vi.fn(() => true);
+      const isImageAllowed = vi.fn(() => true);
 
-      expect(classifyMarkdownImageUrl(url, isExternalImageAllowed)).toBe(
+      expect(classifyMarkdownImageUrl(url, isImageAllowed)).toBe(
         MarkdownImageUrlVerdict.Unfetchable,
       );
-      expect(isExternalImageAllowed).not.toHaveBeenCalled();
+      expect(isImageAllowed).not.toHaveBeenCalled();
     },
   );
 });

@@ -2192,8 +2192,11 @@ non-Secure cookies over an unencrypted connection. CORS controls access to the
 response; it does not protect cookies in transit or prevent a simple GET request
 from sending them before the response headers are checked.
 
-Markdown messages load an image only when its URL is same-origin with the chat,
-which covers DIAL files served through `/api/v1/files/download`. Any other image,
+Markdown messages load a same-origin image only from the chat's own image
+endpoints: DIAL files (`/api/v1/files/download`), project files, theme assets and
+icons, and the built frontend's static files. Other same-origin routes are
+refused, because some of them, such as `/api/v1/deployment-route/…`, forward the
+request to an application or MCP server. Any other image,
 from Markdown syntax or raw HTML, is replaced by a placeholder and never fetched,
 so text a model was tricked into putting in an image URL cannot reach another
 server. To allow specific image hosts, set `MARKDOWN_IMAGE_ALLOWED_ORIGINS` to a

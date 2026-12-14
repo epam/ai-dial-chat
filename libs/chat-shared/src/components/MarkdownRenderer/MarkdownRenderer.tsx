@@ -19,6 +19,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { useMarkdownImagePolicy } from '../../hooks/useMarkdownImagePolicy';
 import { useStreamedMarkdownContent } from '../../hooks/useStreamedMarkdownContent';
+import type { MarkdownImagePolicy } from '../../models/markdown-image-policy';
 import { CodeBlockTheme } from '../../types/code-editor';
 import { MarkdownImageUrlVerdict } from '../../types/markdown-image';
 import { buildCssVars } from '../../utils/build-css-vars';
@@ -116,8 +117,8 @@ export interface MarkdownRendererProps {
   /**
    * Rewrites `href` and `src` values before they are rendered. The result is
    * still passed through react-markdown's protocol allowlist, and an image
-   * `src` must then be same-origin or allowed by the nearest
-   * `MarkdownImagePolicyProvider`. Hosts use this to map DIAL file ids
+   * `src` must then be allowed by the nearest `MarkdownImagePolicyProvider`
+   * (same-origin only, without one). Hosts use this to map DIAL file ids
    * (`files/{bucket}/{path}`) to download URLs. Defaults to no extra rewrite.
    */
   urlTransform?: (url: string) => string;
@@ -352,14 +353,14 @@ const policyBlockedImageNodes = new WeakSet<object>();
  */
 const composeUrlTransform = (
   hostTransform: ((url: string) => string) | undefined,
-  isExternalImageAllowed: (url: URL) => boolean,
+  isImageAllowed: MarkdownImagePolicy['isImageAllowed'],
 ): UrlTransform => {
   return (url, key, node) => {
     const safeUrl = defaultUrlTransform(
       hostTransform ? hostTransform(url) : url,
     );
     if (key !== 'src' || !IMAGE_SOURCE_TAGS.has(node.tagName)) return safeUrl;
-    const verdict = classifyMarkdownImageUrl(safeUrl, isExternalImageAllowed);
+    const verdict = classifyMarkdownImageUrl(safeUrl, isImageAllowed);
     if (verdict === MarkdownImageUrlVerdict.Allowed) return safeUrl;
     /* An empty `src` makes no request; the `img` component renders the placeholder. */
     if (verdict === MarkdownImageUrlVerdict.Blocked) {
@@ -786,10 +787,10 @@ export const MarkdownRenderer: FC<MarkdownRendererProps> = memo(
       '--cm-blocked-image-text': colors?.blockedImageText,
     });
 
-    const { isExternalImageAllowed } = useMarkdownImagePolicy();
+    const { isImageAllowed } = useMarkdownImagePolicy();
     const effectiveUrlTransform = useMemo(
-      () => composeUrlTransform(urlTransform, isExternalImageAllowed),
-      [urlTransform, isExternalImageAllowed],
+      () => composeUrlTransform(urlTransform, isImageAllowed),
+      [urlTransform, isImageAllowed],
     );
 
     const mergedComponents = useMemo(

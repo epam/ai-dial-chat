@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Block cross-origin images in rendered markdown by default so message content cannot trigger third-party requests, with a host-injected origin allowlist configured through `MARKDOWN_IMAGE_ALLOWED_ORIGINS`.
+Render a markdown image only when the host policy allows its URL, so message content cannot trigger third-party requests — directly, or through a same-origin BFF route that forwards to a third party. Cross-origin images are allowed through a host-injected origin allowlist configured with `MARKDOWN_IMAGE_ALLOWED_ORIGINS`.
 
 ## Requirements
 
-### Requirement: Markdown renders only same-origin images by default
+### Requirement: Markdown renders only images the host policy allows
 
 The markdown renderer SHALL decide, in `MarkdownRenderer`
 (`libs/chat-shared/src/components/MarkdownRenderer/MarkdownRenderer.tsx`), for every `img` element it renders — from markdown image syntax and
@@ -14,10 +14,13 @@ from raw HTML alike — whether its `src` may be fetched. The decision SHALL be 
 on the final URL, after the host `urlTransform` and react-markdown's protocol
 allowlist have run, by resolving it against `window.location.href`:
 
-- a URL whose resolved origin equals `window.location.origin` SHALL be rendered;
-- any other URL, including a protocol-relative (`//host/…`) or backslash-prefixed
-  (`/\host/…`) one, SHALL be rendered only when the active image policy allows it
-  (see "Host-injected external image allowlist"); with no policy it SHALL NOT be;
+- every resolved `http:`/`https:` URL SHALL be passed to the active image policy
+  (see "Host-injected image policy") together with whether its origin equals
+  `window.location.origin`, and SHALL be rendered only when the policy allows it.
+  A same-origin URL is not trusted on its own: a BFF route can forward its path
+  and query to a third party;
+- a protocol-relative (`//host/…`) or backslash-prefixed (`/\host/…`) URL SHALL
+  be classified by its resolved origin, so it reaches the policy as cross-origin;
 - a URL that cannot be parsed SHALL NOT be rendered.
 
 A blocked image SHALL NOT reach the DOM as an element carrying that URL in any
@@ -105,7 +108,7 @@ not mirrored.
 - **WHEN** `apps/chat` renders a blocked image
 - **THEN** the placeholder label is `t(ChatI18nKeys.BlockedExternalImage)` (translation key `chat.blockedExternalImage`, English value `External image blocked`)
 
-### Requirement: Host-injected external image allowlist
+### Requirement: Host-injected image policy
 
 `@epam/ai-dial-chat-shared` SHALL export `MarkdownImagePolicyProvider` and
 `useMarkdownImagePolicy`, following the lib-owned context pattern of
@@ -113,29 +116,40 @@ not mirrored.
 The provider SHALL accept:
 
 ```ts
+interface MarkdownImageUrlContext {
+  /** Whether the URL has the page's own origin. */
+  isSameOrigin: boolean;
+}
+
 interface MarkdownImagePolicy {
-  /** Called only for a parsed cross-origin http(s) image URL. */
-  isExternalImageAllowed: (url: URL) => boolean;
+  /** Called for every parsed http(s) image URL. */
+  isImageAllowed: (url: URL, context: MarkdownImageUrlContext) => boolean;
   labels?: { blockedImage?: string };
 }
 ```
 
 `MarkdownRenderer` SHALL read the policy from the nearest provider; with no
-provider, `isExternalImageAllowed` SHALL behave as `() => false` and the labels as
-their English defaults. The callback SHALL NOT be called for same-origin URLs (which
-always render) and SHALL NOT be able to allow a protocol other than `http:`/`https:`.
-The lib SHALL NOT read environment variables, client config, or contain origin
-lists; the allowlist decision is wholly the host's.
+provider, `isImageAllowed` SHALL allow exactly the same-origin URLs and the labels
+SHALL be their English defaults. A host whose origin serves routes that forward
+requests to third parties SHALL mount a provider that narrows same-origin URLs to
+its own image endpoints. The callback SHALL NOT be able to allow a protocol other
+than `http:`/`https:`. The lib SHALL NOT read environment variables or client
+config, and SHALL NOT contain origin lists or host route paths; both decisions
+are wholly the host's.
 
 The provider value SHALL be memoised by the host (`useMemo`) so markdown
 consumers do not re-render when unrelated host state changes.
 
 #### Scenario: No provider
 - **WHEN** a host renders `MarkdownRenderer` without `MarkdownImagePolicyProvider`
-- **THEN** every cross-origin image is blocked
+- **THEN** every same-origin image renders and every cross-origin image is blocked
+
+#### Scenario: Policy sees same-origin URLs
+- **WHEN** a provider is mounted and a message contains `![](/some/path.png)`
+- **THEN** its `isImageAllowed` is called with that URL resolved against the page and `{ isSameOrigin: true }`, and the image is blocked when it returns `false`
 
 #### Scenario: Host allows an origin
-- **WHEN** the provider's `isExternalImageAllowed` returns `true` for `https://img.example.com`
+- **WHEN** the provider's `isImageAllowed` returns `true` for `https://img.example.com`
 - **THEN** `![](https://img.example.com/a.png)` renders as an `img` with that `src`
 - **AND** `![](https://other.example/a.png)` is still blocked
 
@@ -203,13 +217,42 @@ a first-load error.
 
 `apps/chat` SHALL mount one `MarkdownImagePolicyProvider` inside
 `AppConfigProvider` and above every route, so chat, overlay mode, catalog,
-projects and scheduled tasks share it. Its `isExternalImageAllowed` SHALL normalise
+projects and scheduled tasks share it (`apps/chat/src/context/MarkdownImagePolicyHost.tsx`).
+
+For a same-origin URL its `isImageAllowed` SHALL allow only the app's own image
+endpoints, matched case-sensitively on the normalised pathname by
+`isFirstPartyImagePath` in `apps/chat/src/utils/markdown-image-policy.ts`:
+
+- the DIAL file download route `/api/v1/files/download`;
+- a project context file or output, `/api/v1/projects/{id}/files/{name}` and
+  `/api/v1/projects/{id}/artifacts/{name}`, each a single encoded segment;
+- theme assets `/api/v1/themes/assets/{id}` and theme icons `/api/themes/icon`;
+- the built frontend's static files: anything under `/assets/` and a file at the
+  root (`/favicon.ico`).
+
+Every other same-origin path SHALL be blocked, in particular the BFF passthroughs
+`/api/v1/deployment-route/…` (forwards path and query to an application route) and
+`/api/v1/toolsets/{name}/mcp-app-resource` (forwards `resourceUri` to an MCP server).
+
+For a cross-origin URL its `isImageAllowed` SHALL normalise
 `config.markdownImageAllowedOrigins` with the same normalisation the PDF preview
 loader uses (extracted to a shared util under `apps/chat/src/utils/` and reused by
 `apps/chat/src/hooks/attachment/usePdfPreviewLoader.ts`) and match `url.origin`
 with `matchesAllowedOrigin` from `apps/chat/src/utils/overlay-origin.ts`. A
 leading `*.` pattern SHALL match subdomains only, not the bare host. Its
 `labels.blockedImage` SHALL be `t(ChatI18nKeys.BlockedExternalImage)`.
+
+#### Scenario: Deployment route image
+- **WHEN** a message contains `![](/api/v1/deployment-route/my-app/x?d=secret)`
+- **THEN** it is blocked and no request reaches the BFF
+
+#### Scenario: MCP app resource image
+- **WHEN** a message contains `![](/api/v1/toolsets/t/mcp-app-resource?resourceUri=ui://x/secret)`
+- **THEN** it is blocked
+
+#### Scenario: Case variant of an API route
+- **WHEN** a message contains `![](/API/v1/files/download?bucket=b&path=a.png)`
+- **THEN** it is blocked
 
 #### Scenario: Wildcard origin
 - **WHEN** the allowlist is `["https://*.cdn.example.com"]`
