@@ -16,7 +16,7 @@ describe('fetchPdfPreviewBlob', () => {
     const fetchSpy = stubFetch(new Response('pdf-bytes'));
 
     const blob = await fetchPdfPreviewBlob(URL_UNDER_TEST, {
-      withExternalCredentials: true,
+      allowedOrigins: ['https://docs.example.com'],
     });
 
     expect(fetchSpy).toHaveBeenCalledWith(URL_UNDER_TEST, {
@@ -26,11 +26,11 @@ describe('fetchPdfPreviewBlob', () => {
     expect(await blob.text()).toBe('pdf-bytes');
   });
 
-  it('keeps cookies same-origin otherwise', async () => {
+  it('keeps cookies same-origin for a host outside the allowlist', async () => {
     const fetchSpy = stubFetch(new Response('pdf-bytes'));
 
     await fetchPdfPreviewBlob(URL_UNDER_TEST, {
-      withExternalCredentials: false,
+      allowedOrigins: ['https://other.example.com'],
     });
 
     expect(fetchSpy).toHaveBeenCalledWith(URL_UNDER_TEST, {
@@ -42,7 +42,7 @@ describe('fetchPdfPreviewBlob', () => {
     stubFetch(new Response('', { status: 403 }));
 
     await expect(
-      fetchPdfPreviewBlob(URL_UNDER_TEST, { withExternalCredentials: false }),
+      fetchPdfPreviewBlob(URL_UNDER_TEST, { allowedOrigins: [] }),
     ).rejects.toThrow('HTTP 403');
   });
 });

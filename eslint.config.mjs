@@ -529,6 +529,12 @@ export default [
             },
           ],
         },
+        {
+          object: 'self',
+          property: 'fetch',
+          message:
+            'Call a server-api function; app hooks and components do not fetch directly.',
+        },
       ],
     },
   },
