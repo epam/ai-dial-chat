@@ -8,6 +8,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DialAnalyticsFailure } from '../../dial/dial-analytics-failure';
+import { DialAnalyticsFailureReason } from '../../dial/types/dial-analytics-failure-reason';
 import { UsageHistoryUnavailableReason } from '../types/usage-history-unavailable-reason';
 import {
   discoverSessionSchema,
@@ -22,6 +24,15 @@ import { UsageHistoryMappingError } from '../usage-history.mapper';
 
 const SUBJECT = 'Usage totals (month)';
 const TOKEN = 'secret-access-token';
+
+/* An exception as the DIAL Analytics result helpers throw it. */
+const fromAnalytics = <T extends Error>(
+  exception: T,
+  failure: DialAnalyticsFailure,
+): T => {
+  exception.cause = failure;
+  return exception;
+};
 
 describe('usage analytics', () => {
   let logger: Logger;
@@ -126,6 +137,102 @@ describe('usage analytics', () => {
         false,
       );
       expect(logged()).not.toContain(TOKEN);
+    });
+  });
+
+  describe('the outcome in each line', () => {
+    it.each<[string, Parameters<typeof DialAnalyticsFailure.of>[0], string]>([
+      [
+        'a refused connection',
+        DialAnalyticsFailureReason.Unreachable,
+        'DIAL Analytics was unreachable',
+      ],
+      [
+        'a timeout',
+        DialAnalyticsFailureReason.TimedOut,
+        'DIAL Analytics timed out',
+      ],
+      [
+        'an ingress page served with 200',
+        DialAnalyticsFailureReason.UnreadableBody,
+        'DIAL Analytics answered an unreadable body',
+      ],
+    ])('names %s instead of a 503 ADAS never sent', (_, reason, phrase) => {
+      reportQueryFailure(
+        logger,
+        SUBJECT,
+        fromAnalytics(
+          new ServiceUnavailableException(
+            'DIAL Analytics is currently unavailable',
+          ),
+          DialAnalyticsFailure.of(reason),
+        ),
+        true,
+      );
+
+      expect(error).toHaveBeenCalledWith(`${SUBJECT} unavailable: ${phrase}`);
+      expect(logged()).not.toContain('503');
+      expect(logged()).not.toContain('Exception');
+    });
+
+    it('names the raw ADAS 5xx status, not the mapped 502', () => {
+      reportSchemaFailure(
+        logger,
+        SUBJECT,
+        fromAnalytics(
+          new BadGatewayException(),
+          DialAnalyticsFailure.answered(503),
+        ),
+      );
+
+      expect(error).toHaveBeenCalledWith(
+        `${SUBJECT} unavailable: DIAL Analytics answered 503`,
+      );
+    });
+
+    it('names the raw status of a refusal without the exception class', () => {
+      reportSchemaFailure(
+        logger,
+        SUBJECT,
+        fromAnalytics(
+          new ForbiddenException(),
+          DialAnalyticsFailure.answered(403),
+        ),
+      );
+
+      expect(logged()).toContain(
+        `${SUBJECT} refused: DIAL Analytics answered 403 to the caller's session token`,
+      );
+      expect(logged()).not.toContain('ForbiddenException');
+    });
+
+    it('names the raw status of a rejected own-rows filter', () => {
+      reportQueryFailure(
+        logger,
+        SUBJECT,
+        fromAnalytics(
+          new BadRequestException(),
+          DialAnalyticsFailure.answered(400),
+        ),
+        false,
+      );
+
+      expect(logged()).toContain(
+        `${SUBJECT} refused: DIAL Analytics answered 400 to a usage query`,
+      );
+    });
+
+    it('names a row it cannot map as a failure to read the answer, not a failed call', () => {
+      reportQueryFailure(
+        logger,
+        SUBJECT,
+        new UsageHistoryMappingError('A spend cell is not a decimal number'),
+        false,
+      );
+
+      expect(error).toHaveBeenCalledWith(
+        `${SUBJECT} unavailable: chat-api could not read the DIAL Analytics answer (UsageHistoryMappingError)`,
+      );
     });
   });
 
