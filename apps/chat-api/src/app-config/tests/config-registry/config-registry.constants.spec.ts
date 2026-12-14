@@ -408,12 +408,12 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('declares exactly the 57 known keys: 15 managed, 33 local-only and 9 eligible', () => {
-    expect(CONFIG_DEFINITIONS).toHaveLength(57);
+  it('declares exactly the 58 known keys: 15 managed, 34 local-only and 9 eligible', () => {
+    expect(CONFIG_DEFINITIONS).toHaveLength(58);
     expect(managed).toHaveLength(15);
     expect(
       CONFIG_DEFINITIONS.filter((d) => localOnlyReasonOf(d) !== undefined),
-    ).toHaveLength(33);
+    ).toHaveLength(34);
     expect(
       CONFIG_DEFINITIONS.filter((d) => d.management === undefined),
     ).toHaveLength(9);
