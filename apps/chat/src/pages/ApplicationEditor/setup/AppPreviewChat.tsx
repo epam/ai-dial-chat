@@ -2,17 +2,17 @@ import type {
   ConversationResponseDto,
   DeploymentDetailsDto,
 } from '@epam/ai-dial-chat-api-client';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   attachmentsToDtos,
   DEFAULT_CHAT_SETTINGS,
-  findDeploymentByIdOrReference,
-  getApiErrorDetails,
   getConversationPath,
   getQuickAppConversationStarters,
   getStarterPopulateText,
   useConversationHandlers,
   useConversationStream,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   generateUUID,
   MessageRating,

@@ -2,7 +2,7 @@ import {
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
   WithLogin,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { useCodeCopy } from '@epam/ai-dial-chat-shared';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

@@ -13,7 +13,7 @@ import {
   SigninInterruptRowError,
   SigninInterruptRunPhase,
   useSigninInterrupt,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/external-services';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { memo, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -14,7 +14,7 @@ import {
   resolvePdfCanvasContent,
   resolveTextCanvasContent,
   resolveVisualizerCanvasContent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import type { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSourcesSidebar } from '../../context/SourcesSidebarContext';

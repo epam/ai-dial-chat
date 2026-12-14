@@ -2,7 +2,7 @@ import {
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
   WithLogin,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';

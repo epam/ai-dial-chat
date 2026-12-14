@@ -1,7 +1,7 @@
 import {
   buildAnnouncementSignature,
   type AnnouncementContent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { useCallback } from 'react';
 import { StorageKey } from '../../types/storage-key';
 import useLocalStorage from '../useLocalStorage';

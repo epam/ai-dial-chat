@@ -1,16 +1,18 @@
 import type { ConversationResponseDto } from '@epam/ai-dial-chat-api-client';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   attachmentsToDtos,
-  findDeploymentByIdOrReference,
-  getApiErrorDetails,
-  getCleanedLocationTarget,
   getConversationPath,
   getQuickAppConversationStarters,
   getStarterConversationText,
   getStartersFromSchema,
   hasActiveToolConfig,
   useToolsMenu,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
+import {
+  getApiErrorDetails,
+  getCleanedLocationTarget,
+} from '@epam/ai-dial-chat-hooks/utils';
 import type {
   Attachment,
   DeploymentItem,

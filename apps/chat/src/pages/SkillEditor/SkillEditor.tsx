@@ -6,9 +6,13 @@ import {
 } from '@epam/ai-dial-chat-api-client';
 import {
   createSkillFolderLister,
-  isValidSkillRelativePath,
-  OrgUnitsStatus,
   parseSkillResourceUrl,
+  type ResourceSaveAdapter,
+  type ResourceSaveResult,
+  withResourceCreateGuard,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  isValidSkillRelativePath,
   SkillEditorLoadState,
   SkillEditorSubmitPhase,
   SKILL_FILE_UPLOAD_MAX_BYTES,
@@ -20,11 +24,9 @@ import {
   type SkillEditorSubmitClient,
   type SkillEditorSubmitMessages,
   type SkillEditorSubmitNotification,
-  type ResourceSaveAdapter,
-  type ResourceSaveResult,
   type SkillFileActionsMessages,
-  withResourceCreateGuard,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/skill-editor';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks/utils';
 import {
   CatalogEntityType,
   formatFileSize,

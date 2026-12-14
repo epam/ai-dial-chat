@@ -1,4 +1,4 @@
-import { useRefreshUsageAfterGeneration } from '@epam/ai-dial-chat-hooks';
+import { useRefreshUsageAfterGeneration } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 
 /**

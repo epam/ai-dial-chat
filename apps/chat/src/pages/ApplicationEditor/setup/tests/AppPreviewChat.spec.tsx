@@ -87,9 +87,11 @@ vi.mock('../../../../hooks/conversation/useAudioTranscription', () => ({
 
 const streamMocks = vi.hoisted(() => ({ startStream: vi.fn() }));
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/conversation')
+    >();
   return {
     ...actual,
     useConversationStream: () => ({

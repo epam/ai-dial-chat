@@ -1,5 +1,5 @@
-import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
 import type { FavoritesPayload } from '@epam/ai-dial-chat-hooks/catalog';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import { Spinner } from '@epam/ai-dial-ui-kit';
 import {
   createContext,

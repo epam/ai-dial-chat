@@ -19,7 +19,7 @@ import {
   createOAuthCallbackExchange,
   ToolsetOAuthBatchWindowPhase,
   useOAuthCallbackCompletion,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import {
   Button,
   ButtonAppearance,
