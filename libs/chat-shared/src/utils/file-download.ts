@@ -1,5 +1,5 @@
 import { MIME_TYPE_EXT_MAP } from '../constants/mime-types';
-import { stripUrlQueryAndFragment } from './mime-type';
+import { getBaseMimeType, stripUrlQueryAndFragment } from './mime-type';
 
 /**
  * Matches a plausible file extension: letters/digits only, no spaces or
@@ -31,7 +31,7 @@ export const ensureDownloadFilename = (
   if (extractPlausibleExtension(name) != null) return name;
 
   if (contentType != null) {
-    const ext = MIME_TYPE_EXT_MAP[contentType];
+    const ext = MIME_TYPE_EXT_MAP[getBaseMimeType(contentType)];
     if (ext != null) return `${name}.${ext}`;
   }
 

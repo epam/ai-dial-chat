@@ -3,8 +3,12 @@
  * variable, then this app's design token, then the light-theme literal.
  *
  * The prefix is `--mcpapp-`, so it never collides with another lib's own
- * prefix (`@epam/ai-dial-attachment-canvas` owns `--ac-`); one prefix owned by
- * two libs is what the class grammar exists to prevent.
+ * prefix (`@epam/ai-dial-attachment-canvas` owns `--ac-`, `@epam/ai-dial-chat-shared` owns `--ipf-`); one
+ * prefix owned by two libs is what the class grammar exists to prevent.
+ *
+ * The card, header and messages are drawn by `InlinePreviewFrame`, which reads
+ * `--ipf-*`; this class maps the `--mcpapp-*` variables a host already sets
+ * onto them.
  */
 
 .preview {
@@ -15,25 +19,16 @@
    * raised layer is the 2.0 token for a surface lifted off the page, matching
    * the code block this preview's chrome is modelled on.
    */
-  background: var(--mcpapp-preview-bg, var(--bg-layer-raised, #fcfcfc));
-  border-color: var(--mcpapp-preview-border, var(--stroke-tertiary, #e0e6f0));
-}
-
-.previewHeader {
-  border-bottom-color: var(
+  --ipf-bg: var(--mcpapp-preview-bg, var(--bg-layer-raised, #fcfcfc));
+  --ipf-border: var(--mcpapp-preview-border, var(--stroke-tertiary, #e0e6f0));
+  --ipf-header-border: var(
     --mcpapp-preview-header-border,
     var(--stroke-tertiary, #e0e6f0)
   );
-}
-
-.placeholderText {
-  color: var(--mcpapp-placeholder-text, var(--text-secondary, #57647a));
-}
-
-.errorIcon {
-  color: var(--mcpapp-error-icon, var(--text-error, #ae2f2f));
-}
-
-.errorText {
-  color: var(--mcpapp-error-text, var(--text-primary, #161b2d));
+  --ipf-placeholder-text: var(
+    --mcpapp-placeholder-text,
+    var(--text-secondary, #57647a)
+  );
+  --ipf-error-icon: var(--mcpapp-error-icon, var(--text-error, #ae2f2f));
+  --ipf-error-text: var(--mcpapp-error-text, var(--text-primary, #161b2d));
 }

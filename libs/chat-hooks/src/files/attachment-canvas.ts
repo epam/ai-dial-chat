@@ -149,6 +149,37 @@ export const clearAttachmentCache = (): void => {
 };
 
 /**
+ * Resolves the resource's current `etag` and `contentLength` via
+ * `resolvers.resolveDialFileMetadataUrl(fileId)`. Never throws — a field is
+ * `undefined` when the URL cannot be resolved, the fetch fails, the response is
+ * non-2xx, or the body lacks it.
+ */
+const fetchFileMetadata = async (
+  fileId: string,
+  resolvers: AttachmentCanvasUrlResolvers,
+): Promise<{ etag?: string; contentLength?: number }> => {
+  const metadataUrl = resolvers.resolveDialFileMetadataUrl(fileId);
+  if (metadataUrl == null) return {};
+  try {
+    const response = await fetch(metadataUrl);
+    if (!response.ok) return {};
+    const body = (await response.json()) as {
+      etag?: unknown;
+      contentLength?: unknown;
+    } | null;
+    return {
+      etag: typeof body?.etag === 'string' ? body.etag : undefined,
+      contentLength:
+        typeof body?.contentLength === 'number'
+          ? body.contentLength
+          : undefined,
+    };
+  } catch {
+    return {};
+  }
+};
+
+/**
  * Resolves the resource's current `etag` via
  * `resolvers.resolveDialFileMetadataUrl(fileId)`. Never throws — returns
  * `undefined` when the URL cannot be resolved, the fetch fails, the response
@@ -159,19 +190,8 @@ export const clearAttachmentCache = (): void => {
 const fetchCurrentEtag = async (
   fileId: string,
   resolvers: AttachmentCanvasUrlResolvers,
-): Promise<string | undefined> => {
-  const metadataUrl = resolvers.resolveDialFileMetadataUrl(fileId);
-  if (metadataUrl == null) return undefined;
-  try {
-    const response = await fetch(metadataUrl);
-    if (!response.ok) return undefined;
-    const body: unknown = await response.json();
-    const etag = (body as { etag?: unknown })?.etag;
-    return typeof etag === 'string' ? etag : undefined;
-  } catch {
-    return undefined;
-  }
-};
+): Promise<string | undefined> =>
+  (await fetchFileMetadata(fileId, resolvers)).etag;
 
 /**
  * Fetches a DIAL download URL and returns its body as a Blob, revalidating
@@ -263,6 +283,83 @@ const fetchDialText = async (
   return promise;
 };
 
+/** Thrown by a size-capped text read when the content is larger than the cap allows. */
+class TextTooLargeError extends Error {}
+
+/**
+ * Reads a response body as UTF-8 text, giving up with `TextTooLargeError`
+ * as soon as it is known to be over `maxBytes`: from a `Content-Length`
+ * header (the body is cancelled unread), or while streaming a body with no
+ * such header (the stream is cancelled at the cap). A response with no
+ * readable stream is read whole.
+ */
+const readTextWithin = async (
+  response: Response,
+  maxBytes: number,
+): Promise<string> => {
+  const declared = Number(response.headers?.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await response.body?.cancel();
+    throw new TextTooLargeError();
+  }
+  if (response.body == null) return response.text();
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new TextTooLargeError();
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+};
+
+/**
+ * Like `fetchDialText`, but never downloads more than `maxBytes`: it throws
+ * `TextTooLargeError` before the content request when the file's metadata
+ * already reports a larger `contentLength`, and while reading otherwise. Only
+ * a complete text is written to the shared cache, so an aborted read leaves no
+ * entry for a later caller (such as the canvas, which has no cap) to inherit.
+ */
+const fetchDialTextWithin = async (
+  dialUrl: string,
+  fileId: string,
+  resolvers: AttachmentCanvasUrlResolvers,
+  maxBytes: number,
+): Promise<string> => {
+  const { etag, contentLength } = await fetchFileMetadata(fileId, resolvers);
+  if (contentLength != null && contentLength > maxBytes) {
+    throw new TextTooLargeError();
+  }
+  if (etag != null) {
+    const existing = textCache.get(dialUrl);
+    if (existing != null && existing.etag === etag) return existing.promise;
+  }
+  const response = await fetch(dialUrl);
+  if (!response.ok) {
+    throw Object.assign(new Error(`HTTP ${response.status}`), {
+      status: response.status,
+    });
+  }
+  const text = await readTextWithin(response, maxBytes);
+  if (etag != null) {
+    textCache.set(dialUrl, { etag, promise: Promise.resolve(text) });
+  }
+  return text;
+};
+
 /** Strips a trailing `#...` fragment (e.g. a PDF `#page=N` anchor) from a DIAL file id. */
 const stripFragment = (fileId: string): string => fileId.split('#')[0];
 
@@ -337,22 +434,24 @@ const resolveAttachmentBlobUrl = async (
  * fetched text from an already-uploaded DIAL file (via LRU cache), or inline
  * base64 `data` decoded into UTF-8 text. Returns `undefined` when none of
  * these sources are available, or an `ErrorCanvasContent` when the fetch
- * failed.
+ * failed. With `maxBytes`, a DIAL file larger than that is not downloaded and
+ * `TextTooLargeError` is thrown instead.
  */
 const resolveAttachmentText = async (
   attachment: DisplayAttachment,
   resolvers: AttachmentCanvasUrlResolvers,
+  maxBytes?: number,
 ): Promise<string | ErrorCanvasContent | undefined> => {
   if (attachment.data != null) return base64ToText(attachment.data);
   const downloadUrl = resolvers.resolveDialUrl(attachment);
   if (downloadUrl != null) {
     try {
-      return await fetchDialText(
-        downloadUrl,
-        resolveAttachmentFileId(attachment) ?? '',
-        resolvers,
-      );
+      const fileId = resolveAttachmentFileId(attachment) ?? '';
+      return maxBytes == null
+        ? await fetchDialText(downloadUrl, fileId, resolvers)
+        : await fetchDialTextWithin(downloadUrl, fileId, resolvers, maxBytes);
     } catch (err) {
+      if (err instanceof TextTooLargeError) throw err;
       const status = (err as { status?: number }).status;
       if (status != null) return classifyFetchFailure(status, downloadUrl);
       return networkFailureContent(downloadUrl);
@@ -443,6 +542,14 @@ export const resolveMarkdownCanvasContent = async (
 
 const HTML_SRCDOC_SIZE_LIMIT = 1_048_576;
 
+/*
+ * The limit counts UTF-16 code units of the decoded text, and one unit takes
+ * at most 3 bytes in UTF-8, so a file of more bytes than this can never fit.
+ * The widget loads on its own when a message mounts, so it must not download
+ * anything bigger.
+ */
+const HTML_WIDGET_MAX_DOWNLOAD_BYTES = 3 * HTML_SRCDOC_SIZE_LIMIT;
+
 /** Resolves a syntax-highlighted code canvas content payload from a DisplayAttachment, or `null` if unavailable. */
 export const resolveCodeCanvasContent = async (
   attachment: DisplayAttachment,
@@ -514,6 +621,38 @@ export const resolveHtmlCanvasContent = async (
     srcdoc: result,
     srcdocHostUrl: resolvers.htmlSrcdocHostUrl,
   };
+};
+
+/**
+ * Resolves the HTML text of an inline HTML widget through the same text
+ * resolver, cache and 1 MiB limit as `resolveHtmlCanvasContent`'s `srcdoc`
+ * path. Returns `null` when the attachment has no text source or its text is
+ * over the limit, so the host can show it another way, and rejects when the
+ * text cannot be fetched, so the widget can show its error state.
+ * @param attachment - the widget's display attachment
+ * @param resolvers - host-supplied DIAL URL resolvers
+ */
+export const resolveInlineHtmlWidgetText = async (
+  attachment: DisplayAttachment,
+  resolvers: AttachmentCanvasUrlResolvers,
+): Promise<string | null> => {
+  let result: string | ErrorCanvasContent | undefined;
+  try {
+    result = await resolveAttachmentText(
+      attachment,
+      resolvers,
+      HTML_WIDGET_MAX_DOWNLOAD_BYTES,
+    );
+  } catch (err) {
+    if (err instanceof TextTooLargeError) return null;
+    throw err;
+  }
+  if (result == null) return null;
+  if (typeof result !== 'string') {
+    throw new Error(`Failed to load HTML content (${result.errorType})`);
+  }
+  if (result.length > HTML_SRCDOC_SIZE_LIMIT) return null;
+  return result;
 };
 
 /*

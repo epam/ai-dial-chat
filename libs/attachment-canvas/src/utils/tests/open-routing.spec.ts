@@ -37,6 +37,15 @@ describe('getLoadingContentType', () => {
     ).toBe(AttachmentContentType.Pdf);
   });
 
+  it('reports a PDF whose MIME type carries parameters', () => {
+    expect(
+      getLoadingContentType(
+        makeFile('doc', 'Application/PDF; charset=utf-8'),
+        [],
+      ),
+    ).toBe(AttachmentContentType.Pdf);
+  });
+
   it('reports a file a custom visualizer renders, so the skeleton is a media block', () => {
     expect(
       getLoadingContentType(

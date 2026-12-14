@@ -65,6 +65,8 @@ client config; see [MCP Apps configuration](../apps/chat-api/README.md#mcp-apps-
 and the [sandbox deployment guide](../apps/mcp-app-sandbox/README.md). How the
 pieces fit together end to end is in [MCP Apps](mcp-apps.md).
 
+An assistant attachment of type `text/html;profile=dial-inline` can be drawn inline in its message as a sandboxed HTML widget, behind the off-by-default `INLINE_HTML_WIDGETS_ENABLED` flag (`features.inlineHtmlWidgets`, local-only, read in `apps/chat` by `ConversationView`). The widget is `HtmlInlinePreview` in `libs/attachment-canvas`; the authoring contract for agents is in [Inline HTML widgets](inline-html-widgets.md).
+
 Three container images are released together, with the same tags per run:
 `ai-dial-chat` (root `Dockerfile`: BFF with the SPA and overlay sandbox
 bundled), `ai-dial-chat-bff` (`apps/chat-api/Dockerfile`: BFF only, for a
@@ -432,7 +434,10 @@ from the publish-panel-attached UI on catalog's root. The MCP App renderer
 (`@mcp-ui/client`, the MCP SDK, `zod`) is exported from
 `@epam/ai-dial-attachment-canvas/mcp-app-renderer`, which `mcp-apps`'
 `McpAppInlinePreview` lazy-loads, so the conversation route's static graph
-does not carry it. Closed overlays in `apps/chat` (the sources panel, the
+does not carry it. `McpAppInlinePreview`, `InlineGroupedVisualizer` and `HtmlInlinePreview` share one
+inline frame, `InlinePreviewFrame`, exported from the `chat-shared` root (a lib `mcp-apps` already imports
+statically, which keeps its lazy `mcp-app-renderer` import legal); it has no
+heavy imports, so the root's static graph does not grow. Closed overlays in `apps/chat` (the sources panel, the
 canvas, the sign-in dialog, the onboarding tour, the catalog modals, the skill
 details panel) mount, still closed, only after the document `load` event and
 the conversation view's first commit, through `useDeferredOverlayMount`, so

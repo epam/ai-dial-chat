@@ -562,7 +562,53 @@ describe('useOpenAttachmentCanvas routing', () => {
     );
   });
 
+  it('routes application/pdf with parameters to the PDF resolver', async () => {
+    const pdfContent = {
+      type: 'pdf' as const,
+      url: 'https://example.com/d.pdf',
+    };
+    mockResolvePdf.mockReturnValue(pdfContent);
+
+    const { result } = renderOpenAttachmentCanvas();
+    await result.current.openAttachmentCanvas(
+      makeAttachment('doc', 'Application/PDF; charset=utf-8'),
+    );
+
+    expect(mockResolvePdf).toHaveBeenCalled();
+    expect(mockOpenCanvas).toHaveBeenCalledWith(
+      pdfContent,
+      'doc',
+      'doc',
+      expect.any(Function),
+    );
+  });
+
   describe('html routing', () => {
+    it.each([
+      'text/html',
+      'text/html;profile=dial-inline',
+      'Text/HTML; charset=utf-8',
+    ])(
+      'opens an extension-less %s attachment as Html content, not Unsupported',
+      async (contentType) => {
+        const htmlContent = { type: 'html', srcdoc: '<p>report</p>' };
+        mockResolveHtml.mockResolvedValue(htmlContent);
+
+        const { result } = renderOpenAttachmentCanvas();
+        const opened = await result.current.openAttachmentCanvas(
+          makeAttachment('report', contentType),
+        );
+
+        expect(opened).toBe(true);
+        expect(mockOpenCanvas).toHaveBeenCalledWith(
+          htmlContent,
+          'report',
+          'report',
+          expect.any(Function),
+        );
+      },
+    );
+
     it('routes a cited source whose title has no extension by its .html URL', async () => {
       /*
        * A cited source's name is its title, so the html check must fall back
