@@ -1,4 +1,4 @@
-import { createFilesApiClient } from '@epam/ai-dial-chat-hooks';
+import { createFilesApiClient } from '@epam/ai-dial-chat-hooks/file-manager';
 import { filesApi } from './api-client';
 import { uploadFileWithProgress } from './upload-file-with-progress';
 

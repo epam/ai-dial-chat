@@ -1,4 +1,4 @@
-import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks';
+import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks/utils';
 import { normalizeConversationId } from '../constants/routes';
 
 /** Canonical id used in the conversation panel and route matching. */

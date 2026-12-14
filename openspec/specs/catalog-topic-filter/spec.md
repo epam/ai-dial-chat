@@ -125,3 +125,16 @@ Feature flag: none.
 - **WHEN** `CatalogView` renders with "Business" applied
 - **THEN** the tag's remove button is named by `catalog.filter.removeTag` interpolated with "Business"
 
+### Requirement: Filter is hidden when there is nothing to filter
+
+`Filter` SHALL render nothing while it has no topics and no topic is applied, so no empty dropdown is offered (the toolbar title row and `CatalogPickerModal` both use it). While a topic is applied but no longer offered, it SHALL stay so the selection can be cleared.
+
+#### Scenario: Catalog without topics
+
+- **WHEN** `Filter` renders with an empty or missing `values` and an empty `checked`
+- **THEN** no trigger button is rendered
+
+#### Scenario: Stale applied topic
+
+- **WHEN** `values` is empty but `checked` holds a topic
+- **THEN** the trigger renders and "Clear all" is enabled

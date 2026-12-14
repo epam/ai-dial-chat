@@ -8,9 +8,7 @@ import {
 import {
   type AnnouncementListItem,
   mapAnnouncementSeverity,
-  parseSpendingLimitsMode,
-  SpendingLimitsMode,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import {
   DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
   DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
@@ -18,6 +16,10 @@ import {
   resolveByteLimit,
   resolveExtensionList,
 } from '@epam/ai-dial-chat-hooks/project';
+import {
+  parseSpendingLimitsMode,
+  SpendingLimitsMode,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import type {
   ApplicationVisualizerRegistry,
   CustomVisualizer,

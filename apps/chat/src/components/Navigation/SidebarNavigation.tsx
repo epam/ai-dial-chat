@@ -1,5 +1,8 @@
 import { useCelebration } from '@epam/ai-dial-celebrations';
-import { findPickedPackage, getPackageTitle } from '@epam/ai-dial-chat-hooks';
+import {
+  findPickedPackage,
+  getPackageTitle,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { useIsMobile, useUnsavedChanges } from '@epam/ai-dial-chat-shared';
 import {

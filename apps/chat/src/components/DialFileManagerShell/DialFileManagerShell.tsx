@@ -1,4 +1,4 @@
-import type { UseDialFileManagerResult } from '@epam/ai-dial-chat-hooks';
+import type { UseDialFileManagerResult } from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   DialFileManagerShell as SharedDialFileManagerShell,
   type DialFileManagerShellProps,

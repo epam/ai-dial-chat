@@ -11,11 +11,9 @@ import {
   type CatalogCreationPermissionsDto,
   CelebrationDeliveryMode,
 } from '@epam/ai-dial-chat-api-client';
-import {
-  FavoriteEntityType,
-  OrgUnitFolderGuardPurpose,
-  SpendingLimitsMode,
-} from '@epam/ai-dial-chat-hooks';
+import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks/catalog';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
+import { OrgUnitFolderGuardPurpose } from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { DropdownItem } from '@epam/ai-dial-ui-kit';

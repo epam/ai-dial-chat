@@ -1,12 +1,14 @@
 import { ScheduledTaskErrorCode } from '@epam/ai-dial-chat-api-client';
 import {
-  checkScheduledTaskAuthSessionError,
-  getApiErrorDetails,
   OfflineCredentialsLoginOutcomeType,
-  type ApiErrorDetails,
   type OfflineCredentialsConnectSettings,
   type OfflineCredentialsLoginOutcome,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/offline-credentials';
+import { checkScheduledTaskAuthSessionError } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
+import {
+  getApiErrorDetails,
+  type ApiErrorDetails,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { generateUUID } from '@epam/ai-dial-chat-shared';
 import type { ScheduledTaskCreateFormErrors } from '@epam/ai-dial-scheduled-tasks';
 import {

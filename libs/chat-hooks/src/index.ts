@@ -256,6 +256,7 @@ export * from './budgets/package-pick';
 export * from './budgets/project-month-spend';
 export * from './budgets/select-package-banner-rows';
 export * from './budgets/useUserBudgets';
+export * from './usage/has-configured-cost-limits';
 export * from './usage/map-usage-data-to-dashboard';
 export * from './usage/map-user-usage-to-model-limits';
 export * from './usage/usage-banner-source';

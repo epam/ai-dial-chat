@@ -7,6 +7,11 @@ import {
   createPromptCreateAdapter,
   createPromptFolderLister,
   createPromptSaveAdapter,
+  type ResourceSaveAdapter,
+  type ResourceSaveResult,
+  withResourceCreateGuard,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
   getApiErrorDetails,
   PROMPT_CONTENT_MAX_LENGTH,
   PROMPT_DESCRIPTION_MAX_LENGTH,
@@ -17,10 +22,7 @@ import {
   validatePromptDescription,
   isUnchangedPromptName,
   validatePromptName,
-  type ResourceSaveAdapter,
-  type ResourceSaveResult,
-  withResourceCreateGuard,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {

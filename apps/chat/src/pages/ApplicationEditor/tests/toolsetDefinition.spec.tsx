@@ -12,9 +12,11 @@ import {
   ResourceSaveError,
   ResourceSaveOutcome,
   type ResourceSaveResult,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -158,8 +160,8 @@ vi.mock('@epam/ai-dial-toolset-editor', async (importOriginal) => {
     await importOriginal<typeof import('@epam/ai-dial-toolset-editor')>();
   const { useState } = await import('react');
   const { ToolsetAuthTypes, ToolsetCredentialsLevel, WithLogin } =
-    await vi.importActual<typeof import('@epam/ai-dial-chat-hooks')>(
-      '@epam/ai-dial-chat-hooks',
+    await vi.importActual<typeof import('@epam/ai-dial-chat-hooks/oauth')>(
+      '@epam/ai-dial-chat-hooks/oauth',
     );
 
   interface StubProps {

@@ -1,4 +1,3 @@
-import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
 import {
   initiateOAuthLogin,
   navigateToolsetOAuthPopup,
@@ -11,6 +10,7 @@ import {
   waitForToolsetOAuthResult,
   WithLogin,
 } from '@epam/ai-dial-chat-hooks/oauth';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import type {
   ToolsetAuthFormData,
   ToolsetOAuthLoginHandler,

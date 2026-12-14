@@ -3,12 +3,12 @@ import {
   type SkillImportResponseDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  getApiErrorDetails,
   SkillArchiveImportErrorKind,
   SkillArchiveImportStatus,
   SkillArchiveSelectionRejectionReason,
   useSkillArchiveImport as useSkillArchiveImportController,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/skill-editor';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SkillArchiveImportI18nKeys } from '../../constants/translation-keys';

@@ -1,5 +1,6 @@
 import { DeploymentItemDtoTypeEnum } from '@epam/ai-dial-chat-api-client';
-import { useUsageData, SpendingLimitsMode } from '@epam/ai-dial-chat-hooks';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
+import { useUsageData } from '@epam/ai-dial-chat-hooks/utils';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
 import type {
   ModelLimitPeriodStatuses,
@@ -76,9 +77,9 @@ vi.mock('../../../../context/NotificationContext', () => ({
   useNotification: vi.fn(),
 }));
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>();
   return {
     ...actual,
     useUsageData: vi.fn(),

@@ -29,8 +29,9 @@ types are exported so a host can type the label groups it threads into
 This library depends on `@epam/ai-dial-chat-hooks` for shared form vocabulary
 only — `ToolsetAuthTypes`, `WithLogin`, `ToolsetCredentialsLevel` and
 `getApiErrorDetails`. The OAuth transport helpers live on the host side of
-`onOAuthLogin`. The dependency is root-barrel only — never import a
-`@epam/ai-dial-chat-hooks/` subpath.
+`onOAuthLogin`. The library imports only the `@epam/ai-dial-chat-hooks/oauth`
+and `@epam/ai-dial-chat-hooks/utils` entries, never the root barrel, so it
+reaches only those entries' peers.
 
 ## Installation
 

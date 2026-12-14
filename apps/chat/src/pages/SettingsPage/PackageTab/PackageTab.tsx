@@ -4,7 +4,7 @@ import {
   PackageCardState,
   projectMonthSpend,
   type PackageCardData,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import { formatCost, pickAvatarColor } from '@epam/ai-dial-chat-shared';
 import {
   PackageSelector,

@@ -17,7 +17,7 @@ import ConversationMessageItem from '../ConversationMessageItem';
 import { defaultProps } from './conversation-message-item-fixtures';
 import { resetCapturedMessageItemProps } from './conversation-message-item-mocks';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) =>
+vi.mock('@epam/ai-dial-chat-hooks/attachments', async (importOriginal) =>
   (await import('./conversation-message-item-mocks')).mockChatHooks(
     importOriginal,
   ),

@@ -2,7 +2,7 @@ import {
   DEFAULT_DEPLOYMENT_VERSION,
   type DeploymentCreationFormLabels,
 } from '@epam/ai-dial-builder-form';
-import { ToolsetAuthTypes } from '@epam/ai-dial-chat-hooks';
+import { ToolsetAuthTypes } from '@epam/ai-dial-chat-hooks/oauth';
 import { IconBrandOauth, IconKey, IconLockOff } from '@tabler/icons-react';
 import type { TablerIcon } from '@tabler/icons-react';
 
