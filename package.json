@@ -219,6 +219,8 @@
     "basic-ftp": "6.2.6",
     "dompurify": "3.5.0",
     "follow-redirects": "1.16.2",
+    "hono": "^4.13.23",
+    "css-what": "^8.1.0",
     "multer": "2.5.0",
     "pdfjs-dist": "$pdfjs-dist",
     "@mcp-ui/client": {
