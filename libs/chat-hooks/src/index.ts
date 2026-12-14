@@ -61,6 +61,7 @@ export * from './catalog/useVersionHistory/useVersionHistorySection';
 export * from './catalog/version-history';
 export * from './conversation/announcement-message';
 export * from './conversation/conversation-draft/conversation-draft';
+export * from './conversation/conversation-draft/conversation-draft-marks';
 export * from './conversation/conversation-draft/conversation-draft-store';
 export * from './conversation/conversation-transfer/types';
 export * from './conversation/create-chat-stream-api';
@@ -151,6 +152,7 @@ export * from './conversation/deriveConversationRowActionState/deriveConversatio
 export * from './conversation/useActiveConversationSync/useActiveConversationSync';
 export * from './conversation/useAsyncConfirmDialog/useAsyncConfirmDialog';
 export * from './conversation/useConversationComposerDraft/useConversationComposerDraft';
+export * from './conversation/useConversationDraftIds/useConversationDraftIds';
 export * from './conversation/useConversationLookupMaps/useConversationLookupMaps';
 export * from './conversation/useConversationPanelItems/useConversationPanelItems';
 export * from './conversation/useImportFilePicker/useImportFilePicker';

@@ -67,6 +67,8 @@ export interface ConversationItem {
    * rows, as the leading dot for `Indicator` rows.
    */
   isUnread?: boolean;
+  /** Displays the row's draft label when `true`. Defaults to `false`. */
+  hasDraft?: boolean;
 }
 
 /** Typography overrides for `ConversationPanel`; the list's own fields are inherited from `ConversationListTypography`. */

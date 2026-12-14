@@ -49,10 +49,14 @@ export interface ConversationRowProps {
   itemTitleClassName?: string;
   /** Typography class for the title of an unread conversation. Defaults to `'dial-small-semi-text'`. */
   unreadItemTitleClassName?: string;
+  /** Typography class of the draft label. Defaults to `'dial-small-text'`. */
+  draftLabelClassName?: string;
   /** CSS class applied to the icon badge. Defaults to `'rounded-full'`. */
   itemIconBadgeClassName?: string;
   /** Accessible (visually hidden) label announced for the unread indicator dot. Defaults to `"Unread"`. */
   unreadIndicatorLabel?: string;
+  /** Visible text after the title when `hasDraft` is set. Defaults to `'(draft)'`. */
+  draftLabel?: string;
   /** Presentation of the row's leading slot and metrics. Defaults to `ConversationRowVariant.Avatar`. */
   variant?: ConversationRowVariant;
   /** Renders the row nested under a pinned project: indented, with its guide-line segment and level-2 ARIA position. */
@@ -93,8 +97,10 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   actionsLabel = 'More actions',
   itemTitleClassName = 'dial-small-text',
   unreadItemTitleClassName = 'dial-small-semi-text',
+  draftLabelClassName = 'dial-small-text',
   itemIconBadgeClassName,
   unreadIndicatorLabel = 'Unread',
+  draftLabel = '(draft)',
   variant = ConversationRowVariant.Avatar,
   nesting,
   rowGroupKey,
@@ -223,6 +229,17 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
     rowGroupKey != null && (allowedDropGroups?.has(rowGroupKey) ?? false);
   const isDragActive = draggingId != null;
   const nestedRowProps = nesting ? getNestedRowProps(nesting) : undefined;
+  const title = (
+    <Highlight
+      text={item.title}
+      query={searchQuery}
+      className={mergeClasses(
+        item.isUnread ? unreadItemTitleClassName : itemTitleClassName,
+        item.hasDraft && 'min-w-0 flex-initial',
+      )}
+      maxLines={1}
+    />
+  );
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
@@ -256,14 +273,22 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
         onSelect={() => onSelectConversation(item.id)}
         iconBefore={isIndicator ? leadingIndicator : avatar}
         label={
-          <Highlight
-            text={item.title}
-            query={searchQuery}
-            className={
-              item.isUnread ? unreadItemTitleClassName : itemTitleClassName
-            }
-            maxLines={1}
-          />
+          item.hasDraft ? (
+            <span className="flex min-w-0 items-baseline gap-1">
+              {title}
+              <span
+                className={mergeClasses(
+                  'shrink-0',
+                  styles.draftLabel,
+                  draftLabelClassName,
+                )}
+              >
+                {draftLabel}
+              </span>
+            </span>
+          ) : (
+            title
+          )
         }
         iconAfter={unreadIndicator}
         textClassName="min-w-0 flex-1"
