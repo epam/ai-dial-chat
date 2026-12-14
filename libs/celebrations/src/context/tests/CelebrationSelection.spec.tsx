@@ -88,7 +88,7 @@ const playedScenes = () =>
 
 /* Scene choice is random, so click until `count` distinct scenes have played. */
 const clickUntilScenesPlayed = (count: number) => {
-  for (let click = 0; click < 200 && new Set(playedScenes()).size < count; ) {
+  for (let click = 0; click < 200 && new Set(playedScenes()).size < count;) {
     fireEvent.click(screen.getByRole('button', { name: 'activate' }));
     click++;
   }
