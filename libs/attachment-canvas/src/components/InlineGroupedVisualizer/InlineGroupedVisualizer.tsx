@@ -6,7 +6,7 @@ import {
   GhostIconButton,
 } from '@epam/ai-dial-ui-kit';
 import { IconArrowsMaximize } from '@tabler/icons-react';
-import { type FC, memo, useMemo } from 'react';
+import { type FC, memo } from 'react';
 import type { GroupedVisualizerCanvasContent } from '../../models/attachment-canvas';
 import { VisualizerCanvasRenderer } from '../VisualizerCanvasRenderer/VisualizerCanvasRenderer';
 import styles from './InlineGroupedVisualizer.module.scss';
@@ -70,20 +70,13 @@ const InlineGroupedVisualizerBase: FC<InlineGroupedVisualizerProps> = ({
    * be whitespace; the frame drops a blank title instead of drawing an empty
    * heading, and the renderer names the iframe from the trimmed value. */
   const title = isTitleHidden ? undefined : content.visualizerName;
-  const cssVars = useMemo(
-    () =>
-      buildCssVars({
-        '--igv-bg': colors?.background,
-        '--igv-border': colors?.border,
-        '--igv-title-text': colors?.titleText,
-      }),
-    [colors?.background, colors?.border, colors?.titleText],
-  );
-  const labels = useMemo(
-    () => ({ actionsLabel: actionsGroupAriaLabel }),
-    [actionsGroupAriaLabel],
-  );
-  const bodyStyle = useMemo(() => ({ height: `${height}px` }), [height]);
+  const cssVars = buildCssVars({
+    '--igv-bg': colors?.background,
+    '--igv-border': colors?.border,
+    '--igv-title-text': colors?.titleText,
+  });
+  const labels = { actionsLabel: actionsGroupAriaLabel };
+  const bodyStyle = { height: `${height}px` };
 
   return (
     <InlinePreviewFrame

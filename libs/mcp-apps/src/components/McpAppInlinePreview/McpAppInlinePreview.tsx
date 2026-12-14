@@ -133,33 +133,19 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
     [onExpand],
   );
 
-  const cssVars = useMemo(
-    () =>
-      buildCssVars({
-        '--mcpapp-preview-bg': colors?.previewBackground,
-        '--mcpapp-preview-border': colors?.previewBorder,
-        '--mcpapp-preview-header-border': colors?.previewHeaderBorder,
-        '--mcpapp-placeholder-text': colors?.placeholderText,
-        '--mcpapp-error-icon': colors?.errorIcon,
-        '--mcpapp-error-text': colors?.errorText,
-      }),
-    [
-      colors?.previewBackground,
-      colors?.previewBorder,
-      colors?.previewHeaderBorder,
-      colors?.placeholderText,
-      colors?.errorIcon,
-      colors?.errorText,
-    ],
-  );
-  const labels = useMemo(
-    () => ({
-      actionsLabel: actionsGroupAriaLabel,
-      openedInCanvasLabel,
-      errorLabel: loadErrorLabel,
-    }),
-    [actionsGroupAriaLabel, openedInCanvasLabel, loadErrorLabel],
-  );
+  const cssVars = buildCssVars({
+    '--mcpapp-preview-bg': colors?.previewBackground,
+    '--mcpapp-preview-border': colors?.previewBorder,
+    '--mcpapp-preview-header-border': colors?.previewHeaderBorder,
+    '--mcpapp-placeholder-text': colors?.placeholderText,
+    '--mcpapp-error-icon': colors?.errorIcon,
+    '--mcpapp-error-text': colors?.errorText,
+  });
+  const labels = {
+    actionsLabel: actionsGroupAriaLabel,
+    openedInCanvasLabel,
+    errorLabel: loadErrorLabel,
+  };
 
   const { status, content, reload, attemptId } = useMcpAppInlinePreview(
     match,

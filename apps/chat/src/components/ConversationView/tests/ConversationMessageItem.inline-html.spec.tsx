@@ -4,7 +4,7 @@ import {
   triggerAnchorDownload,
   type Message,
 } from '@epam/ai-dial-chat-shared';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as useUiFeatureModule from '../../../hooks/useUiFeature';
@@ -181,6 +181,25 @@ describe('ConversationMessageItem — inline HTML widgets', () => {
 
     expect(await screen.findByTitle('report.html')).toBeTruthy();
     expect(screen.queryByTitle('report')).toBeNull();
+  });
+
+  it('keeps the loaded widget when the conversation is reloaded into equal but new message objects', async () => {
+    const { rerender } = renderItem();
+    const iframe = await screen.findByTitle('report.html');
+
+    rerender(
+      <ConversationMessageItem
+        {...defaultProps}
+        msg={assistantWith([widgetDto('report.html')])}
+        index={1}
+        isInlineHtmlWidgetsEnabled
+        onAttachmentClick={onAttachmentClick}
+      />,
+    );
+    await act(async () => undefined);
+
+    expect(mockResolveText).toHaveBeenCalledOnce();
+    expect(screen.getByTitle('report.html')).toBe(iframe);
   });
 
   it('renders several widgets in attachment order', async () => {

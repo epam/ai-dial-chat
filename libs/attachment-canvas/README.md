@@ -515,24 +515,25 @@ Renders an HTML attachment inline in a message: a framed card (the shared `Inlin
 
 The iframe has `sandbox="allow-scripts"` and no other token (never `allow-same-origin`), loads `bootstrapUrl` as its `src`, and receives the HTML text by `postMessage` once it loads (the handshake described under [HTML preview](#html-preview-same-origin-download-vs-srcdoc-vs-external-url)). It never loads a file URL and never uses `srcdoc`. The host must serve `bootstrapUrl` with the HTML-preview Content-Security-Policy (see `apps/chat-api/README.md`); without that policy the preview would inherit the host page's policy and its inline `<script>`/`<style>` would be refused. The iframe is rendered only once the text is ready.
 
-`loadHtml` runs once per mount and again only when its identity changes, so memoize it. A result that arrives after unmount or after the resolver changed is dropped. If it resolves `null`, `onUnavailable` is called once and the component renders nothing, so the host can show the attachment another way (for example as a tile). If it rejects, the body shows `labels.loadErrorLabel`, announced through the frame's live region, and the header actions stay usable.
+`loadHtml` runs once per mount, and again when `loadKey` changes. Without `loadKey` it runs again whenever its identity changes, so memoize it; with `loadKey`, a new `loadHtml` function with the same key neither reloads the HTML nor remounts the iframe (a host that rebuilds its attachment objects on every refresh should pass the attachment's id). A result that arrives after unmount or after the resolver changed is dropped. If it resolves `null`, `onUnavailable` is called once and the component renders nothing, so the host can show the attachment another way (for example as a tile). If it rejects, the body shows `labels.loadErrorLabel`, announced through the frame's live region, and the header actions stay usable.
 
 While the text loads, the body shows one kit `SkeletonShimmer` at `minHeight`, timed by `useSkeletonTiming`; `labels.loadingLabel` (default `'Loading'`) is announced through the frame's always-mounted live region only while the skeleton is drawn. The error is shown only after loading settles.
 
 The body height follows the content: the bootstrap reports the document height, the component accepts it only from its own iframe's window and only as a finite positive number, and the height is kept between `minHeight` (default `100`) and `maxHeight` (default `'50dvh'`, resolved by the browser; a number is pixels). Content taller than that scrolls inside the iframe; until a size arrives, and if none ever does, the body stays at `minHeight`. While `isOpenedInCanvas` is `true` the iframe is unmounted and the body shows `labels.openedInCanvasLabel`.
 
-| Prop                                 | Meaning                                                                    |
-| ------------------------------------ | -------------------------------------------------------------------------- |
-| `loadHtml`                           | `() => Promise<string \| null>` resolver of the HTML text (required)       |
-| `bootstrapUrl`                       | URL of the bootstrap document, served with the preview CSP (required)      |
-| `onOpenInCanvas`, `onDownload`       | Action callbacks (required)                                                |
-| `onUnavailable`                      | Called once when `loadHtml` resolves `null`                                |
-| `title`                              | Header title; also the iframe title                                        |
-| `isOpenedInCanvas`                   | Replaces the iframe with the opened-in-canvas message. Defaults to `false` |
-| `labels`                             | `HtmlInlinePreviewLabels`, below                                           |
-| `colors`                             | `HtmlInlinePreviewColors`: the `--ipf-*` fields of `InlinePreviewFrame`    |
-| `titleClassName`, `messageClassName` | Typography. Default `'dial-small-semi-text'` and `'dial-body-text'`        |
-| `minHeight`, `maxHeight`             | Body height limits. Default `100` and `'50dvh'`                            |
+| Prop                                 | Meaning                                                                                                                           |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `loadHtml`                           | `() => Promise<string \| null>` resolver of the HTML text (required)                                                              |
+| `loadKey`                            | Names what `loadHtml` loads; while equal, a new `loadHtml` does not reload. Defaults to none: keyed on the identity of `loadHtml` |
+| `bootstrapUrl`                       | URL of the bootstrap document, served with the preview CSP (required)                                                             |
+| `onOpenInCanvas`, `onDownload`       | Action callbacks (required)                                                                                                       |
+| `onUnavailable`                      | Called once when `loadHtml` resolves `null`                                                                                       |
+| `title`                              | Header title; also the iframe title                                                                                               |
+| `isOpenedInCanvas`                   | Replaces the iframe with the opened-in-canvas message. Defaults to `false`                                                        |
+| `labels`                             | `HtmlInlinePreviewLabels`, below                                                                                                  |
+| `colors`                             | `HtmlInlinePreviewColors`: the `--ipf-*` fields of `InlinePreviewFrame`                                                           |
+| `titleClassName`, `messageClassName` | Typography. Default `'dial-small-semi-text'` and `'dial-body-text'`                                                               |
+| `minHeight`, `maxHeight`             | Body height limits. Default `100` and `'50dvh'`                                                                                   |
 
 | Label field           | Default                                               |
 | --------------------- | ----------------------------------------------------- |

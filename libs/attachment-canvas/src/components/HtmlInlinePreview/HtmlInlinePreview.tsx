@@ -8,10 +8,11 @@ import {
 
 const HtmlInlinePreviewBase: FC<HtmlInlinePreviewProps> = ({
   loadHtml,
+  loadKey,
   onUnavailable,
   ...viewProps
 }) => {
-  const { status, html } = useLoadedHtml(loadHtml);
+  const { status, html } = useLoadedHtml(loadHtml, loadKey);
   const onUnavailableRef = useRef(onUnavailable);
   useEffect(() => {
     onUnavailableRef.current = onUnavailable;

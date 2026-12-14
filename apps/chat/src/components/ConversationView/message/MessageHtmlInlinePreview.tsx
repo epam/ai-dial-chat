@@ -18,10 +18,8 @@ import {
 interface Props {
   /** The inline HTML widget attachment this preview renders. */
   widget: DisplayAttachment;
-  /** Index of the message the widget belongs to, the scope of its canvas key. */
-  index: number;
-  /** Message-scoped key of the attachment open in the canvas, if any. */
-  selectedAttachmentKey?: string;
+  /** Whether this widget's attachment is the one open in the canvas. */
+  isOpenedInCanvas: boolean;
   /** Opens an attachment in the canvas, the same handler a tray tile uses. */
   onOpenInCanvas: (attachment: DisplayAttachment) => void;
   /** Called with the widget's id when it cannot render, so the attachment goes back to the tray. */
@@ -36,8 +34,7 @@ interface Props {
  */
 const MessageHtmlInlinePreview: FC<Props> = ({
   widget,
-  index,
-  selectedAttachmentKey,
+  isOpenedInCanvas,
   onOpenInCanvas,
   onUnavailable,
 }) => {
@@ -76,11 +73,12 @@ const MessageHtmlInlinePreview: FC<Props> = ({
     <HtmlInlinePreview
       title={widget.name}
       loadHtml={loadHtml}
+      loadKey={widget.id}
       bootstrapUrl={DIAL_HTML_PREVIEW_FRAME_URL}
       onOpenInCanvas={handleOpenInCanvas}
       onDownload={handleDownload}
       onUnavailable={handleUnavailable}
-      isOpenedInCanvas={selectedAttachmentKey === `${index}:${widget.id}`}
+      isOpenedInCanvas={isOpenedInCanvas}
       labels={labels}
     />
   );

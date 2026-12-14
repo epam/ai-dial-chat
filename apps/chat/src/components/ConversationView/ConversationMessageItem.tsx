@@ -762,8 +762,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
                 <MessageHtmlInlinePreview
                   key={`${widget.id}:${widgetIndex}`}
                   widget={widget}
-                  index={index}
-                  selectedAttachmentKey={selectedAttachmentKey}
+                  isOpenedInCanvas={selectedAttachmentId === widget.id}
                   onOpenInCanvas={handleAttachmentClick}
                   onUnavailable={handleWidgetUnavailable}
                 />

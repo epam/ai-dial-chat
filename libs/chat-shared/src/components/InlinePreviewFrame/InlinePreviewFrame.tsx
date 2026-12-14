@@ -4,7 +4,7 @@ import {
   LiveRegionElement,
 } from '@epam/ai-dial-ui-kit';
 import { IconAlertTriangle } from '@tabler/icons-react';
-import { type CSSProperties, type FC, type ReactNode, memo } from 'react';
+import type { CSSProperties, FC, ReactNode } from 'react';
 import { buildCssVars } from '../../utils/build-css-vars';
 import { mergeClasses } from '../../utils/merge-class';
 import styles from './InlinePreviewFrame.module.scss';
@@ -75,7 +75,8 @@ export interface InlinePreviewFrameProps {
   bodyStyle?: CSSProperties;
 }
 
-const InlinePreviewFrameBase: FC<InlinePreviewFrameProps> = ({
+/** Chrome of an inline message preview: a card with an optional title, a toolbar of caller-supplied actions and a body for content, an opened-in-canvas placeholder or an error. */
+export const InlinePreviewFrame: FC<InlinePreviewFrameProps> = ({
   title,
   actions,
   children,
@@ -206,6 +207,3 @@ const InlinePreviewFrameBase: FC<InlinePreviewFrameProps> = ({
     </div>
   );
 };
-
-/** Chrome of an inline message preview: a card with an optional title, a toolbar of caller-supplied actions and a body for content, an opened-in-canvas placeholder or an error. */
-export const InlinePreviewFrame = memo(InlinePreviewFrameBase);

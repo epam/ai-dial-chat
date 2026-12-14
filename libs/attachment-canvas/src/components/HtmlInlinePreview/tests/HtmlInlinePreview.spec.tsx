@@ -296,6 +296,90 @@ describe('HtmlInlinePreview — stale results', () => {
   });
 });
 
+describe('HtmlInlinePreview — loadKey', () => {
+  const renderKeyed = (
+    loadHtml: HtmlInlinePreviewProps['loadHtml'],
+    loadKey?: string,
+  ) => (
+    <HtmlInlinePreview
+      loadHtml={loadHtml}
+      loadKey={loadKey}
+      bootstrapUrl={BOOTSTRAP_URL}
+      onOpenInCanvas={vi.fn()}
+      onDownload={vi.fn()}
+    />
+  );
+
+  it('keeps the loaded frame and does not load again for a new loader with the same key', async () => {
+    const first = vi.fn(() => Promise.resolve('<p>one</p>'));
+    const second = vi.fn(() => Promise.resolve('<p>two</p>'));
+    const { rerender } = render(renderKeyed(first, 'a'));
+    const iframe = await screen.findByTitle('HTML content');
+
+    rerender(renderKeyed(second, 'a'));
+    await act(async () => undefined);
+
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).not.toHaveBeenCalled();
+    expect(screen.getByTitle('HTML content')).toBe(iframe);
+  });
+
+  it('loads again, with the latest loader, when the key changes', async () => {
+    const first = vi.fn(() => Promise.resolve('<p>one</p>'));
+    const second = vi.fn(() => Promise.resolve('<p>two</p>'));
+    const { rerender } = render(renderKeyed(first, 'a'));
+    await screen.findByTitle('HTML content');
+
+    rerender(renderKeyed(second, 'b'));
+    await act(async () => undefined);
+
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('loads again when the loader changes and there is no key', async () => {
+    const first = vi.fn(() => Promise.resolve('<p>one</p>'));
+    const second = vi.fn(() => Promise.resolve('<p>two</p>'));
+    const { rerender } = render(renderKeyed(first));
+    await screen.findByTitle('HTML content');
+
+    rerender(renderKeyed(second));
+    await act(async () => undefined);
+
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it('drops a result that arrives after the key changed', async () => {
+    const stale = defer<string | null>();
+    const onUnavailable = vi.fn();
+    const { rerender } = render(
+      <HtmlInlinePreview
+        loadHtml={() => stale.promise}
+        loadKey="a"
+        bootstrapUrl={BOOTSTRAP_URL}
+        onOpenInCanvas={vi.fn()}
+        onDownload={vi.fn()}
+        onUnavailable={onUnavailable}
+      />,
+    );
+
+    rerender(
+      <HtmlInlinePreview
+        loadHtml={() => Promise.resolve('<p>new</p>')}
+        loadKey="b"
+        bootstrapUrl={BOOTSTRAP_URL}
+        onOpenInCanvas={vi.fn()}
+        onDownload={vi.fn()}
+        onUnavailable={onUnavailable}
+      />,
+    );
+    expect(await screen.findByTitle('HTML content')).toBeTruthy();
+    await act(async () => stale.resolve(null));
+
+    expect(onUnavailable).not.toHaveBeenCalled();
+    expect(screen.getByTitle('HTML content')).toBeTruthy();
+  });
+});
+
 describe('HtmlInlinePreview — RTL', () => {
   it('renders its header and actions under dir="rtl" with logical classes only', async () => {
     const { container } = render(

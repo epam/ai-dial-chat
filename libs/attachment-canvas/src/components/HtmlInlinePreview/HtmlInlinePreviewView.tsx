@@ -11,7 +11,7 @@ import {
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconArrowsMaximize, IconDownload } from '@tabler/icons-react';
-import { type FC, memo, useMemo, useRef } from 'react';
+import { type FC, memo, useRef } from 'react';
 import { useHtmlPreviewFrame } from '../../hooks/useHtmlPreviewFrame/useHtmlPreviewFrame';
 import {
   CanvasSkeletonKind,
@@ -42,8 +42,10 @@ export type HtmlInlinePreviewColors = InlinePreviewFrameColors;
 
 /** Props for the `HtmlInlinePreview` component. */
 export interface HtmlInlinePreviewProps {
-  /** Resolves the HTML text, or `null` when the attachment has nothing to preview inline. Called once per mount and again only when its identity changes, so memoize it. */
+  /** Resolves the HTML text, or `null` when the attachment has nothing to preview inline. Called once per mount, and again when `loadKey` changes; without `loadKey` it is called again whenever its identity changes, so memoize it. */
   loadHtml: () => Promise<string | null>;
+  /** Names what `loadHtml` loads. While it stays equal, a new `loadHtml` function does not reload the HTML or remount the iframe; when it changes, the HTML loads again. Defaults to none: the load is keyed on the identity of `loadHtml`. */
+  loadKey?: string;
   /** URL of the HTML-preview bootstrap document the iframe loads. The host must serve it with the HTML-preview Content-Security-Policy. */
   bootstrapUrl: string;
   /** Called when the user activates the open-in-canvas button. */
@@ -73,7 +75,7 @@ export interface HtmlInlinePreviewProps {
 /** Props of `HtmlInlinePreviewView`: the preview's props with the load outcome supplied instead of `loadHtml`. */
 export interface HtmlInlinePreviewViewProps extends Omit<
   HtmlInlinePreviewProps,
-  'loadHtml' | 'onUnavailable'
+  'loadHtml' | 'loadKey' | 'onUnavailable'
 > {
   /** Where loading the HTML text stands. */
   status: HtmlLoadStatus;
@@ -121,17 +123,14 @@ const HtmlInlinePreviewViewBase: FC<HtmlInlinePreviewViewProps> = ({
     crossfade: true,
   });
 
-  const frameLabels = useMemo(
-    () => ({
-      actionsLabel,
-      openedInCanvasLabel,
-      errorLabel: loadErrorLabel,
-      loadingLabel,
-    }),
-    [actionsLabel, openedInCanvasLabel, loadErrorLabel, loadingLabel],
-  );
-  const bodyStyle = useMemo(() => ({ minHeight }), [minHeight]);
-  const skeletonSlotStyle = useMemo(() => ({ height: minHeight }), [minHeight]);
+  const frameLabels = {
+    actionsLabel,
+    openedInCanvasLabel,
+    errorLabel: loadErrorLabel,
+    loadingLabel,
+  };
+  const bodyStyle = { minHeight };
+  const skeletonSlotStyle = { height: minHeight };
   const trimmedTitle = title?.trim() ?? '';
 
   return (
