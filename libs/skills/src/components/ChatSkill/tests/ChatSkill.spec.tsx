@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SKILLS_CLASS } from '../../../constants/public-class-names';
 import { ChatSkillDetailsTrigger } from '../../../types/chat-skill-details-trigger';
 import { SkillUnresolvedReason } from '../../../types/skill-unresolved-reason';
 import { ChatSkill } from '../ChatSkill';
@@ -304,5 +305,32 @@ describe('ChatSkill — slash width', () => {
     act(() => notifyResizes.forEach((notify) => notify()));
 
     expect(screen.getByText('summarize').style.paddingInlineStart).toBe('5px');
+  });
+});
+
+/*
+ * The public class names are this package's styling contract. A lost class
+ * fails silently — the build passes, types pass, lint passes, and a host's
+ * stylesheet simply stops applying. Each case locates the chip by its label
+ * first: querying *by* the class would still pass with the class on the wrong
+ * node.
+ */
+describe('ChatSkill — public class name', () => {
+  it.each([
+    { state: 'default', isUnsupported: false },
+    { state: 'unsupported', isUnsupported: true },
+  ])('stamps the composer chip in the $state state', ({ isUnsupported }) => {
+    render(
+      <ChatSkill
+        name="summarize"
+        path="skills/summarize"
+        isUnsupported={isUnsupported}
+        onViewDetails={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('/summarize').classList).toContain(
+      SKILLS_CLASS.chip,
+    );
   });
 });

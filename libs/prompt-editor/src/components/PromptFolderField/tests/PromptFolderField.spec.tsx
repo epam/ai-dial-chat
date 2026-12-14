@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PROMPT_EDITOR_CLASS } from '../../../constants/public-class-names';
 import type { PromptFolderActions } from '../../../models/prompt-editor-props';
 import { PromptFolderField } from '../PromptFolderField';
 
@@ -200,5 +201,21 @@ describe('PromptFolderField', () => {
     renderField({ error: 'Could not move the prompt' });
 
     expect(screen.getByText('Could not move the prompt')).toBeTruthy();
+  });
+
+  /*
+   * The public class name is this package's styling contract, and a lost class
+   * fails silently. The field's root carries no role, so the case locates the
+   * folder control by role first and walks up to the stamped element; querying
+   * *by* the class would still pass with the class on the wrong node.
+   */
+  it('stamps the public class on the field root', () => {
+    render(<PromptFolderField value="" folders={FOLDERS} onChange={vi.fn()} />);
+
+    const control = screen.getByRole('combobox', { name: /^Folder/ });
+    expect(
+      // eslint-disable-next-line testing-library/no-node-access -- see above
+      control.closest(`.${PROMPT_EDITOR_CLASS.folderField}`),
+    ).toBeTruthy();
   });
 });

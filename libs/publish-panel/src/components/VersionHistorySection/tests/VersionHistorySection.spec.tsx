@@ -5,6 +5,7 @@ import {
   type VersionHistoryRow,
   type VersionHistorySectionProps,
 } from '../../../models/version-history';
+import { PHYSICAL_DIRECTION_CLASS } from '../../../tests/rtl';
 import { VersionHistorySection } from '../VersionHistorySection';
 
 const rows: VersionHistoryRow[] = [
@@ -33,6 +34,15 @@ const rows: VersionHistoryRow[] = [
 
 const renderSection = (props?: Partial<VersionHistorySectionProps>) =>
   render(<VersionHistorySection rows={rows} {...props} />);
+
+const publishedRow: VersionHistoryRow = {
+  id: 'a',
+  version: '1.0.0',
+  status: VersionHistoryStatus.Published,
+  folder: 'Personal',
+  modifiedAt: '12 Jul 2026',
+  author: 'Published by Jane Doe',
+};
 
 describe('VersionHistorySection', () => {
   it('renders a headed list with one item per row, in the given order', () => {
@@ -183,5 +193,60 @@ describe('VersionHistorySection', () => {
 
     const item = screen.getAllByRole('listitem')[0];
     expect(item.getAttribute('style')).toBeNull();
+  });
+});
+
+describe('VersionHistorySection — RTL and accessibility', () => {
+  it('renders under a right-to-left ancestor', () => {
+    render(
+      <div dir="rtl">
+        <VersionHistorySection rows={[publishedRow]} />
+      </div>,
+    );
+
+    expect(screen.getByRole('list')).toBeTruthy();
+    expect(screen.getByText('1.0.0')).toBeTruthy();
+  });
+
+  it('uses no physical-direction class on the section, heading, list or rows', () => {
+    render(
+      <VersionHistorySection
+        rows={[publishedRow]}
+        hasError
+        onRetry={vi.fn()}
+      />,
+    );
+
+    const elements = [
+      screen.getByRole('region'),
+      screen.getByRole('heading'),
+      screen.getByRole('list'),
+      screen.getByRole('listitem'),
+    ];
+    const offenders = elements
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((className) => PHYSICAL_DIRECTION_CLASS.test(className));
+    expect(offenders).toEqual([]);
+  });
+
+  it('names the region by its heading and carries every status as text', () => {
+    render(<VersionHistorySection rows={[publishedRow]} />);
+
+    expect(
+      screen.getByRole('region', { name: 'Versions history' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Published')).toBeTruthy();
+  });
+
+  it('keeps a 64-character version on one line and cuts it with an ellipsis', () => {
+    render(
+      <VersionHistorySection
+        rows={[{ ...publishedRow, version: 'a'.repeat(64) }]}
+      />,
+    );
+
+    const version = screen.getByText('a'.repeat(64));
+    expect(version.className).toMatch(/truncate/);
+    expect(version.className).not.toMatch(/wrap-anywhere/);
   });
 });

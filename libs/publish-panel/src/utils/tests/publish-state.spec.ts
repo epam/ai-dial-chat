@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PublishCalloutKind, PublishDerivationInput } from '../models/publish';
-import { derivePublishState } from './publish-state';
+import {
+  PublishCalloutKind,
+  PublishDerivationInput,
+} from '../../models/publish';
+import { derivePublishState } from '../publish-state';
 
 const baseInput: PublishDerivationInput = {
   hasSelectedFolder: true,

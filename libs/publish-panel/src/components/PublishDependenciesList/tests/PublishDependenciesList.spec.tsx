@@ -4,6 +4,7 @@ import { PUBLISH_PANEL_CLASS } from '../../../constants/public-class-names';
 import { PublishDependenciesAppearance } from '../../../models/publish-dependencies-list';
 import type { PublishDependency } from '../../../models/publish-dependency';
 import { PublishDependencyType } from '../../../models/publish-dependency';
+import { PHYSICAL_DIRECTION_CLASS } from '../../../tests/rtl';
 import { PublishDependenciesList } from '../PublishDependenciesList';
 
 /* The real icons draw images and glyphs a test cannot read by role; these state which icon a row asked for. */
@@ -48,6 +49,14 @@ const toolset: PublishDependency = {
   version: '1.0.0',
   type: PublishDependencyType.Toolset,
   location: '',
+};
+
+const skill: PublishDependency = {
+  id: 'skills/b/Docs__1.0.0',
+  name: 'Docs',
+  version: '1.0.0',
+  type: PublishDependencyType.Skill,
+  location: 'Team',
 };
 
 describe('PublishDependenciesList', () => {
@@ -258,5 +267,57 @@ describe('PublishDependenciesList', () => {
         within(screen.getByRole('list')).getAllByRole('listitem'),
       ).toHaveLength(2);
     });
+  });
+});
+
+describe('PublishDependenciesList — RTL', () => {
+  it('renders under a right-to-left ancestor', () => {
+    render(
+      <div dir="rtl">
+        <PublishDependenciesList dependencies={[skill]} />
+      </div>,
+    );
+
+    expect(screen.getByRole('list')).toBeTruthy();
+    expect(screen.getByText('Docs')).toBeTruthy();
+  });
+
+  it('renders the Published appearance under a right-to-left ancestor with no physical-direction class', () => {
+    render(
+      <div dir="rtl">
+        <PublishDependenciesList
+          dependencies={[skill]}
+          labels={{
+            title: 'Dependencies',
+            appearance: PublishDependenciesAppearance.Published,
+          }}
+        />
+      </div>,
+    );
+
+    const offenders = [
+      screen.getByRole('region'),
+      screen.getByRole('list'),
+      screen.getByRole('listitem'),
+    ].filter((element) =>
+      PHYSICAL_DIRECTION_CLASS.test(element.getAttribute('class') ?? ''),
+    );
+    expect(screen.getByRole('heading', { name: 'Dependencies' })).toBeTruthy();
+    expect(offenders).toEqual([]);
+  });
+
+  it('uses no physical-direction class on the section, heading, list or rows', () => {
+    render(<PublishDependenciesList dependencies={[skill]} />);
+
+    const elements = [
+      screen.getByRole('region'),
+      screen.getByRole('heading'),
+      screen.getByRole('list'),
+      screen.getByRole('listitem'),
+    ];
+    const offenders = elements
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((className) => PHYSICAL_DIRECTION_CLASS.test(className));
+    expect(offenders).toEqual([]);
   });
 });

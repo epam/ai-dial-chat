@@ -1,12 +1,12 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
-import type { CatalogItem } from '../models/catalog-item';
+import type { CatalogItem } from '../../models/catalog-item';
 import {
   buildCatalogTabs,
   getCatalogItemDisplayType,
   getCatalogItemTabs,
   scrollSelectedTabIntoView,
-} from './catalog-tabs';
+} from '../catalog-tabs';
 
 const makeItem = (
   overrides: Partial<CatalogItem> & Pick<CatalogItem, 'id' | 'name'>,
