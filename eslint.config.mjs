@@ -46,6 +46,21 @@ const relativeImportExtensionPattern = {
     'Omit JavaScript and TypeScript extensions from relative source imports.',
 };
 
+const rawLiveRegionRoleRestriction = {
+  selector:
+    "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'] Literal[value=/^(status|alert)$/]",
+  message:
+    'Use the kit LiveRegion (always mounted, condition on its children) instead of a raw role="status"/"alert" element. See .claude/rules/a11y.md.',
+};
+
+const CHAT_HOOKS_ROOT_MESSAGE =
+  'Use a chat-hooks scoped entry (@epam/ai-dial-chat-hooks/<entry>), not the root barrel.';
+const chatHooksRootSyntaxRestrictions = [
+  "CallExpression[callee.object.name='vi'] > Literal[value='@epam/ai-dial-chat-hooks']",
+  "ImportExpression > Literal[value='@epam/ai-dial-chat-hooks']",
+  "TSImportType Literal[value='@epam/ai-dial-chat-hooks']",
+].map((selector) => ({ selector, message: CHAT_HOOKS_ROOT_MESSAGE }));
+
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
@@ -249,6 +264,70 @@ export default [
   },
   {
     /*
+     * In-repo consumers import `chat-hooks` through its scoped entries
+     * (`@epam/ai-dial-chat-hooks/<entry>`), so a module pulls in only the
+     * peers its entry needs. External hosts keep the root barrel. `paths`
+     * matches only the bare specifier; the relative-extension pattern is
+     * repeated because a later block replaces the rule's options.
+     */
+    basePath: workspaceRoot,
+    files: [
+      'apps/chat/src/**/*.{ts,tsx}',
+      'libs/toolset-editor/src/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [relativeImportExtensionPattern],
+          paths: [
+            {
+              name: '@epam/ai-dial-chat-hooks',
+              message:
+                'Import chat-hooks through its scoped entry (@epam/ai-dial-chat-hooks/<entry>), not the root barrel.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    /*
+     * `toolset-editor` takes only the `/oauth` and `/utils` entries (AGENTS.md
+     * "Library isolation"). Replaces the block above for this lib, so it
+     * repeats the root and relative-extension entries.
+     */
+    basePath: workspaceRoot,
+    files: ['libs/toolset-editor/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            relativeImportExtensionPattern,
+            {
+              group: [
+                '@epam/ai-dial-chat-hooks/*',
+                '!@epam/ai-dial-chat-hooks/oauth',
+                '!@epam/ai-dial-chat-hooks/utils',
+              ],
+              message:
+                'toolset-editor imports only the chat-hooks /oauth and /utils entries.',
+            },
+          ],
+          paths: [
+            {
+              name: '@epam/ai-dial-chat-hooks',
+              message:
+                'Import chat-hooks through its scoped entry (@epam/ai-dial-chat-hooks/<entry>), not the root barrel.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    /*
      * `.claude/rules/all-ts.md`: never a ternary inside a ternary. The glob is
      * project-relative (`**\/src/**`) so it also applies under each project's
      * own `eslint .`; `libs/celebrations` turns it off in its own config,
@@ -284,15 +363,50 @@ export default [
       '**/*.stories.tsx',
     ],
     rules: {
+      'no-restricted-syntax': ['error', rawLiveRegionRoleRestriction],
+    },
+  },
+  {
+    /*
+     * `no-restricted-imports` sees only import/export declarations, so the
+     * chat-hooks root guard is repeated here for `vi.mock`-style calls,
+     * `import()` and `typeof import()`. This block comes after the
+     * `role="status"` block and repeats its selector, because a later block
+     * replaces the rule's options for the files both match.
+     */
+    basePath: workspaceRoot,
+    files: [
+      'apps/chat/src/**/*.{ts,tsx}',
+      'libs/toolset-editor/src/**/*.{ts,tsx}',
+    ],
+    ignores: [
+      '**/*.spec.tsx',
+      '**/tests/**',
+      '**/stories/**',
+      '**/*.stories.tsx',
+    ],
+    rules: {
       'no-restricted-syntax': [
         'error',
-        {
-          selector:
-            "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'] Literal[value=/^(status|alert)$/]",
-          message:
-            'Use the kit LiveRegion (always mounted, condition on its children) instead of a raw role="status"/"alert" element. See .claude/rules/a11y.md.',
-        },
+        rawLiveRegionRoleRestriction,
+        ...chatHooksRootSyntaxRestrictions,
       ],
+    },
+  },
+  {
+    basePath: workspaceRoot,
+    files: [
+      'apps/chat/src/**/*.spec.tsx',
+      'apps/chat/src/**/tests/**/*.{ts,tsx}',
+      'apps/chat/src/**/stories/**/*.{ts,tsx}',
+      'apps/chat/src/**/*.stories.tsx',
+      'libs/toolset-editor/src/**/*.spec.tsx',
+      'libs/toolset-editor/src/**/tests/**/*.{ts,tsx}',
+      'libs/toolset-editor/src/**/stories/**/*.{ts,tsx}',
+      'libs/toolset-editor/src/**/*.stories.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', ...chatHooksRootSyntaxRestrictions],
     },
   },
   {
@@ -334,8 +448,9 @@ export default [
   {
     /*
      * HTTP calls in the chat app go through `apps/chat/src/server-api`, which
-     * owns request options, credentials and error mapping; hooks and
-     * components call a server-api function instead of `fetch`.
+     * owns request options, credentials and error mapping; app hooks and
+     * context providers call a server-api function instead of `fetch`, and
+     * components and pages reach it through a hook.
      */
     basePath: workspaceRoot,
     files: ['apps/chat/src/**/*.{ts,tsx}'],
@@ -346,7 +461,7 @@ export default [
         {
           name: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
       ],
       'no-restricted-properties': [
@@ -355,13 +470,68 @@ export default [
           object: 'window',
           property: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
         {
           object: 'globalThis',
           property: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
+        },
+        {
+          object: 'self',
+          property: 'fetch',
+          message:
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
+        },
+      ],
+    },
+  },
+  {
+    /*
+     * apps/chat reaches the backend only from app hooks (`hooks/`) and context
+     * providers (`context/`): every other module (components, pages, utils,
+     * the app shell) may import only types from `server-api`, plus the two
+     * URL builders that make no request (`ApiEndpoints`, `getThemeAssetUrl`).
+     * A rule name of its own, so it does not replace the core
+     * `no-restricted-imports` options set above. The files still listed in
+     * `ignores` are waiting for server-api-container-hooks; remove an entry
+     * once its file is migrated, never add one.
+     */
+    basePath: workspaceRoot,
+    files: ['apps/chat/src/**/*.{ts,tsx}'],
+    ignores: [
+      'apps/chat/src/{hooks,context,server-api}/**',
+      '**/*.spec.ts',
+      '**/*.spec.tsx',
+      '**/tests/**',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: String.raw`(^|/)server-api(/(?!(base|themes\.api)$)[^/]+)?$`,
+              allowTypeImports: true,
+              message:
+                'Call the backend from an app hook in apps/chat/src/hooks (or a context provider); import only types from server-api here.',
+            },
+            {
+              regex: String.raw`(^|/)server-api/base$`,
+              allowImportNames: ['ApiEndpoints'],
+              allowTypeImports: true,
+              message:
+                'Only the ApiEndpoints URL constants may be imported from server-api/base outside hooks and contexts.',
+            },
+            {
+              regex: String.raw`(^|/)server-api/themes\.api$`,
+              allowImportNames: ['getThemeAssetUrl'],
+              allowTypeImports: true,
+              message:
+                'Only the getThemeAssetUrl URL builder may be imported from server-api/themes.api outside hooks and contexts.',
+            },
+          ],
         },
       ],
     },

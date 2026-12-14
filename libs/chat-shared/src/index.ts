@@ -58,6 +58,7 @@ export * from './constants/breakpoint';
 
 export * from './components/DeploymentIcon/DeploymentIcon';
 export * from './components/InitialsAvatar/InitialsAvatar';
+export * from './components/InlinePreviewFrame/InlinePreviewFrame';
 export * from './components/CopyButton/CopyButton';
 export * from './utils/initials';
 export * from './utils/avatar-color';

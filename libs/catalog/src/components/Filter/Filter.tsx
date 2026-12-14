@@ -153,6 +153,9 @@ export const Filter: FC<FilterProps> = ({
 
   const handleClearAll = () => onChange(new Set());
 
+  /* Nothing to pick and nothing stale to clear: an empty dialog is noise. */
+  if (topics.length === 0 && !isActive) return null;
+
   return (
     /* The button must be the Dropdown's direct child, which receives the
        kit's aria-haspopup/aria-controls; the dot sits beside it. */

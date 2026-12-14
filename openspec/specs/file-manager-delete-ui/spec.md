@@ -12,7 +12,7 @@ The delete capability on `useDialFileManager` and its wiring into the file-manag
 
 #### State ownership
 
-Delete loading state is owned by `useDialFileMutations` and surfaced through `useDialFileManager`, which also folds it into `isAnyOperationInProgress`. Toast copy and rendering are owned by the host: `useDialFileManagerHostOptions` (`apps/chat/src/components/DialFileManagerShell/useDialFileManagerHostOptions.ts`) supplies an `onNotification` that maps each event through `buildFileManagerNotificationOptions` (`file-manager-notification-adapter.ts`) into the app-level `useNotification().showNotification`. No new React Context is introduced.
+Delete loading state is owned by `useDialFileMutations` and surfaced through `useDialFileManager`, which also folds it into `isAnyOperationInProgress`. Toast copy and rendering are owned by the host: `useDialFileManagerHostOptions` (`apps/chat/src/hooks/files/useDialFileManagerHostOptions.ts`) supplies an `onNotification` that maps each event through `buildFileManagerNotificationOptions` (`file-manager-notification-adapter.ts`) into the app-level `useNotification().showNotification`. No new React Context is introduced.
 
 #### Interface additions
 

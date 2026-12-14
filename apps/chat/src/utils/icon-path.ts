@@ -1,4 +1,7 @@
-import { isDialFileId, isDialProjectFileId } from '@epam/ai-dial-chat-hooks';
+import {
+  isDialFileId,
+  isDialProjectFileId,
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import { ApiEndpoints } from '../server-api/base';
 import {
   resolveDialFileDownloadUrl,

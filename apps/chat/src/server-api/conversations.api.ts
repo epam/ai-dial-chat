@@ -4,11 +4,11 @@ import type {
   ConversationTitleStreamEventDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  buildCreateConversationDto,
   type ConversationSaveOptions,
   ConversationTitleStreamProtocolError,
   readConversationTitleStream,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { buildCreateConversationDto } from '@epam/ai-dial-chat-hooks/project';
 import type { RequestSkill } from '@epam/ai-dial-chat-shared';
 import { conversationsApi } from './api-client';
 

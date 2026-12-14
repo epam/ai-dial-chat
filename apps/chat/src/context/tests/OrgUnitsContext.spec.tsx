@@ -1,4 +1,4 @@
-import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks/utils';
 import { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
 import {
   act,

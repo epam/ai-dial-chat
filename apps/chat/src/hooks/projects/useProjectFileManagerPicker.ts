@@ -1,4 +1,4 @@
-import { resolveDialFileApiPath } from '@epam/ai-dial-chat-hooks';
+import { resolveDialFileApiPath } from '@epam/ai-dial-chat-hooks/file-manager';
 import { useSkillFileSystemPicker } from '@epam/ai-dial-chat-hooks/skill-editor';
 import { formatFileSize, type AttachResult } from '@epam/ai-dial-chat-shared';
 import {

@@ -359,10 +359,13 @@ const newDeploymentId = getLastDeploymentId(conversation.messages);
 ```
 
 `./conversation` also carries the composer-draft API — `useConversationComposerDraft`,
+`useConversationDraftIds`, `applyConversationDraftMarks`,
 `createWebStorageConversationDraftStore`, `createMemoryConversationDraftStore` and the
 `ConversationDraft`, `ConversationDraftStore`, `WebStorageConversationDraftStoreOptions`,
 `MemoryConversationDraftStoreOptions`, `UseConversationComposerDraftParams` and
-`UseConversationComposerDraftResult` types (see [useConversationComposerDraft](#useconversationcomposerdraft)).
+`UseConversationComposerDraftResult`, `ConversationDraftMarksOptions` and
+`ConversationDraftMarkedItem` types
+(see [useConversationComposerDraft](#useconversationcomposerdraft)).
 
 ```tsx
 // ./conversation-transfer
@@ -1752,6 +1755,81 @@ asynchronous (a backend, IndexedDB), implement `ConversationDraftStore` over a
 synchronous in-memory cache that you hydrate up front and write through to the
 async target in the background.
 
+Both factories also implement the optional `listIds(): readonly string[]` and
+`subscribe(listener: () => void): () => void` members. Snapshots keep their
+array identity while the id set is unchanged. Adding, removing, emptying or
+evicting a draft notifies subscribers; text-only updates do not. Web-storage
+instances sharing a `storageKey` notify each other in the same document;
+memory instances have their own listeners. Unsubscribe removes the listener,
+and a listener error cannot interrupt a write or another listener. A rejected
+write may notify, but `listIds()` still reflects the stored blob. Unavailable
+storage returns a stable empty snapshot and sends no notifications. These
+subscriptions do not observe other tabs.
+
+### useConversationDraftIds / applyConversationDraftMarks
+
+Both helpers are available from the package root and `./conversation`.
+`useConversationDraftIds(store)` subscribes through `useSyncExternalStore`,
+re-renders only when the id snapshot changes, resubscribes when the store
+changes and unsubscribes on unmount. It returns a constant empty array for
+`undefined` or a host store missing either optional member.
+
+`applyConversationDraftMarks(items, draftIds, options)` accepts items with
+`id: string` and `hasDraft?: boolean`. The required `options.toPanelConversationId`
+maps stored draft ids into the form used by the items. The optional
+`options.activeConversationId` is already in that form; its row is never
+marked. Matching inactive items gain `hasDraft: true`; removed drafts and the
+active item lose stale marks. The function does not mutate its input, preserves
+unchanged item identities and returns the original array when nothing changes.
+The host keeps its row rendering, translated marker and id canonicalisation.
+The result's `ConversationDraftMarkedItem<T>` preserves the other item field
+types and widens `hasDraft` to a boolean, including for literal-typed input flags.
+
+```tsx
+import {
+  applyConversationDraftMarks,
+  useConversationDraftIds,
+  type ConversationDraftStore,
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { useMemo } from 'react';
+
+interface DraftListProps {
+  store: ConversationDraftStore | undefined;
+  items: { id: string; title: string; hasDraft?: boolean }[];
+  activeConversationId?: string;
+  toPanelConversationId: (id: string) => string;
+  draftLabel: string;
+}
+
+export const DraftList = ({
+  store,
+  items,
+  activeConversationId,
+  toPanelConversationId,
+  draftLabel,
+}: DraftListProps) => {
+  const draftIds = useConversationDraftIds(store);
+  const markedItems = useMemo(
+    () =>
+      applyConversationDraftMarks(items, draftIds, {
+        toPanelConversationId,
+        activeConversationId,
+      }),
+    [items, draftIds, toPanelConversationId, activeConversationId],
+  );
+  return (
+    <ul>
+      {markedItems.map((item) => (
+        <li key={item.id}>
+          {item.title}
+          {item.hasDraft ? ` ${draftLabel}` : ''}
+        </li>
+      ))}
+    </ul>
+  );
+};
+```
+
 ### useSendOnEnterPreference
 
 `useSendOnEnterPreference(store)` returns `{ preference, setPreference }` for the composer's send shortcut. The host owns the storage: `store` is a `SendOnEnterPreferenceStore` (`{ read, write, subscribe? }`), so the key and the stored format stay in the host. The hook normalises `read()` with `parseSendOnEnter`; `setPreference` calls `write` once and updates every mounted consumer of the same store in the tab; a `subscribe` notification (for example a relayed `storage` event) re-reads the store. Create the store once at module scope: same-tab sync is keyed by its identity. Available from the root and `./preferences`, which needs only `@epam/ai-dial-conversation-input`.
@@ -3113,6 +3191,21 @@ Keep `formatResetTime` referentially stable (for example with `useCallback`) —
 **Returns**: `UsageLimitCardData[]` — see `@epam/ai-dial-usage-dashboard`'s README for the shape.
 
 `USAGE_DATA_I18N_KEYS` is a const object of the default i18n key strings this function passes to `t`. Include those keys in your translation bundle.
+
+### hasConfiguredCostLimits
+
+Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats, or a window of any budget. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when `usage` is `undefined`, so the host guards on its own loading flag. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
+
+```tsx
+import { hasConfiguredCostLimits } from '@epam/ai-dial-chat-hooks/usage';
+import { ModelLimitsColumn } from '@epam/ai-dial-usage-dashboard';
+
+const hasLimits = hasConfiguredCostLimits(usage);
+const hiddenColumns = useMemo(
+  () => (isLoading || hasLimits ? [] : [ModelLimitsColumn.Month]),
+  [isLoading, hasLimits],
+);
+```
 
 ### mapUserUsageToModelLimits
 
@@ -6191,6 +6284,13 @@ Each one takes a configured generated client and never creates one:
 - **`createSkillFolderLister(skillsApi, bucket)`** returns the
   `listPersonalFolders` for skills: the grouping folders of one level, across
   every listing page.
+- **`createMergedFolderLister(listers)`** combines several
+  `listPersonalFolders`-shaped listers into one: it calls every lister for the
+  same path in parallel, lists each folder `path` once (the first lister's
+  entry wins), sorts by name (numeric, case-insensitive) and rejects when any
+  lister rejects, so the Save panel's Retry fetches every source again. The
+  listers arrive already bound to the host's clients; the helper knows no
+  endpoint.
 - **`withResourceNameConflictMessages(adapter, messages)`** wraps the create,
   in-place and new-version steps of any `ResourceSaveAdapter` so that a `409`
   rejecting a duplicate name and version reaches the Save panel as a
@@ -6214,6 +6314,7 @@ The client parameters are typed as the narrow `Pick`s
 
 ```ts
 import {
+  createMergedFolderLister,
   createPromptFolderLister,
   createToolsetSaveAdapter,
 } from '@epam/ai-dial-chat-hooks/catalog';
@@ -6224,6 +6325,11 @@ const adapter = createToolsetSaveAdapter({
   body,
 });
 const listPromptFolders = createPromptFolderLister(promptsApi);
+// listFileFolders: the host's own wrapper of its file-folder listing.
+const listPersonalFolders = createMergedFolderLister([
+  listPromptFolders,
+  listFileFolders,
+]);
 ```
 
 ### useCatalogToolsetCredentials
@@ -6818,6 +6924,18 @@ clearAttachmentCache();
 ```
 
 Also exports `resolveImageCanvasContent`, `resolveTextCanvasContent`, `resolveCodeCanvasContent`, `resolveHtmlCanvasContent`, `resolveOoxmlCanvasContent`, `resolveJsonCanvasContent`, `resolveVisualizerCanvasContent`, `resolveGroupedVisualizerCanvasContent` (both take the host's `themeId` and an optional trailing `colorScheme` (`VisualizerColorScheme` from `@epam/ai-dial-chat-shared`), which lands in the payload's `layout`; the grouped one builds an application visualizer's grouped payload from the attachments its entry claims, taking a host `resolveAbsoluteUrl` callback — the URLs go to a cross-origin iframe, so a host-relative path would resolve against the visualizer's own origin — and reporting which claimed attachments it used so the caller can return the rest to the attachment tray), `annotationToPdfCanvasContent`, `referenceAttachmentToPdfCanvasContent`, `hasAttachmentTextSource`, `getUrlFileName`, `isExternalSourcePreviewable`, and `resolveExternalSourceContentType` (corrects a content type that mislabels an external citation — e.g. a web-search grounding API reporting `text/markdown` for every reference — against a `.pdf`/`.docx`/`.xlsx`/`.pptx`/`.csv` URL extension).
+
+`resolveInlineHtmlWidgetText(attachment, resolvers)` gives an inline HTML widget its text through the same resolver, cache and 1 MiB limit as the canvas's `srcdoc` path: it resolves the text, resolves `null` when the attachment has no text source or the text is over the limit, and rejects when the fetch fails. `partitionInlineHtmlWidgets(attachments)` splits a message's display attachments into `{ widgets, rest }` (each in original order), where a widget is an attachment of type `text/html;profile=dial-inline` that has a `url` or `data`; it knows nothing about feature flags or message state.
+
+`resolveInlineHtmlWidgetText` is available from the root and `./file-manager-canvas`; `partitionInlineHtmlWidgets` from the root and `./attachments` (it needs only `@epam/ai-dial-chat-shared`).
+
+```ts
+import { partitionInlineHtmlWidgets } from '@epam/ai-dial-chat-hooks/attachments';
+import { resolveInlineHtmlWidgetText } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
+
+const { widgets, rest } = partitionInlineHtmlWidgets(displayAttachments);
+const loadHtml = () => resolveInlineHtmlWidgetText(widgets[0], resolvers);
+```
 
 PDF citation previews use `annotationToPdfCanvasContent(annotation, groups, resolvers)`.
 Pass the exact annotation object selected in the citation popup. The mapper finds

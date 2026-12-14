@@ -13,7 +13,7 @@ The citation card popover that shows source details, with preview, navigation, a
 `CitationDropdown` SHALL render the `CitationCard` panel inside a controlled 2.0 `Dropdown` overlay (`trigger={[]}`, `placement="bottom-end"`, `renderOverlay`) anchored to the `CitationMarker` trigger. It SHALL NOT use a `Tooltip` or `InteractiveTooltip`: both render nothing on a touch-only (`hover: none`) or mobile device, which leaves the card unreachable by tap. The card SHALL open from a tap on mobile and a click on desktop. The panel has:
 
 **Header** (horizontal flex, space-between):
-- Left: optional `headerIcon` + header text (`EllipsisTooltip` for truncation). For a previewable file (`onPreview` provided and the active source is not `text/html`/`application/xhtml+xml`) the header text is the file extension from `getSourceFileExtension`, and when no `headerIcon` is supplied the UI kit's `FileIcon` for that extension is shown; otherwise the header text is `group.sourceName`.
+- Left: optional `headerIcon` + header text (`EllipsisTooltip` for truncation). For a previewable file (`onPreview` provided and the active source is not `text/html`/`application/xhtml+xml`, compared by base type so MIME parameters are ignored) the header text is the file extension from `getSourceFileExtension`, and when no `headerIcon` is supplied the UI kit's `FileIcon` for that extension is shown; otherwise the header text is `group.sourceName`.
 - Right: switcher control (hidden when the group has one annotation, otherwise shows `labels.formatSwitcherText(current, total)` with looping previous/next `GhostIconButton`s at `ElementSize.Small`)
 
 **Body**:

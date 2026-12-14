@@ -52,8 +52,10 @@ vi.mock('../../DeploymentSelector/useDeploymentSelectorOverlay', () => ({
     catalogModal: null,
   }),
 }));
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>()),
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@epam/ai-dial-chat-hooks/conversation')
+  >()),
   useToolsMenu: () => ({
     toolsMenuItems: [],
     onToolToggle: vi.fn(),

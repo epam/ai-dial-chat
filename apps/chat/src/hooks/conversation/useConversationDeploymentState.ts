@@ -1,7 +1,5 @@
-import {
-  findDeploymentByIdOrReference,
-  getQuickAppConversationStarters,
-} from '@epam/ai-dial-chat-hooks';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
+import { getQuickAppConversationStarters } from '@epam/ai-dial-chat-hooks/conversation';
 import { useMemo } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useModelSelectorLabels } from '../../hooks/conversation/useModelSelectorLabels';

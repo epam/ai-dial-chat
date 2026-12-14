@@ -85,6 +85,8 @@ export const BrowseSettingsSheet: FC<BrowseSettingsSheetProps> = ({
   );
   const hasSort = sortOptions != null && sortOptions.length > 0;
   const appliedFilterCount = filters.size;
+  /* Same rule as the desktop `Filter`: no topics and nothing applied, no row. */
+  const hasFiltering = topics.length > 0 || appliedFilterCount > 0;
 
   const handleClose = () => {
     setPage(BrowseSettingsPage.Root);
@@ -149,18 +151,20 @@ export const BrowseSettingsSheet: FC<BrowseSettingsSheetProps> = ({
               onClick={() => setPage(BrowseSettingsPage.Sorting)}
             />
           )}
-          <MenuItem
-            role="menuitem"
-            aria-haspopup="menu"
-            label={labels.filtering}
-            description={
-              appliedFilterCount > 0
-                ? labels.formatFilterCount(appliedFilterCount, topics.length)
-                : undefined
-            }
-            trailing={chevron}
-            onClick={() => setPage(BrowseSettingsPage.Filtering)}
-          />
+          {hasFiltering && (
+            <MenuItem
+              role="menuitem"
+              aria-haspopup="menu"
+              label={labels.filtering}
+              description={
+                appliedFilterCount > 0
+                  ? labels.formatFilterCount(appliedFilterCount, topics.length)
+                  : undefined
+              }
+              trailing={chevron}
+              onClick={() => setPage(BrowseSettingsPage.Filtering)}
+            />
+          )}
         </div>
       )}
 
