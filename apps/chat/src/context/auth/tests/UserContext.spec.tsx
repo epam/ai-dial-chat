@@ -2,16 +2,16 @@ import type { UserProfileDto } from '@epam/ai-dial-chat-api-client';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as authApi from '../../server-api/auth.api';
+import * as authApi from '../../../server-api/auth.api';
 import {
   getCsrfToken,
   notifyUnauthorized,
   setCsrfToken,
   UnauthorizedError,
-} from '../../server-api/base';
-import { AuthStatus } from '../../types/auth-status';
-import { rememberSignedOut } from '../../utils/signed-out-marker';
-import { UserProvider, useUser } from './UserContext';
+} from '../../../server-api/base';
+import { AuthStatus } from '../../../types/auth-status';
+import { rememberSignedOut } from '../../../utils/signed-out-marker';
+import { UserProvider, useUser } from '../UserContext';
 
 const mockProfile: UserProfileDto = {
   sub: 'user-1',
@@ -451,7 +451,7 @@ describe('UserContext', () => {
        * original 401.
        */
       const { AUTH_REDIRECT_ATTEMPT_STORAGE_KEY } =
-        await import('../../hooks/auth/useAuthRedirect');
+        await import('../../../hooks/auth/useAuthRedirect');
 
       const getMeSpy = vi
         .spyOn(authApi, 'getMe')
