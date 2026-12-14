@@ -9,7 +9,7 @@ import {
   isValidAbsoluteUrl,
   isValidFeaturesData,
   parseFeaturesData,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import type { TFunction } from 'i18next';
 import {
   DEFAULT_CUSTOM_APP_GENERAL_FORM,

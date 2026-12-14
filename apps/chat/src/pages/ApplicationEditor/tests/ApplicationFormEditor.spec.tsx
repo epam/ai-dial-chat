@@ -8,7 +8,7 @@ import {
   isResourceCreateAdapter,
   ResourceSaveError,
   type ResourceSaveAdapter,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_DELAY_MS,

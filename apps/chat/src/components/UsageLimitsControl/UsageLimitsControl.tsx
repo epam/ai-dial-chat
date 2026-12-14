@@ -5,14 +5,16 @@ import {
 } from '@epam/ai-dial-catalog';
 import {
   findWorstCappedRow,
+  mapDeploymentLimitsToInput,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
   formatUsageResetTime,
   getGaugeNeedleAngle,
-  mapDeploymentLimitsToInput,
   type UsageLimitsApi,
   useDeploymentUsageLimits,
   useRefreshUsageAfterGeneration,
   withholdAccountCostInEnforce,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {

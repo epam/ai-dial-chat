@@ -3,7 +3,7 @@ import { join } from 'path';
 import type {
   UseDialFileManagerResult,
   UseDialFileManagerSectionsResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   DialFileManagerActionProfile,
   DialFileManagerVariant,

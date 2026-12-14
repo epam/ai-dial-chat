@@ -219,7 +219,7 @@ OVERLAY_SANDBOX_ENABLED=false
 | `AUTH_SESSION_SECRET`    | 32-byte session encryption key encoded as 64 hex chars | `<64-character-hex-secret>` |
 | `AUTH_CALLBACK_BASE_URL` | Public API base URL used for OIDC redirect URIs        | `http://localhost:5000`     |
 
-At least one identity provider (see [Auth provider environment variables](#auth-provider-environment-variables) below) must also be configured for login to work; the application otherwise boots with no providers registered. The exception is [anonymous mode](#anonymous-mode-no-identity-provider).
+At least one identity provider (see [Auth provider environment variables](#auth-provider-environment-variables) below) must also be configured for login to work; the application otherwise boots with no providers registered. The exceptions are [anonymous mode](#anonymous-mode-no-identity-provider) and [no-sign-in mode](#no-sign-in-mode-public-routes-only), which needs neither variable.
 
 #### Anonymous mode (no identity provider)
 
@@ -262,6 +262,35 @@ part of the callback is the `AUTH_CALLBACK_PATH` constant
 (`/api/v1/auth/callback`) in `src/auth/utils/public-base-url.util.ts` and does not
 follow `API_PREFIX`, so a deployment that overrides `API_PREFIX` sends the IdP a
 `redirect_uri` that no longer resolves to a route.
+
+#### No-sign-in mode (public routes only)
+
+For a deployment that serves only a static page and its public routes
+(`/api/health`, `/api/v1/client-config`, themes), with no sign-in and no
+DIAL Core calls, set:
+
+```bash
+AUTH_SIGN_IN_DISABLED=true
+```
+
+`AUTH_SESSION_SECRET`, `AUTH_CALLBACK_BASE_URL`, `CORS_ORIGIN` and
+`DIAL_CORE_URL` then become optional. An unset one gets a placeholder:
+
+| Variable                 | Placeholder                                                 |
+| ------------------------ | ----------------------------------------------------------- |
+| `AUTH_SESSION_SECRET`    | A random key, new on every start                            |
+| `AUTH_CALLBACK_BASE_URL` | `http://localhost:{PORT}`; `CORS_ORIGIN` falls back to it   |
+| `DIAL_CORE_URL`          | `http://dial-core.invalid`, which never resolves (RFC 6761) |
+
+A value you set is used as is. Every route that needs a signed-in user answers
+`401`, and a Core call fails at once. The application fails to start when
+`AUTH_SIGN_IN_DISABLED=true` is combined with a configured identity provider,
+`AUTH_ANONYMOUS_ENABLED` or `AUTH_HEADER_TOKEN_ENABLED`. Only `true` and
+`false` are accepted, so a typo fails at boot.
+
+With `MANAGED_CONFIG_MODE` set to `shadow` or `active`, `DIAL_CORE_URL` stays
+required: managed values are read from DIAL Core, so the application fails to
+start instead of polling the placeholder.
 
 #### More than one public URL
 
@@ -1816,12 +1845,12 @@ The route answers `200` whenever the request is valid (`400` for a missing or un
 `costObject` and `policy`, an empty or over-long one, or a repeated parameter; `401` without a session). When ADAS
 cannot answer, the body is `{ "available": false, "reason": "<reason>" }`:
 
-| `reason`             | When                                                                                                                                                                                                                                                                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not_configured`     | `ANALYTICS_URL` is unset. No outbound call is made.                                                                                                                                                                                                                                                                                                                           |
-| `forbidden`          | ADAS answered `401`/`403`/`404` to a usage query or to the schema read (the token is refused, or the caller cannot read `dial_usage_log`: ADAS answers the schema read `404` without a `get` grant), or `400` to the first usage queries: an ADAS older than 0.23.3 without query caller values, or a column policy that hides `user_hash` from the caller. Logged at `warn`. |
-| `unavailable`        | Timeout, network error, ADAS `5xx`, or any other unexpected ADAS response. Logged at `error`. Also a budget in a root breakdown whose caller's ADAS schema of `dial_usage_log` has no `root_deployment`: no usage query is run, and the cause is logged at `warn`.                                                                                                            |
-| `budget_unsupported` | A budget was requested, but the caller's ADAS schema of `dial_usage_log` has no budget columns: an ADAS without them, or a `*` grant without the `sensitive` clearance, which hides `budget_policy`. For the totals route: the schema lacks `budget_outcome` or `deployment_price`. No usage query is run. Logged at `warn`.                                                  |
+| `reason`             | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_configured`     | `ANALYTICS_URL` is unset. No outbound call is made.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `forbidden`          | ADAS answered `401`/`403`/`404` to a usage query or to the schema read (the token is refused, or the caller cannot read `dial_usage_log`: ADAS answers the schema read `404` without a `get` grant), or `400` to the first usage queries: an ADAS older than 0.23.3 without query caller values, or a column policy that hides `user_hash` from the caller. Logged at `warn`.                                                                                                                                                                                                                           |
+| `unavailable`        | Timeout, network error, ADAS `5xx`, or any other unexpected ADAS response. Logged at `error` with what happened: `DIAL Analytics answered <status>` (the raw ADAS status), `timed out`, `was unreachable` or `answered an unreadable body`, or `chat-api could not read the DIAL Analytics answer (<class>)` for rows it cannot map, never a status ADAS did not send; the transport line of the same call carries the cause code. Also a budget in a root breakdown whose caller's ADAS schema of `dial_usage_log` has no `root_deployment`: no usage query is run, and the cause is logged at `warn`. |
+| `budget_unsupported` | A budget was requested, but the caller's ADAS schema of `dial_usage_log` has no budget columns: an ADAS without them, or a `*` grant without the `sensitive` clearance, which hides `budget_policy`. For the totals route: the schema lacks `budget_outcome` or `deployment_price`. No usage query is run. Logged at `warn`.                                                                                                                                                                                                                                                                            |
 
 **Spend totals.** `GET /api/v1/user/usage/totals?period=today|week|month` is a light companion route for a page
 that needs two numbers: what the caller's budgets paid in the current UTC day, ISO week or month (`current`, from its
@@ -1911,8 +1940,15 @@ caller who cannot read the table is refused by the queries themselves.
 **Transport.** chat-api calls ADAS through the typed DIAL Analytics client of `@epam/ai-dial-typescript-sdk`, one
 instance per process (`DialAnalyticsClientService` in `src/dial/`). Every call carries only the caller's bearer token
 and `User-Agent: ai-dial-chat/<version>`, never follows a redirect, and is aborted after `ANALYTICS_TIMEOUT_MS`
-(response body included) or when the caller cancels it. Each ADAS status is logged; an ADAS error body is discarded
-unread, so it is never logged or returned.
+(response body included) or when the caller cancels it. An ADAS error body is discarded unread, so it is never
+logged or returned; a 2xx JSON body is read by the transport itself. Each call writes one outcome line,
+`DIAL Analytics <METHOD> <path> …`: `answered <status> in <ms>ms` (`debug` for a readable 2xx, `warn` otherwise),
+`failed after <ms>ms: <error> [cause=<code>: …]` for a refused, reset or otherwise failed connection,
+`timed out after <ms>ms`, `aborted by the caller after <ms>ms` (`debug`), `answered <status> but its body timed
+out|failed after <ms>ms` when a 2xx body breaks off, and `answered <status> with an unreadable body in <ms>ms
+(Content-Type <type>, <n> bytes)` for an empty, non-JSON or `null` 2xx body, such as a proxy page served with `200`.
+A `204`, `205` or `HEAD` answer has no body to read and logs `answered <status>` at `debug`.
+No line carries the token, the query document or any body.
 
 **ADAS prerequisites** (configured in ADAS, not in chat-api):
 

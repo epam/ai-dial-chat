@@ -2,7 +2,7 @@ import {
   OfflineCredentialsGateStatus,
   OfflineCredentialsLogoutOutcomeType,
   resolveExtensionServiceRow,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/offline-credentials';
 import {
   ExtensionServiceAction,
   ExtensionsSection,

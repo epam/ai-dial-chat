@@ -397,6 +397,25 @@ const items: ConversationItem[] = [
 ];
 
 describe('ConversationPanel', () => {
+  it('forwards the host draft label and typography through the panel', () => {
+    render(
+      <ConversationPanel
+        {...BASE_PROPS}
+        conversations={items.map((item) =>
+          item.id === 'c1' ? { ...item, hasDraft: true } : item,
+        )}
+        labels={{ ...BASE_PROPS.labels, draftLabel: '(brouillon)' }}
+        styles={{ typography: { draftLabelClassName: 'dial-tiny-text' } }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'First chat (brouillon)' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('(brouillon)').classList.contains('dial-tiny-text'),
+    ).toBe(true);
+  });
+
   it('forwards visible conversation IDs from its list', () => {
     const onVisibleConversationIdsChange = vi.fn();
     render(

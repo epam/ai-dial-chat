@@ -2,7 +2,7 @@ import type {
   PromptFolderResponseDto,
   PromptResponseDto,
 } from '@epam/ai-dial-chat-api-client';
-import { usePromptsState } from '@epam/ai-dial-chat-hooks';
+import { usePromptsState } from '@epam/ai-dial-chat-hooks/utils';
 import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { listPrompts } from '../server-api/prompts.api';
 

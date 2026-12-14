@@ -1,6 +1,6 @@
 import { AttachmentCanvasProvider } from '@epam/ai-dial-attachment-canvas';
 /* eslint-disable testing-library/no-node-access -- Native selection requires a DOM Range over rendered text. */
-import { attachmentsToDtos } from '@epam/ai-dial-chat-hooks';
+import { attachmentsToDtos } from '@epam/ai-dial-chat-hooks/conversation';
 import {
   MessageRole,
   type Attachment,

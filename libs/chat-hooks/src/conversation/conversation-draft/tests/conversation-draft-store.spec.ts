@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   ConversationDraft,
   ConversationDraftStore,
@@ -10,6 +10,17 @@ import {
 } from '../conversation-draft-store';
 
 const STORAGE_KEY = 'test:drafts';
+const unsubscribeListeners: (() => void)[] = [];
+
+const cleanupListeners = () =>
+  unsubscribeListeners.splice(0).forEach((stop) => stop());
+
+const subscribe = (store: ConversationDraftStore, listener = vi.fn()) => {
+  const stop = store.subscribe?.(listener);
+  expect(stop).toBeTypeOf('function');
+  if (stop) unsubscribeListeners.push(stop);
+  return listener;
+};
 
 /** Minimal in-test `Storage` so lib code never touches jsdom's real storages. */
 const createFakeStorage = (
@@ -62,6 +73,68 @@ const factories: [
 ];
 
 describe.each(factories)('%s', (_name, createStore) => {
+  afterEach(cleanupListeners);
+  it('notifies once for the first draft and keeps text-only updates silent', () => {
+    const store = createStore();
+    const listener = subscribe(store);
+    const empty = store.listIds?.();
+    expect(store.listIds?.()).toBe(empty);
+    store.write('a', draft('hello'));
+    expect(listener).toHaveBeenCalledExactlyOnceWith();
+    const ids = store.listIds?.();
+    expect(ids).toEqual(['a']);
+    expect(ids).not.toBe(empty);
+    store.write('a', draft('new text', 2));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.listIds?.()).toBe(ids);
+  });
+
+  it('notifies for emptying, removing and clearing, but not no-op mutations', () => {
+    const store = createStore();
+    const listener = subscribe(store);
+    store.remove('missing');
+    store.clear();
+    store.write('missing', draft(' '));
+    expect(listener).not.toHaveBeenCalled();
+    store.write('a', draft('a'));
+    store.write('a', draft('  '));
+    expect(store.listIds?.()).toEqual([]);
+    store.write('b', draft('b'));
+    store.remove('b');
+    store.write('c', draft('c'));
+    store.clear();
+    expect(listener).toHaveBeenCalledTimes(6);
+    expect(store.listIds?.()).toEqual([]);
+  });
+
+  it('reports cap eviction and normalized ids', () => {
+    const store = createStore({ maxEntries: 2, normalizeId: stripPrefix });
+    store.write('/conversations/a', draft('a', 1));
+    store.write('b', draft('b', 2));
+    const listener = subscribe(store);
+    store.write('c', draft('c', 3));
+    expect(listener).toHaveBeenCalledOnce();
+    expect(store.listIds?.()).toEqual(['b', 'c']);
+  });
+
+  it('isolates listener errors and stops notifications after unsubscribe', () => {
+    const store = createStore();
+    subscribe(
+      store,
+      vi.fn(() => {
+        throw new Error('listener');
+      }),
+    );
+    const listener = subscribe(store);
+    const stopped = vi.fn();
+    const stop = store.subscribe?.(stopped);
+    stop?.();
+    stop?.();
+    expect(() => store.write('a', draft('a'))).not.toThrow();
+    expect(listener).toHaveBeenCalledOnce();
+    expect(stopped).not.toHaveBeenCalled();
+  });
+
   it('round-trips a draft', () => {
     const store = createStore();
     const value: ConversationDraft = {
@@ -138,6 +211,87 @@ describe.each(factories)('%s', (_name, createStore) => {
 });
 
 describe('createWebStorageConversationDraftStore', () => {
+  afterEach(cleanupListeners);
+  it('shares notifications across instances of one key, not other keys', () => {
+    const storage = createFakeStorage();
+    const createStore = (storageKey = STORAGE_KEY) =>
+      createWebStorageConversationDraftStore({
+        getStorage: () => storage,
+        storageKey,
+      });
+    const first = createStore();
+    const second = createStore();
+    const listener = subscribe(first);
+    const otherListener = subscribe(createStore('another-key'));
+    second.write('a', draft('a'));
+    expect(listener).toHaveBeenCalledOnce();
+    expect(otherListener).not.toHaveBeenCalled();
+    const ids = first.listIds?.();
+    second.write('a', draft('changed', 2));
+    expect(first.listIds?.()).toBe(ids);
+    expect(listener).toHaveBeenCalledTimes(1);
+    second.remove('a');
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(first.listIds?.()).toEqual([]);
+    second.write('b', draft('b'));
+    second.clear();
+    expect(listener).toHaveBeenCalledTimes(4);
+  });
+
+  it('preserves the snapshot when an external rewrite reorders the same ids', () => {
+    const storage = createFakeStorage();
+    const store = createWebStorageConversationDraftStore({
+      getStorage: () => storage,
+      storageKey: STORAGE_KEY,
+    });
+    store.write('a', draft('a'));
+    store.write('b', draft('b'));
+    const ids = store.listIds?.();
+    storage.data.set(
+      STORAGE_KEY,
+      JSON.stringify({ version: 1, drafts: { b: draft('B'), a: draft('A') } }),
+    );
+    expect(store.listIds?.()).toBe(ids);
+  });
+
+  it('notifies after quota eviction even when the attempted write kept the same ids', () => {
+    const storage = createFakeStorage();
+    const store = createWebStorageConversationDraftStore({
+      getStorage: () => storage,
+      storageKey: STORAGE_KEY,
+    });
+    store.write('a', draft('a', 1));
+    store.write('b', draft('b', 2));
+    const listener = subscribe(store);
+    const realSetItem = storage.setItem;
+    storage.setItem = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      })
+      .mockImplementation(realSetItem);
+    store.write('b', draft('new b', 3));
+    expect(listener).toHaveBeenCalledOnce();
+    expect(store.listIds?.()).toEqual(['b']);
+  });
+
+  it('can notify on a rejected write while the snapshot stays truthful', () => {
+    const storage = createFakeStorage();
+    const store = createWebStorageConversationDraftStore({
+      getStorage: () => storage,
+      storageKey: STORAGE_KEY,
+    });
+    store.write('a', draft('a'));
+    const ids = store.listIds?.();
+    const listener = subscribe(store);
+    storage.setItem = () => {
+      throw new Error('denied');
+    };
+    store.write('b', draft('b'));
+    expect(listener).toHaveBeenCalledOnce();
+    expect(store.listIds?.()).toBe(ids);
+  });
+
   it('writes a versioned blob under storageKey and clear removes the key', () => {
     const storage = createFakeStorage();
     const store = createWebStorageConversationDraftStore({
@@ -198,10 +352,16 @@ describe('createWebStorageConversationDraftStore', () => {
       getStorage,
       storageKey: STORAGE_KEY,
     });
+    const listener = subscribe(store);
+    const ids = store.listIds?.();
+    expect(ids).toEqual([]);
+    expect(store.listIds?.()).toBe(ids);
     expect(() => store.write('a', draft('x'))).not.toThrow();
     expect(store.read('a')).toBeUndefined();
     expect(() => store.remove('a')).not.toThrow();
     expect(() => store.clear()).not.toThrow();
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.listIds?.()).toBe(ids);
   });
 
   it('evicts the oldest half and retries once when the quota is exceeded', () => {
@@ -233,5 +393,17 @@ describe('createWebStorageConversationDraftStore', () => {
     expect(store.read('b')).toBeUndefined();
     expect(store.read('c')?.text).toBe('c');
     expect(store.read('d')?.text).toBe('d');
+  });
+});
+
+describe('createMemoryConversationDraftStore notifications', () => {
+  afterEach(cleanupListeners);
+  it('does not notify another memory instance', () => {
+    const first = createMemoryConversationDraftStore();
+    const second = createMemoryConversationDraftStore();
+    const listener = subscribe(first);
+    second.write('a', draft('a'));
+    expect(listener).not.toHaveBeenCalled();
+    expect(first.listIds?.()).toEqual([]);
   });
 });

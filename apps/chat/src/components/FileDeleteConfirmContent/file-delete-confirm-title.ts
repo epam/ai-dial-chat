@@ -1,7 +1,7 @@
 import {
   FileSelectionKind,
   getFileSelectionKind,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import type { DialFile } from '@epam/ai-dial-react-file-manager';
 import type { TFunction } from 'i18next';
 import { DialFileManagerI18nKeys } from '../../constants/translation-keys';

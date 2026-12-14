@@ -3,7 +3,7 @@ import {
   mapApplicationCredentials,
   useApplicationCredentialActions,
   useApplicationCredentials,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {

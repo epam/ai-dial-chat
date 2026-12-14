@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -14,6 +14,7 @@ import {
   ModelLimitPeriodCell,
   ModelLimitPeriodStatuses,
   ModelLimitRow,
+  ModelLimitsColumn,
   ModelLimitsLabels,
   ModelLimitStatus,
 } from '../../../models/model-limits-props';
@@ -739,5 +740,68 @@ describe('ModelLimitsSection — loading skeleton', () => {
       loadingLabel: 'Loading model limits',
       querySettled: queryEmptyState,
     });
+  });
+});
+
+describe('ModelLimitsSection hiddenColumns', () => {
+  const headerNames = () =>
+    screen.getAllByRole('columnheader').map((header) => header.textContent);
+
+  it('renders all five columns by default', async () => {
+    await renderSection();
+
+    expect(screen.getAllByRole('columnheader')).toHaveLength(5);
+    expect(screen.getByRole('columnheader', { name: /Status/ })).toBeTruthy();
+  });
+
+  it('omits the hidden columns and keeps the row count', async () => {
+    await renderSection({
+      hiddenColumns: [ModelLimitsColumn.Week, ModelLimitsColumn.Month],
+    });
+
+    expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+    expect(
+      screen.queryByRole('columnheader', { name: /This week/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('columnheader', { name: /This month/ }),
+    ).toBeNull();
+    expect(firstRowCells()).toHaveLength(3);
+    expect(
+      screen.getByRole('heading', { name: 'Model tokens limits 1' }),
+    ).toBeTruthy();
+  });
+
+  it('brings a column back when the hidden list empties', async () => {
+    const section = (hiddenColumns: ModelLimitsColumn[]) => (
+      <ModelLimitsSection
+        rows={[baseRow]}
+        labels={labels}
+        periodStatuses={periodStatuses}
+        hiddenColumns={hiddenColumns}
+      />
+    );
+    const { rerender } = render(section([ModelLimitsColumn.Status]));
+    await screen.findAllByRole('gridcell');
+    expect(headerNames()).toHaveLength(4);
+
+    rerender(section([]));
+
+    await waitFor(() => expect(headerNames()).toHaveLength(5));
+  });
+
+  it('still renders the heading when every column is hidden', async () => {
+    render(
+      <ModelLimitsSection
+        rows={[baseRow]}
+        labels={labels}
+        periodStatuses={periodStatuses}
+        hiddenColumns={Object.values(ModelLimitsColumn)}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: /Model tokens limits/ }),
+    ).toBeTruthy();
   });
 });

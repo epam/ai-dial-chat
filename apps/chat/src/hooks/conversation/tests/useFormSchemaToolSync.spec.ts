@@ -1,12 +1,14 @@
-import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
+import * as chatHooksModuleConversation from '@epam/ai-dial-chat-hooks/conversation';
 import type { Conversation, Message } from '@epam/ai-dial-chat-shared';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFormSchemaToolSync } from '../useFormSchemaToolSync';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/conversation')
+    >();
   return {
     ...actual,
     getFormSchemaToolSyncKey: vi.fn(),
@@ -14,8 +16,12 @@ vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
   };
 });
 
-const mockGetSyncKey = vi.mocked(chatHooksModule.getFormSchemaToolSyncKey);
-const mockGetLatest = vi.mocked(chatHooksModule.getLatestToolConfiguration);
+const mockGetSyncKey = vi.mocked(
+  chatHooksModuleConversation.getFormSchemaToolSyncKey,
+);
+const mockGetLatest = vi.mocked(
+  chatHooksModuleConversation.getLatestToolConfiguration,
+);
 
 const ID = 'conversations/b/a';
 const MESSAGES = [{ role: 'assistant', content: 'x' }] as Message[];

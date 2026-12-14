@@ -1,4 +1,4 @@
-import { useUsageLimitBanner } from '@epam/ai-dial-chat-hooks';
+import { useUsageLimitBanner } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { UsageLimitBannerView } from '@epam/ai-dial-conversation-input';
 import { LiveRegion } from '@epam/ai-dial-ui-kit';
 import { type FC, memo, useMemo } from 'react';
