@@ -141,4 +141,38 @@ describe('InlinePreviewFrame', () => {
     const root = container.firstElementChild as HTMLElement;
     expect(root.className).not.toContain('rounded-xl');
   });
+
+  it('announces the loading label through the same region while loading, and nothing is drawn for it', () => {
+    const { rerender } = renderFrame();
+    const region = screen.getByRole('status');
+
+    rerender(
+      <InlinePreviewFrame isLoading labels={{ loadingLabel: 'Loading widget' }}>
+        <p>frame content</p>
+      </InlinePreviewFrame>,
+    );
+
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region.textContent).toBe('Loading widget');
+    expect(screen.getAllByText('Loading widget')).toHaveLength(1);
+  });
+
+  it('defaults the loading announcement to "Loading"', () => {
+    renderFrame({ isLoading: true });
+
+    expect(screen.getByRole('status').textContent).toBe('Loading');
+  });
+
+  it('prefers the error and opened-in-canvas messages over loading', () => {
+    const { rerender } = renderFrame({ isLoading: true, isError: true });
+    expect(screen.getByRole('status').textContent).toBe('Failed to load');
+
+    rerender(
+      <InlinePreviewFrame isLoading isOpenedInCanvas>
+        <p>frame content</p>
+      </InlinePreviewFrame>,
+    );
+
+    expect(screen.getByRole('status').textContent).toBe('Opened in canvas');
+  });
 });

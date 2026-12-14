@@ -7,6 +7,12 @@ export type {
   CodeContentLabels,
   CodeContentProps,
 } from './components/CodeContent/CodeContent';
+export { HtmlInlinePreview } from './components/HtmlInlinePreview/HtmlInlinePreview';
+export type {
+  HtmlInlinePreviewColors,
+  HtmlInlinePreviewLabels,
+  HtmlInlinePreviewProps,
+} from './components/HtmlInlinePreview/HtmlInlinePreviewView';
 export { InlineGroupedVisualizer } from './components/InlineGroupedVisualizer/InlineGroupedVisualizer';
 export type {
   InlineGroupedVisualizerColors,

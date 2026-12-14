@@ -35,6 +35,8 @@ export interface InlinePreviewFrameLabels {
   openedInCanvasLabel?: string;
   /** Message shown (and announced) when `isError` is `true`. Defaults to `'Failed to load'`. */
   errorLabel?: string;
+  /** Message announced (not drawn) while `isLoading` is `true`. Defaults to `'Loading'`. */
+  loadingLabel?: string;
 }
 
 /** Props for the `InlinePreviewFrame` component. */
@@ -49,6 +51,8 @@ export interface InlinePreviewFrameProps {
   isOpenedInCanvas?: boolean;
   /** Shows the error message in the body and announces it. Ignored while `isOpenedInCanvas` is `true`. Defaults to `false`. */
   isError?: boolean;
+  /** Announces `labels.loadingLabel` through the live region while `true`; the caller draws the loading placeholder as `children`. Ignored while `isOpenedInCanvas` or `isError` is `true`. Defaults to `false`. */
+  isLoading?: boolean;
   /** Draws the frame without its border, rounded corners, background and header divider. Defaults to `false`. */
   isBorderless?: boolean;
   /** Strings drawn or announced by the frame, each with an English default. */
@@ -77,6 +81,7 @@ const InlinePreviewFrameBase: FC<InlinePreviewFrameProps> = ({
   children,
   isOpenedInCanvas = false,
   isError = false,
+  isLoading = false,
   isBorderless = false,
   labels,
   colors,
@@ -92,6 +97,7 @@ const InlinePreviewFrameBase: FC<InlinePreviewFrameProps> = ({
     actionsLabel = 'Actions',
     openedInCanvasLabel = 'Opened in canvas',
     errorLabel = 'Failed to load',
+    loadingLabel = 'Loading',
   } = labels ?? {};
   const displayTitle = title?.trim() ?? '';
   const isTitleShown = displayTitle !== '';
@@ -100,6 +106,7 @@ const InlinePreviewFrameBase: FC<InlinePreviewFrameProps> = ({
   let statusText = '';
   if (isOpenedInCanvas) statusText = openedInCanvasLabel;
   else if (isErrorShown) statusText = errorLabel;
+  else if (isLoading) statusText = loadingLabel;
 
   const cssVars = buildCssVars({
     '--ipf-bg': colors?.background,

@@ -502,6 +502,58 @@ import { InlineGroupedVisualizer } from '@epam/ai-dial-attachment-canvas';
 />;
 ```
 
+### HtmlInlinePreview
+
+Renders an HTML attachment inline in a message: a framed card (the shared `InlinePreviewFrame` from `@epam/ai-dial-chat-shared`) with the attachment title, **Open in canvas** and **Download** icon buttons, and a sandboxed iframe sized to its content. The component fetches nothing itself and knows no URL scheme: the host passes a text resolver, the bootstrap URL and the action callbacks.
+
+The iframe has `sandbox="allow-scripts"` and no other token (never `allow-same-origin`), loads `bootstrapUrl` as its `src`, and receives the HTML text by `postMessage` once it loads (the handshake described under [HTML preview](#html-preview-same-origin-download-vs-srcdoc-vs-external-url)). It never loads a file URL and never uses `srcdoc`. The host must serve `bootstrapUrl` with the HTML-preview Content-Security-Policy (see `apps/chat-api/README.md`); without that policy the preview would inherit the host page's policy and its inline `<script>`/`<style>` would be refused. The iframe is rendered only once the text is ready.
+
+`loadHtml` runs once per mount and again only when its identity changes, so memoize it. A result that arrives after unmount or after the resolver changed is dropped. If it resolves `null`, `onUnavailable` is called once and the component renders nothing, so the host can show the attachment another way (for example as a tile). If it rejects, the body shows `labels.loadErrorLabel`, announced through the frame's live region, and the header actions stay usable.
+
+While the text loads, the body shows one kit `SkeletonShimmer` at `minHeight`, timed by `useSkeletonTiming`; `labels.loadingLabel` (default `'Loading'`) is announced through the frame's always-mounted live region only while the skeleton is drawn. The error is shown only after loading settles.
+
+The body height follows the content: the bootstrap reports the document height, the component accepts it only from its own iframe's window and only as a finite positive number, and the height is kept between `minHeight` (default `100`) and `maxHeight` (default `'60dvh'`, resolved by the browser; a number is pixels). Content taller than that scrolls inside the iframe; until a size arrives, and if none ever does, the body stays at `minHeight`. While `isOpenedInCanvas` is `true` the iframe is unmounted and the body shows `labels.openedInCanvasLabel`.
+
+| Prop                                 | Meaning                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `loadHtml`                           | `() => Promise<string \| null>` resolver of the HTML text (required)       |
+| `bootstrapUrl`                       | URL of the bootstrap document, served with the preview CSP (required)      |
+| `onOpenInCanvas`, `onDownload`       | Action callbacks (required)                                                |
+| `onUnavailable`                      | Called once when `loadHtml` resolves `null`                                |
+| `title`                              | Header title; also the iframe title                                        |
+| `isOpenedInCanvas`                   | Replaces the iframe with the opened-in-canvas message. Defaults to `false` |
+| `labels`                             | `HtmlInlinePreviewLabels`, below                                           |
+| `colors`                             | `HtmlInlinePreviewColors`: the `--ipf-*` fields of `InlinePreviewFrame`    |
+| `titleClassName`, `messageClassName` | Typography. Default `'dial-small-semi-text'` and `'dial-body-text'`        |
+| `minHeight`, `maxHeight`             | Body height limits. Default `100` and `'60dvh'`                            |
+
+| Label field           | Default                                               |
+| --------------------- | ----------------------------------------------------- |
+| `actionsLabel`        | `'HTML content actions'`                              |
+| `openInCanvasLabel`   | `'Open in canvas'`                                    |
+| `downloadLabel`       | `'Download'`                                          |
+| `frameTitle`          | `'HTML content'` (iframe title when `title` is empty) |
+| `loadErrorLabel`      | `'Failed to load HTML content'`                       |
+| `loadingLabel`        | `'Loading'`                                           |
+| `openedInCanvasLabel` | `'Opened in canvas'`                                  |
+
+The skeleton takes its colors from the kit's tones, so there is no skeleton color prop. The component declares no public `dial-*` class.
+
+```tsx
+import { HtmlInlinePreview } from '@epam/ai-dial-attachment-canvas';
+
+<HtmlInlinePreview
+  title="Quarterly report.html"
+  loadHtml={loadHtml}
+  bootstrapUrl="/my-app/html-preview-frame"
+  onOpenInCanvas={openInCanvas}
+  onDownload={download}
+  onUnavailable={showAsTile}
+  isOpenedInCanvas={isOpenInCanvas}
+  labels={{ loadErrorLabel: t('inlineHtmlLoadError') }}
+/>;
+```
+
 ### Visualizer messages (`SEND_MESSAGE`)
 
 A visualizer iframe can ask the host to send a chat message. To do so, it posts
