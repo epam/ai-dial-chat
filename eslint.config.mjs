@@ -499,8 +499,6 @@ export default [
       '**/*.spec.ts',
       '**/*.spec.tsx',
       '**/tests/**',
-      // Cleared by split-catalog-view-publishing (#10270).
-      'apps/chat/src/components/CatalogView/CatalogView.tsx',
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
