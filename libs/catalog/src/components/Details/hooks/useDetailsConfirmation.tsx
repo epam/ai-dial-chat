@@ -6,10 +6,7 @@ import type {
 import type { DetailsPanelProps } from '../../../models/item-details-props';
 import { DetailsConfirmationKind } from '../../../types/details-confirmation';
 import type { CredentialsLevel } from '../../../types/toolset-auth';
-import {
-  CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW,
-  resolveUnpublishFolder,
-} from '../../../utils/details-panel';
+import { resolveUnpublishFolder } from '../../../utils/details-panel';
 import { getSignedInLevel } from '../../../utils/toolset-credentials';
 import { CONFIRMATIONS } from './details-confirmation-table';
 
@@ -133,7 +130,7 @@ export const useDetailsConfirmation = ({
     if (isConfirming || confirmation == null) return;
     setIsConfirming(true);
     try {
-      const isRemoved = await CONFIRMATIONS[confirmation].run({
+      const hasLeftView = await CONFIRMATIONS[confirmation].run({
         item,
         onDelete,
         onUnshare,
@@ -147,12 +144,7 @@ export const useDetailsConfirmation = ({
         selectedUnpublishFolder,
       });
       resetPendingConfirmation();
-      if (
-        CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW.has(confirmation) ||
-        isRemoved
-      ) {
-        onClose();
-      }
+      if (hasLeftView) onClose();
     } catch {
       /*
        * Failure feedback (e.g. a notification) is the caller's
