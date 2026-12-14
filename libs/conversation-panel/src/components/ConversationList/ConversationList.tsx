@@ -106,6 +106,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
       groupLabels,
       actionsLabel,
       unreadIndicatorLabel,
+      draftLabel,
       showMoreLabel,
       showLessLabel,
       seeAllLabel,
@@ -152,6 +153,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
           : conversations,
       [conversations, hiddenSources],
     );
+    const visibleConversationsRef = useRef(visibleConversations);
+    useEffect(() => {
+      visibleConversationsRef.current = visibleConversations;
+    }, [visibleConversations]);
 
     const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
       () => ALL_GROUP_KEYS,
@@ -207,21 +212,18 @@ export const ConversationList: FC<ConversationListProps> = memo(
       setAllowedDropGroups(null);
     }, []);
 
-    const handleDragStart = useCallback(
-      (id: string, rows: VirtualRow[]) => {
-        const groupKey = findGroupKeyForItem(rows, id);
-        const allowed = computeAllowedDropGroups(
-          id,
-          groupKey,
-          visibleConversations,
-        );
-        draggingIdRef.current = id;
-        allowedDropGroupsRef.current = allowed;
-        setDraggingId(id);
-        setAllowedDropGroups(allowed);
-      },
-      [visibleConversations],
-    );
+    const handleDragStart = useCallback((id: string, rows: VirtualRow[]) => {
+      const groupKey = findGroupKeyForItem(rows, id);
+      const allowed = computeAllowedDropGroups(
+        id,
+        groupKey,
+        visibleConversationsRef.current,
+      );
+      draggingIdRef.current = id;
+      allowedDropGroupsRef.current = allowed;
+      setDraggingId(id);
+      setAllowedDropGroups(allowed);
+    }, []);
 
     const handleDragEnd = useCallback(() => {
       clearDragState();
@@ -274,6 +276,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
       '--cp-trigger-icon': colors?.triggerIcon,
       '--cp-trigger-icon-idle': colors?.triggerIconIdle,
       '--cp-unread-dot': colors?.unreadDot,
+      '--cp-draft-label': colors?.draftLabel,
       '--cp-indicator-dot': colors?.indicatorDot,
       '--cp-project-guide-line': colors?.projectGuideLine,
       '--cp-fade-bg': colors?.fadeBackground,
@@ -656,6 +659,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
         onActionMenuOpen,
         actionsLabel,
         unreadIndicatorLabel,
+        draftLabel,
         activeProjectId,
         onSelectProject: handleSelectProject,
         onSelectProjectConversation: handleSelectProjectConversation,
@@ -675,6 +679,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
           groupHeaderClassName: typography?.groupHeaderClassName,
           itemTitleClassName: typography?.itemTitleClassName,
           unreadItemTitleClassName: typography?.unreadItemTitleClassName,
+          draftLabelClassName: typography?.draftLabelClassName,
           itemIconBadgeClassName,
         },
         draggingId,
@@ -698,6 +703,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
         onActionMenuOpen,
         actionsLabel,
         unreadIndicatorLabel,
+        draftLabel,
         activeProjectId,
         handleSelectProject,
         handleSelectProjectConversation,
@@ -716,6 +722,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
         typography?.groupHeaderClassName,
         typography?.itemTitleClassName,
         typography?.unreadItemTitleClassName,
+        typography?.draftLabelClassName,
         itemIconBadgeClassName,
         draggingId,
         dragOverId,

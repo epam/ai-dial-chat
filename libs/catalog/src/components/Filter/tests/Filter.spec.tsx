@@ -167,8 +167,22 @@ describe('Filter', () => {
     expect(rows[2].matches(':focus')).toBe(true);
   });
 
-  it('moves focus into the panel when there are no topics', async () => {
+  it('renders nothing when there are no topics and none are applied', () => {
     renderFilter({ values: new Set() });
+    expect(
+      screen.queryByRole('button', { name: 'Filter by topic' }),
+    ).toBeNull();
+  });
+
+  it('renders nothing when topics are not provided', () => {
+    renderFilter({ values: undefined });
+    expect(
+      screen.queryByRole('button', { name: 'Filter by topic' }),
+    ).toBeNull();
+  });
+
+  it('keeps the trigger while a stale topic is applied so it can be cleared', async () => {
+    renderFilter({ values: new Set(), checked: new Set(['Gone']) });
     const dialog = await openFilter();
     await waitFor(() =>
       // The panel inside the dialog is the only focusable element without topics.

@@ -252,9 +252,24 @@ describe('POST /conversations/completions (integration)', () => {
     );
   });
 
+  it.each(['Etc/Unknown', 'Mars/Olympus'])(
+    'starts the completion without a timezone for unknown zone %s',
+    async (timezone) => {
+      await request(app.getHttpServer())
+        .post('/conversations/completions')
+        .set('X-Timezone', timezone)
+        .send(VALID_COMPLETION_BODY)
+        .expect(200);
+
+      expect(mockService.streamCompletion).toHaveBeenCalledOnce();
+      expect(
+        mockService.streamCompletion.mock.calls[0][0].timezone,
+      ).toBeUndefined();
+    },
+  );
+
   it.each([
     ['malformed', 'Europe Warsaw'],
-    ['unknown', 'Mars/Olympus'],
     ['oversized', 'A'.repeat(256)],
     ['multiple', 'Europe/Warsaw, Asia/Tokyo'],
   ])('returns 400 for a %s timezone header', async (_case, timezone) => {

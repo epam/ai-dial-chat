@@ -17,6 +17,8 @@ export interface RecordedRequest {
 /**
  * What the fake answers. `hang` never answers, to exercise the timeout;
  * `stallBody` sends the status and headers, then never finishes the body;
+ * `resetConnection` resets the socket (TCP RST) before any answer;
+ * `resetBody` sends the status, headers and part of the body, then resets;
  * `rawBody` is sent as is instead of the JSON-serialised `body`.
  */
 export interface FakeResponse {
@@ -25,6 +27,8 @@ export interface FakeResponse {
   headers?: Record<string, string>;
   hang?: boolean;
   stallBody?: boolean;
+  resetConnection?: boolean;
+  resetBody?: boolean;
   rawBody?: string;
 }
 
@@ -63,7 +67,6 @@ export const startFakeAnalytics = async (
 ): Promise<FakeAnalyticsServer> => {
   let handler = initialHandler;
   const requests: RecordedRequest[] = [];
-
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     void (async () => {
       const recorded: RecordedRequest = {
@@ -75,6 +78,10 @@ export const startFakeAnalytics = async (
       requests.push(recorded);
       const response = await handler(recorded);
       if (response.hang) return;
+      if (response.resetConnection) {
+        req.socket.resetAndDestroy();
+        return;
+      }
       res.statusCode = response.status ?? 200;
       res.setHeader('Content-Type', 'application/json');
       for (const [name, value] of Object.entries(response.headers ?? {})) {
@@ -82,6 +89,13 @@ export const startFakeAnalytics = async (
       }
       if (response.stallBody) {
         res.write('{"rows":');
+        return;
+      }
+      if (response.resetBody) {
+        res.write('{"rows":', () => {
+          /* Let the partial body reach the client before the reset. */
+          setTimeout(() => req.socket.resetAndDestroy(), 20);
+        });
         return;
       }
       res.end(
@@ -109,4 +123,11 @@ export const startFakeAnalytics = async (
       });
     },
   };
+};
+
+/** A URL nothing listens on: the address of a fake that was started and closed. */
+export const refusedAnalyticsUrl = async (): Promise<string> => {
+  const closed = await startFakeAnalytics();
+  await closed.close();
+  return closed.url;
 };

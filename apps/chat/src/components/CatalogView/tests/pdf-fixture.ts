@@ -1,4 +1,4 @@
-import { SKILL_MANIFEST_MAX_BYTES } from '@epam/ai-dial-chat-hooks';
+import { SKILL_MANIFEST_MAX_BYTES } from '@epam/ai-dial-chat-hooks/catalog';
 
 /*
  * A structurally valid minimal PDF, so the preview path is exercised with

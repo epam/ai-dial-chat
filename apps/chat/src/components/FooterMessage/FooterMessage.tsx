@@ -1,4 +1,7 @@
-import { formatAppVersion, sanitizeFooterHtml } from '@epam/ai-dial-chat-hooks';
+import {
+  formatAppVersion,
+  sanitizeFooterHtml,
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { mergeClasses } from '@epam/ai-dial-ui-kit';
 import type { FC } from 'react';

@@ -359,10 +359,13 @@ const newDeploymentId = getLastDeploymentId(conversation.messages);
 ```
 
 `./conversation` also carries the composer-draft API — `useConversationComposerDraft`,
+`useConversationDraftIds`, `applyConversationDraftMarks`,
 `createWebStorageConversationDraftStore`, `createMemoryConversationDraftStore` and the
 `ConversationDraft`, `ConversationDraftStore`, `WebStorageConversationDraftStoreOptions`,
 `MemoryConversationDraftStoreOptions`, `UseConversationComposerDraftParams` and
-`UseConversationComposerDraftResult` types (see [useConversationComposerDraft](#useconversationcomposerdraft)).
+`UseConversationComposerDraftResult`, `ConversationDraftMarksOptions` and
+`ConversationDraftMarkedItem` types
+(see [useConversationComposerDraft](#useconversationcomposerdraft)).
 
 ```tsx
 // ./conversation-transfer
@@ -1752,6 +1755,81 @@ asynchronous (a backend, IndexedDB), implement `ConversationDraftStore` over a
 synchronous in-memory cache that you hydrate up front and write through to the
 async target in the background.
 
+Both factories also implement the optional `listIds(): readonly string[]` and
+`subscribe(listener: () => void): () => void` members. Snapshots keep their
+array identity while the id set is unchanged. Adding, removing, emptying or
+evicting a draft notifies subscribers; text-only updates do not. Web-storage
+instances sharing a `storageKey` notify each other in the same document;
+memory instances have their own listeners. Unsubscribe removes the listener,
+and a listener error cannot interrupt a write or another listener. A rejected
+write may notify, but `listIds()` still reflects the stored blob. Unavailable
+storage returns a stable empty snapshot and sends no notifications. These
+subscriptions do not observe other tabs.
+
+### useConversationDraftIds / applyConversationDraftMarks
+
+Both helpers are available from the package root and `./conversation`.
+`useConversationDraftIds(store)` subscribes through `useSyncExternalStore`,
+re-renders only when the id snapshot changes, resubscribes when the store
+changes and unsubscribes on unmount. It returns a constant empty array for
+`undefined` or a host store missing either optional member.
+
+`applyConversationDraftMarks(items, draftIds, options)` accepts items with
+`id: string` and `hasDraft?: boolean`. The required `options.toPanelConversationId`
+maps stored draft ids into the form used by the items. The optional
+`options.activeConversationId` is already in that form; its row is never
+marked. Matching inactive items gain `hasDraft: true`; removed drafts and the
+active item lose stale marks. The function does not mutate its input, preserves
+unchanged item identities and returns the original array when nothing changes.
+The host keeps its row rendering, translated marker and id canonicalisation.
+The result's `ConversationDraftMarkedItem<T>` preserves the other item field
+types and widens `hasDraft` to a boolean, including for literal-typed input flags.
+
+```tsx
+import {
+  applyConversationDraftMarks,
+  useConversationDraftIds,
+  type ConversationDraftStore,
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { useMemo } from 'react';
+
+interface DraftListProps {
+  store: ConversationDraftStore | undefined;
+  items: { id: string; title: string; hasDraft?: boolean }[];
+  activeConversationId?: string;
+  toPanelConversationId: (id: string) => string;
+  draftLabel: string;
+}
+
+export const DraftList = ({
+  store,
+  items,
+  activeConversationId,
+  toPanelConversationId,
+  draftLabel,
+}: DraftListProps) => {
+  const draftIds = useConversationDraftIds(store);
+  const markedItems = useMemo(
+    () =>
+      applyConversationDraftMarks(items, draftIds, {
+        toPanelConversationId,
+        activeConversationId,
+      }),
+    [items, draftIds, toPanelConversationId, activeConversationId],
+  );
+  return (
+    <ul>
+      {markedItems.map((item) => (
+        <li key={item.id}>
+          {item.title}
+          {item.hasDraft ? ` ${draftLabel}` : ''}
+        </li>
+      ))}
+    </ul>
+  );
+};
+```
+
 ### useSendOnEnterPreference
 
 `useSendOnEnterPreference(store)` returns `{ preference, setPreference }` for the composer's send shortcut. The host owns the storage: `store` is a `SendOnEnterPreferenceStore` (`{ read, write, subscribe? }`), so the key and the stored format stay in the host. The hook normalises `read()` with `parseSendOnEnter`; `setPreference` calls `write` once and updates every mounted consumer of the same store in the tab; a `subscribe` notification (for example a relayed `storage` event) re-reads the store. Create the store once at module scope: same-tab sync is keyed by its identity. Available from the root and `./preferences`, which needs only `@epam/ai-dial-conversation-input`.
@@ -3114,6 +3192,21 @@ Keep `formatResetTime` referentially stable (for example with `useCallback`) —
 
 `USAGE_DATA_I18N_KEYS` is a const object of the default i18n key strings this function passes to `t`. Include those keys in your translation bundle.
 
+### hasConfiguredCostLimits
+
+Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats, or a window of any budget. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when `usage` is `undefined`, so the host guards on its own loading flag. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
+
+```tsx
+import { hasConfiguredCostLimits } from '@epam/ai-dial-chat-hooks/usage';
+import { ModelLimitsColumn } from '@epam/ai-dial-usage-dashboard';
+
+const hasLimits = hasConfiguredCostLimits(usage);
+const hiddenColumns = useMemo(
+  () => (isLoading || hasLimits ? [] : [ModelLimitsColumn.Month]),
+  [isLoading, hasLimits],
+);
+```
+
 ### mapUserUsageToModelLimits
 
 Maps `usage.deployments` into the `rows` array for `ModelLimitsSection`, joined with display metadata from the `Model` and `Application` entries of a list of `DeploymentItemDto` (toolsets never enrich a row). Ids are compared through `normalizeDeploymentId`, so a custom application id matches whether either side is raw or percent-encoded; the row's `id` stays the `usage.deployments` key. Only deployments that have nonzero usage in at least one displayed period are included. Requires two host-owned callbacks to keep URL construction and locale resolution out of this function:
@@ -4044,7 +4137,7 @@ formatCalendarDate(Date.now()); // e.g. '26/8/2026'
 
 ### getBrowserTimezone
 
-Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails.
+Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails or the browser reports ICU's `Etc/Unknown` placeholder (a system zone it cannot map to an IANA name).
 
 ```ts
 import { getBrowserTimezone } from '@epam/ai-dial-chat-hooks';

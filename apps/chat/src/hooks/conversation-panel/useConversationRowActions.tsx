@@ -2,16 +2,16 @@ import {
   ConversationErrorCode,
   type DeploymentItemDto,
 } from '@epam/ai-dial-chat-api-client';
+import { createDeploymentLookup } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   deriveConversationRowActionState,
-  createDeploymentLookup,
   getModelIdCandidatesFromConversationId,
-  getApiErrorDetails,
   getConversationPath,
   useConversationLookupMaps,
   resolveConversationPinChange,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { ConversationExportMode } from '@epam/ai-dial-chat-hooks/conversation-transfer';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   type ConversationItem,
   type ConversationMove,

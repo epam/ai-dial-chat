@@ -1,3 +1,7 @@
+---
+applyTo: '**/README.md,docs/**,**/package.json,openspec/specs/**'
+---
+
 # Documentation accuracy
 
 Ground-truth docs live in `docs/`; every app and lib additionally owns a

@@ -1,5 +1,5 @@
 import { type ConversationListItemDto } from '@epam/ai-dial-chat-api-client';
-import { useAsyncConfirmDialog } from '@epam/ai-dial-chat-hooks';
+import { useAsyncConfirmDialog } from '@epam/ai-dial-chat-hooks/conversation';
 import { type RenameConversationPopupLabels } from '@epam/ai-dial-conversation-panel';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';

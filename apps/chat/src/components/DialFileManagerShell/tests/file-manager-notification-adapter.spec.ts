@@ -3,7 +3,7 @@ import {
   FileNameValidationErrorReason,
   FileOperationKind,
   type FileOperationSuccessEvent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import { FileUploadFailureReason } from '@epam/ai-dial-chat-shared';
 import { DialFileNodeType } from '@epam/ai-dial-react-file-manager';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';

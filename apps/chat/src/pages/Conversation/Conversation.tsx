@@ -2,15 +2,15 @@ import {
   ConversationErrorCode,
   type ConversationResponseDto,
 } from '@epam/ai-dial-chat-api-client';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
-  findDeploymentByIdOrReference,
-  getApiErrorDetails,
   getConversationPath,
   useConversationHandlers,
   useConversationStream,
   useToolsMenu,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { ActiveScheduledTaskStatus } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   MessageRating,
   type Conversation,

@@ -23,12 +23,15 @@ import {
   stopUpstreamRequestTiming,
 } from '../../telemetry/upstream-request-timing';
 import { DialAnalyticsClientService } from '../dial-analytics-client.service';
+import { describeDialAnalyticsFailure } from '../dial-analytics-failure';
 import {
   handleDialAnalyticsFailure,
   readDialAnalyticsData,
 } from '../dial-analytics-result';
 import {
   type FakeAnalyticsServer,
+  type FakeResponse,
+  refusedAnalyticsUrl,
   startFakeAnalytics,
 } from './fake-analytics.server';
 
@@ -85,6 +88,34 @@ const spyOnLogs = () =>
   (['log', 'debug', 'warn', 'error', 'verbose'] as const).map((level) =>
     vi.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
   );
+
+const LOG_LEVELS = ['log', 'debug', 'warn', 'error', 'verbose'] as const;
+
+interface LogLine {
+  level: (typeof LOG_LEVELS)[number];
+  message: string;
+}
+
+/* Every log call, with its level, and only the transport's own lines. */
+const captureLogs = () => {
+  const spies = spyOnLogs();
+  const all = (): LogLine[] =>
+    LOG_LEVELS.flatMap((level, index) =>
+      spies[index].mock.calls.map(([message]) => ({
+        level,
+        message: String(message),
+      })),
+    );
+  return {
+    all,
+    transport: () =>
+      all().filter(({ message }) => message.startsWith('DIAL Analytics ')),
+    text: () => JSON.stringify(spies.flatMap((spy) => spy.mock.calls)),
+  };
+};
+
+const HTML_PAGE =
+  `<html><body>Gateway says hi to ${TOKEN}</body></html>`.padEnd(1234, ' ');
 
 describe('DialAnalyticsClientService', () => {
   let analytics: FakeAnalyticsServer;
@@ -179,10 +210,140 @@ describe('DialAnalyticsClientService', () => {
       }));
       const service = buildService(analytics.url);
 
-      await expect(executeQuery(service)).rejects.toBeInstanceOf(exception);
+      const error = await executeQuery(service).catch(
+        (failure: unknown) => failure,
+      );
+
+      expect(error).toBeInstanceOf(exception);
+      expect(describeDialAnalyticsFailure(error)).toBe(
+        `DIAL Analytics answered ${status}`,
+      );
       expect(analytics.requests).toHaveLength(1);
     },
   );
+
+  describe('failure reasons', () => {
+    it.each<[string, FakeResponse, string]>([
+      ['no answer in time', { hang: true }, 'DIAL Analytics timed out'],
+      [
+        'a body that stalls past the timeout',
+        { status: 200, stallBody: true },
+        'DIAL Analytics timed out',
+      ],
+      [
+        'a reset before any answer',
+        { resetConnection: true },
+        'DIAL Analytics was unreachable',
+      ],
+      [
+        'a reset in the middle of a 200 body',
+        { status: 200, resetBody: true },
+        'DIAL Analytics was unreachable',
+      ],
+      [
+        'an HTML 200',
+        {
+          status: 200,
+          rawBody: HTML_PAGE,
+          headers: { 'Content-Type': 'text/html' },
+        },
+        'DIAL Analytics answered an unreadable body',
+      ],
+      [
+        'an empty 200',
+        { status: 200, body: undefined },
+        'DIAL Analytics answered an unreadable body',
+      ],
+      [
+        'a JSON null 200',
+        { status: 200, body: null },
+        'DIAL Analytics answered an unreadable body',
+      ],
+    ])(
+      'keeps ServiceUnavailableException and names %s without a 503',
+      async (_label, response, phrase) => {
+        spyOnLogs();
+        analytics.setHandler(() => response);
+        const service = buildService(analytics.url, 300);
+
+        const error = await executeQuery(service).catch(
+          (failure: unknown) => failure,
+        );
+
+        expect(error).toBeInstanceOf(ServiceUnavailableException);
+        const described = describeDialAnalyticsFailure(error);
+        expect(described).toBe(phrase);
+        expect(described).not.toContain('503');
+        expect(described).not.toContain('Exception');
+      },
+    );
+
+    it('names a refused connection as unreachable', async () => {
+      spyOnLogs();
+      const service = buildService(await refusedAnalyticsUrl());
+
+      const error = await executeQuery(service).catch(
+        (failure: unknown) => failure,
+      );
+
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect(describeDialAnalyticsFailure(error)).toBe(
+        'DIAL Analytics was unreachable',
+      );
+    });
+
+    it("names the caller's own abort, keeping the timed-out message", async () => {
+      spyOnLogs();
+      analytics.setHandler(() => ({ hang: true }));
+      const service = buildService(analytics.url, 5000);
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 20);
+
+      const error = await executeQuery(service, controller.signal).catch(
+        (failure: unknown) => failure,
+      );
+
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect((error as HttpException).message).toBe(
+        'DIAL Analytics request timed out',
+      );
+      expect(describeDialAnalyticsFailure(error)).toBe(
+        'DIAL Analytics call was aborted by the caller',
+      );
+    });
+
+    it("names the caller's abort as the transport saw it, whatever reason the caller gave", async () => {
+      spyOnLogs();
+      analytics.setHandler(() => ({ hang: true }));
+      const service = buildService(analytics.url, 5000);
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new Error('client went away')), 20);
+
+      const error = await executeQuery(service, controller.signal).catch(
+        (failure: unknown) => failure,
+      );
+
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect(describeDialAnalyticsFailure(error)).toBe(
+        'DIAL Analytics call was aborted by the caller',
+      );
+    });
+
+    it('names an unexpected error by its name', () => {
+      const error = (() => {
+        try {
+          return handleDialAnalyticsFailure(new RangeError('a defect'));
+        } catch (failure) {
+          return failure;
+        }
+      })();
+
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect(describeDialAnalyticsFailure(error)).toBe(
+        'DIAL Analytics call failed with RangeError',
+      );
+    });
+  });
 
   it('does not follow a redirect with the token and reports the raw ADAS status', async () => {
     const [, , warn] = spyOnLogs();
@@ -423,5 +584,309 @@ describe('DialAnalyticsClientService', () => {
     expect(analytics.requests).toHaveLength(1);
     expect(phases.analytics).toBeGreaterThan(0);
     expect(phases.analytics).toBeLessThan(0.1);
+  });
+  describe('outcome logging', () => {
+    const EXECUTE = 'DIAL Analytics POST /v1/queries/execute';
+
+    it('logs one debug line once the body of a successful call is read', async () => {
+      const logs = captureLogs();
+      const service = buildService(analytics.url);
+
+      await expect(executeQuery(service)).resolves.toEqual({ rows: [] });
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'debug',
+          message: expect.stringMatching(
+            new RegExp(`^${EXECUTE} answered 200 in \\d+ms$`),
+          ),
+        },
+      ]);
+    });
+
+    it('logs a refused connection with its cause code', async () => {
+      const logs = captureLogs();
+      const service = buildService(await refusedAnalyticsUrl());
+
+      await expect(executeQuery(service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'warn',
+          message: expect.stringMatching(
+            new RegExp(
+              `^${EXECUTE} failed after \\d+ms: TypeError: fetch failed \\[cause=ECONNREFUSED`,
+            ),
+          ),
+        },
+      ]);
+    });
+
+    it('logs a connection reset before any answer with its cause code', async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ resetConnection: true }));
+      const service = buildService(analytics.url);
+
+      await expect(executeQuery(service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'warn',
+          message: expect.stringMatching(
+            new RegExp(
+              `^${EXECUTE} failed after \\d+ms: TypeError: fetch failed \\[cause=ECONNRESET`,
+            ),
+          ),
+        },
+      ]);
+    });
+
+    it('logs a call that gets no answer within the timeout', async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ hang: true }));
+      const service = buildService(analytics.url, 300);
+
+      await expect(executeQuery(service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'warn',
+          message: expect.stringMatching(
+            new RegExp(`^${EXECUTE} timed out after \\d+ms$`),
+          ),
+        },
+      ]);
+    });
+
+    it('logs a body that stalls past the timeout after a 200', async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ status: 200, stallBody: true }));
+      const service = buildService(analytics.url, 300);
+
+      await expect(executeQuery(service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'warn',
+          message: expect.stringMatching(
+            new RegExp(
+              `^${EXECUTE} answered 200 but its body timed out after \\d+ms$`,
+            ),
+          ),
+        },
+      ]);
+    });
+
+    it('logs a connection reset in the middle of a 200 body', async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ status: 200, resetBody: true }));
+      const service = buildService(analytics.url);
+
+      await expect(executeQuery(service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'warn',
+          message: expect.stringMatching(
+            new RegExp(
+              `^${EXECUTE} answered 200 but its body failed after \\d+ms: TypeError: terminated \\[cause=`,
+            ),
+          ),
+        },
+      ]);
+    });
+
+    it("logs the caller's own abort at debug only", async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ hang: true }));
+      const service = buildService(analytics.url, 5000);
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 50);
+
+      await expect(
+        executeQuery(service, controller.signal),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'debug',
+          message: expect.stringMatching(
+            new RegExp(`^${EXECUTE} aborted by the caller after \\d+ms$`),
+          ),
+        },
+      ]);
+    });
+
+    it.each([
+      [
+        'an ingress HTML page',
+        {
+          status: 200,
+          rawBody: HTML_PAGE,
+          headers: { 'Content-Type': 'text/html' },
+        },
+        'Content-Type text/html, 1234 bytes',
+      ],
+      [
+        'an empty body',
+        { status: 200, body: undefined },
+        'Content-Type application/json, 0 bytes',
+      ],
+      [
+        'a JSON null',
+        { status: 200, body: null },
+        'Content-Type application/json, 4 bytes',
+      ],
+      [
+        'a truncated JSON body',
+        { status: 200, rawBody: '{"rows":[' },
+        'Content-Type application/json, 9 bytes',
+      ],
+    ])(
+      'logs a 2xx answer with %s as unreadable, without its content',
+      async (_label, response, details) => {
+        const logs = captureLogs();
+        analytics.setHandler(() => response);
+        const service = buildService(analytics.url);
+
+        await expect(executeQuery(service)).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+
+        expect(logs.transport()).toEqual([
+          {
+            level: 'warn',
+            message: expect.stringMatching(
+              new RegExp(
+                `^${EXECUTE} answered 200 with an unreadable body in \\d+ms \\(${details}\\)$`,
+              ),
+            ),
+          },
+        ]);
+        expect(logs.text()).not.toContain('Gateway says hi');
+        expect(logs.text()).not.toContain('rows');
+      },
+    );
+
+    it('leaves the body of a call that negotiates its own type unread', async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ status: 200, stallBody: true }));
+      const service = buildService(analytics.url, 300);
+
+      await expect(
+        readSchema(service, {
+          ...getBearerAuthHeaders(TOKEN),
+          Accept: 'text/csv',
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+      /* Logged when the headers arrived; the stalled body is the caller's. */
+      expect(logs.transport()).toEqual([
+        {
+          level: 'debug',
+          message: expect.stringMatching(
+            /^DIAL Analytics GET \/v1\/queries\/entities\/schema\/dial_usage_log answered 200 in \d+ms$/,
+          ),
+        },
+      ]);
+    });
+
+    it('logs a 204 as answered, with no body to read', async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ status: 204 }));
+      const service = buildService(analytics.url);
+
+      const result = await service.client.executeQuery({
+        body: QUERY,
+        headers: getBearerAuthHeaders(TOKEN),
+      });
+
+      expect(result.response.status).toBe(204);
+      expect(logs.transport()).toEqual([
+        {
+          level: 'debug',
+          message: expect.stringMatching(
+            new RegExp(`^${EXECUTE} answered 204 in \\d+ms$`),
+          ),
+        },
+      ]);
+    });
+
+    it('never logs the query string of a call', async () => {
+      const logs = captureLogs();
+      const service = buildService(analytics.url);
+
+      await service.client.listDataSyncFailures({
+        params: { query: { reason: TOKEN, limit: '5' } },
+        headers: getBearerAuthHeaders(TOKEN),
+      });
+
+      expect(analytics.requests[0].path).toContain(`reason=${TOKEN}`);
+      const [line] = logs.transport();
+      expect(line.message).toMatch(
+        /^DIAL Analytics GET \/v1\/[^ ?]+ answered 200 in \d+ms$/,
+      );
+      expect(logs.text()).not.toContain(TOKEN);
+      expect(logs.text()).not.toContain('limit');
+    });
+
+    it('writes exactly one line per failed call and never the token or a body', async () => {
+      const logs = captureLogs();
+      const failures: [string, FakeResponse][] = [
+        ['a reset', { resetConnection: true }],
+        ['no answer', { hang: true }],
+        [
+          'an error body',
+          { status: 403, body: { message: `denied ${TOKEN}` } },
+        ],
+        ['a server error body', { status: 503, rawBody: `oops ${TOKEN}` }],
+        [
+          'an HTML 200',
+          {
+            status: 200,
+            rawBody: HTML_PAGE,
+            headers: { 'Content-Type': 'text/html' },
+          },
+        ],
+        ['a stalled 200 body', { status: 200, stallBody: true }],
+        ['a reset 200 body', { status: 200, resetBody: true }],
+      ];
+
+      for (const [, response] of failures) {
+        analytics.setHandler(() => response);
+        await executeQuery(buildService(analytics.url, 300)).catch(
+          () => undefined,
+        );
+      }
+      const controller = new AbortController();
+      analytics.setHandler(() => ({ hang: true }));
+      setTimeout(() => controller.abort(), 20);
+      await executeQuery(
+        buildService(analytics.url, 5000),
+        controller.signal,
+      ).catch(() => undefined);
+      await executeQuery(buildService(await refusedAnalyticsUrl())).catch(
+        () => undefined,
+      );
+
+      expect(logs.transport()).toHaveLength(failures.length + 2);
+      const logged = logs.text();
+      expect(logged).not.toContain(TOKEN);
+      expect(logged).not.toContain('denied');
+      expect(logged).not.toContain('oops');
+      expect(logged).not.toContain('Gateway says hi');
+      /* The query document. */
+      expect(logged).not.toContain('aggregate');
+    });
   });
 });

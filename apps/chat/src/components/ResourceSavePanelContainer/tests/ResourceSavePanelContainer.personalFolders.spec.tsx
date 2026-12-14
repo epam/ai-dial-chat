@@ -1,8 +1,8 @@
-import {
-  OrgUnitsStatus,
-  type ResourceEditSaveAdapter,
-  type ResourceSaveAdapter,
-} from '@epam/ai-dial-chat-hooks';
+import type {
+  ResourceEditSaveAdapter,
+  ResourceSaveAdapter,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
