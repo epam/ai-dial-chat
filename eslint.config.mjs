@@ -478,6 +478,12 @@ export default [
           message:
             'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
+        {
+          object: 'self',
+          property: 'fetch',
+          message:
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
+        },
       ],
     },
   },
@@ -526,12 +532,6 @@ export default [
                 'Only the getThemeAssetUrl URL builder may be imported from server-api/themes.api outside hooks and contexts.',
             },
           ],
-        },
-        {
-          object: 'self',
-          property: 'fetch',
-          message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
         },
       ],
     },
