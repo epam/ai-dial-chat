@@ -512,7 +512,7 @@ The iframe has `sandbox="allow-scripts"` and no other token (never `allow-same-o
 
 While the text loads, the body shows one kit `SkeletonShimmer` at `minHeight`, timed by `useSkeletonTiming`; `labels.loadingLabel` (default `'Loading'`) is announced through the frame's always-mounted live region only while the skeleton is drawn. The error is shown only after loading settles.
 
-The body height follows the content: the bootstrap reports the document height, the component accepts it only from its own iframe's window and only as a finite positive number, and the height is kept between `minHeight` (default `100`) and `maxHeight` (default `'60dvh'`, resolved by the browser; a number is pixels). Content taller than that scrolls inside the iframe; until a size arrives, and if none ever does, the body stays at `minHeight`. While `isOpenedInCanvas` is `true` the iframe is unmounted and the body shows `labels.openedInCanvasLabel`.
+The body height follows the content: the bootstrap reports the document height, the component accepts it only from its own iframe's window and only as a finite positive number, and the height is kept between `minHeight` (default `100`) and `maxHeight` (default `'50dvh'`, resolved by the browser; a number is pixels). Content taller than that scrolls inside the iframe; until a size arrives, and if none ever does, the body stays at `minHeight`. While `isOpenedInCanvas` is `true` the iframe is unmounted and the body shows `labels.openedInCanvasLabel`.
 
 | Prop                                 | Meaning                                                                    |
 | ------------------------------------ | -------------------------------------------------------------------------- |
@@ -525,7 +525,7 @@ The body height follows the content: the bootstrap reports the document height, 
 | `labels`                             | `HtmlInlinePreviewLabels`, below                                           |
 | `colors`                             | `HtmlInlinePreviewColors`: the `--ipf-*` fields of `InlinePreviewFrame`    |
 | `titleClassName`, `messageClassName` | Typography. Default `'dial-small-semi-text'` and `'dial-body-text'`        |
-| `minHeight`, `maxHeight`             | Body height limits. Default `100` and `'60dvh'`                            |
+| `minHeight`, `maxHeight`             | Body height limits. Default `100` and `'50dvh'`                            |
 
 | Label field           | Default                                               |
 | --------------------- | ----------------------------------------------------- |

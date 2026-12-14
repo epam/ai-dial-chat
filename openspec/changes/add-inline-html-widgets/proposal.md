@@ -47,7 +47,7 @@ one generated file.
   frames, no access to the chat's cookies, storage, DOM or API. The same HTML
   opened in the canvas behaves the same way.
 - **Height.** The frame follows its content's height, between 100px and
-  `60dvh`, and scrolls inside above that. The bootstrap page measures the
+  `50dvh`, and scrolls inside above that. The bootstrap page measures the
   content; the chat accepts the size only from its own frame and always clamps
   it.
 - **Feature flag.** `features.inlineHtmlWidgets`, env
@@ -147,7 +147,7 @@ the change removes the code without data migration, because nothing is stored.
 - Script in the widget runs, but it cannot read the chat's cookies or storage,
   call `fetch`/XHR, submit a form, open a popup or navigate the chat page.
 - A widget whose content is 300px tall shows at 300px; one whose content is
-  5000px tall shows at `60dvh` and scrolls inside; "Open in canvas" shows it in
+  5000px tall shows at `50dvh` and scrolls inside; "Open in canvas" shows it in
   full.
 - While the HTML text loads, the frame body shows a skeleton announced as
   loading; a failed load shows an error in the frame body, and "Open in canvas"

@@ -141,7 +141,7 @@ As a result, script in the widget:
 ### Requirement: Widget height follows its content within fixed limits
 
 The widget's frame body SHALL take the height of the rendered content, clamped
-to a minimum of 100px and a maximum of `60dvh`. Content taller than the maximum
+to a minimum of 100px and a maximum of `50dvh`. Content taller than the maximum
 SHALL scroll inside the iframe. The bootstrap page SHALL report the content
 height by `postMessage` when the render message asks for it; the widget SHALL
 accept a height only from its own iframe's window and only when it is a finite
@@ -158,7 +158,7 @@ scrolling inside.
 #### Scenario: Long content
 
 - **WHEN** a widget's content is 5000px tall on a 900px-tall viewport
-- **THEN** the frame body is 540px tall (`60dvh`) and the content scrolls inside it
+- **THEN** the frame body is 450px tall (`50dvh`) and the content scrolls inside it
 
 #### Scenario: No size message arrives
 
@@ -173,7 +173,7 @@ scrolling inside.
 #### Scenario: Oversized value from the widget itself
 
 - **WHEN** script inside the widget posts a size message with `height: 99999`
-- **THEN** the frame body is no taller than `60dvh`
+- **THEN** the frame body is no taller than `50dvh`
 
 ### Requirement: Widget frame, title and actions match the MCP App inline preview
 

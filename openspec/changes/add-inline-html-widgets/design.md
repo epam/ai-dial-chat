@@ -114,7 +114,7 @@ the bootstrap page.
 - *Fallback:* text over 1 MiB, or an attachment with no text source, is not
   rendered inline; the attachment stays a tile (D7).
 
-### D4. Height: content height, clamped to 100px .. `60dvh`
+### D4. Height: content height, clamped to 100px .. `50dvh`
 
 The render message gains an optional `reportSize: true`. When it is set, the
 bootstrap appends a small measuring script after the written HTML. The script
@@ -126,17 +126,19 @@ bootstrap as `HTML_PREVIEW_FRAME_RENDER_MESSAGE` already is.
 
 The widget accepts a size message only when `event.source` is its own iframe's
 `contentWindow` and `height` is a finite positive number, and sets the frame
-height to `clamp(height, 100px, 60dvh)`. Above the limit the iframe keeps its
+height to `clamp(height, 100px, 50dvh)`. Above the limit the iframe keeps its
 own scrolling.
 
 - *Why measure in the bootstrap, not trust the content:* the widget's own
   scripts run in the same document and can post a fake height; the clamp makes
-  that harmless (no larger than `60dvh`, no smaller than 100px).
+  that harmless (no larger than `50dvh`, no smaller than 100px).
 - *Why these limits:* `60vh` is the cap of the markdown code block
   (`libs/chat-shared/src/components/MarkdownRenderer/CodeBlock/CodeBlock.tsx`),
-  the closest "long content inside a message" precedent; `60dvh` is used by the
-  skill editor and handles mobile browser chrome; 100px is the MCP inline
-  preview's minimum body height. One relative rule fits desktop and mobile.
+  the closest "long content inside a message" precedent, and the skill editor
+  uses a `50dvh` mobile height; this widget takes a tighter `50dvh` (the product
+  owner's choice) so a long report does not push the conversation out of view,
+  and `dvh` handles mobile browser chrome; 100px is the MCP inline preview's
+  minimum body height. One relative rule fits desktop and mobile.
 - *No size yet:* until the first accepted size message, and for good if none
   arrives, the frame body is at the 100px minimum and the content scrolls inside.
   The measuring script is appended after the agent's HTML, so markup that
@@ -183,7 +185,7 @@ not know MCP, visualizers or HTML.
 `HtmlInlinePreview` = `InlinePreviewFrame` + an inline-mode iframe + D4. Props:
 `title?`, `loadHtml: () => Promise<string | null>` (the host's resolver), the
 bootstrap URL, `onOpenInCanvas`, `onDownload`, `isOpenedInCanvas`, labels,
-colors, typography, `maxHeight` (default `'60dvh'`) and `minHeight` (default
+colors, typography, `maxHeight` (default `'50dvh'`) and `minHeight` (default
 `100`). States: loading (skeleton, D9), ready, error (load failed), opened in
 canvas, too large (`loadHtml` resolved `null`: calls `onUnavailable` so the host
 shows the tile).
@@ -256,7 +258,7 @@ are added.
 - **[Viewport units in content]** Content sized by the frame's own viewport
   (`min-height: 100vh`, `height: 100%` on the root) makes the measured height
   depend on the frame height, so the widget stays at the 100px minimum or grows
-  to `60dvh` instead of following its content. The clamp keeps it bounded. →
+  to `50dvh` instead of following its content. The clamp keeps it bounded. →
   Not fixable on the host side; documented for agent authors in
   `docs/inline-html-widgets.md`.
 - **[Size flip]** The 1 MiB gate is known only after the fetch, so an oversized

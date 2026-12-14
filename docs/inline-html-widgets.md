@@ -106,10 +106,10 @@ There is no bridge from the widget to the chat: it cannot send a prompt, read th
 
 ## Height
 
-The body of the widget is as tall as its content, never shorter than 100 px and never taller than 60% of the viewport height (`60dvh`). Content taller than that scrolls inside the frame.
+The body of the widget is as tall as its content, never shorter than 100 px and never taller than 50% of the viewport height (`50dvh`). Content taller than that scrolls inside the frame.
 
 - The chat measures the height of the document's root element and the frame follows it as the content changes.
-- **Avoid viewport units** (`vh`, `dvh`), `min-height: 100vh` and `height: 100%` on the root. They make the content follow the frame instead of the other way round, so the widget stays at 100 px or grows to the 60% cap instead of fitting its content.
+- **Avoid viewport units** (`vh`, `dvh`), `min-height: 100vh` and `height: 100%` on the root. They make the content follow the frame instead of the other way round, so the widget stays at 100 px or grows to the 50% cap instead of fitting its content.
 - The measuring script is added after your HTML. If your markup leaves a `<script>`, `<style>`, `<textarea>` or `<!--` unclosed, the browser reads it as part of that element and the measuring script never runs: the widget then stays at the 100 px minimum and the content scrolls inside it.
 
 ## Open in canvas and Download

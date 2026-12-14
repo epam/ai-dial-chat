@@ -116,6 +116,14 @@ describe('HtmlInlinePreview — iframe', () => {
 });
 
 describe('HtmlInlinePreview — height', () => {
+  it('caps the height at half of the viewport by default', async () => {
+    renderPreview();
+
+    const iframe = await screen.findByTitle('HTML content');
+
+    expect(iframe.style.maxHeight).toBe('50dvh');
+  });
+
   it('starts at the minimum height', async () => {
     renderPreview({ minHeight: 120, maxHeight: 500 });
 

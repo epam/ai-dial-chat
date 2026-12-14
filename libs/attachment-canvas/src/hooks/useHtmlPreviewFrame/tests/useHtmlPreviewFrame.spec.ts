@@ -11,7 +11,7 @@ import {
 
 const LIMITS: HtmlPreviewFrameSizeLimits = {
   minHeight: 100,
-  maxHeight: '60dvh',
+  maxHeight: '50dvh',
 };
 
 const makeFrame = () => {
@@ -117,7 +117,7 @@ describe('useHtmlPreviewFrame — size reporting on', () => {
 
     expect(result.current.frameStyle).toEqual({
       height: 100,
-      maxHeight: '60dvh',
+      maxHeight: '50dvh',
     });
   });
 
@@ -189,7 +189,7 @@ describe('useHtmlPreviewFrame — size reporting on', () => {
 
     expect(result.current.frameStyle).toEqual({
       height: 99999,
-      maxHeight: '60dvh',
+      maxHeight: '50dvh',
     });
   });
 

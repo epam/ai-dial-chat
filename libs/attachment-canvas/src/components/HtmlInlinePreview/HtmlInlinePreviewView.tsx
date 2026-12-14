@@ -66,7 +66,7 @@ export interface HtmlInlinePreviewProps {
   messageClassName?: string;
   /** Smallest body height in pixels, also its height before the content reports one. Defaults to `100`. */
   minHeight?: number;
-  /** Largest body height: a number of pixels or a CSS length. Content taller than this scrolls inside the iframe. Defaults to `'60dvh'`. */
+  /** Largest body height: a number of pixels or a CSS length. Content taller than this scrolls inside the iframe. Defaults to `'50dvh'`. */
   maxHeight?: number | string;
 }
 
@@ -94,7 +94,7 @@ const HtmlInlinePreviewViewBase: FC<HtmlInlinePreviewViewProps> = ({
   titleClassName,
   messageClassName,
   minHeight = 100,
-  maxHeight = '60dvh',
+  maxHeight = '50dvh',
 }) => {
   const {
     actionsLabel = 'HTML content actions',

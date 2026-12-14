@@ -15,7 +15,7 @@ import {
 export interface HtmlPreviewFrameSizeLimits {
   /** Smallest frame height in pixels; also the height before the first accepted size message. */
   minHeight: number;
-  /** Largest frame height: a number of pixels, or a CSS length such as `'60dvh'` that the browser resolves. */
+  /** Largest frame height: a number of pixels, or a CSS length such as `'50dvh'` that the browser resolves. */
   maxHeight: number | string;
 }
 
