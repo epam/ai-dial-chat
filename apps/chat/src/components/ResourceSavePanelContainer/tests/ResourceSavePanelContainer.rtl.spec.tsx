@@ -50,6 +50,12 @@ vi.mock('../../../server-api/publish.api', () => ({
   publishCatalogEntity: vi.fn(),
   publishApiClient: { getApplicationValuesPublishDependencies: vi.fn() },
 }));
+vi.mock('../../../server-api/files.api', () => ({
+  listFileFolders: vi.fn().mockResolvedValue({ folders: [] }),
+}));
+vi.mock('../../../hooks/useUiFeature', () => ({
+  useUiFeature: vi.fn(() => true),
+}));
 vi.mock('../../../hooks/publish/usePublishFolders');
 vi.mock('../../../hooks/publish/useResourceVersionHistory');
 vi.mock('../../../hooks/publish/usePublishDependencyIconResolver', () => ({
