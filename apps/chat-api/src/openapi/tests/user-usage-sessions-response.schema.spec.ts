@@ -78,19 +78,26 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
     ]);
   });
 
-  it('takes a required period and the optional budget parameters', () => {
+  it('takes an optional period or date and the optional budget parameters', () => {
     const parameters = (operation()?.parameters ?? []) as QueryParameter[];
 
     expect(parameters.map((parameter) => parameter.name)).toEqual([
       'period',
+      'date',
       'costObject',
       'policy',
     ]);
-    expect(parameters[0]).toMatchObject({ in: 'query', required: true });
+    expect(parameters[0]).toMatchObject({ in: 'query', required: false });
     expect(refOf(parameters[0].schema)).toBe(
       '#/components/schemas/UsageHistoryPeriod',
     );
-    for (const parameter of parameters.slice(1)) {
+    expect(parameters[1]).toMatchObject({ in: 'query', required: false });
+    expect(parameters[1].schema).toEqual({
+      type: 'string',
+      pattern: '^\\d{4}-\\d{2}-\\d{2}$',
+      example: '2026-12-09',
+    });
+    for (const parameter of parameters.slice(2)) {
       expect(parameter).toMatchObject({ in: 'query', required: false });
       expect(parameter.schema).toMatchObject({
         type: 'string',
@@ -160,12 +167,26 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
     ).toBe('#/components/schemas/UsageHistoryUnavailableReason');
   });
 
-  it('reuses the history window and types the page entries', () => {
+  it('types the window with its own schema and the page entries', () => {
     const properties = schemas['UserUsageSessionsResponseDto'].properties ?? {};
 
     expect(refOf(properties['period'])).toBe(
-      '#/components/schemas/UsageHistoryWindowDto',
+      '#/components/schemas/UsageSessionsWindowDto',
     );
+    expect(schemas['UsageSessionsWindowDto']).toMatchObject({
+      required: ['from', 'to'],
+      properties: {
+        date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+      },
+    });
+    expect(refOf(schemas['UsageSessionsWindowDto'].properties?.['name'])).toBe(
+      '#/components/schemas/UsageHistoryPeriod',
+    );
+    expect(schemas['UsageHistoryWindowDto'].required).toEqual([
+      'name',
+      'from',
+      'to',
+    ]);
     expect(refOf(properties['sessions'])).toBe(
       '#/components/schemas/UsageSessionEntryDto',
     );

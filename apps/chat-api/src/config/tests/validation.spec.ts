@@ -624,6 +624,34 @@ describe('validate', () => {
     expect(config.ALLOW_VISUALIZER_SEND_MESSAGES).toBe(expected);
   });
 
+  it('defaults INLINE_HTML_WIDGETS_ENABLED to false when unset', () => {
+    const config = validate({ ...baseConfig });
+    expect(config.INLINE_HTML_WIDGETS_ENABLED).toBe(false);
+  });
+
+  it.each([
+    ['true', true],
+    ['TRUE', true],
+    ['1', true],
+    ['yes', true],
+    ['YES', true],
+    [' true ', true],
+    [' Yes ', true],
+    ['false', false],
+    ['0', false],
+    ['no', false],
+    ['maybe', false],
+    ['on', false],
+    ['enabled', false],
+    ['', false],
+  ])('parses INLINE_HTML_WIDGETS_ENABLED=%j as %s', (rawValue, expected) => {
+    const config = validate({
+      ...baseConfig,
+      INLINE_HTML_WIDGETS_ENABLED: rawValue,
+    });
+    expect(config.INLINE_HTML_WIDGETS_ENABLED).toBe(expected);
+  });
+
   it('defaults CSP_ALLOW_STYLE_ATTRIBUTES to false when unset', () => {
     expect(validate({ ...baseConfig }).CSP_ALLOW_STYLE_ATTRIBUTES).toBe(false);
   });

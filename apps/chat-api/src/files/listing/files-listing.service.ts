@@ -2,7 +2,12 @@ import type { components } from '@epam/ai-dial-typescript-sdk';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
+import type { ResourceFoldersResponseDto } from '../../common/dto/resource-folder.dto';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import {
+  DialResourceType,
+  listDialResourceFolders,
+} from '../../common/utils/dial-resource-transfer';
 import {
   describeErrorForLog,
   redactStackForLog,
@@ -194,6 +199,36 @@ export class FilesListingService {
       );
       return handleDialSdkError(err, 'files.listFiles', this.logger);
     }
+  }
+
+  /**
+   * Lists the folders directly under `folderPath` (plain text, empty = root)
+   * of the caller's files bucket, without files and without the reserved root
+   * folders the file listing hides. Pages at {@link FULL_FILE_LIST_PAGE_LIMIT}
+   * items, each page bounded by `FILE_TRANSFER_TIMEOUT_MS`. Not cached.
+   */
+  async listFileFolders(
+    bucket: string,
+    folderPath: string,
+    at: string,
+  ): Promise<ResourceFoldersResponseDto> {
+    const folders = await listDialResourceFolders(
+      this.dialClient.client,
+      DialResourceType.Files,
+      getBearerAuthHeaders(at),
+      bucket,
+      folderPath,
+      this.logger,
+      { limit: FULL_FILE_LIST_PAGE_LIMIT, timeoutMs: this.getTimeoutMs() },
+    );
+    return {
+      folders:
+        folderPath === ''
+          ? folders.filter(
+              (folder) => !RESERVED_ROOT_FOLDER_NAMES.includes(folder.name),
+            )
+          : folders,
+    };
   }
 
   async listPublicFiles(

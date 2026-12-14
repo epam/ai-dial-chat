@@ -12357,13 +12357,13 @@ export interface UsageSessionEntryDto {
    */
   client: string;
   /**
-   * `request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window starts here at its first request in the window.
+   * `request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window (with `date`, before that date) starts here at its first request in the window.
    * @type {string}
    * @memberof UsageSessionEntryDto
    */
   firstRequestAt: string;
   /**
-   * `request_time` of the session's latest counted row in the window, ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist.
+   * `request_time` of the session's latest counted row in the window (with `date`, on that date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist.
    * @type {string}
    * @memberof UsageSessionEntryDto
    */
@@ -12399,7 +12399,7 @@ export interface UsageSessionEntryDto {
    */
   cachedPromptTokens?: number;
   /**
-   * Number of the caller's own MCP tool calls through DIAL in the window that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so with `budget` this is not narrowed: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count was read; absent otherwise, not zero-filled.
+   * Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that date) that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so with `budget` this is not narrowed: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count was read; absent otherwise, not zero-filled.
    * @type {number}
    * @memberof UsageSessionEntryDto
    */
@@ -12494,6 +12494,38 @@ export const UsageSessionsUnavailableReason = {
 } as const;
 export type UsageSessionsUnavailableReason =
   (typeof UsageSessionsUnavailableReason)[keyof typeof UsageSessionsUnavailableReason];
+
+/**
+ *
+ * @export
+ * @interface UsageSessionsWindowDto
+ */
+export interface UsageSessionsWindowDto {
+  /**
+   * The requested period; present exactly when the request named `period`.
+   * @type {UsageHistoryPeriod}
+   * @memberof UsageSessionsWindowDto
+   */
+  name?: UsageHistoryPeriod;
+  /**
+   * The requested UTC calendar date, `YYYY-MM-DD`; present exactly when the request named `date`.
+   * @type {string}
+   * @memberof UsageSessionsWindowDto
+   */
+  date?: string;
+  /**
+   * Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday or month 1st, or of the requested date.
+   * @type {string}
+   * @memberof UsageSessionsWindowDto
+   */
+  from: string;
+  /**
+   * Exclusive window end: the request time, or the next 00:00:00.000Z for a date before the current one.
+   * @type {string}
+   * @memberof UsageSessionsWindowDto
+   */
+  to: string;
+}
 
 /**
  *
@@ -12983,11 +13015,11 @@ export interface UserUsageSessionsResponseDto {
    */
   reason?: UsageSessionsUnavailableReason;
   /**
-   * Present only when `available` is `true`. The half-open window `[from, to)`.
-   * @type {UsageHistoryWindowDto}
+   * Present only when `available` is `true`. The half-open window `[from, to)`, with `name` for a `period` request or `date` for a `date` request. Every figure counts only the rows of this window.
+   * @type {UsageSessionsWindowDto}
    * @memberof UserUsageSessionsResponseDto
    */
-  period?: UsageHistoryWindowDto;
+  period?: UsageSessionsWindowDto;
   /**
    * Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for.
    * @type {UsageSessionsBudgetDto}
@@ -13013,13 +13045,13 @@ export interface UserUsageSessionsResponseDto {
    */
   withoutSession?: UsageSessionsWithoutSessionDto;
   /**
-   * Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled; the busiest day is the entry with the most sessions.
+   * Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.
    * @type {Array<UsageSessionsDailyEntryDto>}
    * @memberof UserUsageSessionsResponseDto
    */
   daily?: Array<UsageSessionsDailyEntryDto>;
   /**
-   * Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.
+   * Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.
    * @type {Array<UsageSessionEntryDto>}
    * @memberof UserUsageSessionsResponseDto
    */

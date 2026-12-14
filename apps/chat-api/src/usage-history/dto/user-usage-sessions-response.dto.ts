@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { UsageSessionsUnavailableReason } from '../types/usage-sessions-unavailable-reason';
-import { UsageHistoryWindowDto } from './user-usage-history-response.dto';
+import { USAGE_DATE_PATTERN } from '../usage-period';
 
 /*
  * The response of `GET /user/usage/sessions`. See
@@ -26,6 +27,46 @@ const REQUESTS_DESCRIPTION =
 
 const TURNS_DESCRIPTION =
   'Number of distinct turns (`trace_id`) with a counted row.';
+
+/**
+ * The window of a sessions response: the period or the one date the request
+ * named, and its bounds. Its own schema, so the history's
+ * `UsageHistoryWindowDto` keeps a required `name`.
+ */
+export class UsageSessionsWindowDto {
+  @ApiPropertyOptional({
+    enum: UsageHistoryPeriod,
+    enumName: 'UsageHistoryPeriod',
+    description:
+      'The requested period; present exactly when the request named `period`.',
+  })
+  name?: UsageHistoryPeriod;
+
+  @ApiPropertyOptional({
+    type: String,
+    pattern: USAGE_DATE_PATTERN.source,
+    description:
+      'The requested UTC calendar date, `YYYY-MM-DD`; present exactly when the request named `date`.',
+    example: '2026-12-09',
+  })
+  date?: string;
+
+  @ApiProperty({
+    description:
+      'Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday or month ' +
+      '1st, or of the requested date.',
+    example: '2026-12-09T00:00:00.000Z',
+  })
+  from!: string;
+
+  @ApiProperty({
+    description:
+      'Exclusive window end: the request time, or the next 00:00:00.000Z for a date before the ' +
+      'current one.',
+    example: '2026-12-10T00:00:00.000Z',
+  })
+  to!: string;
+}
 
 export class UsageSessionsBudgetDto {
   @ApiProperty({
@@ -158,8 +199,8 @@ export class UsageSessionEntryDto {
     format: 'date-time',
     description:
       "`request_time` of the session's earliest counted row in the window, ISO-8601 UTC with " +
-      'milliseconds. A session that started before the window starts here at its first request ' +
-      'in the window.',
+      'milliseconds. A session that started before the window (with `date`, before that date) ' +
+      'starts here at its first request in the window.',
     example: '2026-12-02T08:11:03.120Z',
   })
   firstRequestAt!: string;
@@ -167,8 +208,8 @@ export class UsageSessionEntryDto {
   @ApiProperty({
     format: 'date-time',
     description:
-      "`request_time` of the session's latest counted row in the window, ISO-8601 UTC with " +
-      'milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores ' +
+      "`request_time` of the session's latest counted row in the window (with `date`, on that " +
+      'date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores ' +
       'a call minutes after it is made, and the enrichment adds about a minute, so newer calls ' +
       'may exist.',
     example: '2026-12-02T09:58:41.007Z',
@@ -224,7 +265,8 @@ export class UsageSessionEntryDto {
     type: 'integer',
     minimum: 0,
     description:
-      "Number of the caller's own MCP tool calls through DIAL in the window that carried this " +
+      "Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that " +
+      'date) that carried this ' +
       "session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, " +
       'whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) ' +
       'are not counted, and neither is a call whose request DIAL Analytics could not read the ' +
@@ -267,11 +309,13 @@ export class UserUsageSessionsResponseDto {
   reason?: UsageSessionsUnavailableReason;
 
   @ApiPropertyOptional({
-    type: () => UsageHistoryWindowDto,
+    type: () => UsageSessionsWindowDto,
     description:
-      'Present only when `available` is `true`. The half-open window `[from, to)`.',
+      'Present only when `available` is `true`. The half-open window `[from, to)`, with `name` for ' +
+      'a `period` request or `date` for a `date` request. Every figure counts only the rows of ' +
+      'this window.',
   })
-  period?: UsageHistoryWindowDto;
+  period?: UsageSessionsWindowDto;
 
   @ApiPropertyOptional({
     type: () => UsageSessionsBudgetDto,
@@ -306,7 +350,7 @@ export class UserUsageSessionsResponseDto {
     type: () => [UsageSessionsDailyEntryDto],
     description:
       'Present only when `available` is `true`. One entry per UTC date of the window, ascending, ' +
-      'zero-filled; the busiest day is the entry with the most sessions.',
+      'zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.',
   })
   daily?: UsageSessionsDailyEntryDto[];
 
@@ -314,8 +358,10 @@ export class UserUsageSessionsResponseDto {
     type: () => [UsageSessionEntryDto],
     description:
       'Present only when `available` is `true`. At most the 100 sessions with the latest ' +
-      '`lastRequestAt`, latest first, then by `id`. There is no search or offset: filter this ' +
-      'page, and read `truncated` to know whether it is partial.',
+      '`lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its ' +
+      "rows of the window: with `date`, that date's, so the sessions add up to the date's " +
+      '`totals`. There is no search or offset: filter this page, and read `truncated` to know ' +
+      'whether it is partial.',
   })
   sessions?: UsageSessionEntryDto[];
 

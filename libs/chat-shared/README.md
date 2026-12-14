@@ -723,6 +723,65 @@ const { showPlaceholder, showSkeleton, placeholderClassName } =
 }
 ```
 
+### InlinePreviewFrame
+
+Chrome shared by the inline previews of a message: a rounded, bordered card with a header (an optional title and a toolbar of caller-supplied actions) and a body that shows the caller's content, an "opened in canvas" placeholder, or an error message. It knows nothing about visualizers, MCP Apps or HTML: the caller supplies the `actions` and the body `children`, and sets `isOpenedInCanvas` / `isError` from its own state. `InlineGroupedVisualizer` and `HtmlInlinePreview` (`@epam/ai-dial-attachment-canvas`) and `McpAppInlinePreview` (`@epam/ai-dial-mcp-apps`) are drawn through it. Import the package stylesheet (`@epam/ai-dial-chat-shared/styles.css`) so the `--ipf-*` rules apply.
+
+A polite status region is always mounted in the body; it carries `labels.openedInCanvasLabel` while `isOpenedInCanvas` is `true`, otherwise `labels.errorLabel` while `isError` is `true`, otherwise `labels.loadingLabel` while `isLoading` is `true`, and is empty the rest of the time. `isLoading` only announces: the caller draws its own loading placeholder as `children`. The opened-in-canvas placeholder takes precedence over the error, and while it shows, `children` are not rendered. The header shows no title when `title` is omitted or blank. `isBorderless` drops the border, rounded corners, background and header divider.
+
+| Prop                                                                  | Default                  | Meaning                                                                                                                                                                 |
+| --------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`                                                               | none                     | Header title; blank draws none                                                                                                                                          |
+| `actions`                                                             | none                     | Controls inside the header toolbar                                                                                                                                      |
+| `children`                                                            | none                     | Body content                                                                                                                                                            |
+| `isOpenedInCanvas`                                                    | `false`                  | Shows the placeholder instead of `children`                                                                                                                             |
+| `isError`                                                             | `false`                  | Shows the error message                                                                                                                                                 |
+| `isLoading`                                                           | `false`                  | Announces `labels.loadingLabel` through the live region                                                                                                                 |
+| `isBorderless`                                                        | `false`                  | Drops border, radius, background and header divider                                                                                                                     |
+| `labels`                                                              | English defaults         | `InlinePreviewFrameLabels`: `actionsLabel` (`'Actions'`), `openedInCanvasLabel` (`'Opened in canvas'`), `errorLabel` (`'Failed to load'`), `loadingLabel` (`'Loading'`) |
+| `colors`                                                              | token fallbacks          | `InlinePreviewFrameColors`, see below                                                                                                                                   |
+| `titleClassName`                                                      | `'dial-small-semi-text'` | Typography of the title                                                                                                                                                 |
+| `messageClassName`                                                    | `'dial-body-text'`       | Typography of the placeholder and error messages                                                                                                                        |
+| `className`, `headerClassName`, `bodyClassName`, `style`, `bodyStyle` | none                     | Passthrough on the root, header and body, for a consumer that styles them or sets its own CSS variables                                                                 |
+
+`colors` sets `--ipf-*` custom properties; each is read in the frame's stylesheet as `var(--ipf-x, var(--token, #literal))`.
+
+| Field             | Variable                 | Falls back to                  |
+| ----------------- | ------------------------ | ------------------------------ |
+| `background`      | `--ipf-bg`               | `--bg-layer-raised`, `#fcfcfc` |
+| `border`          | `--ipf-border`           | `--stroke-tertiary`, `#e0e6f0` |
+| `headerBorder`    | `--ipf-header-border`    | `--stroke-tertiary`, `#e0e6f0` |
+| `titleText`       | `--ipf-title-text`       | `--text-primary`, `#161b2d`    |
+| `placeholderText` | `--ipf-placeholder-text` | `--text-secondary`, `#57647a`  |
+| `errorIcon`       | `--ipf-error-icon`       | `--text-error`, `#ae2f2f`      |
+| `errorText`       | `--ipf-error-text`       | `--text-primary`, `#161b2d`    |
+
+The frame declares no public `dial-*` class.
+
+```tsx
+import { InlinePreviewFrame } from '@epam/ai-dial-chat-shared';
+import { DIAL_KIT_ICON_STROKE, GhostIconButton } from '@epam/ai-dial-ui-kit';
+import { IconArrowsMaximize } from '@tabler/icons-react';
+
+<InlinePreviewFrame
+  title="Report"
+  labels={{
+    actionsLabel: 'Report actions',
+    openedInCanvasLabel: 'Opened in canvas',
+  }}
+  isOpenedInCanvas={isOpenInCanvas}
+  actions={
+    <GhostIconButton
+      icon={<IconArrowsMaximize stroke={DIAL_KIT_ICON_STROKE} aria-hidden />}
+      aria-label="Open in canvas"
+      onClick={onOpen}
+    />
+  }
+>
+  <ReportBody />
+</InlinePreviewFrame>;
+```
+
 ### PanelEmptyState
 
 Generic empty-state placeholder used inside panels, built on the kit's
@@ -1538,6 +1597,9 @@ import {
   isAudioTranscriptionSupported,
   getBaseMimeType,
   normalizeMimeType,
+  parseMimeType,
+  isInlineHtmlWidgetMime,
+  INLINE_HTML_WIDGET_MIME_TYPE,
   ensureDownloadFilename,
   downloadTextFile,
   triggerBlobDownload,
@@ -1636,6 +1698,14 @@ const { background, foreground } = pickAvatarColor(user.displayName);
 // Canonicalize a MIME type before comparing it — case and parameters dropped, aliases resolved
 getBaseMimeType('Application/JSON; charset=utf-8'); // 'application/json'
 normalizeMimeType('text/json'); // 'application/json'
+
+// Split a MIME type into a lower-cased base type and parameters (whitespace- and quote-tolerant)
+parseMimeType('Text/HTML; charset=utf-8; Profile="dial-inline"');
+// { baseType: 'text/html', params: { charset: 'utf-8', profile: 'dial-inline' } }
+
+// Detect the `text/html;profile=dial-inline` marker of an inline HTML widget (`MimeProfile.DialInline` names the profile value)
+isInlineHtmlWidgetMime(INLINE_HTML_WIDGET_MIME_TYPE); // true
+isInlineHtmlWidgetMime('text/html'); // false
 
 // Ensure a download filename carries a file extension; derives one from the url path or MIME type when absent
 ensureDownloadFilename(

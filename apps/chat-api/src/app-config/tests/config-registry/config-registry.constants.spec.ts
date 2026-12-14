@@ -122,6 +122,14 @@ describe('CONFIG_DEFINITIONS', () => {
         envVar: 'ALLOW_VISUALIZER_SEND_MESSAGES',
       },
     ],
+    [
+      'contains the client-visible features.inlineHtmlWidgets entry without role gating',
+      {
+        key: 'features.inlineHtmlWidgets',
+        visibility: 'client',
+        envVar: 'INLINE_HTML_WIDGETS_ENABLED',
+      },
+    ],
   ])('%s', (_name, { key, visibility, envVar }) => {
     const entry = CONFIG_DEFINITIONS.find(
       (definition) => definition.key === key,
@@ -496,6 +504,7 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     ['customVisualizers', LocalOnlyReason.SecurityPolicy],
     ['applicationVisualizers', LocalOnlyReason.SecurityPolicy],
     ['features.visualizerSendMessages', LocalOnlyReason.SecurityPolicy],
+    ['features.inlineHtmlWidgets', LocalOnlyReason.SecurityPolicy],
     ['announcement.html', LocalOnlyReason.SecurityPolicy],
     ['asr.transcribeSizeLimitBytes', LocalOnlyReason.BackendEnforcedLimit],
     ['attachments.maxFileSizeBytes', LocalOnlyReason.BackendEnforcedLimit],

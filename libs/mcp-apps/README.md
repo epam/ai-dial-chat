@@ -24,6 +24,12 @@ Import the stylesheet once in the consuming app:
 import '@epam/ai-dial-mcp-apps/styles.css';
 ```
 
+`McpAppInlinePreview` is drawn through `InlinePreviewFrame` from `@epam/ai-dial-chat-shared`, whose card, border, header and message colors live in that package's stylesheet, so the host must also import it (once, if it already does):
+
+```ts
+import '@epam/ai-dial-chat-shared/styles.css';
+```
+
 ## Peer Dependencies
 
 - `react`

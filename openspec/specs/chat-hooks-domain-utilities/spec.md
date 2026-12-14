@@ -125,7 +125,7 @@ Every file among `announcement-message.ts`, `application-schema.ts`, `browser-ti
 `@epam/ai-dial-chat-hooks` SHALL export `prepareDownloadDestination` and `DownloadDestinationType` with the existing destination-selection behavior. `triggerBrowserDownload` SHALL be exported by `@epam/ai-dial-chat-hooks/utils` from `libs/chat-hooks/src/files/browser-download.ts`; app consumers SHALL import it directly rather than through an app re-export.
 
 #### Scenario: Consumers import the resolver from the package
-- **WHEN** `apps/chat/src/components/DialFileManagerShell/useDialFileManagerHostOptions.ts` wires the file manager's download destination
+- **WHEN** `apps/chat/src/hooks/files/useDialFileManagerHostOptions.ts` wires the file manager's download destination
 - **THEN** it imports `prepareDownloadDestination` from `@epam/ai-dial-chat-hooks` and passes it as `resolveDestination`
 
 ### Requirement: `skill.ts` and `skill-manifest.ts` resolve their `parseSkillManifest` naming collision

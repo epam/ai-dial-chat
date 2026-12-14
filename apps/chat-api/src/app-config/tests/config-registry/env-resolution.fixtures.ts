@@ -420,6 +420,12 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
     nonDefault: 'true',
   },
   {
+    key: 'features.inlineHtmlWidgets',
+    variable: 'INLINE_HTML_WIDGETS_ENABLED',
+    typedDefault: 'false',
+    nonDefault: 'true',
+  },
+  {
     key: 'features.usageLimitsControl',
     variable: 'USAGE_LIMITS_CONTROL_ENABLED',
     typedDefault: 'false',

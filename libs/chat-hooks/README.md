@@ -6284,6 +6284,13 @@ Each one takes a configured generated client and never creates one:
 - **`createSkillFolderLister(skillsApi, bucket)`** returns the
   `listPersonalFolders` for skills: the grouping folders of one level, across
   every listing page.
+- **`createMergedFolderLister(listers)`** combines several
+  `listPersonalFolders`-shaped listers into one: it calls every lister for the
+  same path in parallel, lists each folder `path` once (the first lister's
+  entry wins), sorts by name (numeric, case-insensitive) and rejects when any
+  lister rejects, so the Save panel's Retry fetches every source again. The
+  listers arrive already bound to the host's clients; the helper knows no
+  endpoint.
 - **`withResourceNameConflictMessages(adapter, messages)`** wraps the create,
   in-place and new-version steps of any `ResourceSaveAdapter` so that a `409`
   rejecting a duplicate name and version reaches the Save panel as a
@@ -6307,6 +6314,7 @@ The client parameters are typed as the narrow `Pick`s
 
 ```ts
 import {
+  createMergedFolderLister,
   createPromptFolderLister,
   createToolsetSaveAdapter,
 } from '@epam/ai-dial-chat-hooks/catalog';
@@ -6317,6 +6325,11 @@ const adapter = createToolsetSaveAdapter({
   body,
 });
 const listPromptFolders = createPromptFolderLister(promptsApi);
+// listFileFolders: the host's own wrapper of its file-folder listing.
+const listPersonalFolders = createMergedFolderLister([
+  listPromptFolders,
+  listFileFolders,
+]);
 ```
 
 ### useCatalogToolsetCredentials
@@ -6911,6 +6924,18 @@ clearAttachmentCache();
 ```
 
 Also exports `resolveImageCanvasContent`, `resolveTextCanvasContent`, `resolveCodeCanvasContent`, `resolveHtmlCanvasContent`, `resolveOoxmlCanvasContent`, `resolveJsonCanvasContent`, `resolveVisualizerCanvasContent`, `resolveGroupedVisualizerCanvasContent` (both take the host's `themeId` and an optional trailing `colorScheme` (`VisualizerColorScheme` from `@epam/ai-dial-chat-shared`), which lands in the payload's `layout`; the grouped one builds an application visualizer's grouped payload from the attachments its entry claims, taking a host `resolveAbsoluteUrl` callback — the URLs go to a cross-origin iframe, so a host-relative path would resolve against the visualizer's own origin — and reporting which claimed attachments it used so the caller can return the rest to the attachment tray), `annotationToPdfCanvasContent`, `referenceAttachmentToPdfCanvasContent`, `hasAttachmentTextSource`, `getUrlFileName`, `isExternalSourcePreviewable`, and `resolveExternalSourceContentType` (corrects a content type that mislabels an external citation — e.g. a web-search grounding API reporting `text/markdown` for every reference — against a `.pdf`/`.docx`/`.xlsx`/`.pptx`/`.csv` URL extension).
+
+`resolveInlineHtmlWidgetText(attachment, resolvers)` gives an inline HTML widget its text through the same resolver, cache and 1 MiB limit as the canvas's `srcdoc` path: it resolves the text, resolves `null` when the attachment has no text source or the text is over the limit, and rejects when the fetch fails. `partitionInlineHtmlWidgets(attachments)` splits a message's display attachments into `{ widgets, rest }` (each in original order), where a widget is an attachment of type `text/html;profile=dial-inline` that has a `url` or `data`; it knows nothing about feature flags or message state.
+
+`resolveInlineHtmlWidgetText` is available from the root and `./file-manager-canvas`; `partitionInlineHtmlWidgets` from the root and `./attachments` (it needs only `@epam/ai-dial-chat-shared`).
+
+```ts
+import { partitionInlineHtmlWidgets } from '@epam/ai-dial-chat-hooks/attachments';
+import { resolveInlineHtmlWidgetText } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
+
+const { widgets, rest } = partitionInlineHtmlWidgets(displayAttachments);
+const loadHtml = () => resolveInlineHtmlWidgetText(widgets[0], resolvers);
+```
 
 PDF citation previews use `annotationToPdfCanvasContent(annotation, groups, resolvers)`.
 Pass the exact annotation object selected in the citation popup. The mapper finds
