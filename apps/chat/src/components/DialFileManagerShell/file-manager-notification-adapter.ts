@@ -5,7 +5,7 @@ import {
   type FileManagerNotification,
   type FileNameValidationError,
   type FileOperationSuccessEvent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import { FileUploadFailureReason } from '@epam/ai-dial-chat-shared';
 import type { DialFile } from '@epam/ai-dial-react-file-manager';
 import { DialFileNodeType } from '@epam/ai-dial-react-file-manager';

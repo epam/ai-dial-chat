@@ -1,4 +1,4 @@
-import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks/utils';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFeatureFlag } from '../../../context/AppConfigContext';

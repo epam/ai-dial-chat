@@ -486,6 +486,15 @@ describe('AppConfigService', () => {
       expect(result.features['visualizerSendMessages']).toBe(true);
     });
 
+    it('emits features.inlineHtmlWidgets from the resolved flag', async () => {
+      const { service } = makeService(async (key: string) =>
+        key === 'features.inlineHtmlWidgets' ? true : undefined,
+      );
+      const result = await service.getClientConfig(ctx);
+
+      expect(result.features['inlineHtmlWidgets']).toBe(true);
+    });
+
     it('returns resolved values when providers succeed', async () => {
       const { service } = makeService(async (key: string) => {
         if (key === 'asr.modelId') return 'whisper-1';

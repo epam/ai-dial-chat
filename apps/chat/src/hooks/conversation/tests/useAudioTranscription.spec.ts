@@ -1,7 +1,7 @@
 import {
   AudioTranscriptionError,
   AudioTranscriptionErrorReason,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { AttachmentType } from '@epam/ai-dial-chat-shared';
 import { renderHook } from '@testing-library/react';
@@ -44,10 +44,15 @@ vi.mock('../../../context/DeploymentsContext', () => ({
   useDeployments: () => mockUseDeployments(),
 }));
 vi.mock('../../useUiFeature');
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
-  return { ...actual, useTranscribeAudio: () => mockUseTranscribeAudio() };
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/conversation')
+    >();
+  return {
+    ...actual,
+    useTranscribeAudio: () => mockUseTranscribeAudio(),
+  };
 });
 
 const mockUseUiFeature = vi.mocked(useUiFeature);

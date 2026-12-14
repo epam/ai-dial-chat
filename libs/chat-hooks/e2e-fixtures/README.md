@@ -102,8 +102,7 @@ package manifests or change the shared build output.
 The consumer typecheck is strict and keeps `skipLibCheck: false`, so missing
 type-only peers fail the same way they would for a strict consumer. Fixture-only
 compatibility declarations bridge peer-owned React-18 global `JSX` types to
-React 19, declare Vite-handled stylesheet modules, and map Monaco's extensionless
-declaration import to its installed `.d.ts`. A second narrow bridge redirects the
+React 19 and declare Vite-handled stylesheet modules. A second narrow bridge redirects the
 locally packed catalog peer's existing monorepo-relative
 `publish-panel/src/index.ts` declaration import to the installed
 `@epam/ai-dial-publish-panel` package. The

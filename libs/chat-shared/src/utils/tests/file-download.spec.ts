@@ -79,6 +79,15 @@ describe('ensureDownloadFilename', () => {
       },
     ],
     [
+      'ignores MIME parameters and case when mapping the content type to an extension',
+      {
+        title: 'report',
+        url: undefined,
+        contentType: 'Text/HTML; profile=dial-inline',
+        expected: 'report.html',
+      },
+    ],
+    [
       'does not mistake a name ending in "vs." followed by more text for an extension',
       {
         title: 'Blackstone vs. KKR Report',

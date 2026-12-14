@@ -1,6 +1,6 @@
 import { MIME_TYPE_ALIASES } from '../constants/mime-types';
 import { AttachmentType } from '../types/attachment';
-import { MIMEType } from '../types/mime-type';
+import { MimeProfile, MIMEType } from '../types/mime-type';
 
 /**
  * Maps a lowercased file extension (without a leading dot) to a `MIMEType`.
@@ -88,6 +88,76 @@ const EXTENSION_TO_MIME_TYPE: Record<string, MIMEType> = {
 export const getBaseMimeType = (mimeType: string): string =>
   mimeType.toLowerCase().split(';')[0].trim();
 
+/** A MIME type split into its lower-cased base type and parameters. */
+export interface ParsedMimeType {
+  /** Lower-cased `type/subtype` without parameters; `''` for a blank input. */
+  baseType: string;
+  /** Parameters keyed by lower-cased name, values lower-cased with surrounding quotes and whitespace removed. */
+  params: Record<string, string>;
+}
+
+/**
+ * Splits a MIME type string on `;` while keeping a `;` that sits inside a
+ * double-quoted parameter value.
+ * @param value - MIME type with optional parameters
+ */
+const splitMimeSegments = (value: string): string[] => {
+  const segments: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (const char of value) {
+    if (char === '"') inQuotes = !inQuotes;
+    if (char === ';' && !inQuotes) {
+      segments.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  segments.push(current);
+  return segments;
+};
+
+/**
+ * Parses a MIME type such as `Text/HTML; charset=utf-8; Profile="dial-inline"`
+ * into a lower-cased base type and parameters. Tolerates extra whitespace and
+ * quoted values; parameters without a name or without `=` are dropped.
+ * @param value - MIME type with optional parameters
+ */
+export const parseMimeType = (value: string): ParsedMimeType => {
+  const [base, ...rest] = splitMimeSegments(value);
+  const params: Record<string, string> = {};
+  for (const segment of rest) {
+    const eq = segment.indexOf('=');
+    if (eq === -1) continue;
+    const name = segment.slice(0, eq).trim().toLowerCase();
+    if (name === '') continue;
+    params[name] = segment
+      .slice(eq + 1)
+      .trim()
+      .replace(/^"(.*)"$/, '$1')
+      .trim()
+      .toLowerCase();
+  }
+  return { baseType: base.trim().toLowerCase(), params };
+};
+
+/**
+ * Whether a MIME type marks an inline HTML widget: base type `text/html` with
+ * `profile=dial-inline`. Case, whitespace, quoting and other parameters do not
+ * matter.
+ * @param mimeType - attachment content type, if any
+ */
+export const isInlineHtmlWidgetMime = (
+  mimeType: string | undefined,
+): boolean => {
+  if (mimeType == null) return false;
+  const { baseType, params } = parseMimeType(mimeType);
+  return (
+    baseType === MIMEType.HTML && params.profile === MimeProfile.DialInline
+  );
+};
+
 /**
  * Returns the canonical spelling of a MIME type: parameters stripped, lowercased,
  * and known aliases resolved through `MIME_TYPE_ALIASES` (`'text/json'` ->
@@ -120,7 +190,8 @@ export const inferMimeTypeFromPath = (path: string): MIMEType | undefined => {
 export const getAttachmentTypeFromMime = (
   mimeType: string | undefined,
 ): AttachmentType => {
-  if (mimeType?.startsWith('image/')) return AttachmentType.Image;
-  if (mimeType?.startsWith('audio/')) return AttachmentType.Audio;
+  const baseType = mimeType != null ? parseMimeType(mimeType).baseType : '';
+  if (baseType.startsWith('image/')) return AttachmentType.Image;
+  if (baseType.startsWith('audio/')) return AttachmentType.Audio;
   return AttachmentType.File;
 };

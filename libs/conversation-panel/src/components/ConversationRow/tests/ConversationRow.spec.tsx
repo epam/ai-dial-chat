@@ -29,9 +29,30 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
       aria-hidden={ariaHidden ? 'true' : undefined}
     />
   ),
-  Highlight: ({ text, className }: { text: string; className?: string }) => (
-    <span className={className}>{text}</span>
-  ),
+  Highlight: ({
+    text,
+    query,
+    className,
+  }: {
+    text: string;
+    query: string;
+    className?: string;
+  }) => {
+    const index = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+    return (
+      <span title={text} className={className}>
+        {index < 0 ? (
+          text
+        ) : (
+          <>
+            {text.slice(0, index)}
+            <mark>{text.slice(index, index + query.length)}</mark>
+            {text.slice(index + query.length)}
+          </>
+        )}
+      </span>
+    );
+  },
   Button: ({
     iconBefore,
     label,
@@ -39,6 +60,7 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     'aria-current': ariaCurrent,
     onClick,
     className,
+    href,
   }: {
     iconBefore?: React.ReactNode;
     label?: React.ReactNode;
@@ -46,14 +68,31 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     'aria-current'?: React.AriaAttributes['aria-current'];
     onClick?: () => void;
     className?: string;
+    href?: string;
     [key: string]: unknown;
-  }) => (
-    <button aria-current={ariaCurrent} onClick={onClick} className={className}>
-      {iconBefore}
-      {label}
-      {iconAfter}
-    </button>
-  ),
+  }) =>
+    href ? (
+      <a
+        href={href}
+        aria-current={ariaCurrent}
+        onClick={onClick}
+        className={className}
+      >
+        {iconBefore}
+        {label}
+        {iconAfter}
+      </a>
+    ) : (
+      <button
+        aria-current={ariaCurrent}
+        onClick={onClick}
+        className={className}
+      >
+        {iconBefore}
+        {label}
+        {iconAfter}
+      </button>
+    ),
   EllipsisTooltip: ({ text }: { text: string }) => <span>{text}</span>,
   Dropdown: ({
     children,
@@ -113,6 +152,150 @@ const baseItem = {
 };
 
 describe('ConversationRow', () => {
+  describe('draft marker', () => {
+    const item = {
+      ...baseItem,
+      title: 'Quarterly plan',
+      href: '/chats/c1',
+      leadingIcon: <span aria-hidden />,
+    };
+
+    it('includes the visible draft marker in the link name', () => {
+      render(
+        <ConversationRow
+          item={{ ...item, hasDraft: true }}
+          isActive={false}
+          onSelectConversation={vi.fn()}
+        />,
+      );
+      expect(
+        screen.getByRole('link', { name: 'Quarterly plan (draft)' }),
+      ).toBeTruthy();
+      const label = screen.getByText('(draft)');
+      expect(label.getAttribute('aria-hidden')).toBeNull();
+    });
+
+    it('reserves no marker space when the flag is omitted or false', () => {
+      const onSelectConversation = vi.fn();
+      const { rerender } = render(
+        <ConversationRow
+          item={item}
+          isActive={false}
+          onSelectConversation={onSelectConversation}
+        />,
+      );
+      const original = screen.getByRole('link', {
+        name: 'Quarterly plan',
+      }).innerHTML;
+      rerender(
+        <ConversationRow
+          item={{ ...item, hasDraft: false }}
+          isActive={false}
+          onSelectConversation={onSelectConversation}
+        />,
+      );
+      expect(screen.queryByText('(draft)')).toBeNull();
+      expect(
+        screen.getByRole('link', { name: 'Quarterly plan' }).innerHTML,
+      ).toBe(original);
+    });
+
+    it('keeps the long title shrinkable and the label whole in its own slot', () => {
+      const title = 'Quarterly plan '.repeat(20).trim();
+      render(
+        <ConversationRow
+          item={{ ...item, title, hasDraft: true }}
+          isActive={false}
+          onSelectConversation={vi.fn()}
+        />,
+      );
+      expect(screen.getByText(title).classList.contains('min-w-0')).toBe(true);
+      expect(screen.getByText(title).classList.contains('flex-initial')).toBe(
+        true,
+      );
+      expect(screen.getByText('(draft)').classList.contains('shrink-0')).toBe(
+        true,
+      );
+      expect(screen.getByText(title).getAttribute('title')).toBe(title);
+      const label = screen.getByText('(draft)');
+      expect(label.getAttribute('title')).toBeNull();
+    });
+
+    it('keeps the unread weight and indicator without bolding the draft label', () => {
+      render(
+        <ConversationRow
+          item={{ ...item, hasDraft: true, isUnread: true }}
+          isActive={false}
+          onSelectConversation={vi.fn()}
+        />,
+      );
+      expect(
+        screen.getByRole('link', { name: 'Quarterly plan (draft) Unread' }),
+      ).toBeTruthy();
+      expect(
+        screen
+          .getByText('Quarterly plan')
+          .classList.contains('dial-small-semi-text'),
+      ).toBe(true);
+      expect(
+        screen.getByText('(draft)').classList.contains('dial-small-text'),
+      ).toBe(true);
+      expect(screen.getByText('Unread')).toBeTruthy();
+    });
+
+    it('highlights only the title, never the marker', () => {
+      render(
+        <ConversationRow
+          item={{ ...item, title: 'Draft plan', hasDraft: true }}
+          searchQuery="draft"
+          isActive={false}
+          onSelectConversation={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('Draft').tagName).toBe('MARK');
+      expect(screen.getByText('(draft)').tagName).toBe('SPAN');
+    });
+
+    it('accepts translated text and a typography override', () => {
+      render(
+        <ConversationRow
+          item={{ ...item, hasDraft: true }}
+          draftLabel="(brouillon)"
+          draftLabelClassName="dial-tiny-text"
+          isActive={false}
+          onSelectConversation={vi.fn()}
+        />,
+      );
+      expect(
+        screen.getByRole('link', { name: 'Quarterly plan (brouillon)' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('(brouillon)').classList.contains('dial-tiny-text'),
+      ).toBe(true);
+    });
+
+    it('keeps the title before the marker in RTL with logical spacing', () => {
+      render(
+        <div dir="rtl">
+          <ConversationRow
+            item={{ ...item, hasDraft: true }}
+            isActive={false}
+            onSelectConversation={vi.fn()}
+          />
+        </div>,
+      );
+      const title = screen.getByText('Quarterly plan');
+      const label = screen.getByText('(draft)');
+      expect(
+        title.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(label.parentElement?.className).toContain('gap-1');
+      expect(
+        screen.getByRole('link', { name: 'Quarterly plan (draft)' }).className,
+      ).not.toMatch(/\b(ml|mr|pl|pr|left|right)-/);
+    });
+  });
+
   it('renders a skeleton when isIconLoading is true', () => {
     render(
       <ConversationRow

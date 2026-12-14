@@ -4,12 +4,12 @@ The original reusable chat workflows ship as public package APIs so that every
 DIAL-Core-backed chat application can run the same state machine instead of
 keeping its own copy:
 
-| Workflow            | Public import                                                                                                                | Owning package              |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Skill import        | `useSkillArchiveImport` from `@epam/ai-dial-chat-hooks/skill-editor`; `SkillArchiveUploadDialog` from `@epam/ai-dial-skills` | `chat-hooks`, `skills`      |
-| File attachment     | `useFileAttachmentPicker` from `@epam/ai-dial-chat-hooks/file-manager`, composed with the existing `FileManagerAttachModal`  | `chat-hooks`, `chat-shared` |
-| Prompt selection    | `usePromptSelectorOverlay` from `@epam/ai-dial-prompts`                                                                      | `prompts`                   |
-| Conversation drafts | `useConversationComposerDraft` and `createWebStorageConversationDraftStore` from `@epam/ai-dial-chat-hooks/conversation`     | `chat-hooks`                |
+| Workflow            | Public import                                                                                                                                                                      | Owning package              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Skill import        | `useSkillArchiveImport` from `@epam/ai-dial-chat-hooks/skill-editor`; `SkillArchiveUploadDialog` from `@epam/ai-dial-skills`                                                       | `chat-hooks`, `skills`      |
+| File attachment     | `useFileAttachmentPicker` from `@epam/ai-dial-chat-hooks/file-manager`, composed with the existing `FileManagerAttachModal`                                                        | `chat-hooks`, `chat-shared` |
+| Prompt selection    | `usePromptSelectorOverlay` from `@epam/ai-dial-prompts`                                                                                                                            | `prompts`                   |
+| Conversation drafts | `useConversationComposerDraft`, `createWebStorageConversationDraftStore`, `useConversationDraftIds` and `applyConversationDraftMarks` from `@epam/ai-dial-chat-hooks/conversation` | `chat-hooks`                |
 
 Every `chat-hooks` workflow export is also available from the package root. No other
 package forwards these names.
@@ -43,6 +43,7 @@ What `apps/chat` does today, read from source:
 | `apps/chat/src/components/PromptSelector/usePromptSelectorOverlay.tsx`           | `usePromptSelectorOverlay` from `@epam/ai-dial-prompts`                                                                                                                                                     | `useUiFeature(OverlayFeature.Prompts)` as `isEnabled`, the merged prompt list from `PromptsContext`, favorites from `FavoriteApplicationsContext`, translated labels, and the lazy `PromptCatalogModal` passed as `renderCatalog`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `apps/chat/src/components/PromptSelector/PromptCatalogModal.tsx`                 | —                                                                                                                                                                                                           | Host catalog rendering, loaded through `React.lazy`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `apps/chat/src/components/ConversationView/ConversationView.tsx`                 | `useConversationComposerDraft` from `@epam/ai-dial-chat-hooks/conversation`, over the store from `apps/chat/src/hooks/conversation/useConversationDraftStore.ts` (`createWebStorageConversationDraftStore`) | The `conversation-drafts` UI feature gate (`useUiFeature(OverlayFeature.ConversationDrafts)`), the storage medium (`sessionStorage`), the key `conversationDrafts:<user.sub>` (`StorageKey.ConversationDrafts`), `normalizeConversationId` as `normalizeId`, skill seeding through the composer's `seedSkillMentions` or plain-text `seedComposerSeed`, deferring a skill draft's restore until the deployments load, overlay `inputContent` taking precedence at mount (spent by `ConversationPage` once shown), and the eviction call sites: `deleteConversation` / `deleteAllConversations` (which keeps the drafts of conversations that failed to delete) in `ConversationsContext` and logout in `LogoutConfirmationModal` |
+| `apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx`           | `useConversationDraftIds` and `applyConversationDraftMarks` from `@epam/ai-dial-chat-hooks/conversation`, over the existing `useConversationDraftStore()`                                                   | The sidebar row component (`ConversationListSection`), the translated `conversationPanel.draftLabel`, `toPanelConversationId` canonicalisation, the open-row exemption, and cached marked-item identities. Only the main sidebar list is marked, not pinned-project trees or project page lists.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 The parent's former `PromptSelectorOverlay.tsx` and
 `PromptParametersPopupOverlay.tsx` no longer exist; their rendering now lives
@@ -92,16 +93,30 @@ application row for them. To adopt: build a store with
 workflow logic was identified for deletion in the September baseline; the
 October audit treats the draft engine as already shared.
 
+For the sidebar marker, call `useConversationDraftIds(store)`, then
+`applyConversationDraftMarks(items, draftIds, { toPanelConversationId, activeConversationId })`
+in a display step after mapping the rows. The host keeps its row component,
+translated marker label and id canonicalisation function; the active id is
+already in the rows' canonical form and is exempt. Render the marker from
+`hasDraft`, outside title search/highlighting. Reuse changed item variants
+across display derivations so unrelated marked rows retain their identities.
+Both shipped store factories implement the optional `listIds` and `subscribe`
+members; a host store missing either still saves/restores drafts but shows no
+markers. Web-storage instances over one key notify each other in the same
+document; there is no cross-tab sharing.
+
 Styles: `@epam/ai-dial-skills/styles.css` and `@epam/ai-dial-prompts/styles.css`
 are each imported once at the host root. `@epam/ai-dial-chat-hooks` is
 headless and ships no stylesheet. The file picker renders through
 `FileManagerAttachModal`, so it needs the stylesheets the host already imports
 for that modal (`@epam/ai-dial-chat-shared/styles.css` and
 `@epam/ai-dial-react-file-manager/styles.css`). Nothing here adds a
-translation key, feature flag or endpoint. Conversation drafts need a storage key, and the
+feature flag or endpoint. The parent sidebar marker adds only
+`conversationPanel.draftLabel`; another host supplies its own label. Conversation drafts need a storage key, and the
 host chooses it: the lib only writes under the `storageKey` it is given. Whether
 drafts are on is the host's call too: pass `store: undefined` to switch them off.
 `apps/chat` does that while its `conversation-drafts` UI feature is off.
+The same flag disables the sidebar marker.
 
 ### Integration checklist
 

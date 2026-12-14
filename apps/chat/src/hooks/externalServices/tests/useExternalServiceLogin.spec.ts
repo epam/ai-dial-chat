@@ -1,13 +1,15 @@
 import {
+  ExternalServiceLoginOutcomeType,
+  ExternalServiceAuthType,
+  ExternalServiceCredentialsLevel,
+} from '@epam/ai-dial-chat-hooks/external-services';
+import {
   navigateToolsetOAuthPopup,
   openToolsetOAuthPopup,
   ToolsetOAuthInitiationResultType,
   ToolsetOAuthResultType,
   waitForToolsetOAuthResult,
-  ExternalServiceLoginOutcomeType,
-  ExternalServiceAuthType,
-  ExternalServiceCredentialsLevel,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {

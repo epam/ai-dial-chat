@@ -6,11 +6,13 @@ import type {
 import {
   getConversationPath,
   isConversationInBucket,
-  isConversationNotFoundError,
   isTotalDeletionFailure,
-  safeDecodeURIComponent,
   toOwnConversationListItem,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
+import {
+  isConversationNotFoundError,
+  safeDecodeURIComponent,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { generateUUID } from '@epam/ai-dial-chat-shared';
 import {
   createContext,

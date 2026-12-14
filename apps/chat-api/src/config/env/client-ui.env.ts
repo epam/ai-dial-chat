@@ -296,6 +296,19 @@ export class ClientUiEnv {
   ALLOW_VISUALIZER_SEND_MESSAGES?: boolean = false;
 
   @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = (obj as Record<string, unknown>)[key];
+    if (raw == null) return undefined;
+    if (typeof raw === 'boolean') return raw;
+    /* Fail closed: this flag makes the chat run agent-supplied HTML and
+     * scripts inline in a message, so only an explicit truthy value turns it
+     * on. */
+    return ['true', '1', 'yes'].includes(String(raw).trim().toLowerCase());
+  })
+  @IsBoolean()
+  INLINE_HTML_WIDGETS_ENABLED?: boolean = false;
+
+  @IsOptional()
   @IsString()
   CUSTOM_VISUALIZERS?: string;
 

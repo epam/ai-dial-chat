@@ -234,7 +234,7 @@ Starter buttons (rendered via `renderFooterActions` or the starters bar), form b
 
 ### Requirement: App-level mapping tested in ConversationRoute tests
 
-`apps/chat/src/pages/ConversationRoute/ConversationRoute.spec.tsx` SHALL include test cases covering (the mocked composer surfaces the forwarded `isInputDisabled` value):
+`apps/chat/src/pages/ConversationRoute/tests/ConversationRoute.spec.tsx` SHALL include test cases covering (the mocked composer surfaces the forwarded `isInputDisabled` value):
 
 - When `selectedDeploymentConfiguration` has `isChatMessageInputDisabled: true`, the rendered `ConversationInput` receives `isInputDisabled={true}`.
 - When `selectedDeploymentConfiguration` is `null`, the rendered `ConversationInput` receives `isInputDisabled={false}`.

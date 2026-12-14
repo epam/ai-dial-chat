@@ -1,4 +1,4 @@
-import { ScheduledTasksLoginBannerState } from '@epam/ai-dial-chat-hooks';
+import { ScheduledTasksLoginBannerState } from '@epam/ai-dial-chat-hooks/offline-credentials';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';

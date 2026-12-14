@@ -3,7 +3,7 @@ import {
   AttachmentContentType,
   useAttachmentCanvas,
 } from '@epam/ai-dial-attachment-canvas';
-import type { SkillFileContent } from '@epam/ai-dial-chat-hooks';
+import type { SkillFileContent } from '@epam/ai-dial-chat-hooks/skill-editor';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SkillDetailsFilePreview } from '../SkillDetailsFilePreview';

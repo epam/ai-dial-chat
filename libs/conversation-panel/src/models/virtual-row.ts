@@ -97,6 +97,8 @@ interface RowStyles {
   itemTitleClassName?: string;
   /** Typography class applied to the title of an unread conversation. */
   unreadItemTitleClassName?: string;
+  /** Typography class of the draft label. Defaults to `'dial-small-text'`. */
+  draftLabelClassName?: string;
   /** CSS class applied to the icon badge in each conversation row. */
   itemIconBadgeClassName?: string;
 }
@@ -128,6 +130,8 @@ export interface RowRendererData {
   actionsLabel?: string;
   /** Accessible (visually hidden) label announced for the unread indicator dot. */
   unreadIndicatorLabel?: string;
+  /** Visible label following a flagged row's title. Defaults to `'(draft)'`. */
+  draftLabel?: string;
   /** Id of the project the host currently shows. */
   activeProjectId?: string;
   /** Called with the project `id` when a project row is activated. */

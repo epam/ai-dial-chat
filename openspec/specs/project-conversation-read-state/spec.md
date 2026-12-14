@@ -215,7 +215,7 @@ It mirrors the `viewedWriteQueueRef` serialization of `markConversationViewed` i
 
 A silent refresh that started before the mark does not bring the dot back: `markViewed` records the id, and the refresh's result applies `isUnread: false` to it until a later read reports a version newer than the mark. The hook tracks this as the `updatedAt` the item had when it was marked.
 
-**On `ProjectChatPage`.** The project `ConversationDataSource` (`apps/chat/src/utils/project-conversation-data-source.ts`) SHALL supply a `listSync` with:
+**On `ProjectChatPage`.** The project `ConversationDataSource` (`apps/chat/src/hooks/projects/project-conversation-data-source.ts`) SHALL supply a `listSync` with:
 
 - `markViewed(id)`: the queued write;
 - `markUnread(id)`: `drop(id)`;
