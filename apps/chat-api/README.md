@@ -2265,6 +2265,19 @@ sandboxed, preview-scoped policy. Rendering that HTML via `srcdoc` instead
 would inherit the chat document's enforced CSP and refuse its inline
 `<script>`/`<style>`.
 
+The render message may also carry `reportSize: true` (only the boolean `true`
+counts). The bootstrap then writes its own fixed measuring script after the
+HTML: it observes the document element with a `ResizeObserver` and posts
+`{ type: 'dial-html-preview:size', height }` (`height` is the document
+element's `offsetHeight`) to the parent window, at most once per animation
+frame. No value from the render message is placed in that script, and the
+response headers and CSP are the same with or without it. The script runs under
+the preview CSP's `script-src 'unsafe-inline'`, like the HTML itself. Because it
+comes after the agent's HTML, markup that swallows it (an unclosed `<script>`,
+`<style>`, `<textarea>` or `<!--`) means no size is ever reported. The parent
+treats `height` as untrusted: script inside the HTML can post the same message,
+so the chat accepts it only from its own iframe's window and clamps it.
+
 ### Security
 
 - **Environment Variable Validation**: Required variables are validated at startup using class-validator

@@ -606,11 +606,22 @@ const inlinePreview: HtmlCanvasContent = {
 };
 ```
 
-The message type is exported so a host's bootstrap document can match it:
+The message types are exported so a host's bootstrap document can match them:
 
 ```ts
-import { HTML_PREVIEW_FRAME_RENDER_MESSAGE } from '@epam/ai-dial-attachment-canvas';
+import {
+  HTML_PREVIEW_FRAME_RENDER_MESSAGE,
+  HTML_PREVIEW_FRAME_SIZE_MESSAGE,
+} from '@epam/ai-dial-attachment-canvas';
 ```
+
+The render message may also carry `reportSize: true`. A bootstrap that honors it
+appends a script that posts `{ type: HTML_PREVIEW_FRAME_SIZE_MESSAGE, height }`
+to its parent as the content height changes. The package's own frame hook
+(internal, used by `HtmlContent` and the inline HTML widget) accepts that
+message only from its own iframe's window and only with a finite positive
+`height`, and bounds it by caller limits; a document that never reports a size
+leaves the frame at its minimum height.
 
 `AttachmentErrorType` distinguishes the two failure kinds carried by
 `ErrorCanvasContent`: `LoadFailed` (network error or a non-`403` non-OK
