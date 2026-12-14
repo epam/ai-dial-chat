@@ -58,7 +58,7 @@ File `apps/chat/src/hooks/catalog/useCatalogPublishController.ts`. The folder al
   - `useOrgUnitsContext` and `useFeatureFlag('orgUnitsEnabled')`;
   - `usePublishAccessRulesEnabled` and `useAppConfig().config.publicationFilterSources`;
   - `useUserProfile` and `useTranslation`.
-- **Output.** One `useMemo` object whose keys are the `Catalog` prop names, typed as `Pick<CatalogProps, …>` from `@epam/ai-dial-catalog`:
+- **Output.** One object literal whose keys are the `Catalog` prop names, typed as `Pick<CatalogProps, …>` from `@epam/ai-dial-catalog`. The container is not memoized: `CatalogView` spreads it and `Catalog` is not `memo`, so its identity is never compared; the fields that need a stable identity keep their own memos:
   - `isPublishVisible`, `getPublishHistory`, `getPublishDependencies`, `publishVersionHistory`, `onPublishOpenChange`;
   - `resolvePublishDependenciesLabels`, `resolvePublishApprovalLabels`;
   - `publishFolderItems`, `publishExpandedPaths`, `onPublishExpandedPathsChange`, `publishLoadingPaths`;
