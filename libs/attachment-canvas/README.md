@@ -425,7 +425,7 @@ uses elsewhere.
 Pure lookup used internally by `useOpenAttachmentCanvas` to match an
 attachment's MIME type against a custom-visualizer registry entry's
 comma-separated `contentType` list. Only the base type is compared, in lower
-case, so `application/pdf;charset=utf-8` matches an `application/pdf` entry. Exported for hosts that need the same
+case, so `application/pdf;charset=utf-8` matches an `application/pdf` entry. A `profile` that gives a type its own meaning (`dial-inline`, `mcp-app`) is the exception: the entry's part and the attachment must carry the same one, so a `text/html` entry does not match `text/html;profile=dial-inline` or `text/html;profile=mcp-app`. Exported for hosts that need the same
 matching logic outside the hook (e.g. to decide whether to offer a visualizer
 before the canvas opens).
 
@@ -442,7 +442,8 @@ a host resolves from its own configuration. The first looks an entry up by a
 message's effective deployment id (exact string match — deployment ids are
 opaque). The second splits a message's attachments into the ones that entry
 claims and the ones it does not: an entry with a `contentType` claims the MIME
-types in its comma-separated list, one without claims every attachment that
+types in its comma-separated list (compared as `findVisualizerForMime` does,
+including the `profile` rule), one without claims every attachment that
 carries a URL, and an attachment with no `url` is never claimed because the
 grouped payload addresses each item by absolute URL.
 

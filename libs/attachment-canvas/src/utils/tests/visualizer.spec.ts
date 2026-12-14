@@ -180,15 +180,15 @@ describe('partitionAttachmentsForApplicationVisualizer', () => {
 
   it('compares by base type, ignoring MIME parameters on either side', () => {
     const charset = makeAttachment('application/x-a; charset=utf-8');
-    const profile = makeAttachment('text/html;profile=dial-inline');
+    const html = makeAttachment('text/html;charset=utf-8');
     const other = makeAttachment('text/plain;charset=utf-8');
 
     const result = partitionAttachmentsForApplicationVisualizer(
-      [charset, profile, other],
+      [charset, html, other],
       makeAppVisualizer({ contentType: 'application/x-a, text/html;x=1' }),
     );
 
-    expect(result.claimed).toEqual([charset, profile]);
+    expect(result.claimed).toEqual([charset, html]);
     expect(result.unclaimed).toEqual([other]);
   });
 
@@ -301,5 +301,67 @@ describe('getVisualizerMessageContent', () => {
     ['an inherited message', Object.create({ message: 'hi' })],
   ])('returns undefined for %s', (_label, payload) => {
     expect(getVisualizerMessageContent(payload)).toBeUndefined();
+  });
+});
+
+describe('MIME profiles with their own meaning', () => {
+  const WIDGET = 'text/html;profile=dial-inline';
+  const MCP_APP = 'text/html;profile=mcp-app';
+
+  describe('findVisualizerForMime', () => {
+    it.each([
+      ['text/html', WIDGET, false],
+      ['text/html', MCP_APP, false],
+      ['text/html', 'Text/HTML; Profile="dial-inline"', false],
+      ['text/html', 'text/html; charset=utf-8', true],
+      ['text/html', 'text/html', true],
+      ['text/html', 'text/html;profile=something-else', true],
+      [WIDGET, WIDGET, true],
+      [WIDGET, 'Text/HTML; Profile="dial-inline"', true],
+      [WIDGET, 'text/html; charset=utf-8; profile=dial-inline', true],
+      [WIDGET, 'text/html', false],
+      [WIDGET, MCP_APP, false],
+      [MCP_APP, MCP_APP, true],
+      [MCP_APP, WIDGET, false],
+      ['text/html, text/plain', WIDGET, false],
+      ['text/plain, text/html;profile=dial-inline', WIDGET, true],
+    ])(
+      'entry %j against attachment type %j matches: %s',
+      (entry, mime, expected) => {
+        const visualizer = makeVisualizer(entry);
+
+        expect(findVisualizerForMime(mime, [visualizer])).toBe(
+          expected ? visualizer : undefined,
+        );
+      },
+    );
+  });
+
+  describe('partitionAttachmentsForApplicationVisualizer', () => {
+    it.each([
+      ['text/html', WIDGET, false],
+      ['text/html', MCP_APP, false],
+      ['text/html', 'Text/HTML; Profile="dial-inline"', false],
+      ['text/html', 'text/html; charset=utf-8', true],
+      ['text/html', 'text/html', true],
+      [WIDGET, WIDGET, true],
+      [WIDGET, 'Text/HTML; Profile="dial-inline"', true],
+      [WIDGET, 'text/html', false],
+      [WIDGET, MCP_APP, false],
+      [MCP_APP, MCP_APP, true],
+    ])(
+      'entry %j against attachment type %j claims it: %s',
+      (entry, mime, expected) => {
+        const attachment = makeAttachment(mime);
+
+        const result = partitionAttachmentsForApplicationVisualizer(
+          [attachment],
+          makeAppVisualizer({ contentType: entry }),
+        );
+
+        expect(result.claimed).toEqual(expected ? [attachment] : []);
+        expect(result.unclaimed).toEqual(expected ? [] : [attachment]);
+      },
+    );
   });
 });

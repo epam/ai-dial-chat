@@ -133,7 +133,13 @@ Lookup rules:
 - When the matched entry declares `contentType`, it SHALL be split on `,`, each part
   trimmed, empty parts discarded, and compared **case-insensitively** and by **base
   type** (MIME parameters such as `;charset=utf-8` are ignored on both sides) against
-  each attachment's own `contentType`. Matching attachments are claimed.
+  each attachment's own `contentType`. The one parameter that is not ignored is a
+  `profile` that gives a type its own meaning (`dial-inline`, `mcp-app`; the
+  `MimeProfile` enum in `libs/chat-shared`): a part matches only when it and the
+  attachment carry the same such profile, so a `text/html` entry does not claim a
+  `text/html;profile=dial-inline` or `text/html;profile=mcp-app` attachment, and a
+  `text/html;profile=dial-inline` entry claims only that kind. Matching attachments
+  are claimed.
 - When the matched entry omits `contentType`, every attachment that has a resolvable
   URL SHALL be claimed.
 - A resolvable URL is required in **both** branches: an attachment carrying only

@@ -3,26 +3,65 @@ import type {
   ApplicationVisualizerRegistry,
   CustomVisualizer,
   DisplayAttachment,
+  ParsedMimeType,
 } from '@epam/ai-dial-chat-shared';
-import { parseMimeType } from '@epam/ai-dial-chat-shared';
+import { MimeProfile, parseMimeType } from '@epam/ai-dial-chat-shared';
+
+const PROFILES_WITH_OWN_MEANING: readonly string[] = Object.values(MimeProfile);
+
+/** The `profile` parameter of `type` when DIAL gives that profile a meaning of its own (`MimeProfile`), else `undefined`. */
+const getMeaningfulProfile = (type: ParsedMimeType): string | undefined => {
+  const { profile } = type.params;
+  return profile != null && PROFILES_WITH_OWN_MEANING.includes(profile)
+    ? profile
+    : undefined;
+};
+
+/**
+ * Whether a registry `declared` type covers an attachment's `actual` type:
+ * the base types are equal (case-insensitive) and both carry the same
+ * `MimeProfile` profile or neither does. Other parameters are ignored, so a
+ * `text/html` entry does not claim a `text/html;profile=dial-inline` widget or
+ * a `text/html;profile=mcp-app` app, while `charset=utf-8` changes nothing.
+ */
+const isDeclaredTypeMatch = (
+  declared: ParsedMimeType,
+  actual: ParsedMimeType,
+): boolean =>
+  declared.baseType === actual.baseType &&
+  getMeaningfulProfile(declared) === getMeaningfulProfile(actual);
+
+/**
+ * Parses a comma-separated registry `contentType` list, dropping blank parts.
+ * @param contentType - the entry's `contentType`, if any
+ */
+const parseDeclaredTypes = (
+  contentType: string | undefined,
+): ParsedMimeType[] =>
+  (contentType ?? '')
+    .split(',')
+    .filter((part) => part.trim() !== '')
+    .map(parseMimeType);
 
 /**
  * Returns the first `CustomVisualizer` registry entry whose `contentType` list
- * (comma-separated) includes the base type of `mimeType`, or `undefined` if
- * none match. Case and MIME parameters (`;charset=utf-8`) are ignored on both
- * sides. First-match-wins when multiple entries cover the same MIME type.
+ * (comma-separated) covers `mimeType`, or `undefined` if none match. Types are
+ * compared by base type, case-insensitively, ignoring MIME parameters such as
+ * `;charset=utf-8` on both sides, with one exception: a `profile` that gives a
+ * type its own meaning (`dial-inline`, `mcp-app`) must be carried by both the
+ * entry's part and the attachment, so a `text/html` entry never claims a
+ * `text/html;profile=dial-inline` or `text/html;profile=mcp-app` attachment.
+ * First-match-wins when multiple entries cover the same MIME type.
  */
 export const findVisualizerForMime = (
   mimeType: string,
   visualizers: CustomVisualizer[],
 ): CustomVisualizer | undefined => {
-  const needle = parseMimeType(mimeType).baseType;
+  const actual = parseMimeType(mimeType);
   return visualizers.find((entry) =>
-    entry.contentType
-      .split(',')
-      .some(
-        (part) => part.trim() !== '' && parseMimeType(part).baseType === needle,
-      ),
+    parseDeclaredTypes(entry.contentType).some((declared) =>
+      isDeclaredTypeMatch(declared, actual),
+    ),
   );
 };
 
@@ -65,17 +104,16 @@ export interface ApplicationVisualizerPartition {
  * not. An entry with a `contentType` claims the attachments whose own
  * `contentType` appears in its comma-separated list (compared
  * case-insensitively); an entry without one claims every attachment that
- * carries a URL. Types are compared by base type, so MIME parameters and case
- * are ignored on both sides. Both sides keep the input order.
+ * carries a URL. Types are compared as in `findVisualizerForMime`: by base
+ * type, ignoring case and MIME parameters, except that a `profile` with its own
+ * meaning (`dial-inline`, `mcp-app`) must match on both sides. Both sides keep
+ * the input order.
  */
 export const partitionAttachmentsForApplicationVisualizer = (
   attachments: DisplayAttachment[],
   visualizer: ApplicationVisualizer,
 ): ApplicationVisualizerPartition => {
-  const declaredMimes = (visualizer.contentType ?? '')
-    .split(',')
-    .map((part) => parseMimeType(part).baseType)
-    .filter((part) => part !== '');
+  const declaredTypes = parseDeclaredTypes(visualizer.contentType);
 
   const claimed: DisplayAttachment[] = [];
   const unclaimed: DisplayAttachment[] = [];
@@ -87,8 +125,10 @@ export const partitionAttachmentsForApplicationVisualizer = (
      * attachment by absolute URL and has no channel for inline data. */
     const isClaimed =
       hasUrl &&
-      (declaredMimes.length === 0 ||
-        declaredMimes.includes(parseMimeType(attachment.contentType).baseType));
+      (declaredTypes.length === 0 ||
+        declaredTypes.some((declared) =>
+          isDeclaredTypeMatch(declared, parseMimeType(attachment.contentType)),
+        ));
 
     if (isClaimed) {
       claimed.push(attachment);

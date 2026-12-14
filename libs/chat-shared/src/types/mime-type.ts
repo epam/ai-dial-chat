@@ -101,6 +101,8 @@ export enum FileExtension {
 export enum MimeProfile {
   /** An HTML attachment the chat renders inline in the message as a widget. */
   DialInline = 'dial-inline',
+  /** An HTML attachment that is the UI of an MCP App. */
+  McpApp = 'mcp-app',
 }
 
 /** MIME type an agent sets on an attachment to ask for an inline HTML widget. */
