@@ -448,8 +448,9 @@ export default [
   {
     /*
      * HTTP calls in the chat app go through `apps/chat/src/server-api`, which
-     * owns request options, credentials and error mapping; hooks and
-     * components call a server-api function instead of `fetch`.
+     * owns request options, credentials and error mapping; app hooks and
+     * context providers call a server-api function instead of `fetch`, and
+     * components and pages reach it through a hook.
      */
     basePath: workspaceRoot,
     files: ['apps/chat/src/**/*.{ts,tsx}'],
@@ -460,7 +461,7 @@ export default [
         {
           name: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
       ],
       'no-restricted-properties': [
@@ -469,19 +470,68 @@ export default [
           object: 'window',
           property: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
         {
           object: 'globalThis',
           property: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
         {
           object: 'self',
           property: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
+        },
+      ],
+    },
+  },
+  {
+    /*
+     * apps/chat reaches the backend only from app hooks (`hooks/`) and context
+     * providers (`context/`): every other module (components, pages, utils,
+     * the app shell) may import only types from `server-api`, plus the two
+     * URL builders that make no request (`ApiEndpoints`, `getThemeAssetUrl`).
+     * A rule name of its own, so it does not replace the core
+     * `no-restricted-imports` options set above. The files still listed in
+     * `ignores` are waiting for server-api-container-hooks; remove an entry
+     * once its file is migrated, never add one.
+     */
+    basePath: workspaceRoot,
+    files: ['apps/chat/src/**/*.{ts,tsx}'],
+    ignores: [
+      'apps/chat/src/{hooks,context,server-api}/**',
+      '**/*.spec.ts',
+      '**/*.spec.tsx',
+      '**/tests/**',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: String.raw`(^|/)server-api(/(?!(base|themes\.api)$)[^/]+)?$`,
+              allowTypeImports: true,
+              message:
+                'Call the backend from an app hook in apps/chat/src/hooks (or a context provider); import only types from server-api here.',
+            },
+            {
+              regex: String.raw`(^|/)server-api/base$`,
+              allowImportNames: ['ApiEndpoints'],
+              allowTypeImports: true,
+              message:
+                'Only the ApiEndpoints URL constants may be imported from server-api/base outside hooks and contexts.',
+            },
+            {
+              regex: String.raw`(^|/)server-api/themes\.api$`,
+              allowImportNames: ['getThemeAssetUrl'],
+              allowTypeImports: true,
+              message:
+                'Only the getThemeAssetUrl URL builder may be imported from server-api/themes.api outside hooks and contexts.',
+            },
+          ],
         },
       ],
     },
