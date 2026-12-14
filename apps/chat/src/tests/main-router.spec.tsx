@@ -48,6 +48,9 @@ vi.mock('../context/GenerationContext', () => ({
 vi.mock('../context/IsolatedModelViewContext', () => ({
   IsolatedModelViewProvider: passThrough,
 }));
+vi.mock('../context/MarkdownImagePolicyHost', () => ({
+  MarkdownImagePolicyHost: passThrough,
+}));
 vi.mock('../context/NotificationContext', () => ({
   NotificationProvider: passThrough,
 }));

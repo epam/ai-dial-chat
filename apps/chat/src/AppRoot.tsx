@@ -15,6 +15,7 @@ import { DeploymentsProvider } from './context/DeploymentsContext';
 import { FavoriteApplicationsProvider } from './context/FavoriteApplicationsContext';
 import { GenerationProvider } from './context/GenerationContext';
 import { IsolatedModelViewProvider } from './context/IsolatedModelViewContext';
+import { MarkdownImagePolicyHost } from './context/MarkdownImagePolicyHost';
 import { NotificationProvider } from './context/NotificationContext';
 import { OrgUnitsProvider } from './context/OrgUnitsContext';
 import { OverlayModeGate } from './context/overlay/OverlayContext';
@@ -43,64 +44,66 @@ const AppRoot: FC = () => (
     <UserProvider>
       <ThemeProvider>
         <AppConfigProvider>
-          <UiFeaturesProvider>
-            <CelebrationHost>
-              <SourcesSidebarProvider>
-                <AttachmentCanvasProvider>
-                  <ConversationPanelProvider>
-                    <Suspense fallback={null}>
-                      <Routes>
-                        <Route path="/login" element={<LoginPage />} />
-                        <Route
-                          path="/overlay-close"
-                          element={<OverlayClose />}
-                        />
-                        <Route
-                          path="*"
-                          element={
-                            <OverlayModeGate>
-                              <RequireAuth>
-                                <GenerationProvider>
-                                  <ClientChannelProvider>
-                                    <UserConfigProvider>
-                                      <DeploymentsProvider>
-                                        {/* TODO: remove in next release */}
-                                        <IsolatedModelViewProvider>
-                                          <FavoriteApplicationsProvider>
-                                            <PromptsProvider>
-                                              <SkillsProvider>
-                                                <ConversationsProvider>
-                                                  <ConversationDataSourceProvider>
-                                                    <VisualizerMessageProvider>
-                                                      <UnsavedChangesProvider>
-                                                        <OrgUnitsProvider>
-                                                          <UserBudgetsProvider>
-                                                            <App />
-                                                          </UserBudgetsProvider>
-                                                        </OrgUnitsProvider>
-                                                      </UnsavedChangesProvider>
-                                                    </VisualizerMessageProvider>
-                                                  </ConversationDataSourceProvider>
-                                                </ConversationsProvider>
-                                              </SkillsProvider>
-                                            </PromptsProvider>
-                                          </FavoriteApplicationsProvider>
-                                        </IsolatedModelViewProvider>
-                                      </DeploymentsProvider>
-                                    </UserConfigProvider>
-                                  </ClientChannelProvider>
-                                </GenerationProvider>
-                              </RequireAuth>
-                            </OverlayModeGate>
-                          }
-                        />
-                      </Routes>
-                    </Suspense>
-                  </ConversationPanelProvider>
-                </AttachmentCanvasProvider>
-              </SourcesSidebarProvider>
-            </CelebrationHost>
-          </UiFeaturesProvider>
+          <MarkdownImagePolicyHost>
+            <UiFeaturesProvider>
+              <CelebrationHost>
+                <SourcesSidebarProvider>
+                  <AttachmentCanvasProvider>
+                    <ConversationPanelProvider>
+                      <Suspense fallback={null}>
+                        <Routes>
+                          <Route path="/login" element={<LoginPage />} />
+                          <Route
+                            path="/overlay-close"
+                            element={<OverlayClose />}
+                          />
+                          <Route
+                            path="*"
+                            element={
+                              <OverlayModeGate>
+                                <RequireAuth>
+                                  <GenerationProvider>
+                                    <ClientChannelProvider>
+                                      <UserConfigProvider>
+                                        <DeploymentsProvider>
+                                          {/* TODO: remove in next release */}
+                                          <IsolatedModelViewProvider>
+                                            <FavoriteApplicationsProvider>
+                                              <PromptsProvider>
+                                                <SkillsProvider>
+                                                  <ConversationsProvider>
+                                                    <ConversationDataSourceProvider>
+                                                      <VisualizerMessageProvider>
+                                                        <UnsavedChangesProvider>
+                                                          <OrgUnitsProvider>
+                                                            <UserBudgetsProvider>
+                                                              <App />
+                                                            </UserBudgetsProvider>
+                                                          </OrgUnitsProvider>
+                                                        </UnsavedChangesProvider>
+                                                      </VisualizerMessageProvider>
+                                                    </ConversationDataSourceProvider>
+                                                  </ConversationsProvider>
+                                                </SkillsProvider>
+                                              </PromptsProvider>
+                                            </FavoriteApplicationsProvider>
+                                          </IsolatedModelViewProvider>
+                                        </DeploymentsProvider>
+                                      </UserConfigProvider>
+                                    </ClientChannelProvider>
+                                  </GenerationProvider>
+                                </RequireAuth>
+                              </OverlayModeGate>
+                            }
+                          />
+                        </Routes>
+                      </Suspense>
+                    </ConversationPanelProvider>
+                  </AttachmentCanvasProvider>
+                </SourcesSidebarProvider>
+              </CelebrationHost>
+            </UiFeaturesProvider>
+          </MarkdownImagePolicyHost>
         </AppConfigProvider>
       </ThemeProvider>
     </UserProvider>

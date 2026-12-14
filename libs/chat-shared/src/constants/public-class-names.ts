@@ -27,4 +27,6 @@ export const CHAT_SHARED_CLASS = {
   tableScroll: 'dial-chat-shared-table-scroll',
   /** The scrolling box around a display-math block. */
   mathBlock: 'dial-chat-shared-math-block',
+  /** The inline placeholder rendered instead of a blocked Markdown image. */
+  blockedImage: 'dial-chat-shared-blocked-image',
 } as const;
