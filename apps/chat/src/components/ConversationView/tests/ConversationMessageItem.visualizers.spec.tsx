@@ -14,6 +14,7 @@ import ConversationMessageItem from '../ConversationMessageItem';
 import { defaultProps } from './conversation-message-item-fixtures';
 import {
   mockOpenCanvas,
+  mockThemeState,
   resetCapturedMessageItemProps,
   visualizerSubscriptions,
 } from './conversation-message-item-mocks';
@@ -218,6 +219,17 @@ describe('ConversationMessageItem', () => {
       expect(screen.queryByTitle('figure')).toBeNull();
     });
 
+    it('mounts no inline visualizer until the theme catalog has loaded', () => {
+      applicationVisualizersMock = registryWith();
+      Object.assign(mockThemeState, { isLoading: true });
+
+      renderItem();
+
+      /* Before the catalog a custom theme's scheme is only a guess, and the
+       * frame reads its payload once, after the handshake. */
+      expect(screen.queryByTitle('my-viz')).toBeNull();
+    });
+
     it('claims every URL attachment when the entry declares no contentType', () => {
       applicationVisualizersMock = registryWith({ contentType: undefined });
 
@@ -250,7 +262,11 @@ describe('ConversationMessageItem', () => {
       expect(content.attachments[0].url).toBe(
         'http://localhost:3000/api/v1/files/download?bucket=bucket&path=figure.viz',
       );
-      expect(content.layout).toMatchObject({ themeId: 'dark', height: 600 });
+      expect(content.layout).toMatchObject({
+        themeId: 'dark',
+        colorScheme: 'dark',
+        height: 600,
+      });
       expect(panelTitle).toBe('my-viz');
       expect(canvasKey).toBe('1:grouped-visualizer');
     });

@@ -15,8 +15,8 @@ import {
   BUCKET_NAME_PATTERN,
   BUCKET_NAME_VALIDATION_MESSAGE,
 } from '../../common/validators/bucket-name.pattern';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 import { DialFileNodeType } from './dial-file-node-type';
-import { IsValidFilePath } from './file-path.validator';
 
 /*
  * The name becomes a ZIP entry name (and the root of a folder's entries), so it
@@ -38,7 +38,7 @@ export class ArchiveItemDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(1024)
-  @IsValidFilePath()
+  @IsDialCorePath()
   @ApiProperty({
     description: 'File or folder path within the bucket',
     example: 'reports/',

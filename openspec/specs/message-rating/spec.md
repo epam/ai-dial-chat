@@ -11,7 +11,7 @@ Rating assistant messages: the BFF endpoint, the optimistic toggle, the negative
 
 `POST /api/v1/rate` SHALL accept a JSON body with `conversationId`, `responseId`, `modelId`, a `rate` field, and an optional `comment`. `rate` SHALL be `1` (like), `-1` (dislike), or `null` (clear a previously sent rating). It SHALL proxy the rating to the DIAL Core endpoint `POST /v1/{modelId}/rate` using the authenticated session's access token as a Bearer credential and SHALL include `X-CONVERSATION-ID: <conversationId>` in that outbound BFF-to-DIAL-Core request, plus `X-JOB-TITLE` (`buildJobTitleHeaders(getJobTitleClaim(claims))`) when the session carries a job-title claim. On success it SHALL return HTTP 204 No Content. Invalid request bodies SHALL return HTTP 400.
 
-`modelId` is `conversation.model.id` as set at conversation creation, which for a custom app or quick app is a multi-segment DIAL Core resource path (e.g. `applications/<bucket>/My%20App__1.0`) rather than a bare model id (e.g. `gpt-4o`). The BFF SHALL interpolate `modelId` into the outbound URL path **raw**, with no `encodeURIComponent` (or equivalent) applied to the whole string — matching how `@epam/ai-dial-typescript-sdk`'s own generated URL builders (e.g. `sendChatCompletionRequestUrl`) interpolate `deployment_name`. Encoding the entire string would turn a multi-segment id's literal `/` separators into `%2F` and 404 against DIAL Core, breaking rating for any conversation created against a custom app while leaving bare model ids (which contain no such characters) unaffected. `RateMessageDto.modelId` SHALL be validated with `@MaxLength(256)` and `@Matches(DEPLOYMENT_ID_PATTERN)` (the same allowlist regex used for `deploymentId` elsewhere, from `apps/chat-api/src/common/validators/deployment-id.pattern.ts`) so that a value flowing unencoded into a URL path stays constrained to safe characters.
+`modelId` is `conversation.model.id` as set at conversation creation, which for a custom app or quick app is a multi-segment DIAL Core resource path (e.g. `applications/<bucket>/My%20App__1.0`) rather than a bare model id (e.g. `gpt-4o`). The BFF SHALL put `modelId` into the outbound URL path through `encodeDialResourcePath`, which percent-encodes each `/`-separated segment on its own and keeps the `/` separators. Encoding the whole string with `encodeURIComponent` would turn a multi-segment id's literal `/` separators into `%2F` and 404 against DIAL Core; leaving it raw would let a folder name that DIAL Core emits with a literal `&` or space (`applications/public/team/AI & Data/app__1.0`) reach the URL unencoded. A bare model id (`gpt-4o`) is unchanged. `RateMessageDto.modelId` SHALL be validated with `@MaxLength(256)` and `@IsDialResourceId()` (`apps/chat-api/src/common/validators/dial-resource-id.validator.ts`), which refuses empty, `.` and `..` segments (raw or encoded), `?`, `#`, `\`, braces, quotes, control characters and malformed percent-encoding, so the value cannot change the path structure or add a query.
 
 The outbound JSON body sent to DIAL Core SHALL contain `{ responseId, rate: boolean }` and SHALL additionally include `comment` whenever the validated input contains a non-null comment. The BFF SHALL preserve the comment string exactly, including Unicode, whitespace, line breaks, and an explicitly empty string; absent or null comments SHALL be omitted from the outbound JSON. The body SHALL NOT include `conversationId` or `modelId`: `modelId` selects the URL path and `conversationId` drives the `X-CONVERSATION-ID` header. The BFF SHALL map the browser-facing `rate` value to DIAL Core's boolean as follows: `1` (like) maps to `rate: true`; `-1` (dislike) and `null` (clear) both map to `rate: false`, since DIAL Core has no third state to represent "cleared" separately from "disliked".
 
@@ -77,10 +77,15 @@ The generated `RateApi.rateMessage` method, authentication, authorization, rate 
 - **WHEN** `rate` is a value other than `1`, `-1`, or `null`
 - **THEN** the endpoint returns HTTP 400
 
-#### Scenario: modelId with characters outside the deployment-id allowlist returns 400
+#### Scenario: modelId that Core would refuse or that could alter the URL returns 400
 
-- **WHEN** `modelId` contains a character not permitted by `DEPLOYMENT_ID_PATTERN` (or exceeds 256 characters)
+- **WHEN** `modelId` has a `.`/`..` segment, `?`, `#`, `{`, `}`, `"`, `\`, a control character, a malformed `%` escape, or exceeds 256 characters
 - **THEN** the endpoint returns HTTP 400
+
+#### Scenario: modelId of an agent in a folder with an ampersand is rated
+
+- **WHEN** `modelId` is `applications/public/team/AI & Data/app__1.0`
+- **THEN** the BFF calls `POST /v1/applications/public/team/AI%20%26%20Data/app__1.0/rate` on DIAL Core and the endpoint returns HTTP 204
 
 #### Scenario: DIAL Core error is propagated
 

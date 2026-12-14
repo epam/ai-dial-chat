@@ -482,6 +482,23 @@ describe('mapToolsetToCatalogItem', () => {
       ...overrides,
     });
 
+  it.each([
+    [true, true],
+    [false, false],
+    [undefined, false],
+  ])(
+    'maps toolset isHidden %s to the catalog item as %s',
+    (isHidden, expected) => {
+      const item = mapItem({
+        id: 'toolsets/bucket/tagged',
+        toolset: 'toolsets/bucket/tagged',
+        isHidden,
+      });
+
+      expect(item.isHidden).toBe(expected);
+    },
+  );
+
   it('maps real SDK-shaped toolset data into catalog fields', () => {
     const toolset: DialToolsetDto = {
       id: 'toolsets/bucket/folder/salesforce',

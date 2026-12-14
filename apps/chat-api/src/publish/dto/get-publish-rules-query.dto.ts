@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 
 /** Query params for `GET /api/v1/publish/rules`. */
 export class GetPublishRulesQueryDto {
@@ -10,6 +10,6 @@ export class GetPublishRulesQueryDto {
     example: 'Organization/Data Science/Shared chats',
   })
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   folderPath!: string;
 }

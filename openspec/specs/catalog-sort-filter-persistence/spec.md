@@ -3,9 +3,7 @@
 ## Purpose
 
 Persisting the catalog's sort key and topic filter, and reconciling them into the controlled `Catalog` component. Also the optional host-supplied Topics option set so a host can keep filter checkboxes that would disappear if `Catalog` derived them only from a narrowed `items` set.
-
 ## Requirements
-
 ### Requirement: Catalog accepts controlled sort and filter props
 
 `CatalogProps` (`libs/catalog/src/models/catalog-props.ts`) SHALL gain four new optional properties:
@@ -15,23 +13,23 @@ Persisting the catalog's sort key and topic filter, and reconciling them into th
 - `filterTopics?: Set<string>`
 - `onFilterTopicsChange?: (topics: Set<string>) => void`
 
-`Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL use `props.sortKey ?? internalSortKey` and `props.filterTopics ?? internalFilters` so it remains fully functional when the props are omitted (uncontrolled, current behavior unchanged). When `onSortChange`/`onFilterTopicsChange` are supplied, `Catalog` SHALL call them on every corresponding user interaction in addition to updating its own internal fallback state.
+`Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL use `props.sortKey ?? internalSortKey` and `props.filterTopics ?? internalFilters`, so it stays fully functional when the props are omitted (uncontrolled; current behaviour unchanged). When `onSortChange` or `onFilterTopicsChange` is supplied, `Catalog` SHALL call it on every matching user interaction, in addition to updating its own internal fallback state.
 
-`Catalog` SHALL NOT read or write `localStorage`, `sessionStorage`, or any other browser storage API — it remains host-agnostic per AGENTS.md §Library isolation.
+`Catalog` SHALL NOT read or write `localStorage`, `sessionStorage` or any other browser storage API. It stays host-agnostic per AGENTS.md §Library isolation.
 
-i18n keys needed: none (no new user-visible strings; existing sort/filter labels are unchanged).
+i18n keys needed: none. This requirement adds no user-visible strings; the labels are covered by `catalog-topic-filter`.
 
 RTL impact: none (no new layout).
 
 #### Scenario: Uncontrolled Catalog behaves exactly as before
 
-- **WHEN** `Catalog` is rendered without `sortKey`, `onSortChange`, `filterTopics`, or `onFilterTopicsChange`
-- **THEN** it defaults to `CatalogSortKey.RecentlyUpdated` and an empty topic filter, and sorting/filtering works entirely from internal state as it does today
+- **WHEN** `Catalog` is rendered without `sortKey`, `onSortChange`, `filterTopics` or `onFilterTopicsChange`
+- **THEN** it defaults to `CatalogSortKey.RecentlyUpdated` and an empty topic filter, and sorting and filtering run entirely from internal state
 
 #### Scenario: Controlled sortKey overrides internal state
 
 - **WHEN** `Catalog` is rendered with `sortKey={CatalogSortKey.Newest}`
-- **THEN** the catalog list is sorted using `CatalogSortKey.Newest` and the sort dropdown shows "Newest" as selected, regardless of any internal default
+- **THEN** the catalog list is sorted by `CatalogSortKey.Newest` and the sort dropdown shows "Newest" as selected, regardless of any internal default
 
 #### Scenario: Selecting a sort option calls onSortChange
 
@@ -43,12 +41,10 @@ RTL impact: none (no new layout).
 - **WHEN** `Catalog` is rendered with `filterTopics={new Set(['nlp'])}`
 - **THEN** only items whose `topics` include `'nlp'` are shown in the Browse section, regardless of internal filter state
 
-#### Scenario: Applying a topic filter calls onFilterTopicsChange
+#### Scenario: Checking a topic calls onFilterTopicsChange
 
-- **WHEN** the user checks a topic in the "From" filter dropdown and clicks Apply, and `onFilterTopicsChange` is supplied
-- **THEN** `onFilterTopicsChange` is called with a `Set<string>` containing the checked topic(s)
-
----
+- **WHEN** the user checks a topic in the topic filter dropdown and `onFilterTopicsChange` is supplied
+- **THEN** `onFilterTopicsChange` is called at once with a `Set<string>` that holds the checked topic(s)
 
 ### Requirement: Catalog accepts a host-supplied Topics option set
 
@@ -79,32 +75,39 @@ i18n keys needed: none. RTL/accessibility: the existing Filter dropdown already 
 
 ### Requirement: useCatalogSortFilterPreference hook persists sort key and topic filter
 
-A custom hook `useCatalogSortFilterPreference` SHALL be created at `apps/chat/src/hooks/useCatalogSortFilterPreference/useCatalogSortFilterPreference.ts`, built on top of the existing `apps/chat/src/hooks/useLocalStorage.ts` hook rather than calling `localStorage` directly.
+A custom hook `useCatalogSortFilterPreference` SHALL exist at `apps/chat/src/hooks/useCatalogSortFilterPreference/useCatalogSortFilterPreference.ts`. It is built on the existing `apps/chat/src/hooks/useLocalStorage.ts` hook and does not call `localStorage` directly, except for the one-time removal of the old key described below.
 
-`apps/chat/src/types/storage-key.ts` SHALL define the `StorageKey` members `CatalogSortKey` (`'catalogSortKey'`) and `CatalogFilterTopics` (`'catalogFilterTopics'`); the hook also uses `CatalogIsMyAppsActive` (`'catalogIsMyAppsActive'`) for the persisted "My Apps" toggle.
+`apps/chat/src/types/storage-key.ts` SHALL define these `StorageKey` members:
+
+- `CatalogSortKey` (`'catalogSortKey'`)
+- `CatalogFilterTopics` (`'catalogFilterTopics'`)
+- `CatalogFolderSelection` (`'catalogFolderSelection'`)
+
+The former `CatalogIsMyAppsActive` member is removed.
 
 The hook SHALL:
 
-- Call `useLocalStorage<string>(StorageKey.CatalogSortKey, CatalogSortKey.RecentlyUpdated)` to obtain the persisted sort key string and its setter.
-- Call `useLocalStorage<string[]>(StorageKey.CatalogFilterTopics, [])` to obtain the persisted filter topics array and its setter.
-- Call `useLocalStorage<boolean>(StorageKey.CatalogIsMyAppsActive, false)` for the persisted "My Apps" toggle.
-- Expose `sortKey: CatalogSortKey`, `setSortKey: (key: CatalogSortKey) => void`, `filterTopics: Set<string>`, `setFilterTopics: (topics: Set<string>) => void`, `isMyAppsActive: boolean`, and `setIsMyAppsActive: (isActive: boolean) => void`; a non-boolean persisted toggle value falls back to `false`.
-- Validate the value from `useLocalStorage` against the `CatalogSortKey` enum; an unknown value falls back to `CatalogSortKey.RecentlyUpdated` (`resolveCatalogSortKey` from `@epam/ai-dial-chat-hooks`).
-- Rehydrate the filter topics array from `useLocalStorage` as a `Set` of its string entries (non-string entries are dropped); a non-array value falls back to an empty `Set` (`parseCatalogFilterTopics` from `@epam/ai-dial-chat-hooks`).
-- On every `setSortKey` call, forward the new value to the underlying `useLocalStorage` setter for `StorageKey.CatalogSortKey`.
-- On every `setFilterTopics` call, forward `Array.from(topics)` to the underlying `useLocalStorage` setter for `StorageKey.CatalogFilterTopics`.
-- Rely on `useLocalStorage`'s own `try`/`catch` handling for `localStorage` read/write failures (e.g. storage disabled, quota exceeded) — the hook does not need its own storage-access error handling.
+- Call `useLocalStorage<string>(StorageKey.CatalogSortKey, CatalogSortKey.RecentlyUpdated)` to get the persisted sort key string and its setter.
+- Call `useLocalStorage<string[]>(StorageKey.CatalogFilterTopics, [])` to get the persisted filter topics array and its setter.
+- Call `useLocalStorage<unknown>(StorageKey.CatalogFolderSelection, null)` for the persisted folder selection.
+- Expose `sortKey: CatalogSortKey`, `setSortKey: (key: CatalogSortKey) => void`, `filterTopics: Set<string>`, `setFilterTopics: (topics: Set<string>) => void`, `folderSelection: CatalogFolderSelection` and `setFolderSelection: (selection: CatalogFolderSelection) => void`.
+- Validate the sort key against the `CatalogSortKey` enum. An unknown value falls back to `CatalogSortKey.RecentlyUpdated` (`resolveCatalogSortKey` from `@epam/ai-dial-chat-hooks`).
+- Rehydrate the filter topics array as a `Set` of its string entries, dropping non-string entries. A non-array value falls back to an empty `Set` (`parseCatalogFilterTopics` from `@epam/ai-dial-chat-hooks`).
+- Validate the folder selection with the pure `parseCatalogFolderSelection` (`apps/chat/src/hooks/useCatalogSortFilterPreference/parse-catalog-folder-selection.ts`). It accepts an object whose `root` is absent or a `CatalogFolderRootKind` value and whose `path` is an array of strings. Any other value gives `{ path: [] }`.
+- Forward every `setSortKey`, `setFilterTopics` (as `Array.from(topics)`) and `setFolderSelection` call to the matching `useLocalStorage` setter.
+- Remove the former `catalogIsMyAppsActive` entry once on mount, inside a `try`/`catch` effect.
+- Otherwise rely on `useLocalStorage`'s own `try`/`catch` handling for `localStorage` read and write failures.
 
-The hook SHALL NOT call `useTranslation`, read route params, or make network requests.
+The hook SHALL NOT call `useTranslation`, read route params or make network requests.
 
-i18n keys needed: none (hook has no user-visible strings).
+i18n keys needed: none.
 
 RTL impact: none.
 
 #### Scenario: No persisted values on first visit
 
-- **WHEN** the hook mounts and `localStorage` has no `StorageKey.CatalogSortKey` (`catalogSortKey`) or `StorageKey.CatalogFilterTopics` (`catalogFilterTopics`) entries
-- **THEN** `sortKey` is `CatalogSortKey.RecentlyUpdated` and `filterTopics` is an empty `Set`
+- **WHEN** the hook mounts and `localStorage` has no catalog entries
+- **THEN** `sortKey` is `CatalogSortKey.RecentlyUpdated`, `filterTopics` is an empty `Set`, and `folderSelection` is `{ path: [] }`
 
 #### Scenario: Persisted sort key is restored
 
@@ -126,6 +129,21 @@ RTL impact: none.
 - **WHEN** the hook mounts and `localStorage.getItem(StorageKey.CatalogFilterTopics)` returns `'{not valid json'`
 - **THEN** `filterTopics` is an empty `Set` and no error is thrown
 
+#### Scenario: Persisted folder selection is restored
+
+- **WHEN** the stored folder selection is `'{"root":"organization","path":["Design Assets"]}'`
+- **THEN** `folderSelection` is `{ root: 'organization', path: ['Design Assets'] }`
+
+#### Scenario: Malformed folder selection falls back to All entities
+
+- **WHEN** the stored folder selection is `'{"root":"nope","path":"x"}'`
+- **THEN** `folderSelection` is `{ path: [] }`
+
+#### Scenario: The removed "My" key is cleaned up
+
+- **WHEN** the hook mounts and `localStorage` holds `catalogIsMyAppsActive`
+- **THEN** that entry is removed and no "My" state is exposed
+
 #### Scenario: setSortKey persists the new value
 
 - **WHEN** `setSortKey(CatalogSortKey.NameAZ)` is called
@@ -138,53 +156,41 @@ RTL impact: none.
 
 #### Scenario: localStorage write failure does not throw
 
-- **WHEN** `setSortKey` is called and the underlying `useLocalStorage` setter's `localStorage.setItem` call throws (e.g. quota exceeded)
+- **WHEN** `setSortKey` is called and the underlying `useLocalStorage` setter's `localStorage.setItem` call throws (for example, quota exceeded)
 - **THEN** the hook's `sortKey` state still updates in memory and no error propagates out of the hook
-
----
 
 ### Requirement: CatalogView reconciles and wires persisted preferences into Catalog
 
-`CatalogView` (`apps/chat/src/components/CatalogView/CatalogView.tsx`) SHALL use
-`useCatalogSortFilterPreference` to obtain `sortKey`, `setSortKey`,
-`filterTopics`, and `setFilterTopics`.
+`CatalogView` (`apps/chat/src/components/CatalogView/CatalogView.tsx`) SHALL use `useCatalogSortFilterPreference` to get `sortKey`, `setSortKey`, `filterTopics`, `setFilterTopics`, `folderSelection` and `setFolderSelection`.
 
-- Before passing `filterTopics` to `Catalog`, `CatalogView` SHALL obtain
-  `reconciledFilterTopics` from the app hook `useCatalogItems`
-  (`apps/chat/src/hooks/useCatalogItems/useCatalogItems.ts`, which receives the
-  persisted topics as `persistedFilterTopics`); that hook calls the pure
-  `reconcileFilterTopics(persistedFilterTopics, visibleCatalogItems)` helper from
-  `@epam/ai-dial-chat-hooks`. It SHALL return only persisted topics present in
-  the current visible item set, without mutating either input. The call SHALL be
-  wrapped in `useMemo` keyed on the items and stored topics.
-- Selector visible-type filtering and hide-owned filtering SHALL use the
-  corresponding pure `chat-hooks` derivations (`filterCatalogItemsBySelector`,
-  `filterHiddenOwnedItems`) inside `useCatalogItems` while preserving the current
-  filter order and item order.
-- `CatalogView` SHALL only forward `sortKey`, `onSortChange`, `filterTopics`,
-  and `onFilterTopicsChange` outside selector mode; in selector mode these props
-  SHALL be `undefined`, so `Catalog` retains session-only internal state.
-- Outside selector mode, `Catalog` SHALL receive `sortKey={sortKey}`,
-  `onSortChange={setSortKey}`, `filterTopics={reconciledFilterTopics}`, and
-  `onFilterTopicsChange={setFilterTopics}`.
-- `CatalogModal` (`apps/chat/src/components/DeploymentSelector/CatalogModal.tsx`)
-  renders `CatalogView` with `isSelectorMode` and SHALL NOT be changed.
+- **Topics.** Before passing `filterTopics` to `Catalog`, `CatalogView` SHALL get `reconciledFilterTopics` from the app hook `useCatalogItems` (`apps/chat/src/hooks/useCatalogItems/useCatalogItems.ts`), which receives the persisted topics as `persistedFilterTopics`. That hook calls the pure helper `reconcileFilterTopics(persistedFilterTopics, visibleCatalogItems)` from `@epam/ai-dial-chat-hooks`. It SHALL return only the persisted topics present in the current visible item set, without mutating either input.
+- **Folder.** `useCatalogItems` SHALL also receive `persistedFolderSelection` and `folderRoots`, and return `reconciledFolderSelection`: the persisted selection when `isFolderSelectionValid(selection, buildCatalogFolderTree(visibleCatalogItems, folderRoots))` holds, and `{ path: [] }` otherwise. The check SHALL be skipped while the items are loading, so a slow load does not reset the stored folder.
+- **Selector and hide-owned filtering.** These SHALL use the pure `chat-hooks` derivations (`filterCatalogItemsBySelector`, `filterHiddenOwnedItems`) inside `useCatalogItems`, keeping the current filter order and item order.
+- **Selector mode.** `CatalogView` SHALL forward `sortKey`, `onSortChange`, `filterTopics`, `onFilterTopicsChange`, `folderSelection` and `onFolderSelectionChange` only outside selector mode. In selector mode these props SHALL be `undefined`, so `Catalog` keeps session-only internal state. `folderRoots` is passed in both modes.
+- **Outside selector mode**, `Catalog` SHALL receive:
+  - `sortKey={sortKey}` and `onSortChange={setSortKey}`;
+  - `filterTopics={reconciledFilterTopics}` and `onFilterTopicsChange={setFilterTopics}`;
+  - `folderSelection={reconciledFolderSelection}` and `onFolderSelectionChange={setFolderSelection}`.
+- **Unchanged pickers.** `CatalogModal` (`apps/chat/src/components/DeploymentSelector/CatalogModal.tsx`) renders `CatalogView` with `isSelectorMode` and SHALL NOT be changed.
 
-The persistence hook and `StorageKey` remain app-owned. The pure helpers SHALL
-NOT read or write storage, contexts, routes, translations, or feature flags.
+The persistence hook and `StorageKey` stay app-owned. The pure helpers SHALL NOT read or write storage, contexts, routes, translations or feature flags.
 
-Memoisation: reconciled topics and visible item derivations SHALL remain
-memoized. Feature flag: none. Accessibility/RTL: no change.
+Memoisation: the reconciled topics, the reconciled folder selection, `folderRoots` and the visible item derivations SHALL stay memoized. Feature flag: none. Accessibility and RTL: no change.
 
-#### Scenario: Persisted sort and filter are applied on page load
+#### Scenario: Persisted sort, filter and folder are applied on page load
 
-- **WHEN** stored sort is Newest and stored topic `nlp` exists in a visible item
-- **THEN** `Catalog` receives Newest and a set containing `nlp`
+- **WHEN** the stored sort is Newest, the stored topic `nlp` exists in a visible item, and the stored folder Organization › Design Assets exists
+- **THEN** `Catalog` receives Newest, a set holding `nlp`, and that folder selection
 
 #### Scenario: Stale persisted topic is dropped when no longer present
 
-- **WHEN** stored topic `deprecated-topic` is absent from visible items
+- **WHEN** the stored topic `deprecated-topic` is absent from the visible items
 - **THEN** `Catalog` receives an empty topic set and shows unfiltered results
+
+#### Scenario: Stale persisted folder falls back to All entities
+
+- **WHEN** the stored folder Organization › Archived no longer exists among the loaded items
+- **THEN** `Catalog` receives `{ path: [] }`
 
 #### Scenario: Changing sort updates persisted storage
 
@@ -194,10 +200,10 @@ memoized. Feature flag: none. Accessibility/RTL: no change.
 #### Scenario: Selector and hide-owned filtering preserve order
 
 - **WHEN** selector types and hide-owned mode remove items
-- **THEN** the remaining items retain source order before topic reconciliation
+- **THEN** the remaining items keep their source order before topic reconciliation
 
 #### Scenario: CatalogModal is unaffected
 
 - **WHEN** `CatalogModal` is rendered in selector mode
-- **THEN** it neither reads nor writes catalog sort/filter storage and resets
-  its session-only selections on remount
+- **THEN** it neither reads nor writes catalog sort, filter or folder storage, and resets its session-only selections on remount
+

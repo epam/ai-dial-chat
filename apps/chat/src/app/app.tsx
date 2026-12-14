@@ -6,12 +6,7 @@ import {
   useViewportWidth,
 } from '@epam/ai-dial-chat-hooks/viewport-layout';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
-import {
-  CodeBlockTheme,
-  FilterTab,
-  useIsMobile,
-  useIsTablet,
-} from '@epam/ai-dial-chat-shared';
+import { FilterTab, useIsMobile, useIsTablet } from '@epam/ai-dial-chat-shared';
 import {
   lazy,
   memo,
@@ -70,11 +65,11 @@ import ConversationRoute from '../pages/ConversationRoute/ConversationRoute';
 import { checkHealth } from '../server-api/health.api';
 import { ApplicationEditorKind } from '../types/application-editor';
 import { ROUTES } from '../types/routes';
-import { ThemeId } from '../types/theme-id';
 import {
   getNavigationSidebarWidth,
   resolveCanvasWidth,
 } from '../utils/canvas-width';
+import { toCodeBlockTheme } from '../utils/color-scheme';
 import { loadConversationInput } from '../utils/conversation-input-loader';
 import { loadConversationMessageItem } from '../utils/conversation-message-loader';
 import { scheduleAfterLoadIdle } from '../utils/load-idle';
@@ -204,9 +199,8 @@ const App: FC = () => {
   const isProjectPageRoute =
     isProjectCreateRoute || isProjectViewRoute || isProjectEditRoute;
   const viewportWidth = useViewportWidth();
-  const { currentTheme } = useTheme();
-  const codeBlockTheme =
-    currentTheme === ThemeId.Light ? CodeBlockTheme.Light : CodeBlockTheme.Dark;
+  const { colorScheme } = useTheme();
+  const codeBlockTheme = toCodeBlockTheme(colorScheme);
   const { isNewVersionAvailable } = useAppVersionCheck({ checkHealth });
   // TODO: remove in next release
 

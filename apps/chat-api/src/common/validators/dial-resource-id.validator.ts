@@ -3,81 +3,73 @@ import {
   type ValidationArguments,
   type ValidationOptions,
 } from 'class-validator';
+import {
+  decodeSegment,
+  hasForbiddenNameChar,
+  isDotSegment,
+} from './dial-core-rules';
 
 /*
- * Mirrors DIAL Core's own path rules rather than the files-API rules: Core
- * rejects only control characters, `/`, `{`, `}` and `"` in a decoded path
- * element, and a query or fragment in the raw path. Its URL encoder leaves
- * `: ; , = & @ + $ ! ' ( ) *` literal, so canonical ids (e.g. a Bedrock model
- * id ending `-v1:0` inside a conversation filename) legitimately contain them.
- * `\` is kept rejected even though Core would accept it in a name.
+ * An id is in URL form: a raw `?` or `#` would start a query or fragment, and
+ * a malformed `%` escape is not valid percent-encoding. The shared character
+ * rules mirror DIAL Core's own path rules (see `dial-core-rules.ts`).
  */
-const FORBIDDEN_NAME_CHARS = /[\\{}"]/;
 const MALFORMED_PERCENT_ENCODING = /%(?![0-9A-Fa-f]{2})/;
-const MAX_CONTROL_CHAR_CODE = 0x1f;
 
-const ASCII_PERCENT_ESCAPE = /%[0-7][0-9A-Fa-f]/g;
+const isEmptyOrDotSegment = (segment: string): boolean =>
+  segment === '' || isDotSegment(segment);
 
-/*
- * `decodeURIComponent` throws on any invalid UTF-8 byte (e.g. `%FF`), and
- * falling back to the raw segment would hide an encoded `{`, newline or `/`
- * next to it. On failure only the ASCII escapes are decoded, in a single
- * pass, so they are still checked; bytes `%80`-`%FF` stay as written.
- */
-const decodeSegment = (segment: string): string => {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment.replace(ASCII_PERCENT_ESCAPE, (escape) =>
-      String.fromCharCode(parseInt(escape.slice(1), 16)),
-    );
-  }
-};
+const hasValidSegments = (value: string): boolean =>
+  value.split('/').every((rawSegment) => {
+    if (rawSegment === '') return false;
 
-const hasControlChar = (value: string): boolean => {
-  for (let i = 0; i < value.length; i += 1) {
-    if (value.charCodeAt(i) <= MAX_CONTROL_CHAR_CODE) return true;
-  }
-  return false;
-};
+    const decoded = decodeSegment(rawSegment);
+    if (hasForbiddenNameChar(decoded)) return false;
 
-const hasForbiddenChar = (value: string): boolean =>
-  FORBIDDEN_NAME_CHARS.test(value) || hasControlChar(value);
-
-const isTraversalOrEmptySegment = (segment: string): boolean =>
-  segment === '' || segment === '.' || segment === '..';
+    return !decoded.split('/').some(isEmptyOrDotSegment);
+  });
 
 /**
  * Returns `true` when `value` is a well-formed DIAL Core resource id
- * (`{type}/{bucket}/{path}`): no leading `/`, no empty, `.` or `..` segment
- * (literal or percent-encoded), no `\`, `{`, `}`, `"`, `?`, `#` or control
- * character, and no malformed percent-encoding. Each segment is decoded once
- * and re-split on `/` so `..%2Fx` and `%2e%2e` cannot hide a traversal
- * segment, while a legitimate `%2F` inside a name stays valid.
+ * (`{type}/{bucket}/{path}`) in URL form: no leading `/`, no empty, `.` or
+ * `..` segment (literal or percent-encoded), no `\`, `{`, `}`, `"`, `?`, `#`
+ * or control character, and no malformed percent-encoding. Each segment is
+ * decoded once and re-split on `/` so `..%2Fx` and `%2e%2e` cannot hide a
+ * traversal segment, while a legitimate `%2F` inside a name stays valid.
  *
- * Use this for full resource ids exactly as DIAL Core emits them (conversation
- * and prompt ids, `itemId` of the share endpoints). For deployment or toolset
- * names validated against a strict character allowlist, use
- * {@link isSafeResourceId} instead.
- * @param value - candidate `itemId`
+ * Use this for an id that is embedded in a URL as it stands, exactly as Core
+ * emits it: conversation and prompt ids and the `itemId` of the share
+ * endpoints. A value that is decoded by the framework or re-encoded before it
+ * reaches Core is checked by {@link isPlainDialResourceId}.
+ * @param value - candidate id
  */
 export const isDialResourceId = (value: unknown): value is string => {
   if (typeof value !== 'string' || value.length === 0) return false;
   if (value.startsWith('/') || value.includes('?') || value.includes('#')) {
     return false;
   }
-  if (MALFORMED_PERCENT_ENCODING.test(value) || hasForbiddenChar(value)) {
+  if (MALFORMED_PERCENT_ENCODING.test(value) || hasForbiddenNameChar(value)) {
     return false;
   }
 
-  return value.split('/').every((rawSegment) => {
-    if (rawSegment === '') return false;
+  return hasValidSegments(value);
+};
 
-    const decoded = decodeSegment(rawSegment);
-    if (hasForbiddenChar(decoded)) return false;
+/**
+ * Returns `true` when `value` is a DIAL Core resource id or name as plain
+ * text: the same rules as {@link isDialResourceId}, except that `?`, `#` and a
+ * literal `%` are ordinary name characters (an agent called `C# Expert`). Use
+ * it for a route or query parameter, which the framework has already decoded,
+ * and for a body field the service re-encodes per segment before it reaches
+ * DIAL Core (`encodeDialResourcePath`). A segment may still be percent-encoded,
+ * so an encoded id passes and an encoded `..` or `{` is refused.
+ * @param value - candidate id or name
+ */
+export const isPlainDialResourceId = (value: unknown): value is string => {
+  if (typeof value !== 'string' || value.length === 0) return false;
+  if (value.startsWith('/') || hasForbiddenNameChar(value)) return false;
 
-    return !decoded.split('/').some(isTraversalOrEmptySegment);
-  });
+  return hasValidSegments(value);
 };
 
 export const DIAL_RESOURCE_ID_VALIDATION_MESSAGE =
@@ -100,6 +92,34 @@ export const IsDialResourceId = (validationOptions?: ValidationOptions) => {
         validate: isDialResourceId,
         defaultMessage(args?: ValidationArguments) {
           return `${args?.property ?? propertyName} ${DIAL_RESOURCE_ID_VALIDATION_MESSAGE}`;
+        },
+      },
+    });
+  };
+};
+
+export const PLAIN_DIAL_RESOURCE_ID_VALIDATION_MESSAGE =
+  'must be a DIAL resource id or name without empty, dot, or dot-dot path ' +
+  'segments (including when encoded), without backslashes, braces, quotes or ' +
+  'control characters';
+
+/**
+ * class-validator decorator for {@link isPlainDialResourceId}.
+ * @param validationOptions - standard class-validator options
+ */
+export const IsPlainDialResourceId = (
+  validationOptions?: ValidationOptions,
+) => {
+  return (object: object, propertyName: string) => {
+    registerDecorator({
+      name: 'isPlainDialResourceId',
+      target: object.constructor,
+      propertyName,
+      options: validationOptions,
+      validator: {
+        validate: isPlainDialResourceId,
+        defaultMessage(args?: ValidationArguments) {
+          return `${args?.property ?? propertyName} ${PLAIN_DIAL_RESOURCE_ID_VALIDATION_MESSAGE}`;
         },
       },
     });

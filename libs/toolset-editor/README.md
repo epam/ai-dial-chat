@@ -263,6 +263,23 @@ The host owns transport, availability, and translations, passing the copy
 through `labels.refinement` (`TextRefinementLabels` from
 `@epam/ai-dial-chat-shared`). Save is disabled while a request is pending.
 
+`onGenerateDescription` (a `DescriptionGenerationCallback` from `@epam/ai-dial-chat-shared`) writes a Description for an empty field: the action then reads `labels.refinement.generateWithAiLabel` ("Generate with AI") and calls it with the current `{ name, topics }`; a filled Description is still refined by `onRefineDescription`. The generate action is disabled while the Name is blank; Refine on a filled Description is not.
+
+`avatarGeneration` (`MetadataFormAvatarGeneration` from `@epam/ai-dial-builder-form`) is forwarded unchanged to the editor's `MetadataForm`, which shows "Generate icon" beside the avatar control, calls `onGenerate` with the current Metadata values and applies the returned icon the way a picked file is applied, so the form becomes changed and nothing is saved until the author saves. Both props are optional, and without them the editor behaves as before. The library holds no endpoint, model, translation or feature-flag knowledge: the host owns the requests, the labels and whether to pass them.
+
+```tsx
+<ToolsetEditor
+  {...editorProps}
+  onRefineDescription={refineDescription}
+  onGenerateDescription={({ name, topics }, signal) =>
+    generateDescription(name, topics, signal)
+  }
+  avatarGeneration={{
+    onGenerate: (values, signal) => generateIcon(values, signal),
+  }}
+/>
+```
+
 `isVersionReadOnly` (default `false`) renders the Version field read-only —
 for a host that changes versions another way while editing, such as a save
 panel's "Save as new version". `labels.versionReadOnlyTooltip` replaces the

@@ -1,5 +1,6 @@
 import {
   CatalogCreationType,
+  MetadataGenerationEntityType,
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import {
@@ -28,7 +29,6 @@ import {
   type PromptEditorLabels,
   type PromptEditorValues,
 } from '@epam/ai-dial-prompt-editor';
-import { EditorThemes } from '@epam/ai-dial-ui-kit';
 import type { FC } from 'react';
 import {
   lazy,
@@ -52,6 +52,7 @@ import { usePrompts } from '../../context/PromptsContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
+import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
@@ -67,7 +68,7 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import { ThemeId } from '../../types/theme-id';
+import { toEditorTheme } from '../../utils/color-scheme';
 
 const listPromptFolders = createPromptFolderLister(promptsApi);
 
@@ -89,7 +90,7 @@ const PromptEditorPage: FC = () => {
   const [searchParams] = useSearchParams();
   const { showErrorNotification } = useNotification();
   const { notifyOperationSuccess } = useOperationNotification();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const isPromptsEnabled = useUiFeature(OverlayFeature.Prompts);
   const { refetchPrompts } = usePrompts();
 
@@ -383,6 +384,9 @@ const PromptEditorPage: FC = () => {
   const onRefineDescription = useTextRefinementCallback(
     TextRefinementPurpose.PromptDescription,
   );
+  const onGenerateDescription = useDescriptionGeneration(
+    MetadataGenerationEntityType.Prompt,
+  );
   const onRefineInstructions = useTextRefinementCallback(
     TextRefinementPurpose.PromptInstructions,
   );
@@ -432,9 +436,7 @@ const PromptEditorPage: FC = () => {
         descriptionMaxLength={PROMPT_DESCRIPTION_MAX_LENGTH}
         contentMaxLength={PROMPT_CONTENT_MAX_LENGTH}
         labels={labels}
-        markdownEditorTheme={
-          currentTheme === ThemeId.Dark ? EditorThemes.dark : EditorThemes.light
-        }
+        markdownEditorTheme={toEditorTheme(colorScheme)}
         onSubmit={handleSubmit}
         onFieldChange={handleFieldChange}
         onBack={handleBack}
@@ -442,6 +444,7 @@ const PromptEditorPage: FC = () => {
         onDirtyChange={setIsDirty}
         onRetry={handleRetry}
         onRefineDescription={onRefineDescription}
+        onGenerateDescription={onGenerateDescription}
         onRefineInstructions={onRefineInstructions}
       />
       {saveRequest && (

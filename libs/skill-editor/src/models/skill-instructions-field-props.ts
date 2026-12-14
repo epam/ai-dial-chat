@@ -3,7 +3,7 @@ import type {
   TextRefinementResult,
 } from '@epam/ai-dial-chat-shared';
 import type { EditorThemes } from '@epam/ai-dial-ui-kit';
-import type { RefObject } from 'react';
+import type { RefCallback } from 'react';
 import type { SkillEditorLabels } from './skill-editor-props';
 
 /** Props for `SkillInstructionsField`. */
@@ -13,7 +13,7 @@ export interface SkillInstructionsFieldProps {
   /** Id of the error text, which the editor control references. */
   errorId: string;
   /** Ref of the height-capped editor wrapper, from `useAvailableHeightCap` in the parent. */
-  capRef: RefObject<HTMLDivElement | null>;
+  capRef: RefCallback<HTMLDivElement>;
   /** The Instructions Markdown. */
   value: string;
   /** Called with the edited Markdown. */

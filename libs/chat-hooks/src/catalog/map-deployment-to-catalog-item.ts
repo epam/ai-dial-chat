@@ -394,7 +394,7 @@ export const mapToolsetToCatalogItem = (
     updatedAt: toolset.updatedAt,
     createdAt: toolset.createdAt,
     isFeatured: false,
-    isHidden: false,
+    isHidden: toolset.isHidden ?? false,
     topics: toolset.descriptionKeywords ?? [],
     isUserFavorite: favoriteIds.has(toolset.id),
     isStarred: favoriteIds.has(toolset.id),

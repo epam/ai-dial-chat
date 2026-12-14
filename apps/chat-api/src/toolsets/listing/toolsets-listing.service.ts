@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Cache } from 'cache-manager';
 import {
   handleDialFetchError,
@@ -19,7 +20,9 @@ import {
   splitResourcesByPermission,
   type ResourceOwnershipUrlSets,
 } from '../../common/utils/resource-ownership';
+import type { EnvironmentVariables } from '../../config/environment.config';
 import { DeploymentsDetailsService } from '../../deployments/details/deployments-details.service';
+import { readHiddenEntityTags } from '../../deployments/utils/hidden-entity-tags.util';
 import { DialClientService } from '../../dial/dial-client.service';
 import type {
   DialToolsetDto,
@@ -38,13 +41,17 @@ import {
 @Injectable()
 export class ToolsetsListingService {
   private readonly logger = new Logger(ToolsetsListingService.name);
+  private readonly hiddenTags: ReadonlySet<string>;
 
   constructor(
     private readonly dialClient: DialClientService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly userConfigService: UserConfigService,
     private readonly deploymentsDetailsService: DeploymentsDetailsService,
-  ) {}
+    configService: ConfigService<EnvironmentVariables>,
+  ) {
+    this.hiddenTags = readHiddenEntityTags(configService);
+  }
 
   private enrichToolsetWithOwnership(
     toolset: DialToolsetDto,
@@ -115,9 +122,10 @@ export class ToolsetsListingService {
     accessToken: string,
     toolsetName: string,
   ): Promise<RawDialToolset> {
-    const result = await this.dialClient.client.getToolset(toolsetName, {
-      headers: getBearerAuthHeaders(accessToken),
-    });
+    const result = await this.dialClient.client.getToolset(
+      encodeDialResourcePath(toolsetName),
+      { headers: getBearerAuthHeaders(accessToken) },
+    );
     if (result.error) {
       return mapDialHttpStatus(
         result.response.status,
@@ -219,7 +227,7 @@ export class ToolsetsListingService {
       const data: DialToolsetListResponseDto = {
         data: (toolsets ?? [])
           .filter(isVisibleToolset)
-          .map(mapDialToolsetToDto),
+          .map((raw) => mapDialToolsetToDto(raw, this.hiddenTags)),
       };
       await this.cacheManager.set(cacheKey, data, 30 * 1000);
       return {
@@ -270,7 +278,7 @@ export class ToolsetsListingService {
         resource == null
           ? await this.getOpenAiToolset(accessToken, toolsetName)
           : await this.getCustomToolset(accessToken, toolsetName, resource);
-      const data = mapDialToolsetToDto(rawToolset);
+      const data = mapDialToolsetToDto(rawToolset, this.hiddenTags);
       await this.cacheManager.set(cacheKey, data, 60 * 1000);
       return enrich(data);
     } catch (err) {

@@ -37,7 +37,7 @@ mockUseAppConfig.mockImplementation(() => ({
 
 vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-shared')>()),
-  useIsMobile: () => state.isMobile,
+  useIsPhone: () => state.isMobile,
 }));
 
 vi.mock('react-i18next', () => ({

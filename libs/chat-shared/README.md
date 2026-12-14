@@ -76,11 +76,11 @@ for declaration checking as well as the file-manager entry.
 
 ## Text refinement lifecycle
 
-`useTextRefinement({ value, onChange, onRefine?, disabled?, resetKey? })` owns one field's request, feedback, and session-local Undo baseline. `onRefine` is a host-supplied `(value: string, signal: AbortSignal) => Promise<string>` callback; transport and purpose selection stay in the host. `disabled` defaults to false. Change `resetKey` on draft identity changes even if text is equal.
+`useTextRefinement({ value, onChange, onRefine?, disabled?, resetKey?, onGenerate?, canGenerate? })` owns one field's request, feedback, and session-local Undo baseline. `onRefine` is a host-supplied `(value: string, signal: AbortSignal) => Promise<string>` callback; transport and purpose selection stay in the host. `disabled` defaults to false. Change `resetKey` on draft identity changes even if text is equal. `onGenerate` is an optional `TextGenerationCallback` (`(signal: AbortSignal) => Promise<string>`) that writes text for an empty field: while it is set, an empty or whitespace-only field is in generate mode, the action calls `onGenerate` instead of `onRefine`, and a non-blank result replaces the empty field. `canGenerate` (default true) disables the action in generate mode only, for example while the Name the text is generated from is blank. Without `onGenerate` an empty field is never sent. `bindDescriptionGeneration(callback, { name, topics })` returns both options for a Description generated from an editor's current metadata: `onGenerate` sends those inputs to a `DescriptionGenerationCallback`, and `canGenerate` is false while `name` is blank.
 
-The result exposes `state` (`TextRefinementState`), `isPending`, `canRefine`, `canUndo`, `refine()`, `undo()`, and `reset()`. Public types are `TextRefinementCallback`, `UseTextRefinementOptions`, and `TextRefinementResult`. The host must acknowledge changes through its controlled `value`, and coordinate multiple fields so only one request runs per form and submission is blocked while pending.
+The result exposes `state` (`TextRefinementState`), `isPending`, `canRefine`, `hasAction`, `isGenerateMode`, `isGenerateRequest`, `canUndo`, `refine()`, `undo()`, and `reset()`. `isGenerateMode` and `isGenerateRequest` are optional on `TextRefinementResult` (the hook always returns them); an absent value means false, that is refine mode, so a host that builds its own result object keeps compiling and renders the refine copy. `hasAction` is false when the current mode has no callback (`onGenerate` without `onRefine` on a nonblank field), and `TextRefinementField` then hides its main action; an absent value means true. `isGenerateMode` is true when `onGenerate` is set and the field, or the Undo baseline once a result exists, is empty. `isGenerateRequest` is true when the latest request started in generate mode and selects the generate copy for that request's feedback. Public types are `TextRefinementCallback`, `TextGenerationCallback`, `UseTextRefinementOptions`, and `TextRefinementResult`. The host must acknowledge changes through its controlled `value`, and coordinate multiple fields so only one request runs per form and submission is blocked while pending.
 
-Successful changes retain the original baseline across repeated refinements, and `refine()` while a baseline exists (Regenerate) sends that baseline to `onRefine`, so each result is a fresh variant of the author's draft. Undo restores it exactly; manual/external value changes, reset, callback removal, disabling, and unmount invalidate the session state. Identical output does not write a value. Errors and blank output preserve text and any existing baseline; cancellation is silent. Late results cannot overwrite a replaced draft, even if the callback ignores cancellation. No baseline persists after leaving the editing session.
+Successful changes retain the original baseline across repeated refinements, and `refine()` while a baseline exists (Regenerate) sends that baseline to `onRefine`, so each result is a fresh variant of the author's draft. Undo restores it exactly; manual/external value changes, reset, callback removal, disabling, and unmount invalidate the session state. Identical output does not write a value. With an empty baseline, Undo restores the empty value and Regenerate calls `onGenerate` again. Errors and blank output preserve text and any existing baseline; cancellation is silent. Late results cannot overwrite a replaced draft, even if the callback ignores cancellation. No baseline persists after leaving the editing session.
 
 ```tsx
 import { useState } from 'react';
@@ -292,6 +292,7 @@ import type {
 - `CustomVisualizer` — one MIME → visualizer mapping. `contentType` is **required** and accepts a comma-separated MIME list. One attachment per iframe.
 - `ApplicationVisualizer` — one application → grouped visualizer mapping, keyed in `ApplicationVisualizerRegistry` by application id. `contentType` is **optional**: when omitted, the entry claims every attachment that carries a URL. Every claimed attachment goes to one iframe together. Optional `borderless` and `withoutTitle` tell the host to render the inline frame without its border chrome, or without its header title text.
 - `GroupedAttachmentsData` / `GroupedAttachmentItem` — the grouped payload the host builds from the claimed attachments. Each item's `url` is absolute, resolved by the host before sending.
+- `CustomVisualizerDataLayout` — the presentation layout sent with both payloads: suggested `width`, `height`, `mobileHeight`, the host's `themeId`, and an optional `colorScheme` (`VisualizerColorScheme.Light` or `.Dark`), the resolved scheme of that theme, so a visualizer that does not know a custom `themeId` can still pick its light or dark look.
 
 In both types, `title` is the postMessage protocol namespace rather than a display label: the iframe-side application must be constructed with the identical string as its `appName`, so it must never be localised. `passAuthInfo` and `passExplicitToken` are accepted for configuration parity and are inert — auth is server-side and the browser holds no access token.
 
@@ -1198,19 +1199,42 @@ host keeps its own label. An optional `caption` (e.g. a `12/500` character
 counter) sits at the end of the row below the control, beside the status, so
 neither shifts the layout when the other appears; it is rendered in both modes.
 Copy comes from `labels` (`TextRefinementLabels`), each key with an English
-default.
+default. In generate mode (`refinement.isGenerateMode`) the main action reads
+`generateWithAiLabel` ("Generate with AI"), then `generateGeneratingLabel`
+("Generating") while pending; the pending and success announcements use
+`generatePendingAriaLabel` ("Generating text") and `generateSuccessAriaLabel`
+("Text generated"), and a failure shows `generateErrorLabel` ("Could not
+generate this text. Please try again."). The generate wording follows the mode
+the request started in, so a generation error keeps its copy even after
+Restore original returns the field to refine mode. Regenerate, Restore original
+and the unchanged-result message reuse the refine labels.
 
 ```tsx
 import { useState } from 'react';
 import {
   TextRefinementField,
   useTextRefinement,
+  type TextGenerationCallback,
   type TextRefinementCallback,
 } from '@epam/ai-dial-chat-shared';
 
-function DescriptionField({ onRefine }: { onRefine?: TextRefinementCallback }) {
+function DescriptionField({
+  name,
+  onRefine,
+  onGenerate,
+}: {
+  name: string;
+  onRefine?: TextRefinementCallback;
+  onGenerate?: TextGenerationCallback;
+}) {
   const [value, setValue] = useState('');
-  const refinement = useTextRefinement({ value, onChange: setValue, onRefine });
+  const refinement = useTextRefinement({
+    value,
+    onChange: setValue,
+    onRefine,
+    onGenerate,
+    canGenerate: Boolean(name.trim()),
+  });
   return (
     <TextRefinementField
       isEnabled={Boolean(onRefine)}
@@ -1219,7 +1243,10 @@ function DescriptionField({ onRefine }: { onRefine?: TextRefinementCallback }) {
       required
       refinement={refinement}
       disabled={false}
-      labels={{ refineWithAiLabel: 'Refine with AI' }}
+      labels={{
+        refineWithAiLabel: 'Refine with AI',
+        generateWithAiLabel: 'Generate with AI',
+      }}
     >
       <textarea
         id="description"
@@ -1241,8 +1268,12 @@ function DescriptionField({ onRefine }: { onRefine?: TextRefinementCallback }) {
 Measures the height still available below an element inside its nearest
 scrollable ancestor and writes it to a CSS custom property, so a user-resizable
 control can be capped at the room its form actually has instead of a fixed
-fraction of the viewport. Returns the ref to attach; the property inherits, so
-the class that reads it may target a descendant.
+fraction of the viewport. Returns a callback ref (`RefCallback`) to pass as the
+element's `ref`; the property inherits, so the class that reads it may target a
+descendant. React attaches and detaches it on the element's own lifecycle, so
+an element that renders after the calling component has mounted (behind a
+loading state), is replaced, or is removed is followed whichever component
+re-renders it.
 
 ```tsx
 import {

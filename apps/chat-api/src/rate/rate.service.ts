@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
 import {
   buildConversationIdHeaders,
   buildJobTitleHeaders,
@@ -21,18 +22,15 @@ export class RateService {
   ): Promise<void> {
     /*
      * `dto.modelId` is the deployment id the conversation was created
-     * against — `conversation.model.id` — passed through unencoded, the same
-     * way the DIAL SDK builds every other `/v1/deployments/{deployment_name}`-
-     * style URL (see `sendChatCompletionRequestUrl` in
-     * `@epam/ai-dial-typescript-sdk`). A plain model id (e.g. "gpt-4o") has no
-     * characters that need encoding, but a custom app's deployment id is a
-     * multi-segment DIAL Core resource path (e.g.
-     * "applications/<bucket>/My%20App__1.0", already percent-encoded per
-     * segment by the frontend) whose literal "/" separators are meaningful
-     * path segments. Wrapping the whole string in `encodeURIComponent` would
-     * turn those into `%2F` and 404 against DIAL Core.
+     * against — `conversation.model.id`. A custom app's id is a multi-segment
+     * DIAL Core resource path (`applications/<bucket>/My%20App__1.0`) whose
+     * literal "/" separators are meaningful path segments, so the whole string
+     * must not go through `encodeURIComponent` (that would turn them into
+     * `%2F` and 404 against DIAL Core). `encodeDialResourcePath` encodes each
+     * segment on its own instead, which also turns a raw `&` or space in a
+     * folder name (`AI & Data`, as Core emits it) into `%26` / `%20`.
      */
-    const url = `${this.dialClient.baseUrl}/v1/${dto.modelId}/rate`;
+    const url = `${this.dialClient.baseUrl}/v1/${encodeDialResourcePath(dto.modelId)}/rate`;
 
     this.logger.debug(
       `Rating message: responseId=${dto.responseId}, rate=${dto.rate}, modelId=${dto.modelId}`,

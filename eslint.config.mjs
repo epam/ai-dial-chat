@@ -333,6 +333,41 @@ export default [
   },
   {
     /*
+     * HTTP calls in the chat app go through `apps/chat/src/server-api`, which
+     * owns request options, credentials and error mapping; hooks and
+     * components call a server-api function instead of `fetch`.
+     */
+    basePath: workspaceRoot,
+    files: ['apps/chat/src/**/*.{ts,tsx}'],
+    ignores: ['apps/chat/src/server-api/**', '**/*.spec.*', '**/tests/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'fetch',
+          message:
+            'Call a server-api function; app hooks and components do not fetch directly.',
+        },
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'window',
+          property: 'fetch',
+          message:
+            'Call a server-api function; app hooks and components do not fetch directly.',
+        },
+        {
+          object: 'globalThis',
+          property: 'fetch',
+          message:
+            'Call a server-api function; app hooks and components do not fetch directly.',
+        },
+      ],
+    },
+  },
+  {
+    /*
      * Consumer fixtures install packed lib tarballs into their own
      * node_modules, so their imports resolve to no Nx project or npm node and
      * `@nx/enforce-module-boundaries` skips them. Like any external host, a

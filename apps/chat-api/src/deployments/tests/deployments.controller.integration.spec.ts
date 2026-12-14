@@ -9,6 +9,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PLAIN_DIAL_RESOURCE_ID_VALIDATION_MESSAGE } from '../../common/validators/dial-resource-id.validator';
 import { DeploymentsController } from '../deployments.controller';
 import { DeploymentsService } from '../deployments.service';
 import { DeploymentItemType } from '../dto/deployment-item.dto';
@@ -295,7 +296,7 @@ describe('DeploymentsController (integration)', () => {
           .expect(400);
 
         expect(response.body.message).toContain(
-          'deployment must not contain empty, dot, dot-dot, or control-character path segments',
+          `deployment ${PLAIN_DIAL_RESOURCE_ID_VALIDATION_MESSAGE}`,
         );
         expect(service[serviceMethod]).not.toHaveBeenCalled();
       },

@@ -103,8 +103,10 @@ and referenced through that enum (for example,
 `t(DialFileManagerI18nKeys.ConflictReplace)`). Each enum lives in its own
 module under `apps/chat/src/constants/i18n-keys/` and is imported through the
 `apps/chat/src/constants/translation-keys.ts` barrel; a new namespace gets a
-new module there plus a re-export line in the barrel, so a chunk only carries
-the namespaces it uses. When adding a key to a locale JSON file, add the
+new module there plus a re-export line in the barrel — never a second enum
+appended to an existing module. The bundler drops unused modules, not unused
+members of a kept one: all 66 enums in one file once put every page's keys
+(~154 KB) in the entry chunk. When adding a key to a locale JSON file, add the
 matching enum member in the same change.
 
 ### Avoid duplicate translation values

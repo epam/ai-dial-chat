@@ -39,7 +39,11 @@ vi.mock('@epam/ai-dial-visualizer-connector', async (importOriginal) => ({
   }),
 }));
 
-const themeState = { currentTheme: 'light' };
+const themeState = {
+  currentTheme: 'light',
+  colorScheme: 'light',
+  isLoading: false,
+};
 vi.mock('../../../context/ThemeContext', () => ({
   useTheme: () => themeState,
 }));
@@ -68,6 +72,8 @@ describe('CustomViewerFrame', () => {
     subscriptions.clear();
     lastOptions = undefined;
     themeState.currentTheme = 'light';
+    themeState.colorScheme = 'light';
+    themeState.isLoading = false;
     sendMock.mockResolvedValue(undefined);
   });
 
@@ -100,6 +106,27 @@ describe('CustomViewerFrame', () => {
     expect(screen.getByTitle(CustomViewerI18nKeys.FrameTitle)).toBeTruthy();
   });
 
+  it('mounts the viewer once, after the theme catalog resolves the scheme', () => {
+    readyMock.mockReturnValue(new Promise(() => undefined));
+    themeState.currentTheme = 'acme-night';
+    themeState.isLoading = true;
+    const { rerender } = render(<CustomViewerFrame viewer={viewer} />);
+
+    expect(lastOptions).toBeUndefined();
+    expect(
+      screen.getByRole('img', { name: CustomViewerI18nKeys.Loading }),
+    ).toBeTruthy();
+
+    themeState.isLoading = false;
+    themeState.colorScheme = 'dark';
+    rerender(<CustomViewerFrame viewer={{ ...viewer }} />);
+
+    const domain = new URL(String(lastOptions?.domain));
+    expect(domain.searchParams.get('colorScheme')).toBe('dark');
+    expect(destroyMock).not.toHaveBeenCalled();
+    expect(screen.getByTitle(CustomViewerI18nKeys.FrameTitle)).toBeTruthy();
+  });
+
   it('sends the visualize data once after the handshake', async () => {
     readyMock.mockResolvedValue(true);
     render(
@@ -118,6 +145,7 @@ describe('CustomViewerFrame', () => {
             width: 0,
             height: 0,
             themeId: 'light',
+            colorScheme: 'light',
             currentLocale: 'en',
             dir: 'ltr',
           },
@@ -142,6 +170,31 @@ describe('CustomViewerFrame', () => {
         expect.objectContaining({
           visualizerData: expect.objectContaining({
             layout: expect.objectContaining({ themeId: 'dark' }),
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('sends a custom dark theme with its scheme in the URL and the layout', async () => {
+    readyMock.mockResolvedValue(true);
+    themeState.currentTheme = 'acme-night';
+    themeState.colorScheme = 'dark';
+
+    render(<CustomViewerFrame viewer={viewer} />);
+
+    const iframeUrl = new URL(String(lastOptions?.domain));
+    expect(iframeUrl.searchParams.get('theme')).toBe('acme-night');
+    expect(iframeUrl.searchParams.get('colorScheme')).toBe('dark');
+    await waitFor(() =>
+      expect(sendMock).toHaveBeenCalledWith(
+        VisualizerConnectorRequests.SendVisualizeData,
+        expect.objectContaining({
+          visualizerData: expect.objectContaining({
+            layout: expect.objectContaining({
+              themeId: 'acme-night',
+              colorScheme: 'dark',
+            }),
           }),
         }),
       ),

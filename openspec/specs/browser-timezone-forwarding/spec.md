@@ -6,7 +6,7 @@ Define how the Chat frontend attaches the current browser timezone to completion
 ## Requirements
 ### Requirement: Browser timezone is attached to conversation completion requests
 
-Immediately before starting a normal conversation completion, the Chat frontend SHALL resolve the current browser timezone through `Intl.DateTimeFormat().resolvedOptions().timeZone`. When resolution returns a non-empty string, the app-owned transport SHALL send that value in the `X-Timezone` request header to `POST /api/v1/conversations/completions`. The timezone SHALL be resolved per request and SHALL NOT be persisted anywhere — no React context, module-level cache, browser storage, or user configuration holds it. The resolver itself is the shared `getBrowserTimezone` helper in `libs/chat-hooks`, which returns `undefined` on any failure; the app injects it into the stream transport as its `getTimezone` option rather than the transport importing a browser API directly. The transport is `createChatStreamApi` (`libs/chat-hooks/src/conversation/create-chat-stream-api.ts`), configured once by the app in `apps/chat/src/server-api/chat-stream.api.ts`.
+Immediately before starting a normal conversation completion, the Chat frontend SHALL resolve the current browser timezone through `Intl.DateTimeFormat().resolvedOptions().timeZone`. When resolution returns a non-empty string other than ICU's `Etc/Unknown` placeholder (reported when the browser cannot map the system zone to an IANA name), the app-owned transport SHALL send that value in the `X-Timezone` request header to `POST /api/v1/conversations/completions`. The timezone SHALL be resolved per request and SHALL NOT be persisted anywhere — no React context, module-level cache, browser storage, or user configuration holds it. The resolver itself is the shared `getBrowserTimezone` helper in `libs/chat-hooks`, which returns `undefined` on any failure; the app injects it into the stream transport as its `getTimezone` option rather than the transport importing a browser API directly. The transport is `createChatStreamApi` (`libs/chat-hooks/src/conversation/create-chat-stream-api.ts`), configured once by the app in `apps/chat/src/server-api/chat-stream.api.ts`.
 
 #### Scenario: Browser supplies a timezone
 
@@ -20,7 +20,7 @@ Immediately before starting a normal conversation completion, the Chat frontend 
 
 #### Scenario: Browser timezone is unavailable
 
-- **WHEN** timezone resolution throws, returns an empty value, or returns no value
+- **WHEN** timezone resolution throws, returns an empty value, returns `Etc/Unknown`, or returns no value
 - **THEN** the frontend omits `X-Timezone` and starts the completion normally
 
 #### Scenario: App preview uses the same behavior
@@ -30,7 +30,7 @@ Immediately before starting a normal conversation completion, the Chat frontend 
 
 ### Requirement: Completion endpoint validates the optional timezone header
 
-The existing authenticated business endpoint `POST /api/v1/conversations/completions` SHALL accept one optional `X-Timezone` header. An accepted value MUST be a single string no longer than 255 characters, MUST consist only of IANA-name-safe path segments using ASCII letters, digits, `.`, `_`, `+`, and `-` separated by single `/` characters, and MUST be accepted as a timezone by the backend JavaScript `Intl.DateTimeFormat` implementation. The BFF SHALL pass an accepted value onward unchanged and SHALL NOT trim, canonicalize, persist, cache, or log it. A missing header SHALL remain valid; a present invalid value SHALL return `400 Bad Request` before DIAL Core is called. The rule is implemented by `assertValidOptionalTimezone` with `TIMEZONE_HEADER`, `TIMEZONE_MAX_LENGTH`, and `TIMEZONE_PATTERN` in `apps/chat-api/src/conversations/utils/timezone-header.ts`.
+The existing authenticated business endpoint `POST /api/v1/conversations/completions` SHALL accept one optional `X-Timezone` header. An accepted value MUST be a single string no longer than 255 characters, MUST consist only of IANA-name-safe path segments using ASCII letters, digits, `.`, `_`, `+`, and `-` separated by single `/` characters, and SHALL be forwarded only when the backend JavaScript `Intl.DateTimeFormat` implementation accepts it as a timezone. The BFF SHALL pass an accepted value onward unchanged and SHALL NOT trim, canonicalize, persist, cache, or log it. A missing header SHALL remain valid; a present malformed value SHALL return `400 Bad Request` before DIAL Core is called; a well-formed value the backend does not recognise SHALL be dropped and the completion SHALL proceed with no timezone, because the header is optional context and must never block generation. The rule is implemented by `resolveOptionalTimezone` with `TIMEZONE_HEADER`, `TIMEZONE_MAX_LENGTH`, and `TIMEZONE_PATTERN` in `apps/chat-api/src/conversations/utils/timezone-header.ts`.
 
 The endpoint contract remains:
 
@@ -57,7 +57,7 @@ data: {"id":"cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8","object":"chat.completion.chu
 data: [DONE]
 ```
 
-The existing response statuses remain `200` (SSE), `400`, `401`, `403`, `404`, `409`, `429`, `502`, and `503`; this change adds invalid timezone input as another `400` case. Authentication remains the existing session/header-token authentication with no new role requirement.
+The existing response statuses remain `200` (SSE), `400`, `401`, `403`, `404`, `409`, `429`, `502`, and `503`; this change adds malformed timezone input as another `400` case. Authentication remains the existing session/header-token authentication with no new role requirement.
 
 #### Scenario: Valid IANA timezone is accepted
 
@@ -79,10 +79,10 @@ The existing response statuses remain `200` (SSE), `400`, `401`, `403`, `404`, `
 - **WHEN** `X-Timezone` contains whitespace, control characters, repeated separators, or characters outside the allowlist
 - **THEN** the endpoint returns `400 Bad Request` and does not call DIAL Core
 
-#### Scenario: Unknown timezone is rejected
+#### Scenario: Unknown timezone is dropped
 
-- **WHEN** `X-Timezone` is syntactically safe but is not accepted by the backend `Intl.DateTimeFormat` implementation
-- **THEN** the endpoint returns `400 Bad Request` and does not call DIAL Core
+- **WHEN** `X-Timezone` is syntactically safe but is not accepted by the backend `Intl.DateTimeFormat` implementation (for example `Etc/Unknown`)
+- **THEN** the endpoint starts the SSE completion with no timezone value and the DIAL Core request omits `X-Timezone`
 
 #### Scenario: Oversized timezone is rejected
 

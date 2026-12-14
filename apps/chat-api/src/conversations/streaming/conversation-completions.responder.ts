@@ -39,7 +39,7 @@ import {
 import { ForegroundStopResult } from '../generation/foreground-message';
 import { qualifySessionConversationPath } from '../utils/conversation.utils';
 import { assertValidOptionalLang } from '../utils/lang-header';
-import { assertValidOptionalTimezone } from '../utils/timezone-header';
+import { resolveOptionalTimezone } from '../utils/timezone-header';
 import {
   completionResponseTerminations,
   CompletionResponseTermination,
@@ -102,7 +102,7 @@ export class ConversationCompletionsResponder {
     const user = req.user as SessionUser;
     const { at, bucket, claims, sub } = user;
     const ownerKey = resolvePrincipalKey(user, req.authSource);
-    const timezone = assertValidOptionalTimezone(timezoneHeader);
+    const timezone = resolveOptionalTimezone(timezoneHeader);
     const lang = assertValidOptionalLang(langHeader);
     const budget = assertValidOptionalBudget(budgetHeader);
     /*

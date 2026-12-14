@@ -3,14 +3,6 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFavicon } from './useFavicon';
 
-// Mock getIconPath
-vi.mock('../../utils/icon-path', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../utils/icon-path')>()),
-  getIconPath: vi.fn(
-    (url) => `/api/theme-icon?iconName=${encodeURIComponent(url || '')}`,
-  ),
-}));
-
 describe('useFavicon', () => {
   let mockLink: HTMLLinkElement;
   let imageInstances: HTMLImageElement[] = [];
@@ -98,7 +90,7 @@ describe('useFavicon', () => {
     // Simulate successful image load
     imageInstances[0].onload?.call(imageInstances[0], new Event('load'));
 
-    expect(mockLink.href).toContain('iconName=');
+    expect(mockLink.href).toBe(faviconUrl);
   });
 
   it('should handle image load error gracefully', () => {
@@ -131,20 +123,22 @@ describe('useFavicon', () => {
     expect(imageInstances).toHaveLength(1);
     // First load
     imageInstances[0].onload?.call(imageInstances[0], new Event('load'));
-    expect(mockLink.href).toContain(encodeURIComponent(url1));
+    expect(mockLink.href).toBe(url1);
 
     // Change URL
     rerender({ url: url2 });
     expect(imageInstances).toHaveLength(2);
     imageInstances[1].onload?.call(imageInstances[1], new Event('load'));
-    expect(mockLink.href).toContain(encodeURIComponent(url2));
+    expect(mockLink.href).toBe(url2);
   });
 
   it('sets the link type to image/svg+xml for an SVG favicon', () => {
     mockLink.type = 'image/x-icon';
     document.head.appendChild(mockLink);
 
-    renderHook(() => useFavicon('chat-favicon.svg'));
+    renderHook(() =>
+      useFavicon('/api/themes/icon?iconName=chat-favicon.svg', 'image/svg+xml'),
+    );
     imageInstances[0].onload?.call(imageInstances[0], new Event('load'));
 
     expect(mockLink.type).toBe('image/svg+xml');
@@ -154,21 +148,21 @@ describe('useFavicon', () => {
   it('switches the link type when the favicon format changes', () => {
     document.head.appendChild(mockLink);
 
-    const { rerender } = renderHook(({ url }) => useFavicon(url), {
-      initialProps: { url: 'favicon.svg' },
+    const { rerender } = renderHook(({ url, type }) => useFavicon(url, type), {
+      initialProps: { url: '/favicon.svg', type: 'image/svg+xml' },
     });
     imageInstances[0].onload?.call(imageInstances[0], new Event('load'));
     expect(mockLink.type).toBe('image/svg+xml');
 
-    rerender({ url: 'favicon.png' });
+    rerender({ url: '/favicon.png', type: 'image/png' });
     imageInstances[1].onload?.call(imageInstances[1], new Event('load'));
     expect(mockLink.type).toBe('image/png');
   });
 
-  it('drops the type hint for an unknown favicon extension', () => {
+  it('drops the type hint when the media type is unknown', () => {
     document.head.appendChild(mockLink);
 
-    renderHook(() => useFavicon('favicon'));
+    renderHook(() => useFavicon('/favicon'));
     imageInstances[0].onload?.call(imageInstances[0], new Event('load'));
 
     expect(mockLink.hasAttribute('type')).toBe(false);
@@ -177,7 +171,7 @@ describe('useFavicon', () => {
   it('keeps the link type when the favicon fails to load', () => {
     document.head.appendChild(mockLink);
 
-    renderHook(() => useFavicon('broken.svg'));
+    renderHook(() => useFavicon('/broken.svg', 'image/svg+xml'));
     imageInstances[0].onerror?.call(imageInstances[0], new Event('error'));
 
     expect(mockLink.type).toBe('image/png');
@@ -185,13 +179,13 @@ describe('useFavicon', () => {
 
   it('ignores a stale preload that finishes after the URL changed', () => {
     document.head.appendChild(mockLink);
-    const { rerender } = renderHook(({ url }) => useFavicon(url), {
-      initialProps: { url: 'old.png' },
+    const { rerender } = renderHook(({ url, type }) => useFavicon(url, type), {
+      initialProps: { url: '/old.png', type: 'image/png' },
     });
     // Captured before cleanup nulls it, as a browser may already have queued it
     const staleOnload = imageInstances[0].onload;
 
-    rerender({ url: 'new.svg' });
+    rerender({ url: '/new.svg', type: 'image/svg+xml' });
     imageInstances[1].onload?.call(imageInstances[1], new Event('load'));
     staleOnload?.call(imageInstances[0], new Event('load'));
 
@@ -213,6 +207,18 @@ describe('useFavicon', () => {
 
     // After onload is called, link should be updated
     imageInstances[0].onload?.call(imageInstances[0], new Event('load'));
-    expect(mockLink.href).toContain('iconName=');
+    expect(mockLink.href).toBe(faviconUrl);
+  });
+
+  it('loads a branding asset URL as given', () => {
+    document.head.appendChild(mockLink);
+    const assetUrl = '/api/v1/themes/assets/acme-favicon-0b1c2d3e4f5a6b7c';
+
+    renderHook(() => useFavicon(assetUrl, 'image/svg+xml'));
+    imageInstances[0].onload?.call(imageInstances[0], new Event('load'));
+
+    expect(imageInstances[0].src).toBe(assetUrl);
+    expect(mockLink.getAttribute('href')).toBe(assetUrl);
+    expect(mockLink.type).toBe('image/svg+xml');
   });
 });

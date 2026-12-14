@@ -510,6 +510,12 @@ export class DialToolsetDto {
   authSettings?: DialToolsetAuthSettingsDto;
 
   @ApiPropertyOptional({
+    description:
+      'Whether this toolset is hidden (its description keywords carry a HIDDEN_ENTITY_TAGS tag)',
+  })
+  isHidden?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Whether this toolset is installed by the current user',
   })
   isInstalled?: boolean;

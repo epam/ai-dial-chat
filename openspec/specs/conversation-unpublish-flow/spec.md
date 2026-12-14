@@ -170,15 +170,20 @@ The direct copy and status are shared with the project flow and live in `Publish
 | `publish.unpublishSelectFolderMessageDirect` | Choose which folder to unpublish "{{name}}" from. |
 | `publish.unpublishSelectFolderMessageMixed` | Choose which folder to unpublish "{{name}}" from. Removal from a folder you approve takes effect right away; other folders get an admin approval request. |
 
-The labels object stays `useMemo`-ised in `useUnpublishConfirmationLabels`, and the chosen set changes only when the folders, `isAdmin` or the org-unit rights change. Direction and accessibility are unchanged: the same dialog, the same polite status region.
+The labels object stays `useMemo`-ised in `useUnpublishConfirmationLabels`, and the chosen set changes only when the folders or the org-unit rights change. Direction and accessibility are unchanged: the same dialog, the same polite status region.
 
-#### Scenario: Administrator sees the direct copy
-- **GIVEN** `isAdmin` is `true`
+#### Scenario: Approver inside an org unit sees the direct copy
+- **GIVEN** the caller approves publications in the org unit that owns the folder
 - **WHEN** the conversation unpublish popup opens for one folder
 - **THEN** the message does not mention admin approval and the in-flight status reads "Unpublishing…"
 
+#### Scenario: Administrator outside every org unit keeps the request copy
+- **GIVEN** the caller is an administrator and the folder lies under no org unit
+- **WHEN** the popup opens
+- **THEN** the message ends with "The request is submitted for admin approval."
+
 #### Scenario: A non-approver keeps the request copy
-- **GIVEN** the caller is not an administrator and approves no publications
+- **GIVEN** the caller approves no publications
 - **WHEN** the popup opens
 - **THEN** the message ends with "The request is submitted for admin approval."
 

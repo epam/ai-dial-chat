@@ -51,7 +51,7 @@ request-count and latency tracking applied globally.
 | Parameter | Type   | Required | Validation                                                        |
 |-----------|--------|----------|-------------------------------------------------------------------|
 | `bucket`  | string | yes      | `@Matches(/^[\w.-]+$/)`, `@MaxLength(256)`                        |
-| `path`    | string | yes      | `@IsNotEmpty()`, `@IsValidFilePath()`, `@Matches` no trailing `/`, `@MaxLength(1024)` |
+| `path`    | string | yes      | `@IsNotEmpty()`, `@IsDialCorePath()`, `@Matches` no trailing `/`, `@MaxLength(1024)` |
 
 ---
 
@@ -141,7 +141,7 @@ Authorization: (session cookie)
 #### Scenario: Path traversal is rejected
 
 - **WHEN** a request is sent with `path=../../etc/passwd`
-- **THEN** the server returns `400 Bad Request` (caught by `IsValidFilePath`)
+- **THEN** the server returns `400 Bad Request` (caught by `IsDialCorePath`)
 
 #### Scenario: Missing file maps DIAL Core 404 to Not Found
 

@@ -80,29 +80,19 @@ export const REUSABLE_CONTROLLER_EXPORTS = {
 };
 
 /*
- * `@epam/ai-dial-ui-kit@0.14.0-dev.51` moved its editor stack from required
- * peers to optional ones, but its published root entry still reaches all
- * three by name, so an installing consumer still has to provide them
- * ([issue #8719](https://github.com/epam/ai-dial-chat/issues/8719)):
- *
- *  - the runtime root entry re-exports `LazyDialJsonEditor`, whose dynamic
- *    import target does `import { Editor } from '@monaco-editor/react'`, and
- *    a bundler has to resolve a dynamic import target to chunk it;
- *  - the declaration root entry reaches `JsonEditor.d.ts`,
- *    `MarkdownEditor.d.ts` and `types/editor.d.ts`, which import
- *    `@monaco-editor/react`, `monaco-editor` and `@uiw/react-md-editor` by
- *    name — unresolvable to `tsc`, which these fixtures deliberately run
- *    with `skipLibCheck: false`, when the optional peer is absent.
+ * `@epam/ai-dial-ui-kit` declares its editor stack as optional peers, but
+ * its published root declarations still reach `MarkdownEditor.d.ts`, which
+ * imports `@uiw/react-md-editor` by name — unresolvable to `tsc`, which these
+ * fixtures deliberately run with `skipLibCheck: false`, when the optional
+ * peer is absent ([issue #8719](https://github.com/epam/ai-dial-chat/issues/8719)).
+ * The kit no longer ships a Monaco-based editor, so `monaco-editor`
+ * and `@monaco-editor/react` are no longer needed.
  *
  * An optional peer reachable from the root entry is a kit-side bug; until
- * the kit confines these to its `./editors` boundary, every fixture that
- * installs the kit installs them too, at the ranges the kit asks for.
+ * the kit confines it to its `./editors` boundary, every fixture that
+ * installs the kit installs it too, at the range the kit asks for.
  */
-export const UI_KIT_EDITOR_PEERS = [
-  '@monaco-editor/react',
-  'monaco-editor',
-  '@uiw/react-md-editor',
-];
+export const UI_KIT_EDITOR_PEERS = ['@uiw/react-md-editor'];
 
 /*
  * What a consumer still has to install itself once it pulls in

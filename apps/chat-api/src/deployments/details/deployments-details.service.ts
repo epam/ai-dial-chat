@@ -14,6 +14,7 @@ import {
   mapDialHttpStatus,
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import { parseDialApplicationResource } from '../../common/utils/dial-application-resource';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import { resolveLocalizedValue } from '../../common/utils/localized-value';
 import {
@@ -445,15 +446,11 @@ export class DeploymentsDetailsService {
      * full config via getCustomApplication for endpoint and stored properties.
      * getApplication is list-shaped and may omit or return empty properties. */
     let customAppRaw: Record<string, unknown> | undefined;
-    const appParts = deployment.startsWith('applications/')
-      ? deployment.slice('applications/'.length).split('/')
-      : undefined;
-    if (appParts && appParts.length >= 2) {
-      const bucket = appParts[0];
-      const path = encodeDialResourcePath(appParts.slice(1).join('/'));
+    const appResource = parseDialApplicationResource(deployment);
+    if (appResource != null) {
       const customResult = await this.dialClient.client.getCustomApplication(
-        bucket,
-        path,
+        appResource.bucket,
+        appResource.path,
         { headers: getBearerAuthHeaders(accessToken) },
       );
       if (!customResult.error && customResult.data != null) {

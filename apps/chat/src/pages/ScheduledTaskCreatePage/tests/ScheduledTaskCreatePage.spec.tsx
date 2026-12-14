@@ -600,7 +600,10 @@ describe('ScheduledTaskCreatePage', () => {
         },
       ],
     });
-    useThemeMock.mockReturnValue({ currentTheme: 'light' });
+    useThemeMock.mockReturnValue({
+      currentTheme: 'light',
+      colorScheme: 'light',
+    });
     useAppConfigMock.mockReturnValue({ status: 'ready', config: {} });
     /* Matches the real check's non-throwing contract — it never resolves
        undefined, so an unconfigured mock must not model that impossible

@@ -60,7 +60,14 @@ for both `load` and the first screen, which `ConversationView` reports through
 it while the route is still rendering, and deferred work scheduled from it ran
 inside the render that paints the LCP element.
 
-## Never `import()` another lib's root barrel either
+## Never `import()` a lib barrel that the entry imports statically
+
+`lazy(() => import('@epam/ai-dial-conversation-input'))` split nothing off:
+other entry modules import the same barrel for a constant or an enum, so the
+dynamic import resolves to a module the entry already holds, and the namespace
+access keeps every export alive. Dynamic-import a local module that re-exports
+exactly the components the call site needs
+(`apps/chat/src/utils/lazy-conversation-input.ts`).
 
 The same applies across libs. `McpAppInlinePreview` needs the MCP App renderer
 only for a message with an MCP App, but it imported it from the
@@ -73,15 +80,6 @@ that aliases the package root to its source needs the subpath alias **before**
 the root one, because a string alias also matches every subpath of its key.
 Check a route's static closure with `node scripts/check-route-graph.mjs` against
 a `vite build --sourcemap` output.
-
-## Never `import()` a lib barrel that the entry imports statically
-
-`lazy(() => import('@epam/ai-dial-conversation-input'))` split nothing off:
-other entry modules import the same barrel for a constant or an enum, so the
-dynamic import resolves to a module the entry already holds, and the namespace
-access keeps every export alive. Dynamic-import a local module that re-exports
-exactly the components the call site needs
-(`apps/chat/src/utils/lazy-conversation-input.ts`).
 
 ## Keep heavy engines out of modules that export light helpers
 
@@ -96,14 +94,6 @@ alive. Either:
 
 Never call into a heavy package at module scope (`strToU8('')` at the top of
 `zip-export.ts`); that runs on import and pins the package.
-
-## One module per translation-key namespace
-
-The bundler drops unused modules, not unused members of a kept module. All 66
-key enums in one `translation-keys.ts` put every page's keys (~154 KB) in the
-entry chunk; one module per namespace under `apps/chat/src/constants/i18n-keys/`
-cut that to the 44 the entry uses. Add a namespace as a new module there and
-re-export it from the barrel — never append a second enum to an existing one.
 
 ## Memoize object and array props passed to a memoized component
 

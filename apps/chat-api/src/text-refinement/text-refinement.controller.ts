@@ -16,6 +16,7 @@ import {
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
+import { createDisconnectSignal } from '../common/utils/request-abort';
 import {
   RefineTextRequestDto,
   RefineTextResponseDto,
@@ -75,21 +76,16 @@ export class TextRefinementController {
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<RefineTextResponseDto> {
     const budget = assertValidOptionalBudget(budgetHeader);
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    req.once('aborted', abort);
-    res.once('close', abort);
-    if (req.aborted || res.destroyed) abort();
+    const { signal, dispose } = createDisconnectSignal(req, res);
     try {
       return await this.service.refineText(
         dto,
         req.user as SessionUser | undefined,
-        controller.signal,
+        signal,
         budget,
       );
     } finally {
-      req.off('aborted', abort);
-      res.off('close', abort);
+      dispose();
     }
   }
 }

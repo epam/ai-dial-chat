@@ -2,7 +2,9 @@ import { MessageRole } from '@epam/ai-dial-chat-shared';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE,
   DEFAULT_GENERATION_CONFLICT_MESSAGE,
+  DeploymentUnavailableError,
   GenerationConflictError,
   StreamUpstreamError,
 } from '../../create-chat-stream-api';
@@ -44,6 +46,7 @@ describe('useConversationStream', () => {
       error: Error,
       generationConflictMessage?: string,
       onStreamError?: (error: Error) => void,
+      deploymentUnavailableMessage?: string,
     ) => {
       const { result } = renderHook(() =>
         useHookHarness({
@@ -51,6 +54,7 @@ describe('useConversationStream', () => {
           conversationId: 'bucket/conv',
           initialConversation: conversationWithPendingAnswer(),
           generationConflictMessage,
+          deploymentUnavailableMessage,
           onStreamError,
         }),
       );
@@ -81,6 +85,27 @@ describe('useConversationStream', () => {
 
       expect(view.current.conversation?.messages[1]?.streamErrorMessage).toBe(
         DEFAULT_GENERATION_CONFLICT_MESSAGE,
+      );
+    });
+
+    it('shows the host-supplied message when the agent is unavailable', async () => {
+      const view = await renderAndFail(
+        new DeploymentUnavailableError(),
+        undefined,
+        undefined,
+        'This agent is no longer available.',
+      );
+
+      expect(view.current.conversation?.messages[1]?.streamErrorMessage).toBe(
+        'This agent is no longer available.',
+      );
+    });
+
+    it('falls back to the default unavailable message when the host supplies none', async () => {
+      const view = await renderAndFail(new DeploymentUnavailableError());
+
+      expect(view.current.conversation?.messages[1]?.streamErrorMessage).toBe(
+        DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE,
       );
     });
 

@@ -67,6 +67,7 @@ function makeWriteService() {
     cacheManager as never,
     userConfigService as never,
     deploymentsService as never,
+    { get: vi.fn().mockReturnValue([]) } as never,
   );
   const service = new ToolsetsAuthService(dialClient, listingService);
   return { service, cacheManager, deploymentsService };
@@ -736,6 +737,7 @@ describe('loginToolset/logoutToolset + GET .../details cache interaction (regres
       cacheManager as never,
       { getInstalledIds: vi.fn() } as never,
       detailsService,
+      { get: vi.fn().mockReturnValue([]) } as never,
     );
     const authService = new ToolsetsAuthService(dialClient, listingService);
     const getDetails = () =>

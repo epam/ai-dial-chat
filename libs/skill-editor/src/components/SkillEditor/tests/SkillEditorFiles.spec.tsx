@@ -1128,7 +1128,9 @@ describe('SkillEditor — Add dropdown', () => {
     await screen.findByText('docs/a.md');
     await confirmDialog(user);
 
-    expect(stagedPaths(actions.commitBatch)).toEqual(['docs/a.md']);
+    await waitFor(() =>
+      expect(stagedPaths(actions.commitBatch)).toEqual(['docs/a.md']),
+    );
   });
 
   it('expands the target folder once its upload is committed', async () => {
@@ -1509,10 +1511,12 @@ describe('SkillEditor — Upload archive', () => {
     expect(await screen.findByText('docs/refs/a.md')).toBeTruthy();
     expect(extractArchive).toHaveBeenCalledWith(archive);
     await confirmDialog(user);
-    expect(stagedPaths(actions.commitBatch)).toEqual([
-      'docs/refs/a.md',
-      'docs/b.py',
-    ]);
+    await waitFor(() =>
+      expect(stagedPaths(actions.commitBatch)).toEqual([
+        'docs/refs/a.md',
+        'docs/b.py',
+      ]),
+    );
   });
 
   it('shows the host per-entry errors for archive entries', async () => {

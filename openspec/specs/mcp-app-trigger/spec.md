@@ -168,8 +168,8 @@ It returns `seed?.toolResult` unresolved for a `'configured'` match, an indirect
 4. On success, build an `McpAppCanvasContent` with `html`, `sandboxUrl` (from the adapter), `toolInput: toolCall?.toolInput`, `toolResult` (from step 3), `hostContext` (the `'fullscreen'` `McpUiHostContext` above), `hostInfo`, `onToolCall` bound to `hostAdapter.callTool(match.toolsetId, name, args, match.kind)` (the app's adapter forwards it to `mcpAppsApiClient` from `apps/chat/src/server-api/mcp-apps.ts`, which POSTs to the tool-call-forwarding endpoint), `onRequestDisplayMode` bound to a callback that closes the canvas (`closeCanvas()`) and answers `'inline'` when the requested mode is `'inline'`, and answers `'fullscreen'` (keeping the canvas) otherwise — see the display-mode requirement in `mcp-app-canvas` — and `onReload` bound to a closure that invalidates the cache entry (`cache.invalidate(canvasKey)`) and re-invokes `openMcpAppCanvas` with `forceReload: true`. Call `openCanvas(content, title, canvasKey)` and return `true`.
 5. On failure (the fetch or tool resolution throws), keep the canvas open and call `openCanvas` with an `ErrorCanvasContent` (`errorType: AttachmentErrorType.Forbidden` with `labels.forbiddenErrorLabel` when the error is an `McpAppResourceFetchError` with status `403`, otherwise `AttachmentErrorType.LoadFailed` with `labels.loadErrorLabel`), titled `match.mcpToolName`, and return `false`. It does not call `closeCanvas()`.
 
-`useMcpAppHostContext(displayMode: 'inline' | 'fullscreen', params: McpAppHostContextParams)` (`libs/chat-hooks/src/mcp-apps/useMcpAppHostContext/useMcpAppHostContext.ts`) is the single source of the `McpUiHostContext` (imported from `@mcp-ui/client`) both the canvas and the inline preview build from. It reads no app context itself: `theme`, `mcpAppTheme`, `locale`, `mcpAppUserAgent`, and optional `availableDisplayModes` arrive through `params`, which `apps/chat/src/hooks/attachment/useMcpAppHostAdapter.ts` fills from `AppConfigContext`, `ThemeContext`, and `i18n`. It is populated as follows — this is the UI context delivered to the View during `ui/initialize`:
-   - `theme`: `mcpAppTheme ?? theme` (the app passes `config.mcpAppTheme` and `ThemeContext`'s `currentTheme`) — admin override when set, otherwise the user's active theme.
+`useMcpAppHostContext(displayMode: 'inline' | 'fullscreen', params: McpAppHostContextParams)` (`libs/chat-hooks/src/mcp-apps/useMcpAppHostContext/useMcpAppHostContext.ts`) is the single source of the `McpUiHostContext` (imported from `@mcp-ui/client`) both the canvas and the inline preview build from. It reads no app context itself: `theme`, the optional resolved `colorScheme`, `mcpAppTheme`, `locale`, `mcpAppUserAgent`, and optional `availableDisplayModes` arrive through `params`, which `apps/chat/src/hooks/attachment/useMcpAppHostAdapter.ts` fills from `AppConfigContext`, `ThemeContext`, and `i18n`. It is populated as follows — this is the UI context delivered to the View during `ui/initialize`:
+   - `theme`: `mcpAppTheme ?? colorScheme`, where the app passes `config.mcpAppTheme` and `ThemeContext`'s resolved `colorScheme` — admin override when set, otherwise the scheme of the user's resolved theme. A host that passes no `colorScheme` gets `dark` only for the theme ID `dark` and `light` otherwise. The value is always `light` or `dark`, never a theme ID; the hook makes no unchecked cast.
    - `locale`: `i18n.language` — the active BCP 47 locale tag.
    - `timeZone`: `Intl.DateTimeFormat().resolvedOptions().timeZone` — the user's IANA timezone.
    - `userAgent`: `mcpAppUserAgent ?? navigator.userAgent` — admin-configurable host identifier (`MCP_APP_USER_AGENT` env var, from `AppConfigContext.config.mcpAppUserAgent`); **further revised** (`design.md` D21): falls back to the browser's own `navigator.userAgent` when unset, not a fixed `'ai-dial-chat'` string.
@@ -223,6 +223,14 @@ For the canvas specifically (`displayMode: 'fullscreen'`), `McpAppCanvasRenderer
 - **THEN** `resolveMcpAppToolResult` does not call `callTool` and the canvas is seeded with `toolCall?.toolResult`
 
 ---
+
+#### Scenario: A custom dark theme reaches the View as dark
+- **WHEN** the resolved theme is `acme-night` with `colorScheme: "dark"` and `config.mcpAppTheme` is unset
+- **THEN** the host context `theme` delivered in `ui/initialize` is `dark`, not `acme-night`
+
+#### Scenario: The admin override still wins
+- **WHEN** `config.mcpAppTheme` is `light` and the resolved scheme is `dark`
+- **THEN** the host context `theme` is `light`
 
 ### Requirement: A per-conversation response cache is seed- and TTL-aware, so a settling tool-call seed always triggers exactly one fresh fetch/re-call
 

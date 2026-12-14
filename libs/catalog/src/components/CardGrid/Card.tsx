@@ -234,7 +234,11 @@ export const Card: FC<CardProps> = ({
             !isReadonly && mergeClasses('border-t', styles.footer),
           )}
         >
-          <div className="flex items-center gap-2">
+          {/* `min-h-6` is the small star button's height. A card without the
+           * star (`isFavoriteVisible` returning false) would otherwise get a
+           * shorter row, and its footer divider would sit lower than on the
+           * cards beside it. */}
+          <div className="flex min-h-6 items-center gap-2">
             <div className="min-w-0 flex-1">
               {item.folder.length > 0 ? (
                 <FolderPath

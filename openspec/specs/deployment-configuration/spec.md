@@ -64,6 +64,7 @@ Cache: results SHALL be cached in-memory for 60 seconds, keyed as `deployments:c
   - `populateText: string | null` — text to populate in the input field; `null` means the starter carries no text of its own
   - `submit: boolean` — when true, auto-submits after populating
   - `confirmationMessage: string | null` — optional confirmation prompt before submission
+  - `isErrorAction?: boolean` — set by the DIAL application on a starter entry of an assistant message's `custom_content.form_schema`; when `true` the entry is an error recovery action, drawn in the stream-error banner and never among the quick replies (see the `stream-error-banner` spec). Absent or `false` keeps the entry a quick reply
 
 - **`StarterOption`** — one entry in a `starter` property's `oneOf` array:
   - `const: number` — numeric schema `const` value (used as React key)

@@ -85,7 +85,10 @@ const getReportedDirty = () =>
   mockUseBuilderLeaveGuard.mock.lastCall?.[0].isDirty;
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'en' },
+  }),
 }));
 
 vi.mock('../../../context/auth/UserContext', () => ({
@@ -103,7 +106,7 @@ vi.mock('../../../hooks/useCanEditUnitEntity', () => ({
 }));
 
 vi.mock('../../../context/ThemeContext', () => ({
-  useTheme: () => ({ currentTheme: 'light' }),
+  useTheme: () => ({ currentTheme: 'light', colorScheme: 'light' }),
 }));
 
 vi.mock('../../../context/AppConfigContext', async () => {

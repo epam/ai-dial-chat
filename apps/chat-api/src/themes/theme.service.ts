@@ -17,7 +17,10 @@ import { EnvironmentVariables } from '../config/environment.config';
 import { ThemeConfigResponseDto } from '../openapi/openapi-response.dto';
 import { ThemeCatalogDto } from './dto/theme-catalog.dto';
 import { normalizeThemeCatalog } from './theme-catalog.normalizer';
-import type { ThemeCatalogNormalization } from './types/theme-catalog';
+import type {
+  ThemeCatalogNormalization,
+  ThemeCatalogNormalizationResult,
+} from './types/theme-catalog';
 
 /**
  * Service for fetching theme configuration and icons from an external theme service.
@@ -110,6 +113,20 @@ export class ThemeService {
    * @throws {ServiceUnavailableException} When the request times out or the service is unreachable
    */
   async getThemeCatalog(): Promise<ThemeCatalogDto> {
+    return (await this.getThemeCatalogNormalization()).catalog;
+  }
+
+  /**
+   * Returns the memoized normalization of the cached upstream document,
+   * including the server-only asset paths the branding asset route needs.
+   * The paths never leave the server.
+   *
+   * @throws {NotFoundException} When the configuration file is not found (HTTP 404)
+   * @throws {BadGatewayException} When the external service returns an error response,
+   * or the document root is not an object or its `themes` is not an array
+   * @throws {ServiceUnavailableException} When the request times out or the service is unreachable
+   */
+  async getThemeCatalogNormalization(): Promise<ThemeCatalogNormalizationResult> {
     const document = await this.loadConfigDocument();
     const result = this.normalizeOnce(document);
 
@@ -118,7 +135,7 @@ export class ThemeService {
         'Theme configuration has an invalid structure',
       );
     }
-    return result.catalog;
+    return result;
   }
 
   private normalizeOnce(document: unknown): ThemeCatalogNormalization {

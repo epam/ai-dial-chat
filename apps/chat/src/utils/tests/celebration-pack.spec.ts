@@ -2,10 +2,15 @@ import {
   CelebrationAnchor,
   CelebrationAnchorEdge,
   CelebrationAnchorFallback,
+  CelebrationColorScheme,
   CelebrationPlacementTemplate,
   SUPPORTED_CELEBRATION_CAPABILITIES,
 } from '@epam/ai-dial-celebrations';
-import type { CelebrationPlacementDto } from '@epam/ai-dial-chat-api-client';
+import type {
+  CelebrationCatalogDto,
+  CelebrationPlacementDto,
+} from '@epam/ai-dial-chat-api-client';
+import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import { describe, expect, it, vi } from 'vitest';
 import {
   giftWrappingScene,
@@ -15,6 +20,8 @@ import { CelebrationPackTarget } from '../../types/celebration-pack';
 import {
   mergeCelebrationLabels,
   resolveCelebrationPackLabels,
+  selectCelebrationPackRef,
+  toCelebrationColorScheme,
   toCelebrationPackDescriptor,
 } from '../celebration-pack';
 
@@ -211,5 +218,60 @@ describe('external scene labels', () => {
       toastTitle: 'Bonne année',
       giftLabel: 'Ouvrir le cadeau',
     });
+  });
+});
+
+describe('toCelebrationColorScheme', () => {
+  it.each([
+    [ColorScheme.Dark, CelebrationColorScheme.Dark],
+    [ColorScheme.Light, CelebrationColorScheme.Light],
+  ])('maps the %s theme scheme', (scheme, expected) => {
+    expect(toCelebrationColorScheme(scheme)).toBe(expected);
+  });
+});
+
+describe('selectCelebrationPackRef', () => {
+  const CATALOG: CelebrationCatalogDto = {
+    schemaVersion: 1,
+    revision: '2026-12-10.1',
+    packs: [
+      { packId: 'new-year-default', version: '1.4.0', eventId: 'new-year' },
+      { packId: 'new-year-default', version: '1.5.1', eventId: 'new-year' },
+      { packId: 'cat-default', version: '1.0.0', eventId: 'halloween' },
+    ],
+    defaults: {
+      'new-year': { packId: 'new-year-default', version: '1.5.1' },
+    },
+  };
+  const DEFAULT = { packId: 'new-year-default', version: '1.5.1' };
+
+  it.each([
+    [
+      'a listed binding over a different default version',
+      { packId: 'new-year-default', version: '1.4.0' },
+      { packId: 'new-year-default', version: '1.4.0' },
+    ],
+    ['an unknown pack', { packId: 'acme-new-year', version: '1.0.0' }, DEFAULT],
+    [
+      'an unlisted version',
+      { packId: 'new-year-default', version: '9.9.9' },
+      DEFAULT,
+    ],
+    [
+      'a pack listed for another event',
+      { packId: 'cat-default', version: '1.0.0' },
+      DEFAULT,
+    ],
+    ['no binding', null, DEFAULT],
+  ])('picks the right pack for %s', (_case, binding, expected) => {
+    expect(selectCelebrationPackRef(CATALOG, 'new-year', binding)).toEqual(
+      expected,
+    );
+  });
+
+  it('returns nothing without a binding or a default', () => {
+    expect(
+      selectCelebrationPackRef(CATALOG, 'halloween', null),
+    ).toBeUndefined();
   });
 });

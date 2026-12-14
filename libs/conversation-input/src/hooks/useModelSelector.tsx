@@ -70,6 +70,10 @@ export interface UseModelSelectorResult {
   selectedLabelPlaceholder: ReactNode;
   /** Display version of the currently selected deployment, or `undefined` when none is selected, loading, or the deployment has no version. */
   selectedVersion: string | undefined;
+  /** Whether the chip draws its placeholders (invisible during the timing delay), so the control wraps it in the shimmer. */
+  isChipLoading: boolean;
+  /** Whether the chip's shimmer wave runs, that is the skeleton is visible. */
+  isChipShimmerActive: boolean;
   /** Loading text for a status region that is always mounted beside the dropdown: set while the skeleton is drawn, empty otherwise, so a fast load is never announced. */
   loadingAnnouncement: string;
   /** Menu items for the deployment dropdown. */
@@ -127,9 +131,9 @@ export const useModelSelector = ({
   const isSelectedDeploymentUnavailable =
     !showPlaceholder && !selectedItem && !!selectedDeploymentId;
 
-  /* Both chip placeholders are bare kit `Skeleton`s (no `SkeletonShimmer` fits
-   * inside the button), so they set `active={false}`: a bare `Skeleton` pulses
-   * with no `prefers-reduced-motion` guard.
+  /* Both chip placeholders are bare kit `Skeleton`s; the control wraps the whole
+   * chip in one `SkeletonShimmer` while `isChipLoading`, which carries the wave;
+   * `active={false}` keeps them static when the hook is used without it.
    *
    * The icon sits inside the trigger button, whose own tooltip owns hover and
    * focus, so a tooltip on the icon would never open. The unavailable notice
@@ -334,6 +338,8 @@ export const useModelSelector = ({
     selectedLabel,
     selectedLabelPlaceholder,
     selectedVersion,
+    isChipLoading: showPlaceholder,
+    isChipShimmerActive: showSkeleton,
     loadingAnnouncement: showSkeleton
       ? (modelSelectorLabels?.loading ?? '')
       : '',

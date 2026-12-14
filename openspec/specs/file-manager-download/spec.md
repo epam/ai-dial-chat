@@ -68,7 +68,7 @@ class ArchiveItemDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(1024)
-  @IsValidFilePath()
+  @IsDialCorePath()
   @ApiProperty({ description: 'File or folder path within the bucket', example: 'reports/' })
   path!: string;
 

@@ -6,6 +6,8 @@ export interface StarterWidgetOptions {
   submit: boolean;
   /** Optional confirmation message shown before submission. */
   confirmationMessage: string | null;
+  /** When true, the button is an error recovery action: it is drawn in the stream-error banner next to "Try again" and not among the quick replies. */
+  isErrorAction?: boolean;
 }
 
 /** A quick-start conversation button entry in the `starter` property's `oneOf` array. */

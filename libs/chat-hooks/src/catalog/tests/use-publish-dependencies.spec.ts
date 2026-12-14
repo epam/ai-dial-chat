@@ -43,7 +43,11 @@ describe('usePublishDependencies', () => {
 
     const { result } = render(true);
 
-    await waitFor(() => expect(result.current).toEqual([dependency('Hi')]));
+    expect(result.current.isLoading).toBe(true);
+    await waitFor(() =>
+      expect(result.current.dependencies).toEqual([dependency('Hi')]),
+    );
+    expect(result.current.isLoading).toBe(false);
     expect(loadDependencies).toHaveBeenCalledWith('applications/b/a');
   });
 
@@ -58,12 +62,14 @@ describe('usePublishDependencies', () => {
       .mockResolvedValueOnce([dependency('Old')])
       .mockResolvedValueOnce([]);
     const { result, rerender } = render(true);
-    await waitFor(() => expect(result.current).toEqual([dependency('Old')]));
+    await waitFor(() =>
+      expect(result.current.dependencies).toEqual([dependency('Old')]),
+    );
 
     rerender({ isOpen: false, entityId: 'applications/b/a' });
     rerender({ isOpen: true, entityId: 'applications/b/a' });
 
-    await waitFor(() => expect(result.current).toEqual([]));
+    await waitFor(() => expect(result.current.dependencies).toEqual([]));
     expect(loadDependencies).toHaveBeenCalledTimes(2);
   });
 
@@ -75,10 +81,12 @@ describe('usePublishDependencies', () => {
     const { result, rerender } = render(true, 'applications/b/a');
 
     rerender({ isOpen: true, entityId: 'applications/b/other' });
-    await waitFor(() => expect(result.current).toEqual([dependency('Other')]));
+    await waitFor(() =>
+      expect(result.current.dependencies).toEqual([dependency('Other')]),
+    );
     await act(async () => first.resolve([dependency('Stale')]));
 
-    expect(result.current).toEqual([dependency('Other')]);
+    expect(result.current.dependencies).toEqual([dependency('Other')]);
   });
 
   it("never shows another entity's dependencies while the new entity's load", async () => {
@@ -87,13 +95,15 @@ describe('usePublishDependencies', () => {
       .mockResolvedValueOnce([dependency('First')])
       .mockReturnValueOnce(second.promise);
     const { result, rerender } = render(true, 'applications/b/a');
-    await waitFor(() => expect(result.current).toEqual([dependency('First')]));
+    await waitFor(() =>
+      expect(result.current.dependencies).toEqual([dependency('First')]),
+    );
 
     rerender({ isOpen: true, entityId: 'applications/b/other' });
 
-    expect(result.current).toEqual([]);
+    expect(result.current.dependencies).toEqual([]);
     await act(async () => second.resolve([dependency('Second')]));
-    expect(result.current).toEqual([dependency('Second')]);
+    expect(result.current.dependencies).toEqual([dependency('Second')]);
   });
 
   it('shows an empty list when the read fails', async () => {
@@ -102,15 +112,15 @@ describe('usePublishDependencies', () => {
     const { result } = render(true);
 
     await waitFor(() => expect(loadDependencies).toHaveBeenCalledOnce());
-    expect(result.current).toEqual([]);
+    expect(result.current.dependencies).toEqual([]);
   });
 
   it('returns the same empty array on every render until something loads', () => {
     const { result, rerender } = render(false);
-    const first = result.current;
+    const first = result.current.dependencies;
 
     rerender({ isOpen: false, entityId: 'applications/b/a' });
 
-    expect(result.current).toBe(first);
+    expect(result.current.dependencies).toBe(first);
   });
 });

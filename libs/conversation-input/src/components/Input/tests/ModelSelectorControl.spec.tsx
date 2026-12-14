@@ -3,7 +3,7 @@ import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelSelectorControl } from '../ModelSelectorControl';
@@ -145,15 +145,18 @@ describe('ModelSelectorControl — desktop modelPickerOverlay', () => {
       />
     );
 
+    /* The control's own region comes first; the chip's shimmer adds an empty one of its own. */
+    const getControlRegion = () => screen.getAllByRole('status')[0];
+
     it('announces loading from a region mounted before the text, and shows the name once loaded', () => {
       const { rerender } = render(renderOverlayChip(true));
-      const region = screen.getByRole('status');
+      const region = getControlRegion();
       expect(region.textContent).toBe('');
 
       act(() => {
         vi.advanceTimersByTime(SKELETON_DELAY_MS);
       });
-      expect(screen.getByRole('status')).toBe(region);
+      expect(getControlRegion()).toBe(region);
       expect(region.textContent).toBe('Loading models…');
       expect(screen.queryByText('GPT-4o')).toBeNull();
 
@@ -168,17 +171,16 @@ describe('ModelSelectorControl — desktop modelPickerOverlay', () => {
       expect(screen.getByText('GPT-4o')).toBeTruthy();
     });
 
-    it('leaves the announcement to the opened picker panel', () => {
+    it('holds the chip under one busy shimmer region, out of the accessibility tree, while the skeleton is drawn', () => {
       render(renderOverlayChip(true));
       act(() => {
         vi.advanceTimersByTime(SKELETON_DELAY_MS);
       });
-      const region = screen.getByRole('status');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Select model' }));
-
-      expect(screen.getByText('overlay content')).toBeTruthy();
-      expect(region.textContent).toBe('');
+      expect(screen.queryByRole('button', { name: 'Select model' })).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Select model', hidden: true }),
+      ).toBeTruthy();
     });
   });
 });

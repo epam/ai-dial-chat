@@ -268,7 +268,7 @@ describe('ConversationController (integration)', () => {
       ],
       [
         'returns 400 when deploymentId contains disallowed characters',
-        { body: { firstMessage: 'Hello', deploymentId: 'bad id!' } },
+        { body: { firstMessage: 'Hello', deploymentId: 'bad{id}' } },
       ],
       [
         'returns 400 when deploymentId contains malformed percent-encoding',
@@ -298,6 +298,25 @@ describe('ConversationController (integration)', () => {
         .expect(201);
 
       expect(result.body).toEqual(conversation);
+      expect(service.createConversation).toHaveBeenCalledWith(
+        'Hello',
+        TEST_USER.at,
+        TEST_USER.bucket,
+        deploymentId,
+        undefined,
+      );
+    });
+
+    it('accepts a deploymentId of an agent published into a folder with an ampersand', async () => {
+      const conversation = { id: 'test-bucket/applications/app__Hello' };
+      const deploymentId = 'applications/public/team/AI & Data/agent__1.0.0';
+      service.createConversation.mockReturnValue(conversation);
+
+      await request(app.getHttpServer())
+        .post('/conversations')
+        .send({ firstMessage: 'Hello', deploymentId })
+        .expect(201);
+
       expect(service.createConversation).toHaveBeenCalledWith(
         'Hello',
         TEST_USER.at,

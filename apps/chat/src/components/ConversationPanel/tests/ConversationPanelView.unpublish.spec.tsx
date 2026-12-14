@@ -426,15 +426,31 @@ describe('ConversationPanelView', () => {
       mockOrgUnitsState.canApprovePublicationsAt.mockImplementation(
         () => false,
       );
+      mockOrgUnitsState.isInsideOrgUnit.mockImplementation(() => false);
       vi.mocked(useFeatureFlag).mockReturnValue(false);
     });
 
-    it('shows the direct copy to an administrator', async () => {
+    it('shows the direct copy to an administrator inside an org unit', async () => {
+      vi.mocked(useFeatureFlag).mockReturnValue(true);
       mockSessionUser.isAdmin = true;
+      mockOrgUnitsState.status = OrgUnitsStatus.Ready;
+      mockOrgUnitsState.canApprovePublicationsAt.mockImplementation(() => true);
+      mockOrgUnitsState.isInsideOrgUnit.mockImplementation(() => true);
       await openUnpublishPopup(['Organization/Shared chats']);
 
       expect(screen.getByText(DIRECT_COPY, { exact: false })).toBeTruthy();
       expect(screen.queryByText(REQUEST_COPY)).toBeNull();
+    });
+
+    it('keeps the request copy for an administrator outside every org unit', async () => {
+      vi.mocked(useFeatureFlag).mockReturnValue(true);
+      mockSessionUser.isAdmin = true;
+      mockOrgUnitsState.status = OrgUnitsStatus.Ready;
+      mockOrgUnitsState.canApprovePublicationsAt.mockImplementation(() => true);
+      mockOrgUnitsState.isInsideOrgUnit.mockImplementation(() => false);
+      await openUnpublishPopup(['Organization/Shared chats']);
+
+      expect(screen.getByText(REQUEST_COPY)).toBeTruthy();
     });
 
     it('keeps the request copy for a non-approver', async () => {
@@ -447,6 +463,9 @@ describe('ConversationPanelView', () => {
       vi.mocked(useFeatureFlag).mockReturnValue(true);
       mockOrgUnitsState.status = OrgUnitsStatus.Ready;
       mockOrgUnitsState.canApprovePublicationsAt.mockImplementation((path) =>
+        path.startsWith('Organization/Shared'),
+      );
+      mockOrgUnitsState.isInsideOrgUnit.mockImplementation((path) =>
         path.startsWith('Organization/Shared'),
       );
       await openUnpublishPopup(['Organization/Shared chats']);

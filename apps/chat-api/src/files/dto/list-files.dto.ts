@@ -15,8 +15,8 @@ import {
   BUCKET_NAME_PATTERN,
   BUCKET_NAME_VALIDATION_MESSAGE,
 } from '../../common/validators/bucket-name.pattern';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 import { DialFileNodeType } from './dial-file-node-type';
-import { IsValidFilePath } from './file-path.validator';
 
 export class ListFilesQueryDto {
   @IsString()
@@ -28,7 +28,7 @@ export class ListFilesQueryDto {
 
   @IsOptional()
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @MaxLength(1024)
   @ApiPropertyOptional({
     description: 'Folder path within bucket (no leading slash, no ..)',
@@ -118,7 +118,7 @@ export class ListFilesItemDto {
 export class ListPublicFilesQueryDto {
   @IsOptional()
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @MaxLength(1024)
   @ApiPropertyOptional({
     description: 'Folder path within public bucket (no leading slash, no ..)',
@@ -155,7 +155,7 @@ export class ListPublicFilesQueryDto {
 export class ListSharedFilesQueryDto {
   @IsOptional()
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @MaxLength(1024)
   @ApiPropertyOptional({
     description: 'Folder path filter (no leading slash, no ..)',

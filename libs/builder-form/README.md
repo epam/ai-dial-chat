@@ -209,6 +209,7 @@ import { AddAvatar } from '@epam/ai-dial-builder-form';
 | `addAvatarLabel`   | `string`          |          | `'Add avatar'`                 | Label for the "Add avatar" button.                                                                                                              |
 | `captionText`      | `string`          |          | `'PNG, JPG or SVG (max 1 MB)'` | Caption describing the accepted formats and max size.                                                                                           |
 | `onAddAvatarClick` | `() => void`      | ✓        | —                              | Called when the "Add avatar" button is clicked. The host opens its own file picker/manager and passes the resulting URL back in as `avatarUrl`. |
+| `action`           | `AddAvatarAction` |          | —                              | Extra action beside the "Add avatar" button, such as "Generate icon"; `MetadataForm` builds it from `avatarGeneration`.                         |
 | `captionClassName` | `string`          |          | `'dial-tiny-text'`             | Typography class of the format/size caption.                                                                                                    |
 | `styles`           | `AddAvatarStyles` |          | —                              | CSS custom property overrides.                                                                                                                  |
 | `className`        | `string`          |          | —                              | Additional CSS class applied to the root element.                                                                                               |
@@ -381,6 +382,38 @@ import { Suspense } from 'react';
 
 `fields` (a list of `MetadataField`) narrows the rendered fields; the order never changes. The Avatar field renders only when `avatarPicker` is supplied. Every value in it is host-resolved: the storage `bucket`, the host's `FileManagerModal`, `resolveIconUrl` for the preview, and `resolveAttachedIconUrl`, which turns the picked file into the icon value to store (return `undefined` to leave the icon unchanged). The lib never builds storage paths itself.
 
+`avatarGeneration` (type `MetadataFormAvatarGeneration`) adds a "Generate icon" action beside "Add avatar". It renders only when the Avatar field renders. On click the form calls the host's `onGenerate(values, signal)` (an `IconGenerationCallback`) with its current values and applies the returned icon reference through `onChange({ iconUrl })`, exactly as a picked file would be. If the icon changes while the request runs (the author picks a file), the generated one is dropped. The form owns the request state: a spinner and `aria-busy` preview while pending, an error linked to the button by `aria-describedby` after a failure (the icon is left unchanged; the error clears when the icon changes), a success announcement in an always-mounted live region, cancellation on unmount, when `avatarGeneration` is removed, or when `isDisabled` turns on (for example when the editor starts saving), and a disabled button while the Name is blank or `isDisabled` is set. The host owns the transport and availability. Omit it and the Avatar field renders as before.
+
+| `MetadataFormAvatarGeneration` field | Type                                 | Description                                                                                   |
+| ------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `onGenerate`                         | `IconGenerationCallback`             | Resolves with the icon reference to store in `iconUrl`; reject on failure.                    |
+| `isDisabled`                         | `boolean`                            | Disables the action and cancels a running request, for example while saving. Default `false`. |
+| `labels`                             | `MetadataFormAvatarGenerationLabels` | Copy overrides, each with an English default (see below).                                     |
+
+| `MetadataFormAvatarGenerationLabels` field | Default                                            |
+| ------------------------------------------ | -------------------------------------------------- |
+| `generateLabel`                            | `'Generate icon'`                                  |
+| `generatingLabel`                          | `'Generating icon'`                                |
+| `errorLabel`                               | `'Could not generate the icon. Please try again.'` |
+| `successAriaLabel`                         | `'Icon generated'`                                 |
+
+```tsx
+import { MetadataForm } from '@epam/ai-dial-builder-form';
+
+<MetadataForm
+  values={values}
+  errors={errors}
+  onChange={handleChange}
+  avatarPicker={avatarPicker}
+  avatarGeneration={{
+    onGenerate: (current, signal) => generateIcon(current, signal),
+    isDisabled: isSaving,
+  }}
+/>;
+```
+
+`AddAvatar` and `DeploymentCreationForm` stay presentational: they take the resulting `AddAvatarAction` (`label`, `onClick`, `isPending`, `pendingLabel`, `isDisabled`, `errorMessage`, `statusAnnouncement`) through `action` / `avatarAction`.
+
 ```tsx
 import { MetadataField, MetadataForm } from '@epam/ai-dial-builder-form';
 
@@ -468,7 +501,7 @@ import {
 
 ### DeploymentCreationForm
 
-Renders the whole shared General-step field set. `values`, `errors`, `onChange`, `onAddAvatarClick`, and `labels` are required. The avatar field never opens a file picker itself — `onAddAvatarClick` is the host's hook to open its own file manager/upload flow, and the host reports the result back through `onChange({ iconUrl })`. `iconPreviewUrl` is the URL to actually render in the preview box; the host resolves it from `values.iconUrl` (which may be a DIAL file id rather than a directly displayable URL). Supplying `labels.ariaLabel` wraps the root in a named `role="group"`, so the field set is discoverable as one region inside a larger host form.
+Renders the whole shared General-step field set. `values`, `errors`, `onChange`, `onAddAvatarClick`, and `labels` are required. The avatar field never opens a file picker itself — `onAddAvatarClick` is the host's hook to open its own file manager/upload flow, and the host reports the result back through `onChange({ iconUrl })`. `iconPreviewUrl` is the URL to actually render in the preview box; the host resolves it from `values.iconUrl` (which may be a DIAL file id rather than a directly displayable URL). `avatarAction` is forwarded to the avatar control and renders only while the Avatar field does. Supplying `labels.ariaLabel` wraps the root in a named `role="group"`, so the field set is discoverable as one region inside a larger host form.
 
 `fields` renders a subset (Avatar, Name + Version, Description, Locales, Tags, in that fixed order); Name takes the full row when Version is hidden. `isNameReadOnly` (renders the Name field disabled; `nameReadOnlyTooltip` replaces its hover tooltip, which otherwise shows the value), `isVersionReadOnly` (renders the Version field read-only but focusable, ignoring typing and `onVersionBlur`; `versionReadOnlyTooltip` defaults to `'The version is changed with "Save as new version"'`), `nameCaption`, `isDescriptionRequired`, and `errors.description` cover editors whose name is fixed after creation or whose description is required. `descriptionCaption` renders helper text under the Description textarea (for example a `120/2000` counter); the textarea never caps its length, so an over-limit value stays in the field for the host to flag through `errors.description`. When errors first appear, focus moves to the first invalid field — Name, then Version, then Description. `labels.topics.placeholder` falls back to `'Add tags, comma separated'`.
 

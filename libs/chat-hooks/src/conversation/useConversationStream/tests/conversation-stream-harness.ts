@@ -48,6 +48,7 @@ export const useHookHarness = ({
   channel?: ConversationStreamChannel;
   initialConversation?: Conversation;
   generationConflictMessage?: string;
+  deploymentUnavailableMessage?: string;
   generationPersistenceErrorMessage?: string;
   generationInterruptedMessage?: string;
   onStreamError?: (error: Error) => void;

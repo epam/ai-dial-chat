@@ -513,7 +513,7 @@ The pure helpers the service uses SHALL live in sibling modules of `apps/chat-ap
 - `background-terminal.ts`: mapping stored or retrieved state to terminal values (`toStoredTerminalEvent`, `extractOutputText`, `toTerminalFields`, and the `isRunningStatus` check they use).
 - `background-chunk.ts`: parsing relayed SSE frames (`parseChunkFrame`, `readChunkResponseId`).
 
-Each helper SHALL keep its name, signature and behavior. Unit tests for a helper SHALL sit in the spec file next to its module, for example `background-terminal.spec.ts` for `extractOutputText` and `toTerminalFields`.
+Each helper SHALL keep its name, signature and behavior. Unit tests for a helper SHALL sit in the spec file named after its module in `apps/chat-api/src/conversations/generation/tests/`, for example `background-terminal.spec.ts` for `extractOutputText` and `toTerminalFields`.
 
 This structure needs no endpoint, DTO, env var, cache, i18n, RTL, accessibility or telemetry change.
 

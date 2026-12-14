@@ -15,6 +15,7 @@ import {
   ENTITY_DESCRIPTION_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
   TextRefinementField,
+  bindDescriptionGeneration,
   useTextRefinement,
 } from '@epam/ai-dial-chat-shared';
 import type { FC, ReactNode } from 'react';
@@ -93,6 +94,8 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   availableLocaleOptions,
   formatLocaleLabel,
   onRefineDescription,
+  onGenerateDescription,
+  avatarGeneration,
   labels,
   colors,
   typography,
@@ -434,23 +437,29 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
     value: metadataValues.description,
     onChange: (description) => handleChange({ description }),
     onRefine: onRefineDescription,
+    ...bindDescriptionGeneration(onGenerateDescription, {
+      name: metadataValues.name,
+      topics: metadataValues.topics,
+    }),
     disabled: isSaving,
     resetKey: seed.key,
   });
-  const renderRefinableDescription = onRefineDescription
-    ? (textarea: ReactNode, fieldId: string) => (
-        <TextRefinementField
-          isEnabled
-          fieldId={fieldId}
-          label={labels?.general?.form?.description.label ?? 'Description'}
-          labels={labels?.refinement}
-          refinement={descriptionRefinement}
-          disabled={descriptionRefinement.isPending || isSaving}
-        >
-          {textarea}
-        </TextRefinementField>
-      )
-    : undefined;
+
+  const renderRefinableDescription =
+    onRefineDescription || onGenerateDescription
+      ? (textarea: ReactNode, fieldId: string) => (
+          <TextRefinementField
+            isEnabled
+            fieldId={fieldId}
+            label={labels?.general?.form?.description.label ?? 'Description'}
+            labels={labels?.refinement}
+            refinement={descriptionRefinement}
+            disabled={descriptionRefinement.isPending || isSaving}
+          >
+            {textarea}
+          </TextRefinementField>
+        )
+      : undefined;
 
   const metadataLabels = useMemo(
     () => ({
@@ -566,6 +575,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           errors={visibleErrors}
           onChange={handleChange}
           avatarPicker={avatarPicker}
+          avatarGeneration={avatarGeneration}
           availableLocaleOptions={availableLocaleOptions}
           formatLocaleLabel={formatLocaleLabel}
           renderDescription={renderRefinableDescription}

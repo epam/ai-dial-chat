@@ -20,7 +20,7 @@ The handler SHALL forward an explicit allowlist of safe response headers from th
 | Parameter | Type   | Validation |
 |-----------|--------|------------|
 | `bucket`  | string | Required; `@Matches(BUCKET_NAME_PATTERN)` (`/^[\w.-]+$/`) |
-| `path`    | string | Required; `@IsValidFilePath()` — must not start with `/`, contain `..`, contain any of `:;,={}&\"`, contain a malformed `%` sequence, or contain an encoded `%2e`/`%2f`/`%5c` |
+| `path`    | string | Required; `@IsDialCorePath()` — must not start with `/`, have a `.`/`..` segment (raw or encoded), or contain a control character, `{`, `}`, `"` or `\`; `&`, `:`, `;`, `,`, `=` and a literal `%` are accepted |
 
 **Success response (200):** Binary stream. Swagger annotated as `@ApiProduces('application/octet-stream')` with `@ApiResponse({ status: 200, description: 'Binary file content', schema: { type: 'string', format: 'binary' } })`.
 
@@ -82,10 +82,10 @@ The handler SHALL forward an explicit allowlist of safe response headers from th
 ### Requirement: Download query DTO validation
 The system SHALL parse and validate the `bucket` and `path` query parameters through a `DownloadFileDto` class decorated with `class-validator` and `@ApiProperty`. The global `ValidationPipe` MUST reject undeclared query params.
 
-`DownloadFileDto` SHALL be exported from `apps/chat-api/src/files/dto/download-file.dto.ts` as a re-export of the shared `FileParamsDto` (`apps/chat-api/src/files/dto/file-params.dto.ts`).
+`DownloadFileDto` SHALL be exported from `apps/chat-api/src/files/dto/download-file.dto.ts` as a standalone class, not a re-export of `FileParamsDto` (`apps/chat-api/src/files/dto/file-params.dto.ts`), which keeps `IsValidFilePath` for the file writes.
 
 - `bucket`: `@IsString()`, `@IsNotEmpty()`, `@Matches(BUCKET_NAME_PATTERN)`, `@MaxLength(256)`
-- `path`: `@IsString()`, `@IsNotEmpty()`, `@MaxLength(1024)`, `@IsValidFilePath()` (`apps/chat-api/src/files/dto/file-path.validator.ts`), which rejects values starting with `/`, containing `..`, containing a forbidden character, a malformed `%` sequence, or an encoded dot/slash/backslash
+- `path`: `@IsString()`, `@IsNotEmpty()`, `@MaxLength(1024)`, `@IsDialCorePath()` (`apps/chat-api/src/common/validators/dial-core-path.validator.ts`), which rejects values starting with `/`, with a `.` or `..` segment (raw or encoded), or containing a control character, `{`, `}`, `"` or `\`. The path names a file that already exists, so it is held to DIAL Core's rules; `UploadFileDto` keeps `@IsValidFilePath()`
 
 #### Scenario: Valid DTO passes validation
 - **WHEN** `bucket` is `user-bucket-01` and `path` is `reports/q1.pdf`

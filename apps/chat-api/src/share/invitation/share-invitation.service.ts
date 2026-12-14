@@ -255,6 +255,10 @@ export class ShareInvitationService {
    * access to a prompt or icon in another user's private bucket, so a related
    * resource whose bucket is not the app's own is silently dropped rather than
    * failing the whole share. See openspec/specs/conversation-share/spec.md.
+   *
+   * An application id whose bucket segment is not a bucket name (a raw space,
+   * `?` or `#`) is the exception: it fails the share with a 400, because the
+   * bucket would reach the SDK as it stands.
    */
   private async getApplicationRelatedResourceUrls(
     accessToken: string,

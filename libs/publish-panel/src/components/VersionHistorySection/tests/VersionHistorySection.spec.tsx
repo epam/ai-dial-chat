@@ -1,7 +1,6 @@
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
-  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -102,7 +101,8 @@ describe('VersionHistorySection', () => {
       ],
     });
 
-    screen.getAllByRole('listitem').forEach((item) => {
+    /* The shimmer hides the list from the accessibility tree while it loads. */
+    screen.getAllByRole('listitem', { hidden: true }).forEach((item) => {
       expect(item.firstElementChild?.className).toMatch(/min-h-6/);
     });
   });
@@ -190,20 +190,20 @@ describe('VersionHistorySection — loading statuses', () => {
     expect(getSectionRegion()).toBe(region);
     expect(region.textContent).toBe(LOADING_TEXT);
     expect(screen.getAllByText(LOADING_TEXT)).toHaveLength(1);
-    screen.getAllByRole('listitem').forEach((item) => {
+    screen.getAllByRole('listitem', { hidden: true }).forEach((item) => {
       expect(within(item).queryByText(LOADING_TEXT)).toBeNull();
     });
   });
 
-  it('draws one static placeholder in each status slot, keeping the rows themselves', () => {
+  it('draws a placeholder in each status slot under one shimmer region, keeping the rows themselves', () => {
     vi.useFakeTimers();
     renderSection({ rows: pendingRows, isLoading: true });
     act(() => {
       vi.advanceTimersByTime(SKELETON_DELAY_MS);
     });
 
-    expect(getBusyRegions()).toHaveLength(pendingRows.length);
-    const items = screen.getAllByRole('listitem');
+    expect(getBusyRegions()).toHaveLength(1);
+    const items = screen.getAllByRole('listitem', { hidden: true });
     expect(within(items[0]).getByText('beta-2')).toBeTruthy();
     expect(within(items[0]).getByText('20 Jul 2026')).toBeTruthy();
   });
@@ -222,7 +222,7 @@ describe('VersionHistorySection — loading statuses', () => {
     expect(screen.getByText('Published')).toBeTruthy();
   });
 
-  it('keeps drawn placeholders for their minimum time, then crossfades the badges in', () => {
+  it('keeps drawn placeholders for their minimum time, then reveals the badges', () => {
     vi.useFakeTimers();
     const { rerender } = renderSection({ rows: pendingRows, isLoading: true });
     act(() => {
@@ -240,18 +240,10 @@ describe('VersionHistorySection — loading statuses', () => {
       vi.advanceTimersByTime(1);
     });
 
-    /* The crossfade: the badges are in while the leaving placeholders still lie over them. */
     expect(screen.getByText('Published')).toBeTruthy();
     expect(screen.getByText('In review')).toBeTruthy();
-    expect(getBusyRegions()).toHaveLength(pendingRows.length);
-    expect(getSectionRegion().textContent).toBe('');
-
-    act(() => {
-      vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
-    });
-
     expect(getBusyRegions()).toHaveLength(0);
-    expect(screen.getByText('Published')).toBeTruthy();
+    expect(getSectionRegion().textContent).toBe('');
   });
 
   it('keeps the error back until drawn placeholders have met their minimum time', () => {

@@ -6,6 +6,7 @@ import {
 } from '@epam/ai-dial-chat-shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE,
   DEFAULT_GENERATION_CONFLICT_MESSAGE,
   DEFAULT_GENERATION_INTERRUPTED_ERROR_MESSAGE,
   DEFAULT_GENERATION_PERSISTENCE_ERROR_MESSAGE,
@@ -59,6 +60,7 @@ export const useConversationStream = ({
   onStopError,
   generationConflictMessage = DEFAULT_GENERATION_CONFLICT_MESSAGE,
   generationPersistenceErrorMessage = DEFAULT_GENERATION_PERSISTENCE_ERROR_MESSAGE,
+  deploymentUnavailableMessage = DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE,
   generationInterruptedMessage = DEFAULT_GENERATION_INTERRUPTED_ERROR_MESSAGE,
   onStreamError,
   batchChunksPerFrame = false,
@@ -187,6 +189,7 @@ export const useConversationStream = ({
           conversationRef,
           generationConflictMessage,
           generationPersistenceErrorMessage,
+          deploymentUnavailableMessage,
           onStreamErrorRef,
           batchChunksPerFrameRef,
           mountedRef,
@@ -233,6 +236,7 @@ export const useConversationStream = ({
       resumeGeneration,
       generationConflictMessage,
       generationPersistenceErrorMessage,
+      deploymentUnavailableMessage,
       frameScheduler,
       reportReloadError,
       clearReloadError,

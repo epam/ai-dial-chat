@@ -3,30 +3,20 @@ import {
   type ValidationArguments,
   type ValidationOptions,
 } from 'class-validator';
-import { safeDecodeURIComponent } from '../utils/uri';
-
-/*
- * A conversation path embeds the conversation title, which comes from the
- * user's first message, so a title like `Hi... there` is legitimate and puts
- * `..` inside a segment. Only a whole `.` or `..` segment is traversal, so
- * this checks segments rather than rejecting `..` anywhere (GitHub #9600).
- * Each segment is decoded once more, because `encodeDialResourcePath`
- * decodes before re-encoding and would otherwise turn `%2e%2e` into `..`.
- */
-const isTraversalSegment = (segment: string): boolean =>
-  segment === '.' || segment === '..';
+import { hasDotSegment } from './dial-core-rules';
 
 /**
  * Returns `true` when `value` is a non-empty string with no `.` or `..` path
- * segment, raw or percent-encoded. Dots inside a segment stay valid.
+ * segment, raw or percent-encoded. A conversation path embeds the title of the
+ * first message, so dots inside a segment (`Hi... there`) stay valid and only
+ * a whole dot segment is traversal (GitHub #9600). Segments are decoded
+ * because `encodeDialResourcePath` would turn `%2e%2e` into `..`.
+ * @param value - candidate conversation path
  */
 export const isConversationPath = (value: unknown): value is string => {
   if (typeof value !== 'string' || value.length === 0) return false;
 
-  return !value
-    .split('/')
-    .flatMap((segment) => safeDecodeURIComponent(segment).split('/'))
-    .some(isTraversalSegment);
+  return !hasDotSegment(value);
 };
 
 export const CONVERSATION_PATH_VALIDATION_MESSAGE =

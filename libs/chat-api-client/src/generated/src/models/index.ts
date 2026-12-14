@@ -1915,6 +1915,12 @@ export interface ClientConfigDto {
    */
   aiTextRefinementAvailable?: boolean;
   /**
+   * Whether an icon generation model is configured. Independent of the text refinement model. Missing means unavailable.
+   * @type {boolean}
+   * @memberof ClientConfigDto
+   */
+  iconGenerationAvailable?: boolean;
+  /**
    * Maximum files per skill, including the root SKILL.md.
    * @type {number}
    * @memberof ClientConfigDto
@@ -5683,6 +5689,12 @@ export interface DialToolsetDto {
    */
   authSettings?: DialToolsetAuthSettingsDto;
   /**
+   * Whether this toolset is hidden (its description keywords carry a HIDDEN_ENTITY_TAGS tag)
+   * @type {boolean}
+   * @memberof DialToolsetDto
+   */
+  isHidden?: boolean;
+  /**
    * Whether this toolset is installed by the current user
    * @type {boolean}
    * @memberof DialToolsetDto
@@ -6375,6 +6387,70 @@ export interface ForkApplicationVersionDto {
 /**
  *
  * @export
+ * @interface GenerateDescriptionRequestDto
+ */
+export interface GenerateDescriptionRequestDto {
+  /**
+   * Kind of entity the Description is for
+   * @type {MetadataGenerationEntityType}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  entityType: MetadataGenerationEntityType;
+  /**
+   * Nonblank entity name as typed in the editor, at most 256 Unicode code points
+   * @type {string}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  name: string;
+  /**
+   * Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each
+   * @type {Array<string>}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  topics?: Array<string>;
+  /**
+   * BCP 47 tag of the language to write in, usually the editor UI language. Missing means the language of the name, else English
+   * @type {string}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  language?: string;
+}
+
+/**
+ *
+ * @export
+ * @interface GenerateIconRequestDto
+ */
+export interface GenerateIconRequestDto {
+  /**
+   * Kind of entity the icon is for; prompts and skills have no icon
+   * @type {MetadataGenerationIconEntityType}
+   * @memberof GenerateIconRequestDto
+   */
+  entityType: MetadataGenerationIconEntityType;
+  /**
+   * Nonblank entity name as typed in the editor, at most 256 Unicode code points
+   * @type {string}
+   * @memberof GenerateIconRequestDto
+   */
+  name: string;
+  /**
+   * Description as typed in the editor, at most 2000 Unicode code points
+   * @type {string}
+   * @memberof GenerateIconRequestDto
+   */
+  description?: string;
+  /**
+   * Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each
+   * @type {Array<string>}
+   * @memberof GenerateIconRequestDto
+   */
+  topics?: Array<string>;
+}
+
+/**
+ *
+ * @export
  * @interface GenerateTitleResponseDto
  */
 export interface GenerateTitleResponseDto {
@@ -6384,6 +6460,32 @@ export interface GenerateTitleResponseDto {
    * @memberof GenerateTitleResponseDto
    */
   name: string;
+}
+/**
+ *
+ * @export
+ * @interface GeneratedDescriptionDto
+ */
+export interface GeneratedDescriptionDto {
+  /**
+   * Plain-text, single-line Description of at most 500 characters
+   * @type {string}
+   * @memberof GeneratedDescriptionDto
+   */
+  description: string;
+}
+/**
+ *
+ * @export
+ * @interface GeneratedIconDto
+ */
+export interface GeneratedIconDto {
+  /**
+   * DIAL file reference of the newly written icon in the caller bucket, in the form an entity icon field stores
+   * @type {string}
+   * @memberof GeneratedIconDto
+   */
+  iconUrl: string;
 }
 /**
  *
@@ -7021,6 +7123,30 @@ export const MessageDtoRoleEnum = {
 } as const;
 export type MessageDtoRoleEnum =
   (typeof MessageDtoRoleEnum)[keyof typeof MessageDtoRoleEnum];
+
+/**
+ * Kind of entity the Description is for
+ * @export
+ */
+export const MetadataGenerationEntityType = {
+  Application: 'application',
+  Toolset: 'toolset',
+  Prompt: 'prompt',
+  Skill: 'skill',
+} as const;
+export type MetadataGenerationEntityType =
+  (typeof MetadataGenerationEntityType)[keyof typeof MetadataGenerationEntityType];
+
+/**
+ * Kind of entity the icon is for; prompts and skills have no icon
+ * @export
+ */
+export const MetadataGenerationIconEntityType = {
+  Application: 'application',
+  Toolset: 'toolset',
+} as const;
+export type MetadataGenerationIconEntityType =
+  (typeof MetadataGenerationIconEntityType)[keyof typeof MetadataGenerationIconEntityType];
 
 /**
  *
@@ -10409,11 +10535,103 @@ export type TextRefinementPurpose =
   (typeof TextRefinementPurpose)[keyof typeof TextRefinementPurpose];
 
 /**
+ * Media type the asset is served with.
+ * @export
+ */
+export const ThemeAssetMediaType = {
+  ImageSvgxml: 'image/svg+xml',
+  ImagePng: 'image/png',
+} as const;
+export type ThemeAssetMediaType =
+  (typeof ThemeAssetMediaType)[keyof typeof ThemeAssetMediaType];
+
+/**
+ *
+ * @export
+ * @interface ThemeCatalogAssetDto
+ */
+export interface ThemeCatalogAssetDto {
+  /**
+   * Media type the asset is served with.
+   * @type {ThemeAssetMediaType}
+   * @memberof ThemeCatalogAssetDto
+   */
+  mediaType: ThemeAssetMediaType;
+  /**
+   * Exact byte length of the asset.
+   * @type {number}
+   * @memberof ThemeCatalogAssetDto
+   */
+  bytes: number;
+  /**
+   * Lowercase hex SHA-256 of the asset bytes.
+   * @type {string}
+   * @memberof ThemeCatalogAssetDto
+   */
+  sha256: string;
+}
+
+/**
+ *
+ * @export
+ * @interface ThemeCatalogBrandingDto
+ */
+export interface ThemeCatalogBrandingDto {
+  /**
+   * Asset ID of the header logo for this theme.
+   * @type {string}
+   * @memberof ThemeCatalogBrandingDto
+   */
+  logoAssetId?: string;
+  /**
+   * Asset ID of the favicon for this theme.
+   * @type {string}
+   * @memberof ThemeCatalogBrandingDto
+   */
+  faviconAssetId?: string;
+  /**
+   * Asset ID of the empty-chat welcome icon for this theme.
+   * @type {string}
+   * @memberof ThemeCatalogBrandingDto
+   */
+  welcomeIconAssetId?: string;
+}
+/**
  *
  * @export
  * @interface ThemeCatalogDto
  */
 export interface ThemeCatalogDto {
+  /**
+   * Catalog schema version. Absent: a legacy catalog.
+   * @type {number}
+   * @memberof ThemeCatalogDto
+   */
+  schemaVersion?: number;
+  /**
+   * Catalog revision published by the themes host.
+   * @type {string}
+   * @memberof ThemeCatalogDto
+   */
+  revision?: string;
+  /**
+   * Theme a user who has never chosen gets. Always names a served theme.
+   * @type {string}
+   * @memberof ThemeCatalogDto
+   */
+  defaultThemeId?: string;
+  /**
+   * Themes the System option follows. Both name served themes and differ.
+   * @type {ThemeCatalogSystemThemeIdsDto}
+   * @memberof ThemeCatalogDto
+   */
+  systemThemeIds?: ThemeCatalogSystemThemeIdsDto;
+  /**
+   * Registered branding assets keyed by asset ID. Upstream paths are not exposed.
+   * @type {{ [key: string]: ThemeCatalogAssetDto; }}
+   * @memberof ThemeCatalogDto
+   */
+  assets?: { [key: string]: ThemeCatalogAssetDto };
   /**
    * Every valid configured theme, in configuration order.
    * @type {Array<ThemeCatalogThemeDto>}
@@ -10479,6 +10697,44 @@ export interface ThemeCatalogImagesDto {
 /**
  *
  * @export
+ * @interface ThemeCatalogPackRefDto
+ */
+export interface ThemeCatalogPackRefDto {
+  /**
+   * Pack ID, lowercase kebab-case.
+   * @type {string}
+   * @memberof ThemeCatalogPackRefDto
+   */
+  packId: string;
+  /**
+   * Pack version, strict semver.
+   * @type {string}
+   * @memberof ThemeCatalogPackRefDto
+   */
+  version: string;
+}
+/**
+ *
+ * @export
+ * @interface ThemeCatalogSystemThemeIdsDto
+ */
+export interface ThemeCatalogSystemThemeIdsDto {
+  /**
+   * Theme ID used while the OS prefers a light scheme.
+   * @type {string}
+   * @memberof ThemeCatalogSystemThemeIdsDto
+   */
+  light: string;
+  /**
+   * Theme ID used while the OS prefers a dark scheme.
+   * @type {string}
+   * @memberof ThemeCatalogSystemThemeIdsDto
+   */
+  dark: string;
+}
+/**
+ *
+ * @export
  * @interface ThemeCatalogThemeDto
  */
 export interface ThemeCatalogThemeDto {
@@ -10506,7 +10762,37 @@ export interface ThemeCatalogThemeDto {
    * @memberof ThemeCatalogThemeDto
    */
   appLogo?: string;
+  /**
+   * Whether the theme paints light or dark surfaces. Absent: the client infers it.
+   * @type {ThemeColorScheme}
+   * @memberof ThemeCatalogThemeDto
+   */
+  colorScheme?: ThemeColorScheme;
+  /**
+   * Theme-specific branding. Only references to registered assets are kept.
+   * @type {ThemeCatalogBrandingDto}
+   * @memberof ThemeCatalogThemeDto
+   */
+  branding?: ThemeCatalogBrandingDto;
+  /**
+   * Preferred celebration pack per event ID. Shape-checked only; the client uses a binding only when the celebration index lists it.
+   * @type {{ [key: string]: ThemeCatalogPackRefDto; }}
+   * @memberof ThemeCatalogThemeDto
+   */
+  celebrationPacks?: { [key: string]: ThemeCatalogPackRefDto };
 }
+
+/**
+ * Whether the theme paints light or dark surfaces. Absent: the client infers it.
+ * @export
+ */
+export const ThemeColorScheme = {
+  Light: 'light',
+  Dark: 'dark',
+} as const;
+export type ThemeColorScheme =
+  (typeof ThemeColorScheme)[keyof typeof ThemeColorScheme];
+
 /**
  *
  * @export

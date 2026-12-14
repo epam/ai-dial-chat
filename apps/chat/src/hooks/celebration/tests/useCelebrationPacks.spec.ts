@@ -673,4 +673,102 @@ describe('useCelebrationPacks', () => {
       vi.mocked(createCelebrationSceneFromDescriptor).mock.calls.at(-1)?.[2],
     ).toMatchObject({ direction: 'rtl' });
   });
+
+  describe('theme bindings', () => {
+    const BOUND = { packId: 'new-year-default', version: '0.9.0' };
+    const BINDING_CATALOG = {
+      ...CATALOG,
+      packs: [
+        ...CATALOG.packs,
+        { packId: 'new-year-default', version: '0.9.0', eventId: 'new-year' },
+      ],
+    };
+    const requestedVersions = () =>
+      vi
+        .mocked(getCelebrationPack)
+        .mock.calls.map(([packId, version]) => `${packId}@${version}`);
+
+    beforeEach(() => {
+      vi.mocked(getCelebrationCatalog).mockResolvedValue(BINDING_CATALOG);
+      vi.mocked(getCelebrationPack).mockImplementation(
+        async (_packId, version) => ({ ...newYearPack(), version }),
+      );
+    });
+
+    it('fetches the bound version when the index lists it', async () => {
+      const { result } = renderPacks({ themePackRef: BOUND });
+
+      await waitFor(() =>
+        expect(result.current.packKey).toContain('new-year-default@0.9.0'),
+      );
+      expect(requestedVersions()).toEqual(['new-year-default@0.9.0']);
+    });
+
+    it('uses the index default for a pack the index does not list', async () => {
+      const { result } = renderPacks({
+        themePackRef: { packId: 'acme-new-year', version: '1.0.0' },
+      });
+
+      await waitFor(() =>
+        expect(result.current.packKey).toContain('new-year-default@1.0.0'),
+      );
+      expect(requestedVersions()).toEqual(['new-year-default@1.0.0']);
+    });
+
+    it('falls back to the index default when the bound version fails', async () => {
+      vi.mocked(getCelebrationPack).mockImplementation(
+        async (_packId, version) => {
+          if (version === '0.9.0') throw new Error('502');
+          return { ...newYearPack(), version };
+        },
+      );
+
+      const { result } = renderPacks({ themePackRef: BOUND });
+
+      await waitFor(() =>
+        expect(result.current.packKey).toContain('new-year-default@1.0.0'),
+      );
+      expect(requestedVersions()).toEqual([
+        'new-year-default@0.9.0',
+        'new-year-default@1.0.0',
+      ]);
+    });
+
+    it('stays bundled when the bound version and the default both fail', async () => {
+      vi.mocked(getCelebrationPack).mockRejectedValue(new Error('502'));
+
+      const { result } = renderPacks({ themePackRef: BOUND });
+
+      await waitFor(() => expect(requestedVersions()).toHaveLength(2));
+      await settle();
+      expect(result.current.packKey).toBe(BUNDLED_PACK_KEY);
+    });
+
+    it.each([
+      ['the bundled policy', { delivery: BUNDLED_DELIVERY }],
+      ['no eligible event', { activeEventId: null }],
+    ])('requests nothing under %s', async (_case, overrides) => {
+      renderPacks({ themePackRef: BOUND, ...overrides });
+      await settle();
+
+      expect(getCelebrationCatalog).not.toHaveBeenCalled();
+      expect(getCelebrationPack).not.toHaveBeenCalled();
+    });
+
+    it('refetches when the binding changes and not when only its object does', async () => {
+      const { result, rerender } = renderPacks({ themePackRef: null });
+      await waitFor(() =>
+        expect(result.current.packKey).toContain('new-year-default@1.0.0'),
+      );
+
+      rerender(options({ themePackRef: { ...BOUND } }));
+      await waitFor(() =>
+        expect(result.current.packKey).toContain('new-year-default@0.9.0'),
+      );
+      rerender(options({ themePackRef: { ...BOUND } }));
+      await settle();
+
+      expect(getCelebrationCatalog).toHaveBeenCalledTimes(2);
+    });
+  });
 });

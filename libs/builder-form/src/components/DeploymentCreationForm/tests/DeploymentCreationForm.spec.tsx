@@ -376,4 +376,24 @@ describe('DeploymentCreationForm', () => {
     );
     expect(screen.getByLabelText('Version').matches(':focus')).toBe(true);
   });
+
+  it('passes the avatar action down to the avatar control', async () => {
+    const onClick = vi.fn();
+    renderComponent(undefined, {}, vi.fn(), vi.fn(), {
+      avatarAction: { label: 'Generate icon', onClick },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Generate icon' }));
+
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('renders no avatar action when the fields exclude Avatar', () => {
+    renderComponent(undefined, {}, vi.fn(), vi.fn(), {
+      fields: [MetadataField.Name],
+      avatarAction: { label: 'Generate icon', onClick: vi.fn() },
+    });
+
+    expect(screen.queryByRole('button', { name: 'Generate icon' })).toBeNull();
+  });
 });

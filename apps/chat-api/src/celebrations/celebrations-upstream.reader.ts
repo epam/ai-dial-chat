@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   BadGatewayException,
   HttpException,
@@ -8,6 +7,11 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  readVerifiedUpstream,
+  VerifiedReadError,
+  VerifiedReadFailure,
+} from '../common/utils/verified-upstream-read';
 import type { EnvironmentVariables } from '../config/environment.config';
 import {
   CELEBRATION_PATH_SEGMENT_PATTERN,
@@ -92,40 +96,53 @@ export class CelebrationsUpstreamReader {
       throw new BadGatewayException('Celebration resource is invalid');
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      /* `manual` instead of `error`: a refused redirect is then a 3xx status,
-       * which is a 502, rather than a TypeError that looks like an outage. */
-      const response = await fetch(url, {
-        redirect: 'manual',
-        signal: controller.signal,
+      return await readVerifiedUpstream({
+        url,
+        maxBytes: request.maxBytes,
+        timeoutMs: this.timeoutMs,
+        expected: request.expected,
       });
-      if (!response.ok) {
-        await response.body?.cancel();
-        this.reject(request, `upstream status ${response.status}`);
-        if (response.status === 404) {
-          throw new NotFoundException('Celebration resource not found');
-        }
-        throw new BadGatewayException('Celebration resource is unavailable');
-      }
-      const body = await this.readBounded(response, request);
-      this.verify(body, request);
-      return body;
     } catch (error) {
-      if (error instanceof HttpException) throw error;
-      if (controller.signal.aborted) {
+      if (error instanceof VerifiedReadError) {
+        throw this.toHttpException(error, request);
+      }
+      throw error;
+    }
+  }
+
+  private toHttpException(
+    error: VerifiedReadError,
+    request: CelebrationUpstreamRequest,
+  ): HttpException {
+    switch (error.failure) {
+      case VerifiedReadFailure.Status:
+        this.reject(request, `upstream status ${error.details.status}`);
+        return error.details.status === 404
+          ? new NotFoundException('Celebration resource not found')
+          : new BadGatewayException('Celebration resource is unavailable');
+      case VerifiedReadFailure.Oversize:
+        this.reject(request, `body exceeds ${request.maxBytes} bytes`);
+        return new BadGatewayException('Celebration resource is too large');
+      case VerifiedReadFailure.Size:
+        this.reject(
+          request,
+          `size ${error.details.bytes} differs from the declared ${request.expected?.bytes}`,
+        );
+        return new BadGatewayException('Celebration resource is invalid');
+      case VerifiedReadFailure.Hash:
+        this.reject(request, 'hash differs from the declared sha256');
+        return new BadGatewayException('Celebration resource is invalid');
+      case VerifiedReadFailure.Timeout:
         this.reject(request, `timed out after ${this.timeoutMs}ms`);
-        throw new ServiceUnavailableException(
+        return new ServiceUnavailableException(
           'Theme service request timed out',
         );
-      }
-      this.reject(request, 'upstream unreachable');
-      throw new ServiceUnavailableException(
-        'Theme service is currently unavailable',
-      );
-    } finally {
-      clearTimeout(timeoutId);
+      case VerifiedReadFailure.Unreachable:
+        this.reject(request, 'upstream unreachable');
+        return new ServiceUnavailableException(
+          'Theme service is currently unavailable',
+        );
     }
   }
 
@@ -143,55 +160,6 @@ export class CelebrationsUpstreamReader {
       throw new NotFoundException('Celebration resource not found');
     }
     return url;
-  }
-
-  private async readBounded(
-    response: Response,
-    request: CelebrationUpstreamRequest,
-  ): Promise<Buffer> {
-    const declaredLength = Number(response.headers.get('content-length'));
-    if (declaredLength > request.maxBytes) {
-      await response.body?.cancel();
-      return this.rejectOversize(request);
-    }
-    if (!response.body) return Buffer.alloc(0);
-
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > request.maxBytes) {
-        await reader.cancel();
-        return this.rejectOversize(request);
-      }
-      chunks.push(value);
-    }
-    return Buffer.concat(chunks, total);
-  }
-
-  private verify(body: Buffer, request: CelebrationUpstreamRequest): void {
-    const { expected } = request;
-    if (!expected) return;
-    if (body.length !== expected.bytes) {
-      this.reject(
-        request,
-        `size ${body.length} differs from the declared ${expected.bytes}`,
-      );
-      throw new BadGatewayException('Celebration resource is invalid');
-    }
-    const sha256 = createHash('sha256').update(body).digest('hex');
-    if (sha256 !== expected.sha256) {
-      this.reject(request, 'hash differs from the declared sha256');
-      throw new BadGatewayException('Celebration resource is invalid');
-    }
-  }
-
-  private rejectOversize(request: CelebrationUpstreamRequest): never {
-    this.reject(request, `body exceeds ${request.maxBytes} bytes`);
-    throw new BadGatewayException('Celebration resource is too large');
   }
 
   private reject(request: CelebrationUpstreamRequest, reason: string): void {

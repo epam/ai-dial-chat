@@ -70,6 +70,21 @@ describe('RateService', () => {
       );
     });
 
+    it('percent-encodes an ampersand and a space in a folder name of the deployment id', async () => {
+      fetchSpy.mockResolvedValue({ ok: true } as Response);
+      const service = makeService();
+
+      await service.rateMessage(
+        { ...validDto, modelId: 'applications/public/team/AI & Data/app__1.0' },
+        ACCESS_TOKEN,
+      );
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `${BASE_URL}/v1/applications/public/team/AI%20%26%20Data/app__1.0/rate`,
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
     it('sends a boolean rate: true to DIAL Core for like, with no modelId or conversationId in the body', async () => {
       fetchSpy.mockResolvedValue({ ok: true } as Response);
       const service = makeService();

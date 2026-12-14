@@ -38,6 +38,13 @@ const renderField = (
   );
 
 describe('TextRefinementField', () => {
+  it('hides the main action when the current mode has no callback', () => {
+    renderField(makeRefinement({ hasAction: false, canRefine: false }));
+
+    expect(screen.getByRole('group')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('renders only the field when the host disables refinement', () => {
     renderField(makeRefinement(), false);
 
@@ -291,5 +298,165 @@ describe('TextRefinementField', () => {
     expect(alert.textContent).toBe(
       'Could not refine this text. Please try again.',
     );
+  });
+
+  describe('generate mode', () => {
+    const generate = (overrides: Partial<TextRefinementResult> = {}) =>
+      makeRefinement({
+        isGenerateMode: true,
+        isGenerateRequest: true,
+        ...overrides,
+      });
+
+    it('reads Generate with AI on an empty field and triggers the action', async () => {
+      const refinement = generate();
+      renderField(refinement);
+
+      expect(
+        screen.queryByRole('button', { name: 'Refine with AI' }),
+      ).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Generate with AI' }),
+      );
+      expect(refinement.refine).toHaveBeenCalledOnce();
+    });
+
+    it('shows Generating on a disabled action and announces the pending text', () => {
+      renderField(
+        generate({
+          state: TextRefinementState.Pending,
+          isPending: true,
+          canRefine: false,
+        }),
+      );
+
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Generating' })
+          .disabled,
+      ).toBe(true);
+      expect(
+        within(screen.getByRole('status')).getByText('Generating text')
+          .className,
+      ).toContain('sr-only');
+    });
+
+    it('announces the generated text and offers Restore original and Regenerate', () => {
+      renderField(
+        generate({ state: TextRefinementState.Success, canUndo: true }),
+      );
+
+      expect(
+        within(screen.getByRole('status')).getByText('Text generated')
+          .className,
+      ).toContain('sr-only');
+      expect(screen.getByRole('button', { name: 'Regenerate' })).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Restore original' }),
+      ).toBeTruthy();
+    });
+
+    it('shows the generate error copy', () => {
+      renderField(generate({ state: TextRefinementState.Error }));
+
+      expect(
+        screen.getByText('Could not generate this text. Please try again.'),
+      ).toBeTruthy();
+    });
+
+    it('keeps the generate error copy after the field flips back to refine mode', () => {
+      renderField(
+        makeRefinement({
+          state: TextRefinementState.Error,
+          isGenerateMode: false,
+          isGenerateRequest: true,
+        }),
+      );
+
+      expect(
+        screen.getByText('Could not generate this text. Please try again.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Refine with AI' }),
+      ).toBeTruthy();
+    });
+
+    it('keeps the refine wording once the field has text', () => {
+      renderField(
+        makeRefinement({
+          state: TextRefinementState.Error,
+          isGenerateMode: false,
+          isGenerateRequest: false,
+        }),
+      );
+
+      expect(
+        screen.getByText('Could not refine this text. Please try again.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Refine with AI' }),
+      ).toBeTruthy();
+    });
+
+    it('reuses the refine copy for the unchanged result', () => {
+      renderField(generate({ state: TextRefinementState.Unchanged }));
+
+      expect(screen.getByText('No changes were needed.')).toBeTruthy();
+    });
+
+    it('takes the generate wording from the labels', () => {
+      render(
+        <TextRefinementField
+          isEnabled
+          fieldId="description"
+          label="Description"
+          refinement={generate()}
+          disabled={false}
+          labels={{ generateWithAiLabel: 'Draft with AI' }}
+        >
+          <textarea id="description" />
+        </TextRefinementField>,
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Draft with AI' }),
+      ).toBeTruthy();
+    });
+  });
+
+  it('keeps the refine wording for a refinement object without generate fields', () => {
+    const legacy: TextRefinementResult = {
+      state: TextRefinementState.Idle,
+      isPending: false,
+      canRefine: true,
+      canUndo: false,
+      refine: vi.fn(async () => undefined),
+      undo: vi.fn(),
+      reset: vi.fn(),
+    };
+    const field = (refinement: TextRefinementResult) => (
+      <TextRefinementField
+        isEnabled
+        fieldId="description"
+        label="Description"
+        refinement={refinement}
+        disabled={false}
+      >
+        <textarea id="description" />
+      </TextRefinementField>
+    );
+    const { rerender } = render(field(legacy));
+    expect(screen.getByRole('button', { name: 'Refine with AI' })).toBeTruthy();
+
+    rerender(
+      field({ ...legacy, state: TextRefinementState.Pending, isPending: true }),
+    );
+    expect(screen.getByRole('button', { name: 'Refining' })).toBeTruthy();
+    expect(screen.getByText('Refining text')).toBeTruthy();
+
+    rerender(field({ ...legacy, state: TextRefinementState.Error }));
+    expect(
+      screen.getByText('Could not refine this text. Please try again.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/generat/i)).toBeNull();
   });
 });

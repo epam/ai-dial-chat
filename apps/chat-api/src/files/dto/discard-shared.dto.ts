@@ -14,7 +14,7 @@ import {
   BUCKET_NAME_PATTERN,
   BUCKET_NAME_VALIDATION_MESSAGE,
 } from '../../common/validators/bucket-name.pattern';
-import { IsValidFilePath } from './file-path.validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 
 export class DiscardSharedItemDto {
   @IsString()
@@ -26,7 +26,7 @@ export class DiscardSharedItemDto {
 
   @IsString()
   @IsNotEmpty()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @MaxLength(1024)
   @ApiProperty({
     description: 'Relative path within bucket',

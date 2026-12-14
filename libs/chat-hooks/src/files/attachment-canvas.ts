@@ -29,6 +29,7 @@ import type {
   CustomVisualizerDataLayout,
   DisplayAttachment,
   GroupedAttachmentItem,
+  VisualizerColorScheme,
 } from '@epam/ai-dial-chat-shared';
 import {
   base64ToBlob,
@@ -861,6 +862,7 @@ export const resolveVisualizerCanvasContent = async (
   resolvers: AttachmentCanvasUrlResolvers,
   entry: CustomVisualizer,
   themeId: string,
+  colorScheme?: VisualizerColorScheme,
 ): Promise<VisualizerCanvasContent | null> => {
   const result = await resolveAttachmentText(attachment, resolvers);
   if (result == null || typeof result !== 'string') return null;
@@ -885,6 +887,7 @@ export const resolveVisualizerCanvasContent = async (
       height: entry.height,
       mobileHeight: entry.mobileHeight,
       themeId,
+      ...(colorScheme ? { colorScheme } : {}),
     },
     visualizerName: entry.title,
     requestTimeout: entry.requestTimeout,
@@ -913,12 +916,14 @@ export const resolveGroupedVisualizerCanvasContent = (
   resolveAbsoluteUrl: (attachment: DisplayAttachment) => string | undefined,
   entry: ApplicationVisualizer,
   themeId: string,
+  colorScheme?: VisualizerColorScheme,
 ): GroupedVisualizerResolution => {
   const layout: CustomVisualizerDataLayout = {
     width: entry.width,
     height: entry.height,
     mobileHeight: entry.mobileHeight,
     themeId,
+    ...(colorScheme ? { colorScheme } : {}),
   };
 
   const items: GroupedAttachmentItem[] = [];

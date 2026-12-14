@@ -172,11 +172,14 @@ The streaming frontend deliberately continues to use raw `fetch` for
 response body needed by the existing SSE reader.
 
 `ConversationGenerationController` validates a present header before generation starts.
-It must be a single IANA timezone string, no longer than 255 characters, match
-the safe timezone-segment syntax, and be accepted by `Intl.DateTimeFormat`.
-Malformed, unknown, oversized, or multi-value input returns `400 Bad Request`
-without calling DIAL Core. An absent header is accepted for backward
-compatibility.
+It must be a single IANA timezone string, no longer than 255 characters, and
+match the safe timezone-segment syntax. Malformed, oversized, or multi-value
+input returns `400 Bad Request` without calling DIAL Core. A well-formed name
+that `Intl.DateTimeFormat` does not accept (ICU's `Etc/Unknown` placeholder, or
+a zone newer than the server's tz data) is dropped, and the completion runs with
+no timezone: the header is optional context and never blocks generation. An
+absent header is accepted for backward compatibility. The browser never sends
+`Etc/Unknown`: `getBrowserTimezone` resolves it to `undefined`.
 
 The validated value stays request-local. The BFF forwards it unchanged as
 `X-Timezone` through both active upstream paths:
@@ -544,7 +547,7 @@ Possible `generation.api` values:
 | Deployment-details retrieval and caching    | `apps/chat-api/src/deployments/deployments.service.ts`                                                                                                                            |
 | Deployment-capability DTOs and mapping      | `apps/chat-api/src/deployments/dto/raw-deployment.dto.ts`, `apps/chat-api/src/deployments/dto/deployment-item.dto.ts`, and `apps/chat-api/src/deployments/deployments.service.ts` |
 | Message DTO containing `responseId`         | `apps/chat-api/src/conversations/dto/conversation-message.dto.ts`                                                                                                                 |
-| API-selection unit tests                    | `apps/chat-api/src/conversations/generation/generation-api.spec.ts`                                                                                                               |
+| API-selection unit tests                    | `apps/chat-api/src/conversations/generation/tests/generation-api.spec.ts`                                                                                                         |
 | Responses-adapter unit tests                | `apps/chat-api/src/conversations/generation/tests/responses.adapter.{request,input-items,relay}.spec.ts`, fixtures in `responses-adapter.fixtures.ts`                             |
 | Service-level integration                   | `apps/chat-api/src/conversations/tests/conversation.service.spec.ts`                                                                                                              |
 | `features.responsesApiEnabled` flag source  | `apps/chat-api/src/app-config/feature-flags/feature-key.enum.ts`, `apps/chat-api/src/app-config/config-registry/config-registry.constants.ts`                                     |

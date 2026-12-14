@@ -4,7 +4,6 @@ import {
 } from '@epam/ai-dial-chat-shared';
 import { EditorThemes, SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SkillInstructionsFieldProps } from '../../../models/skill-instructions-field-props';
 import { SkillInstructionsField } from '../SkillInstructionsField';
@@ -59,7 +58,7 @@ const buildProps = (
 ): SkillInstructionsFieldProps => ({
   fieldId: 'instructions-field',
   errorId: 'instructions-error',
-  capRef: createRef<HTMLDivElement>(),
+  capRef: vi.fn(),
   value: '# Body',
   onChange: vi.fn(),
   refinement,

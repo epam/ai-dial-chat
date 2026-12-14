@@ -3,10 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
   type FakeResponse,
   type RecordedRequest,
+  refusedAnalyticsUrl,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
@@ -86,6 +88,7 @@ const executed = (server: FakeAnalyticsServer): RecordedRequest[] =>
 
 describe('UsageTotalsService', () => {
   let analytics: FakeAnalyticsServer;
+  let analyticsCalls: ReturnType<typeof trackAnalyticsCalls>;
   let service: UsageTotalsService;
   let logs: Record<
     'log' | 'debug' | 'warn' | 'error',
@@ -110,6 +113,7 @@ describe('UsageTotalsService', () => {
     );
 
   beforeEach(async () => {
+    analyticsCalls = trackAnalyticsCalls();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     analytics = await startFakeAnalytics(adas());
@@ -135,8 +139,13 @@ describe('UsageTotalsService', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-    vi.restoreAllMocks();
+    /*
+     * A failed request can leave calls in flight, each logging its outcome:
+     * let them finish against the fake while this test's spies still hold.
+     */
+    await analyticsCalls.settled();
     await analytics.close();
+    vi.restoreAllMocks();
   });
 
   describe('available totals', () => {
@@ -282,6 +291,22 @@ describe('UsageTotalsService', () => {
   });
 
   describe('unavailable states', () => {
+    it('logs a refused connection as unreachable, not as a 503 ADAS never sent', async () => {
+      vi.stubEnv('ANALYTICS_URL', await refusedAnalyticsUrl());
+      service = buildService();
+
+      await expect(totals()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+
+      expect(logs.error).toHaveBeenCalledWith(
+        'Usage totals (month) unavailable: DIAL Analytics was unreachable',
+      );
+      expect(logged()).not.toContain('503');
+      expect(logged()).not.toContain('Exception');
+    });
+
     it('answers not_configured without any outbound request when ANALYTICS_URL is unset', async () => {
       vi.stubEnv('ANALYTICS_URL', '');
       service = buildService();

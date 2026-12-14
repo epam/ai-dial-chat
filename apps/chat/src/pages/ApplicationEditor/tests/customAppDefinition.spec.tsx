@@ -41,13 +41,15 @@ import { ApplicationEditorKind } from '../../../types/application-editor';
 import { ROUTES } from '../../../types/routes';
 import ApplicationEditorPage from '../ApplicationEditorPage';
 
-const { refinementConfig, mockRefineText } = vi.hoisted(() => ({
-  refinementConfig: {
-    aiTextRefinementAvailable: false,
-    additionalContentLocales: [] as string[],
-  },
-  mockRefineText: vi.fn(),
-}));
+const { refinementConfig, mockRefineText, mockGenerateDescription } =
+  vi.hoisted(() => ({
+    refinementConfig: {
+      aiTextRefinementAvailable: false,
+      additionalContentLocales: [] as string[],
+    },
+    mockRefineText: vi.fn(),
+    mockGenerateDescription: vi.fn(),
+  }));
 vi.mock('../../../hooks/useCanEditUnitEntity', () => {
   const rights = {
     canEdit: () => false,
@@ -69,6 +71,9 @@ vi.mock('../../../context/AppConfigContext', async () => {
 });
 vi.mock('../../../server-api/text-refinement.api', () => ({
   refineText: mockRefineText,
+}));
+vi.mock('../../../server-api/metadata-generation.api', () => ({
+  generateDescription: mockGenerateDescription,
 }));
 vi.mock('../../../context/NotificationContext');
 vi.mock('../../../context/auth/UserContext', () => ({
@@ -215,6 +220,36 @@ describe('ApplicationEditorPage — custom app', () => {
       expect.any(AbortSignal),
     );
     await waitFor(() => expect(description.value).toBe('Refined description'));
+  });
+
+  it('generates the Description from the name on the create form without saving', async () => {
+    refinementConfig.aiTextRefinementAvailable = true;
+    mockGenerateDescription.mockResolvedValue('Generated description');
+    renderPage();
+
+    await user.type(getNameInput(), 'My app');
+    await user.click(
+      screen.getByRole('button', {
+        name: TextRefinementI18nKeys.GenerateAction,
+      }),
+    );
+
+    expect(mockGenerateDescription).toHaveBeenCalledWith(
+      'application',
+      'My app',
+      [],
+      'en',
+      expect.any(AbortSignal),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLTextAreaElement>('textbox', {
+          name: EditorI18nKeys.DescriptionLabel,
+        }).value,
+      ).toBe('Generated description'),
+    );
+    expect(createApplication).not.toHaveBeenCalled();
+    expect(updateApplication).not.toHaveBeenCalled();
   });
 
   const fillValidForm = async () => {

@@ -145,6 +145,11 @@ export interface UseConversationStreamParams {
   /** Host-translated warning shown when the received answer could not be saved. */
   generationPersistenceErrorMessage?: string;
   /**
+   * Host-translated text shown on the message bubble when the backend rejects a
+   * completion because the selected agent was unpublished or deleted. Defaults to {@link DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE}.
+   */
+  deploymentUnavailableMessage?: string;
+  /**
    * Host-translated text shown on an assistant message whose generation was lost: a reloaded
    * chat whose stored copy still ends in the empty placeholder while attach finds nothing
    * running. Defaults to {@link DEFAULT_GENERATION_INTERRUPTED_ERROR_MESSAGE}.

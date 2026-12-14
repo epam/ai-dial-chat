@@ -1,3 +1,4 @@
+import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -75,10 +76,12 @@ describe('Header', () => {
     mockUseTheme.mockReturnValue({
       currentTheme: 'dark',
       selectedTheme: 'dark',
-      currentThemeLogo: 'logo.svg',
+      currentThemeLogoUrl: 'logo.svg',
       themes: [],
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
     mockUseUiFeature.mockImplementation(
       (feature) =>

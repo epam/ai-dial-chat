@@ -10,7 +10,9 @@ import { DEFAULT_RESOURCE_VERSION } from '../../common/utils/resource-identity';
 import { getResourceDisplayNameFallback } from '../../common/utils/resource-name';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { getVersionGroupId } from '../../common/utils/version-group';
+import { BUCKET_URL_SEGMENT_PATTERN } from '../../common/validators/bucket-name.pattern';
 import { HIDDEN_FILE } from '../../constants/dial.constants';
+import { hasHiddenEntityTag } from '../../deployments/utils/hidden-entity-tags.util';
 import type {
   DialToolsetAuthSettingsDto,
   DialToolsetDto,
@@ -137,6 +139,9 @@ export const parseDialToolsetResource = (
   const path = pathSegments.join('/');
   if (!bucket || !path) {
     throw new BadRequestException('Toolset id must include bucket and path');
+  }
+  if (!BUCKET_URL_SEGMENT_PATTERN.test(bucket)) {
+    throw new BadRequestException('Toolset id has an invalid bucket');
   }
 
   return { bucket, path: encodeDialResourcePath(path) };
@@ -456,31 +461,39 @@ export const mapToolsetFeatures = (
  * Applied exactly once, after any raw-level merging (`mergeCustomToolsetDetails`)
  * is done.
  */
-export const mapDialToolsetToDto = (raw: RawDialToolset): DialToolsetDto => ({
-  id: raw.id,
-  toolset: raw.toolset,
-  displayName:
-    raw.displayName ??
-    raw.display_name ??
-    getResourceDisplayNameFallback(raw.id),
-  displayVersion: raw.displayVersion ?? raw.display_version,
-  versionGroupId: getVersionGroupId(raw.id),
-  description: raw.description,
-  iconUrl: raw.iconUrl ?? raw.icon_url,
-  owner: raw.owner,
-  object: raw.object,
-  status: raw.status,
-  descriptionKeywords: raw.descriptionKeywords ?? raw.description_keywords,
-  reference: raw.reference,
-  maxRetryAttempts: raw.maxRetryAttempts ?? raw.max_retry_attempts,
-  createdAt: raw.createdAt ?? raw.created_at,
-  updatedAt: raw.updatedAt ?? raw.updated_at,
-  features: mapToolsetFeatures(raw.features),
-  endpoint: raw.endpoint,
-  transport: raw.transport,
-  allowedTools: raw.allowedTools ?? raw.allowed_tools,
-  authSettings: mapAuthSettings(getRawAuthSettings(raw)),
-});
+export const mapDialToolsetToDto = (
+  raw: RawDialToolset,
+  hiddenTags: ReadonlySet<string>,
+): DialToolsetDto => {
+  const descriptionKeywords =
+    raw.descriptionKeywords ?? raw.description_keywords;
+  return {
+    id: raw.id,
+    toolset: raw.toolset,
+    displayName:
+      raw.displayName ??
+      raw.display_name ??
+      getResourceDisplayNameFallback(raw.id),
+    displayVersion: raw.displayVersion ?? raw.display_version,
+    versionGroupId: getVersionGroupId(raw.id),
+    description: raw.description,
+    iconUrl: raw.iconUrl ?? raw.icon_url,
+    owner: raw.owner,
+    object: raw.object,
+    status: raw.status,
+    descriptionKeywords,
+    isHidden: hasHiddenEntityTag(descriptionKeywords, hiddenTags),
+    reference: raw.reference,
+    maxRetryAttempts: raw.maxRetryAttempts ?? raw.max_retry_attempts,
+    createdAt: raw.createdAt ?? raw.created_at,
+    updatedAt: raw.updatedAt ?? raw.updated_at,
+    features: mapToolsetFeatures(raw.features),
+    endpoint: raw.endpoint,
+    transport: raw.transport,
+    allowedTools: raw.allowedTools ?? raw.allowed_tools,
+    authSettings: mapAuthSettings(getRawAuthSettings(raw)),
+  };
+};
 
 export const mergeCustomToolsetDetails = (
   customToolset: RawDialToolset,

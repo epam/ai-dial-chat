@@ -371,6 +371,18 @@ Write host overrides with CSS logical properties (`margin-inline-start`,
 
 The form accepts optional `onRefineDescription` and `onRefineInstructions` callbacks, each `(value: string, signal: AbortSignal) => Promise<string>`. Each callback independently opts its field into refinement; omit it to hide the action. The host owns transport, availability, purpose selection, and translations. Success and Restore original call `onValuesChange` and participate in dirty tracking. Changing `initialValues` identity cancels requests and resets Undo, even for equal text.
 
+`onGenerateDescription` (a `DescriptionGenerationCallback` from `@epam/ai-dial-chat-shared`) writes a Description for an empty field: the action then reads `generateWithAiLabel` ("Generate with AI") from the refinement labels and calls it with `{ name, topics: [] }` from the current form; a filled Description is still refined by `onRefineDescription`. The generate action is disabled while the Name is blank; Refine on a filled Description is not. It shares the one-request-at-a-time lock with refinement, never touches Instructions refinement, and the library holds no endpoint, model, translation or feature-flag knowledge.
+
+```tsx
+<SkillEditor
+  {...editorProps}
+  onRefineDescription={refineDescription}
+  onGenerateDescription={({ name }, signal) =>
+    generateDescription(name, signal)
+  }
+/>
+```
+
 While a field refines, its control is read-only and keeps showing the text that was sent, and its action reads "Refining" with a spinner; the other field stays editable. An edit that still reaches the refining field (a Markdown toolbar action) aborts and invalidates its request. Both Refine actions and Save are disabled during a request; Cancel/Back abort before invoking the host. Late responses are ignored even if the callback ignores its signal. After a result the field offers "Restore original" and "Regenerate" instead of "Refine with AI"; Regenerate refines the original draft again for a fresh variant, and Restore original restores that draft exactly. Manual/external edits, callback removal, submission, and leaving the editor clear the baseline. Errors preserve text and allow retry. Identical output announces no change without writing the value.
 
 Optional label overrides (English defaults):

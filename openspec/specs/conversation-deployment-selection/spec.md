@@ -15,26 +15,15 @@ Choosing the deployment a conversation runs on at creation time, and restoring t
   example: 'applications/catalog/Untitled%20app%201__0.0.1',
   minLength: 1,
   maxLength: 256,
-  pattern: DEPLOYMENT_ID_PATTERN.source,
 })
 @IsString()
 @MinLength(1)
 @MaxLength(256)
-@Matches(DEPLOYMENT_ID_PATTERN, {
-  message: DEPLOYMENT_ID_VALIDATION_MESSAGE,
-})
+@IsDialResourceId()
 deploymentId!: string;
 ```
 
-Where `DEPLOYMENT_ID_PATTERN` is defined in `apps/chat-api/src/common/validators/deployment-id.pattern.ts`:
-
-```ts
-export const DEPLOYMENT_ID_PATTERN = /^(?:[\w.\-:@/()]|%[\dA-Fa-f]{2})+$/;
-export const DEPLOYMENT_ID_VALIDATION_MESSAGE =
-  '$property must contain only supported characters or valid percent-encoded bytes';
-```
-
-The pattern allows word characters, `.`, `-`, `:`, `@`, `/`, `(`, `)`, and valid `%XX` bytes. No default is allowed. If `deploymentId` is absent or fails validation, `ValidationPipe` MUST respond 400.
+`IsDialResourceId` (`apps/chat-api/src/common/validators/dial-resource-id.validator.ts`) accepts a DIAL Core resource id in URL form: any character DIAL Core accepts in a name, including `& : ; , =` and spaces, valid `%XX` bytes, and no empty, `.` or `..` segment (raw or percent-encoded), `\`, `{`, `}`, `"`, `?`, `#`, control character or malformed `%` escape. No default is allowed. If `deploymentId` is absent or fails validation, `ValidationPipe` MUST respond 400.
 
 The Swagger `@ApiResponse({ status: 400 })` annotation on the `createConversation` handler MUST list missing/invalid `deploymentId` as an example of a 400 case.
 
