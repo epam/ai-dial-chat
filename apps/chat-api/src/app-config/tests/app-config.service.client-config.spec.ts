@@ -35,6 +35,16 @@ describe('AppConfigService', () => {
       ).toEqual(origins);
     });
 
+    it('exposes the configured markdown image origins', async () => {
+      const origins = ['https://img.example.com', 'https://*.cdn.example.org'];
+      const { service } = makeService(async (key) =>
+        key === 'markdown.allowedImageOrigins' ? origins : undefined,
+      );
+      expect(
+        (await service.getClientConfig(ctx)).config.markdownImageAllowedOrigins,
+      ).toEqual(origins);
+    });
+
     it('exposes the configured project context limits together', async () => {
       const { service } = buildResolutionStack({
         PROJECT_CONTEXT_MAX_FILES: '500',
@@ -231,6 +241,7 @@ describe('AppConfigService', () => {
       expect(result.config.overlayEnabled).toBe(false);
       expect(result.config.overlayAllowedOrigins).toEqual([]);
       expect(result.config.allowedConnectOrigins).toEqual([]);
+      expect(result.config.markdownImageAllowedOrigins).toEqual([]);
       expect(result.config.enabledUiFeatures).toBeNull();
       expect(result.config.announcementHtml).toBeNull();
       expect(result.config.footerHtmlMessage).toBe('');

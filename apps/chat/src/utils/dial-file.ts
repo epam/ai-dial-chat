@@ -33,7 +33,7 @@ export const resolveDialFileDownloadUrl = (
   const resolved = resolveDialFileBucketAndPath(fileId);
   if (!resolved) return undefined;
   const params = new URLSearchParams(resolved);
-  return `/api/v1/files/download?${params.toString()}`;
+  return `${ApiEndpoints.FILES_DOWNLOAD}?${params.toString()}`;
 };
 
 /**

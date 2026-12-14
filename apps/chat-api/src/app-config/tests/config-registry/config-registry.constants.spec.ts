@@ -400,12 +400,12 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('declares exactly the 56 known keys: 15 managed, 32 local-only and 9 eligible', () => {
-    expect(CONFIG_DEFINITIONS).toHaveLength(56);
+  it('declares exactly the 57 known keys: 15 managed, 33 local-only and 9 eligible', () => {
+    expect(CONFIG_DEFINITIONS).toHaveLength(57);
     expect(managed).toHaveLength(15);
     expect(
       CONFIG_DEFINITIONS.filter((d) => localOnlyReasonOf(d) !== undefined),
-    ).toHaveLength(32);
+    ).toHaveLength(33);
     expect(
       CONFIG_DEFINITIONS.filter((d) => d.management === undefined),
     ).toHaveLength(9);
@@ -492,6 +492,7 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     ['overlay.enabled', LocalOnlyReason.SecurityPolicy],
     ['overlay.allowedOrigins', LocalOnlyReason.SecurityPolicy],
     ['documents.allowedConnectOrigins', LocalOnlyReason.SecurityPolicy],
+    ['markdown.allowedImageOrigins', LocalOnlyReason.SecurityPolicy],
     ['customVisualizers', LocalOnlyReason.SecurityPolicy],
     ['applicationVisualizers', LocalOnlyReason.SecurityPolicy],
     ['features.visualizerSendMessages', LocalOnlyReason.SecurityPolicy],

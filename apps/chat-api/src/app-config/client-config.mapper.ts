@@ -45,8 +45,8 @@ const isSpendingLimitsMode = (value: unknown): value is SpendingLimitsMode =>
  * `ConfigService`) and `catalogCreationPermissions` (evaluated from the
  * server-only `CATALOG_CREATION_ROLES`, which is not a registry key) are
  * assembled by `AppConfigService` itself. `Required` keeps
- * `allowedConnectOrigins`, which is optional in the DTO, always present, as the
- * response has always emitted it.
+ * `allowedConnectOrigins` and `markdownImageAllowedOrigins`, which are optional
+ * in the DTO, always present, as the response always emits them.
  */
 export type MappedClientConfig = Required<
   Omit<
@@ -174,6 +174,7 @@ export const createDefaultClientConfig = (): MappedClientConfig => ({
   overlayEnabled: false,
   overlayAllowedOrigins: [],
   allowedConnectOrigins: [],
+  markdownImageAllowedOrigins: [],
   announcementHtml: null,
   announcementTitle: null,
   announcementDescription: null,
@@ -286,6 +287,12 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
     [
       'documents.allowedConnectOrigins',
       defineMapping('allowedConnectOrigins', ({ resolved }) =>
+        Array.isArray(resolved) ? resolved : [],
+      ),
+    ],
+    [
+      'markdown.allowedImageOrigins',
+      defineMapping('markdownImageAllowedOrigins', ({ resolved }) =>
         Array.isArray(resolved) ? resolved : [],
       ),
     ],

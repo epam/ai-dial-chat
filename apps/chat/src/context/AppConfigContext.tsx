@@ -88,6 +88,8 @@ export interface AppConfigState {
     overlayEnabled: boolean;
     overlayAllowedOrigins: string[];
     allowedConnectOrigins: string[];
+    /** Cross-origin hosts Markdown images may load from (`MARKDOWN_IMAGE_ALLOWED_ORIGINS`); empty blocks them all. */
+    markdownImageAllowedOrigins: string[];
     enabledUiFeatures: string[] | null;
     announcementHtml: string | null;
     announcementTitle: string | null;
@@ -173,6 +175,7 @@ const INITIAL_STATE: ProviderState = {
     overlayEnabled: false,
     overlayAllowedOrigins: [],
     allowedConnectOrigins: [],
+    markdownImageAllowedOrigins: [],
     enabledUiFeatures: null,
     announcementHtml: null,
     announcementTitle: null,
@@ -240,6 +243,8 @@ const toProviderState = (
       overlayEnabled: response.config?.overlayEnabled ?? false,
       overlayAllowedOrigins: response.config?.overlayAllowedOrigins ?? [],
       allowedConnectOrigins: response.config?.allowedConnectOrigins ?? [],
+      markdownImageAllowedOrigins:
+        response.config?.markdownImageAllowedOrigins ?? [],
       enabledUiFeatures: response.config?.enabledUiFeatures ?? null,
       announcementHtml: response.config?.announcementHtml ?? null,
       announcementTitle: response.config?.announcementTitle ?? null,

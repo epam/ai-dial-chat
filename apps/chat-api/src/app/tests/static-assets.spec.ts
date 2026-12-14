@@ -52,6 +52,7 @@ const createStaticTestApp = async (
   cspMode = CspMode.Enforce,
   reportUri?: string,
   allowedConnectOrigins: string[] = [],
+  allowedImageOrigins: string[] = [],
 ): Promise<INestApplication> => {
   const app = await NestFactory.create(StaticTestModule, { logger: false });
   /* The app declarations use Helmet's CJS types; Vitest resolves its ESM types. */
@@ -67,6 +68,7 @@ const createStaticTestApp = async (
       cspMode,
       reportUri,
       allowedConnectOrigins,
+      allowedImageOrigins,
     }),
   );
   await app.init();
@@ -140,6 +142,42 @@ describe('static assets serving', () => {
               directive.startsWith('script-src '),
             ),
           ).not.toContain(origin);
+        }
+      }
+    },
+  );
+
+  it.each([CspMode.Enforce, CspMode.ReportOnly])(
+    'lists markdown image origins in img-src of every HTML policy in %s mode',
+    async (mode) => {
+      await app.close();
+      const origin = 'https://img.example.com';
+      app = await createStaticTestApp(
+        staticRoot,
+        overlaySandboxRoot,
+        true,
+        mode,
+        undefined,
+        [],
+        [origin],
+      );
+
+      for (const path of ['/', '/conversation/123', '/overlay-sandbox/']) {
+        const response = await request(app.getHttpServer())
+          .get(path)
+          .expect(200);
+        const policies = [response.headers['content-security-policy']];
+        if (mode === CspMode.ReportOnly) {
+          policies.push(
+            response.headers['content-security-policy-report-only'],
+          );
+        }
+        for (const policy of policies) {
+          const directives: string[] = policy.split(';');
+          expect(
+            directives.find((directive) => directive.startsWith('img-src ')),
+          ).toContain(origin);
+          expect(directives).toContain("connect-src 'self' blob:");
         }
       }
     },

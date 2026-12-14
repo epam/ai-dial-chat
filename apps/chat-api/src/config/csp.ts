@@ -9,6 +9,8 @@ export const CSP_NONCE_PLACEHOLDER = '__DIAL_CSP_NONCE__';
 
 interface CspOptions {
   allowedConnectOrigins?: string[];
+  /** Markdown image origins (`MARKDOWN_IMAGE_ALLOWED_ORIGINS`) appended to `img-src`. */
+  allowedImageOrigins?: string[];
   nonce?: string;
   /** Hash sources (`sha256-<base64>`) of the inline scripts the served HTML carries. */
   scriptHashes?: string[];
@@ -140,6 +142,7 @@ export const createHelmetOptions = (
   secureTransport = true,
   {
     allowedConnectOrigins = [],
+    allowedImageOrigins = [],
     nonce,
     scriptHashes = [],
     allowWasm = false,
@@ -185,7 +188,7 @@ export const createHelmetOptions = (
       ],
       scriptSrcAttr: ["'none'"],
       workerSrc: ["'self'", 'blob:'],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:', ...allowedImageOrigins],
       mediaSrc: ["'self'", 'blob:'],
       connectSrc: ["'self'", 'blob:', ...allowedConnectOrigins],
       frameSrc: buildFrameSrcDirective(allowedIframeOrigins),

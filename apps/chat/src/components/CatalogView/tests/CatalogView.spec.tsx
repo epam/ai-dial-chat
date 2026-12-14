@@ -828,6 +828,7 @@ describe('CatalogView', () => {
         overlayEnabled: false,
         overlayAllowedOrigins: [],
         allowedConnectOrigins: [],
+        markdownImageAllowedOrigins: [],
         enabledUiFeatures: null,
         announcementHtml: null,
         announcementTitle: null,

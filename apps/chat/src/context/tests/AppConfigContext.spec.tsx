@@ -79,6 +79,7 @@ describe('AppConfigContext', () => {
     expect(result.current.config.overlayEnabled).toBe(false);
     expect(result.current.config.overlayAllowedOrigins).toEqual([]);
     expect(result.current.config.allowedConnectOrigins).toEqual([]);
+    expect(result.current.config.markdownImageAllowedOrigins).toEqual([]);
     expect(result.current.config.enabledUiFeatures).toBeNull();
     expect(result.current.config.announcementHtml).toBeNull();
     expect(result.current.config.customVisualizers).toEqual([]);
@@ -156,6 +157,7 @@ describe('AppConfigContext', () => {
         overlayEnabled: true,
         overlayAllowedOrigins: ['https://partner.example.com'],
         allowedConnectOrigins: ['https://documents.example.com'],
+        markdownImageAllowedOrigins: ['https://img.example.com'],
       },
       metadata: { resolvedAt: '2026-06-22T00:00:00.000Z', cacheTtlSeconds: 60 },
     } as unknown as ClientConfigResponseDto);
@@ -171,6 +173,9 @@ describe('AppConfigContext', () => {
     ]);
     expect(result.current.config.overlayAllowedOrigins).toEqual([
       'https://partner.example.com',
+    ]);
+    expect(result.current.config.markdownImageAllowedOrigins).toEqual([
+      'https://img.example.com',
     ]);
   });
 

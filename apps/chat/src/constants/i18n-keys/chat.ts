@@ -44,6 +44,7 @@ export enum ChatI18nKeys {
   Thinking = 'chat.thinking',
   ScrollableTable = 'chat.scrollableTable',
   ScrollableFormula = 'chat.scrollableFormula',
+  BlockedExternalImage = 'chat.blockedExternalImage',
   ScrollableCode = 'chat.scrollableCode',
   MarkdownTableTitle = 'chat.markdownTableTitle',
   ShowMoreUserMessage = 'chat.showMoreUserMessage',
