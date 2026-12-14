@@ -11,7 +11,7 @@ import { vi } from 'vitest';
  * files. Each spec keeps its own `vi.mock` line per path and delegates the
  * factory body here:
  *
- *   vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) =>
+ *   vi.mock('@epam/ai-dial-chat-hooks/attachments', async (importOriginal) =>
  *     (await import('./conversation-message-item-mocks')).mockChatHooks(
  *       importOriginal,
  *     ),
@@ -39,16 +39,30 @@ type ModuleMock = Promise<Record<string, unknown>>;
 export const mockHandleAttachmentClick = vi.fn();
 export const mockOpenCanvas = vi.fn();
 
+const DEFAULT_THEME_STATE = {
+  currentTheme: 'dark',
+  colorScheme: 'dark',
+  isLoading: false,
+};
+
+/* What the mocked `useTheme` returns; reset by `resetCapturedMessageItemProps`. */
+export const mockThemeState = { ...DEFAULT_THEME_STATE };
+
 export let capturedActions: MessageActionsProps | undefined;
 export let capturedLabels:
   ComponentProps<typeof MessageBubble>['labels'] | undefined;
+export let capturedCodeBlockTheme: ComponentProps<
+  typeof MessageBubble
+>['codeBlockTheme'];
 export let capturedStageGroupProps:
   { stages: unknown[]; labels?: Record<string, unknown> } | undefined;
 
 export const resetCapturedMessageItemProps = (): void => {
   capturedActions = undefined;
   capturedLabels = undefined;
+  capturedCodeBlockTheme = undefined;
   capturedStageGroupProps = undefined;
+  Object.assign(mockThemeState, DEFAULT_THEME_STATE);
 };
 
 /* The real connector mounts an iframe and subscribes to window messages; the
@@ -63,7 +77,9 @@ export const mockChatHooks = async (
   importOriginal: ImportOriginal,
 ): ModuleMock => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/attachments')
+    >();
   return {
     ...actual,
     useAttachmentAction: () => ({
@@ -103,6 +119,7 @@ export const mockConversationMessages = async (
     MessageBubble: (props: ComponentProps<typeof actual.MessageBubble>) => {
       capturedActions = props.actions;
       capturedLabels = props.labels;
+      capturedCodeBlockTheme = props.codeBlockTheme;
       return <actual.MessageBubble {...props} />;
     },
   };
@@ -123,7 +140,7 @@ export const mockAttachmentCanvas = async (
 };
 
 export const mockThemeContext = () => ({
-  useTheme: () => ({ currentTheme: 'dark' }),
+  useTheme: () => mockThemeState,
 });
 
 export const mockVisualizerConnector = async (

@@ -1,4 +1,4 @@
-import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks';
+import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks/utils';
 import { ROUTES } from '../types/routes';
 import type { SettingsTabs } from '../types/settings-tabs';
 

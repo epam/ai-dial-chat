@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingsI18nKeys } from '../../constants/translation-keys';
 import { useTheme } from '../../context/ThemeContext';
+import type { SystemThemePair } from '../../models/theme';
 import { ThemeId } from '../../types/theme-id';
 
 export interface ThemeOption {
@@ -23,16 +24,17 @@ const THEME_LABEL_KEYS: Record<string, SettingsI18nKeys> = {
 };
 
 /*
- * Light and Dark always lead the picker, whatever order the themes host lists
- * them in — `config.json` order is incidental, not a product decision, and a
- * file that happens to list `dark` first must not reorder the picker. Any other
- * theme follows in configuration order.
+ * The themes `system` follows lead the picker, light member first, whatever
+ * order the themes host lists them in — `config.json` order is incidental, not
+ * a product decision. Without a system pair, `light` and `dark` lead when
+ * configured. Any other theme follows in configuration order.
  */
-const PINNED_THEME_IDS: string[] = [ThemeId.Light, ThemeId.Dark];
+const getPinnedIds = (pair: SystemThemePair | null): string[] =>
+  pair ? [pair.light, pair.dark] : [ThemeId.Light, ThemeId.Dark];
 
-const getPinnedRank = (id: string) => {
-  const index = PINNED_THEME_IDS.indexOf(id);
-  return index === -1 ? PINNED_THEME_IDS.length : index;
+const getPinnedRank = (pinnedIds: readonly string[], id: string) => {
+  const index = pinnedIds.indexOf(id);
+  return index === -1 ? pinnedIds.length : index;
 };
 
 /**
@@ -40,18 +42,19 @@ const getPinnedRank = (id: string) => {
  * rather than from a hardcoded light/dark/system triple.
  *
  * `system` is not a configured theme — it is a synthetic option that follows
- * `prefers-color-scheme`, so it is only offered when both themes it resolves
- * to are actually available.
+ * `prefers-color-scheme`, so it is only offered when the catalog has a system
+ * pair: its `systemThemeIds`, or both `light` and `dark`.
  */
 export const useThemeOptions = () => {
-  const { themes, selectedTheme, setTheme } = useTheme();
+  const { themes, systemThemePair, selectedTheme, setTheme } = useTheme();
   const { t } = useTranslation();
 
   const options = useMemo<ThemeOption[]>(() => {
     const configured = themes ?? [];
+    const pinnedIds = getPinnedIds(systemThemePair);
     // `sort` is stable, so unpinned themes keep their configuration order.
     const ordered = [...configured].sort(
-      (a, b) => getPinnedRank(a.id) - getPinnedRank(b.id),
+      (a, b) => getPinnedRank(pinnedIds, a.id) - getPinnedRank(pinnedIds, b.id),
     );
     const themeOptions = ordered.map((theme) => {
       const labelKey = THEME_LABEL_KEYS[theme.id];
@@ -61,9 +64,7 @@ export const useThemeOptions = () => {
       };
     });
 
-    const hasLight = configured.some((theme) => theme.id === ThemeId.Light);
-    const hasDark = configured.some((theme) => theme.id === ThemeId.Dark);
-    if (hasLight && hasDark) {
+    if (systemThemePair) {
       themeOptions.push({
         value: ThemeId.System,
         label: t(SettingsI18nKeys.ThemeSystem),
@@ -71,7 +72,7 @@ export const useThemeOptions = () => {
     }
 
     return themeOptions;
-  }, [t, themes]);
+  }, [t, themes, systemThemePair]);
 
   return { options, selectedTheme, setTheme };
 };

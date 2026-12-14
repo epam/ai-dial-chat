@@ -631,7 +631,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -711,7 +710,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -791,7 +789,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -864,7 +861,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -949,7 +945,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -3614,7 +3609,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3680,7 +3674,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3752,7 +3745,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3834,7 +3826,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3901,7 +3892,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3985,7 +3975,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -7480,6 +7469,69 @@
         "security": []
       }
     },
+    "/api/v1/themes/assets/{assetId}": {
+      "get": {
+        "description": "Returns the bytes of a branding asset registered in the theme catalog, after checking its declared size and SHA-256, with the media type the catalog registers. The asset ID carries the content hash, so the response may be cached for a year.",
+        "operationId": "getThemeAsset",
+        "parameters": [
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "description": "Branding asset ID: lowercase letters, digits and dashes, at most 96 characters, ending with the first 16 hex characters of its SHA-256.",
+            "schema": {
+              "example": "acme-logo-3f9a1c2b7d4e5f60",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The asset bytes with the registered media type",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "assetId fails its allowlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "statusCode": 400,
+                    "message": ["assetId must be a lowercase asset identifier"],
+                    "error": "Bad Request"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The current theme catalog does not register the asset (no asset request is made), or the theme configuration itself is not found"
+          },
+          "502": {
+            "description": "The themes host returned an error for the asset or the configuration, the configuration is invalid, or the bytes do not match the registered size or hash"
+          },
+          "503": {
+            "description": "The themes host is not configured, or the asset or configuration request timed out or could not reach it"
+          }
+        },
+        "summary": "Get a branding asset",
+        "tags": ["themes"],
+        "security": []
+      }
+    },
     "/api/v1/celebrations": {
       "get": {
         "description": "Returns the validated celebration index: every published pack version and the default pack per event. Cached for 60 seconds, with an ETag; manifest paths and hashes are never exposed.",
@@ -9072,9 +9124,9 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "The skill's resource path within the bucket",
+            "description": "The path of the grouping folder to create within the bucket (a trailing slash is allowed)",
             "schema": {
-              "example": "team-a/docs-helper",
+              "example": "team-a/",
               "type": "string"
             }
           }
@@ -9142,9 +9194,9 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "The skill's resource path within the bucket",
+            "description": "The existing grouping folder path within the bucket (a trailing slash is allowed)",
             "schema": {
-              "example": "team-a/docs-helper",
+              "example": "team-a/",
               "type": "string"
             }
           },
@@ -13097,6 +13149,130 @@
         "tags": ["text-refinement"]
       }
     },
+    "/api/v1/metadata-generation/description": {
+      "post": {
+        "description": "Writes a short Description from the entity name and tags sent in the body, using the utility model and the caller credentials. Reads and saves no entity and caches nothing.",
+        "operationId": "generateDescription",
+        "parameters": [
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateDescriptionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated single-line Description",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedDescriptionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, unknown or unsupported entity type, blank name, over-limit field or invalid X-DIAL-BUDGET header"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "CSRF or model permission denied"
+          },
+          "429": {
+            "description": "DIAL Core quota or rate limit exceeded"
+          },
+          "502": {
+            "description": "Upstream failure or unusable output"
+          },
+          "503": {
+            "description": "Utility model unconfigured, network unavailable or 30-second deadline exceeded"
+          }
+        },
+        "summary": "Generate a Description from entity metadata",
+        "tags": ["metadata-generation"]
+      }
+    },
+    "/api/v1/metadata-generation/icon": {
+      "post": {
+        "description": "Generates an icon from the entity name, description and tags sent in the body with the configured icon generation model, and writes it as a new file in the caller bucket. Uses no other model. Changes no entity and caches nothing.",
+        "operationId": "generateIcon",
+        "parameters": [
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateIconRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "DIAL file reference of the newly written icon",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedIconDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, unsupported entity type (prompts and skills have no icon), blank name, over-limit field or invalid X-DIAL-BUDGET header"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "CSRF or model permission denied"
+          },
+          "429": {
+            "description": "DIAL Core quota or rate limit exceeded"
+          },
+          "502": {
+            "description": "Upstream or storage failure, or no usable image or SVG in the reply"
+          },
+          "503": {
+            "description": "Icon generation model unconfigured, network unavailable or 60-second deadline exceeded"
+          }
+        },
+        "summary": "Generate an icon from entity metadata",
+        "tags": ["metadata-generation"]
+      }
+    },
     "/api/v1/custom-api/{id}": {
       "get": {
         "description": "Dispatches an authenticated request to the exact Core path configured for this operation ID under CUSTOM_CORE_API_CONFIG, using the caller's own session access token and the operation's configured method; a different method returns 405. Core remains the authority for route role authorization and business rate limits; this endpoint adds no BFF business schema or field filtering, so the response is an opaque JSON value the calling application must validate for its own domain. Query parameters are accepted only by the names the operation allowlists (each at most once); they are not declared here because each deployment configures its own. A caller passing them builds the request URL itself on the generated client's Configuration.fetchApi — a documented generator gap.",
@@ -14017,6 +14193,11 @@
           "aiTextRefinementAvailable": {
             "type": "boolean",
             "description": "Whether a text refinement model is configured. Missing means unavailable.",
+            "example": false
+          },
+          "iconGenerationAvailable": {
+            "type": "boolean",
+            "description": "Whether an icon generation model is configured. Independent of the text refinement model. Missing means unavailable.",
             "example": false
           },
           "skillUploadMaxFiles": {
@@ -19041,8 +19222,7 @@
             "description": "ID of the catalog item (model or application) to use for this conversation. May contain percent-encoded bytes.",
             "example": "applications/catalog/Untitled%20app%201__0.0.1",
             "minLength": 1,
-            "maxLength": 256,
-            "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$"
+            "maxLength": 256
           },
           "custom_content": {
             "description": "Extra DIAL payload attached to the first user message",
@@ -21088,8 +21268,7 @@
             "type": "string",
             "description": "Model deployment ID that produced the response",
             "example": "anthropic.claude-v3-sonnet",
-            "maxLength": 256,
-            "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$"
+            "maxLength": 256
           },
           "rate": {
             "type": "number",
@@ -21191,6 +21370,93 @@
         },
         "required": ["themes", "images"]
       },
+      "ThemeAssetMediaType": {
+        "type": "string",
+        "enum": ["image/svg+xml", "image/png"],
+        "description": "Media type the asset is served with."
+      },
+      "ThemeCatalogAssetDto": {
+        "type": "object",
+        "properties": {
+          "mediaType": {
+            "description": "Media type the asset is served with.",
+            "example": "image/svg+xml",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeAssetMediaType"
+              }
+            ]
+          },
+          "bytes": {
+            "type": "number",
+            "description": "Exact byte length of the asset.",
+            "example": 6287
+          },
+          "sha256": {
+            "type": "string",
+            "description": "Lowercase hex SHA-256 of the asset bytes.",
+            "example": "3f9a1c2b7d4e5f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+          }
+        },
+        "required": ["mediaType", "bytes", "sha256"]
+      },
+      "ThemeCatalogSystemThemeIdsDto": {
+        "type": "object",
+        "properties": {
+          "light": {
+            "type": "string",
+            "description": "Theme ID used while the OS prefers a light scheme.",
+            "example": "light"
+          },
+          "dark": {
+            "type": "string",
+            "description": "Theme ID used while the OS prefers a dark scheme.",
+            "example": "dark"
+          }
+        },
+        "required": ["light", "dark"]
+      },
+      "ThemeCatalogPackRefDto": {
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string",
+            "description": "Pack ID, lowercase kebab-case.",
+            "example": "new-year-default"
+          },
+          "version": {
+            "type": "string",
+            "description": "Pack version, strict semver.",
+            "example": "1.5.1"
+          }
+        },
+        "required": ["packId", "version"]
+      },
+      "ThemeColorScheme": {
+        "type": "string",
+        "enum": ["light", "dark"],
+        "description": "Whether the theme paints light or dark surfaces. Absent: the client infers it."
+      },
+      "ThemeCatalogBrandingDto": {
+        "type": "object",
+        "properties": {
+          "logoAssetId": {
+            "type": "string",
+            "description": "Asset ID of the header logo for this theme.",
+            "example": "acme-logo-3f9a1c2b7d4e5f60"
+          },
+          "faviconAssetId": {
+            "type": "string",
+            "description": "Asset ID of the favicon for this theme.",
+            "example": "acme-favicon-0b1c2d3e4f5a6b7c"
+          },
+          "welcomeIconAssetId": {
+            "type": "string",
+            "description": "Asset ID of the empty-chat welcome icon for this theme.",
+            "example": "acme-welcome-8e2d4a6c0f1b3957"
+          }
+        }
+      },
       "ThemeCatalogThemeDto": {
         "type": "object",
         "properties": {
@@ -21219,6 +21485,36 @@
             "type": "string",
             "description": "Theme logo file name, usable with GET /api/themes/icon. From the legacy `app-logo` key.",
             "example": "logo-dark.svg"
+          },
+          "colorScheme": {
+            "description": "Whether the theme paints light or dark surfaces. Absent: the client infers it.",
+            "example": "dark",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeColorScheme"
+              }
+            ]
+          },
+          "branding": {
+            "description": "Theme-specific branding. Only references to registered assets are kept.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeCatalogBrandingDto"
+              }
+            ]
+          },
+          "celebrationPacks": {
+            "type": "object",
+            "description": "Preferred celebration pack per event ID. Shape-checked only; the client uses a binding only when the celebration index lists it.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ThemeCatalogPackRefDto"
+            },
+            "example": {
+              "new-year": {
+                "packId": "new-year-default",
+                "version": "1.5.1"
+              }
+            }
           }
         },
         "required": ["id", "displayName", "colors"]
@@ -21266,6 +21562,36 @@
       "ThemeCatalogDto": {
         "type": "object",
         "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "description": "Catalog schema version. Absent: a legacy catalog.",
+            "example": 1
+          },
+          "revision": {
+            "type": "string",
+            "description": "Catalog revision published by the themes host.",
+            "example": "2026-12-10.1"
+          },
+          "defaultThemeId": {
+            "type": "string",
+            "description": "Theme a user who has never chosen gets. Always names a served theme.",
+            "example": "light"
+          },
+          "systemThemeIds": {
+            "description": "Themes the System option follows. Both name served themes and differ.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeCatalogSystemThemeIdsDto"
+              }
+            ]
+          },
+          "assets": {
+            "type": "object",
+            "description": "Registered branding assets keyed by asset ID. Upstream paths are not exposed.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ThemeCatalogAssetDto"
+            }
+          },
           "themes": {
             "description": "Every valid configured theme, in configuration order.",
             "type": "array",
@@ -23820,6 +24146,115 @@
           }
         },
         "required": ["text"]
+      },
+      "MetadataGenerationEntityType": {
+        "type": "string",
+        "enum": ["application", "toolset", "prompt", "skill"],
+        "description": "Kind of entity the Description is for"
+      },
+      "GenerateDescriptionRequestDto": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "description": "Kind of entity the Description is for",
+            "example": "application",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetadataGenerationEntityType"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Nonblank entity name as typed in the editor, at most 256 Unicode code points",
+            "example": "Travel Policy Helper"
+          },
+          "topics": {
+            "maxItems": 20,
+            "description": "Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each",
+            "example": ["travel", "hr"],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "type": "string",
+            "maxLength": 35,
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$",
+            "description": "BCP 47 tag of the language to write in, usually the editor UI language. Missing means the language of the name, else English",
+            "example": "en"
+          }
+        },
+        "required": ["entityType", "name"]
+      },
+      "GeneratedDescriptionDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Plain-text, single-line Description of at most 500 characters",
+            "example": "Helps employees find and understand the company travel policy."
+          }
+        },
+        "required": ["description"]
+      },
+      "MetadataGenerationIconEntityType": {
+        "type": "string",
+        "enum": ["application", "toolset"],
+        "description": "Kind of entity the icon is for; prompts and skills have no icon"
+      },
+      "GenerateIconRequestDto": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "description": "Kind of entity the icon is for; prompts and skills have no icon",
+            "example": "toolset",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetadataGenerationIconEntityType"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Nonblank entity name as typed in the editor, at most 256 Unicode code points",
+            "example": "GitHub Tools"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Description as typed in the editor, at most 2000 Unicode code points",
+            "example": "Search repositories and review pull requests."
+          },
+          "topics": {
+            "maxItems": 20,
+            "description": "Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each",
+            "example": ["git"],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["entityType", "name"]
+      },
+      "GeneratedIconDto": {
+        "type": "object",
+        "properties": {
+          "iconUrl": {
+            "type": "string",
+            "description": "DIAL file reference of the newly written icon in the caller bucket, in the form an entity icon field stores",
+            "example": "files/ExampleBucketId/uploads/generated-icons/0b7c2e4a/icon.svg"
+          }
+        },
+        "required": ["iconUrl"]
       },
       "CustomApiResponseDto": {
         "type": "object",

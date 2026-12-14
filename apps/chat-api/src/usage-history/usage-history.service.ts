@@ -28,7 +28,7 @@ import type { UsageHistoryPeriod } from './types/usage-history-period';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
 import {
   BUDGET_COLUMNS_HINT,
-  describeError,
+  describeAnalyticsOutcome,
   discoverUsageSchema,
   readUsageSchema,
   reportQueryFailure,
@@ -284,7 +284,7 @@ export class UsageHistoryService {
     const { exposed, error } = await discovery;
     if (error !== undefined) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, schema discovery failed with ${describeError(error)}`,
+        `Usage history (${period}): client breakdown omitted, schema discovery failed: ${describeAnalyticsOutcome(error)}`,
       );
       return undefined;
     }
@@ -297,7 +297,7 @@ export class UsageHistoryService {
       );
     } catch (queryError) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, its query failed with ${describeError(queryError)}`,
+        `Usage history (${period}): client breakdown omitted, its query failed: ${describeAnalyticsOutcome(queryError)}`,
       );
       return undefined;
     }
@@ -322,7 +322,7 @@ export class UsageHistoryService {
       };
     } catch (queryError) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, its per-day query failed with ${describeError(queryError)}`,
+        `Usage history (${period}): client breakdown omitted, its per-day query failed: ${describeAnalyticsOutcome(queryError)}`,
       );
       return undefined;
     }
@@ -345,7 +345,7 @@ export class UsageHistoryService {
     const { missingTokenColumns, error } = await discovery;
     if (error !== undefined) {
       this.logger.warn(
-        `Usage history (${period}): tokens omitted, schema discovery failed with ${describeError(error)}`,
+        `Usage history (${period}): tokens omitted, schema discovery failed: ${describeAnalyticsOutcome(error)}`,
       );
       return undefined;
     }
@@ -365,7 +365,7 @@ export class UsageHistoryService {
       const cause =
         queryError instanceof UsageHistoryMappingError
           ? 'its response was malformed'
-          : `its query failed with ${describeError(queryError)}`;
+          : `its query failed: ${describeAnalyticsOutcome(queryError)}`;
       this.logger.warn(`Usage history (${period}): tokens omitted, ${cause}`);
       return undefined;
     }

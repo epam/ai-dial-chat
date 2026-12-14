@@ -100,6 +100,29 @@ describe('RateController (integration)', () => {
         .expect(400);
     });
 
+    it('returns 204 for the id of an agent published into a folder with an ampersand', async () => {
+      await request(app.getHttpServer())
+        .post('/rate')
+        .send({
+          ...VALID_BODY,
+          modelId: 'applications/public/team/AI & Data/app__1.0',
+        })
+        .expect(204);
+    });
+
+    it.each([
+      'bad{id}',
+      'applications/../secret',
+      'applications/public/x?admin=1',
+      'applications/public/x#frag',
+      'applications/bad%2-id',
+    ])('returns 400 when modelId is %s', async (modelId) => {
+      await request(app.getHttpServer())
+        .post('/rate')
+        .send({ ...VALID_BODY, modelId })
+        .expect(400);
+    });
+
     it('returns 400 when modelId is missing', async () => {
       await request(app.getHttpServer())
         .post('/rate')

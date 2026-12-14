@@ -353,7 +353,7 @@ describe('ApplicationsController (integration)', () => {
 
     it('returns 400 for an application name with invalid characters', async () => {
       await request(app.getHttpServer())
-        .patch('/api/v1/applications/bad;name')
+        .patch('/api/v1/applications/bad%7Bname')
         .send(validBody)
         .expect(400);
 
@@ -441,7 +441,7 @@ describe('ApplicationsController (integration)', () => {
 
     it('returns 400 for an application name with invalid characters', async () => {
       await request(app.getHttpServer())
-        .delete('/api/v1/applications/bad;name')
+        .delete('/api/v1/applications/bad%7Bname')
         .expect(400);
       expect(service.deleteApplication).not.toHaveBeenCalled();
     });

@@ -18,6 +18,21 @@ import {
   normalizeDeploymentTypesInput,
 } from '../../deployments/dto/deployment-type';
 
+/*
+ * The one AUTH_SIGN_IN_DISABLED parser, shared by the `@Transform` below and the
+ * placeholder defaults in `validate()`. Unset or empty is `undefined`; only
+ * `true` and `false` (any case, padded) are booleans; any other value is
+ * returned as is, so `@IsBoolean` rejects it.
+ */
+export const parseAuthSignInDisabled = (raw: unknown): unknown => {
+  if (raw == null || raw === '') return undefined;
+  if (typeof raw === 'boolean') return raw;
+  const normalized = String(raw).trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return raw;
+};
+
 /** Session, cookie, role and header-token authentication settings. */
 export class AuthEnv {
   // Auth / session
@@ -161,6 +176,38 @@ export class AuthEnv {
   })
   @IsBoolean()
   AUTH_HEADER_TOKEN_ENABLED?: boolean = false;
+
+  /*
+   * Anonymous mode: a request with no session cookie and no bearer token is
+   * served as one shared `anonymous` user whose DIAL Core calls carry
+   * DIAL_API_KEY. Every visitor shares that key's bucket, so conversations,
+   * files and prompts are visible to everyone who can reach the deployment.
+   * Off by default; `validate()` requires DIAL_API_KEY when it is on.
+   */
+  @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = (obj as Record<string, unknown>)[key];
+    if (raw == null) return undefined;
+    if (typeof raw === 'boolean') return raw;
+    return !['false', '0', 'no'].includes(String(raw).toLowerCase());
+  })
+  @IsBoolean()
+  AUTH_ANONYMOUS_ENABLED?: boolean = false;
+
+  /*
+   * No-sign-in mode, for a deployment that serves only public routes (a
+   * static page and its client config). AUTH_SESSION_SECRET,
+   * AUTH_CALLBACK_BASE_URL, CORS_ORIGIN and DIAL_CORE_URL become optional:
+   * `validate()` fills in placeholders for the unset ones and refuses to start
+   * when any sign-in method is configured next to it. Only `true` and `false`
+   * are accepted, so a typo fails at boot instead of switching auth off.
+   */
+  @IsOptional()
+  @Transform(({ obj, key }) =>
+    parseAuthSignInDisabled((obj as Record<string, unknown>)[key]),
+  )
+  @IsBoolean()
+  AUTH_SIGN_IN_DISABLED?: boolean = false;
 
   @IsOptional()
   @Transform(({ value }) => {

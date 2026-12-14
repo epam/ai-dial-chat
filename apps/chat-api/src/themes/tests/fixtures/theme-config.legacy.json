@@ -7,9 +7,12 @@
         "bg-layer-0": "#FCFCFC",
         "text-primary": "#141A23"
       },
-      "topicColors": { "red": "#F00" },
-      "authColors": { "bg-login": "#FFF" },
-      "colorScheme": "light"
+      "topicColors": {
+        "red": "#F00"
+      },
+      "authColors": {
+        "bg-login": "#FFF"
+      }
     },
     {
       "id": "dark",
@@ -19,10 +22,12 @@
         "text-primary": "#F3F4F6"
       },
       "app-logo": "logo-dark.svg",
-      "topicColors": { "red": "#900" },
-      "authColors": { "bg-login": "#000" },
-      "colorScheme": "dark",
-      "branding": { "logoAssetId": "acme-logo-3f9a1c2b7d4e5f60" }
+      "topicColors": {
+        "red": "#900"
+      },
+      "authColors": {
+        "bg-login": "#000"
+      }
     }
   ],
   "images": {
@@ -36,7 +41,5 @@
     "model-garden-logo-dark": "model-garden-logo-dark.svg",
     "model-garden-favicon": "model-garden-favicon.png",
     "admin-logo": "admin-logo.svg"
-  },
-  "schemaVersion": 1,
-  "defaultThemeId": "light"
+  }
 }

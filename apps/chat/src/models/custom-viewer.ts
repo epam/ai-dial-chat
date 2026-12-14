@@ -1,3 +1,5 @@
+import type { VisualizerColorScheme } from '@epam/ai-dial-chat-shared';
+
 /** A resolved Custom Viewer: a page that replaces the conversation UI for an application. */
 export interface CustomViewer {
   /** Absolute `http:`/`https:` URL of the viewer page. */
@@ -18,6 +20,8 @@ export interface CustomViewerUrlParams {
   conversationId?: string;
   /** Resolved theme id, sent as `theme`. */
   theme?: string;
+  /** Resolved light/dark scheme of that theme, sent as `colorScheme`. */
+  colorScheme?: VisualizerColorScheme;
   /** Auth provider id, sent as `authProvider`. */
   authProvider?: string;
 }

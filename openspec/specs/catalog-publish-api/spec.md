@@ -11,11 +11,12 @@ The backend SHALL expose authenticated `POST /api/v1/catalog/{entityType}/{entit
 
 `PublishCatalogEntityDto` SHALL contain:
 
-- required `folderPath: string`, validated with `IsValidFilePath`;
+- required `folderPath: string`, validated with `IsDialCorePath` (see "A publish folder path is validated like DIAL Core, not like a new name");
 - optional `version?: string`, validated with `@IsOptional()` and `@IsString()`;
-- optional `author?: string`, validated with `@IsOptional()`, `@IsString()`, `@MaxLength(200)`, and `@Matches(/^[^\p{Cc}]*$/u)`.
+- optional `author?: string`, validated with `@IsOptional()`, `@IsString()`, `@MaxLength(200)`, and `@Matches(/^[^\p{Cc}]*$/u)`;
+- optional `rules?: PublishRuleDto[]`, validated and gated as specified by the access-rules requirement below.
 
-`PublishCatalogEntityDto` SHALL NOT declare a `rules` field. Because the global `ValidationPipe` uses `forbidNonWhitelisted`, a request that still sends `rules` SHALL be rejected with 400 before Core is called. The `createPublication` body built by `PublishService.publish` SHALL NOT contain a `rules` key, so DIAL Core leaves the target folder's existing publication rules untouched.
+A request without `rules` SHALL produce a `createPublication` body with no `rules` key, so DIAL Core leaves the target folder's existing publication rules untouched. A request with `rules` is handled by the access-rules requirement below.
 
 Existing callers MAY continue sending `version`. When it is absent or empty, `PublishService` SHALL recover it from a versioned `{name}__{version}` resource id. An unversioned Prompt or Skill SHALL use an empty string in `PublishResultDto.version`, and the Core publication title SHALL contain only the decoded resource name without a synthetic version or trailing space.
 
@@ -64,9 +65,9 @@ A successful request SHALL return 201 with the existing `PublishResultDto` shape
 }
 ```
 
-The endpoint SHALL return 400 for invalid path/body input, 401 for an unauthenticated caller, 403 when Core denies target-folder write access, 429 when DIAL Core rejects the request due to its rate limit, 502 for an upstream non-OK response, and 503 when Core is unavailable. Structured Core errors SHALL continue through `mapDialHttpStatus` with the upstream message. A successful publish SHALL invalidate `publish-history:{bucket}:{entityType}:{entityId}`.
+The endpoint SHALL return 400 for invalid path/body input, 401 for an unauthenticated caller, 403 when Core denies target-folder write access or when `rules` is sent while `features.orgUnitsEnabled` is enabled for the caller, 429 when DIAL Core rejects the request due to its rate limit, 502 for an upstream non-OK response, and 503 when Core is unavailable. Structured Core errors SHALL continue through `mapDialHttpStatus` with the upstream message. A successful publish SHALL invalidate `publish-history:{bucket}:{entityType}:{entityId}`.
 
-OpenAPI operation `publishCatalogEntity` SHALL expose `PublishCatalogEntityDto.version?: string` and `PublishCatalogEntityDto.author?: string` alongside the unchanged `PublishResultDto`; frontend callers SHALL use the normal generated method through `apps/chat/src/server-api/publish.api.ts`. Because `author` is optional, the regenerated client SHALL stay source-compatible with request literals that omit it.
+OpenAPI operation `publishCatalogEntity` SHALL expose `PublishCatalogEntityDto.version?: string`, `PublishCatalogEntityDto.author?: string` and `PublishCatalogEntityDto.rules?: PublishRuleDto[]` alongside the unchanged `PublishResultDto`; frontend callers SHALL use the normal generated method through `apps/chat/src/server-api/publish.api.ts`. Because `author` and `rules` are optional, the regenerated client SHALL stay source-compatible with request literals that omit them.
 
 #### Scenario: Owned skill is published without version
 
@@ -126,12 +127,12 @@ OpenAPI operation `publishCatalogEntity` SHALL expose `PublishCatalogEntityDto.v
 
 #### Scenario: Invalid request is rejected before Core
 
-- **WHEN** `entityType`, `entityId`, `folderPath`, `version`, or `author` fails DTO validation, or the body carries a field the DTO does not declare (such as `rules`)
+- **WHEN** `entityType`, `entityId`, `folderPath`, `version`, `author`, or `rules` fails DTO validation, or the body carries a field the DTO does not declare
 - **THEN** the request returns 400 without calling Core
 
-#### Scenario: Core request carries no rules
+#### Scenario: Core request without rules carries no rules key
 
-- **WHEN** a valid publish request reaches `PublishService.publish`
+- **WHEN** a valid publish request without `rules` reaches `PublishService.publish`
 - **THEN** the `createPublication` body has no `rules` key, and the folder's existing Core rules are unchanged
 
 #### Scenario: Core rejects publication
@@ -554,6 +555,51 @@ The `409` applies to every entity type the endpoint accepts (`toolset`, `applica
 - **WHEN** a prompt, skill or project publication is rejected because its target exists
 - **THEN** the endpoint answers `409` with `code: "target-exists"`
 
+### Requirement: A path to an existing resource is validated like DIAL Core, not like a new name
+
+A path or id that names a resource DIAL Core already holds SHALL be validated by what Core itself accepts, never by the application's rule for new names. Four validators carry this: `IsDialCorePath` (`apps/chat-api/src/common/validators/dial-core-path.validator.ts`) for a folder or file path, `IsDialResourceId` (`apps/chat-api/src/common/validators/dial-resource-id.validator.ts`) for a full resource id embedded in a URL as Core emits it, such as `CreateConversationDto.deploymentId`, the `modelId` of `POST /api/v1/rate`, and the `snapshotId` of an application version commit, `IsPlainDialResourceId` for a resource id or name the framework has already decoded (a route or query parameter such as `entityId`, `applicationName`, `toolsetName`, `deployment`, the `appId` of every external-services route (`GET /api/v1/external-services/{appId}` and `{appId}/{serviceId}`, `signin`, `signout`, `PUT` and `DELETE`, which all inherit it from `ListExternalServicesDto`) a skill `path`, the login and logout `url` of a toolset) and for a skill url, which the application builds from the decoded names Core returns (`skills/b/C# Expert`) and every consumer encodes (each `skillUrls` entry of a scheduled task, the favorite `id` and `custom_content.skills[].url`), where `?`, `#` and a literal `%` are ordinary name characters (an agent called `C# Expert`), and the existing name rules for what the application writes. All four share the character, dot-segment and percent-decoding rules in `apps/chat-api/src/common/validators/dial-core-rules.ts`. Every publish-domain `folderPath` SHALL use `IsDialCorePath`, never `IsValidFilePath`. This covers `POST .../publish`, `GET .../publish-target`, `GET /api/v1/publish/rules`, the unpublish bodies, the org-unit copy body and the conversation publish and unpublish bodies. `entityId` is a resource id rather than a folder and uses `IsPlainDialResourceId`. The `folderPath` of the agent, toolset and skill endpoints, the folder listing `path` and the move target use `IsDialCorePath` too, and a test (`apps/chat-api/src/common/tests/existing-reference-fields.spec.ts`) lists every such field with the values it must accept and refuse. The read-only file endpoints (`GET /api/v1/files/download`, `list`, `public`, `shared`, `metadata` and the `path` of each `download-archive` item) also use `IsDialCorePath`, because a published agent's files and folders sit under a folder such as `AI & Data` that was created in Core. Deleting items (`delete`), discarding shared items (`discard-shared`) and revoking access (`revoke-access`) name items that already exist, so their `path` also uses `IsDialCorePath`. The file endpoints that write a new name (upload, create-folder, rename, move, copy, upload-archive) keep `IsValidFilePath`.
+
+The two validators answer different questions. `IsValidFilePath` guards the file-transfer API and carries the application's rule for names it writes (`: ; , = &` and friends are refused; the client applies the same list when a user types a new name). A publish `folderPath` is a reference to a folder that already exists in DIAL Core, often an organization or org-unit folder created outside the chat UI, so it is held to what Core itself enforces. `IsDialCorePath` SHALL accept a string that:
+
+- does not start with `/`;
+- has no `.` or `..` segment, raw or percent-encoded, after splitting on `/` once more per decoded segment (`Organization/%2e%2e/x` and `Organization%2F..%2Fx` are refused; a dot inside a name such as `v1..2` is not);
+- has no control character (U+0000 to U+001F), `{`, `}`, `"` or `\`.
+
+Every other character, notably `& : ; , =` and a literal `%`, is accepted. This is the set DIAL Core refuses in a path segment (`/ { } "`, control characters, dot segments; `ResourceDescriptorFactory` in `ai-dial-core`) plus the backslash, kept as a defence in depth. The `folderPath` is plain text: `encodePlainDialResourcePath` percent-encodes each segment before it reaches Core, so an accepted `&` never reaches a URL or query string unencoded, and a literal `%` (`100%`, `a%5cb`, `%252e%252e`) is a plain character of the name that reaches Core as `%25...`, never decoded into a separator or a dot segment. The old `IsValidFilePath` refused a `%` that is not valid percent-encoding and the encoded `%2e`, `%2f` and `%5c`; the publish validator does not, because the value is never decoded again on its way to Core. The validator does not check for an empty or doubled segment (`Organization//x`): that is left to Core, and only the org-unit copy body adds `RESOURCE_FOLDER_PATH_PATTERN` to refuse it. The validator changes only what the publish domain accepts; the rule for creating a new folder or file name is untouched.
+
+#### Scenario: A folder name with an ampersand is accepted
+- **WHEN** `folderPath` is `Organization/Demo Folder/Operations/AI & Data`
+- **THEN** every publish-domain DTO accepts it, and Core decides whether the caller may write there
+
+#### Scenario: Characters Core accepts are accepted
+- **WHEN** `folderPath` contains `:`, `;`, `,` or `=` inside a segment
+- **THEN** validation passes
+
+#### Scenario: A literal percent sign is a plain character
+- **WHEN** `folderPath` is `Organization/100%` or `Organization/a%5cb`
+- **THEN** validation passes, and the segment is sent to Core percent-encoded again (`100%25`, `a%255cb`)
+
+#### Scenario: A doubled slash is not checked here
+- **WHEN** `folderPath` is `Organization//x` on any publish-domain DTO except the org-unit copy body
+- **THEN** `IsDialCorePath` passes it and Core decides; the org-unit copy body answers 400 through `RESOURCE_FOLDER_PATH_PATTERN`
+
+#### Scenario: Traversal and absolute paths are refused
+- **WHEN** `folderPath` starts with `/`, or has a `.` or `..` segment raw or percent-encoded
+- **THEN** the `ValidationPipe` answers 400 before the service or Core is called
+
+#### Scenario: Characters Core refuses are refused
+- **WHEN** `folderPath` contains a control character, `{`, `}`, `"` or `\`
+- **THEN** the `ValidationPipe` answers 400
+
+#### Scenario: The file API still refuses an ampersand when it writes
+- **WHEN** an upload, create-folder, rename, move or copy request carries `&` in a path it writes to
+- **THEN** `IsValidFilePath` still refuses it with 400
+
+#### Scenario: An agent published into an ampersand folder can be used
+- **GIVEN** an application published into `Organization/team/AI & Data`
+- **WHEN** the caller reads its files, loads its external services, or starts a conversation with its id
+- **THEN** none of those requests is refused with 400 for the `&`, and Core decides
+
 ### Requirement: A target-check endpoint reports whether a publish target is taken
 
 The backend SHALL expose authenticated `GET /api/v1/catalog/{entityType}/{entityId}/publish-target` with the query parameters `folderPath` (required, validated like the publish `folderPath`) and `version` (optional, validated like the publish `version`). It SHALL answer `200` with `{ taken: boolean }`: `true` when the caller's own read of the target's metadata finds a resource, `false` when Core reports it absent.
@@ -620,3 +666,80 @@ Every function the fixtures module exports SHALL declare its return type. Splitt
 - **WHEN** the sorted full test names of the four files are compared with those of the former `publish.service.spec.ts`
 - **THEN** both lists are identical, and each file passes when run alone
 
+### Requirement: Publish request accepts optional, validated access rules
+`PublishCatalogEntityDto` SHALL gain an optional `rules?: PublishRuleDto[]` field (`@IsOptional`, `@IsArray`, `@ArrayMaxSize(20)`, `@ValidateNested({ each: true })`, `@Type(() => PublishRuleDto)`). `PublishRuleDto` (new, `apps/chat-api/src/publish/dto/publish-rule.dto.ts`) SHALL validate:
+- `source: string` — `@IsString`, `@IsNotEmpty`, `@MaxLength(200)`.
+- `function: PublishRuleFunction` — `@IsEnum(PublishRuleFunction)`, where `PublishRuleFunction` has exactly the members `Equal = 'EQUAL'`, `Contain = 'CONTAIN'`, `Regex = 'REGEX'`.
+- `targets: string[]` — `@IsArray`, `@ArrayMinSize(1)`, `@ArrayMaxSize(20)`, `@IsString({ each: true })`, `@IsNotEmpty({ each: true })`, `@MaxLength(200, { each: true })`.
+
+`source` values SHALL NOT be validated against `publish.publicationFilterSources` (or any other allowlist) at the DTO layer — DIAL Core's own `Rule.source` field is untyped `string`, and Core treats an unrecognized source as "never matches" rather than a validation error; enforcing an allowlist here would require the DTO layer to read live, operator-configurable config-registry state, which is a layering violation for a pure request-shape validator. The frontend still only ever offers the configured sources in its selector, so an out-of-allowlist `source` reaching this endpoint can only come from a deliberately hand-crafted request, which Core already neutralizes harmlessly.
+
+`function: REGEX` rules are not required to have `targets.length === 1` at the DTO layer (the same `@ArrayMaxSize(20)` applies uniformly); the UI enforces "exactly one pattern for REGEX" before submission, and a non-UI client sending more than one target under `REGEX` is harmless (Core would only ever evaluate meaningfully against the rule as DIAL Core's own semantics define, and is not a security concern this backend needs to additionally police).
+
+The controller SHALL forward `dto.rules` as the optional `rules` field of the `PublishRequest` object (`apps/chat-api/src/publish/publish-request.ts`). `PublishService.publish` SHALL add `rules` to the `createPublication` body only when it is defined, passing it through unchanged; when `rules` is absent the body SHALL contain no `rules` key (never `rules: []`), so DIAL Core keeps the target folder's stored rules.
+
+**Feature gate.** Rules and org units are mutually exclusive. While `features.orgUnitsEnabled` is enabled for the caller, `PublishController.publish` SHALL refuse a body whose `rules` is defined (an empty array included) with 403 `ForbiddenException`, before calling DIAL Core. The flag SHALL be evaluated through `FeatureFlagsService.isEnabled(FeatureKey.OrgUnitsEnabled, context)` with the same per-user context `FeatureGuard` builds (`appId`, `userId`, roles), so the BFF and the client's `useFeatureFlag('orgUnitsEnabled')` agree. A body without `rules` is unaffected by the flag.
+
+#### Scenario: Valid EQUAL rule is accepted
+- **WHEN** a publish request includes `rules: [{ source: 'title', function: 'EQUAL', targets: ['Internal Tools'] }]`
+- **THEN** the request passes validation and Core receives that exact rule object
+
+#### Scenario: Valid multi-target CONTAIN rule is accepted
+- **WHEN** a publish request includes `rules: [{ source: 'roles', function: 'CONTAIN', targets: ['engineering', 'support'] }]`
+- **THEN** the request passes validation and Core receives that exact rule object
+
+#### Scenario: Valid REGEX rule with one target is accepted
+- **WHEN** a publish request includes `rules: [{ source: 'dial_roles', function: 'REGEX', targets: ['^eng-.*] }]`
+- **THEN** the request passes validation and Core receives that exact rule object
+
+#### Scenario: Missing rules field sends no rules key
+- **WHEN** a publish request omits `rules` entirely
+- **THEN** validation passes, `dto.rules` resolves to `undefined`, and the `createPublication` body has no `rules` key
+
+#### Scenario: Empty rules array is accepted while org units are disabled
+- **WHEN** `features.orgUnitsEnabled` is disabled for the caller and a publish request includes `rules: []`
+- **THEN** validation passes and Core receives `rules: []`, the publisher's explicit choice to clear the folder's rules
+
+#### Scenario: Rules are refused while org units are enabled
+- **WHEN** `features.orgUnitsEnabled` is enabled for the caller and a publish request includes `rules` (any array, empty included)
+- **THEN** the endpoint answers 403 and DIAL Core is not called
+
+#### Scenario: A request without rules is unaffected by the flag
+- **WHEN** `features.orgUnitsEnabled` is enabled for the caller and a publish request has no `rules`
+- **THEN** the request is handled exactly as before this change, and the Core body has no `rules` key
+
+#### Scenario: Invalid function enum value is rejected with 400
+- **WHEN** a publish request includes a rule with `function: 'MATCHES'` (not a member of `PublishRuleFunction`)
+- **THEN** the `ValidationPipe` rejects the request with 400 before it reaches the service or Core
+
+#### Scenario: Empty source string is rejected with 400
+- **WHEN** a publish request includes a rule with `source: ''`
+- **THEN** the `ValidationPipe` rejects the request with 400
+
+#### Scenario: Empty targets array is rejected with 400
+- **WHEN** a publish request includes a rule with `targets: []`
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@ArrayMinSize(1)`)
+
+#### Scenario: A target that is an empty string is rejected with 400
+- **WHEN** a publish request includes a rule with `targets: ['engineering', '']`
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@IsNotEmpty({ each: true })`)
+
+#### Scenario: More than 20 rules is rejected with 400
+- **WHEN** a publish request includes 21 rule objects
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@ArrayMaxSize(20)` on `PublishCatalogEntityDto.rules`)
+
+#### Scenario: More than 20 targets in one rule is rejected with 400
+- **WHEN** a publish request includes a rule with 21 entries in `targets`
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@ArrayMaxSize(20)` on `PublishRuleDto.targets`)
+
+#### Scenario: A source or target string longer than 200 characters is rejected with 400
+- **WHEN** a publish request includes a rule with a `source` or a `targets` entry longer than 200 characters
+- **THEN** the `ValidationPipe` rejects the request with 400 (`@MaxLength(200)`)
+
+#### Scenario: Malformed nested rule object is rejected with 400
+- **WHEN** a publish request includes `rules: [{ source: 123, function: 'CONTAIN', targets: 'engineering' }]` (wrong types, not arrays/strings as required)
+- **THEN** the `ValidationPipe` rejects the request with 400, since `@ValidateNested` + `@Type(() => PublishRuleDto)` validates the nested object's own decorators
+
+#### Scenario: An unrecognized source is accepted, not rejected
+- **WHEN** a publish request includes a rule with `source: 'not_a_configured_source'` that is not present in `publish.publicationFilterSources`
+- **THEN** the request still passes DTO validation and is forwarded to Core unchanged — the backend does not enforce source-allowlist membership

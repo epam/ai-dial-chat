@@ -15,6 +15,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { LocaleTextEntryDto } from '../../common/dto/locale-text-entry.dto';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 import {
   DISPLAY_NAME_PATTERN,
   DISPLAY_NAME_VALIDATION_MESSAGE,
@@ -43,7 +44,6 @@ import {
   STORED_RESOURCE_VERSION_PATTERN,
   STORED_RESOURCE_VERSION_VALIDATION_MESSAGE,
 } from '../../common/validators/resource-version.pattern';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
 
 export enum ToolsetTransport {
   Http = 'HTTP',
@@ -255,7 +255,7 @@ export class CreateToolsetBodyDto extends ToolsetBodyDto {
   })
   @IsString()
   @IsOptional()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @Matches(RESOURCE_FOLDER_PATH_PATTERN, {
     message: RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
   })

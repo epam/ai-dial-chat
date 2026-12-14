@@ -20,7 +20,10 @@ vi.mock('react-router', () => ({
 }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'en' },
+  }),
 }));
 
 vi.mock('../../../../context/AppConfigContext', async () => {
@@ -72,6 +75,7 @@ vi.mock('../../../../hooks/toolsets/useToolsetEditorOAuthLogin', () => ({
   useToolsetEditorOAuthLogin: () => vi.fn(),
 }));
 vi.mock('../../../../hooks/useTextRefinementCallback', () => ({
+  useIsTextRefinementAvailable: () => false,
   useTextRefinementCallback: () => undefined,
 }));
 vi.mock('../../../../hooks/useTextRefinementLabels', () => ({

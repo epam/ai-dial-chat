@@ -7,6 +7,8 @@ import type {
 
 const DEFAULT_MAX_ENTRIES = 50;
 const DRAFTS_FORMAT_VERSION = 1;
+const EMPTY_IDS: readonly string[] = Object.freeze([]);
+const listenersByStorageKey = new Map<string, Set<() => void>>();
 
 type DraftMap = Record<string, ConversationDraft>;
 
@@ -14,6 +16,35 @@ interface DraftsBlob {
   version: typeof DRAFTS_FORMAT_VERSION;
   drafts: DraftMap;
 }
+
+const hasSameIds = (
+  first: readonly string[],
+  second: readonly string[],
+): boolean => {
+  if (first.length !== second.length) return false;
+  const ids = new Set(first);
+  return second.every((id) => ids.has(id));
+};
+
+const notifyListeners = (listeners: Set<() => void> | undefined): void => {
+  listeners?.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // A subscriber must not interrupt the writer or other subscribers.
+    }
+  });
+};
+
+const subscribeTo = (
+  listeners: Set<() => void>,
+  listener: () => void,
+): (() => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
 const identity = (id: string): string => id;
 
@@ -28,6 +59,27 @@ const isDraft = (value: unknown): value is ConversationDraft => {
     Array.isArray(candidate.skills) &&
     typeof candidate.updatedAt === 'number'
   );
+};
+
+const parseDrafts = (raw: string | null | undefined): DraftMap => {
+  try {
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Partial<DraftsBlob> | null;
+    if (
+      parsed == null ||
+      parsed.version !== DRAFTS_FORMAT_VERSION ||
+      parsed.drafts == null ||
+      typeof parsed.drafts !== 'object'
+    )
+      return {};
+    return Object.fromEntries(
+      Object.entries(parsed.drafts).filter(
+        ([, draft]) => isDraft(draft) && !isEmptyDraft(draft),
+      ),
+    );
+  } catch {
+    return {};
+  }
 };
 
 /** Returns the draft stored for `id`, ignoring keys inherited from `Object.prototype`. */
@@ -89,6 +141,8 @@ export const createWebStorageConversationDraftStore = ({
   maxEntries = DEFAULT_MAX_ENTRIES,
   normalizeId = identity,
 }: WebStorageConversationDraftStoreOptions): ConversationDraftStore => {
+  let lastRaw: string | null | undefined;
+  let lastIds = EMPTY_IDS;
   const resolveStorage = (): Storage | undefined => {
     try {
       return getStorage();
@@ -97,26 +151,15 @@ export const createWebStorageConversationDraftStore = ({
     }
   };
 
-  const load = (): DraftMap => {
+  const readRaw = (storage: Storage | undefined): string | null | undefined => {
     try {
-      const raw = resolveStorage()?.getItem(storageKey);
-      if (!raw) return {};
-      const parsed = JSON.parse(raw) as Partial<DraftsBlob> | null;
-      if (
-        parsed == null ||
-        parsed.version !== DRAFTS_FORMAT_VERSION ||
-        parsed.drafts == null ||
-        typeof parsed.drafts !== 'object'
-      ) {
-        return {};
-      }
-      return Object.fromEntries(
-        Object.entries(parsed.drafts).filter(([, draft]) => isDraft(draft)),
-      );
+      return storage?.getItem(storageKey);
     } catch {
-      return {};
+      return undefined;
     }
   };
+
+  const load = (): DraftMap => parseDrafts(readRaw(resolveStorage()));
 
   const persist = (storage: Storage, drafts: DraftMap): void => {
     if (Object.keys(drafts).length === 0) {
@@ -127,39 +170,87 @@ export const createWebStorageConversationDraftStore = ({
     storage.setItem(storageKey, JSON.stringify(blob));
   };
 
-  const save = (drafts: DraftMap): void => {
-    const storage = resolveStorage();
-    if (!storage) return;
+  const save = (storage: Storage, drafts: DraftMap): DraftMap => {
     try {
       persist(storage, drafts);
     } catch (error) {
-      if (!isQuotaError(error)) return;
+      if (!isQuotaError(error)) return drafts;
+      const retryDrafts = capEntries(
+        drafts,
+        Math.floor(Object.keys(drafts).length / 2),
+      );
       try {
-        const ids = idsByAge(drafts);
-        persist(storage, capEntries(drafts, Math.floor(ids.length / 2)));
+        persist(storage, retryDrafts);
       } catch {
         // The retry failed too; the draft is dropped rather than thrown.
       }
+      return retryDrafts;
+    }
+    return drafts;
+  };
+
+  const mutate = (update: (drafts: DraftMap) => DraftMap): void => {
+    const storage = resolveStorage();
+    const raw = readRaw(storage);
+    if (!storage || raw === undefined) return;
+    const drafts = parseDrafts(raw);
+    const beforeIds = Object.keys(drafts);
+    const next = update(drafts);
+    if (next === drafts) return;
+    const attempted = save(storage, next);
+    if (
+      !hasSameIds(beforeIds, Object.keys(next)) ||
+      !hasSameIds(beforeIds, Object.keys(attempted))
+    ) {
+      notifyListeners(listenersByStorageKey.get(storageKey));
     }
   };
 
   return {
     read: (conversationId) => readOwn(load(), normalizeId(conversationId)),
     write: (conversationId, draft) =>
-      save(applyWrite(load(), normalizeId(conversationId), draft, maxEntries)),
-    remove: (conversationId) => {
-      const drafts = load();
-      const id = normalizeId(conversationId);
-      if (!Object.hasOwn(drafts, id)) return;
-      delete drafts[id];
-      save(drafts);
-    },
-    clear: () => {
-      try {
-        resolveStorage()?.removeItem(storageKey);
-      } catch {
-        // Ignored: a blocked storage has nothing to clear.
+      mutate((drafts) =>
+        applyWrite(drafts, normalizeId(conversationId), draft, maxEntries),
+      ),
+    remove: (conversationId) =>
+      mutate((drafts) => {
+        const id = normalizeId(conversationId);
+        if (!Object.hasOwn(drafts, id)) return drafts;
+        const next = { ...drafts };
+        delete next[id];
+        return next;
+      }),
+    clear: () => mutate(() => ({})),
+    listIds: () => {
+      const raw = readRaw(resolveStorage());
+      if (raw === undefined) {
+        lastRaw = undefined;
+        lastIds = EMPTY_IDS;
+        return lastIds;
       }
+      if (raw === lastRaw) return lastIds;
+      lastRaw = raw;
+      const ids = Object.keys(parseDrafts(raw));
+      if (!hasSameIds(lastIds, ids))
+        lastIds = ids.length ? Object.freeze(ids) : EMPTY_IDS;
+      return lastIds;
+    },
+    subscribe: (listener) => {
+      let listeners = listenersByStorageKey.get(storageKey);
+      if (!listeners) {
+        listeners = new Set();
+        listenersByStorageKey.set(storageKey, listeners);
+      }
+      const stop = subscribeTo(listeners, listener);
+      return () => {
+        stop();
+        if (
+          listeners.size === 0 &&
+          listenersByStorageKey.get(storageKey) === listeners
+        ) {
+          listenersByStorageKey.delete(storageKey);
+        }
+      };
     },
   };
 };
@@ -175,15 +266,22 @@ export const createMemoryConversationDraftStore = ({
   normalizeId = identity,
 }: MemoryConversationDraftStoreOptions = {}): ConversationDraftStore => {
   let drafts: DraftMap = {};
+  let ids = EMPTY_IDS;
+  const listeners = new Set<() => void>();
+
+  const update = (next: DraftMap): void => {
+    drafts = next;
+    const nextIds = Object.keys(next);
+    if (hasSameIds(ids, nextIds)) return;
+    ids = nextIds.length ? Object.freeze(nextIds) : EMPTY_IDS;
+    notifyListeners(listeners);
+  };
 
   return {
     read: (conversationId) => readOwn(drafts, normalizeId(conversationId)),
     write: (conversationId, draft) => {
-      drafts = applyWrite(
-        drafts,
-        normalizeId(conversationId),
-        draft,
-        maxEntries,
+      update(
+        applyWrite(drafts, normalizeId(conversationId), draft, maxEntries),
       );
     },
     remove: (conversationId) => {
@@ -191,10 +289,12 @@ export const createMemoryConversationDraftStore = ({
       if (!Object.hasOwn(drafts, id)) return;
       const next = { ...drafts };
       delete next[id];
-      drafts = next;
+      update(next);
     },
     clear: () => {
-      drafts = {};
+      update({});
     },
+    listIds: () => ids,
+    subscribe: (listener) => subscribeTo(listeners, listener),
   };
 };

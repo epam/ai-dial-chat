@@ -100,12 +100,13 @@ export const PublishFooter: FC<PublishFooterProps> = ({
     <div
       style={cssVars}
       className={mergeClasses(
-        'flex items-center justify-end gap-2 border-t px-4 py-4 rtl:flex-row-reverse rtl:justify-start desktop:px-3.5',
+        'flex items-center justify-end gap-2 border-t px-4 py-4 rtl:flex-row-reverse rtl:justify-start desktop:px-3.5 phone:ltr:flex-row-reverse phone:rtl:flex-row',
         styles.footer,
       )}
     >
       {/* Below the desktop breakpoint Cancel and the submit action split the row
-          in half, as the mobile design puts it. */}
+          in half, as the mobile design puts it, and on phones the submit action leads
+          (the inline start edge) with Cancel after it. */}
       <GhostButton
         label={cancelLabel}
         className="mobile:flex-1"

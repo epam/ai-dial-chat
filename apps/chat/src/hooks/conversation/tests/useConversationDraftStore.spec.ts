@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useConversationDraftStore } from '../useConversationDraftStore';
 
@@ -79,5 +79,23 @@ describe('useConversationDraftStore', () => {
     rerender();
 
     expect(result.current).toBe(first);
+  });
+
+  it('notifies a subscriber of another hook instance for the same user', () => {
+    const { result: first } = renderHook(() => useConversationDraftStore());
+    const { result: second } = renderHook(() => useConversationDraftStore());
+    const listener = vi.fn();
+    const unsubscribe = second.current?.subscribe?.(listener);
+    try {
+      act(() => first.current?.write('conversations/bucket/a', draft));
+      expect(listener).toHaveBeenCalledOnce();
+      expect(second.current?.listIds?.()).toEqual(['bucket/a']);
+      act(() =>
+        first.current?.write('bucket/a', { ...draft, text: 'changed' }),
+      );
+      expect(listener).toHaveBeenCalledOnce();
+    } finally {
+      unsubscribe?.();
+    }
   });
 });

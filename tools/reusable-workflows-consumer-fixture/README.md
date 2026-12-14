@@ -91,7 +91,7 @@ reimplementing it — that module already solves this exact problem for
 The one exception to "everything is installed, nothing is bridged":
 `typecheckFixture` still carries `libs/chat-hooks/e2e-fixtures/harness.mjs`'s
 pre-existing `@epam/ai-dial-catalog` declaration-import bridge
-(`writeCatalogPeerCompatibility`) and its Monaco/React-JSX type-only
+(`writeCatalogPeerCompatibility`) and its React-JSX type-only
 compatibility shims. Those bridge declaration-only defects that already exist
 in `@epam/ai-dial-catalog`'s and `@epam/ai-dial-ui-kit`'s currently-installed
 versions (not something this fixture or `@epam/ai-dial-skills`/

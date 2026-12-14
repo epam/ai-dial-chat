@@ -51,6 +51,7 @@ import {
   DeleteSkillFileDto,
   MoveSkillDto,
   SkillFileDeleteResponseDto,
+  CreateSkillGroupingFolderDto,
   SkillGroupingFolderDto,
   SkillGroupingFolderResponseDto,
   SkillOperationResultDto,
@@ -791,7 +792,7 @@ export class SkillsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   createSkillGroupingFolder(
-    @Query() query: SkillGroupingFolderDto,
+    @Query() query: CreateSkillGroupingFolderDto,
     @Req() req: Request,
   ): Promise<SkillGroupingFolderResponseDto> {
     const { at } = req.user as SessionUser;

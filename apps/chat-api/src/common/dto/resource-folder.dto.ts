@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, Matches } from 'class-validator';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
+import { IsDialCorePath } from '../validators/dial-core-path.validator';
 import {
   RESOURCE_FOLDER_PATH_PATTERN,
   RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
@@ -15,7 +15,7 @@ export class ListResourceFoldersQueryDto {
   })
   @IsOptional()
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @Matches(RESOURCE_FOLDER_PATH_PATTERN, {
     message: RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
   })
@@ -48,7 +48,7 @@ export class MoveResourceDto {
     example: 'Design',
   })
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @Matches(RESOURCE_FOLDER_PATH_PATTERN, {
     message: RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
   })

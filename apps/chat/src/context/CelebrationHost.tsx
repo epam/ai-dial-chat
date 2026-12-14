@@ -72,13 +72,21 @@ interface Props {
 export const CelebrationHost: FC<Props> = ({ children }) => {
   const { t, i18n } = useTranslation();
   const { status, config } = useAppConfig();
-  const { currentTheme } = useTheme();
+  const {
+    currentTheme,
+    colorScheme: themeColorScheme,
+    themes,
+    isLoading: isThemeLoading,
+  } = useTheme();
   const location = useLocation();
   const { showSuccessNotification } = useNotification();
   const isMobile = useIsMobile();
   const { isEnabled } = useCelebrationPreference();
-  /* The operator picks the event; the user still has to opt in to see it. */
+  /* The operator picks the event; the user still has to opt in to see it.
+     The event also waits for the theme catalog, whose binding may pick a
+     different pack: resolving before it would fetch the default for nothing. */
   const activeEventId =
+    !isThemeLoading &&
     isEnabled &&
     status === UserConfigStatus.Ready &&
     location.pathname === ROUTES.Root
@@ -87,7 +95,16 @@ export const CelebrationHost: FC<Props> = ({ children }) => {
   const delivery = config.celebrationDelivery;
   const language = i18n.resolvedLanguage ?? DEFAULT_LANGUAGE;
   const direction = i18n.dir(language);
-  const colorScheme = toCelebrationColorScheme(currentTheme);
+  /* The scheme comes from the theme model, so a custom dark theme picks dark
+     variants; variant choice does not depend on activation. */
+  const colorScheme = toCelebrationColorScheme(themeColorScheme);
+  /* A theme binding is read only for an event that passed the gates; it can
+     choose a pack, never enable an event. */
+  const themePackRef = activeEventId
+    ? themes?.find(({ id }) => id === currentTheme)?.celebrationPacks?.[
+        activeEventId
+      ]
+    : undefined;
   const packs = useCelebrationPacks({
     compiledEvents: EVENTS,
     activeEventId,
@@ -95,6 +112,7 @@ export const CelebrationHost: FC<Props> = ({ children }) => {
     colorScheme,
     direction,
     language,
+    themePackRef: themePackRef ?? null,
   });
   const hostLabels = useMemo(
     () => ({

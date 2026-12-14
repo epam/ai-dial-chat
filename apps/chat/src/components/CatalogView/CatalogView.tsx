@@ -11,7 +11,7 @@ import {
   type PromptResponseDto,
   type SkillMetadataItemDto,
 } from '@epam/ai-dial-chat-api-client';
-import { canEditShareAccess } from '@epam/ai-dial-chat-hooks';
+import { canEditShareAccess } from '@epam/ai-dial-chat-hooks/catalog';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { SkillContentFileTree } from '@epam/ai-dial-skills';

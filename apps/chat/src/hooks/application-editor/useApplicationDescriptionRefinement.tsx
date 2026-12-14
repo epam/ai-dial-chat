@@ -1,11 +1,16 @@
 import type { UseMetadataFormResult } from '@epam/ai-dial-builder-form';
-import { TextRefinementPurpose } from '@epam/ai-dial-chat-api-client';
+import {
+  MetadataGenerationEntityType,
+  TextRefinementPurpose,
+} from '@epam/ai-dial-chat-api-client';
 import {
   TextRefinementField,
   type TextRefinementResult,
+  bindDescriptionGeneration,
   useTextRefinement,
 } from '@epam/ai-dial-chat-shared';
 import type { ReactNode } from 'react';
+import { useDescriptionGeneration } from '../metadata-generation/useDescriptionGeneration';
 import { useTextRefinementCallback } from '../useTextRefinementCallback';
 import { useTextRefinementLabels } from '../useTextRefinementLabels';
 
@@ -30,11 +35,13 @@ export interface ApplicationDescriptionRefinement {
 }
 
 /**
- * Wires "Refine with AI" to the Description of `ApplicationFormEditor`'s
- * Metadata form. The refinement callback exists only while the host enables
- * refinement, so without it the Description renders as a plain textarea.
- * The refinement writes its result back through the form's `setValues` and
- * is disabled while the editor saves.
+ * Wires "Refine with AI" and, on an empty Description, "Generate with AI" to
+ * the Description of `ApplicationFormEditor`'s Metadata form. The callback
+ * exists only while the host enables refinement, so without it the
+ * Description renders as a plain textarea. The result is written back through
+ * the form's `setValues`, nothing is saved, and the action is disabled while
+ * the editor saves. Generating also needs a Name, so that action is disabled
+ * while the Name is blank; refining is not.
  */
 export const useApplicationDescriptionRefinement = ({
   metadata,
@@ -42,32 +49,40 @@ export const useApplicationDescriptionRefinement = ({
   appId,
   descriptionLabel,
 }: Params): ApplicationDescriptionRefinement => {
-  const onRefineDescription = useTextRefinementCallback(
+  const onRefine = useTextRefinementCallback(
     TextRefinementPurpose.ApplicationDescription,
+  );
+  const onGenerateDescription = useDescriptionGeneration(
+    MetadataGenerationEntityType.Application,
   );
   const refinementLabels = useTextRefinementLabels();
   const { setValues: setMetadataValues } = metadata;
   const descriptionRefinement = useTextRefinement({
     value: metadata.values.description,
     onChange: (description) => setMetadataValues({ description }),
-    onRefine: onRefineDescription,
+    onRefine,
+    ...bindDescriptionGeneration(onGenerateDescription, {
+      name: metadata.values.name,
+      topics: metadata.values.topics,
+    }),
     disabled: isSaving,
     resetKey: appId,
   });
-  const renderRefinableDescription = onRefineDescription
-    ? (textarea: ReactNode, fieldId: string) => (
-        <TextRefinementField
-          isEnabled
-          fieldId={fieldId}
-          label={descriptionLabel}
-          labels={refinementLabels}
-          refinement={descriptionRefinement}
-          disabled={descriptionRefinement.isPending || isSaving}
-        >
-          {textarea}
-        </TextRefinementField>
-      )
-    : undefined;
+  const renderRefinableDescription =
+    onRefine || onGenerateDescription
+      ? (textarea: ReactNode, fieldId: string) => (
+          <TextRefinementField
+            isEnabled
+            fieldId={fieldId}
+            label={descriptionLabel}
+            labels={refinementLabels}
+            refinement={descriptionRefinement}
+            disabled={descriptionRefinement.isPending || isSaving}
+          >
+            {textarea}
+          </TextRefinementField>
+        )
+      : undefined;
 
   return { descriptionRefinement, renderRefinableDescription };
 };

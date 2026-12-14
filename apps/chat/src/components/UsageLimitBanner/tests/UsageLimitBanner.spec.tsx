@@ -5,8 +5,8 @@ import type {
 import {
   type AccountUsage,
   resetUsageLimitBannerDismissals,
-} from '@epam/ai-dial-chat-hooks';
-import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/usage-limits';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import {
   UsageLimitBannerSeverity,
   UsageLimitBannerView,

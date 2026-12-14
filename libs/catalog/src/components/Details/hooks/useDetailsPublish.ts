@@ -174,6 +174,9 @@ export const useDetailsPublish = ({
         ? loadedDependencies.dependencies
         : EMPTY_PUBLISH_DEPENDENCIES;
   }
+  /* The lookup is in flight until the list for this item has landed (a failed read lands as an empty one). */
+  const isPublishDependenciesLoading =
+    hasPublishDependencies && loadedDependencies?.itemId !== itemId;
 
   /*
    * A successful publish adds a folder to this item's history, so the
@@ -401,6 +404,7 @@ export const useDetailsPublish = ({
     requestPublishHistory,
     publishFlow,
     publishDependencies,
+    isPublishDependenciesLoading,
     publishDirectUnavailableNote,
     publishBlockedReason,
     isPublishChecking,

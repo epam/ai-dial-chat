@@ -21,6 +21,7 @@ import { DialCoreModule } from '../dial/dial-core.module';
 import { ExternalServicesModule } from '../external-services/external-services.module';
 import { FilesModule } from '../files/files.module';
 import { HealthController } from '../health/health.controller';
+import { MetadataGenerationModule } from '../metadata-generation/metadata-generation.module';
 import { ModelsModule } from '../models/models.module';
 import { OfflineCredentialsModule } from '../offline-credentials/offline-credentials.module';
 import { OrgUnitsModule } from '../org-units/org-units.module';
@@ -83,6 +84,7 @@ import { createAppCacheOptions } from './cache.config';
     OfflineCredentialsModule,
     SkillsModule,
     TextRefinementModule,
+    MetadataGenerationModule,
     CustomApiModule,
     ContentSourcesModule,
     DeploymentRouteModule,

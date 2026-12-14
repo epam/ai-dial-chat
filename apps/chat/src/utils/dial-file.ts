@@ -1,11 +1,11 @@
+import { isDownloadableAttachment } from '@epam/ai-dial-chat-hooks/attachments';
 import {
   isDialFileId,
   isDialFolderId,
-  isDownloadableAttachment,
   parseDialProjectFileId,
   resolveDialFileBucketAndPath,
   type DialProjectFileIdParts,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import type {
   DisplayAttachment,
   FileManagerDestinationPanelTexts,

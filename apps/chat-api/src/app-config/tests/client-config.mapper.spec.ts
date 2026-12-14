@@ -15,6 +15,7 @@ const SPECIAL_CLIENT_KEYS = new Set(['app.version']);
 /* Response fields AppConfigService assembles itself rather than mapping. */
 const SERVICE_ASSEMBLED_FIELDS = [
   'aiTextRefinementAvailable',
+  'iconGenerationAvailable',
   'appVersion',
   'catalogCreationPermissions',
   'modelCatalogAvailable',

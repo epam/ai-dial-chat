@@ -10,15 +10,19 @@ import { CelebrationDecor, useCelebration } from '@epam/ai-dial-celebrations';
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import {
   type AttachmentValidationErrorEvent,
+  useAttachmentValidation,
+} from '@epam/ai-dial-chat-hooks/attachments';
+import {
   type ChatSettingsValues,
   DEFAULT_CHAT_SETTINGS,
-  getApiErrorDetails,
   getTimeOfDayGreeting,
-  isQuickAppSchema,
   useAttachmentUpload,
-  useAttachmentValidation,
   useChatSettingsFormConfig,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
+import {
+  getApiErrorDetails,
+  isQuickAppSchema,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { usePageFileDrag } from '@epam/ai-dial-chat-hooks/viewport-layout';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
@@ -68,7 +72,6 @@ import { filesApi } from '../../server-api/api-client';
 import { ComposerLayout } from '../../types/conversation-composer';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
 import { buildAttachmentValidationNotification } from '../../utils/attachment-validation-notification';
-import { getIconPath } from '../../utils/icon-path';
 import { resolveLocalizedText } from '../../utils/locale';
 import ConversationInput from '../ConversationInputLoader/ConversationInputLoader';
 import FileDeleteConfirmContent from '../FileDeleteConfirmContent/FileDeleteConfirmContent';
@@ -381,7 +384,15 @@ const NewConversationComposer: FC<Props> = ({
   );
   const isGreetingHidden = useUiFeature(OverlayFeature.HideGreeting);
   const isWelcomeIconEnabled = useUiFeature(OverlayFeature.ShowWelcomeIcon);
-  const { currentThemeWelcomeIcon } = useTheme();
+  const { currentThemeWelcomeIconUrl } = useTheme();
+  /* A welcome icon that fails to load is hidden rather than shown broken. */
+  const [failedWelcomeIconUrl, setFailedWelcomeIconUrl] = useState<string>();
+  const handleWelcomeIconError = useCallback(() => {
+    setFailedWelcomeIconUrl(currentThemeWelcomeIconUrl);
+  }, [currentThemeWelcomeIconUrl]);
+  const isWelcomeIconLoadable =
+    !!currentThemeWelcomeIconUrl &&
+    currentThemeWelcomeIconUrl !== failedWelcomeIconUrl;
   const isAgentDescriptionEnabled = useUiFeature(
     OverlayFeature.ShowAgentDescription,
   );
@@ -526,9 +537,12 @@ const NewConversationComposer: FC<Props> = ({
         }
       >
         {isCelebrationEnabled && isWelcomeLayout && <CelebrationDecor />}
-        {isWelcomeIconEnabled && isWelcomeLayout && currentThemeWelcomeIcon && (
+        {isWelcomeIconEnabled && isWelcomeLayout && isWelcomeIconLoadable && (
+          /* `onError` is a load event, not a user interaction. */
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
           <img
-            src={getIconPath(currentThemeWelcomeIcon)}
+            src={currentThemeWelcomeIconUrl}
+            onError={handleWelcomeIconError}
             alt=""
             className="mb-4 size-16 shrink-0 object-contain"
           />

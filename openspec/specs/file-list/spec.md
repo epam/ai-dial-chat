@@ -313,7 +313,7 @@ The system SHALL parse and validate all query parameters through `ListFilesQuery
 Field specifications:
 
 - `bucket`: `@IsString()`, `@IsNotEmpty()`, `@Matches(BUCKET_NAME_PATTERN)` (`/^[\w.-]+$/`, from `apps/chat-api/src/common/validators/bucket-name.pattern.ts`), `@MaxLength(256)`, `@ApiProperty(...)`
-- `path`: `@IsOptional()`, `@IsString()`, custom `@IsValidFilePath()` validator (`apps/chat-api/src/files/dto/file-path.validator.ts`: no leading `/`, no `..`, none of `: ; , = { } & \ "`, no malformed `%` escape, no encoded `%2e`/`%2f`/`%5c`), `@MaxLength(1024)`, `@ApiPropertyOptional(...)`
+- `path`: `@IsOptional()`, `@IsString()`, custom `@IsDialCorePath()` (`apps/chat-api/src/common/validators/dial-core-path.validator.ts`: no leading `/`, no `.`/`..` segment raw or encoded, no control character, none of `{ } " \`; `& : ; , =` are accepted because DIAL Core accepts them in an existing resource's path, see "A path to an existing resource is validated like DIAL Core" in `catalog-publish-api`), `@MaxLength(1024)`, `@ApiPropertyOptional(...)`
 - `token`: `@IsOptional()`, `@IsString()`, `@MaxLength(1024)`, `@ApiPropertyOptional(...)`
 - `limit`: `@IsOptional()`, `@Transform(({ value }) => parseInt(value, 10))`, `@IsInt()`, `@Min(1)`, `@Max(1000)`, `@ApiPropertyOptional(...)`
 - `recursive`: `@IsOptional()`, `@Transform(({ value }) => value === 'true' || value === true)`, `@IsBoolean()`, `@ApiPropertyOptional(...)`
@@ -329,7 +329,7 @@ Field specifications:
 #### Scenario: A traversing path is rejected
 
 - **WHEN** `path` is `../other-bucket/`
-- **THEN** `@IsValidFilePath()` rejects it with `400` and no DIAL Core call is made
+- **THEN** `@IsDialCorePath()` rejects it with `400` and no DIAL Core call is made
 
 ---
 

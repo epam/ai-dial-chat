@@ -1,3 +1,4 @@
+import type { StarterOption } from '@epam/ai-dial-chat-shared';
 import {
   Button,
   ButtonAppearance,
@@ -19,6 +20,10 @@ interface MessageStreamErrorProps extends Pick<
 > {
   isStreamErrorRetryShown: boolean;
   handleStreamErrorRetry: () => void;
+  /** Schema buttons flagged `isErrorAction`, drawn next to the retry button. */
+  errorActions?: StarterOption[];
+  onSelectErrorAction?: (starter: StarterOption) => void;
+  isErrorActionDisabled?: boolean;
 }
 
 /**
@@ -31,6 +36,9 @@ const MessageStreamError: FC<MessageStreamErrorProps> = ({
   isAssistantTyping,
   isStreamErrorRetryShown,
   handleStreamErrorRetry,
+  errorActions,
+  onSelectErrorAction,
+  isErrorActionDisabled,
 }) => {
   const { t } = useTranslation();
 
@@ -43,15 +51,30 @@ const MessageStreamError: FC<MessageStreamErrorProps> = ({
             <span className="min-w-0 wrap-anywhere">
               {msg.streamErrorMessage || t(ChatI18nKeys.StreamError)}
             </span>
-            {isStreamErrorRetryShown && (
-              <Button
-                variant={ButtonVariant.Neutral}
-                appearance={ButtonAppearance.Outlined}
-                size={ElementSize.Small}
-                label={t(ButtonsI18nKeys.TryAgain)}
-                disabled={isAssistantTyping}
-                onClick={handleStreamErrorRetry}
-              />
+            {(isStreamErrorRetryShown || errorActions != null) && (
+              <span className="flex flex-wrap items-center gap-2">
+                {isStreamErrorRetryShown && (
+                  <Button
+                    variant={ButtonVariant.Neutral}
+                    appearance={ButtonAppearance.Outlined}
+                    size={ElementSize.Small}
+                    label={t(ButtonsI18nKeys.TryAgain)}
+                    disabled={isAssistantTyping}
+                    onClick={handleStreamErrorRetry}
+                  />
+                )}
+                {errorActions?.map((action) => (
+                  <Button
+                    key={action.const}
+                    variant={ButtonVariant.Neutral}
+                    appearance={ButtonAppearance.Outlined}
+                    size={ElementSize.Small}
+                    label={action.title}
+                    disabled={isAssistantTyping || isErrorActionDisabled}
+                    onClick={() => onSelectErrorAction?.(action)}
+                  />
+                ))}
+              </span>
             )}
           </span>
         }

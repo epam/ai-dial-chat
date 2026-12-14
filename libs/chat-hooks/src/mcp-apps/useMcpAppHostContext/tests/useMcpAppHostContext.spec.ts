@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ColorScheme } from '../../../shared/theme-colors';
 import { useMcpAppHostContext } from '../useMcpAppHostContext';
 
 const root = document.documentElement;
@@ -38,5 +39,46 @@ describe('useMcpAppHostContext style extensions', () => {
     );
 
     expect(result.current['styleExtensions']).toEqual({ variables: {} });
+  });
+});
+
+describe('useMcpAppHostContext theme', () => {
+  it.each([
+    [
+      'a custom dark theme with its resolved scheme',
+      { theme: 'acme-night', colorScheme: ColorScheme.Dark },
+      'dark',
+    ],
+    [
+      'a custom light theme with its resolved scheme',
+      { theme: 'acme-day', colorScheme: ColorScheme.Light },
+      'light',
+    ],
+    [
+      'an admin override over the resolved scheme',
+      {
+        theme: 'acme-night',
+        colorScheme: ColorScheme.Dark,
+        mcpAppTheme: 'light',
+      },
+      'light',
+    ],
+    ['the dark ID without a scheme', { theme: 'dark' }, 'dark'],
+    ['a custom ID without a scheme', { theme: 'acme-night' }, 'light'],
+    [
+      'an override that is not light or dark',
+      {
+        theme: 'acme-night',
+        colorScheme: ColorScheme.Dark,
+        mcpAppTheme: 'dim',
+      },
+      'dark',
+    ],
+  ])('sends only light or dark for %s', (_case, params, expected) => {
+    const { result } = renderHook(() =>
+      useMcpAppHostContext('inline', { ...params, locale: 'en' }),
+    );
+
+    expect(result.current.theme).toBe(expected);
   });
 });

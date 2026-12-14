@@ -1,30 +1,30 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiHeader, ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 /** Lowercased header name used to read the conditional `If-Match` request header off `Request`. */
 export const IF_MATCH_HEADER = 'if-match';
 
 /**
- * Shared `filePath` field decorator reused by every DTO that addresses one
- * file inside a skill (`upload-skill-file.dto.ts`,
- * `skill-mutation.dto.ts`'s `DeleteSkillFileDto`, and the file
- * download/list query DTOs) — validated with the same `IsValidFilePath`
- * rule the rest of the codebase uses for DIAL Core resource paths.
+ * Shared `filePath` field decorator for the DTOs that address one existing
+ * file inside a skill (the file download query). The value names a resource
+ * DIAL Core already holds, so it is validated like any resource id
+ * (`IsPlainDialResourceId`) rather than by the rule for names this application
+ * writes.
  */
 export const SkillFilePathField = () =>
   applyDecorators(
     IsString(),
     IsNotEmpty(),
     /*
-     * IsValidFilePath()'s own declared return type
+     * IsPlainDialResourceId()'s own declared return type
      * (`(object: object, propertyName: string) => void`) is narrower than
      * `PropertyDecorator` (`propertyKey: string | symbol`) — fine for direct
-     * `@IsValidFilePath()` field application, but `applyDecorators`
+     * `@IsPlainDialResourceId()` field application, but `applyDecorators`
      * requires the formal `PropertyDecorator` shape.
      */
-    IsValidFilePath() as PropertyDecorator,
+    IsPlainDialResourceId() as PropertyDecorator,
     MaxLength(1024),
     ApiProperty({
       description: 'Relative path of the file within the skill',

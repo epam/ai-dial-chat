@@ -1,13 +1,15 @@
 import type { CatalogItem, CatalogProps } from '@epam/ai-dial-catalog';
 import {
   findDeploymentByIdOrReference,
+  toPublishEntityType,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
   getCatalogPublishDirectAvailability,
   getOrgUnitNamespace,
   NO_DIRECT_AVAILABILITY,
   OrgUnitFolderGuardPurpose,
   toPublishDisabledReason,
-  toPublishEntityType,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type { PublishDependency } from '@epam/ai-dial-publish-panel';
 import { useCallback, useMemo, useState } from 'react';

@@ -13,6 +13,7 @@ export type {
 export { ModelLimitsSection } from './components/ModelLimitsSection/ModelLimitsSection';
 export {
   ModelLimitMetricKind,
+  ModelLimitsColumn,
   ModelLimitStatus,
 } from './models/model-limits-props';
 export type {

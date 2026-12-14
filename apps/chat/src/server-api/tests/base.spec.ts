@@ -592,7 +592,6 @@ describe('base', () => {
     it('exposes expected endpoint values', () => {
       expect(ApiEndpoints.THEME_ICON).toBe('/api/themes/icon');
       expect(ApiEndpoints.CONVERSATIONS).toBe('/api/v1/conversations');
-      expect(ApiEndpoints.MODELS).toBe('/api/v1/models');
       expect(ApiEndpoints.AUTH_ME).toBe('/api/v1/auth/me');
       expect(ApiEndpoints.AUTH_LOGOUT).toBe('/api/v1/auth/logout');
     });

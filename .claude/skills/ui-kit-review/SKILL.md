@@ -79,6 +79,10 @@ the user explicitly asks; otherwise the report goes to the chat.
 
 ## Typography: the kit scale only
 
+This skill owns the kit-scale check for `apps/*` and `libs/*` alike;
+`lib-theming` only checks that a lib's scale class arrives through a
+`*ClassName` prop.
+
 Every font size, weight, line height and letter spacing comes from a kit
 `dial-*-text` class — in JSX, in a lib's `*ClassName` default, and in every
 value an app passes to a lib. Look the name up with
@@ -94,8 +98,10 @@ value an app passes to a lib. Look the name up with
 | `lead-text-double-case`    | `uppercase`, `tracking-*` or `.toUpperCase()` next to a `*-lead-*` class                                                                      | drop them: `*-lead-*` classes uppercase and track themselves, and a pre-uppercased string is spelled out by screen readers                                                                           |
 | `unknown-typography`       | a `dial-*-text` the installed kit CSS lacks                                                                                                   | see the table above                                                                                                                                                                                  |
 
-Declarations that read `var(--…)` are skipped by the scanner: they are the
-CSS-var channel, which is allowed only when the lib also exposes a
+`custom-typography-css` skips what `.claude/rules/libs.md` allows: a
+declaration whose whole value is `var(--x)` or `var(--x, inherit)`, plain
+`inherit`, or an `em` size. A var with any other fallback (`var(--x, 14px)`)
+is reported. The CSS-var channel is allowed only when the lib also exposes a
 `*ClassName` prop defaulting to a scale class — check that by hand.
 
 Also look, without a scanner signal, for:

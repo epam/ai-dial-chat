@@ -3,10 +3,8 @@ import {
   CatalogCreationType,
   type ClientConfigResponseDto,
 } from '@epam/ai-dial-chat-api-client';
-import {
-  AnnouncementSeverity,
-  SpendingLimitsMode,
-} from '@epam/ai-dial-chat-hooks';
+import { AnnouncementSeverity } from '@epam/ai-dial-chat-hooks/conversation';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -100,6 +98,43 @@ describe('AppConfigContext', () => {
       'https://dial.example.com',
     );
   });
+
+  it('keeps icon generation unavailable until the config loads', () => {
+    mockGetClientConfig.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useAppConfig(), { wrapper });
+
+    expect(result.current.config.iconGenerationAvailable).toBe(false);
+    expect(result.current.config.aiTextRefinementAvailable).toBe(false);
+  });
+
+  it.each([
+    [undefined, undefined, false, false],
+    [true, undefined, true, false],
+    [undefined, true, false, true],
+    [true, true, true, true],
+    [false, false, false, false],
+  ])(
+    'maps aiTextRefinementAvailable %s and iconGenerationAvailable %s independently',
+    async (text, icon, expectedText, expectedIcon) => {
+      mockGetClientConfig.mockResolvedValue({
+        ...READY_RESPONSE,
+        config: {
+          ...READY_RESPONSE.config,
+          aiTextRefinementAvailable: text,
+          iconGenerationAvailable: icon,
+        },
+      });
+      const { result } = renderHook(() => useAppConfig(), { wrapper });
+      await waitFor(() =>
+        expect(result.current.status).toBe(UserConfigStatus.Ready),
+      );
+
+      expect(result.current.config.aiTextRefinementAvailable).toBe(
+        expectedText,
+      );
+      expect(result.current.config.iconGenerationAvailable).toBe(expectedIcon);
+    },
+  );
 
   it.each(['halloween', 'new-year', 'product-launch-2027', null])(
     'preserves the event selection %s from client-config',

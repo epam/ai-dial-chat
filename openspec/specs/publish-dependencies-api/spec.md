@@ -51,7 +51,7 @@ Response (200), nothing is private:
 { "dependencies": [] }
 ```
 
-Error responses: `400` when `entityType` or `entityId` fails validation (`IsValidFilePath` rejects path traversal), `401` without a valid session. Every other failure is absorbed as described in "Resolution is best-effort".
+Error responses: `400` when `entityType` or `entityId` fails validation (`IsPlainDialResourceId` rejects path traversal), `401` without a valid session. Every other failure is absorbed as described in "Resolution is best-effort".
 
 Generated-client impact: `operationId: getCatalogPublishDependencies`, no request body, response `ResourceDependenciesResultDto`; frontend callers use the normal (non-`Raw`) generated method through `apps/chat/src/server-api/publish.api.ts` and `libs/chat-hooks/src/catalog/create-publish-api.ts`.
 

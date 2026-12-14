@@ -122,9 +122,10 @@ export class ToolsetsListingService {
     accessToken: string,
     toolsetName: string,
   ): Promise<RawDialToolset> {
-    const result = await this.dialClient.client.getToolset(toolsetName, {
-      headers: getBearerAuthHeaders(accessToken),
-    });
+    const result = await this.dialClient.client.getToolset(
+      encodeDialResourcePath(toolsetName),
+      { headers: getBearerAuthHeaders(accessToken) },
+    );
     if (result.error) {
       return mapDialHttpStatus(
         result.response.status,

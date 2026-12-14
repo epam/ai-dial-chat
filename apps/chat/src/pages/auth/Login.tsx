@@ -20,7 +20,6 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuthRedirect } from '../../hooks/auth/useAuthRedirect';
 import { getProviders } from '../../server-api/auth.api';
 import { toLoginScreenProviders } from '../../utils/auth';
-import { getIconPath } from '../../utils/icon-path';
 
 const LoginPage: FC = () => {
   const { t } = useTranslation();
@@ -41,7 +40,7 @@ const LoginPage: FC = () => {
   useUser(); // subscribes to auth state so useAuthRedirect can redirect authenticated users away from /login
   useAuthRedirect();
 
-  const { currentThemeFavicon } = useTheme();
+  const { currentThemeFaviconUrl } = useTheme();
   const [providers, setProviders] = useState<ProviderInfoDto[] | null>(null);
   const [hasError, setHasError] = useState(false);
 
@@ -80,9 +79,7 @@ const LoginPage: FC = () => {
   return (
     <LoginScreen
       className="min-h-screen"
-      logoSrc={
-        currentThemeFavicon ? getIconPath(currentThemeFavicon) : undefined
-      }
+      logoSrc={currentThemeFaviconUrl}
       title={t(AuthI18nKeys.LoginTitle)}
       description={t(AuthI18nKeys.LoginDescription)}
       providersLabel={t(AuthI18nKeys.LoginProvidersLabel)}

@@ -35,8 +35,8 @@ import { useProjectFileManagerPicker } from '../../hooks/projects/useProjectFile
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { ROUTES } from '../../types/routes';
-import { ThemeId } from '../../types/theme-id';
 import { UserConfigStatus } from '../../types/user-config-status';
+import { toEditorTheme } from '../../utils/color-scheme';
 import { mapProjectCreateError } from '../../utils/project-create-errors';
 import { toProjectContextFileAttachment } from '../../utils/project-file-preview';
 import NotFoundPage from '../NotFound/NotFound';
@@ -50,7 +50,7 @@ const ProjectCreatePage: FC = () => {
   const { config, status: appConfigStatus } = useAppConfig();
   const isEnabled = useFeatureFlag('projectsEnabled');
   const { user } = useUser();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const { showSuccessNotification, showErrorNotification } = useNotification();
   const onRefineInstructions = useTextRefinementCallback(
     TextRefinementPurpose.ProjectInstructions,
@@ -119,8 +119,7 @@ const ProjectCreatePage: FC = () => {
     [allowedExtensions],
   );
 
-  const markdownEditorTheme: EditorThemes =
-    currentTheme === ThemeId.Dark ? EditorThemes.dark : EditorThemes.light;
+  const markdownEditorTheme: EditorThemes = toEditorTheme(colorScheme);
 
   const handleContextFilesChange = useCallback(
     (files: ProjectContextFile[]) => {

@@ -1,11 +1,11 @@
 import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
 import {
   isResourceCreateAdapter,
-  OrgUnitsStatus,
   type ResourceSaveAdapter,
   ResourceSaveOutcome,
   type ResourceSaveResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   act,
@@ -85,7 +85,10 @@ const getReportedDirty = () =>
   mockUseBuilderLeaveGuard.mock.lastCall?.[0].isDirty;
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'en' },
+  }),
 }));
 
 vi.mock('../../../context/auth/UserContext', () => ({
@@ -103,7 +106,7 @@ vi.mock('../../../hooks/useCanEditUnitEntity', () => ({
 }));
 
 vi.mock('../../../context/ThemeContext', () => ({
-  useTheme: () => ({ currentTheme: 'light' }),
+  useTheme: () => ({ currentTheme: 'light', colorScheme: 'light' }),
 }));
 
 vi.mock('../../../context/AppConfigContext', async () => {

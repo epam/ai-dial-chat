@@ -13,6 +13,14 @@ export class GenerationEnv {
 
   @IsOptional()
   @IsString()
+  ICON_GENERATION_MODEL?: string;
+
+  @IsOptional()
+  @IsString()
+  ICON_GENERATION_PROMPT?: string;
+
+  @IsOptional()
+  @IsString()
   TEXT_REFINEMENT_SKILL_DESCRIPTION_PROMPT?: string;
 
   @IsOptional()

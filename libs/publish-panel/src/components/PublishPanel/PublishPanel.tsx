@@ -152,6 +152,8 @@ export interface PublishPanelProps {
    * Omit it to leave the section out; pass an empty array to keep it mounted for a later list, which is announced when it appears.
    */
   dependencies?: PublishDependency[];
+  /** Whether `dependencies` is still loading; the section then shows a skeleton of its layout, so nothing moves when the list arrives. Default: `false`. */
+  isDependenciesLoading?: boolean;
   /** Versions history shown as the last section of the main view. Omit it to leave the section out. */
   versionHistory?: VersionHistorySectionProps;
   /** Which view to show: the main form or the destination folder tree. Default: `PublishPanelView.Main`. */
@@ -283,6 +285,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
   resource,
   renderSummary,
   dependencies,
+  isDependenciesLoading = false,
   versionHistory,
   folderItems,
   selectedFolderPath,
@@ -760,6 +763,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
       {dependencies != null && (
         <PublishDependenciesList
           dependencies={dependencies}
+          isLoading={isDependenciesLoading}
           labels={dependenciesLabels}
           headingClassName={headingClassName}
           styles={dependenciesStyles}

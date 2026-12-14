@@ -10,6 +10,7 @@ import { DEFAULT_MODEL_LIMITS_LOADING_LABEL } from '../../constants/loading-labe
 import {
   ModelLimitPeriodCell,
   ModelLimitRow,
+  ModelLimitsColumn,
   ModelLimitsSectionProps,
 } from '../../models/model-limits-props';
 import { ItemCell } from './ItemCell';
@@ -64,6 +65,7 @@ export const ModelLimitsSection: FC<ModelLimitsSectionProps> = ({
   labels,
   periodStatuses,
   styles: stylesProp,
+  hiddenColumns,
   isLoading = false,
 }) => {
   const { colors, typography = {} } = stylesProp ?? {};
@@ -108,9 +110,9 @@ export const ModelLimitsSection: FC<ModelLimitsSectionProps> = ({
       </span>
     );
 
-    return [
+    const allColumns: ModelLimitsColDef[] = [
       {
-        colId: 'item',
+        colId: ModelLimitsColumn.Item,
         headerName: labels.itemColumnLabel,
         headerComponent: renderPlainHeader(labels.itemColumnLabel),
         flex: 1.25,
@@ -149,7 +151,7 @@ export const ModelLimitsSection: FC<ModelLimitsSectionProps> = ({
         },
       })),
       {
-        colId: 'status',
+        colId: ModelLimitsColumn.Status,
         headerName: labels.statusColumnLabel,
         headerComponent: renderPlainHeader(labels.statusColumnLabel),
         flex: 0.75,
@@ -164,7 +166,17 @@ export const ModelLimitsSection: FC<ModelLimitsSectionProps> = ({
           ) : null,
       },
     ];
-  }, [labels, periodStatuses, typography, columnHeaderClassName]);
+
+    return allColumns.filter(
+      (column) => !hiddenColumns?.includes(column.colId as ModelLimitsColumn),
+    );
+  }, [
+    labels,
+    periodStatuses,
+    typography,
+    columnHeaderClassName,
+    hiddenColumns,
+  ]);
 
   return (
     <div className="flex flex-col gap-4" style={cssVars}>

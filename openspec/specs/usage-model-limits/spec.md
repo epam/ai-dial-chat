@@ -25,9 +25,11 @@ rendering-only contract.
 The `Usage` tab SHALL render `@epam/ai-dial-usage-dashboard`'s `ModelLimitsSection` below
 `UsageLimitCardGroup`, sourced from `useUsageData()`'s already-fetched `usage.deployments` without
 an additional API call. It SHALL unconditionally pass the adapter's rows, including zero rows, and
-SHALL NOT branch on row count. The section SHALL be omitted while loading. After loading, a zero-row
-result SHALL render `ModelLimitsSection`'s existing internal empty state while keeping its heading
-and row count visible. The aggregate cards SHALL remain unchanged.
+SHALL NOT branch on row count. While the initial usage fetch or `useDeployments()` is loading, the
+section SHALL be rendered with `isLoading` and the label `t(UsageI18nKeys.LoadingModelLimits)`, so
+its heading stays visible and the kit `Grid` draws its skeleton in place of the rows. After loading,
+a zero-row result SHALL render `ModelLimitsSection`'s existing internal empty state while keeping
+its heading and row count visible. The aggregate cards SHALL remain unchanged.
 
 `UsageTab` SHALL NOT own a selected Model limits period and SHALL NOT pass period or period-change
 props to `ModelLimitsSection`. It SHALL pass `Model tokens limits` as the localized section heading,
@@ -38,6 +40,11 @@ the section.
 - **WHEN** Usage finishes loading and at least one deployment has usage in any displayed period
 - **THEN** one `ModelLimitsSection` renders below `UsageLimitCardGroup`, with fixed day, week, and
   month data for every included row
+
+#### Scenario: Table skeleton while loading
+- **WHEN** the initial usage fetch or the deployment list is still loading
+- **THEN** `ModelLimitsSection` renders its heading without a count and receives `isLoading`, and no
+  empty state is shown
 
 #### Scenario: Empty comparison renders the section empty state
 - **WHEN** Usage finishes loading and the adapter returns zero rows
@@ -503,3 +510,27 @@ The mapping remains a pure function memoized by `UsageTab` on
 #### Scenario: Accessible cost label carries the aggregation note
 - **WHEN** assistive technology reads an application row's Unlimited Cost cell
 - **THEN** it announces the spent value and the "Includes cost of models it called" supporting text
+
+### Requirement: chat-hooks reports whether cost limits are configured
+
+`@epam/ai-dial-chat-hooks/usage` SHALL export `hasConfiguredCostLimits(usage: UserLimitStatsResponseDto | undefined): boolean` from `libs/chat-hooks/src/usage/`. It SHALL return `true` when at least one of `dayCostStats`, `weekCostStats`, `monthCostStats` or an entry of `budgets` has a finite `total` below the unlimited threshold (`UNLIMITED_TOTAL_THRESHOLD`), and `false` when `usage` is `undefined`, when every such `total` is at or above the threshold, absent or not finite. It SHALL NOT read per-deployment `cost` stats, whose `total` is the unlimited sentinel, and SHALL NOT read `minuteCostStats`, which no page period shows. The helper SHALL be pure: it takes no locale, translator or clock. A host SHALL use it to choose the `hiddenColumns` it passes to `ModelLimitsSection`; `apps/chat` `UsageTab` SHALL NOT call it and SHALL keep rendering every column.
+
+#### Scenario: No limits configured
+- **WHEN** day, week and month cost stats all carry `total` at the unlimited sentinel and `budgets` is empty
+- **THEN** `hasConfiguredCostLimits` returns `false`
+
+#### Scenario: One limit configured
+- **WHEN** only `monthCostStats.total` is a finite number
+- **THEN** `hasConfiguredCostLimits` returns `true`
+
+#### Scenario: Budget limit configured
+- **WHEN** the cost stats are unlimited but one `budgets` entry has a finite window `total`
+- **THEN** `hasConfiguredCostLimits` returns `true`
+
+#### Scenario: No response yet
+- **WHEN** `usage` is `undefined` or carries no cost stats
+- **THEN** `hasConfiguredCostLimits` returns `false`
+
+#### Scenario: dial chat is unchanged
+- **WHEN** `UsageTab` renders with any usage response
+- **THEN** `ModelLimitsSection` receives no `hiddenColumns` and shows all five columns

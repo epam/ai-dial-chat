@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, MaxLength } from 'class-validator';
-import { IsSafeDeploymentId } from '../../common/validators/safe-deployment-id.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 export class GetDeploymentDto {
   @ApiProperty({
@@ -11,6 +11,6 @@ export class GetDeploymentDto {
   })
   @IsString()
   @MaxLength(2048)
-  @IsSafeDeploymentId()
+  @IsPlainDialResourceId()
   deployment!: string;
 }

@@ -324,6 +324,7 @@ describe('AppConfigService', () => {
       ]);
       expect(Object.keys(result.config)).toEqual([
         'aiTextRefinementAvailable',
+        'iconGenerationAvailable',
         'appVersion',
         'activeEventId',
         'asrModelId',

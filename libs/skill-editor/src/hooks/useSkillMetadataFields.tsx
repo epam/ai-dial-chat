@@ -29,8 +29,8 @@ export interface UseSkillMetadataFieldsOptions {
   updateValues: (patch: Partial<SkillEditorValues>) => void;
   /** Refinement of the Description field. */
   descriptionRefinement: TextRefinementResult;
-  /** Host Description rewrite; without it the Description renders unwrapped. */
-  onRefineDescription: SkillEditorProps['onRefineDescription'];
+  /** Whether the host supplies a Description refine or generate callback; `false` renders a plain textarea. */
+  hasDescriptionAction: boolean;
   /** Whether either field has a refinement in flight. */
   isRefining: boolean;
   /** Whether the host is saving. */
@@ -52,7 +52,7 @@ export interface UseSkillMetadataFieldsResult {
   metadataLabels: MetadataFormLabels;
   /** `MetadataForm` `onChange`. */
   handleMetadataChange: MetadataFormProps['onChange'];
-  /** `MetadataForm` `renderDescription`; `undefined` without `onRefineDescription`. */
+  /** `MetadataForm` `renderDescription`; `undefined` without `hasDescriptionAction`. */
   renderRefinableDescription: MetadataFormProps['renderDescription'];
 }
 
@@ -63,7 +63,7 @@ export const useSkillMetadataFields = ({
   labels: t,
   updateValues,
   descriptionRefinement,
-  onRefineDescription,
+  hasDescriptionAction,
   isRefining,
   isSubmitting,
   refinementStyles,
@@ -118,7 +118,7 @@ export const useSkillMetadataFields = ({
       updateValues({ description: patch.description });
     }
   };
-  const renderRefinableDescription = onRefineDescription
+  const renderRefinableDescription = hasDescriptionAction
     ? (textarea: ReactNode, fieldId: string) => (
         <TextRefinementField
           isEnabled

@@ -361,7 +361,7 @@ displays or accepts a credential value.
 
 ### PublishDependenciesList
 
-Read-only list of the resources the item being published refers to that are not in the public bucket, so the publisher can publish those too. `PublishPanel` and `StandalonePublishPanel` render it as the last section of the main view when you pass `dependencies`; it renders nothing visible while the list is empty, and the hidden live region it keeps mounted announces the count when the list appears later.
+Read-only list of the resources the item being published refers to that are not in the public bucket, so the publisher can publish those too. `PublishPanel` and `StandalonePublishPanel` render it as the last section of the main view when you pass `dependencies`; it renders nothing visible while the list is empty, and the hidden live region it keeps mounted announces the count when the list appears later. While the host's lookup runs, pass `isDependenciesLoading` (`PublishPanel`, `StandalonePublishPanel`; `isLoading` on `PublishDependenciesList`): the section then draws a skeleton of its final layout under one shimmer, so nothing moves when the list arrives, announces `dependenciesLabels.loadingLabel` (default `'Loading dependencies…'`) and announces the count only after loading ends.
 
 ```tsx
 import {

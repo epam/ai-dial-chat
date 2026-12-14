@@ -1,3 +1,5 @@
+import type { VisualizerColorScheme } from '../types/custom-visualizer';
+
 /**
  * A single MIME → visualizer mapping from the `CUSTOM_VISUALIZERS` registry.
  * Field semantics are fixed by already-deployed visualizer applications and
@@ -51,6 +53,8 @@ export interface CustomVisualizerDataLayout {
   mobileHeight?: number;
   /** Id of the host's currently active theme. */
   themeId: string;
+  /** Light/dark scheme of the host's active theme, so a visualizer that does not know `themeId` can still match it. */
+  colorScheme?: VisualizerColorScheme;
 }
 
 /** Payload of a `SEND_VISUALIZE_DATA` request: presentation layout plus the opaque attachment payload. */

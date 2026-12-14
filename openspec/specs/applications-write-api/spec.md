@@ -352,8 +352,8 @@ supplied and this default is not applied, so a flag the caller leaves unset stay
 - **THEN** the endpoint responds with a 400 and does not call DIAL Core
 
 #### Scenario: Invalid application name
-- **WHEN** the `applicationName` path parameter contains characters disallowed by
-  `DEPLOYMENT_ID_PATTERN`
+- **WHEN** the `applicationName` path parameter contains a character DIAL Core refuses in a name
+  (`{`, `}`, `"`, `\` or a control character)
 - **THEN** the endpoint responds `400 Bad Request` and does not call DIAL Core
 
 #### Scenario: Traversal segment in the application name is rejected
@@ -395,10 +395,11 @@ The backend SHALL expose `DELETE /api/v1/applications/:applicationName` that del
 application for the authenticated session user by proxying DIAL Core
 (`deleteCustomApplication`), using the caller's session access token. The
 `applicationName` path parameter SHALL be validated by `GetApplicationDto` with the shared
-`@IsSafeResourceId` validator (`apps/chat-api/src/common/validators/safe-resource-id.validator.ts`,
-the same check `GetToolsetDto.toolsetName`'s `@IsSafeToolsetName` delegates to): the value
-SHALL match the `DEPLOYMENT_ID_PATTERN` allowlist AND no `/`-separated segment — after one
-extra percent-decode, so `%2e%2e` and `%2F` are caught — may be empty, `.`, or `..`. Dots
+`@IsPlainDialResourceId` validator (`apps/chat-api/src/common/validators/dial-resource-id.validator.ts`,
+the same check `GetToolsetDto.toolsetName` uses): no `/`-separated segment — after one
+extra percent-decode, so `%2e%2e` and `%2F` are caught — may be empty, `.`, or `..`, and the
+value SHALL NOT contain `{`, `}`, `"`, `\` or a control character. `& : ; , = ? #`, spaces,
+Unicode and a literal `%` are accepted, so `C# Expert` and `AI & Data` are valid names. Dots
 inside a segment (`a.b`, `my-app__1.0.0`) remain valid. The bucket/path SHALL be resolved by parsing an
 `applications/{bucket}/{path}` id when present (`parseDialApplicationResource`,
 `apps/chat-api/src/common/utils/dial-application-resource.ts`), falling back to the caller's own bucket
@@ -444,8 +445,8 @@ inject `DeploymentsService` itself.
   the delete, not served stale
 
 #### Scenario: Invalid application name
-- **WHEN** the `applicationName` path parameter contains characters disallowed by
-  `DEPLOYMENT_ID_PATTERN`
+- **WHEN** the `applicationName` path parameter contains a character DIAL Core refuses in a name
+  (`{`, `}`, `"`, `\` or a control character)
 - **THEN** the endpoint responds `400 Bad Request` and does not call DIAL Core
 
 #### Scenario: Traversal segment in the application name is rejected
@@ -480,7 +481,7 @@ HTTP/1.1 204 No Content
 ```
 
 ### Requirement: List Personal application folders
-The system SHALL expose `GET /api/v1/applications/folders` with optional query `path` (validated with `@IsValidFilePath()`; empty or omitted = root). It returns the FOLDER nodes directly under `applications/{sessionBucket}/{path}/`, listed through the DIAL SDK application-metadata call. Response `200`: `ResourceFoldersResponseDto { folders: { name: string; path: string }[] }`, where `path` is relative to the bucket. The folder list is not cached.
+The system SHALL expose `GET /api/v1/applications/folders` with optional query `path` (validated with `@IsDialCorePath()`; empty or omitted = root). It returns the FOLDER nodes directly under `applications/{sessionBucket}/{path}/`, listed through the DIAL SDK application-metadata call. Response `200`: `ResourceFoldersResponseDto { folders: { name: string; path: string }[] }`, where `path` is relative to the bucket. The folder list is not cached.
 
 - Generated client: operationId `listApplicationFolders`. Frontend callers use the normal (non-`Raw`) method through `apps/chat/src/server-api/applications.ts`.
 - Errors: `400` invalid path, `401` no session, `502` upstream failure.
@@ -497,7 +498,7 @@ Example: `GET /api/v1/applications/folders?path=Design` → `200 {"folders":[{"n
 - **THEN** the response is `400` and no upstream call is made
 
 ### Requirement: Create application accepts a target folder
-`POST /api/v1/applications` (`CreateApplicationBodyDto`) SHALL accept optional `folderPath: string` (validated with `@IsValidFilePath()`). The storage path SHALL become `{folderPath}/{name}__{version}`, with each segment encoded through `encodeDialResourcePath`. `createOnly` candidates (`name-2__version`, …) are tried inside the same folder. Omitting `folderPath` keeps today's root path.
+`POST /api/v1/applications` (`CreateApplicationBodyDto`) SHALL accept optional `folderPath: string` (validated with `@IsDialCorePath()` and `RESOURCE_FOLDER_PATH_PATTERN`). The storage path SHALL become `{folderPath}/{name}__{version}`, with each segment encoded through `encodePlainDialResourcePath` (`buildFolderResourcePath`), which does not decode first, so a literal `%` in a folder name stays a name character. `createOnly` candidates (`name-2__version`, …) are tried inside the same folder. Omitting `folderPath` keeps today's root path.
 
 #### Scenario: Create-only write into a folder
 - **WHEN** a custom app is saved as new version `1.1.0` with `{ folderPath: "Design", createOnly: true }`
@@ -522,7 +523,7 @@ Example: `POST /api/v1/applications/applications%2Fb1%2Fagent__1.0.0/move` `{"fo
 ### Requirement: Fork and commit an application version
 The system SHALL expose two endpoints.
 
-**Fork.** `POST /api/v1/applications/:applicationName/versions` with body `ForkApplicationVersionDto { version: string; folderPath: string }`. `version` uses the existing version allowlist `@Matches`, and `folderPath` uses `@IsValidFilePath()`. The BFF SDK-copies (`copyResource`, `overwrite: false`) the stored application to `applications/{sessionBucket}/{folderPath}/{name}__{version}`, then sets `displayVersion` to `version` on the copy. Response `201`: `ResourceIdResponseDto { id }`. It returns `409` when the target exists.
+**Fork.** `POST /api/v1/applications/:applicationName/versions` with body `ForkApplicationVersionDto { version: string; folderPath: string }`. `version` uses the existing version allowlist `@Matches`, and `folderPath` uses `@IsDialCorePath()`. The BFF SDK-copies (`copyResource`, `overwrite: false`) the stored application to `applications/{sessionBucket}/{folderPath}/{name}__{version}`, then sets `displayVersion` to `version` on the copy. Response `201`: `ResourceIdResponseDto { id }`. It returns `409` when the target exists.
 
 **Commit.** `POST /api/v1/applications/:applicationName/versions/commit` with body `CommitApplicationVersionDto { snapshotId: string }`. `snapshotId` must be an `applications/{sessionBucket}/…` id, else `403`. The BFF reads both applications with their ETags, then:
 

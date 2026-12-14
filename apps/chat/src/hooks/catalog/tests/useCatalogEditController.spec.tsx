@@ -3,7 +3,7 @@ import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
 import {
   useCatalogEditNavigation,
   useCatalogToolsetCredentials,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +26,7 @@ import {
   type UseCatalogEditControllerParams,
 } from '../useCatalogEditController';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
+vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCatalogEditNavigation: vi.fn(() => ({})),
   useCatalogToolsetCredentials: vi.fn(() => ({})),

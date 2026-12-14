@@ -359,10 +359,13 @@ const newDeploymentId = getLastDeploymentId(conversation.messages);
 ```
 
 `./conversation` also carries the composer-draft API — `useConversationComposerDraft`,
+`useConversationDraftIds`, `applyConversationDraftMarks`,
 `createWebStorageConversationDraftStore`, `createMemoryConversationDraftStore` and the
 `ConversationDraft`, `ConversationDraftStore`, `WebStorageConversationDraftStoreOptions`,
 `MemoryConversationDraftStoreOptions`, `UseConversationComposerDraftParams` and
-`UseConversationComposerDraftResult` types (see [useConversationComposerDraft](#useconversationcomposerdraft)).
+`UseConversationComposerDraftResult`, `ConversationDraftMarksOptions` and
+`ConversationDraftMarkedItem` types
+(see [useConversationComposerDraft](#useconversationcomposerdraft)).
 
 ```tsx
 // ./conversation-transfer
@@ -791,10 +794,10 @@ const publishFlow = usePublishFlow({
 ```
 
 `usePublishDependencies({ isOpen, entityId, loadDependencies })` (root and `./catalog`)
-returns the `PublishDependency[]` a publish panel lists as resources the item refers to
+returns `{ dependencies, isLoading }`: the `PublishDependency[]` a publish panel lists as resources the item refers to
 that are not in the public bucket. It follows `usePublishHistory`: it reads through your
 `loadDependencies(entityId)` each time `isOpen` turns true, leaves the list empty when a
-read fails (the list only informs, publishing does not depend on it), ignores a read that
+read fails (the list only informs, publishing does not depend on it), reports `isLoading` until the first read for the entity settles (pass it to the panel as `isDependenciesLoading` so it draws its skeleton), ignores a read that
 finishes after the panel closed or `entityId` changed, and never returns another entity's
 list. For a catalog entity the request is `createPublishApiClient(publishApi)
 .getCatalogPublishDependencies(entityType, entityId)`; both it and the conversation
@@ -809,7 +812,7 @@ import {
 
 const publishClient = createPublishApiClient(publishApi);
 
-const dependencies = usePublishDependencies({
+const { dependencies, isLoading } = usePublishDependencies({
   isOpen,
   entityId: 'applications/my-bucket/Support agent__1.0.0',
   loadDependencies: async (entityId) =>
@@ -1751,6 +1754,81 @@ and the unmount flush must finish synchronously. To persist drafts somewhere
 asynchronous (a backend, IndexedDB), implement `ConversationDraftStore` over a
 synchronous in-memory cache that you hydrate up front and write through to the
 async target in the background.
+
+Both factories also implement the optional `listIds(): readonly string[]` and
+`subscribe(listener: () => void): () => void` members. Snapshots keep their
+array identity while the id set is unchanged. Adding, removing, emptying or
+evicting a draft notifies subscribers; text-only updates do not. Web-storage
+instances sharing a `storageKey` notify each other in the same document;
+memory instances have their own listeners. Unsubscribe removes the listener,
+and a listener error cannot interrupt a write or another listener. A rejected
+write may notify, but `listIds()` still reflects the stored blob. Unavailable
+storage returns a stable empty snapshot and sends no notifications. These
+subscriptions do not observe other tabs.
+
+### useConversationDraftIds / applyConversationDraftMarks
+
+Both helpers are available from the package root and `./conversation`.
+`useConversationDraftIds(store)` subscribes through `useSyncExternalStore`,
+re-renders only when the id snapshot changes, resubscribes when the store
+changes and unsubscribes on unmount. It returns a constant empty array for
+`undefined` or a host store missing either optional member.
+
+`applyConversationDraftMarks(items, draftIds, options)` accepts items with
+`id: string` and `hasDraft?: boolean`. The required `options.toPanelConversationId`
+maps stored draft ids into the form used by the items. The optional
+`options.activeConversationId` is already in that form; its row is never
+marked. Matching inactive items gain `hasDraft: true`; removed drafts and the
+active item lose stale marks. The function does not mutate its input, preserves
+unchanged item identities and returns the original array when nothing changes.
+The host keeps its row rendering, translated marker and id canonicalisation.
+The result's `ConversationDraftMarkedItem<T>` preserves the other item field
+types and widens `hasDraft` to a boolean, including for literal-typed input flags.
+
+```tsx
+import {
+  applyConversationDraftMarks,
+  useConversationDraftIds,
+  type ConversationDraftStore,
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { useMemo } from 'react';
+
+interface DraftListProps {
+  store: ConversationDraftStore | undefined;
+  items: { id: string; title: string; hasDraft?: boolean }[];
+  activeConversationId?: string;
+  toPanelConversationId: (id: string) => string;
+  draftLabel: string;
+}
+
+export const DraftList = ({
+  store,
+  items,
+  activeConversationId,
+  toPanelConversationId,
+  draftLabel,
+}: DraftListProps) => {
+  const draftIds = useConversationDraftIds(store);
+  const markedItems = useMemo(
+    () =>
+      applyConversationDraftMarks(items, draftIds, {
+        toPanelConversationId,
+        activeConversationId,
+      }),
+    [items, draftIds, toPanelConversationId, activeConversationId],
+  );
+  return (
+    <ul>
+      {markedItems.map((item) => (
+        <li key={item.id}>
+          {item.title}
+          {item.hasDraft ? ` ${draftLabel}` : ''}
+        </li>
+      ))}
+    </ul>
+  );
+};
+```
 
 ### useSendOnEnterPreference
 
@@ -3114,6 +3192,21 @@ Keep `formatResetTime` referentially stable (for example with `useCallback`) —
 
 `USAGE_DATA_I18N_KEYS` is a const object of the default i18n key strings this function passes to `t`. Include those keys in your translation bundle.
 
+### hasConfiguredCostLimits
+
+Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats, or a window of any budget. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when `usage` is `undefined`, so the host guards on its own loading flag. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
+
+```tsx
+import { hasConfiguredCostLimits } from '@epam/ai-dial-chat-hooks/usage';
+import { ModelLimitsColumn } from '@epam/ai-dial-usage-dashboard';
+
+const hasLimits = hasConfiguredCostLimits(usage);
+const hiddenColumns = useMemo(
+  () => (isLoading || hasLimits ? [] : [ModelLimitsColumn.Month]),
+  [isLoading, hasLimits],
+);
+```
+
 ### mapUserUsageToModelLimits
 
 Maps `usage.deployments` into the `rows` array for `ModelLimitsSection`, joined with display metadata from the `Model` and `Application` entries of a list of `DeploymentItemDto` (toolsets never enrich a row). Ids are compared through `normalizeDeploymentId`, so a custom application id matches whether either side is raw or percent-encoded; the row's `id` stays the `usage.deployments` key. Only deployments that have nonzero usage in at least one displayed period are included. Requires two host-owned callbacks to keep URL construction and locale resolution out of this function:
@@ -4044,7 +4137,7 @@ formatCalendarDate(Date.now()); // e.g. '26/8/2026'
 
 ### getBrowserTimezone
 
-Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails.
+Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails or the browser reports ICU's `Etc/Unknown` placeholder (a system zone it cannot map to an IANA name).
 
 ```ts
 import { getBrowserTimezone } from '@epam/ai-dial-chat-hooks';
@@ -6817,7 +6910,7 @@ const content = await resolveMarkdownCanvasContent(attachment, resolvers);
 clearAttachmentCache();
 ```
 
-Also exports `resolveImageCanvasContent`, `resolveTextCanvasContent`, `resolveCodeCanvasContent`, `resolveHtmlCanvasContent`, `resolveOoxmlCanvasContent`, `resolveJsonCanvasContent`, `resolveVisualizerCanvasContent`, `resolveGroupedVisualizerCanvasContent` (builds an application visualizer's grouped payload from the attachments its entry claims, taking a host `resolveAbsoluteUrl` callback — the URLs go to a cross-origin iframe, so a host-relative path would resolve against the visualizer's own origin — and reporting which claimed attachments it used so the caller can return the rest to the attachment tray), `annotationToPdfCanvasContent`, `referenceAttachmentToPdfCanvasContent`, `hasAttachmentTextSource`, `getUrlFileName`, `isExternalSourcePreviewable`, and `resolveExternalSourceContentType` (corrects a content type that mislabels an external citation — e.g. a web-search grounding API reporting `text/markdown` for every reference — against a `.pdf`/`.docx`/`.xlsx`/`.pptx`/`.csv` URL extension).
+Also exports `resolveImageCanvasContent`, `resolveTextCanvasContent`, `resolveCodeCanvasContent`, `resolveHtmlCanvasContent`, `resolveOoxmlCanvasContent`, `resolveJsonCanvasContent`, `resolveVisualizerCanvasContent`, `resolveGroupedVisualizerCanvasContent` (both take the host's `themeId` and an optional trailing `colorScheme` (`VisualizerColorScheme` from `@epam/ai-dial-chat-shared`), which lands in the payload's `layout`; the grouped one builds an application visualizer's grouped payload from the attachments its entry claims, taking a host `resolveAbsoluteUrl` callback — the URLs go to a cross-origin iframe, so a host-relative path would resolve against the visualizer's own origin — and reporting which claimed attachments it used so the caller can return the rest to the attachment tray), `annotationToPdfCanvasContent`, `referenceAttachmentToPdfCanvasContent`, `hasAttachmentTextSource`, `getUrlFileName`, `isExternalSourcePreviewable`, and `resolveExternalSourceContentType` (corrects a content type that mislabels an external citation — e.g. a web-search grounding API reporting `text/markdown` for every reference — against a `.pdf`/`.docx`/`.xlsx`/`.pptx`/`.csv` URL extension).
 
 PDF citation previews use `annotationToPdfCanvasContent(annotation, groups, resolvers)`.
 Pass the exact annotation object selected in the citation popup. The mapper finds
@@ -7281,6 +7374,8 @@ const mcpAppTools = useMcpAppTools(
 
 Builds the `McpAppHostAdapter` (`@epam/ai-dial-mcp-apps`) a host injects into that library's hooks/components, from a `McpAppsApiClient`, a sandbox-proxy URL, the host's theme/locale values, and the host's own identity (`hostInfo`). The fourth parameter (`McpAppHostContextParams`) also accepts `availableDisplayModes`, the display modes the host can switch an app between via `ui/request-display-mode`; it defaults to `['inline', 'fullscreen']` — the compact inline preview and the full-width canvas.
 
+The host context's `theme` is always `light` or `dark`, as the MCP UI host context requires: `mcpAppTheme` when it is one of those, else the optional `colorScheme` (`ColorScheme`, the host's resolved scheme), else `dark` only when `theme` is `'dark'`. Pass `colorScheme` whenever the host serves custom theme IDs, so a custom dark theme reaches the app as `dark`.
+
 ```tsx
 import { useMcpAppHostAdapter } from '@epam/ai-dial-chat-hooks/mcp-apps';
 
@@ -7290,6 +7385,7 @@ const hostAdapter = useMcpAppHostAdapter(
   sandboxUrl,
   {
     theme: currentTheme,
+    colorScheme, // ColorScheme.Light | ColorScheme.Dark
     locale: i18n.language,
   },
   { name: 'ai-dial-chat', version: appVersion },

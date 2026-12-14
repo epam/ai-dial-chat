@@ -2,7 +2,7 @@ import {
   getFormSchemaToolSyncKey,
   getLatestToolConfiguration,
   type UseToolsMenuResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import type { Conversation, Message } from '@epam/ai-dial-chat-shared';
 import { useCallback, useEffect, useRef } from 'react';
 

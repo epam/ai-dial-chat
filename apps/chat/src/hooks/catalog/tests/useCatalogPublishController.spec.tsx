@@ -2,7 +2,7 @@ import type { CatalogItem } from '@epam/ai-dial-catalog';
 import {
   getCatalogPublishDirectAvailability,
   NO_DIRECT_AVAILABILITY,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { PublishDependencyType } from '@epam/ai-dial-publish-panel';
 import { act, renderHook } from '@testing-library/react';
@@ -22,7 +22,7 @@ import {
   type UseCatalogPublishControllerParams,
 } from '../useCatalogPublishController';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getCatalogPublishDirectAvailability: vi.fn(),
 }));

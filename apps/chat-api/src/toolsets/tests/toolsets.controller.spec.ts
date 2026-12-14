@@ -133,8 +133,8 @@ describe('ToolsetsController (integration)', () => {
 
     it.each([
       [
-        'returns 400 for a toolset name with invalid characters (semicolon)',
-        { url: '/api/v1/toolsets/bad;toolset', status: 400 },
+        'returns 400 for a toolset name with a forbidden character (%7B)',
+        { url: '/api/v1/toolsets/bad%7Btoolset', status: 400 },
       ],
       [
         'returns 400 for a toolset name with a null byte (%00)',
@@ -470,7 +470,7 @@ describe('ToolsetsController — write operations (integration)', () => {
 
     it('returns 400 for a toolset name with invalid characters', async () => {
       await request(app.getHttpServer())
-        .patch('/api/v1/toolsets/bad;name')
+        .patch('/api/v1/toolsets/bad%7Bname')
         .send(validBody)
         .expect(400);
     });
@@ -490,7 +490,7 @@ describe('ToolsetsController — write operations (integration)', () => {
 
     it('returns 400 for a toolset name with invalid characters', async () => {
       await request(app.getHttpServer())
-        .delete('/api/v1/toolsets/bad;name')
+        .delete('/api/v1/toolsets/bad%7Bname')
         .expect(400);
     });
   });

@@ -109,13 +109,22 @@ vi.mock('../../../server-api/scheduled-tasks.api', () => ({
 const getApiErrorStatusMock = vi.fn();
 const getApiErrorDetailsMock = vi.fn();
 const checkScheduledTaskAuthSessionErrorMock = vi.fn();
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>();
   return {
     ...actual,
     getApiErrorStatus: (error: unknown) => getApiErrorStatusMock(error),
     getApiErrorDetails: (error: unknown) => getApiErrorDetailsMock(error),
+  };
+});
+vi.mock('@epam/ai-dial-chat-hooks/scheduled-tasks', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/scheduled-tasks')
+    >();
+  return {
+    ...actual,
     checkScheduledTaskAuthSessionError: (...args: unknown[]) =>
       checkScheduledTaskAuthSessionErrorMock(...args),
   };
@@ -564,7 +573,10 @@ describe('ScheduledTaskEditPage', () => {
         },
       ],
     });
-    useThemeMock.mockReturnValue({ currentTheme: 'light' });
+    useThemeMock.mockReturnValue({
+      currentTheme: 'light',
+      colorScheme: 'light',
+    });
     useAppConfigMock.mockReturnValue({ status: 'ready', config: {} });
     getApiErrorStatusMock.mockReturnValue(undefined);
     getApiErrorDetailsMock.mockResolvedValue({ traceId: undefined });

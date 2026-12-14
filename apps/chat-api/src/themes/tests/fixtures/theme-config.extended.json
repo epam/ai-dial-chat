@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "revision": "2026-12-10.1",
+  "defaultThemeId": "light",
+  "systemThemeIds": {
+    "light": "light",
+    "dark": "acme-night"
+  },
+  "themes": [
+    {
+      "id": "light",
+      "displayName": "Light",
+      "colors": {
+        "bg-layer-0": "#FCFCFC"
+      },
+      "colorScheme": "light"
+    },
+    {
+      "id": "acme-night",
+      "displayName": "Acme Night",
+      "colors": {
+        "bg-layer-0": "#0C101D"
+      },
+      "colorScheme": "dark",
+      "branding": {
+        "logoAssetId": "acme-logo-3f9a1c2b7d4e5f60",
+        "faviconAssetId": "acme-favicon-0b1c2d3e4f5a6b7c"
+      },
+      "celebrationPacks": {
+        "new-year": {
+          "packId": "new-year-default",
+          "version": "1.5.1"
+        }
+      },
+      "topicColors": {
+        "red": "#900"
+      }
+    }
+  ],
+  "images": {
+    "chat-logo-light": "chat-logo-light.svg",
+    "model-garden-favicon": "model-garden-favicon.png"
+  },
+  "assets": {
+    "acme-logo-3f9a1c2b7d4e5f60": {
+      "path": "brands/acme/1.0.0/logo.3f9a1c2b7d4e5f60.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 6287,
+      "sha256": "3f9a1c2b7d4e5f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+    },
+    "acme-favicon-0b1c2d3e4f5a6b7c": {
+      "path": "brands/acme/1.0.0/favicon.0b1c2d3e4f5a6b7c.png",
+      "mediaType": "image/png",
+      "bytes": 1520,
+      "sha256": "0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+    }
+  },
+  "brandPortal": {
+    "url": "https://example.com"
+  }
+}
