@@ -1,7 +1,4 @@
-import {
-  useShareLink as useShareLinkState,
-  type UseShareLinkResult,
-} from '@epam/ai-dial-chat-hooks';
+import { useShareLink as useShareLinkState, type UseShareLinkResult } from '@epam/ai-dial-chat-hooks/sharing';
 import { shareApi } from '../../server-api/api-client';
 
 /**

@@ -1,8 +1,4 @@
-import {
-  useDeploymentUsageLimits as useDeploymentUsageLimitsState,
-  type UsageLimitsApi,
-  type UseDeploymentUsageLimitsResult,
-} from '@epam/ai-dial-chat-hooks';
+import { useDeploymentUsageLimits as useDeploymentUsageLimitsState, type UsageLimitsApi, type UseDeploymentUsageLimitsResult } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { getDeploymentUsage } from '../../server-api/deployment-limits';
 import { getUserUsage } from '../../server-api/user-limits';
 

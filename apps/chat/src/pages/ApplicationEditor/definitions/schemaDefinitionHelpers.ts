@@ -2,7 +2,7 @@ import {
   DEFAULT_DEPLOYMENT_VERSION,
   type DeploymentCreationFormValues,
 } from '@epam/ai-dial-builder-form';
-import { appendLocaleCode } from '@epam/ai-dial-chat-hooks';
+import { appendLocaleCode } from '@epam/ai-dial-chat-hooks/utils';
 import type { TFunction } from 'i18next';
 import {
   AppsEditorI18nKeys,

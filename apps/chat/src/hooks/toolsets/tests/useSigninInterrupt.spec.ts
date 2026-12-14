@@ -1,11 +1,11 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/external-services';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { getExternalService } from '../../../server-api/external-services';
 import { getToolset } from '../../../server-api/toolsets';
 import { useSigninInterrupt } from '../useSigninInterrupt';
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/external-services', () => ({
   useSigninInterrupt: vi.fn(),
 }));
 vi.mock('../../../server-api/external-services', () => ({

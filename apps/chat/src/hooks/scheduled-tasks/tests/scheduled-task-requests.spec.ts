@@ -1,4 +1,4 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/scheduled-tasks';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -15,7 +15,7 @@ import { useScheduledTaskDetailActions } from '../useScheduledTaskDetailActions'
 import { useUpdateScheduledTaskRequest } from '../useScheduledTaskSaveRequest';
 import { useStartScheduledTask } from '../useStartScheduledTask';
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/scheduled-tasks', () => ({
   useStartScheduledTask: vi.fn(),
 }));
 vi.mock('../../../server-api/scheduled-tasks.api', () => ({

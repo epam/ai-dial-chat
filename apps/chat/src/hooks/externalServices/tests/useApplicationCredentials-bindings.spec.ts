@@ -1,4 +1,4 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/catalog';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -9,7 +9,7 @@ import { signOutExternalService } from '../../../server-api/external-services';
 import { useApplicationCredentialActions } from '../useApplicationCredentialActions';
 import { useApplicationCredentials } from '../useApplicationCredentials';
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/catalog', () => ({
   useApplicationCredentials: vi.fn(),
   useApplicationCredentialActions: vi.fn(),
 }));

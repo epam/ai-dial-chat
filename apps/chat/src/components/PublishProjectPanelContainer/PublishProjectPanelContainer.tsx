@@ -1,7 +1,7 @@
 import {
   OrgUnitFolderGuardPurpose,
   toPublishDisabledReason,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
 import {
   PublishResourceSummary,

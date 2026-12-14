@@ -1,6 +1,6 @@
 import type { DialToolsetDto } from '@epam/ai-dial-chat-api-client';
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
-import { ToolsetAuthStatus } from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/catalog';
+import { ToolsetAuthStatus } from '@epam/ai-dial-chat-hooks/oauth';
 import { McpDeploymentKind } from '@epam/ai-dial-mcp-apps';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toolsetsApi } from '../../../server-api/api-client';
@@ -16,8 +16,8 @@ import {
   listToolsetToolNames,
 } from '../toolset-requests';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>()),
+vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks/catalog')>()),
   createToolsetCreateAdapter: vi.fn(() => 'create-adapter'),
   createToolsetSaveAdapter: vi.fn(() => 'save-adapter'),
 }));

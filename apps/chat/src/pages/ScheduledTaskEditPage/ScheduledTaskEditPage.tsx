@@ -3,11 +3,13 @@ import {
   ScheduledTaskErrorCode,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  getApiErrorStatus,
   mapScheduledTaskDtoToFormValues,
+  prepareScheduledTaskUpdateBody,
+} from '@epam/ai-dial-chat-hooks/scheduled-tasks';
+import {
+  getApiErrorStatus,
   type ApiErrorDetails,
-} from '@epam/ai-dial-chat-hooks';
-import { prepareScheduledTaskUpdateBody } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import { isSkillSelectionUnsupported } from '@epam/ai-dial-chat-shared';
 import {
   hasScheduledTaskFormChanges,

@@ -1,8 +1,4 @@
-import {
-  createPromptCreateAdapter,
-  createPromptFolderLister,
-  createPromptSaveAdapter,
-} from '@epam/ai-dial-chat-hooks';
+import { createPromptCreateAdapter, createPromptFolderLister, createPromptSaveAdapter } from '@epam/ai-dial-chat-hooks/catalog';
 import { promptsApi } from '../../server-api/api-client';
 import { publishApiClient } from '../../server-api/publish.api';
 

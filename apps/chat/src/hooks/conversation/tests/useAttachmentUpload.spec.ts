@@ -1,10 +1,10 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/conversation';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { filesApi } from '../../../server-api/api-client';
 import { useAttachmentUpload } from '../useAttachmentUpload';
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/conversation', () => ({
   useAttachmentUpload: vi.fn(),
 }));
 vi.mock('../../../server-api/api-client', () => ({

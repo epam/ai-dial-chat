@@ -1,4 +1,4 @@
-import type { SkillOverviewLabels } from '@epam/ai-dial-chat-hooks';
+import type { SkillOverviewLabels } from '@epam/ai-dial-chat-hooks/catalog';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type { TFunction } from 'i18next';
 import { BasicI18nKeys, CatalogI18nKeys } from '../constants/translation-keys';

@@ -3,11 +3,6 @@ import type {
   ResourceFoldersResponseDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  getDependencyTypeOfNamespace,
-  getMissingDirectWriteNamespaces,
-  getOrgUnitNamespace,
-  OrgUnitFolderGuardPurpose,
-  OrgUnitsStatus,
   ResourceNameConflictKind,
   ResourceSaveVersionError,
   useResourceSavePanel,
@@ -16,7 +11,14 @@ import {
   type ResourceSaveChoice,
   type ResourceSaveResult,
   type UseResourceSavePanelLabels,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  getDependencyTypeOfNamespace,
+  getMissingDirectWriteNamespaces,
+  getOrgUnitNamespace,
+  OrgUnitFolderGuardPurpose,
+  OrgUnitsStatus,
+} from '@epam/ai-dial-chat-hooks/utils';
 import {
   type CatalogEntityType,
   type OrgUnitNamespace,

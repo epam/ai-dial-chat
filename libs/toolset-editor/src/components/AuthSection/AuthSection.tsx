@@ -1,9 +1,9 @@
 import {
-  getApiErrorDetails,
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
   WithLogin,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   mergeClasses,
   TAG_INPUT_TAG_CLASS_NAME,

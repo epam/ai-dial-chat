@@ -16,8 +16,14 @@ const isSupportedTimezone = (timezone: string): boolean => {
 /**
  * Validates optional request-scoped timezone context before it can reach an
  * upstream header. The original value is preserved for DIAL Core forwarding.
+ *
+ * Malformed input (multiple values, oversized, unsafe characters) is rejected
+ * with `400`. A well-formed name this runtime does not know — a browser's
+ * `Etc/Unknown` placeholder, or a zone newer than the server's tz data — is
+ * dropped instead: the header is optional context, so it must never block a
+ * completion.
  */
-export const assertValidOptionalTimezone = (
+export const resolveOptionalTimezone = (
   timezone: string | string[] | undefined,
 ): string | undefined => {
   if (timezone === undefined) return undefined;
@@ -25,11 +31,10 @@ export const assertValidOptionalTimezone = (
   if (
     typeof timezone !== 'string' ||
     timezone.length > TIMEZONE_MAX_LENGTH ||
-    !TIMEZONE_PATTERN.test(timezone) ||
-    !isSupportedTimezone(timezone)
+    !TIMEZONE_PATTERN.test(timezone)
   ) {
     throw new BadRequestException(`${TIMEZONE_HEADER} header is invalid`);
   }
 
-  return timezone;
+  return isSupportedTimezone(timezone) ? timezone : undefined;
 };

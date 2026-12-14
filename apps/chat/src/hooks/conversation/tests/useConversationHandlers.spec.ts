@@ -1,4 +1,4 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/conversation';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -8,7 +8,7 @@ import {
 } from '../../../server-api/api-client';
 import { useConversationHandlers } from '../useConversationHandlers';
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/conversation', () => ({
   useConversationHandlers: vi.fn(),
 }));
 vi.mock('../../../server-api/api-client', () => ({

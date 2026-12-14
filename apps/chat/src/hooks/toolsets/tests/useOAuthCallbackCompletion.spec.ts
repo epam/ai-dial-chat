@@ -1,4 +1,4 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/oauth';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { signInExternalService } from '../../../server-api/external-services';
@@ -8,7 +8,7 @@ import { useOAuthCallbackCompletion } from '../useOAuthCallbackCompletion';
 
 const exchange = vi.hoisted(() => vi.fn());
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/oauth', () => ({
   createOAuthCallbackExchange: vi.fn(() => exchange),
   useOAuthCallbackCompletion: vi.fn(),
 }));

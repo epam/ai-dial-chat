@@ -74,7 +74,7 @@ RTL impact: the search row is a flex row with logical gaps, so the order mirrors
 
 `BrowseSettingsSheet` SHALL render the kit `BottomSheet` with pages from the `BrowseSettingsPage` enum (`Root`, `View`, `Sorting`, `Filtering`). The header title is the current page's label, and every page except `Root` shows a back button that returns to `Root`. Closing the sheet SHALL reset it to `Root`.
 
-- **Root** lists a `menu` of `menuitem` rows, each with an RTL-mirrored chevron: View, Sorting (only when sort options exist) and Filtering. While topics are applied, the Filtering row's description is `formatFilterCount(applied, total)`, where `applied` is the number of selected topics and `total` is the number of topics.
+- **Root** lists a `menu` of `menuitem` rows, each with an RTL-mirrored chevron: View, Sorting (only when sort options exist) and Filtering (only when there are topics or one is still applied). While topics are applied, the Filtering row's description is `formatFilterCount(applied, total)`, where `applied` is the number of selected topics and `total` is the number of topics.
 - **View** lists the grid (`gridView`) and list (`listView`) modes as `menuitemradio` rows, with a trailing check on the current mode. Picking one SHALL apply it immediately and close the sheet.
 - **Sorting** lists the sort options as `menuitemradio` rows, with a trailing check on the active key. Picking one SHALL apply it immediately and close the sheet.
 - **Filtering** opens with a section header row: the Topics label, and a `LinkButton` labelled `clearAll` at the inline end, disabled while no topic is applied. Below it, one `menuitemcheckbox` row per topic in sorted order.
@@ -107,6 +107,11 @@ RTL impact: the search row is a flex row with logical gaps, so the order mirrors
 
 - **WHEN** the Catalog is given no sort options
 - **THEN** the Root page lists only View and Filtering
+
+#### Scenario: No topics
+
+- **WHEN** the catalog has no topics and none is applied
+- **THEN** the Root page lists no Filtering row
 
 ### Requirement: The sheet's texts are host-supplied with English defaults
 

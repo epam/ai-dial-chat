@@ -1,5 +1,5 @@
 import { ApplicationCredentials as CredentialsForms } from '@epam/ai-dial-catalog';
-import { mapApplicationCredentials } from '@epam/ai-dial-chat-hooks';
+import { mapApplicationCredentials } from '@epam/ai-dial-chat-hooks/catalog';
 import { useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {

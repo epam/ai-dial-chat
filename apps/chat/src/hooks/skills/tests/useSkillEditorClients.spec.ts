@@ -1,4 +1,4 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/catalog';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { skillsApi } from '../../../server-api/api-client';
@@ -13,7 +13,7 @@ import {
 } from '../../../server-api/skills.api';
 import { useSkillEditorClients } from '../useSkillEditorClients';
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/catalog', () => ({
   createSkillFolderLister: vi.fn(() => vi.fn()),
 }));
 vi.mock('../../../server-api/api-client', () => ({

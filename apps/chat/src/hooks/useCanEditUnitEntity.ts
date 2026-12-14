@@ -1,7 +1,7 @@
 import {
   canEditOrgUnitEntity,
   type OrgUnitsStatus,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useFeatureFlag } from '../context/AppConfigContext';

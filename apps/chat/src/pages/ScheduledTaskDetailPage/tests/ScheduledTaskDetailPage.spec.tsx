@@ -164,9 +164,9 @@ vi.mock('../../../hooks/scheduled-tasks/useScheduledTaskRuns', () => ({
 }));
 
 const getApiErrorStatusMock = vi.fn();
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>();
   return {
     ...actual,
     getApiErrorStatus: (error: unknown) => getApiErrorStatusMock(error),

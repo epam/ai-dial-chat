@@ -1,8 +1,5 @@
-import {
-  createSkillFolderLister,
-  type SkillEditorLoadClient,
-  type SkillEditorSubmitClient,
-} from '@epam/ai-dial-chat-hooks';
+import { createSkillFolderLister } from '@epam/ai-dial-chat-hooks/catalog';
+import { type SkillEditorLoadClient, type SkillEditorSubmitClient } from '@epam/ai-dial-chat-hooks/skill-editor';
 import { useMemo } from 'react';
 import { skillsApi } from '../../server-api/api-client';
 import { publishApiClient } from '../../server-api/publish.api';

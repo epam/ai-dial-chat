@@ -1,5 +1,5 @@
 import type { ApplicationValuesDependenciesRequestDto } from '@epam/ai-dial-chat-api-client';
-import { mapResourceDependencyDto } from '@epam/ai-dial-chat-hooks';
+import { mapResourceDependencyDto } from '@epam/ai-dial-chat-hooks/catalog';
 import type { PublishDependency } from '@epam/ai-dial-publish-panel';
 import { useMemo } from 'react';
 import { getPublishRules } from '../../server-api/publish-rules.api';

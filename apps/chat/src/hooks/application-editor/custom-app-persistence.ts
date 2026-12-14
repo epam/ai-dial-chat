@@ -3,7 +3,7 @@ import type {
   CreateApplicationBodyDto,
   DeploymentItemDto,
 } from '@epam/ai-dial-chat-api-client';
-import { parseFeaturesData } from '@epam/ai-dial-chat-hooks';
+import { parseFeaturesData } from '@epam/ai-dial-chat-hooks/utils';
 import type {
   ApplicationCreateOptions,
   ApplicationEditorContext,

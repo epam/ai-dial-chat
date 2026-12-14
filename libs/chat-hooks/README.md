@@ -3114,6 +3114,21 @@ Keep `formatResetTime` referentially stable (for example with `useCallback`) —
 
 `USAGE_DATA_I18N_KEYS` is a const object of the default i18n key strings this function passes to `t`. Include those keys in your translation bundle.
 
+### hasConfiguredCostLimits
+
+Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats, or a window of any budget. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when `usage` is `undefined`, so the host guards on its own loading flag. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
+
+```tsx
+import { hasConfiguredCostLimits } from '@epam/ai-dial-chat-hooks/usage';
+import { ModelLimitsColumn } from '@epam/ai-dial-usage-dashboard';
+
+const hasLimits = hasConfiguredCostLimits(usage);
+const hiddenColumns = useMemo(
+  () => (isLoading || hasLimits ? [] : [ModelLimitsColumn.Month]),
+  [isLoading, hasLimits],
+);
+```
+
 ### mapUserUsageToModelLimits
 
 Maps `usage.deployments` into the `rows` array for `ModelLimitsSection`, joined with display metadata from the `Model` and `Application` entries of a list of `DeploymentItemDto` (toolsets never enrich a row). Ids are compared through `normalizeDeploymentId`, so a custom application id matches whether either side is raw or percent-encoded; the row's `id` stays the `usage.deployments` key. Only deployments that have nonzero usage in at least one displayed period are included. Requires two host-owned callbacks to keep URL construction and locale resolution out of this function:
@@ -4044,7 +4059,7 @@ formatCalendarDate(Date.now()); // e.g. '26/8/2026'
 
 ### getBrowserTimezone
 
-Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails.
+Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails or the browser reports ICU's `Etc/Unknown` placeholder (a system zone it cannot map to an IANA name).
 
 ```ts
 import { getBrowserTimezone } from '@epam/ai-dial-chat-hooks';

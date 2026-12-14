@@ -1,8 +1,4 @@
-import {
-  useApplicationCredentialActions as useApplicationCredentialActionsState,
-  type UseApplicationCredentialActionsParams,
-  type UseApplicationCredentialActionsResult,
-} from '@epam/ai-dial-chat-hooks';
+import { useApplicationCredentialActions as useApplicationCredentialActionsState, type UseApplicationCredentialActionsParams, type UseApplicationCredentialActionsResult } from '@epam/ai-dial-chat-hooks/catalog';
 import { signOutExternalService } from '../../server-api/external-services';
 
 /** Parameters of the app's `useApplicationCredentialActions`: the lib's, without the sign-out request. */

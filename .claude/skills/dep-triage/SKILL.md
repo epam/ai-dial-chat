@@ -42,8 +42,7 @@ For each finding under `payload.findings[]`:
 
 Mark confirmed if **all three** hold:
 
-1. The package is imported by repo source under `apps/`, `libs/`, or
-   `packages/`.
+1. The package is imported by repo source under `apps/` or `libs/`.
 2. The vulnerable code path is plausibly reachable from a request,
    user input, or build output.
 3. The package is NOT exclusively a dev-time dependency.
@@ -52,12 +51,12 @@ Mark confirmed if **all three** hold:
 
 Mark FP if **any one** of these holds:
 
-1. **Not a runtime dep.** Listed only under `devDependencies` /
-   `peerDependencies` and not exposed at build/runtime (test fixtures,
-   type generators, bundler internals).
+1. **Not a runtime dep.** Listed only under `devDependencies` and not
+   exposed at build/runtime (test fixtures, type generators, bundler
+   internals). A lib's `peerDependencies` (`react`, `@epam/ai-dial-ui-kit`,
+   …) are runtime packages the host installs — never FP on that ground.
 2. **Vulnerable function unused.** The specific CVE-affected
-   function/API is not called anywhere in `apps/`, `libs/`, or
-   `packages/`.
+   function/API is not called anywhere in `apps/` or `libs/`.
 3. **Network/host context excludes risk.** E.g., DoS vuln on internal
    service the project doesn't expose; SSRF on URL the project never
    constructs; XSS in a sanitizer the project doesn't reach.
@@ -80,15 +79,14 @@ quickly.
    parse `payload.findings[]`.
 
 2. **For each finding**, follow the rubric:
-   - Use `Grep` to find imports of `package` in `apps/`, `libs/`,
-     `packages/`.
+   - Use `Grep` to find imports of `package` in `apps/` and `libs/`.
    - If imports exist, `Read` the importing files to check whether the
      vulnerable API is actually used.
    - Inspect `package.json` files to determine `dependencies` vs
      `devDependencies` (path matters — root `package.json` vs
      workspace `package.json`s differ in semantics).
-   - Consider transitive resolutions: check `pnpm-lock.yaml` /
-     `package-lock.json` for pinned-safe versions.
+   - Consider transitive resolutions: check `package-lock.json` and the
+     root `overrides` for pinned-safe versions.
 
 3. **Augment each finding** with two new fields:
    - `triage_outcome`: `"confirmed"` or `"false_positive"`

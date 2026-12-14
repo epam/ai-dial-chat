@@ -4,15 +4,19 @@ import type {
   ApplicationExternalServiceDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  decodeToolsetId,
+  mapDeploymentDetailsDtoToEntityDetails,
+  mapToolsetCredentials,
+  normalizeDeploymentId,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
   ExternalServiceAuthStatus,
   ExternalServiceAuthType,
   ExternalServiceCredentialsLevel,
   ExternalServiceLoginOutcomeType,
-  mapDeploymentDetailsDtoToEntityDetails,
-  mapToolsetCredentials,
+} from '@epam/ai-dial-chat-hooks/external-services';
+import {
+  decodeToolsetId,
   navigateToolsetOAuthPopup,
-  normalizeDeploymentId,
   normalizeToolsetId,
   openToolsetOAuthPopup,
   resolveToolsetCredentialsLevel,
@@ -24,7 +28,7 @@ import {
   ToolsetOAuthResultType,
   toToolsetOAuthSettings,
   waitForToolsetOAuthResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   ElementSize,

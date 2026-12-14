@@ -1,17 +1,19 @@
 import { ScheduledTaskRunDtoStatusEnum } from '@epam/ai-dial-chat-api-client';
 import {
-  getApiErrorDetails,
-  getScheduledTaskActivationBlock,
   getScheduledTasksLoginRetryState,
   isSchedulerConsentMissing,
-  mergeScheduledTaskRuns,
   OfflineCredentialsGateStatus,
   OfflineCredentialsLoginOutcomeType,
   resolveScheduledTasksLoginBannerState,
+  ScheduledTasksLoginBannerState,
+} from '@epam/ai-dial-chat-hooks/offline-credentials';
+import {
+  getScheduledTaskActivationBlock,
+  mergeScheduledTaskRuns,
   ScheduledTaskActivationBlock,
   ScheduledTaskRunStatusFeedback,
-  ScheduledTasksLoginBannerState,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/scheduled-tasks';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   ScheduledTaskDetailView,
   type ScheduledTaskRunItem,

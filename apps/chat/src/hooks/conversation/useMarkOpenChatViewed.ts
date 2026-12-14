@@ -1,4 +1,4 @@
-import type { ConversationListSync } from '@epam/ai-dial-chat-hooks';
+import type { ConversationListSync } from '@epam/ai-dial-chat-hooks/conversation';
 import { useEffect, useMemo } from 'react';
 import type { useConversations } from '../../context/ConversationsContext';
 import { conversationIdsMatch } from '../../utils/conversation-id-match';

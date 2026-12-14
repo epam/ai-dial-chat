@@ -5,10 +5,8 @@ import {
   type DeploymentItemDto,
   type DialToolsetDto,
 } from '@epam/ai-dial-chat-api-client';
-import {
-  findDeploymentByIdOrReference,
-  getApiErrorDetails,
-} from '@epam/ai-dial-chat-hooks';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import type { DeploymentConfigurationSchema } from '@epam/ai-dial-chat-shared';
 import {
   createContext,

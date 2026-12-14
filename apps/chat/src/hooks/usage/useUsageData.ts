@@ -1,7 +1,4 @@
-import {
-  useUsageData as useUsageDataState,
-  type UseUsageDataResult,
-} from '@epam/ai-dial-chat-hooks';
+import { useUsageData as useUsageDataState, type UseUsageDataResult } from '@epam/ai-dial-chat-hooks/utils';
 import { getUserUsage } from '../../server-api/user-limits';
 
 /**

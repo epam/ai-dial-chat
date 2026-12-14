@@ -1,4 +1,4 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/catalog';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPublishRules } from '../../../server-api/publish-rules.api';
@@ -12,8 +12,8 @@ import {
 import { usePublishDependencyIconResolver } from '../usePublishDependencyIconResolver';
 import { usePublishProjectController } from '../usePublishProjectController';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>()),
+vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks/catalog')>()),
   usePublishHistory: vi.fn(() => []),
   usePublishDependencies: vi.fn(() => ({ dependencies: [], isLoading: false })),
   usePublishTargetGuard: vi.fn(() => ({})),

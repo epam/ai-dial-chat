@@ -1,5 +1,5 @@
 import type { ConversationResponseDto } from '@epam/ai-dial-chat-api-client';
-import type { ConversationStreamTransport } from '@epam/ai-dial-chat-hooks';
+import type { ConversationStreamTransport } from '@epam/ai-dial-chat-hooks/conversation';
 import type { Conversation } from '@epam/ai-dial-chat-shared';
 import {
   streamCompletion,

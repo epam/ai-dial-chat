@@ -1,4 +1,4 @@
-import type { DialFilesApi } from '@epam/ai-dial-chat-hooks';
+import type { DialFilesApi } from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   copyFiles,
   createFolder,

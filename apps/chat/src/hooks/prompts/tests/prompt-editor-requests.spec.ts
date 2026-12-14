@@ -1,4 +1,4 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/catalog';
 import { describe, expect, it, vi } from 'vitest';
 import { promptsApi } from '../../../server-api/api-client';
 import { publishApiClient } from '../../../server-api/publish.api';
@@ -10,7 +10,7 @@ import {
 
 const lister = vi.hoisted(() => vi.fn());
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/catalog', () => ({
   createPromptCreateAdapter: vi.fn(() => 'create-adapter'),
   createPromptFolderLister: vi.fn(() => lister),
   createPromptSaveAdapter: vi.fn(() => 'save-adapter'),

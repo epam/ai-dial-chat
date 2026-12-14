@@ -1,8 +1,4 @@
-import {
-  useConversationHandlers as useConversationHandlersState,
-  type UseConversationHandlersParams,
-  type UseConversationHandlersResult,
-} from '@epam/ai-dial-chat-hooks';
+import { useConversationHandlers as useConversationHandlersState, type UseConversationHandlersParams, type UseConversationHandlersResult } from '@epam/ai-dial-chat-hooks/conversation';
 import {
   conversationsApi as configuredConversationsApi,
   filesApi,

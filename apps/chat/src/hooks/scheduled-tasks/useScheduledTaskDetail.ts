@@ -1,5 +1,5 @@
 import type { ScheduledTaskDto } from '@epam/ai-dial-chat-api-client';
-import { getApiErrorStatus } from '@epam/ai-dial-chat-hooks';
+import { getApiErrorStatus } from '@epam/ai-dial-chat-hooks/utils';
 import {
   type Dispatch,
   type SetStateAction,

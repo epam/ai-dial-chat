@@ -5,10 +5,8 @@ import type {
   ToolsetLoginBodyDto,
 } from '@epam/ai-dial-chat-api-client';
 import { ResponseError } from '@epam/ai-dial-chat-api-client';
+import { ExternalServiceAuthType } from '@epam/ai-dial-chat-hooks/external-services';
 import {
-  composeLocalePayload,
-  ExternalServiceAuthType,
-  decomposeLocalizedFields,
   getToolsetRedirectUri as resolveOAuthRedirectUri,
   resolveToolsetCredentialsLevel,
   selectToolsetAuthStatus,
@@ -19,7 +17,11 @@ import {
   ToolsetOAuthBatchWindowPhase,
   ToolsetOAuthFailureReason,
   WithLogin,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
+import {
+  composeLocalePayload,
+  decomposeLocalizedFields,
+} from '@epam/ai-dial-chat-hooks/utils';
 import {
   DEFAULT_TOOLSET_VERSION,
   normalizeReturnedEndpointUrl,

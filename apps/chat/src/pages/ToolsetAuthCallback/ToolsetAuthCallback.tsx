@@ -15,7 +15,7 @@
  * polite in-progress status, then a success status or a failure alert, each
  * with a Close button for a popup the opener never acknowledged.
  */
-import { ToolsetOAuthBatchWindowPhase } from '@epam/ai-dial-chat-hooks';
+import { ToolsetOAuthBatchWindowPhase } from '@epam/ai-dial-chat-hooks/oauth';
 import {
   Button,
   ButtonAppearance,

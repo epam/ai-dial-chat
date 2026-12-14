@@ -1,7 +1,4 @@
-import {
-  useAcceptShareInvitation as useAcceptShareInvitationState,
-  type UseAcceptShareInvitationOptions,
-} from '@epam/ai-dial-chat-hooks';
+import { useAcceptShareInvitation as useAcceptShareInvitationState, type UseAcceptShareInvitationOptions } from '@epam/ai-dial-chat-hooks/sharing';
 import { acceptInvitation } from '../../server-api/share.api';
 
 /** Options of the app's `useAcceptShareInvitation`: the lib's, without the request. */

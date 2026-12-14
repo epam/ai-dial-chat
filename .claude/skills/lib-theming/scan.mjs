@@ -3,7 +3,9 @@
  * Lists every place in libs/* where a color does not come from a `*Colors`
  * prop through a CSS custom property, or a typography class does not come
  * from a `*ClassName` prop. It only finds candidates — every hit
- * still has to be read in context (see SKILL.md).
+ * still has to be read in context (see SKILL.md). Typography outside the
+ * kit scale (raw Tailwind font utilities, font CSS) is the `ui-kit-review`
+ * scanner's job, for apps and libs alike.
  *
  *   node .claude/skills/lib-theming/scan.mjs                    # all libs
  *   node .claude/skills/lib-theming/scan.mjs skill-editor chat-shared
@@ -173,8 +175,6 @@ const stripComments = (text) =>
 /* Line by line rather than by string literal: an apostrophe in JSX text would
    otherwise shift the quote pairing and misplace or hide hits. */
 const SCALE_CLASS_RE = /^dial-[a-z0-9-]+-text$/;
-const RAW_FONT_RE =
-  /^(text-(xs|sm|base|lg|xl|[2-9]xl|\[[\d.]+(px|rem|em)\])|font-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)|leading-\S+|tracking-\S+)$/;
 /* A camelCase `*className` prop default (`titleClassName = '…'`, Prettier puts
    spaces around a default's `=` but none in a JSX attribute), a `*ClassName:`
    key in a styles object, or a `??`/`||` fallback after a prop is the allowed
@@ -216,7 +216,6 @@ const scanTsx = (file, text, findings) => {
       const bare = token.split(':').pop().replace(/^!|!$/g, '');
       let signal = null;
       if (isColorUtility(token)) signal = 'tailwind-color-class';
-      else if (RAW_FONT_RE.test(bare)) signal = 'raw-font-utility';
       else if (
         SCALE_CLASS_RE.test(bare) &&
         (!isDefault || isInJsxClassAttribute(lineText, bare))
@@ -229,9 +228,6 @@ const scanTsx = (file, text, findings) => {
   });
 };
 
-const FONT_PROPERTY_RE =
-  /^(font|font-size|font-weight|font-family|line-height|letter-spacing)$/;
-
 /* The first `var()` is the outermost one, also inside a shorthand like `1px solid var(--x, …)`. */
 const firstVarName = (value) => /var\(\s*(--[\w-]+)/.exec(value)?.[1];
 
@@ -242,24 +238,6 @@ const scanStyles = (file, text, findings, readVars) => {
   for (const match of clean.matchAll(/(^|[;{\s])([a-z-]+)\s*:\s*([^;{}]+);/g)) {
     const property = match[2];
     const value = match[3].trim();
-    if (FONT_PROPERTY_RE.test(property)) {
-      /* Allowed by libs.md: a caller-driven var with no fallback or an
-         `inherit` fallback, plain `inherit`, and `em`-relative sizing (the
-         pseudo-element glyph case, which needs its own comment). */
-      const isAllowed =
-        /^var\(--[\w-]+(,\s*inherit)?\)$/.test(value) ||
-        value === 'inherit' ||
-        /^[\d.]+em$/.test(value);
-      if (!isAllowed) {
-        findings.push({
-          file,
-          line: lineOf(clean, match.index + match[1].length),
-          signal: 'font-css',
-          detail: `${property}: ${value}`,
-        });
-      }
-      continue;
-    }
     if (!COLOR_PROPERTY_RE.test(property)) continue;
     const line = lineOf(clean, match.index + match[1].length);
     const outerVar = firstVarName(value);

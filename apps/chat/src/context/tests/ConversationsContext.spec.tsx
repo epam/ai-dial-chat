@@ -2,7 +2,7 @@ import {
   ConversationDeletionFailureDtoCodeEnum,
   type ConversationDeletionResultDto,
 } from '@epam/ai-dial-chat-api-client';
-import { useActiveConversationSync } from '@epam/ai-dial-chat-hooks';
+import { useActiveConversationSync } from '@epam/ai-dial-chat-hooks/conversation';
 import {
   OverlayEventType,
   OverlayRequestType,

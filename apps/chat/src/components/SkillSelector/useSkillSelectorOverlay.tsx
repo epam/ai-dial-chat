@@ -1,4 +1,4 @@
-import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks';
+import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks/catalog';
 import { CatalogEntityType, useIsMobile } from '@epam/ai-dial-chat-shared';
 import {
   ChatSkillDetailsTrigger,

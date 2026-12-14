@@ -1,5 +1,5 @@
 import type { SkillMetadataItemDto } from '@epam/ai-dial-chat-api-client';
-import { useSkillsState } from '@epam/ai-dial-chat-hooks';
+import { useSkillsState } from '@epam/ai-dial-chat-hooks/skills-state';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { createContext, ReactNode, useContext, useMemo } from 'react';
 import { useUiFeature } from '../hooks/useUiFeature';

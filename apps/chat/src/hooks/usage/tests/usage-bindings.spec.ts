@@ -1,4 +1,5 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as usageLimitHooks from '@epam/ai-dial-chat-hooks/usage-limits';
+import * as utilHooks from '@epam/ai-dial-chat-hooks/utils';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDeploymentUsage } from '../../../server-api/deployment-limits';
@@ -7,10 +8,12 @@ import { useDeploymentUsageLimits } from '../useDeploymentUsageLimits';
 import { useUsageData } from '../useUsageData';
 import { useUsageLimitBanner } from '../useUsageLimitBanner';
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/usage-limits', () => ({
   useDeploymentUsageLimits: vi.fn(),
-  useUsageData: vi.fn(),
   useUsageLimitBanner: vi.fn(),
+}));
+vi.mock('@epam/ai-dial-chat-hooks/utils', () => ({
+  useUsageData: vi.fn(),
 }));
 vi.mock('../../../server-api/deployment-limits', () => ({
   getDeploymentUsage: vi.fn(),
@@ -34,7 +37,7 @@ describe('usage bindings', () => {
 
     renderHook(() => useUsageLimitBanner(options));
 
-    expect(chatHooks.useUsageLimitBanner).toHaveBeenCalledWith({
+    expect(usageLimitHooks.useUsageLimitBanner).toHaveBeenCalledWith({
       ...options,
       getDeploymentUsage,
       getAccountUsage: getUserUsage,
@@ -45,7 +48,7 @@ describe('usage bindings', () => {
     const { rerender } = renderHook(() => useDeploymentUsageLimits('gpt-4'));
     rerender();
 
-    const calls = vi.mocked(chatHooks.useDeploymentUsageLimits).mock.calls;
+    const calls = vi.mocked(usageLimitHooks.useDeploymentUsageLimits).mock.calls;
     expect(calls[0]).toEqual([
       'gpt-4',
       { getDeploymentUsage, getAccountUsage: getUserUsage },
@@ -56,6 +59,6 @@ describe('usage bindings', () => {
   it('useUsageData reads the account usage with the given flags', () => {
     renderHook(() => useUsageData(false, 3));
 
-    expect(chatHooks.useUsageData).toHaveBeenCalledWith(getUserUsage, false, 3);
+    expect(utilHooks.useUsageData).toHaveBeenCalledWith(getUserUsage, false, 3);
   });
 });

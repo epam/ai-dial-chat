@@ -1,4 +1,4 @@
-import * as chatHooks from '@epam/ai-dial-chat-hooks';
+import * as chatHooks from '@epam/ai-dial-chat-hooks/sharing';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { shareApi } from '../../../server-api/api-client';
@@ -6,7 +6,7 @@ import { acceptInvitation } from '../../../server-api/share.api';
 import { useAcceptShareInvitation } from '../useAcceptShareInvitation';
 import { useShareLink } from '../useShareLink';
 
-vi.mock('@epam/ai-dial-chat-hooks', () => ({
+vi.mock('@epam/ai-dial-chat-hooks/sharing', () => ({
   useShareLink: vi.fn(),
   useAcceptShareInvitation: vi.fn(),
 }));
