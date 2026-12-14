@@ -198,7 +198,10 @@ moves into a hook shared by both, `useHtmlPreviewFrame`.
 `{ widgets, rest }` from a message's display attachments, ignoring reference-only
 attachments and keeping the order. The app hook `useInlineHtmlWidgets`
 (`apps/chat/src/hooks/conversation/useInlineHtmlWidgets.ts`) applies it only when
-`useFeatureFlag('inlineHtmlWidgets')` is on and the message is not streaming,
+the flag is on and the message is not streaming (`ConversationView` reads
+`useFeatureFlag('inlineHtmlWidgets')` and passes it down as a prop, so the item
+and its specs need no config provider; the hook also requires the host's
+canvas handler, because "Open in canvas" has no meaning without one),
 keeps a widget in the tray when `HtmlInlinePreview` reports `onUnavailable`, and
 passes the rest to `AssistantMessageBubble`, after the visualizer partition.
 `MessageHtmlInlinePreview`

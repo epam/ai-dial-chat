@@ -410,6 +410,7 @@ const ConversationView: FC<Props> = ({
     config: { maxAttachmentFileSizeBytes },
   } = useAppConfig();
   const isUsageLimitsControlEnabled = useFeatureFlag('usageLimitsControl');
+  const isInlineHtmlWidgetsEnabled = useFeatureFlag('inlineHtmlWidgets');
   const overlay = useOptionalOverlay();
   const isDisallowChangeAgentEnabled = useUiFeature(
     OverlayFeature.DisallowChangeAgent,
@@ -753,6 +754,7 @@ const ConversationView: FC<Props> = ({
                     /* A read-only conversation is not the viewer's to continue,
                        so its form buttons stay visible but inert (#6878). */
                     isStarterSelectionDisabled={isReadOnly}
+                    isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
                     onVisualizerSendMessage={onVisualizerSendMessage}
                     onStartEdit={isReadOnly ? undefined : handleStartEdit}
                     onDeleteMessage={isReadOnly ? undefined : onDeleteMessage}

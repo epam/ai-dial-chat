@@ -516,6 +516,28 @@ export const resolveHtmlCanvasContent = async (
   };
 };
 
+/**
+ * Resolves the HTML text of an inline HTML widget through the same text
+ * resolver, cache and 1 MiB limit as `resolveHtmlCanvasContent`'s `srcdoc`
+ * path. Returns `null` when the attachment has no text source or its text is
+ * over the limit, so the host can show it another way, and rejects when the
+ * text cannot be fetched, so the widget can show its error state.
+ * @param attachment - the widget's display attachment
+ * @param resolvers - host-supplied DIAL URL resolvers
+ */
+export const resolveInlineHtmlWidgetText = async (
+  attachment: DisplayAttachment,
+  resolvers: AttachmentCanvasUrlResolvers,
+): Promise<string | null> => {
+  const result = await resolveAttachmentText(attachment, resolvers);
+  if (result == null) return null;
+  if (typeof result !== 'string') {
+    throw new Error(`Failed to load HTML content (${result.errorType})`);
+  }
+  if (result.length > HTML_SRCDOC_SIZE_LIMIT) return null;
+  return result;
+};
+
 /*
  * An invisible, zero-area highlight at the top of `page`. Selecting it routes
  * the viewer through highlight navigation, which runs after the initial

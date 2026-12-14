@@ -69,6 +69,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { useMcpAppHostAdapter } from '../../hooks/attachment/useMcpAppHostAdapter';
 import { useGroupedVisualizer } from '../../hooks/conversation/useGroupedVisualizer';
+import { useInlineHtmlWidgets } from '../../hooks/conversation/useInlineHtmlWidgets';
 import { useMessageAttachments } from '../../hooks/conversation/useMessageAttachments';
 import { useMessageCitations } from '../../hooks/conversation/useMessageCitations';
 import { useLanguage } from '../../hooks/language/useLanguage';
@@ -83,6 +84,7 @@ import {
   resolveMarkdownUrl,
 } from '../../utils/dial-file';
 import MessageEditMode from './message/MessageEditMode';
+import MessageHtmlInlinePreview from './message/MessageHtmlInlinePreview';
 import MessageMcpAppPreview from './message/MessageMcpAppPreview';
 import MessageReferenceChips from './message/MessageReferenceChips';
 import MessageStreamError from './message/MessageStreamError';
@@ -120,6 +122,8 @@ export interface ConversationMessageItemProps {
   ) => void;
   /** Renders the message's form buttons disabled, e.g. in a read-only (shared or published) conversation. */
   isStarterSelectionDisabled?: boolean;
+  /** Renders a finished assistant message's `text/html;profile=dial-inline` attachments as inline HTML widgets. The conversation view reads the `inlineHtmlWidgets` flag; defaults to `false`. */
+  isInlineHtmlWidgetsEnabled?: boolean;
   /** Sends a visualizer `SEND_MESSAGE` text; `undefined` while visualizer messages are disabled. */
   onVisualizerSendMessage?: (content: string) => void;
   onStartEdit?: (messageIndex: number) => void;
@@ -292,6 +296,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   editingMessageIndexes,
   onSelectStarter,
   isStarterSelectionDisabled = false,
+  isInlineHtmlWidgetsEnabled = false,
   onVisualizerSendMessage,
   onStartEdit,
   onDeleteMessage,
@@ -456,6 +461,18 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     effectiveDeploymentId,
     index,
     nonReferenceDisplayAttachments,
+  });
+
+  const {
+    widgets: inlineHtmlWidgets,
+    bubbleAttachments: trayAttachments,
+    handleWidgetUnavailable,
+  } = useInlineHtmlWidgets({
+    isFeatureOn: isInlineHtmlWidgetsEnabled,
+    role: msg.role,
+    isStreaming,
+    canOpenInCanvas: onAttachmentClickProp != null,
+    attachments: bubbleAttachments,
   });
 
   const isStreamErrorRetryShown =
@@ -653,7 +670,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
         }
         markdownUrlTransform={resolveMarkdownUrl}
         markdownClassNames={markdownClassNames}
-        attachments={bubbleAttachments}
+        attachments={trayAttachments}
         isStreaming={isStreaming}
         // The stages summary already shows live progress; a second "Thinking" line above it pushes the stages below the avatar.
         hasThinkingPlaceholder={!hasStages}
@@ -696,6 +713,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
           hasStages ||
           mcpAppMatch != null ||
           groupedVisualizer != null ||
+          inlineHtmlWidgets.length > 0 ||
           msg.streamErrorMessage != null ? (
             <>
               {referenceGroups.length > 0 && (
@@ -740,6 +758,16 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
                   isMcpAppOpenedInCanvas={isMcpAppOpenedInCanvas}
                 />
               )}
+              {inlineHtmlWidgets.map((widget, widgetIndex) => (
+                <MessageHtmlInlinePreview
+                  key={`${widget.id}:${widgetIndex}`}
+                  widget={widget}
+                  index={index}
+                  selectedAttachmentKey={selectedAttachmentKey}
+                  onOpenInCanvas={handleAttachmentClick}
+                  onUnavailable={handleWidgetUnavailable}
+                />
+              ))}
               {msg.streamErrorMessage != null && (
                 <MessageStreamError
                   msg={msg}
