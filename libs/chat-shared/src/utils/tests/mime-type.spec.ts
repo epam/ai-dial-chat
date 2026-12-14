@@ -121,6 +121,12 @@ describe('parseMimeType', () => {
     });
   });
 
+  it('keeps the last value of a repeated parameter', () => {
+    expect(
+      parseMimeType('text/html; profile=mcp-app; profile=dial-inline').params,
+    ).toEqual({ profile: 'dial-inline' });
+  });
+
   it('returns an empty base type for a blank input', () => {
     expect(parseMimeType('')).toEqual({ baseType: '', params: {} });
   });
@@ -132,12 +138,15 @@ describe('isInlineHtmlWidgetMime', () => {
     INLINE_HTML_WIDGET_MIME_TYPE,
     'Text/HTML; charset=utf-8; Profile="dial-inline"',
     ' text/html ; PROFILE = DIAL-INLINE ',
+    'text/html; profile=mcp-app; profile=dial-inline',
   ])('treats %s as an inline widget', (type) => {
     expect(isInlineHtmlWidgetMime(type)).toBe(true);
   });
 
   it.each([
     'text/html',
+    'text/html;profile="dial-inline other"',
+    'text/html; profile=dial-inline; profile=mcp-app',
     'text/html;profile=mcp-app',
     'text/html; charset=utf-8',
     'text/plain;profile=dial-inline',

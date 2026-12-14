@@ -8,20 +8,20 @@ This page is the contract for agent authors: how to mark an attachment, what the
 
 Set the attachment's `type` to `text/html;profile=dial-inline`.
 
-- The base type must be `text/html` and the `profile` parameter must be `dial-inline`. Case and spaces are ignored, and other parameters (such as `charset=utf-8`) do not matter: `Text/HTML; charset=utf-8; Profile="dial-inline"` is a widget.
+- The base type must be `text/html` and the `profile` parameter must equal `dial-inline` exactly: a space-separated list such as `profile="dial-inline other"` is not a widget, and if the parameter is repeated the last one wins. Case and spaces around the value are ignored, and other parameters (such as `charset=utf-8`) do not matter: `Text/HTML; charset=utf-8; Profile="dial-inline"` is a widget.
 - Plain `text/html` and `text/html;profile=mcp-app` are **not** widgets. They stay ordinary attachments.
 - A client that ignores the parameter still sees an HTML attachment, so the same message works in other DIAL clients.
 
 ## Supplying the HTML
 
-The attachment follows the DIAL `MessageAttachment` shape (`type`, `title`, and either `url` or `data`). The chat does not read any other field for a widget.
+The attachment follows the DIAL `MessageAttachment` shape (`type`, `title`, and either `url` or `data`). An attachment with neither `url` nor `data` is never a widget. The contract is `url` or `data`; the chat also happens to read the text from a DIAL file id in `reference_url` when `url` is not one, or from a project file id in `url`, but do not rely on that.
 
-| Field   | Meaning                                                                                                                                                                                                                       |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`  | `text/html;profile=dial-inline`.                                                                                                                                                                                              |
-| `title` | Shown in the widget header and used as the title of its frame. The file name of the download is the title, with `.html` added when it has no file extension. With no title the frame is titled "HTML content".                |
-| `url`   | A DIAL file id such as `files/{bucket}/{path}.html`. The chat fetches it through its own backend as the signed-in user, so the user must be able to read the file. A URL that is not a DIAL file id gives the widget no text. |
-| `data`  | The HTML itself, **base-64 encoded** (UTF-8 text). If the string is not valid base-64 the chat uses it as raw text, but agents should send base-64: that is what the DIAL attachment contract defines for `data`.             |
+| Field   | Meaning                                                                                                                                                                                                                                                            |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `type`  | `text/html;profile=dial-inline`.                                                                                                                                                                                                                                   |
+| `title` | Shown in the widget header and used as the title of its frame. The file name of the download is the title, with `.html` added when it has no file extension. With no title the frame is titled "HTML content".                                                     |
+| `url`   | A DIAL file id such as `files/{bucket}/{path}.html`. The chat fetches it through its own backend as the signed-in user, so the user must be able to read the file. If none of those is a readable file id, the widget has no text and the attachment stays a tile. |
+| `data`  | The HTML itself, **base-64 encoded** (UTF-8 text). If the string is not valid base-64 the chat uses it as raw text, but agents should send base-64: that is what the DIAL attachment contract defines for `data`.                                                  |
 
 Use either `url` or `data`, not both. Minimal assistant message with a stored file:
 
@@ -116,7 +116,7 @@ The body of the widget is as tall as its content, never shorter than 100 px and 
 
 The header has a toolbar named "HTML content actions" with two buttons.
 
-- **Open in canvas** opens the same attachment in the canvas HTML viewer, under the same security policy. While it is open there, the widget body shows "Opened in canvas" instead of the frame.
+- **Open in canvas** opens the same attachment in the canvas HTML viewer, under the same security policy. While it is open there, the widget body shows "Opened in canvas" instead of the frame. The frame is removed while the canvas shows the attachment and loaded again when the canvas closes, so script state and scroll position inside the widget are lost.
 - **Download** saves the HTML as a file named after the title, with `.html` added when the title has no extension.
 
 ## Where it is implemented

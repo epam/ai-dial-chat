@@ -123,6 +123,12 @@ Import the package's base stylesheet once, alongside the component tree:
 import '@epam/ai-dial-attachment-canvas/styles.css';
 ```
 
+`InlineGroupedVisualizer` and `HtmlInlinePreview` are drawn through `InlinePreviewFrame` from `@epam/ai-dial-chat-shared`, whose card, border, header and message colors live in that package's stylesheet, so the host must also import it (once, if it already does):
+
+```ts
+import '@epam/ai-dial-chat-shared/styles.css';
+```
+
 This base stylesheet covers every content type except the PDF preview's
 vendor styling (the CSS `@epam/ai-dial-react-pdf-highlighter` and
 `@epam/pdf-highlighter-kit` ship). That vendor CSS is split into its own

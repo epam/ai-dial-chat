@@ -746,7 +746,7 @@ The frame declares no public `dial-*` class.
 
 ```tsx
 import { InlinePreviewFrame } from '@epam/ai-dial-chat-shared';
-import { GhostIconButton } from '@epam/ai-dial-ui-kit';
+import { DIAL_KIT_ICON_STROKE, GhostIconButton } from '@epam/ai-dial-ui-kit';
 import { IconArrowsMaximize } from '@tabler/icons-react';
 
 <InlinePreviewFrame
@@ -758,7 +758,7 @@ import { IconArrowsMaximize } from '@tabler/icons-react';
   isOpenedInCanvas={isOpenInCanvas}
   actions={
     <GhostIconButton
-      icon={<IconArrowsMaximize aria-hidden />}
+      icon={<IconArrowsMaximize stroke={DIAL_KIT_ICON_STROKE} aria-hidden />}
       aria-label="Open in canvas"
       onClick={onOpen}
     />

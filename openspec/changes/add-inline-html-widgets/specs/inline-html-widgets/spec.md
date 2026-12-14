@@ -14,7 +14,9 @@ An assistant message attachment SHALL be an inline HTML widget when its `type`
 has the MIME base type `text/html` and a `profile` parameter equal to
 `dial-inline`. The base type, parameter name and parameter value SHALL be
 compared case-insensitively with surrounding whitespace ignored; other
-parameters (for example `charset=utf-8`) SHALL NOT affect the result.
+parameters (for example `charset=utf-8`) SHALL NOT affect the result. The `profile`
+value must equal `dial-inline` exactly: a list of several profile tokens is not a
+widget, and when the parameter is repeated the last occurrence is the one compared.
 
 The predicate `isInlineHtmlWidgetMime` and the parser `parseMimeType` SHALL live
 in `libs/chat-shared/src/utils/mime-type.ts`. Attachments of user messages and
@@ -213,6 +215,7 @@ gain a Download button.
 - **WHEN** the user activates "Open in canvas"
 - **THEN** the canvas opens the attachment in the HTML viewer
 - **AND** the widget body shows "Opened in canvas" until the canvas closes or shows something else
+- **AND** the frame reloads when the widget body returns, so script state and scroll position inside it are lost
 
 #### Scenario: Download
 
@@ -273,7 +276,8 @@ components SHALL be memoized.
 #### Scenario: Existing previews unchanged
 
 - **WHEN** an MCP App inline preview and a visualizer inline preview render after this change
-- **THEN** their DOM roles, accessible names, class names and existing tests are unchanged
+- **THEN** the roles, accessible names, class names and existing tests of their controls and regions are unchanged
+- **AND** the only additions are the frame's own empty, visually hidden status region and layout utilities that do not alter the rendered result
 
 #### Scenario: Lib stays host-agnostic
 

@@ -244,6 +244,11 @@ are added.
 
 ## Risks / Trade-offs
 
+- **[Identical widgets]** `DisplayAttachment.id` is derived from the attachment's
+  content, so two byte-identical widgets in one message share an id: both show
+  "Opened in canvas" when either is open in the canvas, and one reporting
+  `onUnavailable` hides both. → Accepted; an agent has no reason to return the
+  same widget twice in one message.
 - **[Shared process]** An opaque-origin iframe served from the chat's own site
   may share the renderer process with the chat; an endless loop in a widget can
   freeze the tab, and inline widgets start without a click, including in shared
