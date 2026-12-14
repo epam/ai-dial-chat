@@ -131,8 +131,9 @@ Lookup rules:
 - The application id is matched against registry keys by **exact string equality**. No
   trimming, case-folding, or normalisation is applied — deployment ids are opaque.
 - When the matched entry declares `contentType`, it SHALL be split on `,`, each part
-  trimmed, empty parts discarded, and compared **case-insensitively** against each
-  attachment's own `contentType`. Matching attachments are claimed.
+  trimmed, empty parts discarded, and compared **case-insensitively** and by **base
+  type** (MIME parameters such as `;charset=utf-8` are ignored on both sides) against
+  each attachment's own `contentType`. Matching attachments are claimed.
 - When the matched entry omits `contentType`, every attachment that has a resolvable
   URL SHALL be claimed.
 - A resolvable URL is required in **both** branches: an attachment carrying only
