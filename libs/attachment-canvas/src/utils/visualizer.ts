@@ -4,22 +4,24 @@ import type {
   CustomVisualizer,
   DisplayAttachment,
 } from '@epam/ai-dial-chat-shared';
+import { parseMimeType } from '@epam/ai-dial-chat-shared';
 
 /**
  * Returns the first `CustomVisualizer` registry entry whose `contentType` list
- * (comma-separated, case-insensitive) includes `mimeType`, or `undefined` if
- * none match. First-match-wins when multiple entries cover the same MIME type.
+ * (comma-separated) includes the base type of `mimeType`, or `undefined` if
+ * none match. Case and MIME parameters (`;charset=utf-8`) are ignored on both
+ * sides. First-match-wins when multiple entries cover the same MIME type.
  */
 export const findVisualizerForMime = (
   mimeType: string,
   visualizers: CustomVisualizer[],
 ): CustomVisualizer | undefined => {
-  const needle = mimeType.toLowerCase();
+  const needle = parseMimeType(mimeType).baseType;
   return visualizers.find((entry) =>
     entry.contentType
       .split(',')
       .some(
-        (part) => part.trim().toLowerCase() === needle && part.trim() !== '',
+        (part) => part.trim() !== '' && parseMimeType(part).baseType === needle,
       ),
   );
 };
@@ -63,7 +65,8 @@ export interface ApplicationVisualizerPartition {
  * not. An entry with a `contentType` claims the attachments whose own
  * `contentType` appears in its comma-separated list (compared
  * case-insensitively); an entry without one claims every attachment that
- * carries a URL. Both sides keep the input order.
+ * carries a URL. Types are compared by base type, so MIME parameters and case
+ * are ignored on both sides. Both sides keep the input order.
  */
 export const partitionAttachmentsForApplicationVisualizer = (
   attachments: DisplayAttachment[],
@@ -71,7 +74,7 @@ export const partitionAttachmentsForApplicationVisualizer = (
 ): ApplicationVisualizerPartition => {
   const declaredMimes = (visualizer.contentType ?? '')
     .split(',')
-    .map((part) => part.trim().toLowerCase())
+    .map((part) => parseMimeType(part).baseType)
     .filter((part) => part !== '');
 
   const claimed: DisplayAttachment[] = [];
@@ -85,7 +88,7 @@ export const partitionAttachmentsForApplicationVisualizer = (
     const isClaimed =
       hasUrl &&
       (declaredMimes.length === 0 ||
-        declaredMimes.includes(attachment.contentType.toLowerCase()));
+        declaredMimes.includes(parseMimeType(attachment.contentType).baseType));
 
     if (isClaimed) {
       claimed.push(attachment);

@@ -341,7 +341,7 @@ const usePreviewRequest = () => useLatestCanvasRequest();
 
 ### useOpenAttachmentCanvas
 
-Decides whether and how to open the attachment canvas for a given `DisplayAttachment`, dispatching on its type (`Image`/`Audio`/`File`/`Pasted`/`Prompt`) and, for `File` attachments, on MIME type, extension, and custom-visualizer registry matches. The hook owns all of the dispatch logic; the host supplies the content resolvers, the custom-visualizer registry, the active theme, and an optional panel-coordination callback.
+Decides whether and how to open the attachment canvas for a given `DisplayAttachment`, dispatching on its type (`Image`/`Audio`/`File`/`Pasted`/`Prompt`) and, for `File` attachments, on MIME type, extension, and custom-visualizer registry matches. MIME types are compared by base type (`parseMimeType` from `@epam/ai-dial-chat-shared`), so `application/pdf; charset=utf-8` routes like `application/pdf`. An attachment whose base type is `text/html` opens in the HTML viewer even when its title and URL carry no `.html`/`.htm` extension — whatever its parameters, `text/html;profile=dial-inline` included — and the same check gates the `Unsupported` fallback. The hook owns all of the dispatch logic; the host supplies the content resolvers, the custom-visualizer registry, the active theme, and an optional panel-coordination callback.
 
 ```tsx
 import {
@@ -418,7 +418,8 @@ uses elsewhere.
 
 Pure lookup used internally by `useOpenAttachmentCanvas` to match an
 attachment's MIME type against a custom-visualizer registry entry's
-comma-separated `contentType` list. Exported for hosts that need the same
+comma-separated `contentType` list. Only the base type is compared, in lower
+case, so `application/pdf;charset=utf-8` matches an `application/pdf` entry. Exported for hosts that need the same
 matching logic outside the hook (e.g. to decide whether to offer a visualizer
 before the canvas opens).
 

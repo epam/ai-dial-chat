@@ -56,6 +56,14 @@ describe('findVisualizerForMime', () => {
     expect(findVisualizerForMime(mime, [visualizer])).toBe(visualizer);
   });
 
+  it('matches on the base type when the attachment type carries parameters', () => {
+    const visualizer = makeVisualizer('application/pdf');
+
+    expect(
+      findVisualizerForMime('Application/PDF;charset=utf-8', [visualizer]),
+    ).toBe(visualizer);
+  });
+
   it('returns the first match when multiple entries cover the same MIME type', () => {
     const first = makeVisualizer('application/pdf', { title: 'first' });
     const second = makeVisualizer('application/pdf', { title: 'second' });
@@ -168,6 +176,20 @@ describe('partitionAttachmentsForApplicationVisualizer', () => {
 
     expect(result.claimed).toEqual([first, second]);
     expect(result.unclaimed).toEqual([]);
+  });
+
+  it('compares by base type, ignoring MIME parameters on either side', () => {
+    const charset = makeAttachment('application/x-a; charset=utf-8');
+    const profile = makeAttachment('text/html;profile=dial-inline');
+    const other = makeAttachment('text/plain;charset=utf-8');
+
+    const result = partitionAttachmentsForApplicationVisualizer(
+      [charset, profile, other],
+      makeAppVisualizer({ contentType: 'application/x-a, text/html;x=1' }),
+    );
+
+    expect(result.claimed).toEqual([charset, profile]);
+    expect(result.unclaimed).toEqual([other]);
   });
 
   it('claims every URL attachment when contentType is omitted', () => {

@@ -2,6 +2,7 @@ import type {
   CustomVisualizer,
   DisplayAttachment,
 } from '@epam/ai-dial-chat-shared';
+import { parseMimeType } from '@epam/ai-dial-chat-shared';
 import {
   EXTENSION_RESOLVERS,
   MIME_TYPE_RESOLVERS,
@@ -16,7 +17,7 @@ export const getLoadingContentType = (
   attachment: DisplayAttachment,
   customVisualizers: CustomVisualizer[],
 ): AttachmentContentType | undefined => {
-  const contentType = attachment.contentType.toLowerCase();
+  const contentType = parseMimeType(attachment.contentType).baseType;
   if (findVisualizerForMime(contentType, customVisualizers) != null) {
     return AttachmentContentType.Visualizer;
   }

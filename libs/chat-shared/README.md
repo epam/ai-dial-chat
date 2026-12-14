@@ -1486,6 +1486,9 @@ import {
   isAudioTranscriptionSupported,
   getBaseMimeType,
   normalizeMimeType,
+  parseMimeType,
+  isInlineHtmlWidgetMime,
+  INLINE_HTML_WIDGET_MIME_TYPE,
   ensureDownloadFilename,
   downloadTextFile,
   triggerBlobDownload,
@@ -1584,6 +1587,14 @@ const { background, foreground } = pickAvatarColor(user.displayName);
 // Canonicalize a MIME type before comparing it — case and parameters dropped, aliases resolved
 getBaseMimeType('Application/JSON; charset=utf-8'); // 'application/json'
 normalizeMimeType('text/json'); // 'application/json'
+
+// Split a MIME type into a lower-cased base type and parameters (whitespace- and quote-tolerant)
+parseMimeType('Text/HTML; charset=utf-8; Profile="dial-inline"');
+// { baseType: 'text/html', params: { charset: 'utf-8', profile: 'dial-inline' } }
+
+// Detect the `text/html;profile=dial-inline` marker of an inline HTML widget (`MimeProfile.DialInline` names the profile value)
+isInlineHtmlWidgetMime(INLINE_HTML_WIDGET_MIME_TYPE); // true
+isInlineHtmlWidgetMime('text/html'); // false
 
 // Ensure a download filename carries a file extension; derives one from the url path or MIME type when absent
 ensureDownloadFilename(

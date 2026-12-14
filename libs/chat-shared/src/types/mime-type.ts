@@ -96,3 +96,12 @@ export enum FileExtension {
   /** JSON document. */
   JSON = 'json',
 }
+
+/** Values of the `profile` MIME parameter that DIAL gives a meaning to. */
+export enum MimeProfile {
+  /** An HTML attachment the chat renders inline in the message as a widget. */
+  DialInline = 'dial-inline',
+}
+
+/** MIME type an agent sets on an attachment to ask for an inline HTML widget. */
+export const INLINE_HTML_WIDGET_MIME_TYPE = `${MIMEType.HTML};profile=${MimeProfile.DialInline}`;
