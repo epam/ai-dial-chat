@@ -17,7 +17,7 @@ import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable
 import { UsageSessionsUnavailableReason } from './types/usage-sessions-unavailable-reason';
 import {
   BUDGET_COLUMNS_HINT,
-  describeError,
+  describeAnalyticsOutcome,
   discoverSessionSchema,
   readUsageSchema,
   reportQueryFailure,
@@ -283,7 +283,7 @@ export class UsageSessionsService {
       const cause =
         queryError instanceof UsageHistoryMappingError
           ? 'its response was malformed'
-          : `its query failed with ${describeError(queryError)}`;
+          : `its query failed: ${describeAnalyticsOutcome(queryError)}`;
       this.logger.warn(`${subject}: MCP calls omitted, ${cause}`);
       return undefined;
     }
