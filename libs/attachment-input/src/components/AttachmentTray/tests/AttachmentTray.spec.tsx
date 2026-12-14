@@ -7,9 +7,9 @@
  * Library has no semantic equivalent of "is this class on that element's
  * ancestor". Every test still locates a real element by role, label or text
  * first and only then walks to the container under test, so a class landing on
- * the wrong node fails rather than passes. Hence the rule exemption below.
+ * the wrong node fails rather than passes. Hence the rule exemption around
+ * those blocks only; the behavioural cases query by role and text.
  */
-/* eslint-disable testing-library/no-container, testing-library/no-node-access */
 import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
 import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
 import { render, screen } from '@testing-library/react';
@@ -45,6 +45,7 @@ const makeImage = (id: string): DisplayAttachment => ({
  * test and assert the hook is on it.
  */
 const closestWithClass = (from: Element, className: string): Element | null =>
+  /* eslint-disable-next-line testing-library/no-node-access -- see the file header */
   from.closest(`.${className}`);
 
 describe('AttachmentTray', () => {
@@ -116,6 +117,7 @@ describe('AttachmentTray', () => {
     expect(document.body.textContent).toBe('');
   });
 
+  /* eslint-disable testing-library/no-container, testing-library/no-node-access -- class hooks sit on role-less wrappers, see the file header */
   describe('public class names', () => {
     it('marks the tray root and one item per attachment', () => {
       const { container } = render(
@@ -275,4 +277,5 @@ describe('AttachmentTray', () => {
       ).toBeTruthy();
     });
   });
+  /* eslint-enable testing-library/no-container, testing-library/no-node-access */
 });
