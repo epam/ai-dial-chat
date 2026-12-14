@@ -14,12 +14,22 @@ import { resetCapturedMessageItemProps } from './conversation-message-item-mocks
 
 const mockResolveText = vi.fn();
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await (
-    await import('./conversation-message-item-mocks')
-  ).mockChatHooks(importOriginal)),
-  resolveInlineHtmlWidgetText: (...args: unknown[]) => mockResolveText(...args),
-}));
+vi.mock('@epam/ai-dial-chat-hooks/attachments', async (importOriginal) =>
+  (await import('./conversation-message-item-mocks')).mockChatHooks(
+    importOriginal,
+  ),
+);
+
+vi.mock(
+  '@epam/ai-dial-chat-hooks/file-manager-canvas',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/file-manager-canvas')
+    >()),
+    resolveInlineHtmlWidgetText: (...args: unknown[]) =>
+      mockResolveText(...args),
+  }),
+);
 
 vi.mock('@epam/ai-dial-mcp-apps', async (importOriginal) =>
   (await import('./conversation-message-item-mocks')).mockMcpApps(

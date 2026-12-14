@@ -1,8 +1,6 @@
 import { HtmlInlinePreview } from '@epam/ai-dial-attachment-canvas';
-import {
-  downloadAttachment,
-  resolveInlineHtmlWidgetText,
-} from '@epam/ai-dial-chat-hooks';
+import { downloadAttachment } from '@epam/ai-dial-chat-hooks/attachments';
+import { resolveInlineHtmlWidgetText } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
 import { FC, memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -6914,11 +6914,11 @@ Also exports `resolveImageCanvasContent`, `resolveTextCanvasContent`, `resolveCo
 
 `resolveInlineHtmlWidgetText(attachment, resolvers)` gives an inline HTML widget its text through the same resolver, cache and 1 MiB limit as the canvas's `srcdoc` path: it resolves the text, resolves `null` when the attachment has no text source or the text is over the limit, and rejects when the fetch fails. `partitionInlineHtmlWidgets(attachments)` splits a message's display attachments into `{ widgets, rest }` (each in original order), where a widget is an attachment of type `text/html;profile=dial-inline` that has a `url` or `data`; it knows nothing about feature flags or message state.
 
+`resolveInlineHtmlWidgetText` is available from the root and `./file-manager-canvas`; `partitionInlineHtmlWidgets` from the root and `./attachments` (it needs only `@epam/ai-dial-chat-shared`).
+
 ```ts
-import {
-  partitionInlineHtmlWidgets,
-  resolveInlineHtmlWidgetText,
-} from '@epam/ai-dial-chat-hooks';
+import { partitionInlineHtmlWidgets } from '@epam/ai-dial-chat-hooks/attachments';
+import { resolveInlineHtmlWidgetText } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 
 const { widgets, rest } = partitionInlineHtmlWidgets(displayAttachments);
 const loadHtml = () => resolveInlineHtmlWidgetText(widgets[0], resolvers);

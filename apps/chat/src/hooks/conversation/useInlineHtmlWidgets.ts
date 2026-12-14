@@ -1,4 +1,4 @@
-import { partitionInlineHtmlWidgets } from '@epam/ai-dial-chat-hooks';
+import { partitionInlineHtmlWidgets } from '@epam/ai-dial-chat-hooks/attachments';
 import { type DisplayAttachment, MessageRole } from '@epam/ai-dial-chat-shared';
 import { useCallback, useMemo, useState } from 'react';
 
