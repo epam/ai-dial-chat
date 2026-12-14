@@ -11,6 +11,118 @@ describe('useDialFileMutations', () => {
   });
 
   describe('onCopyFiles', () => {
+    describe('a folder that would take its new parent folder name', () => {
+      const folderCopy = (sourceUrl: string, destinationUrl: string) => ({
+        sourceUrl,
+        destinationUrl,
+        nodeType: DialFileNodeType.FOLDER,
+      });
+
+      it('refuses copying other/Reports into reports with one error notification and no request', async () => {
+        const {
+          result,
+          filesApi,
+          onNotification,
+          invalidateFolders,
+          bumpRetry,
+          onOperationSuccess,
+        } = renderMutations();
+
+        await act(async () => {
+          result.current.onCopyFiles(
+            [
+              folderCopy(
+                '/My files/other/Reports',
+                '/My files/reports/Reports',
+              ),
+            ],
+            '/My files/reports',
+          );
+        });
+
+        expect(filesApi.copyFiles).not.toHaveBeenCalled();
+        expect(onNotification).toHaveBeenCalledOnce();
+        expect(onNotification).toHaveBeenCalledWith({
+          variant: NotificationVariant.Error,
+          reason: FileManagerNotificationReason.TransferSameAsParentFolder,
+        });
+        expect(result.current.isCopying).toBe(false);
+        expect(invalidateFolders).not.toHaveBeenCalled();
+        expect(bumpRetry).not.toHaveBeenCalled();
+        expect(onOperationSuccess).not.toHaveBeenCalled();
+      });
+
+      it('refuses the whole batch when only one folder conflicts', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+
+        await act(async () => {
+          result.current.onCopyFiles(
+            [
+              folderCopy('/My files/a', '/My files/reports/a'),
+              folderCopy(
+                '/My files/other/Reports',
+                '/My files/reports/Reports',
+              ),
+            ],
+            '/My files/reports',
+          );
+        });
+
+        expect(filesApi.copyFiles).not.toHaveBeenCalled();
+        expect(onNotification).toHaveBeenCalledOnce();
+      });
+
+      it('still copies a folder into a differently named folder', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+        vi.mocked(filesApi.copyFiles).mockResolvedValue({
+          results: [
+            {
+              sourcePath: 'other/Reports/',
+              destinationPath: 'archive/Reports/',
+              success: true,
+            },
+          ],
+        });
+
+        await act(async () => {
+          result.current.onCopyFiles(
+            [
+              folderCopy(
+                '/My files/other/Reports',
+                '/My files/archive/Reports',
+              ),
+            ],
+            '/My files/archive',
+          );
+        });
+
+        await waitFor(() => expect(filesApi.copyFiles).toHaveBeenCalledOnce());
+        expect(onNotification).not.toHaveBeenCalled();
+      });
+
+      it('still duplicates a folder inside its own parent', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+        vi.mocked(filesApi.copyFiles).mockResolvedValue({
+          results: [
+            {
+              sourcePath: 'reports/x/',
+              destinationPath: 'reports/reports/',
+              success: true,
+            },
+          ],
+        });
+
+        await act(async () => {
+          result.current.onCopyFiles(
+            [folderCopy('/My files/reports/x', '/My files/reports/reports')],
+            '/My files/reports',
+          );
+        });
+
+        await waitFor(() => expect(filesApi.copyFiles).toHaveBeenCalledOnce());
+        expect(onNotification).not.toHaveBeenCalled();
+      });
+    });
     it('invalidates cache and reports a success event on full copy success', async () => {
       const {
         result,

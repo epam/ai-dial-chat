@@ -1709,7 +1709,7 @@ import type { FileManagerController } from '@epam/ai-dial-chat-shared';
 
 ### DialFileManagerShellLabels
 
-Pre-translated strings the shell renders as-is. The Copy/Move panel reads the required `getCopyDestinationTitle`, `getMoveDestinationTitle`, `copyDestinationHeading`, `moveDestinationHeading`, `copyDestinationButton`, `moveDestinationButton`, `addFolderLabel`, `moveSourceDisabledTooltip` and `movedIntoItselfTooltip`, plus the optional `destinationPanelTexts` (`FileManagerDestinationPanelTexts`): Cancel and close, folder search and its empty state, the add sibling/child and cancel-creation actions, the four folder-name errors, the hidden-name notice, Retry, and `createFolderFailedMessage`, announced when creating a folder fails. A field left unset keeps the file manager package's English default. The shell never calls `useTranslation` — every host passes these via its own i18n. `treeHeaderByTab` and `emptyStateByTab` are keyed by every `DialFileManagerTabs` member, `all` included. The optional `searchPlaceholderByTab` sets the search field placeholder for the browsed folder's source tab (`sectionTab ?? activeTab`); a tab without an entry keeps the file manager's default. The optional `filesLoadingLabel`, `foldersLoadingLabel` and `metadataLoadingLabel` are what assistive technology hears while the file grid, the folder tree and the Info popup show their loading skeletons; the shell passes them to the file manager's `filesLoadingLabel`, `treeOptions.loadingLabel` and `fileMetadataPopupOptions.loadingLabel`, and unset ones keep its English defaults (`'Loading files'`, `'Loading folders'`, `'Loading file information'`).
+Pre-translated strings the shell renders as-is. The Copy/Move panel reads the required `getCopyDestinationTitle`, `getMoveDestinationTitle`, `copyDestinationHeading`, `moveDestinationHeading`, `copyDestinationButton`, `moveDestinationButton`, `addFolderLabel`, `moveSourceDisabledTooltip` and `movedIntoItselfTooltip`, plus the optional `destinationPanelTexts` (`FileManagerDestinationPanelTexts`): Cancel and close, folder search and its empty state, the add sibling/child and cancel-creation actions, the four folder-name errors, `sameAsParentTooltip` (the reason a Copy or Move destination is disabled when its name equals the name of a copied or moved folder; English default `A folder cannot have the same name as its parent folder.`), the hidden-name notice, Retry, and `createFolderFailedMessage`, announced when creating a folder fails. A field left unset keeps the file manager package's English default. The shell never calls `useTranslation` — every host passes these via its own i18n. `treeHeaderByTab` and `emptyStateByTab` are keyed by every `DialFileManagerTabs` member, `all` included. The optional `searchPlaceholderByTab` sets the search field placeholder for the browsed folder's source tab (`sectionTab ?? activeTab`); a tab without an entry keeps the file manager's default. The optional `filesLoadingLabel`, `foldersLoadingLabel` and `metadataLoadingLabel` are what assistive technology hears while the file grid, the folder tree and the Info popup show their loading skeletons; the shell passes them to the file manager's `filesLoadingLabel`, `treeOptions.loadingLabel` and `fileMetadataPopupOptions.loadingLabel`, and unset ones keep its English defaults (`'Loading files'`, `'Loading folders'`, `'Loading file information'`).
 
 ```ts
 import type { DialFileManagerShellLabels } from '@epam/ai-dial-chat-shared';
@@ -1836,6 +1836,18 @@ import { getParentFolderPath } from '@epam/ai-dial-chat-shared';
 getParentFolderPath('reports/file.txt'); // 'reports/'
 getParentFolderPath('/My files/reports/'); // '/My files/'
 getParentFolderPath('report.pdf'); // ''
+```
+
+### isSameAsParentFolderName
+
+Returns `true` when `parentName` is set and equals `name` after trimming `name` and ignoring case, so a folder would repeat its parent's name. Without a `parentName` (the listing root has none) it returns `false`. The create-folder and rename checks, the Copy/Move destination panel and the copy/move guard in `@epam/ai-dial-chat-hooks` all use it.
+
+```ts
+import { isSameAsParentFolderName } from '@epam/ai-dial-chat-shared';
+
+isSameAsParentFolderName('Reports', 'reports'); // true
+isSameAsParentFolderName(' reports ', 'reports'); // true
+isSameAsParentFolderName('reports'); // false
 ```
 
 ### useGridEditingScroll

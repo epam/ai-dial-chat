@@ -2,6 +2,7 @@ import { DialFileNodeType } from '@epam/ai-dial-react-file-manager';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FileManagerNotificationReason } from '../../dial-file-manager.types';
 import { renderMutations } from './dial-file-mutations-harness';
 
 describe('useDialFileMutations', () => {
@@ -10,6 +11,139 @@ describe('useDialFileMutations', () => {
   });
 
   describe('onMoveToFiles', () => {
+    describe('a folder that would take its new parent folder name', () => {
+      const folderMove = (sourceUrl: string, destinationUrl: string) => ({
+        sourceUrl,
+        destinationUrl,
+        nodeType: DialFileNodeType.FOLDER,
+      });
+
+      it('refuses moving q1 into reports/q1 with one error notification and no request', async () => {
+        const {
+          result,
+          filesApi,
+          onNotification,
+          invalidateFolders,
+          bumpRetry,
+          onOperationSuccess,
+        } = renderMutations();
+
+        await act(async () => {
+          result.current.onMoveToFiles(
+            [folderMove('/My files/q1', '/My files/reports/q1/q1')],
+            '/My files',
+            '/My files/reports/q1',
+          );
+        });
+
+        expect(filesApi.moveFiles).not.toHaveBeenCalled();
+        expect(filesApi.renameFiles).not.toHaveBeenCalled();
+        expect(onNotification).toHaveBeenCalledOnce();
+        expect(onNotification).toHaveBeenCalledWith({
+          variant: NotificationVariant.Error,
+          reason: FileManagerNotificationReason.TransferSameAsParentFolder,
+        });
+        expect(result.current.isMoving).toBe(false);
+        expect(result.current.isRenaming).toBe(false);
+        expect(invalidateFolders).not.toHaveBeenCalled();
+        expect(bumpRetry).not.toHaveBeenCalled();
+        expect(onOperationSuccess).not.toHaveBeenCalled();
+      });
+
+      it('refuses a paste into a same-named folder that is not the source folder', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+
+        await act(async () => {
+          result.current.onMoveToFiles(
+            [
+              folderMove(
+                '/My files/other/Reports',
+                '/My files/reports/Reports',
+              ),
+            ],
+            '/My files/other',
+            '/My files/reports',
+          );
+        });
+
+        expect(filesApi.moveFiles).not.toHaveBeenCalled();
+        expect(onNotification).toHaveBeenCalledOnce();
+      });
+
+      it('refuses a mixed batch as a whole, rename group included', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+
+        await act(async () => {
+          result.current.onMoveToFiles(
+            [
+              {
+                sourceUrl: '/My files/a.pdf',
+                destinationUrl: '/My files/a2.pdf',
+                nodeType: DialFileNodeType.ITEM,
+              },
+              folderMove('/My files/q1', '/My files/reports/q1/q1'),
+            ],
+            '/My files',
+            '/My files/reports/q1',
+          );
+        });
+
+        expect(filesApi.renameFiles).not.toHaveBeenCalled();
+        expect(filesApi.moveFiles).not.toHaveBeenCalled();
+        expect(onNotification).toHaveBeenCalledOnce();
+      });
+
+      it('still moves a folder into a differently named folder', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+        vi.mocked(filesApi.moveFiles).mockResolvedValue({
+          results: [
+            {
+              sourcePath: 'q1/',
+              destinationPath: 'reports/q1/',
+              success: true,
+            },
+          ],
+        });
+
+        await act(async () => {
+          result.current.onMoveToFiles(
+            [folderMove('/My files/q1', '/My files/reports/q1')],
+            '/My files',
+            '/My files/reports',
+          );
+        });
+
+        await waitFor(() => expect(filesApi.moveFiles).toHaveBeenCalledOnce());
+        expect(onNotification).not.toHaveBeenCalled();
+      });
+
+      it('still renames a folder to a name that is not its parent name', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+        vi.mocked(filesApi.renameFiles).mockResolvedValue({
+          results: [
+            {
+              sourcePath: 'reports/x/',
+              destinationPath: 'reports/y/',
+              success: true,
+            },
+          ],
+        });
+
+        await act(async () => {
+          result.current.onMoveToFiles(
+            [folderMove('/My files/reports/x', '/My files/reports/y')],
+            '/My files/reports',
+            '/My files/reports',
+          );
+        });
+
+        await waitFor(() =>
+          expect(filesApi.renameFiles).toHaveBeenCalledOnce(),
+        );
+        expect(onNotification).not.toHaveBeenCalled();
+      });
+    });
+
     it('calls renameFiles and triggers cache invalidation and retry on success', async () => {
       const {
         result,

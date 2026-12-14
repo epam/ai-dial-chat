@@ -30,6 +30,7 @@ import type {
 import {
   getItemParentFolderName,
   getRenameNameError,
+  hasSameAsParentTransferItem,
 } from './file-name-validation';
 import {
   collectTransferAffectedFolderKeys,
@@ -102,9 +103,27 @@ export const useDialFileTransfer = ({
     [forbiddenSymbolsRegExp, currentFolder, rootLabel],
   );
 
+  /*
+   * A folder copied or moved under a parent with its own name (`reports/reports`)
+   * is refused as a whole batch before any request. The destination panel already
+   * disables such a destination; this covers cut-paste and direct callers.
+   */
+  const refuseSameAsParentTransfer = useCallback(
+    (copiedItems: DialCopiedItem[]): boolean => {
+      if (!hasSameAsParentTransferItem(copiedItems, rootLabel)) return false;
+      onNotification?.({
+        variant: NotificationVariant.Error,
+        reason: FileManagerNotificationReason.TransferSameAsParentFolder,
+      });
+      return true;
+    },
+    [rootLabel, onNotification],
+  );
+
   const onCopyFiles = useCallback(
     (copiedItems: DialCopiedItem[], destinationFolder: string) => {
       if (copiedItems.length === 0 || isCopying || isMoving) return;
+      if (refuseSameAsParentTransfer(copiedItems)) return;
 
       const controller = new AbortController();
       copyMoveAbortControllerRef.current = controller;
@@ -183,6 +202,7 @@ export const useDialFileTransfer = ({
       isMoving,
       invalidateFolders,
       bumpRetry,
+      refuseSameAsParentTransfer,
     ],
   );
 
@@ -199,6 +219,7 @@ export const useDialFileTransfer = ({
       if (copiedItems.length === 0 || isCopying || isMoving || isRenaming) {
         return;
       }
+      if (refuseSameAsParentTransfer(copiedItems)) return;
 
       const { renameDtos, preparedMoveItems } = prepareMoveRenameItems(
         copiedItems,
@@ -362,6 +383,7 @@ export const useDialFileTransfer = ({
       invalidateFolders,
       bumpRetry,
       setFolderPath,
+      refuseSameAsParentTransfer,
     ],
   );
 

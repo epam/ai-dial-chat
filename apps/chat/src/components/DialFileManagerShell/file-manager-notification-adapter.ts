@@ -204,6 +204,12 @@ export const buildFileManagerNotificationOptions = (
           files: buildNamesWithRest(),
         }),
       };
+    case FileManagerNotificationReason.TransferSameAsParentFolder:
+      /* Same rule and wording as the create and rename checks, so no key of its own. */
+      return {
+        variant,
+        message: t(ConversationPublishI18nKeys.SameAsParentFolderNameError),
+      };
     default:
       return { variant, message: notification.message ?? '' };
   }
