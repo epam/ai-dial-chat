@@ -5,6 +5,7 @@ import { PUBLISH_PANEL_CLASS } from '../../../constants/public-class-names';
 import { PublishDependenciesAppearance } from '../../../models/publish-dependencies-list';
 import type { PublishDependency } from '../../../models/publish-dependency';
 import { PublishDependencyType } from '../../../models/publish-dependency';
+import { PHYSICAL_DIRECTION_CLASS } from '../../../tests/rtl';
 import { PublishDependenciesList } from '../PublishDependenciesList';
 
 /* The real icons draw images and glyphs a test cannot read by role; these state which icon a row asked for. */
@@ -50,9 +51,6 @@ const toolset: PublishDependency = {
   type: PublishDependencyType.Toolset,
   location: '',
 };
-
-const PHYSICAL_DIRECTION_CLASS =
-  /(^|s)(ml|mr|pl|pr|left|right|text-left|text-right|border-l|border-r|rounded-l|rounded-r)(-|s|$)/;
 
 const skill: PublishDependency = {
   id: 'skills/b/Docs__1.0.0',

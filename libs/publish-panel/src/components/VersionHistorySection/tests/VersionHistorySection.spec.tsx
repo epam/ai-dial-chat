@@ -9,6 +9,7 @@ import {
   type VersionHistoryRow,
   type VersionHistorySectionProps,
 } from '../../../models/version-history';
+import { PHYSICAL_DIRECTION_CLASS } from '../../../tests/rtl';
 import { VersionHistorySection } from '../VersionHistorySection';
 
 const rows: VersionHistoryRow[] = [
@@ -37,9 +38,6 @@ const rows: VersionHistoryRow[] = [
 
 const renderSection = (props?: Partial<VersionHistorySectionProps>) =>
   render(<VersionHistorySection rows={rows} {...props} />);
-
-const PHYSICAL_DIRECTION_CLASS =
-  /(^|s)(ml|mr|pl|pr|left|right|text-left|text-right|border-l|border-r|rounded-l|rounded-r)(-|s|$)/;
 
 const publishedRow: VersionHistoryRow = {
   id: 'a',
