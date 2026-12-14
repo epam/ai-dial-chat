@@ -1,7 +1,7 @@
 import {
   useAcceptShareInvitation,
   type AcceptShareInvitationErrorLabels,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/sharing';
 import { FC, memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';

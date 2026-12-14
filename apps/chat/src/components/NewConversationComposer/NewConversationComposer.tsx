@@ -10,15 +10,19 @@ import { CelebrationDecor, useCelebration } from '@epam/ai-dial-celebrations';
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import {
   type AttachmentValidationErrorEvent,
+  useAttachmentValidation,
+} from '@epam/ai-dial-chat-hooks/attachments';
+import {
   type ChatSettingsValues,
   DEFAULT_CHAT_SETTINGS,
-  getApiErrorDetails,
   getTimeOfDayGreeting,
-  isQuickAppSchema,
   useAttachmentUpload,
-  useAttachmentValidation,
   useChatSettingsFormConfig,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
+import {
+  getApiErrorDetails,
+  isQuickAppSchema,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { usePageFileDrag } from '@epam/ai-dial-chat-hooks/viewport-layout';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {

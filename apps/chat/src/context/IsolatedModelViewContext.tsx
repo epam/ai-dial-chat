@@ -4,7 +4,7 @@
  * needed for a quick-app-in-an-iframe embedding case. See
  * openspec/changes/archive/2026-09-02-restore-isolated-model-id.
  */
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   createContext,

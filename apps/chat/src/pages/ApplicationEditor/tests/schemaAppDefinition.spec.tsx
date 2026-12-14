@@ -4,7 +4,7 @@ import {
   type ResourceSaveAdapter,
   ResourceSaveOutcome,
   type ResourceSaveResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';

@@ -1,5 +1,5 @@
 import { UnpublishOutcome } from '@epam/ai-dial-chat-api-client';
-import { useUnpublishableFolders } from '@epam/ai-dial-chat-hooks';
+import { useUnpublishableFolders } from '@epam/ai-dial-chat-hooks/catalog';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublishI18nKeys } from '../../../constants/translation-keys';
@@ -41,8 +41,10 @@ vi.mock('../../useOperationNotification', () => ({
 vi.mock('../../publish/usePublishErrorNotification', () => ({
   usePublishErrorNotification: () => mocks.showPublishError,
 }));
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>()),
+vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@epam/ai-dial-chat-hooks/catalog')
+  >()),
   useUnpublishableFolders: vi.fn(),
 }));
 vi.mock('../../../server-api/publish.api', async (importOriginal) => ({

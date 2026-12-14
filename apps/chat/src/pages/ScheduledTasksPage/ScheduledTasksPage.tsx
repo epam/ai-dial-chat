@@ -2,7 +2,7 @@ import {
   getScheduledTasksLoginRetryState,
   isSchedulerConsentMissing,
   resolveScheduledTasksLoginBannerState,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/offline-credentials';
 import {
   ScheduledTasks,
   ScheduledTasksSortKey,

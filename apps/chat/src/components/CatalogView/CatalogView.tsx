@@ -20,17 +20,19 @@ import {
   canEditShareAccess,
   findDeploymentByIdOrReference,
   findSchemaDisplayName,
-  getOrgUnitNamespace,
-  getCatalogPublishDirectAvailability,
-  NO_DIRECT_AVAILABILITY,
-  OrgUnitFolderGuardPurpose,
   resolveFavoriteEntityType,
-  toPublishDisabledReason,
   toPublishEntityType,
   type ToolsetCredentialsLabels,
   useCatalogEditNavigation,
   useCatalogToolsetCredentials,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  getOrgUnitNamespace,
+  getCatalogPublishDirectAvailability,
+  NO_DIRECT_AVAILABILITY,
+  OrgUnitFolderGuardPurpose,
+  toPublishDisabledReason,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type { PublishDependency } from '@epam/ai-dial-publish-panel';

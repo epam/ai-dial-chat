@@ -10,15 +10,17 @@ import {
   buildToolsetMcpUrl,
   createToolsetCreateAdapter,
   createToolsetSaveAdapter,
-  getApiErrorDetails,
   parseResourceFolderPath,
-  resolveToolsetCredentialsLevel,
-  ToolsetAuthTypes,
-  WithLogin,
   type ResourceSaveAdapter,
   type ResourceSaveResult,
   withResourceCreateGuard,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  resolveToolsetCredentialsLevel,
+  ToolsetAuthTypes,
+  WithLogin,
+} from '@epam/ai-dial-chat-hooks/oauth';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   CatalogEntityType,
   ENTITY_DESCRIPTION_MAX_LENGTH,

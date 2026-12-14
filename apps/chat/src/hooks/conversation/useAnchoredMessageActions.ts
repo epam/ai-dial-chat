@@ -1,4 +1,4 @@
-import { shouldRerunGenerationOnEdit } from '@epam/ai-dial-chat-hooks';
+import { shouldRerunGenerationOnEdit } from '@epam/ai-dial-chat-hooks/conversation';
 import { useConversationScroll } from '@epam/ai-dial-chat-hooks/scroll-anchoring';
 import {
   type Attachment,

@@ -2,7 +2,7 @@ import type {
   DeploymentCreationFormLocaleOption,
   MetadataFormAvatarPicker,
 } from '@epam/ai-dial-builder-form';
-import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks';
+import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks/oauth';
 import type {
   TextRefinementCallback,
   TextRefinementLabels,

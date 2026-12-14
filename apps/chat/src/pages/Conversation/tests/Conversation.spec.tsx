@@ -1,5 +1,5 @@
-import type { UseConversationHandlersParams } from '@epam/ai-dial-chat-hooks';
-import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
+import type { UseConversationHandlersParams } from '@epam/ai-dial-chat-hooks/conversation';
+import * as chatHooksModuleConversation from '@epam/ai-dial-chat-hooks/conversation';
 import { NO_CONVERSATION_LIST_SYNC } from '@epam/ai-dial-chat-hooks/conversation';
 import type { Conversation, ToolMenuItem } from '@epam/ai-dial-chat-shared';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -240,9 +240,11 @@ vi.mock('../../../server-api/api-client', async (importOriginal) => {
   return { ...actual };
 });
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/conversation')
+    >();
   return {
     ...actual,
     useConversationStream: (params: {
@@ -278,7 +280,7 @@ const mockUseConversations = vi.mocked(
   ConversationsContextModule.useConversations,
 );
 const mockUseConversationHandlers = vi.mocked(
-  chatHooksModule.useConversationHandlers,
+  chatHooksModuleConversation.useConversationHandlers,
 );
 
 const makeConversation = (): Conversation =>

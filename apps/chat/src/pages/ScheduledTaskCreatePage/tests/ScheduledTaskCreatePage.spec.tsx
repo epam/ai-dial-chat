@@ -32,6 +32,10 @@ import ScheduledTaskCreatePage from '../ScheduledTaskCreatePage';
 const timezoneMocks = vi.hoisted(() => ({
   browserTimezone: undefined as string | undefined,
 }));
+const { getApiErrorStatusMock, getApiErrorDetailsMock } = vi.hoisted(() => ({
+  getApiErrorStatusMock: vi.fn(),
+  getApiErrorDetailsMock: vi.fn(),
+}));
 
 vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
   const actual =
@@ -40,6 +44,10 @@ vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
     ...actual,
     getBrowserTimezone: () =>
       timezoneMocks.browserTimezone ?? actual.getBrowserTimezone(),
+    getApiErrorStatus: (error: unknown) =>
+      getApiErrorStatusMock(error) ?? actual.getApiErrorStatus(error),
+    getApiErrorDetails: (error: unknown) =>
+      getApiErrorDetailsMock(error) ?? actual.getApiErrorDetails(error),
   };
 });
 
@@ -92,21 +100,14 @@ vi.mock('../../../context/NotificationContext', () => ({
     }),
 }));
 
-const getApiErrorStatusMock = vi.fn();
-const getApiErrorDetailsMock = vi.fn();
 const checkScheduledTaskAuthSessionErrorMock = vi.fn();
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/scheduled-tasks', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/scheduled-tasks')
+    >();
   return {
     ...actual,
-    /* Fall back to the real parsers unless a test stubs an explicit
-       outcome, so pre-existing tests that drive real error shapes
-       through getApiErrorDetails keep working unchanged. */
-    getApiErrorStatus: (error: unknown) =>
-      getApiErrorStatusMock(error) ?? actual.getApiErrorStatus(error),
-    getApiErrorDetails: (error: unknown) =>
-      getApiErrorDetailsMock(error) ?? actual.getApiErrorDetails(error),
     checkScheduledTaskAuthSessionError: (...args: unknown[]) =>
       checkScheduledTaskAuthSessionErrorMock(...args),
   };

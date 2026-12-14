@@ -1,5 +1,5 @@
-import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
-import { GenerationConflictError } from '@epam/ai-dial-chat-hooks';
+import * as chatHooksModuleConversation from '@epam/ai-dial-chat-hooks/conversation';
+import { GenerationConflictError } from '@epam/ai-dial-chat-hooks/conversation';
 import { type Conversation, MessageRole } from '@epam/ai-dial-chat-shared';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
@@ -135,10 +135,15 @@ vi.mock('../../../server-api/chat-stream.api', async (importOriginal) => {
     >();
   return { ...actual, streamCompletion: vi.fn(), stopCompletion: vi.fn() };
 });
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
-  return { ...actual, useConversationHandlers: vi.fn() };
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/conversation')
+    >();
+  return {
+    ...actual,
+    useConversationHandlers: vi.fn(),
+  };
 });
 
 const encoder = new TextEncoder();
@@ -214,7 +219,9 @@ describe('ConversationPage — reload before the first answer saved its start', 
     vi.mocked(NotificationContextModule.useNotification).mockReturnValue(
       createNotificationContextValue(vi.fn()),
     );
-    vi.mocked(chatHooksModule.useConversationHandlers).mockReturnValue({
+    vi.mocked(
+      chatHooksModuleConversation.useConversationHandlers,
+    ).mockReturnValue({
       handleSend: vi.fn(),
       handleUploadAttachment: vi.fn(),
       handleRegenerateMessage: vi.fn(),

@@ -3,7 +3,7 @@ import type {
   ResourceDependenciesResultDto,
   UnpublishConversationResultDto,
 } from '@epam/ai-dial-chat-api-client';
-import { toPublishRuleDto } from '@epam/ai-dial-chat-hooks';
+import { toPublishRuleDto } from '@epam/ai-dial-chat-hooks/catalog';
 import type { PublicationRule } from '@epam/ai-dial-publish-panel';
 import { conversationsApi } from './api-client';
 

@@ -1,5 +1,5 @@
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import { useMemo, useState } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';
 

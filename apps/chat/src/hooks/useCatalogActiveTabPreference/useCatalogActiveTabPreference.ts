@@ -1,4 +1,4 @@
-import { resolveCatalogActiveTab } from '@epam/ai-dial-chat-hooks';
+import { resolveCatalogActiveTab } from '@epam/ai-dial-chat-hooks/catalog';
 import { useCallback } from 'react';
 import { StorageKey } from '../../types/storage-key';
 import useLocalStorage from '../useLocalStorage';

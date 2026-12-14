@@ -1,10 +1,12 @@
 import {
-  getApiErrorDetails,
   ResourceSaveOutcome,
-  SaveDestinationRoot,
   type ResourceSaveChoice,
   type ResourceSaveResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  getApiErrorDetails,
+  SaveDestinationRoot,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { SaveVersionMode } from '@epam/ai-dial-publish-panel';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
 import { renderHook, waitFor } from '@testing-library/react';
@@ -19,8 +21,8 @@ import { NotifiableEntity } from '../../../types/entity-notification';
 import { useResourceSaveNotification } from '../useResourceSaveNotification';
 
 vi.mock('../../../context/NotificationContext');
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>()),
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>()),
   getApiErrorDetails: vi.fn(),
 }));
 
