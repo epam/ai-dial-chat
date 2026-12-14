@@ -1932,14 +1932,14 @@
     },
     "/api/v1/user/usage/sessions": {
       "get": {
-        "description": "Returns the signed-in user's sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: a chat conversation or a coding-agent session, keyed by the client's own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
+        "description": "Returns the signed-in user's sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client's own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
         "operationId": "getUserUsageSessions",
         "parameters": [
           {
             "name": "period",
-            "required": true,
+            "required": false,
             "in": "query",
-            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time.",
+            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time. Required unless `date` is given; cannot be combined with `date`.",
             "schema": {
               "example": "week",
               "allOf": [
@@ -1947,6 +1947,17 @@
                   "$ref": "#/components/schemas/UsageHistoryPeriod"
                 }
               ]
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "One UTC calendar date, `YYYY-MM-DD`, from the first day of the previous UTC month through the current UTC date: the window runs from its 00:00:00.000Z to the next one, or to the request time for the current date, and every figure counts only that date. Cannot be combined with `period`.",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-09",
+              "type": "string"
             }
           },
           {
@@ -1984,13 +1995,13 @@
             }
           },
           "400": {
-            "description": "Missing, repeated or unknown `period`, only one of `costObject` and `policy`, an empty or over-long one, or an unexpected query parameter"
+            "description": "Neither or both of `period` and `date`; a repeated or unknown `period`; a repeated, malformed, impossible, future `date` or one before the first day of the previous UTC month; only one of `costObject` and `policy`, an empty or over-long one; or an unexpected query parameter"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
           }
         },
-        "summary": "Get the caller's own sessions for the current UTC day, week or month",
+        "summary": "Get the caller's own sessions for the current UTC day, week or month, or one UTC date",
         "tags": ["user"]
       }
     },
@@ -16802,6 +16813,36 @@
         ],
         "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: `costObject` and `policy` were given, but that schema has no budget columns."
       },
+      "UsageSessionsWindowDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The requested period; present exactly when the request named `period`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryPeriod"
+              }
+            ]
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The requested UTC calendar date, `YYYY-MM-DD`; present exactly when the request named `date`.",
+            "example": "2026-12-09"
+          },
+          "from": {
+            "type": "string",
+            "description": "Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday or month 1st, or of the requested date.",
+            "example": "2026-12-09T00:00:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive window end: the request time, or the next 00:00:00.000Z for a date before the current one.",
+            "example": "2026-12-10T00:00:00.000Z"
+          }
+        },
+        "required": ["from", "to"]
+      },
       "UsageSessionsBudgetDto": {
         "type": "object",
         "properties": {
@@ -16908,13 +16949,13 @@
           "firstRequestAt": {
             "type": "string",
             "format": "date-time",
-            "description": "`request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window starts here at its first request in the window.",
+            "description": "`request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window (with `date`, before that date) starts here at its first request in the window.",
             "example": "2026-12-02T08:11:03.120Z"
           },
           "lastRequestAt": {
             "type": "string",
             "format": "date-time",
-            "description": "`request_time` of the session's latest counted row in the window, ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist.",
+            "description": "`request_time` of the session's latest counted row in the window (with `date`, on that date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist.",
             "example": "2026-12-02T09:58:41.007Z"
           },
           "turns": {
@@ -16949,7 +16990,7 @@
           "mcpCalls": {
             "type": "integer",
             "minimum": 0,
-            "description": "Number of the caller's own MCP tool calls through DIAL in the window that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so with `budget` this is not narrowed: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count was read; absent otherwise, not zero-filled.",
+            "description": "Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that date) that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so with `budget` this is not narrowed: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count was read; absent otherwise, not zero-filled.",
             "example": 14
           }
         },
@@ -16981,10 +17022,10 @@
             ]
           },
           "period": {
-            "description": "Present only when `available` is `true`. The half-open window `[from, to)`.",
+            "description": "Present only when `available` is `true`. The half-open window `[from, to)`, with `name` for a `period` request or `date` for a `date` request. Every figure counts only the rows of this window.",
             "allOf": [
               {
-                "$ref": "#/components/schemas/UsageHistoryWindowDto"
+                "$ref": "#/components/schemas/UsageSessionsWindowDto"
               }
             ]
           },
@@ -17018,14 +17059,14 @@
             ]
           },
           "daily": {
-            "description": "Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled; the busiest day is the entry with the most sessions.",
+            "description": "Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UsageSessionsDailyEntryDto"
             }
           },
           "sessions": {
-            "description": "Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.",
+            "description": "Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UsageSessionEntryDto"
