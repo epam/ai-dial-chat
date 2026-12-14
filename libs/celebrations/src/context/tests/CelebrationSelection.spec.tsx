@@ -86,6 +86,14 @@ const renderWith = async (selection?: CelebrationEventSelection) => {
 const playedScenes = () =>
   onNotify.mock.calls.map(([{ message }]) => message as string);
 
+/* Scene choice is random, so click until `count` distinct scenes have played. */
+const clickUntilScenesPlayed = (count: number) => {
+  for (let click = 0; click < 200 && new Set(playedScenes()).size < count;) {
+    fireEvent.click(screen.getByRole('button', { name: 'activate' }));
+    click++;
+  }
+};
+
 describe('Celebration scene selection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -96,9 +104,7 @@ describe('Celebration scene selection', () => {
 
   it('plays every scene and behavior when the host selects nothing', async () => {
     await renderWith();
-    for (let click = 0; click < 12; click++) {
-      fireEvent.click(screen.getByRole('button', { name: 'activate' }));
-    }
+    clickUntilScenesPlayed(3);
     expect(new Set(playedScenes())).toEqual(new Set(['g', 'b', 'c']));
     expect(screen.getByTestId('behavior-sparkle').textContent).toBe('true');
     expect(screen.getByTestId('behavior-dance').textContent).toBe('true');
@@ -161,9 +167,7 @@ describe('Celebration scene selection', () => {
       disabledScenes: ['werewolf'],
       disabledDecorBehaviors: ['howl'],
     });
-    for (let click = 0; click < 12; click++) {
-      fireEvent.click(screen.getByRole('button', { name: 'activate' }));
-    }
+    clickUntilScenesPlayed(3);
 
     expect(new Set(playedScenes())).toEqual(new Set(['g', 'b', 'c']));
     expect(screen.getByTestId('behavior-dance').textContent).toBe('true');

@@ -359,10 +359,13 @@ const newDeploymentId = getLastDeploymentId(conversation.messages);
 ```
 
 `./conversation` also carries the composer-draft API — `useConversationComposerDraft`,
+`useConversationDraftIds`, `applyConversationDraftMarks`,
 `createWebStorageConversationDraftStore`, `createMemoryConversationDraftStore` and the
 `ConversationDraft`, `ConversationDraftStore`, `WebStorageConversationDraftStoreOptions`,
 `MemoryConversationDraftStoreOptions`, `UseConversationComposerDraftParams` and
-`UseConversationComposerDraftResult` types (see [useConversationComposerDraft](#useconversationcomposerdraft)).
+`UseConversationComposerDraftResult`, `ConversationDraftMarksOptions` and
+`ConversationDraftMarkedItem` types
+(see [useConversationComposerDraft](#useconversationcomposerdraft)).
 
 ```tsx
 // ./conversation-transfer
@@ -1751,6 +1754,81 @@ and the unmount flush must finish synchronously. To persist drafts somewhere
 asynchronous (a backend, IndexedDB), implement `ConversationDraftStore` over a
 synchronous in-memory cache that you hydrate up front and write through to the
 async target in the background.
+
+Both factories also implement the optional `listIds(): readonly string[]` and
+`subscribe(listener: () => void): () => void` members. Snapshots keep their
+array identity while the id set is unchanged. Adding, removing, emptying or
+evicting a draft notifies subscribers; text-only updates do not. Web-storage
+instances sharing a `storageKey` notify each other in the same document;
+memory instances have their own listeners. Unsubscribe removes the listener,
+and a listener error cannot interrupt a write or another listener. A rejected
+write may notify, but `listIds()` still reflects the stored blob. Unavailable
+storage returns a stable empty snapshot and sends no notifications. These
+subscriptions do not observe other tabs.
+
+### useConversationDraftIds / applyConversationDraftMarks
+
+Both helpers are available from the package root and `./conversation`.
+`useConversationDraftIds(store)` subscribes through `useSyncExternalStore`,
+re-renders only when the id snapshot changes, resubscribes when the store
+changes and unsubscribes on unmount. It returns a constant empty array for
+`undefined` or a host store missing either optional member.
+
+`applyConversationDraftMarks(items, draftIds, options)` accepts items with
+`id: string` and `hasDraft?: boolean`. The required `options.toPanelConversationId`
+maps stored draft ids into the form used by the items. The optional
+`options.activeConversationId` is already in that form; its row is never
+marked. Matching inactive items gain `hasDraft: true`; removed drafts and the
+active item lose stale marks. The function does not mutate its input, preserves
+unchanged item identities and returns the original array when nothing changes.
+The host keeps its row rendering, translated marker and id canonicalisation.
+The result's `ConversationDraftMarkedItem<T>` preserves the other item field
+types and widens `hasDraft` to a boolean, including for literal-typed input flags.
+
+```tsx
+import {
+  applyConversationDraftMarks,
+  useConversationDraftIds,
+  type ConversationDraftStore,
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { useMemo } from 'react';
+
+interface DraftListProps {
+  store: ConversationDraftStore | undefined;
+  items: { id: string; title: string; hasDraft?: boolean }[];
+  activeConversationId?: string;
+  toPanelConversationId: (id: string) => string;
+  draftLabel: string;
+}
+
+export const DraftList = ({
+  store,
+  items,
+  activeConversationId,
+  toPanelConversationId,
+  draftLabel,
+}: DraftListProps) => {
+  const draftIds = useConversationDraftIds(store);
+  const markedItems = useMemo(
+    () =>
+      applyConversationDraftMarks(items, draftIds, {
+        toPanelConversationId,
+        activeConversationId,
+      }),
+    [items, draftIds, toPanelConversationId, activeConversationId],
+  );
+  return (
+    <ul>
+      {markedItems.map((item) => (
+        <li key={item.id}>
+          {item.title}
+          {item.hasDraft ? ` ${draftLabel}` : ''}
+        </li>
+      ))}
+    </ul>
+  );
+};
+```
 
 ### useSendOnEnterPreference
 

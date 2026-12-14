@@ -247,7 +247,7 @@ vi.mock('@epam/ai-dial-chat-shared', () => ({
   DeploymentIcon: () => null,
   mergeClasses: (...args: (string | undefined | false | null)[]) =>
     args.filter(Boolean).join(' '),
-  buildCssVars: () => ({}),
+  buildCssVars: (values: Record<string, string | undefined>) => values,
   Highlight: ({ text }: { text: string }) => <span>{text}</span>,
 }));
 
@@ -1035,6 +1035,49 @@ describe('ConversationList', () => {
     fireEvent.drop(target);
 
     expect(onMoveConversation).not.toHaveBeenCalled();
+  });
+
+  it('forwards the host draft text, typography and color to the row', () => {
+    render(
+      <ConversationList
+        {...BASE_PROPS}
+        conversations={items.map((item) =>
+          item.id === 'c2' ? { ...item, hasDraft: true } : item,
+        )}
+        labels={{ ...BASE_PROPS.labels, draftLabel: '(brouillon)' }}
+        styles={{
+          colors: { draftLabel: 'rgb(1, 2, 3)' },
+          typography: { draftLabelClassName: 'dial-tiny-text' },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Second chat (brouillon)' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('(brouillon)').classList.contains('dial-tiny-text'),
+    ).toBe(true);
+    expect(
+      screen
+        .getByRole('status')
+        .parentElement?.style.getPropertyValue('--cp-draft-label'),
+    ).toBe('rgb(1, 2, 3)');
+  });
+
+  it('re-renders only the row whose draft flag changes', () => {
+    const getActions = vi.fn(() => []);
+    const props = { ...BASE_PROPS, getActions };
+    const { rerender } = render(
+      <ConversationList {...props} conversations={items} />,
+    );
+    rowRenderLog.length = 0;
+    const marked = items.map((item) =>
+      item.id === 'c2' ? { ...item, hasDraft: true } : item,
+    );
+
+    rerender(<ConversationList {...props} conversations={marked} />);
+
+    expect([...rowRenderLog]).toEqual(['Second chat']);
   });
 
   it('re-renders only the two affected rows when the active conversation changes', () => {

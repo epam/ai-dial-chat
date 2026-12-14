@@ -1,5 +1,7 @@
 import { FilterTab } from '@epam/ai-dial-chat-shared';
+import { useMemo } from 'react';
 import type { RowComponentProps } from 'react-window';
+import type { NestedRowPosition } from '../../models/pinned-projects';
 import type { RowRendererData } from '../../models/virtual-row';
 import { ConversationRowVariant } from '../../types/conversation-row-variant';
 import { VirtualRowKind } from '../../types/virtual-row';
@@ -34,6 +36,7 @@ export const RowRenderer = ({
   onActionMenuOpen,
   actionsLabel,
   unreadIndicatorLabel,
+  draftLabel,
   activeProjectId,
   onSelectProject,
   onSelectProjectConversation,
@@ -61,6 +64,20 @@ export const RowRenderer = ({
 }: RowComponentProps<RowRendererData>) => {
   const row = rows[index];
   const isIndicator = rowVariant === ConversationRowVariant.Indicator;
+  const nestedRow =
+    row.kind === VirtualRowKind.ProjectConversation ||
+    row.kind === VirtualRowKind.ProjectSeeAll
+      ? row
+      : undefined;
+  const posInSet = nestedRow?.posInSet ?? 0;
+  const setSize = nestedRow?.setSize ?? 0;
+  const isFirstNested = nestedRow?.isFirstNested ?? false;
+  const isLastNested = nestedRow?.isLastNested ?? false;
+  /* A main-list change rebuilds virtual rows, not the nested row's position. */
+  const nestedPosition = useMemo<NestedRowPosition>(
+    () => ({ posInSet, setSize, isFirstNested, isLastNested }),
+    [posInSet, setSize, isFirstNested, isLastNested],
+  );
 
   if (row.kind === VirtualRowKind.Header) {
     const isPinnedHeader = row.groupKey === FilterTab.Pinned;
@@ -138,7 +155,7 @@ export const RowRenderer = ({
       <div role="presentation" style={style} className="pt-0.5">
         <ProjectSeeAllRow
           project={row.project}
-          position={row}
+          position={nestedPosition}
           onSeeAll={onSeeAll}
           label={seeAllLabel}
           ariaLabel={seeAllAriaLabel}
@@ -157,7 +174,7 @@ export const RowRenderer = ({
       <div role="presentation" style={style} className="pt-0.5">
         <ConversationRow
           variant={projectConversationVariant}
-          nesting={row}
+          nesting={nestedPosition}
           item={row.item}
           isActive={row.item.id === activeConversationId}
           searchQuery={searchQuery}
@@ -165,6 +182,8 @@ export const RowRenderer = ({
           unreadIndicatorLabel={unreadIndicatorLabel}
           itemTitleClassName={styles?.itemTitleClassName}
           unreadItemTitleClassName={styles?.unreadItemTitleClassName}
+          draftLabel={draftLabel}
+          draftLabelClassName={styles?.draftLabelClassName}
           itemIconBadgeClassName={styles?.itemIconBadgeClassName}
         />
       </div>
@@ -189,9 +208,11 @@ export const RowRenderer = ({
         unreadIndicatorLabel={unreadIndicatorLabel}
         itemTitleClassName={styles?.itemTitleClassName}
         unreadItemTitleClassName={styles?.unreadItemTitleClassName}
+        draftLabel={draftLabel}
+        draftLabelClassName={styles?.draftLabelClassName}
         itemIconBadgeClassName={styles?.itemIconBadgeClassName}
         rowGroupKey={row.groupKey}
-        rows={rows}
+        rows={draggingId != null ? rows : undefined}
         draggingId={draggingId}
         dragOverId={dragOverId}
         allowedDropGroups={allowedDropGroups}

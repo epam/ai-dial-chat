@@ -25,6 +25,8 @@ export interface ConversationListColors {
   triggerIconIdle?: string;
   /** Fill color of the unread indicator dot. Defaults to `--text-accent`. */
   unreadDot?: string;
+  /** Color of the draft label. Defaults to `--text-secondary`. */
+  draftLabel?: string;
   /** Border color of the read indicator dot of `Indicator` rows; no effect on `Avatar` rows, so none in `ConversationPanel`. Defaults to `--stroke-secondary`. */
   indicatorDot?: string;
   /** Color of the vertical guide line beside the rows nested under a pinned project. Defaults to `--stroke-tertiary`. */
@@ -45,6 +47,8 @@ export interface ConversationListTypography {
   itemTitleClassName?: string;
   /** Typography class applied to the title of an unread conversation. Defaults to `'dial-small-semi-text'`. */
   unreadItemTitleClassName?: string;
+  /** Typography class of the draft label. Defaults to `'dial-small-text'`. */
+  draftLabelClassName?: string;
 }
 
 /** Style overrides for `ConversationList`. */
@@ -102,6 +106,8 @@ export interface ConversationListLabels {
   actionsLabel?: string;
   /** Accessible (visually hidden) label announced for the unread indicator dot. Defaults to `"Unread"`. */
   unreadIndicatorLabel?: string;
+  /** Visible label following the title of a row with `hasDraft`. Defaults to `'(draft)'`. */
+  draftLabel?: string;
   /** Text of the button that closes a group cut by `groupLimits`. Defaults to `'Show more'`. */
   showMoreLabel?: string;
   /** Text of the same button while the group shows every chat. Defaults to `'Show less'`. */

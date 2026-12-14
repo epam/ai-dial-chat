@@ -541,6 +541,7 @@
     "startedYesterday": "Yesterday {{time}}"
   },
   "conversationPanel": {
+    "draftLabel": "(draft)",
     "updatingTitles": "Updating conversation names…",
     "chatsAndTasks": "Chats and tasks",
     "seeAll": "See all",

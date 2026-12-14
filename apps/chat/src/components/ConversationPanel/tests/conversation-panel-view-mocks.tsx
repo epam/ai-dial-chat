@@ -337,6 +337,7 @@ export const mockReactI18next = async () => {
     interpolation: { escapeValue: false },
   });
   const translatedKeys = new Set([
+    'conversationPanel.draftLabel',
     'conversationPanel.rename.renameTitle',
     'conversationPanel.rename.renameInputPlaceholder',
     'conversationPanel.rename.renameWithAiLabel',
