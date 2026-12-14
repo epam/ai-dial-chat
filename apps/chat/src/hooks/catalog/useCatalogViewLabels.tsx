@@ -138,6 +138,7 @@ export const useCatalogViewLabels = ({
     () =>
       isUsagePageHidden ? undefined : (
         <Trans
+          t={t}
           i18nKey={CatalogI18nKeys.DetailsLimitsFooterNote}
           components={{
             link: (
@@ -149,7 +150,7 @@ export const useCatalogViewLabels = ({
           }}
         />
       ),
-    [isUsagePageHidden],
+    [isUsagePageHidden, t],
   );
 
   const detailsTexts = useMemo<CatalogProps['detailsTexts']>(

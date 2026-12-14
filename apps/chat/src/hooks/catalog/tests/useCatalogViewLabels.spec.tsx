@@ -17,8 +17,8 @@ import {
 /*
  * A local i18n mock: `t` can be swapped to simulate a language change, it
  * appends the `entities` interpolation so the search placeholder is
- * observable, and `Trans` renders its `link` component so the footer's link
- * can be found by role.
+ * observable, and `Trans` translates with the `t` it is given and renders its
+ * `link` component so the footer's link can be found by role.
  */
 const i18n = vi.hoisted(() => ({
   t: (key: string, params?: { entities?: string }) =>
@@ -28,14 +28,16 @@ const i18n = vi.hoisted(() => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: i18n.t }),
   Trans: ({
+    t,
     i18nKey,
     components,
   }: {
+    t?: (key: string) => string;
     i18nKey: string;
     components?: { link?: ReactNode };
   }) => (
     <>
-      {i18nKey}
+      {t ? t(i18nKey) : i18nKey}
       {components?.link}
     </>
   ),
@@ -82,6 +84,15 @@ describe('useCatalogViewLabels', () => {
     expect(result.current.titles).not.toBe(first.titles);
     expect(result.current.detailsTexts).not.toBe(first.detailsTexts);
     expect(result.current.detailsTexts?.shareLabel).toMatch(/^fr:/);
+    expect(result.current.detailsLimitsFooterNote).not.toBe(
+      first.detailsLimitsFooterNote,
+    );
+    render(
+      <MemoryRouter>{result.current.detailsLimitsFooterNote}</MemoryRouter>,
+    );
+    expect(
+      screen.getByText(`fr:${CatalogI18nKeys.DetailsLimitsFooterNote}`),
+    ).toBeTruthy();
   });
 
   it('names only the available tabs in the search placeholder', () => {
