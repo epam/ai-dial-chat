@@ -284,7 +284,7 @@ components SHALL be memoized.
 
 The repository SHALL document, for agent authors, how to return an inline HTML
 widget: the attachment `type` `text/html;profile=dial-inline`, `url` (a DIAL
-file) or `data` (inline text), the 1 MiB limit, the isolation rules (no network,
+file) or `data` (base-64 encoded text), the 1 MiB limit (1,048,576 characters after decoding), the isolation rules (no network,
 inline scripts and styles only, `https:` images, styles and fonts allowed), the
 height limits (including that viewport units such as `100vh`, and `height: 100%`
 on the root, make the widget follow the frame instead of its content, so authors

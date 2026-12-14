@@ -51,7 +51,7 @@ flag, no i18n; strings, URLs and actions arrive as props.
 
 ## 7. Agent contract and docs
 
-- [ ] 7.1 Write `docs/inline-html-widgets.md` for agent authors (marker, `url` or `data`, 1 MiB limit, isolation rules, height limits, the flag) with a minimal example attachment JSON; link it from `apps/chat-api/README.md` next to `INLINE_HTML_WIDGETS_ENABLED` and from `docs/architecture.md`. Verification: `npm run validate:docs`.
+- [x] 7.1 Write `docs/inline-html-widgets.md` for agent authors (marker, `url` or `data`, 1 MiB limit, isolation rules, height limits, the flag) with a minimal example attachment JSON; link it from `apps/chat-api/README.md` next to `INLINE_HTML_WIDGETS_ENABLED` and from `docs/architecture.md`. Verification: `npm run validate:docs`.
 
 ## 8. Integration
 
