@@ -3,7 +3,10 @@ import {
   USAGE_DATA_I18N_KEYS,
   USAGE_MODEL_LIMITS_I18N_KEYS,
 } from '@epam/ai-dial-chat-hooks/usage';
-import { USAGE_RESET_I18N_KEYS } from '@epam/ai-dial-chat-hooks/usage-limits';
+import {
+  USAGE_BANNER_I18N_KEYS,
+  USAGE_RESET_I18N_KEYS,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import { describe, expect, it } from 'vitest';
 import en from '../../../i18n/locales/en.json';
 import { ConversationInputUsageBannerI18nKeys } from '../conversation-input-usage-banner';
@@ -19,6 +22,7 @@ const KEY_MAPS = {
   USAGE_MODEL_LIMITS_I18N_KEYS,
   BUDGET_DATA_I18N_KEYS,
   USAGE_RESET_I18N_KEYS,
+  USAGE_BANNER_I18N_KEYS,
 };
 
 const APP_KEYS = new Set<string>([
@@ -53,4 +57,23 @@ describe('chat-hooks usage key maps', () => {
       expect((value as string).length).toBeGreaterThan(0);
     },
   );
+
+  it('has an en.json string for every usage banner enum member', () => {
+    const missing = Object.values(ConversationInputUsageBannerI18nKeys).filter(
+      (key) => typeof resolveKey(key) !== 'string',
+    );
+
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps the lib banner key table and the app banner enum in step', () => {
+    const enumKeys = new Set<string>(
+      Object.values(ConversationInputUsageBannerI18nKeys),
+    );
+    const missing = Object.values(USAGE_BANNER_I18N_KEYS).filter(
+      (key) => !enumKeys.has(key),
+    );
+
+    expect(missing).toEqual([]);
+  });
 });

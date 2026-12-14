@@ -12,6 +12,7 @@ import {
   SpendingLimitsMode,
 } from '../spending-limits-mode';
 import { selectUsageBannerSource } from '../usage-banner-source';
+import { UsageLimitKind } from '../usage-limit-kind';
 import { UsagePeriod } from '../usage-period';
 import { type TranslateFn, formatUsageResetShort } from '../usage-reset-time';
 import {
@@ -28,37 +29,88 @@ import { useUsageLimitBannerDismissal } from '../useUsageLimitBannerDismissal/us
  * DIAL Chat.
  */
 export const USAGE_BANNER_I18N_KEYS = {
-  /** Warning sentence for a daily limit. Receives `{ percent: number }`. */
-  warningDay: 'conversationInput.usageBanner.warningDay',
-  /** Warning sentence for a weekly limit. Receives `{ percent: number }`. */
-  warningWeek: 'conversationInput.usageBanner.warningWeek',
-  /** Warning sentence for a monthly limit. Receives `{ percent: number }`. */
-  warningMonth: 'conversationInput.usageBanner.warningMonth',
-  /** Reached sentence for a daily limit. Receives `{ percent: number }`. */
-  reachedDay: 'conversationInput.usageBanner.reachedDay',
-  /** Reached sentence for a weekly limit. Receives `{ percent: number }`. */
-  reachedWeek: 'conversationInput.usageBanner.reachedWeek',
-  /** Reached sentence for a monthly limit. Receives `{ percent: number }`. */
-  reachedMonth: 'conversationInput.usageBanner.reachedMonth',
+  /** Warning sentence for a daily token limit. Receives `{ percent: number }`. */
+  warningTokenDay: 'conversationInput.usageBanner.warningTokenDay',
+  /** Warning sentence for a weekly token limit. Receives `{ percent: number }`. */
+  warningTokenWeek: 'conversationInput.usageBanner.warningTokenWeek',
+  /** Warning sentence for a monthly token limit. Receives `{ percent: number }`. */
+  warningTokenMonth: 'conversationInput.usageBanner.warningTokenMonth',
+  /** Warning sentence for a daily cost limit. Receives `{ percent: number }`. */
+  warningCostDay: 'conversationInput.usageBanner.warningCostDay',
+  /** Warning sentence for a weekly cost limit. Receives `{ percent: number }`. */
+  warningCostWeek: 'conversationInput.usageBanner.warningCostWeek',
+  /** Warning sentence for a monthly cost limit. Receives `{ percent: number }`. */
+  warningCostMonth: 'conversationInput.usageBanner.warningCostMonth',
+  /** Warning sentence for a daily package limit. Receives `{ percent: number }`. */
+  warningPackageDay: 'conversationInput.usageBanner.warningPackageDay',
+  /** Warning sentence for a weekly package limit. Receives `{ percent: number }`. */
+  warningPackageWeek: 'conversationInput.usageBanner.warningPackageWeek',
+  /** Warning sentence for a monthly package limit. Receives `{ percent: number }`. */
+  warningPackageMonth: 'conversationInput.usageBanner.warningPackageMonth',
+  /** Reached sentence for a daily token limit. Receives `{ percent: number }`. */
+  reachedTokenDay: 'conversationInput.usageBanner.reachedTokenDay',
+  /** Reached sentence for a weekly token limit. Receives `{ percent: number }`. */
+  reachedTokenWeek: 'conversationInput.usageBanner.reachedTokenWeek',
+  /** Reached sentence for a monthly token limit. Receives `{ percent: number }`. */
+  reachedTokenMonth: 'conversationInput.usageBanner.reachedTokenMonth',
+  /** Reached sentence for a daily cost limit. Receives `{ percent: number }`. */
+  reachedCostDay: 'conversationInput.usageBanner.reachedCostDay',
+  /** Reached sentence for a weekly cost limit. Receives `{ percent: number }`. */
+  reachedCostWeek: 'conversationInput.usageBanner.reachedCostWeek',
+  /** Reached sentence for a monthly cost limit. Receives `{ percent: number }`. */
+  reachedCostMonth: 'conversationInput.usageBanner.reachedCostMonth',
+  /** Reached sentence for a daily package limit. Receives `{ percent: number }`. */
+  reachedPackageDay: 'conversationInput.usageBanner.reachedPackageDay',
+  /** Reached sentence for a weekly package limit. Receives `{ percent: number }`. */
+  reachedPackageWeek: 'conversationInput.usageBanner.reachedPackageWeek',
+  /** Reached sentence for a monthly package limit. Receives `{ percent: number }`. */
+  reachedPackageMonth: 'conversationInput.usageBanner.reachedPackageMonth',
   /** Reached sentence of the select-a-package state. */
   selectPackage: 'conversationInput.usageBanner.selectPackage',
   /** Accessible name of the close button. */
   closeLabel: 'conversationInput.usageBanner.closeLabel',
 } as const;
 
+/** Period sentence keys by the kind, severity and period of the source row. */
 const PERIOD_SENTENCE_KEYS: Record<
-  UsageLimitBannerSeverity,
-  Record<UsagePeriod, string>
+  UsageLimitKind,
+  Record<UsageLimitBannerSeverity, Record<UsagePeriod, string>>
 > = {
-  [UsageLimitBannerSeverity.Warning]: {
-    [UsagePeriod.Day]: USAGE_BANNER_I18N_KEYS.warningDay,
-    [UsagePeriod.Week]: USAGE_BANNER_I18N_KEYS.warningWeek,
-    [UsagePeriod.Month]: USAGE_BANNER_I18N_KEYS.warningMonth,
+  [UsageLimitKind.Token]: {
+    [UsageLimitBannerSeverity.Warning]: {
+      [UsagePeriod.Day]: USAGE_BANNER_I18N_KEYS.warningTokenDay,
+      [UsagePeriod.Week]: USAGE_BANNER_I18N_KEYS.warningTokenWeek,
+      [UsagePeriod.Month]: USAGE_BANNER_I18N_KEYS.warningTokenMonth,
+    },
+    [UsageLimitBannerSeverity.Reached]: {
+      [UsagePeriod.Day]: USAGE_BANNER_I18N_KEYS.reachedTokenDay,
+      [UsagePeriod.Week]: USAGE_BANNER_I18N_KEYS.reachedTokenWeek,
+      [UsagePeriod.Month]: USAGE_BANNER_I18N_KEYS.reachedTokenMonth,
+    },
   },
-  [UsageLimitBannerSeverity.Reached]: {
-    [UsagePeriod.Day]: USAGE_BANNER_I18N_KEYS.reachedDay,
-    [UsagePeriod.Week]: USAGE_BANNER_I18N_KEYS.reachedWeek,
-    [UsagePeriod.Month]: USAGE_BANNER_I18N_KEYS.reachedMonth,
+  [UsageLimitKind.Cost]: {
+    [UsageLimitBannerSeverity.Warning]: {
+      [UsagePeriod.Day]: USAGE_BANNER_I18N_KEYS.warningCostDay,
+      [UsagePeriod.Week]: USAGE_BANNER_I18N_KEYS.warningCostWeek,
+      [UsagePeriod.Month]: USAGE_BANNER_I18N_KEYS.warningCostMonth,
+    },
+    [UsageLimitBannerSeverity.Reached]: {
+      [UsagePeriod.Day]: USAGE_BANNER_I18N_KEYS.reachedCostDay,
+      [UsagePeriod.Week]: USAGE_BANNER_I18N_KEYS.reachedCostWeek,
+      [UsagePeriod.Month]: USAGE_BANNER_I18N_KEYS.reachedCostMonth,
+    },
+  },
+  [UsageLimitKind.Package]: {
+    [UsageLimitBannerSeverity.Warning]: {
+      [UsagePeriod.Day]: USAGE_BANNER_I18N_KEYS.warningPackageDay,
+      [UsagePeriod.Week]: USAGE_BANNER_I18N_KEYS.warningPackageWeek,
+      [UsagePeriod.Month]: USAGE_BANNER_I18N_KEYS.warningPackageMonth,
+    },
+    [UsageLimitBannerSeverity.Reached]: {
+      [UsagePeriod.Day]: USAGE_BANNER_I18N_KEYS.reachedPackageDay,
+      [UsagePeriod.Week]: USAGE_BANNER_I18N_KEYS.reachedPackageWeek,
+      [UsagePeriod.Month]: USAGE_BANNER_I18N_KEYS.reachedPackageMonth,
+    },
   },
 };
 
@@ -211,12 +263,11 @@ export const useUsageLimitBanner = ({
 
     return {
       severity: source.severity,
-      dismissalKey: `${deploymentId}:${source.period}:${source.severity}${
-        source.isPackage ? ':package' : ''
-      }`,
-      limitText: t(PERIOD_SENTENCE_KEYS[source.severity][source.period], {
-        percent: source.usedPercent,
-      }),
+      dismissalKey: `${deploymentId}:${source.kind}:${source.period}:${source.severity}`,
+      limitText: t(
+        PERIOD_SENTENCE_KEYS[source.kind][source.severity][source.period],
+        { percent: source.usedPercent },
+      ),
       reset: formatUsageResetShort(
         source.resetsAt,
         source.period,
