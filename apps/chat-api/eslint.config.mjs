@@ -51,6 +51,16 @@ export default [
           selector: `${LOGGER_CALL} > :matches(:nth-child(2), :nth-child(3)):not(Literal, TemplateLiteral, CallExpression[callee.name='redactStackForLog'])`,
           message: `Pass the logger one string message, then at most redactStackForLog(err): ${LOG_SAFE_HINT}.`,
         },
+        /*
+         * Shares this entry with the logger guard: ESLint flat config replaces
+         * a rule's options, so a second entry for these files would drop one.
+         */
+        {
+          selector:
+            ":matches(TSAsExpression, TSTypeAssertion)[typeAnnotation.type='TSStringKeyword']",
+          message:
+            'Do not assert `as string`: narrow with a type predicate, an assertion function, a typed local or String(…). An SDK type gap keeps its cast in one named helper (openspec chat-api-code-conventions "chat-api production code has no `as string`").',
+        },
       ],
     },
   },

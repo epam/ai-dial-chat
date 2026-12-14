@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GenerationApi, resolveGenerationApi } from './generation-api';
+import { GenerationApi, resolveGenerationApi } from '../generation-api';
 
 describe('resolveGenerationApi', () => {
   it('resolves to Responses when responsesApi is true', () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DialClientService } from '../../dial/dial-client.service';
+import type { DialClientService } from '../../../dial/dial-client.service';
 import {
   CoreResponseResultKind,
   CoreResponsesClient,
-} from './core-responses.client';
+} from '../core-responses.client';
 
 const sdkResult = (status: number, data?: unknown, body?: ReadableStream) => ({
   data,

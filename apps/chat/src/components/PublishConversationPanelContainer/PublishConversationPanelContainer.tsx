@@ -117,11 +117,8 @@ const PublishConversationPanelContainer: FC<Props> = ({
 
   const resource: PublishResourceSummary = { title: conversationTitle };
 
-  const {
-    dependencies,
-    publishConversation,
-    fetchExistingRules,
-  } = usePublishConversationController({ isOpen, conversationPath });
+  const { dependencies, publishConversation, fetchExistingRules } =
+    usePublishConversationController({ isOpen, conversationPath });
 
   const publishFlow = usePublishFlow<PublishResourceSummary>({
     item: resource,
