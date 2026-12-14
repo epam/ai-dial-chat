@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { UsageHistoryMappingError } from '../usage-history.mapper';
-import { resolveUsageWindow } from '../usage-period';
+import { resolveUsageDayWindow, resolveUsageWindow } from '../usage-period';
 import {
   buildAvailableSessions,
   mapMcpCalls,
@@ -578,7 +578,7 @@ describe('usage sessions mapper', () => {
     it('places the MCP calls of each session only when they were read', () => {
       const page = mapSessionPage(body([sessionRow()]), WEEK, false);
       const sources = {
-        period: UsageHistoryPeriod.Week,
+        span: { period: UsageHistoryPeriod.Week },
         window: WEEK,
         page,
         totals: mapSessionTotals(body([])),
@@ -599,7 +599,7 @@ describe('usage sessions mapper', () => {
     it('builds the available body and rounds every spend on its own', () => {
       expect(
         buildAvailableSessions({
-          period: UsageHistoryPeriod.Week,
+          span: { period: UsageHistoryPeriod.Week },
           window: WEEK,
           budget: { costObject: 'engineering', policy: 'policies/company/pro' },
           page: mapSessionPage(
@@ -663,9 +663,32 @@ describe('usage sessions mapper', () => {
       });
     });
 
+    it('echoes the date, not a period name, for a one-date window', () => {
+      const day = resolveUsageDayWindow(
+        '2026-12-01',
+        new Date('2026-12-02T10:00:00.000Z'),
+      );
+      const result = buildAvailableSessions({
+        span: { date: '2026-12-01' },
+        window: day,
+        page: mapSessionPage(body([]), day, false),
+        totals: mapSessionTotals(body([])),
+        daily: mapSessionDaily(body([]), day),
+        durations: new Map<string, number>(),
+      });
+      expect(result.period).toEqual({
+        date: '2026-12-01',
+        from: '2026-12-01T00:00:00.000Z',
+        to: '2026-12-02T00:00:00.000Z',
+      });
+      expect(result.daily).toEqual([
+        { date: '2026-12-01', sessions: 0, durationMs: 0 },
+      ]);
+    });
+
     it('has no budget key without a budget and an empty list without sessions', () => {
       const result = buildAvailableSessions({
-        period: UsageHistoryPeriod.Week,
+        span: { period: UsageHistoryPeriod.Week },
         window: WEEK,
         page: mapSessionPage(body([]), WEEK, false),
         totals: mapSessionTotals(body([])),
