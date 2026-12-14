@@ -254,7 +254,7 @@ SHALL appear as a tile (see `attachment-response-display`).
 
 ### Requirement: MCP App, visualizer and HTML inline previews share one frame
 
-`@epam/ai-dial-attachment-canvas` SHALL export an `InlinePreviewFrame` component
+`@epam/ai-dial-chat-shared` SHALL export an `InlinePreviewFrame` component
 that draws the inline frame (card, header with optional title and actions, body
 with content, opened-in-canvas and error states, live region), taking all
 strings through a `*Labels` prop with English defaults, colors through a

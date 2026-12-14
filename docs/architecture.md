@@ -432,7 +432,10 @@ from the publish-panel-attached UI on catalog's root. The MCP App renderer
 (`@mcp-ui/client`, the MCP SDK, `zod`) is exported from
 `@epam/ai-dial-attachment-canvas/mcp-app-renderer`, which `mcp-apps`'
 `McpAppInlinePreview` lazy-loads, so the conversation route's static graph
-does not carry it. Closed overlays in `apps/chat` (the sources panel, the
+does not carry it. `McpAppInlinePreview` and `InlineGroupedVisualizer` share one
+inline frame, `InlinePreviewFrame`, exported from the `chat-shared` root (a lib `mcp-apps` already imports
+statically, which keeps its lazy `mcp-app-renderer` import legal); it has no
+heavy imports, so the root's static graph does not grow. Closed overlays in `apps/chat` (the sources panel, the
 canvas, the sign-in dialog, the onboarding tour, the catalog modals, the skill
 details panel) mount, still closed, only after the document `load` event and
 the conversation view's first commit, through `useDeferredOverlayMount`, so

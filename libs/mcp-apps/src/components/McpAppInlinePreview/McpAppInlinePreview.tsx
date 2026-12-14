@@ -1,20 +1,17 @@
 import type { McpAppDisplayMode } from '@epam/ai-dial-attachment-canvas';
-import { buildCssVars } from '@epam/ai-dial-chat-shared';
+import {
+  buildCssVars,
+  InlinePreviewFrame,
+  mergeClasses,
+} from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   ElementSize,
   GhostIconButton,
   Spinner,
-  mergeClasses,
-  LiveRegion,
-  LiveRegionElement,
 } from '@epam/ai-dial-ui-kit';
-import {
-  IconAlertTriangle,
-  IconArrowsMaximize,
-  IconRefresh,
-} from '@tabler/icons-react';
+import { IconArrowsMaximize, IconRefresh } from '@tabler/icons-react';
 import {
   FC,
   lazy,
@@ -136,14 +133,33 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
     [onExpand],
   );
 
-  const cssVars = buildCssVars({
-    '--mcpapp-preview-bg': colors?.previewBackground,
-    '--mcpapp-preview-border': colors?.previewBorder,
-    '--mcpapp-preview-header-border': colors?.previewHeaderBorder,
-    '--mcpapp-placeholder-text': colors?.placeholderText,
-    '--mcpapp-error-icon': colors?.errorIcon,
-    '--mcpapp-error-text': colors?.errorText,
-  });
+  const cssVars = useMemo(
+    () =>
+      buildCssVars({
+        '--mcpapp-preview-bg': colors?.previewBackground,
+        '--mcpapp-preview-border': colors?.previewBorder,
+        '--mcpapp-preview-header-border': colors?.previewHeaderBorder,
+        '--mcpapp-placeholder-text': colors?.placeholderText,
+        '--mcpapp-error-icon': colors?.errorIcon,
+        '--mcpapp-error-text': colors?.errorText,
+      }),
+    [
+      colors?.previewBackground,
+      colors?.previewBorder,
+      colors?.previewHeaderBorder,
+      colors?.placeholderText,
+      colors?.errorIcon,
+      colors?.errorText,
+    ],
+  );
+  const labels = useMemo(
+    () => ({
+      actionsLabel: actionsGroupAriaLabel,
+      openedInCanvasLabel,
+      errorLabel: loadErrorLabel,
+    }),
+    [actionsGroupAriaLabel, openedInCanvasLabel, loadErrorLabel],
+  );
 
   const { status, content, reload, attemptId } = useMcpAppInlinePreview(
     match,
@@ -179,9 +195,6 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
 
   const isError =
     status === McpAppInlinePreviewStatus.Error || isRendererFailed;
-  let statusText = '';
-  if (isOpenedInCanvas) statusText = openedInCanvasLabel;
-  else if (isError) statusText = loadErrorLabel;
 
   const spinner = (
     <div className="absolute inset-0 flex items-center justify-center">
@@ -190,31 +203,17 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
   );
 
   return (
-    <div
+    <InlinePreviewFrame
+      className={mergeClasses(styles.preview, MCP_APPS_CLASS.preview)}
+      headerClassName={MCP_APPS_CLASS.previewHeader}
+      bodyClassName="min-h-[100px]"
       style={cssVars}
-      className={mergeClasses(
-        styles.preview,
-        'flex w-full min-w-0 flex-col overflow-hidden rounded-xl border',
-        MCP_APPS_CLASS.preview,
-      )}
-    >
-      {/*
-       * Header strip styled after the code block header in chat-shared's
-       * Markdown renderer: same min-height, padding, bottom border, and
-       * small ghost icon button group.
-       */}
-      <div
-        className={mergeClasses(
-          styles.previewHeader,
-          'flex min-h-10 items-center justify-end gap-2 border-b px-4 py-2',
-          MCP_APPS_CLASS.previewHeader,
-        )}
-      >
-        <div
-          role="toolbar"
-          aria-label={actionsGroupAriaLabel}
-          className="flex shrink-0 items-center gap-1"
-        >
+      labels={labels}
+      messageClassName={messageClassName}
+      isOpenedInCanvas={isOpenedInCanvas}
+      isError={isError}
+      actions={
+        <>
           <GhostIconButton
             icon={
               <IconRefresh
@@ -239,71 +238,24 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
             size={ElementSize.Small}
             onClick={onExpand}
           />
-        </div>
-      </div>
-      <div className="relative min-h-[100px] w-full">
-        {/* Always mounted so the polite region exists before the canvas opens or the load fails. */}
-        <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-          {statusText}
-        </LiveRegion>
-        {isOpenedInCanvas ? (
-          <div
-            aria-hidden
-            className="absolute inset-0 flex items-center justify-center p-4"
-          >
-            <span
-              className={mergeClasses(
-                messageClassName,
-                'text-center',
-                styles.placeholderText,
-              )}
-            >
-              {openedInCanvasLabel}
-            </span>
-          </div>
-        ) : (
-          <>
-            {status === McpAppInlinePreviewStatus.Loading && spinner}
-            {isError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4">
-                <IconAlertTriangle
-                  size={40}
-                  stroke={DIAL_KIT_ICON_STROKE}
-                  aria-hidden
-                  className={styles.errorIcon}
-                />
-                <p
-                  aria-hidden
-                  className={mergeClasses(
-                    messageClassName,
-                    'text-center',
-                    styles.errorText,
-                  )}
-                >
-                  {loadErrorLabel}
-                </p>
-              </div>
-            )}
-            {status === McpAppInlinePreviewStatus.Ready &&
-              content &&
-              !isRendererFailed && (
-                /* Remounts on reload so a prior error doesn't stick — see `openspec/changes/archive/2026-09-30-mcp-apps-support/design.md` D23. */
-                <RendererLoadBoundary
-                  key={attemptId}
-                  onError={handleRendererError}
-                >
-                  <Suspense fallback={spinner}>
-                    <McpAppCanvasRenderer
-                      content={content}
-                      errorLabel={loadErrorLabel}
-                    />
-                  </Suspense>
-                </RendererLoadBoundary>
-              )}
-          </>
+        </>
+      }
+    >
+      {status === McpAppInlinePreviewStatus.Loading && spinner}
+      {status === McpAppInlinePreviewStatus.Ready &&
+        content &&
+        !isRendererFailed && (
+          /* Remounts on reload so a prior error doesn't stick — see `openspec/changes/archive/2026-09-30-mcp-apps-support/design.md` D23. */
+          <RendererLoadBoundary key={attemptId} onError={handleRendererError}>
+            <Suspense fallback={spinner}>
+              <McpAppCanvasRenderer
+                content={content}
+                errorLabel={loadErrorLabel}
+              />
+            </Suspense>
+          </RendererLoadBoundary>
         )}
-      </div>
-    </div>
+    </InlinePreviewFrame>
   );
 };
 

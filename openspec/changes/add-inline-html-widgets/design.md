@@ -150,7 +150,7 @@ own scrolling.
 - *Alternative:* fixed height like the visualizer registry (400px). Rejected:
   wastes space for small widgets and cuts long ones without a hint.
 
-### D5. One frame: `InlinePreviewFrame` in `@epam/ai-dial-attachment-canvas`
+### D5. One frame: `InlinePreviewFrame` in `@epam/ai-dial-chat-shared`
 
 `InlinePreviewFrame` draws the chrome only: root card (border, radius,
 background, `isBorderless`), header with an optional title and a toolbar of
@@ -164,12 +164,19 @@ not know MCP, visualizers or HTML.
   first slice with no visible change. Their public props, `dial-*` class names
   and CSS variables stay as they are and are mapped onto the frame's; their
   existing tests must pass unchanged.
-- `libs/attachment-canvas` is the home because the visualizer and
-  `HtmlContent` live there and `libs/mcp-apps` already depends on it. The frame
-  is exported from the package root; it has no heavy imports, so the root's
-  static graph does not grow (`./mcp-app-renderer` stays a separate subpath).
-- *Alternative:* a new lib for the frame. Rejected: one component does not
-  justify a package, and the dependency direction already works.
+- `libs/chat-shared` is the home because both `libs/attachment-canvas` and
+  `libs/mcp-apps` already depend on it and it already holds shared UI
+  building blocks. The frame is exported from the package root; it has no heavy
+  imports (kit, one icon, react).
+- *Why not `libs/attachment-canvas` (the first plan):* `McpAppInlinePreview`
+  lazy-imports `@epam/ai-dial-attachment-canvas/mcp-app-renderer`, and Nx treats
+  the root and that subpath as one project, so a static value import of the
+  frame from the same package fails `@nx/enforce-module-boundaries` ("static
+  imports of lazy-loaded libraries are forbidden"). Found while implementing
+  slice 2.
+- *Alternatives:* a new lib for the frame (rejected: one component does not
+  justify a package); passing the renderer loader into `McpAppInlinePreview`
+  from the host (rejected: changes its public props).
 
 ### D6. `HtmlInlinePreview` in `@epam/ai-dial-attachment-canvas`
 

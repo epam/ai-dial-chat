@@ -1,4 +1,4 @@
-import { buildCssVars, mergeClasses } from '@epam/ai-dial-chat-shared';
+import { buildCssVars, InlinePreviewFrame } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
@@ -6,7 +6,7 @@ import {
   GhostIconButton,
 } from '@epam/ai-dial-ui-kit';
 import { IconArrowsMaximize } from '@tabler/icons-react';
-import { type FC, memo } from 'react';
+import { type FC, memo, useMemo } from 'react';
 import type { GroupedVisualizerCanvasContent } from '../../models/attachment-canvas';
 import { VisualizerCanvasRenderer } from '../VisualizerCanvasRenderer/VisualizerCanvasRenderer';
 import styles from './InlineGroupedVisualizer.module.scss';
@@ -67,77 +67,58 @@ const InlineGroupedVisualizerBase: FC<InlineGroupedVisualizerProps> = ({
   onVisualizerSendMessage,
 }) => {
   /* `visualizerName` is an opaque postMessage namespace, so it can legitimately
-   * be whitespace — rendering that as a heading would leave a blank line, and
-   * using it as the iframe's accessible name would leave the region unnamed. */
-  const displayTitle = content.visualizerName.trim();
-  const isTitleShown = !isTitleHidden && displayTitle !== '';
-
-  return (
-    <div
-      className={mergeClasses(
-        'flex w-full min-w-0 flex-col overflow-hidden',
-        !isBorderless && ['rounded-xl border', styles.frame],
-      )}
-      style={buildCssVars({
+   * be whitespace; the frame drops a blank title instead of drawing an empty
+   * heading, and the renderer names the iframe from the trimmed value. */
+  const title = isTitleHidden ? undefined : content.visualizerName;
+  const cssVars = useMemo(
+    () =>
+      buildCssVars({
         '--igv-bg': colors?.background,
         '--igv-border': colors?.border,
         '--igv-title-text': colors?.titleText,
-      })}
+      }),
+    [colors?.background, colors?.border, colors?.titleText],
+  );
+  const labels = useMemo(
+    () => ({ actionsLabel: actionsGroupAriaLabel }),
+    [actionsGroupAriaLabel],
+  );
+  const bodyStyle = useMemo(() => ({ height: `${height}px` }), [height]);
+
+  return (
+    <InlinePreviewFrame
+      className={styles.frame}
+      style={cssVars}
+      title={title}
+      titleClassName={titleClassName}
+      isBorderless={isBorderless}
+      labels={labels}
+      bodyStyle={bodyStyle}
+      actions={
+        <GhostIconButton
+          icon={
+            <IconArrowsMaximize
+              size={DIAL_ICON_SIZE.SM}
+              stroke={DIAL_KIT_ICON_STROKE}
+              aria-hidden
+            />
+          }
+          aria-label={expandAriaLabel}
+          size={ElementSize.Small}
+          onClick={onExpand}
+        />
+      }
     >
-      {/*
-       * Header strip styled after the MCP App inline preview's, which in turn
-       * follows the Markdown renderer's code-block header: same min-height,
-       * padding, bottom border, and small ghost icon button.
-       */}
-      <div
-        className={mergeClasses(
-          'flex min-h-10 items-center gap-2 py-2',
-          isTitleShown ? 'justify-between' : 'justify-end',
-          !isBorderless && ['border-b px-4', styles.header],
-        )}
-      >
-        {isTitleShown && (
-          <span
-            className={mergeClasses(
-              'min-w-0 truncate',
-              titleClassName,
-              styles.title,
-            )}
-          >
-            {displayTitle}
-          </span>
-        )}
-        <div
-          role="toolbar"
-          aria-label={actionsGroupAriaLabel}
-          className="flex items-center gap-1"
-        >
-          <GhostIconButton
-            icon={
-              <IconArrowsMaximize
-                size={DIAL_ICON_SIZE.SM}
-                stroke={DIAL_KIT_ICON_STROKE}
-                aria-hidden
-              />
-            }
-            aria-label={expandAriaLabel}
-            size={ElementSize.Small}
-            onClick={onExpand}
-          />
-        </div>
-      </div>
       {/* The accessible name lives on the connector-created iframe, which the
        * renderer titles — see its `frameTitle` prop. */}
-      <div className="w-full" style={{ height: `${height}px` }}>
-        <VisualizerCanvasRenderer
-          content={content}
-          loadingLabel={loadingLabel}
-          errorLabel={errorLabel}
-          frameTitle={frameTitle}
-          onSendMessage={onVisualizerSendMessage}
-        />
-      </div>
-    </div>
+      <VisualizerCanvasRenderer
+        content={content}
+        loadingLabel={loadingLabel}
+        errorLabel={errorLabel}
+        frameTitle={frameTitle}
+        onSendMessage={onVisualizerSendMessage}
+      />
+    </InlinePreviewFrame>
   );
 };
 

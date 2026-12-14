@@ -81,6 +81,8 @@ Each matched message renders `McpAppInlinePreview` below its stages (and below a
 
 The full-width canvas **never opens by itself**. It is reached only through the expand button, or when the app requests `fullscreen`. While a message's canvas is open, its inline preview keeps the header buttons but shows an "opened in canvas" placeholder instead of the app, so the same app is never mounted twice.
 
+The box, header, placeholder and error message are drawn by `InlinePreviewFrame` from `@epam/ai-dial-chat-shared`, the same chrome `InlineGroupedVisualizer` uses. `McpAppInlinePreview` supplies the reload and expand actions and the app as the frame's body, and maps its `--mcpapp-*` variables onto the frame's `--ipf-*` ones, so its public props, class names and variables are unchanged.
+
 | App request                                                                                  | Inline preview                                                                       | Canvas                                                                                     |
 | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | `ui/request-display-mode: fullscreen`                                                        | Opens the canvas, answers `fullscreen`                                               | Stays, answers `fullscreen`                                                                |

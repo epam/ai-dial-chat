@@ -54,7 +54,7 @@ one generated file.
   `INLINE_HTML_WIDGETS_ENABLED`, default `false`, local-only for security policy
   (as `features.visualizerSendMessages`).
 - **One frame for three surfaces.** The frame chrome moves into a shared
-  `InlinePreviewFrame` in `@epam/ai-dial-attachment-canvas`, and both
+  `InlinePreviewFrame` in `@epam/ai-dial-chat-shared`, and both
   `McpAppInlinePreview` and `InlineGroupedVisualizer` switch to it with no
   visible change, before the HTML widget is built on it.
 - **MIME parameters handled once.** A shared helper in
@@ -105,8 +105,9 @@ one generated file.
 
 ## Impact
 
-- **Libs.** `libs/chat-shared` (MIME helper, inline-widget predicate),
-  `libs/attachment-canvas` (`InlinePreviewFrame`, `HtmlInlinePreview`,
+- **Libs.** `libs/chat-shared` (MIME helper, inline-widget predicate,
+  `InlinePreviewFrame`),
+  `libs/attachment-canvas` (`HtmlInlinePreview`,
   auto-height, routing fix), `libs/mcp-apps` (`McpAppInlinePreview` on the
   shared frame), `libs/chat-hooks` (picking inline widgets out of a message's
   attachments). Libs get the HTML text through a resolver callback and the
