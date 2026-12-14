@@ -19,6 +19,7 @@ import {
   type ResourceSaveResult,
   type UseResourceSavePanelLabels,
 } from '@epam/ai-dial-chat-hooks';
+import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   type CatalogEntityType,
   type OrgUnitNamespace,
@@ -52,6 +53,7 @@ import {
   type SaveNotifiableEntity,
   useResourceSaveNotification,
 } from '../../hooks/resource-save/useResourceSaveNotification';
+import { useUiFeature } from '../../hooks/useUiFeature';
 import { listFileFolders } from '../../server-api/files.api';
 import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
@@ -152,9 +154,14 @@ const ResourceSavePanelContainer: FC<Props> = ({
     [editorAdapter, t],
   );
   const organization = usePublishFolders();
+  // File Manager folders join Personal only where the File Manager itself is reachable.
+  const isFileManagerEnabled = useUiFeature(OverlayFeature.FileManager);
   const listMergedPersonalFolders = useMemo(
-    () => createMergedFolderLister([listPersonalFolders, listFileFolders]),
-    [listPersonalFolders],
+    () =>
+      isFileManagerEnabled
+        ? createMergedFolderLister([listPersonalFolders, listFileFolders])
+        : listPersonalFolders,
+    [isFileManagerEnabled, listPersonalFolders],
   );
   const { canSaveDirectlyTo, getDisabledReason, canCreateFolderIn } =
     useOrgUnitFolderGuards({

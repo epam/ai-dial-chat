@@ -555,7 +555,22 @@ describe('FilesListingService', () => {
       });
       expect(sdkClient.getFileMetadata).toHaveBeenCalledWith('my-bucket', '', {
         headers: { Authorization: 'Bearer tok' },
+        params: { query: { token: undefined, limit: 1000 } },
+        signal: expect.any(AbortSignal),
       });
+    });
+
+    it('maps a timed-out page to ServiceUnavailableException', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getFileMetadata.mockRejectedValue(
+        Object.assign(new Error('The operation was aborted'), {
+          name: 'TimeoutError',
+        }),
+      );
+
+      await expect(
+        service.listFileFolders('my-bucket', '', 'tok'),
+      ).rejects.toThrow(ServiceUnavailableException);
     });
 
     it('keeps a folder named like a reserved one below the root', async () => {

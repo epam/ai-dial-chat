@@ -62,6 +62,9 @@ vi.mock('../../../context/OrgUnitsContext', () => ({
 vi.mock('../../../server-api/publish.api', () => ({
   publishCatalogEntity: vi.fn(),
 }));
+vi.mock('../../../hooks/useUiFeature', () => ({
+  useUiFeature: vi.fn(() => true),
+}));
 vi.mock('../../../hooks/publish/usePublishFolders');
 vi.mock('../../../hooks/publish/useResourceVersionHistory');
 vi.mock('../../../hooks/publish/usePublishDependencyIconResolver', () => ({

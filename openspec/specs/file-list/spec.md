@@ -365,7 +365,7 @@ The system SHALL expose `GET /api/v1/files/folders` in `FilesController` (`apps/
 
 **Behavior**
 
-`FilesListingService.listFileFolders` (`apps/chat-api/src/files/listing/files-listing.service.ts`) SHALL list through `listDialResourceFolders` (`apps/chat-api/src/common/utils/dial-resource-transfer.ts`) with `DialResourceType.Files` and the caller's bearer headers. That call follows every metadata page, decodes names, and lists a folder that does not exist as empty.
+`FilesListingService.listFileFolders` (`apps/chat-api/src/files/listing/files-listing.service.ts`) SHALL list through `listDialResourceFolders` (`apps/chat-api/src/common/utils/dial-resource-transfer.ts`) with `DialResourceType.Files` and the caller's bearer headers. That call follows every metadata page at 1000 items a page (`FULL_FILE_LIST_PAGE_LIMIT`), bounds each page request by `FILE_TRANSFER_TIMEOUT_MS`, decodes names, and lists a folder that does not exist as empty.
 
 At the bucket root it SHALL drop the folders named in `RESERVED_ROOT_FOLDER_NAMES` (`apps/chat-api/src/files/files.constants.ts`), the same folders `GET /api/v1/files/list` hides. Nothing is cached. The upstream request runs on every call, as for the application and toolset folder listings, so a folder created in File Manager is listed on the next request.
 

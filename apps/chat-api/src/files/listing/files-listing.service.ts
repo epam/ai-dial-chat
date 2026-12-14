@@ -204,7 +204,8 @@ export class FilesListingService {
   /**
    * Lists the folders directly under `folderPath` (plain text, empty = root)
    * of the caller's files bucket, without files and without the reserved root
-   * folders the file listing hides. Not cached.
+   * folders the file listing hides. Pages at {@link FULL_FILE_LIST_PAGE_LIMIT}
+   * items, each page bounded by `FILE_TRANSFER_TIMEOUT_MS`. Not cached.
    */
   async listFileFolders(
     bucket: string,
@@ -218,6 +219,7 @@ export class FilesListingService {
       bucket,
       folderPath,
       this.logger,
+      { limit: FULL_FILE_LIST_PAGE_LIMIT, timeoutMs: this.getTimeoutMs() },
     );
     return {
       folders:

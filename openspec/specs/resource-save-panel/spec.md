@@ -142,7 +142,7 @@ i18n keys: `ResourceSavePanelI18nKeys.VersionInvalid`, `VersionUnchanged`, `Vers
 - a header with a back button (mirrored arrow in RTL, `aria-label` from `ButtonsI18nKeys.Back`) and the title `ResourceSavePanelI18nKeys.ChangeFolderTitle`;
 - the kit `Search` (`ResourceSavePanelI18nKeys.SearchFolders`), with matches rendered through `Highlight`;
 - the file manager's `FolderDestinationTree` in multi-root mode with two roots, in this order:
-  1. `SaveDestinationRoot.Personal` (`libs/chat-hooks/src/catalog/resource-save.ts`), labelled `ResourceSavePanelI18nKeys.PersonalRoot`. It holds the user's personal folders: the folders of that resource type merged with the user's File Manager folders (`files/{bucket}/`, the folders the File Manager My files tab lists), loaded lazily through `useResourceFolders` (`@epam/ai-dial-chat-hooks`). `ResourceSavePanelContainer` (`apps/chat/src/components/ResourceSavePanelContainer/ResourceSavePanelContainer.tsx`) builds the listing it passes to `useResourceSavePanel` with `createMergedFolderLister([listPersonalFolders, listFileFolders])` (`libs/chat-hooks/src/catalog/resource-save-adapters.ts`), where `listPersonalFolders` is the operation the editor passes and `listFileFolders` is the app wrapper of `GET /api/v1/files/folders` (`apps/chat/src/server-api/files.api.ts`, `file-list`);
+  1. `SaveDestinationRoot.Personal` (`libs/chat-hooks/src/catalog/resource-save.ts`), labelled `ResourceSavePanelI18nKeys.PersonalRoot`. It holds the user's personal folders: the folders of that resource type merged with the user's File Manager folders (`files/{bucket}/`, the folders the File Manager My files tab lists), loaded lazily through `useResourceFolders` (`@epam/ai-dial-chat-hooks`). `ResourceSavePanelContainer` (`apps/chat/src/components/ResourceSavePanelContainer/ResourceSavePanelContainer.tsx`) builds the listing it passes to `useResourceSavePanel` with `createMergedFolderLister([listPersonalFolders, listFileFolders])` (`libs/chat-hooks/src/catalog/resource-save-adapters.ts`) while `OverlayFeature.FileManager` is on (`useUiFeature`), and with `listPersonalFolders` alone while it is off, so a deployment without File Manager lists no folders from it, where `listPersonalFolders` is the operation the editor passes and `listFileFolders` is the app wrapper of `GET /api/v1/files/folders` (`apps/chat/src/server-api/files.api.ts`, `file-list`);
   2. `SaveDestinationRoot.Organization`, labelled with the existing publish root label. It holds the public bucket folders from `apps/chat/src/hooks/publish/usePublishFolders.ts`. It renders only when the user could publish this item (own item and a publishable type).
 - a footer with Cancel and Select (`ButtonsI18nKeys.Select`).
 
@@ -163,7 +163,7 @@ Empty and loading states:
 - A listing failure from any source shows `ResourceSavePanelI18nKeys.FoldersLoadFailed` above the tree, through an assertive `LiveRegion`, with a Retry button.
 - A search that matches nothing shows the tree's existing no-results state.
 
-No new user-visible string, i18n key, icon or layout is introduced, so RTL and keyboard behavior are unchanged. The feature is not gated by a feature flag or role.
+No new user-visible string, i18n key, icon or layout is introduced, so RTL and keyboard behavior are unchanged. The merge follows the File Manager UI feature (`OverlayFeature.FileManager`), the same one that hides the File Manager route; no feature flag or role gates it.
 
 #### Scenario: User picks a Personal subfolder
 - **WHEN** the user opens Change, expands Personal, selects `Design/Audit Agents` and presses Select
@@ -173,6 +173,11 @@ No new user-visible string, i18n key, icon or layout is introduced, so RTL and k
 - **GIVEN** the user has File Manager folders `Reports` and `Design`, and application folders `Design` and `Agents`
 - **WHEN** they open Change for a Quick App and Personal's first level loads
 - **THEN** Personal lists `Agents`, `Design` and `Reports`, each once, in that order
+
+#### Scenario: File Manager feature off
+- **GIVEN** `OverlayFeature.FileManager` is off
+- **WHEN** the user opens Change and Personal's first level loads
+- **THEN** Personal lists only the resource type's own folders and `GET /api/v1/files/folders` is not called
 
 #### Scenario: Expanding a folder merges both sources at that path
 - **GIVEN** File Manager folder `Design` holds `Mockups`, and application folder `Design` holds `Audit Agents`

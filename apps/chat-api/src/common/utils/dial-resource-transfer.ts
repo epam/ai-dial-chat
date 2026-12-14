@@ -15,7 +15,8 @@ import { encodePlainDialResourcePath } from './encode-dial-path';
  * DIAL Core resource types whose personal items can be listed by folder and
  * moved or copied. `Projects` is only read: its metadata answers
  * {@link dialResourceExists}; no project is moved or copied through here.
- * `Files` can be copied and checked for existence, not listed here.
+ * `Files` folders are listed for the Save panel; files themselves are only
+ * copied and checked for existence here.
  */
 export enum DialResourceType {
   Applications = 'applications',
@@ -36,6 +37,14 @@ type DialSdkClient = DialClientService['client'];
 
 type AuthHeaders = Record<string, string>;
 
+/** Paging and deadline for metadata requests; omitted = DIAL Core's defaults, no deadline. */
+export interface MetadataRequestOptions {
+  /** Items per page DIAL Core returns. */
+  limit?: number;
+  /** Deadline for each page request, in milliseconds. */
+  timeoutMs?: number;
+}
+
 interface MetadataListPage {
   data?: {
     items?: { name?: string; nodeType?: string }[];
@@ -52,8 +61,16 @@ const getMetadata = (
   path: string,
   headers: AuthHeaders,
   token?: string,
+  options: MetadataRequestOptions = {},
 ): Promise<MetadataListPage> => {
-  const init = { headers, params: { query: { token } } };
+  const init = {
+    headers,
+    params: { query: { token, limit: options.limit } },
+    signal:
+      options.timeoutMs == null
+        ? undefined
+        : AbortSignal.timeout(options.timeoutMs),
+  };
   if (type === DialResourceType.Applications) {
     return client.getApplicationMetadata(
       bucket,
@@ -62,11 +79,10 @@ const getMetadata = (
     ) as Promise<MetadataListPage>;
   }
   if (type === DialResourceType.Files) {
-    // Probes send no token and keep their headers-only request; a paged folder listing forwards it.
     return client.getFileMetadata(
       bucket,
       path,
-      token == null ? { headers } : init,
+      init,
     ) as Promise<MetadataListPage>;
   }
   if (type === DialResourceType.Skills) {
@@ -156,6 +172,7 @@ export const assertOwnBucket = (
  * of `type` in `bucket`, following every metadata page. A folder that does
  * not exist yet lists as empty, matching how DIAL Core creates folders
  * implicitly on the first write beneath them.
+ * @param options - page size and per-page deadline; a timed-out page maps to `503`
  */
 export const listDialResourceFolders = async (
   client: DialSdkClient,
@@ -164,6 +181,7 @@ export const listDialResourceFolders = async (
   bucket: string,
   folderPath: string,
   logger: Logger,
+  options: MetadataRequestOptions = {},
 ): Promise<ResourceFolderDto[]> => {
   const context = `${type}.listFolders`;
   const metadataPath = folderPath
@@ -182,6 +200,7 @@ export const listDialResourceFolders = async (
         metadataPath,
         headers,
         pageToken,
+        options,
       );
       if (response?.status === 404) return [];
       if (error != null || data == null) {

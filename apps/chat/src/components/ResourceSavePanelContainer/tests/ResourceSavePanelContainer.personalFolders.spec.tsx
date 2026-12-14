@@ -3,6 +3,7 @@ import {
   type ResourceEditSaveAdapter,
   type ResourceSaveAdapter,
 } from '@epam/ai-dial-chat-hooks';
+import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   toFolderPathKey,
@@ -23,6 +24,7 @@ import { useFeatureFlag } from '../../../context/AppConfigContext';
 import { useOrgUnitsContext } from '../../../context/OrgUnitsContext';
 import { usePublishFolders } from '../../../hooks/publish/usePublishFolders';
 import { useResourceVersionHistory } from '../../../hooks/publish/useResourceVersionHistory';
+import { useUiFeature } from '../../../hooks/useUiFeature';
 import { listFileFolders } from '../../../server-api/files.api';
 import { NotifiableEntity } from '../../../types/entity-notification';
 import ResourceSavePanelContainer from '../ResourceSavePanelContainer';
@@ -123,6 +125,9 @@ vi.mock('../../../server-api/publish.api', () => ({
 vi.mock('../../../server-api/publish-rules.api', () => ({
   getPublishRules: vi.fn(),
 }));
+vi.mock('../../../hooks/useUiFeature', () => ({
+  useUiFeature: vi.fn(() => true),
+}));
 vi.mock('../../../hooks/publish/usePublishFolders');
 vi.mock('../../../hooks/publish/useResourceVersionHistory');
 vi.mock('../../../hooks/publish/usePublishDependencyIconResolver', () => ({
@@ -200,6 +205,7 @@ describe('ResourceSavePanelContainer — Personal folders', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useFeatureFlag).mockReturnValue(false);
+    vi.mocked(useUiFeature).mockReturnValue(true);
     vi.mocked(useResourceVersionHistory).mockReturnValue(undefined);
     vi.mocked(usePublishFolders).mockReturnValue({
       folderItems: [],
@@ -242,6 +248,19 @@ describe('ResourceSavePanelContainer — Personal folders', () => {
     );
     expect(listPersonalFolders).toHaveBeenCalledWith('');
     expect(listFileFolders).toHaveBeenCalledWith('');
+  });
+
+  it("lists only the type's folders when the File Manager feature is off", async () => {
+    vi.mocked(useUiFeature).mockReturnValue(false);
+    const listPersonalFolders = vi.fn().mockResolvedValue({
+      folders: [folder('Agents')],
+    });
+
+    renderContainer({ listPersonalFolders });
+
+    await waitFor(() => expect(rootFolderNames()).toEqual(['Agents']));
+    expect(useUiFeature).toHaveBeenCalledWith(OverlayFeature.FileManager);
+    expect(listFileFolders).not.toHaveBeenCalled();
   });
 
   it('lists only the folders the backend returns, adding none of its own', async () => {
