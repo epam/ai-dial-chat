@@ -20,6 +20,16 @@ import type { KnipConfiguration, WorkspaceProjectConfig } from 'knip';
 
 const SOURCE_EXTENSIONS = '{js,jsx,mjs,cjs,ts,tsx,mts,cts}';
 
+/*
+ * Knip's Vite/Vitest plugins register a lib's `build.lib.entry` (its
+ * `src/index.ts` and entry points) as development entries, and
+ * `--production` drops every path matching a development entry, even one
+ * also listed as a `!` entry. With the plugins on, the production run
+ * reports every lib as unused. They are turned off for libs in that run
+ * only; the comprehensive run keeps them for the test and config entries.
+ */
+const IS_PRODUCTION_RUN = process.argv.includes('--production');
+
 /* Folders beside `src/` that hold tests and tooling, never shipped code. */
 const NON_PRODUCTION_FOLDERS = [
   '.storybook',
@@ -91,8 +101,19 @@ const WORKSPACE_OVERRIDES: Record<string, WorkspaceOverride> = {
       'src/common/validators/resource-version.corpus.ts',
     ],
   },
+  'apps/chat': {
+    /*
+     * The configured Core API operation adapter the
+     * `configured-core-api-operations` spec requires; no screen calls it yet.
+     */
+    entry: ['src/server-api/custom-api.api.ts!'],
+  },
   'apps/mcp-app-sandbox': {
     entry: ['src/main.ts!', 'webpack.config.js'],
+  },
+  'libs/attachment-canvas': {
+    /* Imported only by the lib's `vite.config.mts` and its tests. */
+    nonProduction: ['src/utils/vite-external-matcher.ts'],
   },
   'libs/chat-hooks': {
     entry: ['e2e-fixtures/*.mjs'],
@@ -111,6 +132,11 @@ const toWorkspaceConfig = (dir: string): WorkspaceProjectConfig => {
     ...(entry && { entry }),
     project: packageProject(dir, nonProduction),
     ...(ignoreUnresolved && { ignoreUnresolved }),
+    ...(IS_PRODUCTION_RUN &&
+      dir.startsWith('libs/') && {
+        vite: false,
+        vitest: false,
+      }),
   };
 };
 
@@ -148,11 +174,28 @@ const config: KnipConfiguration = {
         'tools/knip/*.mjs',
         'tools/**/*.d.mts',
         'tools/*-consumer-fixture/scripts/*.mjs',
+        'tools/*-consumer-fixture/vite.config.mts',
+        'tools/*-consumer-fixture/src/main.tsx',
         '.claude/skills/*/*.mjs',
         '.claude/skills/*/scripts/*.mjs',
       ],
       project: [`**/*.${SOURCE_EXTENSIONS}`],
       ignoreBinaries: PRODUCTION_ONLY_IGNORED_BINARIES,
+      ignoreDependencies: [
+        /* Vite alias target in `apps/chat` and `libs/chat-shared` configs. */
+        'micromark-extension-llm-math',
+        /* Peers of `@nx/react`, whose Babel preset `libs/usage-dashboard/.babelrc` uses. */
+        '@babel/core',
+        '@babel/preset-react',
+        /* Peer of `@nx/webpack`, `autoprefixer` and the CSS loaders. */
+        'postcss',
+        /* Generators run through `nx g`, never imported. */
+        '@nestjs/schematics',
+        '@nx/nest',
+        '@nx/node',
+      ],
+      /* `tsconfig.base.json` `types: ["*"]`: TypeScript 6's "all `@types`". */
+      ignoreUnresolved: [/^\*$/],
     },
     ...packageWorkspaces,
   },

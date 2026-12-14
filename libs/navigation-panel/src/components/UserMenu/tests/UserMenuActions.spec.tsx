@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -24,6 +23,10 @@ const renderMenu = (onSelect: () => void) =>
       />
     </StrictMode>,
   );
+
+const expectFocused = (element: HTMLElement) =>
+  // eslint-disable-next-line testing-library/no-node-access
+  expect(document.activeElement).toBe(element);
 
 /* Keep the real Dropdown so these tests cover the floating menu's dismissal
    and keyboard behavior, not just the action callback wired into its items. */
@@ -58,7 +61,7 @@ describe('UserMenu actions — real dropdown', () => {
     expect(onSelect).toHaveReturnedWith(true);
     expect(screen.queryByRole('menu')).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expectFocused(trigger));
 
     await user.click(trigger);
     await user.click(
@@ -84,7 +87,7 @@ describe('UserMenu actions — real dropdown', () => {
     expect(onSelect).toHaveBeenCalledOnce();
     expect(onSelect).toHaveReturnedWith(true);
     expect(screen.queryByRole('menu')).toBeNull();
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expectFocused(trigger));
   });
 
   it('dismisses with Escape without running an action', async () => {
@@ -99,6 +102,6 @@ describe('UserMenu actions — real dropdown', () => {
 
     expect(onSelect).not.toHaveBeenCalled();
     expect(screen.queryByRole('menu')).toBeNull();
-    await waitFor(() => expect(trigger).toHaveFocus());
+    await waitFor(() => expectFocused(trigger));
   });
 });
