@@ -24,7 +24,7 @@
 
 - [x] 3.1 Add `hooks/publish/usePublishProjectController.ts`. It takes history, dependencies, the target guard, rules and publish, and absorbs `CatalogPublishEntityType` (design D3). Switch `PublishProjectPanelContainer` to it. The folder-rules read is shared as `hooks/publish/publish-folder-rules.ts`.
 - [x] 3.2 Add `hooks/publish/usePublishConversationController.ts` and switch `PublishConversationPanelContainer` to it.
-- [x] 3.3 Add `hooks/resource-save/useResourceSavePublishing.ts` (the stable publish client and the application-values dependency listing) and switch `ResourceSavePanelContainer` to it.
+- [x] 3.3 Add `hooks/resource-save/useResourceSavePublishing.ts` (the stable publish client and the application-values dependency listing) and switch `ResourceSavePanelContainer` to it. The merge with `development` adds `hooks/resource-save/useResourceSavePersonalFolders.ts` for the File Manager folder listing that #10281 put in the container.
 - [x] 3.4 Add `hooks/scheduled-tasks/useScheduledTaskDetail.ts` (load), `useScheduledTaskDetailActions.ts` (pause/resume and delete requests bound to the schedule, design D1 refinement) and the `useStartScheduledTask.ts` binding. Switch `ScheduledTaskDetailPage` to them; the effect-order change is justified in design D6.
 - [x] 3.5 Add `hooks/scheduled-tasks/useScheduledTaskSaveRequest.ts` for `createScheduledTask`/`updateScheduledTask` (`useScheduledTaskSubmit` is unchanged; it already takes `save`). Load the edited task through `useScheduledTaskDetail`, then switch `ScheduledTaskCreatePage` and `ScheduledTaskEditPage`.
 - [x] 3.6 Add `hooks/toolsets/useOAuthCallbackCompletion.ts`, a binding that owns the code exchange over the three sign-in calls, and switch `ToolsetAuthCallback` to it.

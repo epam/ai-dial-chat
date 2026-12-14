@@ -51,6 +51,7 @@ import {
   type SaveNotifiableEntity,
   useResourceSaveNotification,
 } from '../../hooks/resource-save/useResourceSaveNotification';
+import { useResourceSavePersonalFolders } from '../../hooks/resource-save/useResourceSavePersonalFolders';
 import { useResourceSavePublishing } from '../../hooks/resource-save/useResourceSavePublishing';
 import { NotifiableEntity } from '../../types/entity-notification';
 import {
@@ -68,7 +69,7 @@ interface Props {
   onClose: () => void;
   /** The resource-specific save operations. */
   adapter: ResourceSaveAdapter;
-  /** Lists one level of the resource type's Personal folders. */
+  /** Lists one level of the resource type's Personal folders; the container merges it with the user's File Manager folders. */
   listPersonalFolders: (path: string) => Promise<ResourceFoldersResponseDto>;
   /** Full id of the saved resource being edited. */
   resourceId: string;
@@ -138,6 +139,8 @@ const ResourceSavePanelContainer: FC<Props> = ({
     [editorAdapter, t],
   );
   const organization = usePublishFolders();
+  const listMergedPersonalFolders =
+    useResourceSavePersonalFolders(listPersonalFolders);
   const { canSaveDirectlyTo, getDisabledReason, canCreateFolderIn } =
     useOrgUnitFolderGuards({
       purpose: OrgUnitFolderGuardPurpose.Save,
@@ -251,7 +254,7 @@ const ResourceSavePanelContainer: FC<Props> = ({
     currentFolderPath,
     currentVersion,
     versionPattern: RESOURCE_VERSION_PATTERN,
-    listPersonalFolders,
+    listPersonalFolders: listMergedPersonalFolders,
     organizationFolders: canPublish ? organization : undefined,
     publishClient,
     canSaveDirectlyTo,

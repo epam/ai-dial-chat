@@ -63,7 +63,7 @@ Slice 2: publish, scheduled tasks, OAuth callback.
 | --- | --- | --- |
 | `PublishProjectPanelContainer` | history, dependencies, rules, `publishCatalogEntity`, `publishApiClient` | `hooks/publish/usePublishProjectController.ts` |
 | `PublishConversationPanelContainer` | dependencies, rules, `publishConversation` | `hooks/publish/usePublishConversationController.ts` |
-| `ResourceSavePanelContainer` | rules, `publishCatalogEntity`, `publishApiClient`, application-values dependencies | `hooks/resource-save/useResourceSavePublishing.ts` (stable publish client and `loadDependencies`) |
+| `ResourceSavePanelContainer` | rules, `publishCatalogEntity`, `publishApiClient`, application-values dependencies, `listFileFolders` (added by #10281 while this change was open) | `hooks/resource-save/useResourceSavePublishing.ts` (stable publish client and `loadDependencies`); `hooks/resource-save/useResourceSavePersonalFolders.ts` (the File Manager folders merged into Personal) |
 | `ScheduledTaskDetailPage` | get, get-run, pause, resume, start, delete | `hooks/scheduled-tasks/useScheduledTaskDetail.ts` (load), `useScheduledTaskDetailActions.ts` (bound requests) and `useStartScheduledTask.ts` (binding) |
 | `ScheduledTaskEditPage`, `ScheduledTaskCreatePage` | get, update, create | `hooks/scheduled-tasks/useScheduledTaskSaveRequest.ts` (`useCreateScheduledTaskRequest`, `useUpdateScheduledTaskRequest`) passed to the unchanged `useScheduledTaskSubmit`; the edit page loads through `useScheduledTaskDetail` with its form hydration in `onLoaded` |
 | `ToolsetAuthCallback` | `signInExternalService`, `signInOfflineCredentials`, `loginToolset` via `createOAuthCallbackExchange` | `hooks/toolsets/useOAuthCallbackCompletion.ts` (binding that owns the exchange) |
