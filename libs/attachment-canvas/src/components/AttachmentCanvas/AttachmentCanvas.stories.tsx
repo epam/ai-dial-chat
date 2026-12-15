@@ -106,6 +106,14 @@ export const LoadError: Story = {
   },
 };
 
+/** A file name longer than the header: the title is cut and the actions stay visible. Switch Direction to RTL to see it mirror. */
+export const LongFileName: Story = {
+  args: {
+    fileName:
+      'quarterly-revenue-and-forecast-review-for-all-regions-2026-final-v3-تقرير-الإيرادات-الفصلية.md',
+  },
+};
+
 /** Host-supplied controls before the title. */
 export const WithLeftActions: Story = {
   args: {

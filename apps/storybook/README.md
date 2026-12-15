@@ -76,50 +76,23 @@ cross-origin requests from the Storybook origin.
 
 ## Writing stories
 
-- **Where:** next to the component, `libs/<lib>/src/**/<Component>.stories.tsx`.
-  Story-only helpers go in `*.stories.tsx` files or in `src/stories/`; test
-  fixtures a story needs may live in `src/test-utils/`.
-- **Titles:** leave `title` out. Storybook derives it from the path under the
-  library's `src`, and the library prefix (`Chat Shared`, ...) is added for you.
-  An explicit `title` is kept and gets the prefix too, so IDs stay unique
-  across libraries.
-- **Layout:** the default is `padded`. Set `parameters: { layout: 'fullscreen' }`
-  for panels, pages and overlays that size themselves to the viewport.
-- **States:** cover the states a component has: default, empty, loading
-  (drive the library's own `isLoading` and let the kit skeleton run), error,
-  disabled, long content. Light/dark and LTR/RTL come from the toolbar; do
-  not duplicate stories for them.
-- **Isolation:** a story passes data and callbacks as props or local mocks. It
-  must not import `apps/chat`, an app context, `@epam/ai-dial-chat-api-client`,
-  a `server-api` wrapper, a storage key, analytics or a router, and must not
-  call `fetch` against `/api`. A story is linted under its library's boundary
-  tag: a `type:shared` library's stories may import only shared libraries and
-  the kit.
-- **Never shipped:** every `libs/*/tsconfig.lib.json` excludes
-  `**/*.stories.*` and `src/stories/**`, so stories are not in a package build.
+The conventions (location, titles and IDs, layout and viewport, states,
+fixtures, isolation, verification) live in one place, the
+[`storybook-stories` skill](../../.claude/skills/storybook-stories/SKILL.md).
+In short:
 
-```tsx
-import { StarterButtons } from '@epam/ai-dial-starter-buttons';
-import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
-
-const meta = {
-  component: StarterButtons,
-  tags: ['autodocs'],
-  args: {
-    starters: [],
-    onSelect: fn(),
-    labels: { list: 'Starter prompts', overflow: 'More starters' },
-  },
-} satisfies Meta<typeof StarterButtons>;
-
-export default meta;
-
-type Story = StoryObj<typeof meta>;
-
-/** No starters configured: the row renders nothing. */
-export const Empty: Story = {};
-```
+- A story sits next to its component as
+  `libs/<lib>/src/**/<Component>.stories.tsx`; story-only helpers and
+  fixtures go in `src/stories/`.
+- Leave `title` out: the path under the library's `src` gives the title, and
+  the library prefix (`Chat Shared`, ...) is added for you.
+- A story passes data and callbacks as props or local mocks and is linted
+  under its library's boundary tag, like the library's own code.
+- **Stories are not shipped only if the library excludes them.** Today only
+  `libs/attachment-canvas` and `libs/celebrations` do. The first story in any
+  other library adds `src/stories/**` and `**/*.stories.*` to that library's
+  `tsconfig.lib.json` `exclude` and to the `ignoredFiles` of its
+  `@nx/dependency-checks` lint rule.
 
 ### Type-checking a new library's stories
 
@@ -134,7 +107,7 @@ so `nx affected` rebuilds Storybook when the library changes).
 
 | File                       | Role                                                                                                 |
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `.storybook/main.ts`       | Story globs, `@epam/source` resolution, React and Tailwind Vite plugins. No aliases.                 |
+| `.storybook/main.ts`       | Story globs, `@epam/source` resolution, React and Tailwind Vite plugins, two PDF-viewer CSS aliases. |
 | `.storybook/stories.mjs`   | Builds one `{ directory, files, titlePrefix }` entry per library that has stories.                   |
 | `.storybook/preview.ts`    | Imports the Inter font, the kit styles and `preview.css`; declares the toolbar and decorators.       |
 | `.storybook/preview.css`   | Tailwind entry, modelled on `apps/chat/src/tailwind.css`, scanning every `libs/*/src` incl. stories. |
