@@ -53,6 +53,8 @@ export const createDefaultClientConfig = (): MappedClientConfig => {
 
 The registry defaults are module constants, and some converters pass a resolved array or object through by reference. So `createDefaultClientConfig` clones arrays and objects with `structuredClone` before conversion. This keeps the existing guarantee that each call returns fresh arrays and objects (`client-config.mapper.spec.ts` "returns a new object with new arrays and objects on each call").
 
+Built from the table, the object is typed `MappedClientConfig` by assertion, so `tsc` no longer rejects a missing field. The completeness guard is the spec "covers every ClientConfigDto field together with the mapped fields", which compares the default keys and the service-assembled fields with the DTO's Swagger metadata. A spec that compared the table's fields with `createDefaultClientConfig()` keys would compare the table with itself, so it is not kept.
+
 _Alternative:_ keep the literal and add a test that it equals the derived value. Rejected: that keeps two lists to edit and only catches drift.
 
 ### D2: Reorder three mapping entries
@@ -80,7 +82,6 @@ interface AppConfigOverrides {
   skillUploadMaxFiles?: number;
   skillFileUploadMaxBytes?: number;
   skillUploadMaxTotalBytes?: number;
-  mcpAppTheme: 'light' | 'dark' | null;
   themesBaseUrl: string | null;
   announcements: AnnouncementListItem[];
   customVisualizers: CustomVisualizer[];
@@ -104,13 +105,27 @@ _Alternative:_ keep the interface and add a type test that it matches the DTO. R
 ### D5: One defaults object and a typed `??` merge
 
 ```ts
-const withDefaults = <T extends object>(defaults: T, source: Partial<Record<keyof T, unknown>> | undefined): T =>
+type DerivedConfigField =
+  | 'announcements'
+  | 'spendingLimitsMode'
+  | 'projectContextFileMaxBytes'
+  | 'projectContextTotalMaxBytes'
+  | 'projectContextAllowedExtensions';
+type PassThroughConfig = Omit<AppConfigValues, DerivedConfigField>;
+
+const withDefaults = <T extends object>(
+  defaults: T,
+  source: { [K in keyof T]?: T[K] | null } | undefined,
+): T =>
   Object.fromEntries(
     Object.entries(defaults).map(([key, fallback]) => [key, source?.[key as keyof T] ?? fallback]),
   ) as T;
 ```
 
-`toProviderState` returns `{ ...withDefaults(DEFAULT_APP_CONFIG, response.config), ...transformedFields }`.
+`toProviderState` returns `{ ...withDefaults<PassThroughConfig>(DEFAULT_APP_CONFIG, response.config), ...transformedFields }`.
+
+- `source` is typed per field, so `response.config` must be assignable to it: every pass-through field, including the overridden `customVisualizers`, `applicationVisualizers` and `themesBaseUrl`, is checked against the context type at the call site. The cast inside the helper covers only `Object.fromEntries`.
+- The five derived fields are left out of `PassThroughConfig`, because their response shape differs from the context shape and `toProviderState` derives them itself.
 
 - Key order follows `DEFAULT_APP_CONFIG`, which copies today's `INITIAL_STATE.config` order.
 - `toProviderState`'s current order differs in a few places. Nothing reads config key order: the context compares states with `isSameJson`, which is order-sensitive, but only between two outputs of the same function. The characterization test therefore compares values with `toEqual`.

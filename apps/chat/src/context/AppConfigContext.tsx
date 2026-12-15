@@ -7,9 +7,7 @@ import {
 import {
   type AnnouncementListItem,
   mapAnnouncementSeverity,
-  parseSpendingLimitsMode,
-  SpendingLimitsMode,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import {
   DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
   DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
@@ -17,6 +15,10 @@ import {
   resolveByteLimit,
   resolveExtensionList,
 } from '@epam/ai-dial-chat-hooks/project';
+import {
+  parseSpendingLimitsMode,
+  SpendingLimitsMode,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import type {
   ApplicationVisualizerRegistry,
   CustomVisualizer,
@@ -56,7 +58,6 @@ interface AppConfigOverrides {
   skillUploadMaxFiles?: number;
   skillFileUploadMaxBytes?: number;
   skillUploadMaxTotalBytes?: number;
-  mcpAppTheme: 'light' | 'dark' | null;
   /** Base URL of the themes service; absolute icon URLs under it load through the icon proxy. */
   themesBaseUrl: string | null;
   announcements: AnnouncementListItem[];
@@ -126,13 +127,27 @@ const DEFAULT_APP_CONFIG: AppConfigValues = {
   projectContextAllowedExtensions: DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
 };
 
+/* `config` fields the response sends in a shape of its own, so `toProviderState`
+ * derives them itself instead of passing them through `withDefaults`. */
+type DerivedConfigField =
+  | 'announcements'
+  | 'spendingLimitsMode'
+  | 'projectContextFileMaxBytes'
+  | 'projectContextTotalMaxBytes'
+  | 'projectContextAllowedExtensions';
+
+/* The `config` fields copied from the response as they are. */
+type PassThroughConfig = Omit<AppConfigValues, DerivedConfigField>;
+
 /* Each field of `defaults` as `source[field] ?? defaults[field]`: `null` and a
- * missing field fall back, `0`, `false` and `''` pass through. */
+ * missing field fall back, `0`, `false` and `''` pass through. `source` is
+ * typed per field, so tsc checks every response field against the context
+ * type at the call site. */
 const withDefaults = <T extends object>(
   defaults: T,
-  source: object | undefined,
+  source: { [K in keyof T]?: T[K] | null } | undefined,
 ): T => {
-  const values = (source ?? {}) as Partial<Record<keyof T, unknown>>;
+  const values: { [K in keyof T]?: T[K] | null } = source ?? {};
   return Object.fromEntries(
     Object.entries(defaults).map(([field, fallback]) => [
       field,
@@ -205,7 +220,7 @@ const toProviderState = (
     catalogCreationOwner: requestIdentity,
     features: (response.features ?? {}) as Record<string, boolean>,
     config: {
-      ...withDefaults(DEFAULT_APP_CONFIG, response.config),
+      ...withDefaults<PassThroughConfig>(DEFAULT_APP_CONFIG, response.config),
       projectContextMaxFiles: response.config?.projectContextMaxFiles,
       skillUploadMaxFiles: response.config?.skillUploadMaxFiles,
       skillFileUploadMaxBytes: response.config?.skillFileUploadMaxBytes,

@@ -42,8 +42,8 @@ const isSpendingLimitsMode = (value: unknown): value is SpendingLimitsMode =>
  * `ConfigService`) and `catalogCreationPermissions` (evaluated from the
  * server-only `CATALOG_CREATION_ROLES`, which is not a registry key) are
  * assembled by `AppConfigService` itself. `Required` keeps
- * `allowedConnectOrigins`, which is optional in the DTO, always present, as the
- * response has always emitted it.
+ * `allowedConnectOrigins` and `markdownImageAllowedOrigins`, which are optional
+ * in the DTO, always present, as the response always emits them.
  */
 export type MappedClientConfig = Required<
   Omit<
@@ -233,6 +233,12 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
     [
       'documents.allowedConnectOrigins',
       defineMapping('allowedConnectOrigins', ({ resolved }) =>
+        Array.isArray(resolved) ? resolved : [],
+      ),
+    ],
+    [
+      'markdown.allowedImageOrigins',
+      defineMapping('markdownImageAllowedOrigins', ({ resolved }) =>
         Array.isArray(resolved) ? resolved : [],
       ),
     ],
@@ -428,6 +434,10 @@ const DEFINITIONS_BY_KEY = new Map(
  * follows `CLIENT_CONFIG_MAPPINGS` and is the response's `config` key order,
  * after `aiTextRefinementAvailable` and `appVersion`. The registry defaults are
  * cloned first, so no response shares a default array or object with another.
+ * The result is built from the mapping table, so tsc cannot see a missing
+ * field: the guard is the spec `covers every ClientConfigDto field together
+ * with the mapped fields`, which compares these keys with the DTO's Swagger
+ * metadata.
  */
 export const createDefaultClientConfig = (): MappedClientConfig => {
   const config = {} as MappedClientConfig;

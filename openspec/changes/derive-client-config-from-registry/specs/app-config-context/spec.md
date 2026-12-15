@@ -8,14 +8,13 @@ In `apps/chat/src/context/AppConfigContext.tsx`, the type of `AppConfigState['co
 - `customVariables` and `modelCatalogAvailable` are omitted, because the context has never exposed them;
 - `announcements` carries the mapped severity of `AnnouncementListItem`;
 - `spendingLimitsMode` is the `SpendingLimitsMode` enum of `@epam/ai-dial-chat-hooks`;
-- `mcpAppTheme` is `'light' | 'dark' | null`;
 - `themesBaseUrl` is `string | null`;
 - `customVisualizers` and `applicationVisualizers` keep the `@epam/ai-dial-chat-shared` types;
 - `aiTextRefinementAvailable`, `iconGenerationAvailable` and the four optional limits stay optional.
 
 A field the DTO gains with an unchanged shape SHALL reach the context type with no edit to that type. Because `DEFAULT_APP_CONFIG` is typed by it, such a field SHALL fail to compile until its default is added there.
 
-One `DEFAULT_APP_CONFIG` object SHALL hold every config default, and `INITIAL_STATE.config` SHALL be that object. `toProviderState` SHALL produce each field as `response.config?.<field> ?? DEFAULT_APP_CONFIG.<field>` through one typed merge. Only these fields SHALL use their existing transforms instead of that merge:
+One `DEFAULT_APP_CONFIG` object SHALL hold every config default, and `INITIAL_STATE.config` SHALL be that object. `toProviderState` SHALL produce each field as `response.config?.<field> ?? DEFAULT_APP_CONFIG.<field>` through one typed merge, whose source is typed per field so that `tsc` checks every merged response field against the context type. Only these fields SHALL use their existing transforms instead of that merge:
 
 - announcement severity mapping;
 - the `onboardingHints` array check;

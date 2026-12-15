@@ -29,7 +29,6 @@ The audit's original proposal, deriving the response DTO from the registry, is n
   - `catalogCreationPermissions` is held outside the config, and `customVariables` and `modelCatalogAvailable` stay unexposed, as today;
   - announcements carry a mapped severity;
   - `spendingLimitsMode` is the hooks enum;
-  - `mcpAppTheme` is a literal union;
   - `themesBaseUrl` is `null` instead of absent;
   - `customVisualizers` and `applicationVisualizers` keep their `@epam/ai-dial-chat-shared` types;
   - the two availability flags are required booleans.
