@@ -134,7 +134,7 @@ The catalog SHALL drop any theme whose `id` or `displayName` is not a non-empty 
 
 ### Requirement: Malformed values are dropped
 
-The catalog SHALL drop any `colors` entry whose value is not a string, is longer than 128 characters, or contains a character outside letters, digits, space, `#`, `,`, `.`, `%`, `(`, `)`, `/`, `+` and `-`, or contains `url(`; it SHALL use `{}` when `colors` is not an object. It SHALL drop any `appLogo` or `images` value that is not a non-empty string, and SHALL use `{}` when `images` is missing or is not an object. The rest of the catalog SHALL be served with `200`.
+The catalog SHALL drop any `colors` entry whose value is not a string, is longer than 128 characters, or contains a character outside letters, digits, space, `#`, `,`, `.`, `%`, `(`, `)`, `/`, `+` and `-`, or contains `url(`; it SHALL use `{}` when `colors` is not an object. Before the character check, each `url()` whose argument is exactly a same-origin BFF picture path, `/api/themes/icon?iconName=<name>` or `/api/v1/themes/assets/<assetId>`, unquoted or in matching quotes, SHALL count as an allowed keyword, so a token such as `page-background-image` can name a picture the BFF serves; any other `url()` SHALL still drop the value. It SHALL drop any `appLogo` or `images` value that is not a non-empty string, and SHALL use `{}` when `images` is missing or is not an object. The rest of the catalog SHALL be served with `200`.
 
 #### Scenario: Non-string color value
 - **WHEN** a theme has `colors: { "bg-layer-0": "#FFF", "text-primary": 12 }`
@@ -143,6 +143,14 @@ The catalog SHALL drop any `colors` entry whose value is not a string, is longer
 #### Scenario: Color value that could break out of a declaration
 - **WHEN** a theme has `colors: { "bg-layer-0": "#000; background: url(https://x.example/a.png)", "text-primary": "rgba(22, 27, 45, 0.8)" }`
 - **THEN** the response's theme has `colors: { "text-primary": "rgba(22, 27, 45, 0.8)" }`, and a warning names `themes[0].colors` without the value
+
+#### Scenario: A same-origin theme picture is kept
+- **WHEN** a theme has `colors: { "page-background-image": "linear-gradient(#E7E2DBCC, #E7E2DBCC), url(/api/themes/icon?iconName=page-background.webp)" }`
+- **THEN** the value is served unchanged
+
+#### Scenario: A foreign or altered picture URL is dropped
+- **WHEN** a theme has `colors: { "page-background-image": "url(//x.example/api/themes/icon?iconName=a.png)" }` or the value `url(/api/themes/icon?iconName=a.png&x=1)`
+- **THEN** the entry is dropped and a warning names `themes[0].colors` without the value
 
 #### Scenario: Modern colour syntax is kept
 - **WHEN** a theme has `colors: { "bg-accent": "color-mix(in oklch, #2D6CDF 80%, white)" }`
