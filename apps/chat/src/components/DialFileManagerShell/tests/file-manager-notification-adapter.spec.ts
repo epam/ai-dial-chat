@@ -391,6 +391,18 @@ describe('buildFileManagerNotificationOptions', () => {
     });
   });
 
+  it('maps a refused same-name folder transfer to the parent-name error', () => {
+    expect(
+      buildFileManagerNotificationOptions(t, {
+        variant: NotificationVariant.Error,
+        reason: FileManagerNotificationReason.TransferSameAsParentFolder,
+      }),
+    ).toEqual({
+      variant: NotificationVariant.Error,
+      message: 'conversationPublish.sameAsParentFolderNameError',
+    });
+  });
+
   it('falls back to the notification message when reason is absent', () => {
     const result = buildFileManagerNotificationOptions(t, {
       variant: NotificationVariant.Error,

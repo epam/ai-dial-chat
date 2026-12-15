@@ -15,3 +15,16 @@ export const getParentFolderPath = (path: string): string => {
   const lastSlash = normalized.lastIndexOf('/');
   return lastSlash > 0 ? normalized.slice(0, lastSlash + 1) : '';
 };
+
+/**
+ * Returns true when `parentName` is set and equals `name` after trimming `name` and ignoring case, so a folder would repeat its parent's name.
+ *
+ * @example
+ * isSameAsParentFolderName("Reports", "reports")  // true
+ * isSameAsParentFolderName(" reports ", "reports") // true
+ * isSameAsParentFolderName("reports")              // false
+ */
+export const isSameAsParentFolderName = (
+  name: string,
+  parentName?: string,
+): boolean => parentName?.toLowerCase() === name.trim().toLowerCase();
