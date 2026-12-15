@@ -498,7 +498,6 @@ the backend's OpenAPI document, and apps consume it through
 ### In this repository
 
 - [Architecture](docs/architecture.md) - The structural map: apps, libraries, backend domains, contexts, routes, and cross-cutting mechanisms
-- [Technical Requirements](docs/technical-requirements.md) - Product and technical requirements
 - [Chat App Documentation](apps/chat/README.md) - Frontend details
 - [Chat API Documentation](apps/chat-api/README.md) - Backend details
 - [Observability](docs/observability.md) - OpenTelemetry configuration, metric contracts, and importable Grafana dashboard examples

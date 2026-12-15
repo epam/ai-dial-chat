@@ -1334,7 +1334,6 @@ Import direction is enforced by lint. Every Nx project carries exactly one `type
 - [Chat Overlay Migration Guide](chat-overlay-migration-guide.md) — embedding and migrating from the legacy overlay
 - [Custom Viewers](custom-viewers.md) — an application's own iframe UI in place of the conversation view
 - [Theme Customization](theme-customization.md) — theme configuration, tokens, and legacy theme migration
-- [Technical Requirements](technical-requirements.md)
 - [Responses API Integration](responses-api-integration.md)
 - [Observability](observability.md) — telemetry configuration, metric contracts, and Grafana dashboard examples
 - [Host Install Matrix](host-install-matrix.md) — what an embedding host installs per set of libs
