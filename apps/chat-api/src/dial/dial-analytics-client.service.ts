@@ -12,7 +12,7 @@ import { withAnalyticsRequestTiming } from '../telemetry/upstream-request-timing
 import { recordSignalFailure } from './dial-analytics-failure';
 import { DialAnalyticsFailureReason } from './types/dial-analytics-failure-reason';
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = 25_000;
 /* Ok statuses whose answer has no body, so there is nothing to read. */
 const NO_CONTENT_STATUSES = new Set([204, 205]);
 /* Enough for any real media type with its parameters. */

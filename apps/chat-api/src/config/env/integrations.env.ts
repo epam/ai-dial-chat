@@ -159,12 +159,17 @@ export class IntegrationsEnv {
   @IsUrl({ require_tld: false })
   ANALYTICS_URL?: string;
 
-  /* Timeout of each ADAS call made for one usage-history request. Server-only. */
+  /*
+   * Timeout of each ADAS call made for one usage-history, usage-totals or
+   * usage-sessions request. Server-only. The default sits above ADAS's own
+   * 20-second query budget, so ADAS refuses an over-budget query itself
+   * instead of computing an answer the BFF has stopped waiting for.
+   */
   @IsOptional()
   @Transform(({ value }) => parseInt(value, 10))
   @IsInt()
   @Min(1000)
-  ANALYTICS_TIMEOUT_MS?: number = 10_000;
+  ANALYTICS_TIMEOUT_MS?: number = 25_000;
 
   /*
    * How a usage history narrowed to a budget groups its spend: `model` (by
