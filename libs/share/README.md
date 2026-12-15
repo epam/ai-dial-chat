@@ -68,6 +68,39 @@ The skeleton takes its colours from the kit's `SkeletonTone`. The former
 `styles.colors.skeletonColor` field (the `--shp-skeleton-color` custom
 property) has been removed; a host that set it can drop it.
 
+#### Dependencies slot
+
+`dependenciesSlot` is an optional `ReactNode` the host places after the expiry
+note, for content about what the link grants besides the shared item (the
+host decides what it holds; the popover knows nothing about it). It renders in
+a container that scrolls vertically when it outgrows `40vh`, never overflows
+sideways, and uses logical spacing only, so the link and the actions stay at
+the top and reachable on a phone. The lib hardcodes no colour or typography
+there: the slot's own content brings its own.
+
+The popover's status region never repeats the slot's text; a slot that updates
+over time keeps its own live regions mounted. While the slot holds only
+visually hidden live regions, the container adds no empty space below the
+expiry note. Omit the prop and nothing is rendered.
+
+```tsx
+import { SharePopover, ShareLinkAccess } from '@epam/ai-dial-share';
+
+<SharePopover
+  url={shareLink?.url}
+  isLoading={isLoading}
+  error={error}
+  access={shareLink?.access ?? [ShareLinkAccess.View]}
+  canEditAccess
+  onAccessChange={handleAccessChange}
+  onClose={handleClose}
+  dependenciesSlot={<IncludedItems items={includedItems} />}
+/>;
+```
+
+`nestedItemsNote` stays an optional label for hosts that show one static
+sentence instead of a slot.
+
 #### QR view actions
 
 The QR body shows **Copy** and **Download** buttons under the code:
