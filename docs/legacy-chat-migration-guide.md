@@ -354,7 +354,6 @@ keep working without changes to their DIAL Core configuration. On the chat side:
   matched a translated title must switch to the configured one.
 - From `CREATED_CONVERSATION_SUCCESS` and `UPDATED_CONVERSATION_SUCCESS` only
   `payload.conversation.id` is read; the chat reloads the conversation itself.
-- The iframe sandbox no longer allows forms, popups, downloads or presentation.
 
 [Custom Viewers](custom-viewers.md) has the full contract.
 
