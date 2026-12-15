@@ -241,6 +241,7 @@ jobs:
       meta-images: ghcr.io/${{ github.repository }}-${{ matrix.image.name }}
       dockerfile-path: ${{ matrix.image.dockerfile }}
       runs-on: '["ubuntu-24.04"]'
+      platforms: "linux/amd64,linux/arm64"
 
   packed_libs:
     # Packed-package checks for the publishable libraries, kept in one job so

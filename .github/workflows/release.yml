@@ -73,6 +73,7 @@ jobs:
       trivy-severity: "CRITICAL,HIGH,MEDIUM,LOW"
       trivy-severity-for-sarif: "CRITICAL,HIGH,MEDIUM,LOW"
       runs-on: '["ubuntu-24.04"]'
+      platforms: "linux/amd64,linux/arm64"
     secrets:
       registry-auths: |
         - registry: ghcr.io
@@ -105,8 +106,6 @@ jobs:
       docker-build-enabled: false
       draft-stable-releases: true
       publish-enabled: true
-      platforms: "linux/amd64,linux/arm64"
-      dockerhub-enabled: true
     secrets: inherit
 
   # node_release.yml calculates the version inside its own jobs and does not expose it,
@@ -168,6 +167,7 @@ jobs:
       dockerfile-path: ${{ matrix.image.dockerfile }}
       pre-build-script: ${{ matrix.image.stamp-version && format('npm version "{0}" --no-git-tag-version --allow-same-version', needs.calculate_version.outputs.next-version) || '' }}
       runs-on: '["ubuntu-24.04"]'
+      platforms: "linux/amd64,linux/arm64"
     secrets:
       registry-auths: |
         - registry: ghcr.io
