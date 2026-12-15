@@ -24,12 +24,22 @@ Process current-branch review feedback: inspect thread state, decide whether cod
 
 2. Resolve the current pull request.
    - Read the current branch and `origin` repository from local git.
-   - Prefer the GitHub app to find the open PR whose head matches the branch.
-   - Use `gh pr view` only when the GitHub app cannot resolve it.
+   - Find the open PR whose head matches the branch: `gh pr view --json number,url,headRefOid,state`, or a connected GitHub connector.
    - Stop if there is no unique open PR for the branch.
 
 3. Load thread-aware review data.
-   - Use the GitHub app review-thread action to get `is_resolved`, `is_outdated`, path, line, and replies.
+   - Get each thread's resolved and outdated state, path, line and replies. With `gh`:
+
+     ```sh
+     gh api graphql -F owner=epam -F repo=ai-dial-chat -F pr=<number> -f query='
+       query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){
+         pullRequest(number:$pr){reviewThreads(first:100){nodes{
+           isResolved isOutdated path line
+           comments(first:50){nodes{databaseId author{login} body}}}}}}}'
+     ```
+
+     `databaseId` of a thread's first comment is the numeric ID a reply goes to.
+
    - Fetch flat PR comments for numeric comment IDs only when the user explicitly asked to post replies.
    - Ignore resolved, outdated, approval-only, informational, bot-only, and duplicate threads.
    - Do not assume flat comments represent thread resolution state.
@@ -56,13 +66,12 @@ Process current-branch review feedback: inspect thread state, decide whether cod
    - Do not commit, push, or force-update branches unless explicitly requested.
 
 7. Verify each fix.
-   - Use Nx through the workspace package manager.
-   - Choose the smallest relevant tests first, then run project lint and build when appropriate.
+   - Use the `lean-verification` skill: the smallest relevant tests first, then lint, typecheck and build of the touched projects when appropriate.
    - Never claim a fix passed if the required command failed or was not run.
    - If verification fails, continue fixing and do not post a success reply.
 
 8. Draft a reply without posting it.
-   - Match the reviewer's language when practical.
+   - Write it in English, whatever language the conversation uses.
    - Keep it concise and technical.
    - For a verified fix, state what changed and the relevant check.
    - For `reply-only`, explain why no code change is needed and reference the existing behavior or contract.
@@ -77,9 +86,7 @@ Process current-branch review feedback: inspect thread state, decide whether cod
     - Fetch the current PR head SHA immediately before posting.
     - Verify that the pushed PR head contains the relevant fix commit and that the fix appears in the PR diff.
     - If the local fix is uncommitted, unpushed, or absent from the PR diff, stop without posting.
-    - Prefer the GitHub app inline reply action using the thread's top-level numeric review comment ID.
-    - Map GraphQL thread comments to numeric IDs through the flat PR comment list when necessary.
-    - Use `gh api graphql` only as a fallback.
+    - Reply inline to the thread's top-level review comment by its numeric ID: `gh api repos/epam/ai-dial-chat/pulls/<number>/comments/<id>/replies -f body='…'`, or the GitHub connector's reply action.
     - Post at most one new reply per processed thread.
     - Do not resolve threads, submit a review, approve, request changes, commit, or push unless explicitly requested.
 
@@ -95,7 +102,7 @@ Process current-branch review feedback: inspect thread state, decide whether cod
 Verified and visible:
 
 ```text
-Updated: moved error handling to the global NotificationContext. Verified with `npm exec nx test chat` and `npm exec nx lint chat`.
+Updated: moved error handling to the global NotificationContext. Verified with `npm exec nx test @epam/chat` and `npm exec nx lint @epam/chat`.
 ```
 
 No code change needed:
