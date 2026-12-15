@@ -50,6 +50,67 @@ const apiError = (code: number) => ({
 });
 
 describe('useResourceConsentInterrupt', () => {
+  it('denies a foreign application without loading or granting its consent', async () => {
+    const foreignEvent = { ...event(), application: 'applications/b/other' };
+    const options = makeOptions({ pendingEvents: [foreignEvent] });
+    const { result, rerender } = renderHook(() =>
+      useResourceConsentInterrupt(options),
+    );
+    await waitFor(() =>
+      expect(options.reportEvent).toHaveBeenCalledWith(
+        foreignEvent.id,
+        ReportClientChannelDtoResultEnum.Denied,
+        'channel',
+      ),
+    );
+    rerender();
+    expect(result.current.rows).toEqual([]);
+    expect(options.getConsent).not.toHaveBeenCalled();
+    expect(options.grantConsent).not.toHaveBeenCalled();
+    expect(options.reportEvent).toHaveBeenCalledTimes(1);
+    expect(options.rememberConsentRefusal).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    'never merges a foreign target with a valid question (foreign first: %s)',
+    async (isForeignFirst) => {
+      const validEvent = event();
+      const foreignEvent = {
+        ...event(`${application}/foreign`),
+        application: 'applications/b/other',
+      };
+      const options = makeOptions({
+        pendingEvents: isForeignFirst
+          ? [foreignEvent, validEvent]
+          : [validEvent, foreignEvent],
+      });
+      const { result } = renderHook(() => useResourceConsentInterrupt(options));
+      await waitFor(() =>
+        expect(result.current.rows[0]?.isLoading).toBe(false),
+      );
+      expect(result.current.rows[0].eventIds).toEqual([validEvent.id]);
+      expect(options.getConsent).toHaveBeenCalledWith(
+        application,
+        expect.any(AbortSignal),
+      );
+      await act(async () => result.current.allow(application));
+      expect(options.grantConsent).toHaveBeenCalledWith(application, [
+        ResourceAccess.Read,
+      ]);
+      expect(options.grantConsent).toHaveBeenCalledTimes(1);
+      expect(options.reportEvent).toHaveBeenCalledWith(
+        foreignEvent.id,
+        ReportClientChannelDtoResultEnum.Denied,
+        'channel',
+      );
+      expect(options.reportEvent).toHaveBeenCalledWith(
+        validEvent.id,
+        ReportClientChannelDtoResultEnum.Success,
+        'channel',
+      );
+    },
+  );
+
   it('reloads cancelled access details after a StrictMode remount', async () => {
     const options = makeOptions();
     const { result } = renderHook(() => useResourceConsentInterrupt(options), {
@@ -159,7 +220,7 @@ describe('useResourceConsentInterrupt', () => {
     );
   });
 
-  it.each([new Error('offline'), apiError(503)])(
+  it.each([new Error('offline'), apiError(408), apiError(429), apiError(503)])(
     'retries only a failed report after a successful grant',
     async (error) => {
       const reportEvent = vi
@@ -188,7 +249,7 @@ describe('useResourceConsentInterrupt', () => {
     },
   );
 
-  it.each([400, 401, 403, 404, 409, 429])(
+  it.each([400, 401, 403, 404, 409])(
     'removes a report answering %s as expired',
     async (code) => {
       const options = makeOptions({

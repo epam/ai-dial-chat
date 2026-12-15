@@ -64,7 +64,7 @@ Before starting: the throwaway debug patch from exploration (`apps/chat-api/src/
   - access selection (`*` entry access, otherwise `["read","write"]`);
   - Allow (grant → report `success`; a failed grant → `denied` without memory);
   - Refuse (remember → report `denied`);
-  - report classification through `getApiErrorDetails` (`4xx` → expired and removed, otherwise report-only retry);
+  - report classification through `getApiErrorDetails` (terminal `4xx`, except `408`/`429` → expired and removed, otherwise report-only retry);
   - `retryLoad`, `retryReport`, `declineAll` (denied, no memory);
   - announcements as a kind plus a name.
 
@@ -117,7 +117,7 @@ Before starting: the throwaway debug patch from exploration (`apps/chat-api/src/
   - `multipleRequestsTitle(total)` when any consent row is present and the total exceeds 1;
   - consent rows rendered after sign-in rows in the list;
   - "Skip the rest" shown when the total exceeds 1, and still calls `onDeclineAll`;
-  - consent outcomes announced through the existing `LiveRegion` (`statusMessage`).
+  - consent outcomes announced through an independently mounted `LiveRegion`, separate from sign-in/loading `statusMessage`.
 
   Verification: extend `libs/catalog/src/components/SigninInterruptDialog/tests/SigninInterruptDialog.spec.tsx` with a single consent row, a mixed list title, "Skip the rest" with mixed rows, and an unchanged sign-in-only title.
 - [x] 3.6 RTL for the consent row: logical Tailwind utilities and logical CSS properties only (`ms-*`/`me-*`, `ps-*`/`pe-*`, `text-start`, `inset-inline-*`); no directional icon added, so nothing is mirrored. Verification: a case in `SigninConsentRow.spec.tsx` rendering under `dir="rtl"`, plus `npm exec nx lint catalog` (no physical-direction utilities).
@@ -128,7 +128,7 @@ Before starting: the throwaway debug patch from exploration (`apps/chat-api/src/
   - map rows to `SigninConsentRow`: display name and icon from `useDeployments().items` matched by id, through `resolveCatalogIconUrl`, falling back to the last id segment; origin via `resolveConsentApplicationOrigin` with `useUser().user?.bucket`; `hasAdminRights` from `useUser().user?.isAdmin`;
   - the labels via `t()` in the memoised `labels`;
   - `onDeclineAll` calling both hooks' `declineAll`.
-  - consent-only provider cleanup for report `4xx`, with the error rethrown for the expiry announcement; verify the pending event is removed and the idle channel can disconnect, sign-in `4xx` remains pending, and a late failed report never removes a replacement channel's event.
+  - consent-only provider cleanup for terminal report `4xx`, excluding `408`/`429`, with the error rethrown for the expiry announcement; verify the pending event is removed and the idle channel can disconnect, retryable consent and sign-in failures remain pending, and a late failed report never removes a replacement channel's event.
 
   Remove the slice-2 temporary "no consent UI yet" deny from `apps/chat/src/context/ClientChannelContext.tsx` and its test. Verification: extend `apps/chat/src/components/SigninInterruptDialog/tests/SigninInterruptDialog.spec.tsx`: a consent event renders a row with name, id and origin; Allow calls grant then report; Refuse reports `denied` and records the refusal; a mixed list shows both kinds. Extend `apps/chat/src/context/tests/ClientChannelContext.spec.tsx` with fake timers: a valid question is added and deduplicated; consent and sign-in questions coexist; an unexpired refusal denies new questions; a refusal expires after `CONSENT_REFUSAL_MEMORY_MS`; memory survives navigation but not provider remount; a pending consent event pins the channel past the idle disconnect; overlay changes are read by the active stream. Keep the real auto-denial and failed-report coverage from slice 2. Run `npm run test:file -- apps/chat/src/components/SigninInterruptDialog/tests/SigninInterruptDialog.spec.tsx` and `npm run test:file -- apps/chat/src/context/tests/ClientChannelContext.spec.tsx`.
 - [x] 3.9 Docs for slice 3:
@@ -161,8 +161,17 @@ Before starting: the throwaway debug patch from exploration (`apps/chat-api/src/
 
   Final fix verification on December 15, 2026: Nx hook lint and typecheck passed (28 existing lint warnings); docs, spec references, strict OpenSpec validation, changed-file formatting and `git diff --check` passed. The theming, i18n and UI-kit diff scanners found no candidates. Five-axis self-review found no remaining blocker: the fix preserves request/report behavior, remains a small headless change with no new host coupling or authorization changes, and bounds deduplication state to pending requests. No rendering or breakpoint behavior changed. The full aggregate was not rerun.
 
-## 5. Follow-ups (out of scope, record as issues)
+- [x] 4.3 Address PR #10325 review: remove temporary client-channel debug logging; share self-consent and report-expiry policies; enforce self-consent inside the reusable hook with a single row identity; keep `408`/`429` reports retryable; separate consent outcome announcements from sign-in progress; share consent action rules between footer and card layouts; extract consent handling from the SSE reader. Record the follow-up disposition in section 5 before archiving.
 
-- [ ] 5.1 File the QuickApps issue: `src/quickapp/project/_project_access_preflight.py` should recognise `403 resource_consent_required`, ask through `interact` with the received `X-DIAL-CLIENT-CHANNEL-ID`, repeat the read after `success`, and stop telling the user an administrator must approve when their consent would do. Verification: issue link recorded on #10309.
-- [ ] 5.2 File the Core question: forbid `/` in the application-chosen part of a client-channel RPC id, or use an unambiguous prefix separator, and offer a way for a client to resolve an alias (design.md D6). Verification: issue link recorded on #10309.
-- [ ] 5.3 File the Chat follow-up for "asking before the start": `403 resource_consent_required` with `applications` on `completions` is reduced to its message by `apps/chat-api/src/conversations/generation/chat-completions.adapter.ts`. Verification: issue link recorded on #10309.
+  Review-fix verification on December 15, 2026: all nine focused Nx suites passed (212 tests); lint and typecheck passed for Chat, catalog and chat-hooks plus their target dependencies. Docs validation, spec references and strict OpenSpec validation passed. Existing lint/spec warnings remain unrelated. The theming, i18n and UI-kit diff scanners found no candidates. Five-axis review found no remaining blocker in these fixes; authorization is enforced before reads/grants, report retries never grant twice, state remains bounded, and existing mobile/RTL rendering is preserved. The full aggregate was not rerun.
+
+## 5. Follow-up disposition
+
+The change was reopened after PR #10325 review because its issue-filing tasks were unfinished. On December 15, 2026, the user explicitly accepted the QuickApps interaction and requested dropping the Core and before-start follow-ups for now, then archiving again. No follow-up issues were filed, and deferred work is not claimed as implemented.
+
+- [x] 5.1 Resolve the QuickApps follow-up: the user now receives `resource/consent` through `interact` and explicitly requested closure. The original issue-filing task is no longer required. This records the user's acceptance, not an independently rerun upstream end-to-end test.
+
+Deferred by explicit user decision, removed from this change's task checklist:
+
+- 5.2: the Core RPC-id separator ambiguity and alias-resolution question (design.md D6). No Core fix or issue is claimed; strict self-consent equality remains, and the documented ambiguity is accepted for this change.
+- 5.3: handling `403 resource_consent_required` returned directly on `completions` before an application starts. This remains a non-goal. This feature asks only when a consent event arrives after subscription; no before-start handling or follow-up issue is claimed.

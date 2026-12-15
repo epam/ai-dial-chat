@@ -307,7 +307,7 @@ describe('ClientChannelProvider', () => {
     expect(result.current.channelId).toBeNull();
   });
 
-  it.each([400, 401, 403, 404, 409, 429])(
+  it.each([400, 401, 403, 404, 409])(
     'removes an expired consent report on %s and resumes idle disconnect',
     async (status) => {
       const { controlled, result } = await connectConsentChannel();
@@ -359,6 +359,8 @@ describe('ClientChannelProvider', () => {
 
   it.each([
     new Error('offline'),
+    new ApiRequestError('Timed out', new Response(null, { status: 408 })),
+    new ApiRequestError('Throttled', new Response(null, { status: 429 })),
     new ApiRequestError('Unavailable', new Response(null, { status: 502 })),
   ])(
     'keeps consent pending on a retryable report failure: %s',

@@ -348,9 +348,13 @@ belongs to `ClientChannelProvider`, survives conversation navigation, and is los
 on reload. `rememberConsentRefusal` records explicit refusals; failed automatic
 denials are swallowed without retry. Other valid questions become consent rows
 in the shared interrupt dialog and pin the channel until answered.
-The headless `useResourceConsentInterrupt` groups questions by application, loads
+The headless `useResourceConsentInterrupt` independently denies foreign targets
+before grouping or loading, using the same self-consent policy as the provider.
+It groups valid questions by application, using the row id as the single identity
+for status reads and grants, loads
 status through the BFF consent adapter, grants before reporting success, and
-offers report-only retry for network/server failures. Consent report `4xx`
+offers report-only retry for network/server failures and HTTP `408`/`429`.
+Other consent report `4xx`
 releases the provider's event and is rethrown for an expiry announcement;
 sign-in report failures retain their existing pending behavior.
 
@@ -362,8 +366,10 @@ acknowledgement for an already-removed request does not retain its id.
 The app-edge consent hook binds the BFF read and grant operations; the catalog
 receives only resolved names, icon URLs, origins, rights and translated labels.
 A consent row keeps its identity and Refuse action real while access details
-load behind an independently timed kit skeleton. The shared live region
-announces loading and outcomes. One consent has a Refuse/Allow footer; mixed
+load behind an independently timed kit skeleton. Separate always-mounted live
+regions announce consent outcomes and sign-in/loading progress, so unrelated
+sign-in changes do not repeat the last consent outcome.
+One consent has a Refuse/Allow footer; mixed
 lists use a request-count title and independent actions. Explicit Refuse records
 the ten-minute memory before reporting denied; "Skip the rest" denies without
 remembering. Failed grants also deny without memory. Pending reports can only

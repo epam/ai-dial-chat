@@ -39,8 +39,8 @@ The three slices ship as three PRs under this one change. Each slice updates its
 ## Non-goals
 
 - The "My consents" settings page, the star in new applications, the author's consent on save (separate issues).
-- The "asking before the start" refusal: `403 resource_consent_required` with `applications` returned directly on `completions` when an application declares a `required` star. Today `chat-completions.adapter.ts` keeps only `message`, so Chat shows it as an ordinary stream error. This is recorded in design.md as a follow-up.
-- Any change in QuickApps or Core. QuickApps today turns every project 403 into `project_access_denied` and does not ask, and a follow-up is needed there (see design.md).
+- The "asking before the start" refusal: `403 resource_consent_required` with `applications` returned directly on `completions` when an application declares a `required` star. Today `chat-completions.adapter.ts` keeps only `message`, so Chat shows it as an ordinary stream error. The user dropped this follow-up from the change on December 15, 2026; consent is requested only through events received after subscription.
+- Any change in QuickApps or Core. The user now receives QuickApps consent questions through `interact` and accepted closing that follow-up on December 15, 2026. The Core RPC-id separator and alias questions are deferred by user decision, not fixed by this change (see design.md D6).
 - Explicit (non-star) resource entries: only the star is ever asked about.
 
 ## Alternatives considered

@@ -82,7 +82,7 @@ Alternative: rename `PendingSigninEventKind` to a neutral `PendingClientChannelE
 
 Core prepends the asker's id to whatever the application sent, `/` included. So `applications/b/A` sending id `x/<uuid>` with `application: "applications/b/A/x"` passes the check, and Chat cannot tell that from a genuine question by `applications/b/A/x`. The exposure is narrow: the impersonated id must extend the asker's own path. But Chat cannot close it alone.
 
-Mitigation: keep strict equality and record the question for Core, to forbid `/` in the application-chosen part or to use an unambiguous separator. With a user token the prefix is a UUID, so such questions are always denied, which is also why the debug `interact` from exploration can no longer show the dialog.
+Current guard: keep strict equality. A Core restriction on `/` in the application-chosen part or an unambiguous separator would resolve the ambiguity, but no Core fix or issue is claimed here. On December 15, 2026, the user explicitly deferred this question and accepted the documented limitation for this change. With a user token the prefix is a UUID, so such questions are always denied, which is also why the debug `interact` from exploration can no longer show the dialog.
 
 Aliases: Core lets an application be called by an alias and puts that alias in `applications`. Chat has no API to resolve an alias, so a question through an alias fails the equality check and is denied. Accepted until Core offers resolution (see Open Questions).
 
@@ -90,26 +90,26 @@ Aliases: Core lets an application be called by an alias and puts that alias in `
 
 The hook lives in `libs/chat-hooks/src/resource-consent/` and is exported from the existing `./external-services` entry point, which already carries the sign-in interrupt that the same app component imports. No new entry point and no bundle change.
 
-Rows are keyed by `askingAppId`, and each holds the ids merged into it. The row state machine:
+The hook enforces `application === askingAppId` before any grouping or status read, sharing the policy with the provider. Foreign targets receive a best-effort denial without a row, grant or refusal memory. Valid rows use `id: askingAppId` as their single application identity, and each holds only the valid ids merged into it. The row state machine:
 
 ```
 loading --ok--> ready --Allow--> granting --ok--> reporting(success) --ok--> removed
    |              |                  |                    |
    |              |                  +--fail--> reporting(denied) --> removed (grantFailed)
-   |              |                                       +--4xx--> removed (expired)
-   |              |                                       +--net/5xx--> reportError --Retry--> reporting
+   |              |                                       +--terminal 4xx--> removed (expired)
+   |              |                                       +--net/408/429/5xx--> reportError --Retry--> reporting
    |              +--Refuse--> remember + reporting(denied) --> removed / reportError
    +--fail--> loadError --Retry--> loading     (Refuse available in every non-busy state)
 ```
 
-- The report outcome is classified with `getApiErrorDetails(error).status` (`libs/chat-hooks/src/api-error/api-error.ts`). `4xx` ends the row, anything else (a network error or `5xx`) offers Retry.
-- For consent events only, the provider removes a pending event after a report answers `4xx`, then rethrows the error so the hook announces expiry. Cleanup uses the same channel-identity guard and idle/route lifecycle as a successful report. Sign-in report failures keep their existing behavior. Slice 3 verifies this path after the temporary no-UI denial is removed.
+- The report outcome is classified with `getApiErrorDetails(error).status` (`libs/chat-hooks/src/api-error/api-error.ts`) and the shared `isResourceConsentReportExpired` helper. Terminal `4xx` other than `408`/`429` ends the row; network, timeout, rate-limit and server failures offer Retry.
+- For consent events only, the provider removes a pending event after a terminal report `4xx` other than `408`/`429`, then rethrows the error so the hook announces expiry. Cleanup uses the same channel-identity guard and idle/route lifecycle as a successful report. Sign-in report failures keep their existing behavior. Slice 3 verifies this path after the temporary no-UI denial is removed.
 - Grant uses the declared `access` of the `*` entry when there is one, and `["read", "write"]` otherwise.
 - The load uses `AbortController` with a cancelled guard, per the project's `useFavicon` pattern.
 - `declineAll()` refuses every row with `denied`, without recording refusals, for the dialog's "Skip the rest".
 - Resolved-id deduplication lasts only while that request remains in `pendingEvents`, not for the channel lifetime. Remove resolved ids when their requests leave the list, and do not retain an id when its report finishes after removal. A later request may reuse the same id on the same channel and gets a fresh row and status read; still-pending duplicate delivery and report-only retries retain their existing behavior.
 
-The hook returns memoised rows: `{ id: askingAppId, eventIds, application, access, isAdminConsented, isLoading, loadError, isProcessing, isReportRetry, error }`.
+The hook returns memoised rows: `{ id: askingAppId, eventIds, access, isAdminConsented, isLoading, loadError, isProcessing, isReportRetry, error }`.
 
 Alternative: one row per event id, as sign-ins do. Rejected. Two identical questions from one application in one call would show two identical rows, and answering one would leave the other blocking the channel.
 
@@ -136,7 +136,7 @@ Alternative: fetch the application (`GET /v1/applications/...`) per row. Rejecte
 - new `SigninInterruptDialogLabels` fields with English defaults.
 
 The new `SigninConsentRow` component renders a row. Dialog changes:
-- it closes the popup when both lists are empty, keeping its hidden `LiveRegion` mounted outside the popup so the final resolution is announced;
+- it closes the popup when both lists are empty, keeping separate hidden consent-outcome and sign-in/loading `LiveRegion` instances mounted outside the popup so final resolutions are announced without repeating a stale consent outcome on a sign-in update;
 - `isSingle` also covers a single consent row, with its own title and Refuse / Allow footer;
 - the list title switches to `multipleRequestsTitle(total)` when any consent row is present;
 - "Skip the rest" keeps calling `onDeclineAll`, and the app's handler calls both hooks' `declineAll`.
@@ -160,8 +160,8 @@ A new key module `apps/chat/src/constants/i18n-keys/resource-consent.ts` (`Resou
 
 ## Risks / Trade-offs
 
-- [No application asks yet] → End-to-end ("the repeated access succeeds") is unverifiable until QuickApps asks. Unit and component tests cover Chat. A follow-up for QuickApps: recognise `resource_consent_required` in `_project_access_preflight.py`, call `interact`, repeat the read, and stop telling the user an administrator must approve when their own consent would do.
-- [Prefix ambiguity (D6)] → Strict equality plus deny. Question raised with Core.
+- [QuickApps interaction] → The user now receives `resource/consent` through `interact` and accepted closing the upstream follow-up on December 15, 2026. Unit and component tests cover Chat; an upstream end-to-end retry was not independently rerun for this closure.
+- [Prefix ambiguity (D6)] → Strict equality remains. The ambiguity is documented and accepted for this change; the user deferred the Core question on December 15, 2026. No issue or upstream fix is claimed.
 - [Aliases always denied] → Accepted. An application called through an alias continues without data, as today.
 - [The `["read","write"]` fallback is the main path] → QuickApps declare no star (`entries: []`), so nearly every question takes the fallback, the least conservative choice. Kept because QuickApps write into projects, and read-only would make Allow look successful while writes still fail. The row text states "all your data in DIAL with your rights" plainly.
 - [Overlay off: consent denied, sign-ins left unanswered] → Deliberate asymmetry. Changing sign-ins is out of scope.
@@ -178,6 +178,6 @@ Each slice reverts on its own in reverse order. There is no persisted data. The 
 
 ## Open Questions
 
-- What Core's `report` returns for a question the application stopped waiting for. The spec treats any `4xx` as "expired" and anything else as retryable, so the answer only confirms which branch a late answer takes. It can be checked with a local debug panel like the one used during exploration.
+- What Core's `report` returns for a question the application stopped waiting for. The spec treats terminal `4xx` other than `408`/`429` as "expired" and anything else as retryable, so the answer only confirms which branch a late answer takes. It can be checked with a local debug panel like the one used during exploration.
 - The exact id form of a config-declared application in the `resource/consent` prefix (assumed: no `applications/` prefix → Administrators). A different form only changes `resolveConsentApplicationOrigin`.
 - Whether Core will restrict `/` in the application-chosen id part (D6) or offer alias resolution. Either would relax a deny rule later without changing this design.

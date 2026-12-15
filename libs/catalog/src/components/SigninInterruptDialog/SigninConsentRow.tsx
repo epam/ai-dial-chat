@@ -22,6 +22,7 @@ import {
   type SigninConsentRow as ConsentRow,
   type SigninInterruptDialogProps,
 } from '../../models/signin-interrupt-dialog';
+import { getConsentRowActions } from '../../utils/consent-row-actions';
 import { resolveSigninInterruptLabels } from '../../utils/signin-interrupt';
 import styles from './SigninConsentRow.module.scss';
 
@@ -68,6 +69,12 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
     () => resolveSigninInterruptLabels(labelsProp),
     [labelsProp],
   );
+  const [refuseAction, allowAction] = getConsentRowActions(row, labels, {
+    onAllowConsent,
+    onRefuseConsent,
+    onRetryConsentReport,
+    textClassName: consentActionClassName,
+  });
   const errorId = useId();
   const {
     showPlaceholder,
@@ -203,33 +210,15 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
       {showActions && (
         <div className="flex flex-col gap-2 tablet-up:flex-row tablet-up:justify-end">
           <Button
-            label={labels.refuse}
-            variant={ButtonVariant.Neutral}
-            appearance={ButtonAppearance.Outlined}
+            {...refuseAction}
             size={ElementSize.Small}
             className="min-h-11 tablet-up:min-h-0"
-            textClassName={consentActionClassName}
-            disabled={row.isProcessing || row.isReportRetry || !onRefuseConsent}
-            onClick={() => onRefuseConsent?.(row.id)}
           />
           <Button
-            label={row.isReportRetry ? labels.retry : labels.allow}
-            variant={ButtonVariant.Primary}
+            {...allowAction}
             size={ElementSize.Small}
             className="min-h-11 tablet-up:min-h-0"
-            textClassName={consentActionClassName}
-            disabled={
-              row.isProcessing ||
-              (row.isReportRetry
-                ? !onRetryConsentReport
-                : row.isLoading || !!row.loadErrorMessage || !onAllowConsent)
-            }
             aria-describedby={errorMessage ? errorId : undefined}
-            onClick={() =>
-              row.isReportRetry
-                ? onRetryConsentReport?.(row.id)
-                : onAllowConsent?.(row.id)
-            }
           />
         </div>
       )}

@@ -4264,6 +4264,11 @@ the pending list to `useSigninInterrupt`. These exports are available through
 `./utils`. `CONSENT_REFUSAL_MEMORY_MS` is ten minutes; the host provider owns the
 per-tab refusal memory, not this library.
 
+`shouldAutoDenyResourceConsent(event)` enforces exact equality between the target
+`application` and `askingAppId`. `isResourceConsentReportExpired(status)` identifies
+terminal report `4xx` statuses, excluding retryable `408` and `429`. The provider
+and headless hook share these helpers through `./utils`.
+
 `resolveConsentApplicationOrigin(applicationId, userBucket)` is available through
 `./external-services`. It returns the catalog's `ResourceConsentOrigin`: `Own`
 for the user's bucket, `Published` for `public`, `Administrators` for an id
@@ -4313,6 +4318,10 @@ their correlation ids into `ResourceConsentInterruptRow.eventIds`. It loads each
 row's `ResourceConsentStatus` once through an injected, cancellable `getConsent`
 callback. `access` comes from the star entry, or defaults to read/write.
 
+The hook also enforces self-consent before loading or grouping: foreign targets
+are reported denied without a row, grant or refusal memory. Valid rows use `id`
+as the single canonical application identity for status reads and grants.
+
 `UseResourceConsentInterruptOptions` takes `pendingEvents`, `channelId`,
 `getConsent`, `grantConsent`, `reportEvent`, `rememberConsentRefusal` and an
 optional `getApplicationName` for announcements. It configures no API client and
@@ -4323,17 +4332,18 @@ late actions from the replacement's questions.
 stable `allow`, `refuse`, `retryLoad`, `retryReport`, `declineAll` actions. Allow
 grants first, then reports success; grant failure reports denied without refusal
 memory. Refuse remembers first, then reports denied. Skip-all denies idle rows
-without remembering refusals. Report `4xx` resolves the row as expired; network
-and server failures retain only outstanding ids for a report-only retry that
+without remembering refusals. Report `4xx`, except `408` and `429`, resolves the
+row as expired; network, timeout, rate-limit and server failures retain only
+outstanding ids for a report-only retry that
 never repeats the grant. The host report callback must also release its pending
-event on terminal `4xx`.
+event on terminal `4xx`, excluding `408` and `429`.
 
 Resolved ids suppress duplicate delivery only while the corresponding request
 remains in `pendingEvents`. Once it leaves, a later question may reuse the same
 id on the same channel and receives a fresh row and status read. A report that
 finishes after its request leaves does not retain the id.
 
-Rows expose `application`, `access`, `isAdminConsented`, `isLoading`, `loadError`,
+Rows expose `id`, `access`, `isAdminConsented`, `isLoading`, `loadError`,
 `isProcessing`, `isReportRetry`, and `error` alongside their ids. Load/report
 errors use `ResourceConsentRowError`. `ResourceConsentAnnouncement` carries a
 name and `ResourceConsentAnnouncementKind` (`Allowed`, `Refused`, `Expired`,

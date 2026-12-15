@@ -4,11 +4,14 @@ import {
   EXTERNAL_SERVICE_SIGNIN_METHOD,
   getApiErrorDetails,
   isResourceConsentEvent,
+  isResourceConsentReportExpired,
   parseExternalServiceUrl,
   parseResourceConsentEvent,
   PendingClientChannelEvent,
+  PendingResourceConsentEvent,
   PendingSigninEventKind,
   RESOURCE_CONSENT_METHOD,
+  shouldAutoDenyResourceConsent,
   TOOLSET_SIGNIN_METHOD,
 } from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
@@ -35,10 +38,6 @@ import {
   unsubscribeClientChannel,
 } from '../server-api/client-channel';
 import { ROUTES } from '../types/routes';
-import {
-  describeClientChannelDebugError,
-  logClientChannelDebug,
-} from '../utils/client-channel-debug';
 import { useFeatureFlag } from './AppConfigContext';
 import { useGeneration } from './GenerationContext';
 
@@ -64,7 +63,7 @@ interface ClientChannelContextValue {
   /** Remembers a refused application's consent questions for ten minutes in this tab. */
   rememberConsentRefusal: (askingAppId: string) => void;
   /**
-   * Reports `{ id: eventId, result }` back to DIAL Core and removes the event on success. Consent-only 4xx failures also remove the expired event, then rethrow; all other failures leave it pending.
+   * Reports `{ id: eventId, result }` back to DIAL Core and removes the event on success. Consent-only terminal 4xx failures (except 408/429) also remove the expired event, then rethrow; all other failures leave it pending.
    * With `channelId`, reports only on that channel: it throws without a request when the current channel is another one, and removes nothing when the channel changed while the report was in flight.
    */
   reportEvent: (
@@ -93,10 +92,6 @@ const parseClientChannelEvent = (
 ): PendingClientChannelEvent | null => {
   try {
     const parsed = JSON.parse(payload) as ClientChannelRpcRequest;
-    logClientChannelDebug('RPC received', {
-      method: parsed.method,
-      eventId: parsed.id,
-    });
     if (typeof parsed.id !== 'string') return null;
 
     if (parsed.method === RESOURCE_CONSENT_METHOD) {
@@ -129,11 +124,7 @@ const parseClientChannelEvent = (
     }
 
     return null;
-  } catch (error) {
-    logClientChannelDebug('RPC parsing failed', {
-      payloadLength: payload.length,
-      ...describeClientChannelDebugError(error),
-    });
+  } catch {
     return null;
   }
 };
@@ -175,25 +166,6 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
   const [pendingEvents, setPendingEvents] = useState<
     PendingClientChannelEvent[]
   >([]);
-
-  useEffect(() => {
-    logClientChannelDebug('provider state', {
-      channelId,
-      liveChatInteraction: isEnabled,
-      consentUiEnabled: isConsentUiEnabled,
-      isStreamingCapablePage,
-      pendingEvents: pendingEvents.map((event) => ({
-        id: event.id,
-        kind: event.kind,
-      })),
-    });
-  }, [
-    channelId,
-    isEnabled,
-    isConsentUiEnabled,
-    isStreamingCapablePage,
-    pendingEvents,
-  ]);
 
   const isActiveRef = useRef(isActive);
   // Sync before effects fire so callbacks always see the latest value — see client-channel-protocol spec.
@@ -238,26 +210,21 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     setPendingEvents(Array.from(eventsMapRef.current.values()));
   }, []);
 
+  const hasHandledEvent = useCallback(
+    (eventId: string) =>
+      eventsMapRef.current.has(eventId) || resolvedIdsRef.current.has(eventId),
+    [],
+  );
+
   const addEvent = useCallback(
     (event: PendingClientChannelEvent) => {
-      if (
-        eventsMapRef.current.has(event.id) ||
-        resolvedIdsRef.current.has(event.id)
-      ) {
-        logClientChannelDebug('event skipped: duplicate or resolved', {
-          eventId: event.id,
-          kind: event.kind,
-        });
+      if (hasHandledEvent(event.id)) {
         return;
       }
-      logClientChannelDebug('event queued', {
-        eventId: event.id,
-        kind: event.kind,
-      });
       eventsMapRef.current.set(event.id, event);
       syncPendingEvents();
     },
-    [syncPendingEvents],
+    [hasHandledEvent, syncPendingEvents],
   );
 
   const removeEvent = useCallback(
@@ -335,6 +302,39 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     if (!done) demandRef.current.delete(value);
   }, []);
 
+  const handleConsentEvent = useCallback(
+    (event: PendingResourceConsentEvent) => {
+      if (hasHandledEvent(event.id)) return;
+      const now = Date.now();
+      for (const [application, expiresAt] of consentRefusalsRef.current) {
+        if (expiresAt <= now) consentRefusalsRef.current.delete(application);
+      }
+      if (
+        !shouldAutoDenyResourceConsent(event) &&
+        !consentRefusalsRef.current.has(event.askingAppId) &&
+        isConsentUiEnabledRef.current
+      ) {
+        addEvent(event);
+        return;
+      }
+      const currentChannelId = channelIdRef.current;
+      if (!currentChannelId) return;
+      resolvedIdsRef.current.add(event.id);
+      const denyEvent = async () => {
+        try {
+          await reportClientChannel(currentChannelId, {
+            id: event.id,
+            result: ClientChannelReportResult.Denied,
+          });
+        } catch {
+          return;
+        }
+      };
+      void denyEvent();
+    },
+    [addEvent, hasHandledEvent],
+  );
+
   const readStream = useCallback(
     async (body: ReadableStream<Uint8Array>, signal: AbortSignal) => {
       const reader = body.getReader();
@@ -346,14 +346,7 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
           const { done, value } = await reader.read();
           if (done) break;
 
-          const chunk = decoder.decode(value, { stream: true });
-          logClientChannelDebug('SSE chunk received', {
-            channelId: channelIdRef.current,
-            bytes: value.byteLength,
-            hasDataPrefix: chunk.includes('data:'),
-            hasNewline: chunk.includes('\n'),
-          });
-          buffer += chunk;
+          buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
           buffer = lines.pop() ?? '';
 
@@ -362,88 +355,19 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
             if (!trimmed || trimmed.startsWith(':')) continue;
             if (!trimmed.startsWith('data:')) continue;
             const event = parseClientChannelEvent(trimmed.slice(5).trim());
-            if (!event) {
-              logClientChannelDebug('RPC ignored: unsupported or malformed');
-              continue;
-            }
+            if (!event) continue;
             if (isResourceConsentEvent(event)) {
-              if (
-                eventsMapRef.current.has(event.id) ||
-                resolvedIdsRef.current.has(event.id)
-              ) {
-                logClientChannelDebug(
-                  'consent skipped: duplicate or resolved',
-                  {
-                    eventId: event.id,
-                  },
-                );
-                continue;
-              }
-              const now = Date.now();
-              for (const [
-                application,
-                expiresAt,
-              ] of consentRefusalsRef.current) {
-                if (expiresAt <= now)
-                  consentRefusalsRef.current.delete(application);
-              }
-              const shouldDeny =
-                event.application !== event.askingAppId ||
-                consentRefusalsRef.current.has(event.askingAppId) ||
-                !isConsentUiEnabledRef.current;
-              logClientChannelDebug('consent eligibility', {
-                eventId: event.id,
-                askingAppId: event.askingAppId,
-                application: event.application,
-                foreignApplication: event.application !== event.askingAppId,
-                recentlyRefused: consentRefusalsRef.current.has(
-                  event.askingAppId,
-                ),
-                consentUiEnabled: isConsentUiEnabledRef.current,
-                shouldDeny,
-              });
-              if (shouldDeny) {
-                const currentChannelId = channelIdRef.current;
-                if (currentChannelId) {
-                  resolvedIdsRef.current.add(event.id);
-                  const denyEvent = async () => {
-                    try {
-                      await reportClientChannel(currentChannelId, {
-                        id: event.id,
-                        result: ClientChannelReportResult.Denied,
-                      });
-                      logClientChannelDebug(
-                        'automatic consent denial completed',
-                        {
-                          eventId: event.id,
-                        },
-                      );
-                    } catch (error) {
-                      logClientChannelDebug('automatic consent denial failed', {
-                        eventId: event.id,
-                        ...describeClientChannelDebugError(error),
-                      });
-                      return;
-                    }
-                  };
-                  void denyEvent();
-                }
-                continue;
-              }
+              handleConsentEvent(event);
+            } else {
+              addEvent(event);
             }
-            addEvent(event);
           }
         }
       } finally {
-        logClientChannelDebug('SSE reader stopped', {
-          channelId: channelIdRef.current,
-          aborted: signal.aborted,
-          bufferedCharacters: buffer.length,
-        });
         reader.releaseLock();
       }
     },
-    [addEvent],
+    [addEvent, handleConsentEvent],
   );
 
   const connectRef = useRef<() => Promise<void>>(async () => undefined);
@@ -489,15 +413,10 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
 
       attemptRef.current = 0;
       channelIdRef.current = newChannelId;
-      logClientChannelDebug('channel connected', { channelId: newChannelId });
       setChannelId(newChannelId);
       resolveChannelWaiters(newChannelId);
 
       await readStream(body, controller.signal);
-      logClientChannelDebug('SSE stream ended', {
-        channelId: newChannelId,
-        aborted: controller.signal.aborted,
-      });
 
       if (isCurrent()) {
         if (abortControllerRef.current === controller) {
@@ -506,11 +425,6 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
         scheduleReconnect();
       }
     } catch (error) {
-      logClientChannelDebug('channel connection ended with error', {
-        reconnectChannelId,
-        aborted: controller.signal.aborted,
-        ...describeClientChannelDebugError(error),
-      });
       if (isCurrent()) {
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
@@ -579,10 +493,6 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
   }, [acquireDemand, beginConnectionAttempt]);
 
   const disconnect = useCallback(() => {
-    logClientChannelDebug('channel disconnecting', {
-      channelId: channelIdRef.current,
-      pendingEventCount: eventsMapRef.current.size,
-    });
     connectionGenerationRef.current += 1;
     clearRetryTimeout();
     clearIdleDisconnectTimeout();
@@ -749,17 +659,11 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
       let hasReportError = false;
       try {
         await reportClientChannel(currentChannelId, { id: eventId, result });
-        logClientChannelDebug('event report completed', { eventId, result });
       } catch (error) {
-        logClientChannelDebug('event report failed', {
-          eventId,
-          result,
-          ...describeClientChannelDebugError(error),
-        });
         const event = eventsMapRef.current.get(eventId);
         if (!event || !isResourceConsentEvent(event)) throw error;
         const { status } = await getApiErrorDetails(error);
-        if (status == null || status < 400 || status >= 500) throw error;
+        if (!isResourceConsentReportExpired(status)) throw error;
         if (channelIdRef.current !== currentChannelId) throw error;
         reportError = error;
         hasReportError = true;

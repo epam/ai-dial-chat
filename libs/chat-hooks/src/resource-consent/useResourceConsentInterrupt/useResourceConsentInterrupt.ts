@@ -11,6 +11,10 @@ import {
   useState,
 } from 'react';
 import { getApiErrorDetails } from '../../api-error/api-error';
+import {
+  isResourceConsentReportExpired,
+  shouldAutoDenyResourceConsent,
+} from '../../shared/client-channel';
 import type {
   ResourceConsentAnnouncement,
   ResourceConsentInterruptRow,
@@ -60,7 +64,6 @@ export const useResourceConsentInterrupt = (
       Array.from(rowStatesRef.current.values(), (row) => ({
         id: row.id,
         eventIds: [...row.eventIds],
-        application: row.application,
         access: [...row.access],
         isAdminConsented: row.isAdminConsented,
         isLoading: row.isLoading,
@@ -82,7 +85,7 @@ export const useResourceConsentInterrupt = (
       publish();
       try {
         const status = await optionsRef.current.getConsent(
-          row.application,
+          row.id,
           controller.signal,
         );
         if (!isCurrent(row) || controller.signal.aborted) return;
@@ -106,6 +109,21 @@ export const useResourceConsentInterrupt = (
     [isCurrent, publish],
   );
 
+  const denyForeignApplication = useCallback(
+    async (eventId: string, channelId?: string | null) => {
+      try {
+        await optionsRef.current.reportEvent(
+          eventId,
+          ReportClientChannelDtoResultEnum.Denied,
+          channelId,
+        );
+      } catch {
+        return;
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     if (channelRef.current !== options.channelId) {
       rowStatesRef.current.forEach((row) => row.loadController?.abort());
@@ -121,13 +139,17 @@ export const useResourceConsentInterrupt = (
     const applications = new Set<string>();
     for (const event of options.pendingEvents) {
       if (resolvedIdsRef.current.has(event.id)) continue;
+      if (shouldAutoDenyResourceConsent(event)) {
+        resolvedIdsRef.current.add(event.id);
+        void denyForeignApplication(event.id, options.channelId);
+        continue;
+      }
       applications.add(event.askingAppId);
       let row = rowStatesRef.current.get(event.askingAppId);
       if (!row) {
         row = {
           id: event.askingAppId,
           eventIds: [],
-          application: event.application,
           access: [ResourceAccess.Read, ResourceAccess.Write],
           isAdminConsented: false,
           isLoading: true,
@@ -152,7 +174,13 @@ export const useResourceConsentInterrupt = (
       }
     }
     publish();
-  }, [options.pendingEvents, options.channelId, load, publish]);
+  }, [
+    options.pendingEvents,
+    options.channelId,
+    denyForeignApplication,
+    load,
+    publish,
+  ]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -180,7 +208,7 @@ export const useResourceConsentInterrupt = (
         } catch (error) {
           const { status } = await getApiErrorDetails(error);
           if (!isCurrent(row)) return;
-          if (status == null || status < 400 || status >= 500) continue;
+          if (!isResourceConsentReportExpired(status)) continue;
           row.hasExpiredReport = true;
         }
         if (!isCurrent(row)) return;
@@ -201,9 +229,7 @@ export const useResourceConsentInterrupt = (
           kind: row.hasExpiredReport
             ? ResourceConsentAnnouncementKind.Expired
             : row.resolution,
-          name:
-            optionsRef.current.getApplicationName?.(row.application) ??
-            row.application,
+          name: optionsRef.current.getApplicationName?.(row.id) ?? row.id,
         });
       }
       publish();
@@ -228,7 +254,7 @@ export const useResourceConsentInterrupt = (
       row.resolution = ResourceConsentAnnouncementKind.Allowed;
       publish();
       try {
-        await optionsRef.current.grantConsent(row.application, [...row.access]);
+        await optionsRef.current.grantConsent(row.id, [...row.access]);
       } catch {
         if (!isCurrent(row)) return;
         row.reportResult = ReportClientChannelDtoResultEnum.Denied;

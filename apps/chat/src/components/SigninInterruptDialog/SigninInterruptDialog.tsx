@@ -19,7 +19,8 @@ import {
 } from '@epam/ai-dial-chat-hooks/external-services';
 import { isResourceConsentEvent } from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
-import { memo, useCallback, useEffect, useMemo, type FC } from 'react';
+import { LiveRegion } from '@epam/ai-dial-ui-kit';
+import { memo, useCallback, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ButtonsI18nKeys,
@@ -38,7 +39,6 @@ import { useSigninInterrupt } from '../../hooks/toolsets/useSigninInterrupt';
 import { useToolsetLogin } from '../../hooks/toolsets/useToolsetLogin';
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { PRIMARY_LOCALE, resolveLocalizedText } from '../../utils/locale';
-import { logClientChannelDebug } from '../../utils/client-channel-debug';
 import { toSigninDialogAuthType } from '../../utils/toolsets';
 
 const getRowErrorKey = (
@@ -308,12 +308,12 @@ const SigninInterruptDialog: FC = () => {
     (): SigninConsentRow[] =>
       consent.rows.map((row) => ({
         id: row.id,
-        displayName: getApplicationName(row.application),
+        displayName: getApplicationName(row.id),
         iconUrl: resolveCatalogIconUrl(
-          items.find((item) => item.id === row.application)?.iconUrl,
+          items.find((item) => item.id === row.id)?.iconUrl,
         ),
-        applicationId: row.application,
-        origin: resolveConsentApplicationOrigin(row.application, user?.bucket),
+        applicationId: row.id,
+        origin: resolveConsentApplicationOrigin(row.id, user?.bucket),
         isReadOnly:
           row.access.length === 1 && row.access[0] === ResourceAccess.Read,
         hasAdminRights: user?.isAdmin === true,
@@ -353,69 +353,43 @@ const SigninInterruptDialog: FC = () => {
       }
     })();
 
-  useEffect(() => {
-    logClientChannelDebug('dialog state', {
-      isDialogEnabled,
-      liveChatInteraction: isLiveChatInteractionCapable,
-      consentUiEnabled: isLiveChatInteractionUiEnabled,
-      channelId,
-      signinEventCount: signinEvents.length,
-      consentEventCount: consentEvents.length,
-      consentRows: consentRows.map((row) => ({
-        id: row.id,
-        isLoading: row.isLoading,
-        isProcessing: row.isProcessing,
-        hasLoadError: !!row.loadErrorMessage,
-        hasReportError: !!row.errorMessage,
-      })),
-    });
-  }, [
-    isDialogEnabled,
-    isLiveChatInteractionCapable,
-    isLiveChatInteractionUiEnabled,
-    channelId,
-    signinEvents.length,
-    consentEvents.length,
-    consentRows,
-  ]);
-
   if (!isDialogEnabled) {
     return null;
   }
 
   return (
-    <SigninInterruptDialogView
-      rows={dialogRows}
-      consentRows={consentRows}
-      onAllowConsent={consent.allow}
-      onRefuseConsent={consent.refuse}
-      onRetryConsentLoad={consent.retryLoad}
-      onRetryConsentReport={consent.retryReport}
-      resolvedRows={dialogResolvedRows}
-      statusMessage={[
-        announcement
-          ? t(getAnnouncementKey(announcement), { name: announcement.name })
-          : '',
-        consentStatusMessage,
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      isOfflineUsageConsentShown={isOfflineUsageConsentShown}
-      offlineUsageConsent={offlineUsageConsent}
-      onOfflineUsageConsentChange={setOfflineUsageConsent}
-      onApiKeyChange={changeApiKey}
-      onLogin={login}
-      onDecline={decline}
-      onDeclineAll={handleDeclineAll}
-      onRetryReport={retryReport}
-      onLogInAll={isToolsetLoginAllEnabled ? logInAll : undefined}
-      canLogInAll={canLogInAll}
-      run={dialogRun}
-      onContinueRun={continueRun}
-      onStopRun={stopRun}
-      apiKeyFocusRequest={focusRequest}
-      labels={labels}
-    />
+    <>
+      <LiveRegion visuallyHidden>{consentStatusMessage}</LiveRegion>
+      <SigninInterruptDialogView
+        rows={dialogRows}
+        consentRows={consentRows}
+        onAllowConsent={consent.allow}
+        onRefuseConsent={consent.refuse}
+        onRetryConsentLoad={consent.retryLoad}
+        onRetryConsentReport={consent.retryReport}
+        resolvedRows={dialogResolvedRows}
+        statusMessage={
+          announcement
+            ? t(getAnnouncementKey(announcement), { name: announcement.name })
+            : ''
+        }
+        isOfflineUsageConsentShown={isOfflineUsageConsentShown}
+        offlineUsageConsent={offlineUsageConsent}
+        onOfflineUsageConsentChange={setOfflineUsageConsent}
+        onApiKeyChange={changeApiKey}
+        onLogin={login}
+        onDecline={decline}
+        onDeclineAll={handleDeclineAll}
+        onRetryReport={retryReport}
+        onLogInAll={isToolsetLoginAllEnabled ? logInAll : undefined}
+        canLogInAll={canLogInAll}
+        run={dialogRun}
+        onContinueRun={continueRun}
+        onStopRun={stopRun}
+        apiKeyFocusRequest={focusRequest}
+        labels={labels}
+      />
+    </>
   );
 };
 

@@ -1,12 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import {
   isResourceConsentEvent,
+  isResourceConsentReportExpired,
   parseResourceConsentEvent,
+  type PendingResourceConsentEvent,
   PendingSigninEventKind,
   RESOURCE_CONSENT_METHOD,
+  shouldAutoDenyResourceConsent,
 } from '../client-channel';
 
 const application = 'applications/public/folder/My%20App';
+
+describe('resource-consent policy', () => {
+  it.each([undefined, 200, 408, 429, 500, 503])(
+    'does not expire a retryable report status %s',
+    (status) => expect(isResourceConsentReportExpired(status)).toBe(false),
+  );
+
+  it.each([400, 401, 403, 404, 409])(
+    'expires terminal report status %s',
+    (status) => expect(isResourceConsentReportExpired(status)).toBe(true),
+  );
+
+  it('denies only a consent request targeting a different application', () => {
+    const event: PendingResourceConsentEvent = {
+      kind: PendingSigninEventKind.ResourceConsent,
+      id: `${application}/question`,
+      askingAppId: application,
+      application,
+    };
+    expect(shouldAutoDenyResourceConsent(event)).toBe(false);
+    expect(
+      shouldAutoDenyResourceConsent({ ...event, application: 'other' }),
+    ).toBe(true);
+  });
+});
 
 describe('parseResourceConsentEvent', () => {
   it('preserves the id and resolves the asking application', () => {

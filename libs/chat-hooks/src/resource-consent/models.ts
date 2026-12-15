@@ -22,8 +22,6 @@ export interface ResourceConsentInterruptRow {
   id: string;
   /** Unresolved RPC correlation ids merged into this row. */
   eventIds: string[];
-  /** Application requesting resource consent. */
-  application: string;
   /** Star access, or read/write when no star entry was declared. */
   access: ResourceAccess[];
   /** Administrator consent from the loaded status. */
@@ -64,7 +62,7 @@ export interface UseResourceConsentInterruptOptions {
     applicationId: string,
     access: ResourceAccess[],
   ) => Promise<unknown>;
-  /** Reports an event and releases it on success or terminal 4xx. */
+  /** Reports an event and releases it on success or terminal 4xx, except 408/429. */
   reportEvent: (
     eventId: string,
     result: ReportClientChannelDtoResultEnum,

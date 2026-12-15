@@ -88,6 +88,8 @@ The refusal memory SHALL live in the provider's memory only: per tab, lost on re
 
 It SHALL NOT construct or configure a client, read routes, app contexts, storage, i18n or feature flags. It SHALL group pending questions by `askingAppId` into one row per asking application. Allow and Refuse answer every question id merged into that row. A question that arrives while its application's row is pending SHALL join that row.
 
+Before grouping or loading, the hook SHALL enforce `application === askingAppId` using the shared self-consent policy. It SHALL report foreign targets `denied` without creating a row, reading or granting consent, or recording refusal memory, even if a host passes them directly. A failed automatic denial remains best-effort with no retry UI. Valid rows SHALL use `id: askingAppId` as the single canonical application identity for status reads and grants.
+
 It SHALL load the consent status once per row, abort the load on unmount or when the row goes away, and return memoised rows and stable action callbacks.
 
 Resolved-id deduplication SHALL last only while the corresponding request remains in `pendingEvents`. Once that request leaves, a later question with the same id on the same channel SHALL be handled as a fresh request. A report finishing after its request leaves SHALL NOT retain the id.
@@ -97,6 +99,14 @@ The access to post SHALL be the declared `access` of the `*` entry in `resourceC
 #### Scenario: Two questions from one application
 - **WHEN** two consent questions with different ids arrive from `applications/b/app-a`
 - **THEN** one row is shown, and Allow reports `success` for both ids
+
+#### Scenario: A reusable host passes a foreign target
+- **WHEN** a host passes a question whose target application differs from its asking application directly to the hook
+- **THEN** the hook reports denied without a row, status read, grant or refusal memory
+
+#### Scenario: Valid and foreign questions share an asking application
+- **WHEN** valid and foreign-target questions from one asking application arrive in either order
+- **THEN** only valid correlation ids join the row, and Allow reads and grants consent only for that asking application
 
 #### Scenario: A later completion reuses a resolved id
 - **WHEN** "Skip the rest" resolves a question, that event leaves `pendingEvents`, and a later completion delivers the same id on the same channel
@@ -123,8 +133,8 @@ The access to post SHALL be the declared `access` of the `*` entry in `resourceC
 Allow SHALL be enabled only once the row's consent status has loaded. Allow SHALL call `grantConsent` and, only after it succeeds, report `success` for every id of the row, then remove the row and announce `resourceConsent.statusAllowed`.
 
 - If `grantConsent` fails, the row SHALL report `denied` for every id **without** recording a refusal, remove the row and announce `resourceConsent.grantFailed`.
-- If the report fails after a successful grant with a network error or a `5xx`, the row SHALL stay with `resourceConsent.reportFailed` and a Retry action (`buttons.retry`) that resends only the report and never posts the consent again.
-- If the report answers `4xx` (the application stopped waiting), the row SHALL be removed and `resourceConsent.statusExpired` announced, with no retry.
+- If the report fails after a successful grant with a network error, `408`, `429` or a `5xx`, the row SHALL stay with `resourceConsent.reportFailed` and a Retry action (`buttons.retry`) that resends only the report and never posts the consent again.
+- If the report answers a terminal `4xx` other than `408` or `429` (the application stopped waiting), the row SHALL be removed and `resourceConsent.statusExpired` announced, with no retry.
 
 While an action runs, the row SHALL be `aria-busy` and its actions disabled.
 
@@ -140,13 +150,17 @@ While an action runs, the row SHALL be `aria-busy` and its actions disabled.
 - **WHEN** the grant succeeds and the `success` report fails with a network error
 - **THEN** the row stays with a report error, and Retry resends only the report
 
+#### Scenario: Report times out or is rate-limited after the grant
+- **WHEN** the grant succeeds and its report fails with `408` or `429`
+- **THEN** the row and provider event remain pending, and Retry resends only the report without granting again
+
 #### Scenario: The application gave up
 - **WHEN** the `success` report answers `404`
 - **THEN** the row disappears without a retry and "<name> stopped waiting for your answer." is announced
 
 ### Requirement: Refuse answers `denied` and remembers the refusal
 
-Refuse SHALL record the refusal for `askingAppId` (`rememberConsentRefusal`) at once, then report `denied` for every id of the row, remove the row and announce `resourceConsent.statusRefused`. A failed report SHALL keep the row with `resourceConsent.reportFailed` and a report-only Retry, except that a `4xx` removes it as for Allow. The memory recorded at the click SHALL stay in force while the report is retried.
+Refuse SHALL record the refusal for `askingAppId` (`rememberConsentRefusal`) at once, then report `denied` for every id of the row, remove the row and announce `resourceConsent.statusRefused`. A failed report SHALL keep the row with `resourceConsent.reportFailed` and a report-only Retry, except that a terminal `4xx` other than `408` or `429` removes it as for Allow. The memory recorded at the click SHALL stay in force while the report is retried.
 
 #### Scenario: Refuse
 - **WHEN** the user clicks Refuse and the report succeeds
@@ -176,11 +190,15 @@ The existing "Skip the rest" action (`toolsetSignin.skipRest`, shown when more t
 
 New strings are `*Labels` fields with English defaults in `libs/catalog`, filled by the app with `t()` from the `ResourceConsentI18nKeys` enum (`resourceConsent.*` in `apps/chat/src/i18n/locales/en.json`): `title`, `multipleRequestsTitle`, `accessAll`, `accessReadOnly`, `accessAdminRights`, `originOwn`, `originPublished`, `originAdmin`, `originShared`, `allow`, `refuse`, `loading`, `loadFailed`, `grantFailed`, `reportFailed`, `statusAllowed`, `statusRefused`, `statusExpired`. Retry reuses `buttons.retry`.
 
-Accessibility: each row is a `role="group"` named by the application's name; Allow and Refuse are text-labelled kit buttons named by their labels; outcomes are announced through the dialog's always-mounted `LiveRegion`; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
+Accessibility: each row is a `role="group"` named by the application's name; Allow and Refuse are text-labelled kit buttons named by their labels; consent outcomes and sign-in/loading progress are announced through separate always-mounted `LiveRegion` instances, so a later sign-in update does not repeat a resolved consent announcement; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
 
 Gating: the row exists only where the client channel exists (`liveChatInteraction`, `FeatureKey.LiveChatInteraction`) and the overlay allows the dialog (`OverlayFeature.LiveChatInteraction`); no new feature key or role.
 
 Telemetry: none added. The BFF calls are covered by the existing `MetricsInterceptor`.
+
+#### Scenario: Sign-in progress after a consent resolution
+- **WHEN** a consent outcome is announced and the user later skips a remaining sign-in request
+- **THEN** the sign-in live region updates without modifying or re-announcing the last consent outcome
 
 #### Scenario: Own application asking for read-only access
 - **WHEN** a consent row is shown for `applications/<user bucket>/my-app__1.0` whose `*` entry declares `["read"]`, for a user who is not an administrator

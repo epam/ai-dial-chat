@@ -88,6 +88,19 @@ export const isResourceConsentEvent = (
 ): event is PendingResourceConsentEvent =>
   event.kind === PendingSigninEventKind.ResourceConsent;
 
+/** Whether a consent question targets an application other than its sender. */
+export const shouldAutoDenyResourceConsent = (
+  event: PendingResourceConsentEvent,
+): boolean => event.application !== event.askingAppId;
+
+/** Whether a failed consent report is terminal rather than retryable. */
+export const isResourceConsentReportExpired = (status?: number): boolean =>
+  status != null &&
+  status >= 400 &&
+  status < 500 &&
+  status !== 408 &&
+  status !== 429;
+
 /** Parses a resource-consent request, preserving its original correlation id. */
 export const parseResourceConsentEvent = (
   request: ClientChannelRpcRequest,

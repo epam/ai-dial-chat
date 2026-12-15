@@ -28,6 +28,7 @@ import type {
   SigninFocusedApiKeyField,
   SigninInterruptDialogProps,
 } from '../../models/signin-interrupt-dialog';
+import { getConsentRowActions } from '../../utils/consent-row-actions';
 import {
   getSigninPrimaryLabel,
   getSigninRowBadge,
@@ -254,30 +255,12 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   if (isSingle && consentRows.length === 1) {
     const row = consentRows[0];
     const title = labels.consentTitle(row.displayName);
-    const mainButtons: ButtonProps[] = [
-      {
-        label: labels.refuse,
-        variant: ButtonVariant.Neutral,
-        appearance: ButtonAppearance.Outlined,
-        disabled: row.isProcessing || row.isReportRetry || !onRefuseConsent,
-        onClick: () => onRefuseConsent?.(row.id),
-        textClassName: consentActionClassName,
-      },
-      {
-        label: row.isReportRetry ? labels.retry : labels.allow,
-        variant: ButtonVariant.Primary,
-        disabled:
-          row.isProcessing ||
-          (row.isReportRetry
-            ? !onRetryConsentReport
-            : row.isLoading || !!row.loadErrorMessage || !onAllowConsent),
-        onClick: () =>
-          row.isReportRetry
-            ? onRetryConsentReport?.(row.id)
-            : onAllowConsent?.(row.id),
-        textClassName: consentActionClassName,
-      },
-    ];
+    const mainButtons = getConsentRowActions(row, labels, {
+      onAllowConsent,
+      onRefuseConsent,
+      onRetryConsentReport,
+      textClassName: consentActionClassName,
+    });
     return (
       <>
         {liveRegion}

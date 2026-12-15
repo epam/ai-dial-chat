@@ -162,7 +162,9 @@ describe('SigninInterruptDialog', () => {
 
     render(<SigninInterruptDialog />);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(
+      screen.getAllByRole('status').every((region) => !region.textContent),
+    ).toBe(true);
   });
 
   it('never treats a resource-consent question as a sign-in request', async () => {
@@ -269,7 +271,50 @@ describe('SigninInterruptDialog', () => {
     expect(
       screen.queryByRole('group', { name: 'Research assistant' }),
     ).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe(
+    expect(
+      screen
+        .getAllByRole('status')
+        .some(
+          (region) =>
+            region.textContent === ResourceConsentI18nKeys.StatusAllowed,
+        ),
+    ).toBe(true);
+  });
+
+  it('does not re-announce the last consent outcome when a toolset resolves', async () => {
+    const { reportEvent } = renderConsent(true);
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('button', { name: ResourceConsentI18nKeys.Allow })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: ResourceConsentI18nKeys.Allow }),
+    );
+    await waitFor(() =>
+      expect(reportEvent).toHaveBeenCalledWith(
+        'applications/b/app/question',
+        'success',
+        'channel-1',
+      ),
+    );
+    const consentRegion = screen
+      .getAllByRole('status')
+      .find(
+        (region) =>
+          region.textContent === ResourceConsentI18nKeys.StatusAllowed,
+      );
+    expect(consentRegion).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: ToolsetSigninI18nKeys.Skip }),
+    );
+    await waitFor(() =>
+      expect(reportEvent).toHaveBeenCalledWith('signin', 'denied', 'channel-1'),
+    );
+    expect(screen.getAllByRole('status')).toContain(consentRegion);
+    expect(consentRegion?.textContent).toBe(
       ResourceConsentI18nKeys.StatusAllowed,
     );
   });
@@ -291,9 +336,14 @@ describe('SigninInterruptDialog', () => {
       reportEvent.mock.invocationCallOrder[0],
     );
     expect(grantResourceConsent).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').textContent).toBe(
-      ResourceConsentI18nKeys.StatusRefused,
-    );
+    expect(
+      screen
+        .getAllByRole('status')
+        .some(
+          (region) =>
+            region.textContent === ResourceConsentI18nKeys.StatusRefused,
+        ),
+    ).toBe(true);
   });
 
   it('shows mixed requests and denies both without remembering a refusal', async () => {
