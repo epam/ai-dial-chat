@@ -36,7 +36,7 @@ it('holds the empty state behind the skeleton until it has met its minimum time'
 | silent delay → announced by a pre-mounted region → settled state held for the minimum time → `aria-busy` cleared | `expectDrawnSkeletonLifecycle` (once per settled state that matters: rows, empty, error)                        |
 | a load that ends inside the delay announces nothing                                                              | `expectFastLoadWithoutSkeleton` — only proves absence, so always pair it with a drawn test using the same label |
 | the reveal fade lands on the settled wrapper, once                                                               | `getSkeletonRevealClassName()`, then find the settled element's ancestor carrying that class                    |
-| the default English label is announced when the host passes none                                                 | `expectDrawnSkeletonLifecycle` without `labels`                                                                 |
+| the default English label is announced when the host passes none                                                 | `expectDrawnSkeletonLifecycle`, rendering without the label and passing the English default as `loadingLabel`   |
 
 A component that crossfades keeps the leaving skeleton busy over the settled
 state for the kit's `SKELETON_REVEAL_DURATION_MS`: pass `crossfade: true` to
@@ -52,7 +52,8 @@ skeleton.
 
 ## Rules for these specs
 
-From `.claude/rules/spec.md` and `.claude/rules/loading-skeleton.md`:
+On top of `.claude/rules/spec.md` (a kit mock spreads the real `LiveRegion`)
+and `.claude/rules/loading-skeleton.md` (kit constants, roles and names):
 
 - Real kit `Skeleton`, `SkeletonShimmer`, `SkeletonTone`, `SkeletonVariant`,
   `SKELETON_*` sizes, `useSkeletonTiming` and `LiveRegion` in any kit mock —
