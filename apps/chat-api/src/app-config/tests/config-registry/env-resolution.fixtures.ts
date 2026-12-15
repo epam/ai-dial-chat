@@ -301,7 +301,7 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
   {
     key: 'analytics.timeoutMs',
     variable: 'ANALYTICS_TIMEOUT_MS',
-    typedDefault: '10000',
+    typedDefault: '25000',
     nonDefault: '5000',
   },
   {
