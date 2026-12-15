@@ -56,9 +56,9 @@ Extensionless relative imports in all new code (`.claude/rules/all-ts.md`).
 
 - [x] 6.1 Run `npm exec nx test chat-hooks`, `npm exec nx test chat -- apps/chat/src/components/UsageLimitBanner apps/chat/src/constants`, and `npm exec nx lint chat-hooks chat`, then `npm exec nx build chat-hooks` to check the public types. Result: lint has 0 errors, the build passes, and `chat-hooks` has 4630 passing tests. The 3 failures are in `libs/chat-hooks/src/catalog/tests/deployment-endpoint-url.spec.ts`, which spawns `/bin/sh` and cannot run on this Windows machine; they do not touch the usage code.
 - [x] 6.2 Run `git status` and confirm that no generated file, locale other than `en.json`, or file outside the lists above changed.
-- [ ] 6.3 In the PR description, state: the breaking change for hosts of `@epam/ai-dial-chat-hooks` (`isPackage` removed, `kind` added, 18 keys replace 6), the open product question on "package" wording, and that the reporter's case (role cost limit) now reads "Daily cost limit 88% used."
+- [x] 6.3 In the PR description, state: the breaking change for hosts of `@epam/ai-dial-chat-hooks` (`isPackage` removed, `kind` added, 18 keys replace 6), the open product question on "package" wording, and that the reporter's case (role cost limit) now reads "Daily cost limit 88% used."
 
 ## Follow-ups (not in this change)
 
 - [ ] Decide with product whether the banner should yield or merge when the last response's error block already reports a limit (stacked messages in the #9797 screenshot).
-- [ ] Optionally make the examples in `libs/conversation-input/README.md` name a kind, so copy-pasting hosts show the new form.
+- [x] Optionally make the examples in `libs/conversation-input/README.md` name a kind, so copy-pasting hosts show the new form.
