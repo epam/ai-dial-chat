@@ -95,6 +95,8 @@ jobs:
         run: npm run loading-skeleton:scan:test
       - name: Test the i18n-strings scanner
         run: npm run i18n-strings:scan:test
+      - name: Test the ui-kit-review scanner
+        run: npm run ui-kit-review:scan:test
       - name: Validate agent configuration
         run: npm run validate:agent-docs
       # Source-only: README coverage/identity, lib package metadata, lib
