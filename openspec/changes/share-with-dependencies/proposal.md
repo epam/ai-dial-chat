@@ -41,6 +41,7 @@ Visuals are built from existing kit and repo components because there is no mock
 - **Checking that non-application dependencies exist.** DIAL Core checks applications only; a missing toolset, skill or prompt is granted without error. A `missing` reason is a follow-up.
 - **The recipient-side "unavailable" indication** for an item that was not shared or was unshared later. It follows the availability pattern of scheduled tasks (400, 403 and 404 mean unavailable; network errors do not) and needs UI that has no mockup; recorded as a follow-up.
 - **Scheduled tasks.** A task lives in DIAL Scheduler under its creator; only the conversations its runs produce are resources, and they are shared as conversations already. This deviates from the expectation in #9178 that a task is shared with the conversation; it is recorded in the docs and should be said in the issue.
+- **Naming the refusal for the shared application itself** (the file rule above); it keeps today's generic error.
 - **Sharing a toolset's credentials** (`shareCredentials`), cascading revoke, and any change to DIAL Core.
 - Sharing of toolsets, skills, prompts and projects themselves: they have no first-level dependencies in this model and stay as they are.
 
@@ -51,7 +52,7 @@ Visuals are built from existing kit and repo components because there is no mock
 - The grant is a snapshot: a dependency added after the link was created is not shared; revoking a resource affects that resource for all recipients and does not cascade to its dependencies (DIAL Core keeps no parent link, and a dependency may serve other shared items).
 - `Can edit` gives `WRITE` on every included dependency, so a recipient can change or delete a shared toolset, skill, prompt or agent. This is by design and is stated in the popover.
 - Accepted dependencies appear in the recipient's "Shared with me" lists, as the attached prompt and icon already do. Toolset credentials are not shared; the recipient authorizes the toolset themselves.
-- DIAL Core refuses an application whose schema names a file that is public or in another bucket. For the shared application this is today's behavior; with this change it also applies to every dependency application, and the sharer gets the error described above.
+- DIAL Core refuses an application whose schema names a file that is public or in another bucket: it answers `400` `All files in the application <url> should belong to a requester` (observed). For the shared application this is today's behavior and stays a generic error; with this change it also applies to every dependency application, and the sharer gets the error described above.
 
 ## Alternatives considered
 
@@ -99,6 +100,7 @@ Setup: DIAL Core with Quick Apps and toolsets available, no new environment vari
 5. Sharing with "Can view" gives the item and every dependency `READ`. Sharing with "Can edit" gives the item and every dependency `READ` and `WRITE`; while "Can edit" is selected the description reads "People with the link can also view and edit these items, so this application works for them."
 6. A recipient opening a link that holds an application, its toolset and its agent lands on the application (not on the toolset or the agent), and an older link without `?item=` still opens its item.
 7. A conversation whose model is an own application that has been deleted cannot get a link: the popover shows "Can't create the link: {name}, which this conversation uses, no longer exists. Remove it from the conversation and try again." and no invitation is created.
+7a. A Quick App uses an own agent application whose schema names a public file. The link is not created and the popover shows "DIAL Core can't share {name}, which this application uses. Check its files and settings, or remove it from the application."
 8. If reading the application fails, the link is still created, "Included" and "Not shared" are not shown, and the popover shows "We couldn't check what this application depends on. Some items may not be shared." If only the application's schema cannot be fetched, its attached prompts and icon are still shared. A conversation whose read fails still fails link creation, as before.
 9. Sharing an item with no dependencies looks and behaves as before: no section is shown and the request to DIAL Core is the one it was.
 10. While the link is created the dependency block is one skeleton (after the kit's show delay) whose loading text is announced once, and nothing is announced for a link that arrives within the delay. The layout is correct in an RTL language.

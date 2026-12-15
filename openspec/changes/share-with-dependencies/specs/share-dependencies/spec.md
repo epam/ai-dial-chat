@@ -192,8 +192,8 @@ DIAL Core reads every application of an invitation request, including a dependen
 #### Scenario: Agent with a file outside the sharer's bucket
 
 - **GIVEN** an own agent application whose schema names a public file
-- **WHEN** a link is created for a Quick App that uses it and DIAL Core answers `400`
-- **THEN** the answer is `422` with `code: shareDependencyRejected`
+- **WHEN** a link is created for a Quick App that uses it and DIAL Core answers `400` with `All files in the application <agent url> should belong to a requester`
+- **THEN** the answer is `422` with `code: shareDependencyRejected` and the agent's url as `resourceUrl`
 
 #### Scenario: The message names no resource
 
