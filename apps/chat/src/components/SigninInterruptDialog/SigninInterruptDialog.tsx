@@ -19,7 +19,7 @@ import {
 } from '@epam/ai-dial-chat-hooks/external-services';
 import { isResourceConsentEvent } from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
-import { memo, useCallback, useMemo, type FC } from 'react';
+import { memo, useCallback, useEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ButtonsI18nKeys,
@@ -38,6 +38,7 @@ import { useSigninInterrupt } from '../../hooks/toolsets/useSigninInterrupt';
 import { useToolsetLogin } from '../../hooks/toolsets/useToolsetLogin';
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { PRIMARY_LOCALE, resolveLocalizedText } from '../../utils/locale';
+import { logClientChannelDebug } from '../../utils/client-channel-debug';
 import { toSigninDialogAuthType } from '../../utils/toolsets';
 
 const getRowErrorKey = (
@@ -351,6 +352,32 @@ const SigninInterruptDialog: FC = () => {
           return labels.grantFailed?.(name);
       }
     })();
+
+  useEffect(() => {
+    logClientChannelDebug('dialog state', {
+      isDialogEnabled,
+      liveChatInteraction: isLiveChatInteractionCapable,
+      consentUiEnabled: isLiveChatInteractionUiEnabled,
+      channelId,
+      signinEventCount: signinEvents.length,
+      consentEventCount: consentEvents.length,
+      consentRows: consentRows.map((row) => ({
+        id: row.id,
+        isLoading: row.isLoading,
+        isProcessing: row.isProcessing,
+        hasLoadError: !!row.loadErrorMessage,
+        hasReportError: !!row.errorMessage,
+      })),
+    });
+  }, [
+    isDialogEnabled,
+    isLiveChatInteractionCapable,
+    isLiveChatInteractionUiEnabled,
+    channelId,
+    signinEvents.length,
+    consentEvents.length,
+    consentRows,
+  ]);
 
   if (!isDialogEnabled) {
     return null;

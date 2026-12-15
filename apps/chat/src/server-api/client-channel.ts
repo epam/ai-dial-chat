@@ -3,6 +3,10 @@ import {
   ReportClientChannelDtoResultEnum,
 } from '@epam/ai-dial-chat-api-client';
 import { JSON_HEADERS } from '../constants/http';
+import {
+  describeClientChannelDebugError,
+  logClientChannelDebug,
+} from '../utils/client-channel-debug';
 import { clientChannelApi } from './api-client';
 import {
   ApiEndpoints,
@@ -32,6 +36,7 @@ export const subscribeClientChannel = async (
   reconnectChannelId: string | undefined,
   signal: AbortSignal,
 ): Promise<ClientChannelSubscription> => {
+  logClientChannelDebug('subscribe requested', { reconnectChannelId });
   const response = await fetch(`${ApiEndpoints.CLIENT_CHANNEL}/subscribe`, {
     method: 'POST',
     credentials: 'include',
@@ -45,6 +50,12 @@ export const subscribeClientChannel = async (
         ? { [CHANNEL_ID_HEADER]: reconnectChannelId }
         : {}),
     },
+  });
+
+  logClientChannelDebug('subscribe response', {
+    status: response.status,
+    channelId: response.headers.get(CHANNEL_ID_HEADER.toLowerCase()),
+    hasBody: response.body != null,
   });
 
   const rotatedCsrf = response.headers.get('x-csrf-token');
@@ -71,13 +82,32 @@ export const subscribeClientChannel = async (
 export const reportClientChannel = (
   channelId: string,
   body: ReportClientChannelDto,
-): Promise<void> =>
-  clientChannelApi.reportClientChannel({
+): Promise<void> => {
+  logClientChannelDebug('report requested', {
+    channelId,
+    eventId: body.id,
+    result: body.result,
+  });
+  return clientChannelApi.reportClientChannel({
     xDialClientChannelId: channelId,
     reportClientChannelDto: body,
   });
+};
 
-export const unsubscribeClientChannel = (channelId: string): Promise<void> =>
-  clientChannelApi.unsubscribeClientChannel({
-    xDialClientChannelId: channelId,
-  });
+export const unsubscribeClientChannel = async (
+  channelId: string,
+): Promise<void> => {
+  logClientChannelDebug('unsubscribe requested', { channelId });
+  try {
+    await clientChannelApi.unsubscribeClientChannel({
+      xDialClientChannelId: channelId,
+    });
+    logClientChannelDebug('unsubscribe completed', { channelId });
+  } catch (error) {
+    logClientChannelDebug('unsubscribe failed', {
+      channelId,
+      ...describeClientChannelDebugError(error),
+    });
+    throw error;
+  }
+};

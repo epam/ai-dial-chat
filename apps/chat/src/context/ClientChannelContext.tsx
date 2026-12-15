@@ -35,6 +35,10 @@ import {
   unsubscribeClientChannel,
 } from '../server-api/client-channel';
 import { ROUTES } from '../types/routes';
+import {
+  describeClientChannelDebugError,
+  logClientChannelDebug,
+} from '../utils/client-channel-debug';
 import { useFeatureFlag } from './AppConfigContext';
 import { useGeneration } from './GenerationContext';
 
@@ -89,6 +93,10 @@ const parseClientChannelEvent = (
 ): PendingClientChannelEvent | null => {
   try {
     const parsed = JSON.parse(payload) as ClientChannelRpcRequest;
+    logClientChannelDebug('RPC received', {
+      method: parsed.method,
+      eventId: parsed.id,
+    });
     if (typeof parsed.id !== 'string') return null;
 
     if (parsed.method === RESOURCE_CONSENT_METHOD) {
@@ -121,7 +129,11 @@ const parseClientChannelEvent = (
     }
 
     return null;
-  } catch {
+  } catch (error) {
+    logClientChannelDebug('RPC parsing failed', {
+      payloadLength: payload.length,
+      ...describeClientChannelDebugError(error),
+    });
     return null;
   }
 };
@@ -163,6 +175,25 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
   const [pendingEvents, setPendingEvents] = useState<
     PendingClientChannelEvent[]
   >([]);
+
+  useEffect(() => {
+    logClientChannelDebug('provider state', {
+      channelId,
+      liveChatInteraction: isEnabled,
+      consentUiEnabled: isConsentUiEnabled,
+      isStreamingCapablePage,
+      pendingEvents: pendingEvents.map((event) => ({
+        id: event.id,
+        kind: event.kind,
+      })),
+    });
+  }, [
+    channelId,
+    isEnabled,
+    isConsentUiEnabled,
+    isStreamingCapablePage,
+    pendingEvents,
+  ]);
 
   const isActiveRef = useRef(isActive);
   // Sync before effects fire so callbacks always see the latest value — see client-channel-protocol spec.
@@ -213,8 +244,16 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
         eventsMapRef.current.has(event.id) ||
         resolvedIdsRef.current.has(event.id)
       ) {
+        logClientChannelDebug('event skipped: duplicate or resolved', {
+          eventId: event.id,
+          kind: event.kind,
+        });
         return;
       }
+      logClientChannelDebug('event queued', {
+        eventId: event.id,
+        kind: event.kind,
+      });
       eventsMapRef.current.set(event.id, event);
       syncPendingEvents();
     },
@@ -307,7 +346,14 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
           const { done, value } = await reader.read();
           if (done) break;
 
-          buffer += decoder.decode(value, { stream: true });
+          const chunk = decoder.decode(value, { stream: true });
+          logClientChannelDebug('SSE chunk received', {
+            channelId: channelIdRef.current,
+            bytes: value.byteLength,
+            hasDataPrefix: chunk.includes('data:'),
+            hasNewline: chunk.includes('\n'),
+          });
+          buffer += chunk;
           const lines = buffer.split('\n');
           buffer = lines.pop() ?? '';
 
@@ -316,13 +362,23 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
             if (!trimmed || trimmed.startsWith(':')) continue;
             if (!trimmed.startsWith('data:')) continue;
             const event = parseClientChannelEvent(trimmed.slice(5).trim());
-            if (!event) continue;
+            if (!event) {
+              logClientChannelDebug('RPC ignored: unsupported or malformed');
+              continue;
+            }
             if (isResourceConsentEvent(event)) {
               if (
                 eventsMapRef.current.has(event.id) ||
                 resolvedIdsRef.current.has(event.id)
-              )
+              ) {
+                logClientChannelDebug(
+                  'consent skipped: duplicate or resolved',
+                  {
+                    eventId: event.id,
+                  },
+                );
                 continue;
+              }
               const now = Date.now();
               for (const [
                 application,
@@ -335,6 +391,17 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
                 event.application !== event.askingAppId ||
                 consentRefusalsRef.current.has(event.askingAppId) ||
                 !isConsentUiEnabledRef.current;
+              logClientChannelDebug('consent eligibility', {
+                eventId: event.id,
+                askingAppId: event.askingAppId,
+                application: event.application,
+                foreignApplication: event.application !== event.askingAppId,
+                recentlyRefused: consentRefusalsRef.current.has(
+                  event.askingAppId,
+                ),
+                consentUiEnabled: isConsentUiEnabledRef.current,
+                shouldDeny,
+              });
               if (shouldDeny) {
                 const currentChannelId = channelIdRef.current;
                 if (currentChannelId) {
@@ -345,7 +412,17 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
                         id: event.id,
                         result: ClientChannelReportResult.Denied,
                       });
-                    } catch {
+                      logClientChannelDebug(
+                        'automatic consent denial completed',
+                        {
+                          eventId: event.id,
+                        },
+                      );
+                    } catch (error) {
+                      logClientChannelDebug('automatic consent denial failed', {
+                        eventId: event.id,
+                        ...describeClientChannelDebugError(error),
+                      });
                       return;
                     }
                   };
@@ -358,6 +435,11 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
           }
         }
       } finally {
+        logClientChannelDebug('SSE reader stopped', {
+          channelId: channelIdRef.current,
+          aborted: signal.aborted,
+          bufferedCharacters: buffer.length,
+        });
         reader.releaseLock();
       }
     },
@@ -407,10 +489,15 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
 
       attemptRef.current = 0;
       channelIdRef.current = newChannelId;
+      logClientChannelDebug('channel connected', { channelId: newChannelId });
       setChannelId(newChannelId);
       resolveChannelWaiters(newChannelId);
 
       await readStream(body, controller.signal);
+      logClientChannelDebug('SSE stream ended', {
+        channelId: newChannelId,
+        aborted: controller.signal.aborted,
+      });
 
       if (isCurrent()) {
         if (abortControllerRef.current === controller) {
@@ -419,6 +506,11 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
         scheduleReconnect();
       }
     } catch (error) {
+      logClientChannelDebug('channel connection ended with error', {
+        reconnectChannelId,
+        aborted: controller.signal.aborted,
+        ...describeClientChannelDebugError(error),
+      });
       if (isCurrent()) {
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
@@ -487,6 +579,10 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
   }, [acquireDemand, beginConnectionAttempt]);
 
   const disconnect = useCallback(() => {
+    logClientChannelDebug('channel disconnecting', {
+      channelId: channelIdRef.current,
+      pendingEventCount: eventsMapRef.current.size,
+    });
     connectionGenerationRef.current += 1;
     clearRetryTimeout();
     clearIdleDisconnectTimeout();
@@ -653,7 +749,13 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
       let hasReportError = false;
       try {
         await reportClientChannel(currentChannelId, { id: eventId, result });
+        logClientChannelDebug('event report completed', { eventId, result });
       } catch (error) {
+        logClientChannelDebug('event report failed', {
+          eventId,
+          result,
+          ...describeClientChannelDebugError(error),
+        });
         const event = eventsMapRef.current.get(eventId);
         if (!event || !isResourceConsentEvent(event)) throw error;
         const { status } = await getApiErrorDetails(error);

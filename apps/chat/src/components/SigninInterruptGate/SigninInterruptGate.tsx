@@ -1,6 +1,7 @@
-import { lazy, memo, Suspense, type FC } from 'react';
+import { lazy, memo, Suspense, useEffect, type FC } from 'react';
 import { useClientChannel } from '../../context/ClientChannelContext';
 import { useDeferredOverlayMount } from '../../hooks/useDeferredOverlayMount';
+import { logClientChannelDebug } from '../../utils/client-channel-debug';
 
 const SigninInterruptDialog = lazy(
   () => import('../SigninInterruptDialog/SigninInterruptDialog'),
@@ -16,6 +17,13 @@ const SigninInterruptDialog = lazy(
 const SigninInterruptGate: FC = () => {
   const { pendingEvents } = useClientChannel();
   const isMounted = useDeferredOverlayMount(pendingEvents.length > 0);
+
+  useEffect(() => {
+    logClientChannelDebug('dialog mount gate', {
+      isMounted,
+      pendingEventCount: pendingEvents.length,
+    });
+  }, [isMounted, pendingEvents.length]);
 
   if (!isMounted) return null;
 
