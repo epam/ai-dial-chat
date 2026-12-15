@@ -9,27 +9,19 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   handleDialFetchError,
-  handleDialSdkError,
   mapDialHttpStatus,
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
-import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamErrorBodyForLog,
   redactStackForLog,
 } from '../../common/utils/log-safe';
 import { EnvironmentVariables } from '../../config/environment.config';
-import { resolveConversationLocation } from '../../conversations/utils/conversation.utils';
-import {
-  assertModelNotHidden,
-  getConversationModelId,
-} from '../../conversations/utils/hidden-model';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
 import { isPromptResourceUrl } from '../../prompts/utils/prompt-mapper.util';
 import { ResourceDependencyType } from '../../publish/dto/resource-dependency.dto';
-import { getResourceBucket } from '../../publish/publish-target.util';
 import { SkillsLookupService } from '../../skills/lookup/skills-lookup.service';
 import { ToolsetsService } from '../../toolsets/toolsets.service';
 import { ShareDependencyCollector } from '../dependencies/share-dependency-collector.service';
@@ -41,8 +33,6 @@ import { ShareLinkResponseDto } from '../dto/share-link-response.dto';
 import { ShareDependencyErrorCode } from '../types/share-dependency-error-code.enum';
 import { ShareInvitationErrorCode } from '../types/share-invitation-error-code.enum';
 import {
-  CONVERSATION_RESOURCE_PREFIX,
-  collectConversationResourceUrls,
   deriveInvitationExpiry,
   getInvitationRoutePath,
   type InvitationExpiry,
@@ -151,81 +141,6 @@ export class ShareInvitationService {
     return expiry;
   }
 
-  private async getRelatedResourceUrls(
-    accessToken: string,
-    sessionBucket: string,
-    resourceUrl: string,
-  ): Promise<string[]> {
-    if (resourceUrl.startsWith(CONVERSATION_RESOURCE_PREFIX)) {
-      return this.getConversationRelatedResourceUrls(
-        accessToken,
-        sessionBucket,
-        resourceUrl,
-      );
-    }
-
-    return [];
-  }
-
-  private async getConversationRelatedResourceUrls(
-    accessToken: string,
-    sessionBucket: string,
-    resourceUrl: string,
-  ): Promise<string[]> {
-    const conversationPath = resourceUrl.slice(
-      CONVERSATION_RESOURCE_PREFIX.length,
-    );
-    const { bucket, subPath } = resolveConversationLocation(
-      conversationPath,
-      sessionBucket,
-    );
-
-    let result;
-    try {
-      result = await this.dialClient.client.getConversation(
-        bucket,
-        encodeDialResourcePath(subPath),
-        { headers: getBearerAuthHeaders(accessToken) },
-      );
-    } catch (err) {
-      return handleDialSdkError(
-        err,
-        'load conversation resources before sharing',
-        this.logger,
-      );
-    }
-
-    if (result.error != null) {
-      return handleDialSdkError(
-        result.error,
-        'load conversation resources before sharing',
-        this.logger,
-        result.response,
-      );
-    }
-    if (result.data == null) {
-      this.logger.error(
-        `DIAL Core returned an empty conversation for resourceUrl=${resourceUrl}`,
-      );
-      throw new BadGatewayException('DIAL Core returned an empty conversation');
-    }
-
-    /* A share link would let every recipient keep using a hidden model (#9183). */
-    await assertModelNotHidden(
-      this.deploymentsService,
-      getConversationModelId(result.data),
-      accessToken,
-      sessionBucket,
-      this.logger,
-      `share "${resourceUrl}"`,
-    );
-
-    /* See openspec/specs/conversation-share/spec.md — "Related file resources outside the conversation's own bucket are dropped". */
-    return collectConversationResourceUrls(result.data).filter(
-      (url) => getResourceBucket(url) === bucket,
-    );
-  }
-
   /**
    * Creates a share link for a DIAL Core resource (catalog entity, prompt, or conversation).
    * An application is shared together with its first-level dependencies in the sharer's bucket, and the answer lists them.
@@ -245,18 +160,16 @@ export class ShareInvitationService {
       new Set(access.flatMap((level) => ACCESS_PERMISSIONS[level])),
     );
     const plan = await this.dependencyCollector.collect(
-      { accessToken, userSub },
+      { accessToken, userSub, bucket },
       resourceUrl,
       permissions,
     );
-    const relatedResources =
-      plan?.resources ??
-      (await this.getRelatedResourceUrls(accessToken, bucket, resourceUrl)).map(
-        (url) => ({ url: toShareResourceUrl(url), permissions }),
-      );
     const requestBody = {
       invitationType: 'LINK' as const,
-      resources: [{ url: resourceUrl, permissions }, ...relatedResources],
+      resources: [
+        { url: resourceUrl, permissions },
+        ...(plan?.resources ?? []),
+      ],
     };
     this.logger.debug(
       `Requesting share link from DIAL Core: ${JSON.stringify(requestBody)}`,

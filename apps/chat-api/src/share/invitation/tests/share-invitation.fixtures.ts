@@ -7,6 +7,7 @@ import type { ApplicationDependencyResolver } from '../../../publish/dependencie
 import type { SkillsLookupService } from '../../../skills/lookup/skills-lookup.service';
 import type { ToolsetsService } from '../../../toolsets/toolsets.service';
 import { ApplicationShareDependenciesReader } from '../../dependencies/application-share-dependencies.reader';
+import { ConversationShareDependenciesReader } from '../../dependencies/conversation-share-dependencies.reader';
 import { DependencyApplicationExistenceCheck } from '../../dependencies/dependency-application-existence.check';
 import { ShareDependencyCollector } from '../../dependencies/share-dependency-collector.service';
 import { ShareInvitationService } from '../share-invitation.service';
@@ -73,6 +74,7 @@ export const makeService = (
   } as unknown as ApplicationDependencyResolver;
   const dependencyCollector = new ShareDependencyCollector(
     new ApplicationShareDependenciesReader(dialClient, dependencyResolver),
+    new ConversationShareDependenciesReader(dialClient, deploymentsService),
     new DependencyApplicationExistenceCheck(dialClient),
   );
 

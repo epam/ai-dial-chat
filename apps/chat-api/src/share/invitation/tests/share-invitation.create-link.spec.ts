@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   NotFoundException,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConversationErrorCode } from '../../../conversations/types/conversation-error-code.enum';
@@ -317,7 +318,7 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
 
-      await service.createShareLink(
+      const result = await service.createShareLink(
         'token-abc',
         'session-bucket',
         {
@@ -343,6 +344,21 @@ describe('ShareInvitationService', () => {
           ],
         },
       });
+      expect(result.dependencies).toEqual({
+        isComplete: true,
+        shared: [
+          expect.objectContaining({ id: 'files/owner-bucket/report.pdf' }),
+        ],
+        notShared: [
+          {
+            dependency: expect.objectContaining({
+              id: 'files/original-owner-bucket/shared-in.pdf',
+              type: 'file',
+            }),
+            reason: 'notOwned',
+          },
+        ],
+      });
     });
 
     it('excludes a related file in the public/organization bucket', async () => {
@@ -365,7 +381,7 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
 
-      await service.createShareLink(
+      const result = await service.createShareLink(
         'token-abc',
         'session-bucket',
         {
@@ -390,6 +406,126 @@ describe('ShareInvitationService', () => {
             },
           ],
         },
+      });
+      expect(result.dependencies).toEqual({
+        isComplete: true,
+        shared: [
+          expect.objectContaining({ id: 'files/owner-bucket/report.pdf' }),
+        ],
+        notShared: [],
+      });
+    });
+
+    describe('conversation dependencies', () => {
+      const CONVERSATION_ID = 'conversations/owner-bucket/my-chat.json';
+      const conversationWithDependencies = {
+        model: { id: 'applications/owner-bucket/Agent__1.0.0' },
+        selectedAddons: ['toolsets/owner-bucket/Search__1.0.0'],
+        messages: [
+          {
+            custom_content: {
+              attachments: [{ url: 'files/owner-bucket/report.pdf' }],
+              skills: [{ url: 'skills/owner-bucket/Docs' }],
+            },
+          },
+        ],
+      };
+
+      const share = async (access: ShareAccess[]) => {
+        const harness = makeService();
+        vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
+          okResponse(conversationWithDependencies),
+        );
+        const shareSpy = vi
+          .spyOn(harness.dialClient.client, 'shareResource')
+          .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+        const result = await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          { itemId: CONVERSATION_ID, access },
+          'user-sub',
+        );
+        return { ...harness, shareSpy, result };
+      };
+
+      it('grants its files, application, toolset and skill with the conversation first', async () => {
+        const { shareSpy, result } = await share([ShareAccess.View]);
+
+        expect(shareSpy).toHaveBeenCalledWith({
+          headers: { Authorization: 'Bearer token-abc' },
+          body: {
+            invitationType: 'LINK',
+            resources: [
+              { url: CONVERSATION_ID, permissions: ['READ'] },
+              { url: 'files/owner-bucket/report.pdf', permissions: ['READ'] },
+              {
+                url: 'applications/owner-bucket/Agent__1.0.0',
+                permissions: ['READ'],
+              },
+              {
+                url: 'toolsets/owner-bucket/Search__1.0.0',
+                permissions: ['READ'],
+              },
+              { url: 'skills/owner-bucket/Docs', permissions: ['READ'] },
+            ],
+          },
+        });
+        expect(result.dependencies).toEqual({
+          isComplete: true,
+          shared: [
+            expect.objectContaining({ type: 'file' }),
+            expect.objectContaining({ type: 'application' }),
+            expect.objectContaining({ type: 'toolset' }),
+            expect.objectContaining({ type: 'skill' }),
+          ],
+          notShared: [],
+        });
+      });
+
+      it('gives the application, toolset and skill READ only when edit is named', async () => {
+        const { shareSpy } = await share([ShareAccess.View, ShareAccess.Edit]);
+
+        const [{ body }] = shareSpy.mock.calls[0] as [
+          { body: { resources: { url: string; permissions: string[] }[] } },
+        ];
+        const byPrefix = (prefix: string) =>
+          body.resources.find(({ url }) => url.startsWith(prefix));
+        expect(byPrefix('conversations/')?.permissions).toEqual([
+          'READ',
+          'WRITE',
+        ]);
+        for (const prefix of ['applications/', 'toolsets/', 'skills/']) {
+          expect(byPrefix(prefix)?.permissions).toEqual(['READ']);
+        }
+      });
+
+      it('answers 422 and does not ask DIAL Core when a dependency application was deleted', async () => {
+        const harness = makeService();
+        vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
+          okResponse(conversationWithDependencies),
+        );
+        vi.mocked(
+          harness.dialClient.client.getCustomApplication,
+        ).mockResolvedValue(errResponse(404));
+        const shareSpy = vi.spyOn(harness.dialClient.client, 'shareResource');
+
+        const error = await harness.service
+          .createShareLink(
+            'token-abc',
+            'session-bucket',
+            { itemId: CONVERSATION_ID, access: [ShareAccess.View] },
+            'user-sub',
+          )
+          .catch((err: unknown) => err);
+
+        expect(error).toBeInstanceOf(UnprocessableEntityException);
+        expect(
+          (error as UnprocessableEntityException).getResponse(),
+        ).toMatchObject({
+          code: 'shareDependencyNotFound',
+          resourceUrl: 'applications/owner-bucket/Agent__1.0.0',
+        });
+        expect(shareSpy).not.toHaveBeenCalled();
       });
     });
 

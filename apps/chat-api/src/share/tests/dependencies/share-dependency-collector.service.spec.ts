@@ -6,17 +6,30 @@ import type {
   ApplicationShareDependencies,
   ApplicationShareDependenciesReader,
 } from '../../dependencies/application-share-dependencies.reader';
+import type {
+  ConversationShareDependencies,
+  ConversationShareDependenciesReader,
+} from '../../dependencies/conversation-share-dependencies.reader';
 import type { DependencyApplicationExistenceCheck } from '../../dependencies/dependency-application-existence.check';
 import { ShareDependencyCollector } from '../../dependencies/share-dependency-collector.service';
 import { ShareNotSharedReason } from '../../dto/share-dependencies.dto';
 
-const CONTEXT = { accessToken: 'secret-token', userSub: 'user-1' };
+const CONTEXT = {
+  accessToken: 'secret-token',
+  userSub: 'user-1',
+  bucket: 'session-bucket',
+};
 const APP_URL = 'applications/owner-bucket/Helper__1.0.0';
 
 const dependenciesOf = (...urls: string[]): ResourceDependencyDto[] =>
   urls.flatMap((url) => toResourceDependency(url) ?? []);
 
-const makeCollector = (read: Partial<ApplicationShareDependencies> = {}) => {
+const CONVERSATION_URL = 'conversations/owner-bucket/Chat';
+
+const makeCollector = (
+  read: Partial<ApplicationShareDependencies> = {},
+  conversationRead: Partial<ConversationShareDependencies> = {},
+) => {
   const applicationReader = {
     read: vi.fn().mockResolvedValue({
       dependencies: [],
@@ -24,14 +37,23 @@ const makeCollector = (read: Partial<ApplicationShareDependencies> = {}) => {
       ...read,
     }),
   };
+  const conversationReader = {
+    read: vi.fn().mockResolvedValue({
+      ownerBucket: 'owner-bucket',
+      attachmentFileUrls: [],
+      dependencies: [],
+      ...conversationRead,
+    }),
+  };
   const existenceCheck = {
     findMissingApplication: vi.fn().mockResolvedValue(undefined),
   };
   const collector = new ShareDependencyCollector(
     applicationReader as unknown as ApplicationShareDependenciesReader,
+    conversationReader as unknown as ConversationShareDependenciesReader,
     existenceCheck as unknown as DependencyApplicationExistenceCheck,
   );
-  return { collector, applicationReader, existenceCheck };
+  return { collector, applicationReader, conversationReader, existenceCheck };
 };
 
 describe('ShareDependencyCollector', () => {
@@ -52,7 +74,10 @@ describe('ShareDependencyCollector', () => {
 
     const plan = await collector.collect(CONTEXT, APP_URL, ['READ']);
 
-    expect(applicationReader.read).toHaveBeenCalledWith(CONTEXT, APP_URL);
+    expect(applicationReader.read).toHaveBeenCalledWith(
+      { accessToken: 'secret-token', userSub: 'user-1' },
+      APP_URL,
+    );
     expect(plan?.resources).toEqual([
       { url: 'toolsets/owner-bucket/Search__1.0.0', permissions: ['READ'] },
       { url: 'files/owner-bucket/icon.png', permissions: ['READ'] },
@@ -135,6 +160,95 @@ describe('ShareDependencyCollector', () => {
         resourceUrl: 'applications/owner-bucket/Gone__1.0.0',
       },
     );
+  });
+
+  describe('conversation', () => {
+    it('builds the plan from the conversation reader with READ-only dependencies', async () => {
+      const { collector, conversationReader, applicationReader } =
+        makeCollector(
+          {},
+          {
+            attachmentFileUrls: ['files/owner-bucket/report.pdf'],
+            dependencies: dependenciesOf(
+              'applications/owner-bucket/Agent__1.0.0',
+              'toolsets/owner-bucket/Search__1.0.0',
+              'skills/owner-bucket/Docs',
+              'files/other-bucket/theirs.pdf',
+            ),
+          },
+        );
+
+      const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+        'READ',
+        'WRITE',
+      ]);
+
+      expect(conversationReader.read).toHaveBeenCalledWith(
+        CONTEXT,
+        CONVERSATION_URL,
+      );
+      expect(applicationReader.read).not.toHaveBeenCalled();
+      expect(plan?.resources).toEqual([
+        {
+          url: 'files/owner-bucket/report.pdf',
+          permissions: ['READ', 'WRITE'],
+        },
+        {
+          url: 'applications/owner-bucket/Agent__1.0.0',
+          permissions: ['READ'],
+        },
+        { url: 'toolsets/owner-bucket/Search__1.0.0', permissions: ['READ'] },
+        { url: 'skills/owner-bucket/Docs', permissions: ['READ'] },
+      ]);
+      expect(plan?.shared.map(({ type }) => type)).toEqual([
+        'file',
+        'application',
+        'toolset',
+        'skill',
+      ]);
+      expect(plan?.notShared.map(({ reason }) => reason)).toEqual([
+        ShareNotSharedReason.NotOwned,
+      ]);
+      expect(plan?.isComplete).toBe(true);
+    });
+
+    it('checks that the dependency applications of a conversation exist', async () => {
+      const { collector, existenceCheck } = makeCollector(
+        {},
+        {
+          dependencies: dependenciesOf('applications/owner-bucket/Gone__1.0.0'),
+        },
+      );
+      existenceCheck.findMissingApplication.mockResolvedValue(
+        'applications/owner-bucket/Gone__1.0.0',
+      );
+
+      const error = await collector
+        .collect(CONTEXT, CONVERSATION_URL, ['READ'])
+        .catch((err: unknown) => err);
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(
+        (error as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({
+        code: 'shareDependencyNotFound',
+        resourceUrl: 'applications/owner-bucket/Gone__1.0.0',
+      });
+      expect(existenceCheck.findMissingApplication).toHaveBeenCalledWith(
+        'secret-token',
+        dependenciesOf('applications/owner-bucket/Gone__1.0.0'),
+      );
+    });
+
+    it('does not catch a failed read, so no incomplete set is shared', async () => {
+      const { collector, conversationReader, existenceCheck } = makeCollector();
+      conversationReader.read.mockRejectedValue(new Error('read failed'));
+
+      await expect(
+        collector.collect(CONTEXT, CONVERSATION_URL, ['READ']),
+      ).rejects.toThrow('read failed');
+      expect(existenceCheck.findMissingApplication).not.toHaveBeenCalled();
+    });
   });
 
   it.each([

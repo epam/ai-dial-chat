@@ -937,6 +937,36 @@ describe('POST /api/v1/share with the real share services', () => {
     });
   });
 
+  it('answers 201 with dependencies and an ?item= link for a conversation', async () => {
+    const conversationId = 'conversations/owner-bucket/My%20chat';
+    const { dialClient } = await setup({ 'Agent__1.0.0': {} });
+    vi.mocked(dialClient.client.getConversation).mockResolvedValue(
+      okResponse({
+        model: { id: AGENT },
+        selectedAddons: [TOOLSET, 'toolsets/other-bucket/Theirs__1.0.0'],
+      }),
+    );
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: conversationId, access: ['view'] })
+      .expect(201);
+
+    expect(res.body.url).toBe(
+      `https://example.com/conversations/shared/inv-1?item=${encodeURIComponent(conversationId)}`,
+    );
+    expect(res.body.dependencies).toMatchObject({
+      isComplete: true,
+      shared: [{ id: AGENT }, { id: TOOLSET }],
+      notShared: [
+        {
+          dependency: { id: 'toolsets/other-bucket/Theirs__1.0.0' },
+          reason: 'notOwned',
+        },
+      ],
+    });
+  });
+
   it('answers no dependencies field for a toolset and reads no application', async () => {
     const { dialClient } = await setup({});
 

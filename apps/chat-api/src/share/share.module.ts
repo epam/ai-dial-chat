@@ -5,6 +5,7 @@ import { ApplicationDependencyResolver } from '../publish/dependencies/applicati
 import { SkillsModule } from '../skills/skills.module';
 import { ToolsetsModule } from '../toolsets/toolsets.module';
 import { ApplicationShareDependenciesReader } from './dependencies/application-share-dependencies.reader';
+import { ConversationShareDependenciesReader } from './dependencies/conversation-share-dependencies.reader';
 import { DependencyApplicationExistenceCheck } from './dependencies/dependency-application-existence.check';
 import { ShareDependencyCollector } from './dependencies/share-dependency-collector.service';
 import { ShareInvitationService } from './invitation/share-invitation.service';
@@ -26,6 +27,7 @@ import { ShareService } from './share.service';
     ShareManagementService,
     ShareDependencyCollector,
     ApplicationShareDependenciesReader,
+    ConversationShareDependenciesReader,
     DependencyApplicationExistenceCheck,
     ApplicationDependencyResolver,
   ],
