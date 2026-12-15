@@ -17,6 +17,8 @@ import {
   THEME_CATALOG_REVISION_PATTERN,
   THEME_CATALOG_SCHEMA_VERSION,
   THEME_COLOR_VALUE_FORBIDDEN,
+  THEME_COLOR_VALUE_MAX_LENGTH,
+  THEME_COLOR_VALUE_OWN_URL,
   THEME_COLOR_VALUE_PATTERN,
   THEME_MAX_ASSETS,
   THEME_MAX_PACK_BINDINGS,
@@ -72,9 +74,19 @@ const isPackId = (value: unknown): value is string =>
   value.length <= THEME_PACK_ID_MAX_LENGTH &&
   THEME_PACK_ID_PATTERN.test(value);
 
-const isColorValue = (value: string): boolean =>
-  THEME_COLOR_VALUE_PATTERN.test(value) &&
-  !THEME_COLOR_VALUE_FORBIDDEN.test(value);
+/*
+ * Each allowed same-origin `url()` is swapped for the inert keyword `none`
+ * before the character allowlist runs, so its `?`, `=`, `_` and quotes pass
+ * only inside that exact shape.
+ */
+const isColorValue = (value: string): boolean => {
+  if (value.length > THEME_COLOR_VALUE_MAX_LENGTH) return false;
+  const rest = value.replace(THEME_COLOR_VALUE_OWN_URL, 'none');
+  return (
+    THEME_COLOR_VALUE_PATTERN.test(rest) &&
+    !THEME_COLOR_VALUE_FORBIDDEN.test(rest)
+  );
+};
 
 const isAssetPath = (value: unknown): value is string =>
   typeof value === 'string' &&
