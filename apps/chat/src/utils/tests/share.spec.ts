@@ -188,6 +188,33 @@ describe('share', () => {
       },
     );
 
+    it.each([
+      ['with the application url', 'applications/bucket-1/Helper__1.0.0'],
+      ['without a resource url', undefined],
+    ])(
+      'words a public or foreign file of the shared application without naming one, %s',
+      (_name, resourceUrl) => {
+        expect(
+          textFor(
+            ShareDependencyErrorCode.ShareApplicationFileRejected,
+            resourceUrl,
+          ),
+        ).toBe(
+          "Can't create the link: a file this application uses is public or belongs to someone else, so it can't be shared. Replace it with your own file and try again.",
+        );
+      },
+    );
+
+    it('uses the conversation noun for the file refusal', () => {
+      expect(
+        textFor(
+          ShareDependencyErrorCode.ShareApplicationFileRejected,
+          undefined,
+          PublishI18nKeys.DependenciesEntityConversation,
+        ),
+      ).toContain('a file this conversation uses');
+    });
+
     it('returns undefined when the failure is not about a dependency', () => {
       expect(
         getShareDependencyErrorText(

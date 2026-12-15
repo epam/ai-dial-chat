@@ -17,7 +17,7 @@ import {
 
 /** What an application refers to, as read before its share link is created. */
 export interface ApplicationShareDependencies {
-  /** Prompts attached as `dial-prompt` skills, then the resources its type schema marks `dial:resource`. */
+  /** Prompts attached as `dial-prompt` skills, then the resources its type schema marks `dial:resource` or the deprecated `dial:file`. */
   dependencies: ResourceDependencyDto[];
   /** Uploaded icon as a DIAL file resource url, when the application has one. */
   iconUrl?: string;
@@ -94,6 +94,7 @@ export class ApplicationShareDependenciesReader {
           context,
           schemaId,
           properties,
+          { includeDialFile: true },
         );
       } catch (err) {
         isComplete = false;

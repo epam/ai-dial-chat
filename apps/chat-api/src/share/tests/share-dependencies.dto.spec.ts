@@ -77,6 +77,10 @@ describe('createShareDependencyException', () => {
   it.each([
     [ShareDependencyErrorCode.NotFound, 'shareDependencyNotFound'],
     [ShareDependencyErrorCode.Rejected, 'shareDependencyRejected'],
+    [
+      ShareDependencyErrorCode.ApplicationFileRejected,
+      'shareApplicationFileRejected',
+    ],
   ])('builds the 422 body for %s', (code, value) => {
     const exception = createShareDependencyException(
       code,

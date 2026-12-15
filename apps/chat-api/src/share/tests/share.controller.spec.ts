@@ -982,6 +982,28 @@ describe('POST /api/v1/share with the real share services', () => {
     expect(dialClient.client.getCustomApplication).not.toHaveBeenCalled();
   });
 
+  it('answers 422 shareApplicationFileRejected when DIAL Core refuses the shared application over a file', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp });
+    vi.mocked(dialClient.client.shareResource).mockResolvedValue({
+      error: `All files in the application ${APP_ID} should belong to a requester`,
+      response: { status: 400 },
+    } as never);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'] })
+      .expect(422);
+
+    expect(res.body).toMatchObject({
+      statusCode: 422,
+      code: 'shareApplicationFileRejected',
+      resourceUrl: APP_ID,
+    });
+    expect(JSON.stringify(res.body)).not.toContain(
+      'should belong to a requester',
+    );
+  });
+
   it('answers 422 shareDependencyNotFound for a missing dependency application, before DIAL Core is asked', async () => {
     const { dialClient } = await setup({ 'Helper__1.0.0': quickApp }, [AGENT]);
 

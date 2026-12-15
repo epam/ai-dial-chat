@@ -41,7 +41,6 @@ Visuals are built from existing kit and repo components because there is no mock
 - **Checking that non-application dependencies exist.** DIAL Core checks applications only; a missing toolset, skill or prompt is granted without error. A `missing` reason is a follow-up.
 - **The recipient-side "unavailable" indication** for an item that was not shared or was unshared later. It follows the availability pattern of scheduled tasks (400, 403 and 404 mean unavailable; network errors do not) and needs UI that has no mockup; recorded as a follow-up.
 - **Scheduled tasks.** A task lives in DIAL Scheduler under its creator; only the conversations its runs produce are resources, and they are shared as conversations already. This deviates from the expectation in #9178 that a task is shared with the conversation; it is recorded in the docs and should be said in the issue.
-- **Naming the refusal for the shared application itself** (the file rule above); it keeps today's generic error.
 - **Sharing a toolset's credentials** (`shareCredentials`), cascading revoke, and any change to DIAL Core.
 - Sharing of toolsets, skills, prompts and projects themselves: they have no first-level dependencies in this model and stay as they are.
 
@@ -54,7 +53,7 @@ Visuals are built from existing kit and repo components because there is no mock
 - The grant is a snapshot: a dependency added after the link was created is not shared; revoking a resource affects that resource for all recipients and does not cascade to its dependencies (DIAL Core keeps no parent link, and a dependency may serve other shared items).
 - `Can edit` gives `WRITE` on every included dependency, so a recipient can change or delete a shared toolset, skill, prompt or agent. This is by design and is stated in the popover.
 - Accepted dependencies appear in the recipient's "Shared with me" lists, as the attached prompt and icon already do. Toolset credentials are not shared; the recipient authorizes the toolset themselves.
-- DIAL Core refuses an application whose schema names a file that is public or in another bucket: it answers `400` `All files in the application <url> should belong to a requester` (observed). For the shared application this is today's behavior and stays a generic error; with this change it also applies to every dependency application, and the sharer gets the error described above.
+- DIAL Core refuses an application whose schema names a file that is public or in another bucket: it answers `400` `All files in the application <url> should belong to a requester` (observed). With this change the sharer gets a typed error that names the application, for the shared application itself and for every dependency application (no file is named, because Core's text does not).
 
 ## Alternatives considered
 

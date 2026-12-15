@@ -25,7 +25,7 @@ import { ResourceDependencyType } from '../../publish/dto/resource-dependency.dt
 import { SkillsLookupService } from '../../skills/lookup/skills-lookup.service';
 import { ToolsetsService } from '../../toolsets/toolsets.service';
 import { ShareDependencyCollector } from '../dependencies/share-dependency-collector.service';
-import { findRefusedDependencyApplication } from '../dependencies/share-dependency-refusal.util';
+import { findRefusedApplication } from '../dependencies/share-dependency-refusal.util';
 import { AcceptInvitationResponseDto } from '../dto/accept-invitation-response.dto';
 import { CreateShareLinkDto, ShareAccess } from '../dto/create-share-link.dto';
 import { createShareDependencyException } from '../dto/share-dependency-error.dto';
@@ -187,7 +187,7 @@ export class ShareInvitationService {
 
     if (result.error) {
       if (plan != null && result.response.status === 400) {
-        const refusedApplicationUrl = findRefusedDependencyApplication(
+        const refusedApplicationUrl = findRefusedApplication(
           result.error,
           plan.shared
             .filter(({ type }) => type === ResourceDependencyType.Application)
@@ -200,6 +200,15 @@ export class ShareInvitationService {
           throw createShareDependencyException(
             ShareDependencyErrorCode.Rejected,
             refusedApplicationUrl,
+          );
+        }
+        if (findRefusedApplication(result.error, [resourceUrl]) != null) {
+          this.logger.warn(
+            `DIAL Core refused to share ${resourceUrl} because a file its schema names is public or belongs to another user`,
+          );
+          throw createShareDependencyException(
+            ShareDependencyErrorCode.ApplicationFileRejected,
+            resourceUrl,
           );
         }
       }

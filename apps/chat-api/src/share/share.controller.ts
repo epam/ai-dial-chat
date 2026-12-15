@@ -79,7 +79,7 @@ export class ShareController {
   @ApiResponse({
     status: 422,
     description:
-      'An application the shared item uses blocks the link: `code: shareDependencyNotFound` when it no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share it. `resourceUrl` names it.',
+      'An application blocks the link and `resourceUrl` names it: `code: shareDependencyNotFound` when an application the shared item uses no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share one of them, `code: shareApplicationFileRejected` when DIAL Core refuses the shared application itself because its schema names a file that is public or belongs to another user.',
     type: ShareDependencyErrorDto,
   })
   @ApiResponse({

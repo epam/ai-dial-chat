@@ -473,6 +473,26 @@ describe('SharePopoverContainer', () => {
       );
     });
 
+    it('shows the file refusal text when DIAL Core refuses the shared application over a file', () => {
+      mockUseShareLink({
+        error: new Error('refused'),
+        dependencyError: {
+          code: ShareDependencyErrorCode.ShareApplicationFileRejected,
+          resourceUrl: APPLICATION_ID,
+        },
+      });
+
+      renderContainer(APPLICATION_ID);
+
+      expect(getLastProps().labels?.errorTitle).toBe(
+        ShareI18nKeys.ErrorApplicationFileRejected,
+      );
+      expect(mockT).toHaveBeenCalledWith(
+        ShareI18nKeys.ErrorApplicationFileRejected,
+        { entity: PublishI18nKeys.DependenciesEntityApplication },
+      );
+    });
+
     it('keeps the generic error text for any other failure', () => {
       mockUseShareLink({ error: new Error('network down') });
 

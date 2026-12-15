@@ -7,15 +7,15 @@ const REFUSED_APPLICATION_PATTERN =
   /All files in the application (\S+) should belong to a requester/;
 
 /**
- * Finds the dependency application a DIAL Core `400` refusal is about.
- * Anything else, including the same text for the shared application itself, gives `undefined` so the existing mapping applies.
+ * Finds the application a DIAL Core `400` refusal is about among the applications of a share request: a dependency application or the shared one.
+ * Any other text, or an application that is not among `applicationUrls`, gives `undefined` so the existing mapping applies.
  * @param errorBody - the error body of the refused share request
- * @param dependencyApplicationUrls - resource urls of the dependency applications of the request
- * @returns the matching entry of `dependencyApplicationUrls`, compared percent-decoded
+ * @param applicationUrls - resource urls of the applications to look for
+ * @returns the matching entry of `applicationUrls`, compared percent-decoded
  */
-export const findRefusedDependencyApplication = (
+export const findRefusedApplication = (
   errorBody: unknown,
-  dependencyApplicationUrls: string[],
+  applicationUrls: string[],
 ): string | undefined => {
   const message = extractDialErrorMessage(errorBody);
   const refusedUrl =
@@ -25,7 +25,7 @@ export const findRefusedDependencyApplication = (
   if (refusedUrl == null) return undefined;
 
   const decodedRefusedUrl = safeDecodeURIComponent(refusedUrl);
-  return dependencyApplicationUrls.find(
+  return applicationUrls.find(
     (url) =>
       safeDecodeURIComponent(normalizeResourceUrl(url)) === decodedRefusedUrl,
   );

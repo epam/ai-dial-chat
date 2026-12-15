@@ -112,11 +112,11 @@ const getDependencyDisplayName = (resourceUrl: string): string => {
 };
 
 /**
- * Builds the sentence that replaces the share link when a dependency application blocks it.
+ * Builds the sentence that replaces the share link when an application blocks it: a dependency application that is missing or refused, or a file of the shared application that is public or belongs to someone else.
  * @param t - translation function
  * @param entityKey - key of the lowercase noun naming what is being shared
  * @param dependencyError - the typed `422` answer, or `undefined` for any other failure
- * @returns the sentence, or `undefined` when the failure is not about a dependency
+ * @returns the sentence, or `undefined` when the failure is not one of these
  */
 export const getShareDependencyErrorText = (
   t: TFunction,
@@ -125,6 +125,12 @@ export const getShareDependencyErrorText = (
 ): string | undefined => {
   if (dependencyError == null) return undefined;
   const entity = t(entityKey);
+  if (
+    dependencyError.code ===
+    ShareDependencyErrorCode.ShareApplicationFileRejected
+  ) {
+    return t(ShareI18nKeys.ErrorApplicationFileRejected, { entity });
+  }
   const name =
     dependencyError.resourceUrl == null
       ? ''

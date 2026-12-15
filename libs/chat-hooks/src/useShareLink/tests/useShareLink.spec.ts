@@ -393,6 +393,26 @@ describe('useShareLink', () => {
       });
     });
 
+    it('holds the code of a refusal of the shared application itself', async () => {
+      createShareLink.mockRejectedValue(
+        refusal(422, {
+          statusCode: 422,
+          code: 'shareApplicationFileRejected',
+          resourceUrl: 'applications/bucket-1/Helper__1.0.0',
+        }),
+      );
+
+      const { result } = renderHook(() =>
+        useShareLink(fakeShareApi, 'applications/b/a', ORIGIN),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      expect(result.current.dependencyError).toEqual({
+        code: 'shareApplicationFileRejected',
+        resourceUrl: 'applications/bucket-1/Helper__1.0.0',
+      });
+    });
+
     it('omits resourceUrl when the answer has none', async () => {
       createShareLink.mockRejectedValue(
         refusal(422, { code: 'shareDependencyRejected' }),

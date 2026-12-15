@@ -10033,12 +10033,13 @@ export interface ShareDependenciesDto {
 }
 
 /**
- * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket.
+ * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user.
  * @export
  */
 export const ShareDependencyErrorCode = {
   ShareDependencyNotFound: 'shareDependencyNotFound',
   ShareDependencyRejected: 'shareDependencyRejected',
+  ShareApplicationFileRejected: 'shareApplicationFileRejected',
 } as const;
 export type ShareDependencyErrorCode =
   (typeof ShareDependencyErrorCode)[keyof typeof ShareDependencyErrorCode];
@@ -10068,13 +10069,13 @@ export interface ShareDependencyErrorDto {
    */
   message: string;
   /**
-   * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket.
+   * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user.
    * @type {ShareDependencyErrorCode}
    * @memberof ShareDependencyErrorDto
    */
   code: ShareDependencyErrorCode;
   /**
-   * DIAL Core resource url of the dependency application.
+   * DIAL Core resource url of the application the code is about: a dependency application, or the shared application for `shareApplicationFileRejected`.
    * @type {string}
    * @memberof ShareDependencyErrorDto
    */

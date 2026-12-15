@@ -7,7 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { findRefusedDependencyApplication } from '../dependencies/share-dependency-refusal.util';
+import { findRefusedApplication } from '../dependencies/share-dependency-refusal.util';
 import { ShareAccess } from '../dto/create-share-link.dto';
 import {
   makeService,
@@ -109,10 +109,45 @@ describe('DIAL Core refusal because of a dependency application', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-token');
   });
 
-  it('keeps the old mapping when the text is about the shared application itself', async () => {
-    const { share } = setup(rejected(400, refusal(APP_ID)));
+  it('answers 422 shareApplicationFileRejected naming the shared application when the text is about it', async () => {
+    const { share, dialClient } = setup(rejected(400, refusal(APP_ID)));
 
-    await expect(share()).rejects.toBeInstanceOf(BadRequestException);
+    const error = await share().catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect((error as UnprocessableEntityException).getResponse()).toEqual({
+      statusCode: 422,
+      error: 'Unprocessable Entity',
+      code: 'shareApplicationFileRejected',
+      message: expect.any(String),
+      resourceUrl: APP_ID,
+    });
+    expect(dialClient.client.shareResource).toHaveBeenCalledOnce();
+  });
+
+  it('names a shared application with an encoded name and forwards no DIAL Core text', async () => {
+    const itemId = 'applications/owner-bucket/My%20Helper__1.0.0';
+    const { share } = setup(rejected(400, refusal(itemId)));
+
+    const error = (await share(itemId).catch(
+      (err: unknown) => err,
+    )) as UnprocessableEntityException;
+
+    expect(error.getResponse()).toMatchObject({
+      code: 'shareApplicationFileRejected',
+      resourceUrl: itemId,
+    });
+    expect(JSON.stringify(error.getResponse())).not.toContain(
+      'should belong to a requester',
+    );
+  });
+
+  it('keeps the dependency code when the text names a dependency application, not the shared one', async () => {
+    const { share } = setup(rejected(400, refusal(AGENT_ENCODED)));
+
+    await expect(share()).rejects.toMatchObject({
+      response: { code: 'shareDependencyRejected' },
+    });
   });
 
   it('keeps the old mapping when the text names an application that is not a dependency', async () => {
@@ -146,19 +181,16 @@ describe('DIAL Core refusal because of a dependency application', () => {
   );
 
   it('does not look at the refusal for an item without dependencies', async () => {
-    const { share } = setup(rejected(400, refusal(AGENT_ENCODED)));
+    const { share } = setup(rejected(400, refusal(TOOLSET_ID)));
 
     await expect(share(TOOLSET_ID)).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 
-describe('findRefusedDependencyApplication', () => {
-  it('returns the dependency application whose decoded url the text names', () => {
+describe('findRefusedApplication', () => {
+  it('returns the application whose decoded url the text names', () => {
     expect(
-      findRefusedDependencyApplication(refusal(AGENT_ENCODED), [
-        APP_ID,
-        AGENT_ID,
-      ]),
+      findRefusedApplication(refusal(AGENT_ENCODED), [APP_ID, AGENT_ID]),
     ).toBe(AGENT_ID);
   });
 
@@ -167,12 +199,14 @@ describe('findRefusedDependencyApplication', () => {
     ['a missing body', undefined],
     ['a non-text body', 42],
   ])('returns undefined for %s', (_name, body) => {
-    expect(findRefusedDependencyApplication(body, [AGENT_ID])).toBeUndefined();
+    expect(findRefusedApplication(body, [AGENT_ID])).toBeUndefined();
   });
 
-  it('returns undefined when no dependency application matches', () => {
-    expect(
-      findRefusedDependencyApplication(refusal(APP_ID), [AGENT_ID]),
-    ).toBeUndefined();
+  it('returns the shared application when it is the one the text names', () => {
+    expect(findRefusedApplication(refusal(APP_ID), [APP_ID])).toBe(APP_ID);
+  });
+
+  it('returns undefined when no listed application matches', () => {
+    expect(findRefusedApplication(refusal(APP_ID), [AGENT_ID])).toBeUndefined();
   });
 });

@@ -7832,7 +7832,7 @@
             "description": "DIAL Core rejected the payload as too large"
           },
           "422": {
-            "description": "An application the shared item uses blocks the link: `code: shareDependencyNotFound` when it no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share it. `resourceUrl` names it.",
+            "description": "An application blocks the link and `resourceUrl` names it: `code: shareDependencyNotFound` when an application the shared item uses no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share one of them, `code: shareApplicationFileRejected` when DIAL Core refuses the shared application itself because its schema names a file that is public or belongs to another user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22428,8 +22428,12 @@
       },
       "ShareDependencyErrorCode": {
         "type": "string",
-        "enum": ["shareDependencyNotFound", "shareDependencyRejected"],
-        "description": "`shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket."
+        "enum": [
+          "shareDependencyNotFound",
+          "shareDependencyRejected",
+          "shareApplicationFileRejected"
+        ],
+        "description": "`shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user."
       },
       "ShareDependencyErrorDto": {
         "type": "object",
@@ -22447,7 +22451,7 @@
             "example": "An application the shared item uses no longer exists"
           },
           "code": {
-            "description": "`shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket.",
+            "description": "`shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ShareDependencyErrorCode"
@@ -22456,7 +22460,7 @@
           },
           "resourceUrl": {
             "type": "string",
-            "description": "DIAL Core resource url of the dependency application.",
+            "description": "DIAL Core resource url of the application the code is about: a dependency application, or the shared application for `shareApplicationFileRejected`.",
             "example": "applications/bucket-1/Helper__1.0.0"
           }
         },

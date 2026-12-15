@@ -10,7 +10,7 @@ Defines what a share link grants besides the shared application or conversation,
 
 When a share link is created for an application (`applications/...`) or a conversation (`conversations/...`), the backend SHALL grant, in the same DIAL Core invitation as the item, every first-level dependency of the item that lives in the sharer's own bucket. Only first-level dependencies are considered: a dependency's own references SHALL NOT be resolved or granted by the backend.
 
-For an application the dependencies are the resources its type schema marks `dial:resource` (applications, toolsets, skills, prompts and files) together with the prompts attached as `dial-prompt` skills. For a conversation they are the applications and toolsets it runs on (its model, its assistant model and its enabled add-ons), the skills its messages use, and its attachment files. Resources in the public bucket SHALL be neither listed nor sent to DIAL Core. The existing related resources of an application (its uploaded icon) and of a conversation (its attachment files in the conversation's own bucket) SHALL still be granted.
+For an application the dependencies are the resources its type schema marks `dial:resource` (applications, toolsets, skills, prompts and files) or with its deprecated synonym `dial:file` (the knowledge-base files and folders of a Quick App 2.0, `contexts[].url`), together with the prompts attached as `dial-prompt` skills. Publishing keeps ignoring `dial:file`, because DIAL Core copies those files itself on publish; only sharing reads them, because DIAL Core treats `dial:file` as `dial:resource` and adds those files to an invitation. For a conversation they are the applications and toolsets it runs on (its model, its assistant model and its enabled add-ons), the skills its messages use, and its attachment files. Resources in the public bucket SHALL be neither listed nor sent to DIAL Core. The existing related resources of an application (its uploaded icon) and of a conversation (its attachment files in the conversation's own bucket) SHALL still be granted.
 
 The icon SHALL NOT be sent when it is also one of the files the application's schema names, because DIAL Core adds those files itself and refuses a request that names one of them twice.
 
@@ -47,6 +47,18 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 - **GIVEN** an application refers to `toolsets/public/search`
 - **WHEN** a share link is created
 - **THEN** that toolset is in neither list and not in the DIAL Core request
+
+#### Scenario: Knowledge-base files and folders of a Quick App 2.0 are listed
+
+- **GIVEN** an own application whose `contexts` hold a file `files/bucket-1/uploads/docs/a%20b.pdf` (`type: file`) and a folder `files/bucket-1/uploads/docs/` (`type: folder`), both marked `dial:file` by its schema
+- **WHEN** a share link is created
+- **THEN** both are in `shared` as files (the folder with a trailing `/`), neither is in the DIAL Core request, and the same schema read for publishing lists neither
+
+#### Scenario: A knowledge-base file of another user is not shared
+
+- **GIVEN** an application whose `contexts` hold a file in another user's bucket and a file in the public bucket
+- **WHEN** a share link is created
+- **THEN** the foreign file is in `notShared` with reason `notOwned`, the public file is in neither list, and DIAL Core's answer decides whether the link is created (see the refusal requirement)
 
 #### Scenario: Second-level dependency is not granted by the backend
 
@@ -194,14 +206,15 @@ Reading the application and its schema before sharing SHALL stay best-effort: if
 - **WHEN** DIAL Core fails the conversation read
 - **THEN** link creation fails and DIAL Core is not asked to share
 
-### Requirement: A link that cannot be created because of a dependency application is reported as an error that names it
+### Requirement: A link that cannot be created because of an application is reported as an error that names it
 
-DIAL Core reads every application of an invitation request, including a dependency application. It answers a missing application or a missing schema file with `500` (not `404`), and refuses an application whose schema names a file that is public or in another bucket with `400` and the text `All files in the application <url> should belong to a requester`. The backend SHALL therefore handle dependency applications in two steps and SHALL NOT retry without them:
+DIAL Core reads every application of an invitation request, including a dependency application. It answers a missing application or a missing schema file with `500` (not `404`), and refuses an application whose schema names a file that is public or in another bucket with `400` and the text `All files in the application <url> should belong to a requester`. The backend SHALL therefore handle dependency applications in two steps, the shared application itself in one, and SHALL NOT retry without any of them:
 
 - **Before calling DIAL Core**, it SHALL check that each dependency application in the sharer's own bucket exists, by reading it with the sharer's token. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is one of the dependency applications of the request, it SHALL answer `422` with `{ "code": "shareDependencyRejected", "resourceUrl": "<that application>" }` and create no link.
+- **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is the url of the **shared application itself**, it SHALL answer `422` with `{ "code": "shareApplicationFileRejected", "resourceUrl": "<the shared application>" }` and create no link. The body does not name the file, because DIAL Core's text does not.
 
-Every other refusal keeps the existing error mapping: the same `400` text for the shared application itself, DIAL Core's other `400` texts (a duplicate resource, resources of different owners, re-share rules), `500` and any other status. The backend SHALL build the `422` body itself and never forward DIAL Core's message.
+Every other refusal keeps the existing error mapping: the same `400` text for an application that is neither the shared one nor a dependency of the request, DIAL Core's other `400` texts (a duplicate resource, resources of different owners, re-share rules), `500` and any other status. The backend SHALL build the `422` body itself and never forward DIAL Core's message.
 
 #### Scenario: Dependency agent was deleted
 
@@ -217,8 +230,9 @@ Every other refusal keeps the existing error mapping: the same `400` text for th
 
 #### Scenario: The shared application itself has such a file
 
-- **WHEN** DIAL Core answers `400` with that text for the shared application's own url
-- **THEN** the answer is mapped as before
+- **GIVEN** an application whose schema names a file under `files/public/` or in another user's bucket
+- **WHEN** a link is created and DIAL Core answers `400` with `All files in the application <the shared application's url> should belong to a requester`
+- **THEN** the answer is `422` with `code: shareApplicationFileRejected` and the shared application's url as `resourceUrl`, no link exists, DIAL Core is asked once and its message is not in the body
 
 #### Scenario: Another `400` keeps its mapping
 
@@ -290,12 +304,13 @@ The visual design is a first pass built from the publish panel's list and the ki
 - **WHEN** the popover is opened for a conversation
 - **THEN** the sections use the noun "conversation" in their descriptions
 
-### Requirement: The popover explains a link that was refused because of a dependency
+### Requirement: The popover explains a link that was refused because of an application
 
-When link creation fails with `shareDependencyNotFound` or `shareDependencyRejected`, the popover SHALL show an error in place of the link that names the resource and says what to do:
+When link creation fails with `shareDependencyNotFound`, `shareDependencyRejected` or `shareApplicationFileRejected`, the popover SHALL show an error in place of the link that names the resource and says what to do:
 
 - `share.errorDependencyNotFound` ("Can't create the link: {{name}}, which this {{entity}} uses, no longer exists. Remove it from the {{entity}} and try again.") and `share.errorDependencyNotFoundUnnamed` ("Can't create the link: an item this {{entity}} uses no longer exists. Remove it from the {{entity}} and try again.");
-- `share.errorDependencyRejected` ("DIAL Core can't share {{name}}, which this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.") and `share.errorDependencyRejectedUnnamed` ("DIAL Core can't share an item this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.").
+- `share.errorDependencyRejected` ("DIAL Core can't share {{name}}, which this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.") and `share.errorDependencyRejectedUnnamed` ("DIAL Core can't share an item this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.");
+- `share.errorApplicationFileRejected` ("Can't create the link: a file this {{entity}} uses is public or belongs to someone else, so it can't be shared. Replace it with your own file and try again."), which names no file and no application.
 
 `{{name}}` is the display name taken from `resourceUrl`. Any other error keeps the existing `share.errorTitle` text.
 
@@ -304,6 +319,12 @@ When link creation fails with `shareDependencyNotFound` or `shareDependencyRejec
 - **GIVEN** the answer is `422` with `code: shareDependencyNotFound` and `resourceUrl` of an application named `Helper`
 - **WHEN** the popover renders
 - **THEN** it shows the not-found text with "Helper" and no link
+
+#### Scenario: A refused file of the shared application is explained
+
+- **GIVEN** the answer is `422` with `code: shareApplicationFileRejected`
+- **WHEN** the popover renders
+- **THEN** it shows the file refusal text with the noun of the shared item and no link
 
 #### Scenario: Unknown cause keeps the generic text
 

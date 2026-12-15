@@ -451,6 +451,7 @@ describe('ShareInvitationService', () => {
         { accessToken: 'token-abc', userSub: 'user-sub' },
         'https://schema/quick',
         expect.any(Object),
+        { includeDialFile: true },
       );
       expect(shareSpy.mock.calls[0][0].body.resources).toEqual([
         {

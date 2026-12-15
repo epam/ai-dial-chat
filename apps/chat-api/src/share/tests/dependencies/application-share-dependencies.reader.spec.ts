@@ -29,6 +29,18 @@ const SCHEMA = {
         toolset_id: { 'dial:resource': true },
       },
     },
+    FileContext: {
+      properties: {
+        type: { const: 'file' },
+        url: { 'dial:file': true, type: 'string' },
+      },
+    },
+    FolderContext: {
+      properties: {
+        type: { const: 'folder' },
+        url: { 'dial:file': true, type: 'string' },
+      },
+    },
     InlineTool: {
       properties: {
         type: { const: 'inline' },
@@ -52,6 +64,14 @@ const SCHEMA = {
       },
     },
     data_files: { items: { 'dial:resource': true } },
+    contexts: {
+      items: {
+        oneOf: [
+          { $ref: '#/$defs/FileContext' },
+          { $ref: '#/$defs/FolderContext' },
+        ],
+      },
+    },
   },
 };
 
@@ -174,6 +194,29 @@ describe('ApplicationShareDependenciesReader', () => {
     expect(result.dependencies.map(({ type, id }) => [type, id])).toEqual([
       ['file', 'files/owner-bucket/report.pdf'],
       ['file', 'files/owner-bucket/Docs/'],
+    ]);
+  });
+
+  it('lists the knowledge-base file and folder marked with the deprecated dial:file, as DIAL Core shares them', async () => {
+    const { reader, withApplication } = makeReader();
+    withApplication(
+      quickApp({
+        contexts: [
+          { type: 'file', url: 'files/owner-bucket/uploads/docs/a%20b.pdf' },
+          { type: 'folder', url: 'files/owner-bucket/uploads/docs/' },
+          { type: 'file', url: 'files/public/shared.pdf' },
+          { type: 'file', url: 'files/other-bucket/theirs.pdf' },
+        ],
+      }),
+    );
+
+    const result = await reader.read(CONTEXT, APP_URL);
+
+    expect(result.isComplete).toBe(true);
+    expect(result.dependencies.map(({ type, id }) => [type, id])).toEqual([
+      ['file', 'files/owner-bucket/uploads/docs/a%20b.pdf'],
+      ['file', 'files/owner-bucket/uploads/docs/'],
+      ['file', 'files/other-bucket/theirs.pdf'],
     ]);
   });
 

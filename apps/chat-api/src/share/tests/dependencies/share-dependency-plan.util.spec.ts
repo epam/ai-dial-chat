@@ -129,6 +129,26 @@ describe('buildShareDependencyPlan', () => {
     ]);
   });
 
+  it('lists a knowledge-base file and folder of the owner as shared, never sends them, and reports a foreign folder as not owned', () => {
+    const result = plan({
+      dependencies: dependenciesOf(
+        'files/owner-bucket/uploads/docs/a%20b.pdf',
+        'files/owner-bucket/uploads/docs/',
+        'files/other-bucket/Theirs/',
+      ),
+    });
+
+    expect(result.resources).toEqual([]);
+    expect(result.shared.map(({ id }) => id)).toEqual([
+      'files/owner-bucket/uploads/docs/a%20b.pdf',
+      'files/owner-bucket/uploads/docs/',
+    ]);
+    expect(result.shared[1]).toMatchObject({ name: 'docs', type: 'file' });
+    expect(result.notShared.map(({ dependency }) => dependency.id)).toEqual([
+      'files/other-bucket/Theirs/',
+    ]);
+  });
+
   describe('icon', () => {
     it('is sent after the dependencies and is not listed', () => {
       const result = plan({

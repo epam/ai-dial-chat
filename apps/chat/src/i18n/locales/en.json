@@ -1590,6 +1590,7 @@
     "errorDependencyNotFoundUnnamed": "Can't create the link: an item this {{entity}} uses no longer exists. Remove it from the {{entity}} and try again.",
     "errorDependencyRejected": "DIAL Core can't share {{name}}, which this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.",
     "errorDependencyRejectedUnnamed": "DIAL Core can't share an item this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.",
+    "errorApplicationFileRejected": "Can't create the link: a file this {{entity}} uses is public or belongs to someone else, so it can't be shared. Replace it with your own file and try again.",
     "dependenciesIncludedTitle": "Included in the link",
     "dependenciesIncludedDescription": "People who open the link also get access to these items, so this {{entity}} works for them.",
     "dependenciesIncludedDescriptionEdit": "People with the link can also view and edit these items, so this {{entity}} works for them.",

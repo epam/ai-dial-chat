@@ -20,6 +20,7 @@ export enum ShareI18nKeys {
   ErrorDependencyNotFoundUnnamed = 'share.errorDependencyNotFoundUnnamed',
   ErrorDependencyRejected = 'share.errorDependencyRejected',
   ErrorDependencyRejectedUnnamed = 'share.errorDependencyRejectedUnnamed',
+  ErrorApplicationFileRejected = 'share.errorApplicationFileRejected',
   DependenciesIncludedTitle = 'share.dependenciesIncludedTitle',
   DependenciesIncludedDescription = 'share.dependenciesIncludedDescription',
   DependenciesIncludedDescriptionEdit = 'share.dependenciesIncludedDescriptionEdit',
