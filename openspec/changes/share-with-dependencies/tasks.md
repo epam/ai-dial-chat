@@ -62,4 +62,5 @@ These lines are not tracked tasks.
 - Reject or ignore `edit` for a conversation link on the server, which the product never offers.
 - An optional `includeDependencies` request field if product later wants a switch.
 - A "+N files" collapse for long attachment lists once a designer has weighed in.
+- A long dependency name (a file such as a knowledge-base document) is cut with an ellipsis and no way to read the rest: in `PublishDependenciesList` (`libs/publish-panel/src/components/PublishDependenciesList/PublishDependenciesList.tsx`, the `truncate` classes) use the kit `EllipsisTooltip`, which shows the full text in a tooltip only when it is clipped. It changes the publish panel too, so it is its own change.
 - Say in the issue that scheduled tasks are not shared with a conversation, only the conversations of their runs.
