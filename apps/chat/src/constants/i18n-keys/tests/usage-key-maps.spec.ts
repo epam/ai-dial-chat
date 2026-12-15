@@ -66,14 +66,21 @@ describe('chat-hooks usage key maps', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps the lib banner key table and the app banner enum in step', () => {
+  it('has an enum member and a lib key for every en.json usage banner leaf', () => {
+    const bannerNamespace = 'conversationInput.usageBanner';
+    const leaves = Object.keys(
+      resolveKey(bannerNamespace) as Record<string, unknown>,
+    ).map((leaf) => `${bannerNamespace}.${leaf}`);
     const enumKeys = new Set<string>(
       Object.values(ConversationInputUsageBannerI18nKeys),
     );
-    const missing = Object.values(USAGE_BANNER_I18N_KEYS).filter(
-      (key) => !enumKeys.has(key),
-    );
+    /* The reset sentences live in `usageBanner` too but belong to `USAGE_RESET_I18N_KEYS`. */
+    const libKeys = new Set<string>([
+      ...Object.values(USAGE_BANNER_I18N_KEYS),
+      ...Object.values(USAGE_RESET_I18N_KEYS),
+    ]);
 
-    expect(missing).toEqual([]);
+    expect(leaves.filter((key) => !enumKeys.has(key))).toEqual([]);
+    expect(leaves.filter((key) => !libKeys.has(key))).toEqual([]);
   });
 });

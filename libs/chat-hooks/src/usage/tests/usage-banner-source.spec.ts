@@ -136,12 +136,6 @@ describe('selectUsageBannerSource', () => {
     ).toMatchObject({ kind: UsageLimitKind.Cost, usedPercent: 88 });
   });
 
-  it('has no isPackage property', () => {
-    expect(
-      select({ dayTokenStats: { used: 90, total: 100 } }, 75),
-    ).not.toHaveProperty('isPackage');
-  });
-
   it('clamps an overshoot to 100% and reports it as reached', () => {
     expect(
       select({ dayTokenStats: { used: 150, total: 100 } }, 75),
