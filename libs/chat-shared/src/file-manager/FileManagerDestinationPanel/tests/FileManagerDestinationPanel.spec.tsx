@@ -233,6 +233,137 @@ describe('FileManagerDestinationPanel', () => {
     ).toBeUndefined();
   });
 
+  describe('a destination named like a copied or moved folder', () => {
+    const SAME_NAME_TOOLTIP = 'Same name as parent';
+    const otherReports: DialFile = {
+      ...makeNode('/My files/other/Reports/', DialFileNodeType.FOLDER, []),
+      name: 'Reports',
+    };
+    const q1: DialFile = {
+      ...makeNode('/My files/q1/', DialFileNodeType.FOLDER, []),
+      name: 'q1',
+    };
+    const reportsNamedFile = makeNode(
+      '/My files/other/reports',
+      DialFileNodeType.ITEM,
+    );
+    const sameNameLabels: FileManagerDestinationPanelLabels = {
+      ...labels,
+      sameAsParentTooltip: SAME_NAME_TOOLTIP,
+    };
+
+    const makeRequestFrom = (
+      mode: DestinationFolderMode,
+      items: DialFile[],
+      sourceFolder = '/My files/other/',
+    ): DialDestinationRequest => ({
+      ...makeRequest(mode, items),
+      sourceFolder,
+    });
+
+    const reasonFor = (path: string[]) =>
+      lastPanelProps().getDisabledReason?.({ rootKey: 'files', path });
+
+    const isActionDisabled = (name: string) =>
+      (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
+
+    it('disables Copy when the user picks a folder named like the copied folder', async () => {
+      renderPanel(makeRequestFrom(DestinationFolderMode.Copy, [otherReports]), {
+        labels: sameNameLabels,
+        loadedPaths: new Set([...loadedFolders, '/My files/other/']),
+      });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pick reports' }),
+      );
+
+      expect(reasonFor(['reports'])).toBe(SAME_NAME_TOOLTIP);
+      expect(isActionDisabled('Copy here')).toBe(true);
+    });
+
+    it('disables Move when the user picks a folder named like the moved folder', async () => {
+      renderPanel(
+        makeRequestFrom(DestinationFolderMode.Move, [q1], '/My files/'),
+        { labels: sameNameLabels },
+      );
+
+      expect(reasonFor(['reports', 'q1'])).toBe(SAME_NAME_TOOLTIP);
+      expect(reasonFor(['reports'])).toBeUndefined();
+    });
+
+    it('enables the action again for a differently named destination', async () => {
+      renderPanel(makeRequestFrom(DestinationFolderMode.Copy, [otherReports]), {
+        labels: sameNameLabels,
+        loadedPaths: new Set([...loadedFolders, '/My files/archive/']),
+      });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pick archive' }),
+      );
+
+      expect(reasonFor(['archive'])).toBeUndefined();
+      expect(isActionDisabled('Copy here')).toBe(false);
+    });
+
+    it('ignores case and surrounding spaces of the copied folder name', () => {
+      const padded: DialFile = { ...otherReports, name: '  REPORTS ' };
+      renderPanel(makeRequestFrom(DestinationFolderMode.Copy, [padded]), {
+        labels: sameNameLabels,
+      });
+
+      expect(reasonFor(['reports'])).toBe(SAME_NAME_TOOLTIP);
+    });
+
+    it('disables the destination for the whole batch when one folder conflicts', () => {
+      renderPanel(
+        makeRequestFrom(DestinationFolderMode.Move, [archive, otherReports]),
+        { labels: sameNameLabels },
+      );
+
+      expect(reasonFor(['reports'])).toBe(SAME_NAME_TOOLTIP);
+      expect(reasonFor(['x'])).toBeUndefined();
+    });
+
+    it('never refuses the section root', () => {
+      const rootNamed: DialFile = { ...otherReports, name: 'My files' };
+      renderPanel(makeRequestFrom(DestinationFolderMode.Copy, [rootNamed]), {
+        labels: sameNameLabels,
+      });
+
+      expect(reasonFor([])).toBeUndefined();
+    });
+
+    it('allows a file named like the destination folder', () => {
+      renderPanel(
+        makeRequestFrom(DestinationFolderMode.Copy, [reportsNamedFile]),
+        { labels: sameNameLabels },
+      );
+
+      expect(reasonFor(['reports'])).toBeUndefined();
+    });
+
+    it('keeps the source-folder and moved-into-itself reasons ahead of it', () => {
+      renderPanel(
+        makeRequestFrom(
+          DestinationFolderMode.Move,
+          [reports],
+          '/My files/reports/',
+        ),
+        { labels: sameNameLabels },
+      );
+
+      expect(reasonFor(['reports'])).toBe('Into itself');
+    });
+
+    it('falls back to the English default when the label is unset', () => {
+      renderPanel(makeRequestFrom(DestinationFolderMode.Copy, [otherReports]));
+
+      expect(reasonFor(['reports'])).toBe(
+        'A folder cannot have the same name as its parent folder.',
+      );
+    });
+  });
+
   it('loads the folder it opens on and every folder the user picks', async () => {
     const onFolderPopupPathChange = vi.fn();
     renderPanel(makeRequest(DestinationFolderMode.Copy), {

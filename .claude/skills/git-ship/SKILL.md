@@ -4,7 +4,7 @@ disable-model-invocation: true
 model: claude-haiku-4-5-20251001
 context: fork
 effort: low
-allowed-tools: Bash(git:*), Bash(gh:*), Bash(grep:*), Read, Edit(.agents/skills/git-ship/areas.md)
+allowed-tools: Bash(git:*), Bash(gh:*), Bash(grep:*), Read, Edit(.claude/skills/git-ship/areas.md)
 arguments: ticket area
 argument-hint: '[ticket] [area]'
 description: >
@@ -22,9 +22,9 @@ Full cycle for **ai-dial-chat**: checkout new branch from `development` → stag
 
 Supporting files (read them when the step says so — don't inline everything up front):
 
-- `.agents/skills/git-ship/areas.md` — how to resolve the commit `area` (scope) for this repo.
-- `.agents/skills/git-ship/examples/commit-messages.md` — type table, message + branch examples.
-- `.agents/skills/git-ship/examples/pr-body.md` — PR body template, rules, and `gh pr create` usage.
+- `.claude/skills/git-ship/areas.md` — how to resolve the commit `area` (scope) for this repo.
+- `.claude/skills/git-ship/examples/commit-messages.md` — type table, message + branch examples.
+- `.claude/skills/git-ship/examples/pr-body.md` — PR body template, rules, and `gh pr create` usage.
 
 ---
 
@@ -75,7 +75,7 @@ If there are no changes at all — report and stop.
 ## Step 3 — Determine `area`
 
 If the `area` argument was given, use it. Otherwise **read
-`.agents/skills/git-ship/areas.md`** and map the changed files to an area using its resolution
+`.claude/skills/git-ship/areas.md`** and map the changed files to an area using its resolution
 rules. If the resolved area is new, follow that file's append-only self-extend rules so the
 taxonomy grows (the edit is staged in Step 5 and ships in the same commit).
 
@@ -85,7 +85,7 @@ taxonomy grows (the edit is staged in Step 5 and ships in the same commit).
 
 Format: `<type>(<area>): <short description> (Issue #<ticket>)`.
 
-**Read `.agents/skills/git-ship/examples/commit-messages.md`** for the type table, message
+**Read `.claude/skills/git-ship/examples/commit-messages.md`** for the type table, message
 examples, and the branch-name rule. Analyze the diff to pick the most accurate type and write a
 concise, imperative description. Breaking change → add `!` before the colon.
 
@@ -115,7 +115,7 @@ force push or rebase automatically.
 
 ## Step 6 — Pull Request (if requested)
 
-If the user requested a PR or draft PR, **read `.agents/skills/git-ship/examples/pr-body.md`** and
+If the user requested a PR or draft PR, **read `.claude/skills/git-ship/examples/pr-body.md`** and
 follow the repo PR template (`.github/pull_request_template.md`) — fill every placeholder, then run
 the `gh pr create` command shown there with `--base development`.
 

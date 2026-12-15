@@ -1,6 +1,6 @@
 # Feature
 
-Type labels: `enhancement` and `to-be-documented` (always). See `../labels.md`.
+Type label: `enhancement`. See `../labels.md`.
 
 ## Fields to gather (Step 3)
 

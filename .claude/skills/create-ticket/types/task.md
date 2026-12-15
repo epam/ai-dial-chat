@@ -1,26 +1,26 @@
 # Task
 
-Covers engineering work (refactor, reuse, tech debt, cleanup, test/build improvements) AND infrastructure changes (env var, secret, config, deployment setting). Infrastructure is NOT a separate type — it is a Task with the `infra-task` label and a different field set + body format. See `../labels.md`.
+Covers engineering work (refactor, reuse, tech debt, cleanup, test/build improvements) AND infrastructure changes (env var, secret, config, deployment setting). Infrastructure is NOT a separate type — it is a Task with a different field set + body format (the repository has no infra label). See `../labels.md`.
 
 ## Step 3.0 — Infra sub-classification
 
 Before gathering fields, detect whether this Task is an infrastructure change.
 
-**Infra signals** (auto-apply `infra-task` label when ANY are present):
+**Infra signals** (use the Infra Task variant when ANY are present):
 
 - Keywords: environment variable, env var, secret, credential, config change, deployment, `LOG_LEVEL`, `NODE_ENV`, prod / uat / development, Kubernetes, Helm, CI/CD, pipeline
-- The user invoked `/create-ticket infra: …` (args prefix forces infra-task label)
+- The user invoked `/create-ticket infra: …` (args prefix forces the Infra Task variant)
 - The description only describes a runtime/config change with no code change
 
-If infra signals are clearly present → auto-apply `infra-task` label (tell the user), use the **Infra Task** field set and body format below.
+If infra signals are clearly present → tell the user and use the **Infra Task** field set and body format below.
 If genuinely ambiguous → use **AskUserQuestion**:
 
 > "This looks like a Task. Is it an infrastructure change (env var, secret, config, deployment)?"
-> Options: **Yes, infra** (adds `infra-task` label) / **No, general task**
+> Options: **Yes, infra** / **No, general task**
 
 Skip any field already covered by the approved Step 2 draft.
 
-## General Task — fields (no `infra-task` label)
+## General Task — fields
 
 1. **Description**: Ask:
    > "Describe the task. What needs to change and why? (problem/motivation)"
@@ -55,7 +55,7 @@ Skip any field already covered by the approved Step 2 draft.
 - [x] I confirm that do not share any confidential information
 ```
 
-## Infra Task — fields (`infra-task` label auto-applied)
+## Infra Task — fields
 
 1. **Change type**: Use **AskUserQuestion** with options:
    - environment variable
