@@ -38,7 +38,7 @@ the publish panel's dependency model by the existing `mapResourceDependencyDto`
 is `undefined` when the response has no `dependencies`. `dependencyError` is
 `{ code, resourceUrl? }` when the request failed with the `422` answer of
 `share-dependencies` and `undefined` otherwise. `ShareLinkData` is unchanged.
-Calling `setAccess` SHALL trigger a re-fetch, and `dependencies` SHALL keep its
+A new `resolveDependencyIconUrl` function (a host's icon lookup changes identity when its lists refresh) SHALL change how `dependencies` is mapped and SHALL NOT start another request or create another link. Calling `setAccess` SHALL trigger a re-fetch, and `dependencies` SHALL keep its
 previous value until a new response replaces it. Responses from a stale
 (superseded) call SHALL be discarded and SHALL NOT overwrite
 `data`/`error`/`dependencies` from a more recent call.
@@ -55,6 +55,12 @@ previous value until a new response replaces it. Responses from a stale
 - **GIVEN** the operation resolves with one shared toolset and one not shared skill
 - **WHEN** the hook settles
 - **THEN** `dependencies.shared` and `dependencies.notShared` hold the two entries in the publish panel's dependency model, with the icon URL given by `resolveDependencyIconUrl` when the host passed one
+
+#### Scenario: A new icon lookup does not create another link
+
+- **GIVEN** a resolved link
+- **WHEN** the host passes a new `resolveDependencyIconUrl` function
+- **THEN** the share-link operation is not called again and `dependencies` carries the new icon URLs
 
 #### Scenario: A response without dependencies
 

@@ -12,6 +12,8 @@ When a share link is created for an application (`applications/...`) or a conver
 
 For an application the dependencies are the resources its type schema marks `dial:resource` (applications, toolsets, skills, prompts and files) together with the prompts attached as `dial-prompt` skills. For a conversation they are the applications and toolsets it runs on (its model, its assistant model and its enabled add-ons), the skills its messages use, and its attachment files. Resources in the public bucket SHALL be neither listed nor sent to DIAL Core. The existing related resources of an application (its uploaded icon) and of a conversation (its attachment files in the conversation's own bucket) SHALL still be granted.
 
+The icon SHALL NOT be sent when it is also one of the files the application's schema names, because DIAL Core adds those files itself and refuses a request that names one of them twice.
+
 A dependency SHALL be granted once even when it is named several times, in the schema walk and in the prompt skills, or in different percent-encodings: every url sent to DIAL Core SHALL be in the encoding DIAL Core expects, and duplicates SHALL be removed from the final set of urls, because DIAL Core refuses a request that names one resource twice.
 
 The item SHALL stay the first resource of the request. Items of any other kind (toolset, skill, prompt, project, model) have no dependencies in this model and SHALL be shared as before, with no extra read.
@@ -33,6 +35,12 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 - **GIVEN** an own prompt is attached as a `dial-prompt` skill and also marked `dial:resource` in the schema, the first time with a raw space in its name and the second percent-encoded
 - **WHEN** a share link is created
 - **THEN** the prompt appears once in the DIAL Core request, encoded
+
+#### Scenario: An icon that is also a schema file is not sent
+
+- **GIVEN** an application whose icon is also one of the files its schema names
+- **WHEN** a share link is created
+- **THEN** the DIAL Core request does not contain the icon, and the file is still granted by DIAL Core
 
 #### Scenario: Public-bucket dependency is not sent
 
@@ -69,7 +77,7 @@ A first-level dependency that is not in the sharer's own bucket SHALL NOT be sen
 
 ### Requirement: Dependencies are granted the access level of the item
 
-Every resource the backend adds to the invitation besides the item itself (toolsets, skills, prompts, applications, the application icon, and the attachment files of a conversation) SHALL receive the same permissions as the item: `READ` for a link with `Can view`; `READ` and `WRITE` for a link with `Can edit`. This is the rule DIAL Core already applies to the files of an application's schema, which it adds itself with the application's permissions; the backend SHALL NOT send those files, so DIAL Core's own grant is the only one. A conversation link is view-only, so its dependencies are always `READ`.
+Every resource the backend adds to the invitation besides the item itself (toolsets, skills, prompts, applications, the application icon, and the attachment files of a conversation) SHALL receive the same permissions as the item: `READ` for a link with `Can view`; `READ` and `WRITE` for a link with `Can edit`. This is the rule DIAL Core already applies to the files of an application's schema, which it adds itself with the application's permissions; the backend SHALL NOT send those files, so DIAL Core's own grant is the only one. The dependencies of a conversation are always `READ`, whatever access the request names: a conversation link is view-only in the product, and a direct call with `edit` SHALL NOT give `WRITE` on its toolsets, skills or applications. The conversation itself keeps the permissions the request names, as before.
 
 `WRITE` in DIAL Core includes deleting the resource; a recipient can never re-share `WRITE`. The consequence for the sharer SHALL be visible before the link is copied: while `Can edit` is selected, the "Included in the link" description says that people with the link can edit these items (see the popover requirement).
 
@@ -83,6 +91,11 @@ Every resource the backend adds to the invitation besides the item itself (tools
 
 - **WHEN** a share link with `Can view` is created for an application with dependencies
 - **THEN** the application and every dependency have `READ` only
+
+#### Scenario: Edit named for a conversation through the API
+
+- **WHEN** a share link with `edit` access is requested directly for a conversation that has a toolset and an application dependency
+- **THEN** the toolset and the application have `READ` only
 
 #### Scenario: View access on a conversation
 
@@ -116,6 +129,8 @@ Every resource the backend adds to the invitation besides the item itself (tools
 
 Each dependency has the shape the publish dependency endpoints already use (`id`, `name`, optional `version`, `type` of `application`, `toolset`, `prompt`, `skill` or `file`, and `location`). `shared` holds every dependency of the item that is in the sharer's own bucket and covered by the invitation, including the files of an application that DIAL Core adds itself, and is ordered as the dependencies were found. The application icon is granted but is not a dependency and is not listed. `shared` and the DIAL Core request SHALL be produced from one set, so the list can never name a resource that was not granted; the files DIAL Core adds from the schema of a dependency application (second level) are the one exception, are granted and are not listed.
 
+Generated-client impact: the operation id stays `createShareLink`; its response model gains `dependencies` and a `422` response model is added; the accept operation gains the optional `itemId` query parameter; frontend callers use the normal (non-`Raw`) generated methods.
+
 `isComplete` SHALL be `false` when the dependencies of an application could not be fully read (see the failure requirement) and `true` otherwise. An item with no dependencies SHALL be answered with both lists empty and `isComplete: true`.
 
 #### Scenario: Answer lists both groups
@@ -141,7 +156,7 @@ Each dependency has the shape the publish dependency endpoints already use (`id`
 
 ### Requirement: The share link names the item it was created for
 
-The `url` of the answer SHALL carry the item's id in an `item` query parameter (percent-encoded), because the invitation holds several resources and DIAL Core does not keep their order. The invitation page SHALL pass that value to the accept request as the optional `itemId` query parameter (see the accept requirement of `conversation-share`). A link without `item`, created before this change, SHALL keep working through the previous way of choosing the item.
+The `url` of the answer SHALL carry the item's id in an `item` query parameter (percent-encoded), because the invitation holds several resources and DIAL Core does not keep their order. The invitation page SHALL pass that value to the accept request as the optional `itemId` query parameter (see the accept requirement of `conversation-share`). A link without `item`, created before this change, SHALL keep working: the item is then chosen by the kind priority defined in `conversation-share`.
 
 #### Scenario: Link carries the item
 
@@ -157,7 +172,7 @@ The `url` of the answer SHALL carry the item's id in an `item` query parameter (
 #### Scenario: Old link without a hint
 
 - **WHEN** a recipient opens a link that has no `item` parameter
-- **THEN** the item is chosen as before and the page behaves as it did
+- **THEN** the item is chosen by kind priority and the page behaves as it did
 
 ### Requirement: A failure reading an application's dependencies does not block the link; a failure reading a conversation still does
 
@@ -179,15 +194,20 @@ Reading the application and its schema before sharing SHALL stay best-effort: if
 - **WHEN** DIAL Core fails the conversation read
 - **THEN** link creation fails and DIAL Core is not asked to share
 
-### Requirement: A link that DIAL Core refuses because of a dependency is reported as an error that names it
+### Requirement: A link that cannot be created because of a dependency application is reported as an error that names it
 
-DIAL Core reads every application of an invitation request, including a dependency application, and refuses the whole request when that application does not exist, when one of its schema files does not exist, or when one of its schema files is public or in another bucket. When the request contained at least one dependency application and DIAL Core answers `400` or `404`, `POST /api/v1/share` SHALL NOT create a link and SHALL NOT retry without the dependencies. It SHALL answer `422` with `{ "code": "shareDependencyNotFound" | "shareDependencyRejected", "resourceUrl"?: string }`: `shareDependencyNotFound` for `404`, `shareDependencyRejected` for `400`, and `resourceUrl` only when the resource can be taken from DIAL Core's message. The backend SHALL build the response itself and never forward DIAL Core's message. A refusal of a request with no dependency application, and every other status, SHALL keep the existing error mapping.
+DIAL Core reads every application of an invitation request, including a dependency application. It answers a missing application or a missing schema file with `500` (not `404`), and refuses an application whose schema names a file that is public or in another bucket with `400` and the text `All files in the application <url> should belong to a requester`. The backend SHALL therefore handle dependency applications in two steps and SHALL NOT retry without them:
+
+- **Before calling DIAL Core**, it SHALL check that each dependency application in the sharer's own bucket exists, by reading it with the sharer's token. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
+- **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is one of the dependency applications of the request, it SHALL answer `422` with `{ "code": "shareDependencyRejected", "resourceUrl": "<that application>" }` and create no link.
+
+Every other refusal keeps the existing error mapping: the same `400` text for the shared application itself, DIAL Core's other `400` texts (a duplicate resource, resources of different owners, re-share rules), `500` and any other status. The backend SHALL build the `422` body itself and never forward DIAL Core's message.
 
 #### Scenario: Dependency agent was deleted
 
 - **GIVEN** a conversation whose model is an own application that no longer exists
-- **WHEN** a link is created and DIAL Core answers `404`
-- **THEN** the answer is `422` with `code: shareDependencyNotFound` and the application as `resourceUrl`, and no link exists
+- **WHEN** a link is created
+- **THEN** the existence check gets `404`, the answer is `422` with `code: shareDependencyNotFound` and the application as `resourceUrl`, no link exists and DIAL Core was not asked to share
 
 #### Scenario: Agent with a file outside the sharer's bucket
 
@@ -195,14 +215,24 @@ DIAL Core reads every application of an invitation request, including a dependen
 - **WHEN** a link is created for a Quick App that uses it and DIAL Core answers `400` with `All files in the application <agent url> should belong to a requester`
 - **THEN** the answer is `422` with `code: shareDependencyRejected` and the agent's url as `resourceUrl`
 
-#### Scenario: The message names no resource
+#### Scenario: The shared application itself has such a file
 
-- **WHEN** DIAL Core's message holds no resource url
-- **THEN** `resourceUrl` is absent and the code is still set
+- **WHEN** DIAL Core answers `400` with that text for the shared application's own url
+- **THEN** the answer is mapped as before
 
-#### Scenario: No dependency application in the request
+#### Scenario: Another `400` keeps its mapping
 
-- **WHEN** DIAL Core answers `400` to a request that holds the item and toolsets only
+- **WHEN** DIAL Core answers `400` with `Duplicated resource` to a request that holds a dependency application
+- **THEN** the answer is mapped as before
+
+#### Scenario: The existence check fails for another reason
+
+- **WHEN** reading a dependency application fails with a network error or `500`
+- **THEN** a warning is logged, the check does not block, and the request goes to DIAL Core
+
+#### Scenario: Missing schema file of a dependency application
+
+- **WHEN** DIAL Core answers `500` because a file of a dependency application's schema does not exist
 - **THEN** the answer is mapped as before
 
 ### Requirement: The share popover shows the dependency sections its host supplies
@@ -211,6 +241,10 @@ DIAL Core reads every application of an invitation request, including a dependen
 
 - **Included in the link**, shown when `shared` is not empty: the publish panel's `Published` row layout (type label over the name, icon, no per-row reason). Title `share.dependenciesIncludedTitle` ("Included in the link"). Description while `Can view` is selected: `share.dependenciesIncludedDescription` ("People who open the link also get access to these items, so this {{entity}} works for them."); while `Can edit` is selected: `share.dependenciesIncludedDescriptionEdit` ("People with the link can also view and edit these items, so this {{entity}} works for them."). The description follows the selected access level at once, before the new link arrives.
 - **Not shared**, shown when `notShared` is not empty: the publish panel's `Warning` layout. Title `share.dependenciesNotSharedTitle` ("Not shared"); description `share.dependenciesNotSharedDescription` ("These items belong to other people, so you cannot share them. This {{entity}} may not work fully for people who open the link.").
+
+When the `shared` list contains an application, the "Included in the link" section SHALL add the sentence `share.dependenciesIncludedNestedNote` ("This {{entity}} uses applications whose own dependencies are not included."), because the backend grants first-level dependencies only.
+
+The sections are shown for an item whose id starts with `applications/` or `conversations/` and for no other kind of item, including the other catalog items and projects that use the same popover container.
 
 `{{entity}}` is the existing noun keys `publish.dependenciesEntityApplication` and `publish.dependenciesEntityConversation`. When `isComplete` is `false` the host SHALL show, instead of the two sections, a kit `Notification` with `share.dependenciesIncompleteNotice` ("We couldn't check what this {{entity}} depends on. Some items may not be shared."). Row type labels reuse `publish.dependenciesType*`. A section is not rendered for an empty list, and an item with no dependencies shows nothing new. The Quick-App-only note `share.nestedItemsNote` SHALL no longer be passed by the app and its key SHALL be removed; `SharePopover` keeps its optional `nestedItemsNote` label for other hosts.
 
@@ -227,6 +261,17 @@ The visual design is a first pass built from the publish panel's list and the ki
 - **GIVEN** a loaded popover for an application with an included toolset
 - **WHEN** the sharer selects "Can edit"
 - **THEN** the "Included in the link" description reads that people with the link can view and edit these items
+
+#### Scenario: An included application adds the nested note
+
+- **GIVEN** an answer whose `shared` holds an application
+- **WHEN** the popover renders
+- **THEN** the "Included in the link" section says that application's own dependencies are not included
+
+#### Scenario: A toolset or a project is shared
+
+- **WHEN** the popover opens for a toolset, a skill, a prompt or a project
+- **THEN** no dependency section, notice or skeleton is rendered
 
 #### Scenario: Nothing to show
 
@@ -267,9 +312,9 @@ When link creation fails with `shareDependencyNotFound` or `shareDependencyRejec
 
 ### Requirement: The dependency sections load as one skeleton with the link
 
-While the link is created, the host SHALL show, for an application or a conversation, one `PublishDependenciesList` skeleton in the slot in place of the sections (what the answer holds is not known yet, and a container holds one shimmer), timed by the kit's `useSkeletonTiming` inside the list, announced through the list's own always-mounted status region with `share.dependenciesLoading` ("Checking what is included…"), and nothing else in the popover's status region SHALL repeat it. While loading, the sections' empty state and the incomplete notice SHALL NOT be shown; they appear only after loading ends. No skeleton appears for other kinds of items. A change of the section's count SHALL be announced through `share.dependenciesIncludedAnnouncement_one` / `_other` ("{{count}} item is included in the link" / "{{count}} items are included in the link") and `share.dependenciesNotSharedAnnouncement_one` / `_other` ("{{count}} item cannot be shared" / "{{count}} items cannot be shared").
+While the first link is created and no answer has arrived yet, the host SHALL show, for an application or a conversation, one `PublishDependenciesList` skeleton in the slot in place of the sections (what the answer holds is not known yet, and a container holds one shimmer), timed by the kit's `useSkeletonTiming` inside the list, announced through the list's own always-mounted status region with `share.dependenciesLoading` ("Checking what is included…"), and nothing else in the popover's status region SHALL repeat it. While loading, the sections' empty state and the incomplete notice SHALL NOT be shown; they appear only after loading ends. No skeleton appears for other kinds of items. A change of the section's count SHALL be announced through `share.dependenciesIncludedAnnouncement_one` / `_other` ("{{count}} item is included in the link" / "{{count}} items are included in the link") and `share.dependenciesNotSharedAnnouncement_one` / `_other` ("{{count}} item cannot be shared" / "{{count}} items cannot be shared").
 
-When the sharer changes the access level and a new link is created, the lists SHALL stay on screen until the new answer arrives, because the dependencies do not depend on the access level.
+When the sharer changes the access level and a new link is created, the lists SHALL stay on screen and no skeleton SHALL be drawn until the new answer arrives, because the dependencies do not depend on the access level; the skeleton is for the first load only.
 
 #### Scenario: Skeleton while the link is created
 
@@ -287,18 +332,23 @@ When the sharer changes the access level and a new link is created, the lists SH
 - **WHEN** the sharer selects "Can edit" and the new link is being created
 - **THEN** the "Included in the link" section stays on screen
 
-### Requirement: The dependency sections are direction- and keyboard-safe
+### Requirement: The dependency sections are direction-, keyboard- and phone-safe
 
-The dependency sections SHALL use logical layout properties and mirror nothing but directional icons (the rows have none), and SHALL stay in reading order for a keyboard and screen-reader user: the sections follow the link controls and are announced by their title. The slot in `libs/share` SHALL hardcode no color or typography; the sections take theirs from the publish panel's list props and the kit.
+The dependency sections SHALL use logical layout properties and mirror nothing but directional icons (the rows have none), and SHALL stay in reading order for a keyboard and screen-reader user: the sections follow the link controls and are announced by their title. The slot in `libs/share` SHALL hardcode no color or typography; the sections take theirs from the publish panel's list props and the kit. On a phone-width screen the slot SHALL scroll inside the popover, nothing SHALL overflow horizontally, and the link and its actions SHALL stay reachable above it.
 
 #### Scenario: Arabic locale
 
 - **WHEN** the popover renders in an RTL language
 - **THEN** each row's icon sits at the start edge and text aligns to the start edge
 
+#### Scenario: Phone width
+
+- **WHEN** the popover renders at a phone width with several dependencies
+- **THEN** the dependency block scrolls vertically inside the popover and the page does not scroll horizontally
+
 ### Requirement: The sharing matrix and the recipient's access are documented
 
-`docs/` SHALL contain a sharing document, linked from `docs/architecture.md`, with: the matrix of resource type (application and Quick App, conversation) by dependency type (file, toolset, skill, prompt, agent) stating whether it is granted, in which bucket case it is reported as not shared, and the access the recipient gets (the item's own level on every dependency, `READ` for a conversation); the Scheduled Tasks rule (a task is a DIAL Scheduler record that belongs to its creator and is not shareable, while the conversations its runs create are shared like any conversation, which differs from the expectation in #9178 and is recorded there); the per-resource accepted-user limit of DIAL Core (default 10 for applications, toolsets and skills, unlimited for conversations and prompts, role settings can override) and that an accept that hits it fails as a whole; that the invitation lasts as long as the shortest lifetime among its resource types, so a conversation link with a dependency can expire sooner; that the grant is a snapshot taken when the link is created; that revoking an item does not revoke its dependencies; that `WRITE` includes deleting and cannot be re-shared; that toolset credentials are not shared; that dependencies appear in the recipient's "Shared with me" lists; and that DIAL Core adds the schema files of every application in the request, including a dependency application. It SHALL state what this model does not cover (second-level dependencies, existence of non-application dependencies) and that the same list will come from DIAL Core's dependency list once that is available.
+`docs/` SHALL contain a sharing document, linked from `docs/architecture.md`, with: the matrix of resource type (application and Quick App, conversation) by dependency type (file, toolset, skill, prompt, agent) stating whether it is granted, in which bucket case it is reported as not shared, and the access the recipient gets (the item's own level on every dependency, `READ` for a conversation); the Scheduled Tasks rule (a task is a DIAL Scheduler record that belongs to its creator and is not shareable, while the conversations its runs create are shared like any conversation, which differs from the expectation in #9178 and is recorded there); the per-resource accepted-user limit of DIAL Core (default 10 for applications, toolsets and skills, unlimited for conversations and prompts, role settings can override) and that an accept that hits it fails as a whole; that the invitation lasts as long as the shortest lifetime among its resource types, so a conversation link with a dependency can expire sooner; that the grant is a snapshot taken when the link is created; that revoking an item does not revoke its dependencies; that `WRITE` includes deleting and cannot be re-shared; that toolset credentials are not shared; that dependencies appear in the recipient's "Shared with me" lists; and that DIAL Core counts accepted users per resource across all of the sharer's links, so every conversation that uses the same application, toolset or skill shares one cap, and that the existing limit message names the conversation even when a dependency reached the limit; that DIAL Core adds the schema files of every application in the request, including a dependency application, and answers a missing application with `500`. It SHALL state what this model does not cover (second-level dependencies, the existence of non-application dependencies, and hidden-entity tags on dependencies, which are checked for the conversation's model only) and that the same list will come from DIAL Core's dependency list once that is available.
 
 #### Scenario: Docs validate
 

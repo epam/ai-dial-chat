@@ -50,7 +50,7 @@ The backend `POST /api/v1/share` (`apps/chat-api/src/share/share.controller.ts`)
 
 ### Requirement: Sharing an application includes its attached prompt resources
 
-Before calling DIAL Core's `shareResource`, `ShareInvitationService.createShareLink` (`apps/chat-api/src/share/invitation/share-invitation.service.ts`, to which the `ShareService` facade delegates) SHALL load a quick app whose resolved resource URL starts with `applications/`. The read SHALL parse `applications/{bucket}/{path}` via `parseDialApplicationResource` (`apps/chat-api/src/common/utils/dial-application-resource.ts`) into the `bucket`/`path` pair, call `getCustomApplication(bucket, path)`, and forward the caller's bearer token — the same resolution `buildApplicationDetails` already uses.
+Before calling DIAL Core's `shareResource`, `ShareInvitationService.createShareLink` (`apps/chat-api/src/share/invitation/share-invitation.service.ts`, to which the `ShareService` facade delegates), through the share dependency collector, SHALL load a quick app whose resolved resource URL starts with `applications/`. The read SHALL parse `applications/{bucket}/{path}` via `parseDialApplicationResource` (`apps/chat-api/src/common/utils/dial-application-resource.ts`) into the `bucket`/`path` pair, call `getCustomApplication(bucket, path)`, and forward the caller's bearer token — the same resolution `buildApplicationDetails` already uses.
 
 The service SHALL collect unique DIAL prompt resource URLs from `application_properties.skills[]` entries whose `type` is exactly `'dial-prompt'`. Only entries whose `url` is a DIAL Core prompt resource url (`prompts/{bucket}/{path}`, per `isPromptResourceUrl`) are shareable. The `orchestrator.system_prompt` (`type: 'custom'`, inline content), `contexts[]` (file resources) and every other skill kind carry no separate DIAL resource through these fields and SHALL NOT be added by them. An entry of `tool_sets[]` or any other field is granted only when the application's schema marks it `dial:resource` and its value is a DIAL Core resource url, under `share-dependencies`; an inline entry adds nothing. Deduplication is by exact url string, in first-seen order.
 
@@ -117,7 +117,7 @@ The application pre-read is best-effort: it MUST NOT block sharing the applicati
 
 ### Requirement: Sharing a conversation includes its related DIAL file resources
 
-Before calling DIAL Core's `shareResource`, `ShareInvitationService.createShareLink` (`apps/chat-api/src/share/invitation/share-invitation.service.ts`) SHALL load a conversation whose resolved resource URL starts with `conversations/`. The read SHALL use the owning bucket and encoded bucket-relative path derived from the conversation resource URL, and SHALL forward the caller's bearer token.
+Before calling DIAL Core's `shareResource`, `ShareInvitationService.createShareLink` (`apps/chat-api/src/share/invitation/share-invitation.service.ts`), through the share dependency collector, SHALL load a conversation whose resolved resource URL starts with `conversations/`. The read SHALL use the owning bucket and encoded bucket-relative path derived from the conversation resource URL, and SHALL forward the caller's bearer token.
 
 The service SHALL collect unique DIAL file resource URLs from:
 
@@ -162,7 +162,7 @@ If the conversation read throws, returns an upstream error, or returns no conver
 
 ### Requirement: Related file resources outside the conversation's own bucket are dropped
 
-`ShareInvitationService.getRelatedResourceUrls` SHALL filter the collected related file resource URLs to only those whose bucket (`getResourceBucket`, `apps/chat-api/src/publish/publish-target.util.ts` — segment `[1]` of a `files/{bucket}/...` url) matches the conversation's own resolved bucket. A related file in another user's private bucket SHALL NOT be sent to DIAL Core and SHALL NOT cause the whole share request to fail; it is reported in the answer's `notShared` list with reason `notOwned`. A related file in the public bucket is dropped without being reported. The two reasons follow.
+The share dependency collector SHALL filter the collected related file resource URLs to only those whose bucket (segment `[1]` of a `files/{bucket}/...` url, compared after percent-decoding) matches the conversation's own resolved bucket; a file whose bucket differs only in encoding is the conversation's own file and is never lost from both lists. A related file in another user's private bucket SHALL NOT be sent to DIAL Core and SHALL NOT cause the whole share request to fail; it is reported in the answer's `notShared` list with reason `notOwned`. A related file in the public bucket is dropped without being reported. The two reasons follow.
 
 A conversation duplicated from someone else's shared conversation keeps referencing the original owner's files in its messages — duplication copies the conversation into the caller's own bucket, but never copies the attachments it references. DIAL Core's `shareResource` rejects any single request whose `resources` mix more than one owning bucket, answering 400 with `"You're not allowed to share resources of different owners in a single request"`. The caller also does not own a file left behind in another user's bucket, so it is not theirs to grant access to regardless; the sharer is told instead of the file vanishing from the link without a trace.
 
@@ -197,12 +197,12 @@ A related file in the public/organization bucket (`PUBLIC_BUCKET`, `apps/chat-ap
 
 Both calls SHALL forward the caller's DIAL Core access token via `Authorization: Bearer <token>`. An `error` response or thrown network/timeout error from either call SHALL map through the existing `mapDialHttpStatus`/`handleDialFetchError` machinery with a call-specific context string (`'peek invitation'` / `'accept invitation'`) for diagnosability — **except** when the accepting call returns `400` with a body indicating the caller already owns the resource (DIAL Core's own wording: a string containing `"already belong"`, e.g. `"Resource <id> already belong to you"`). DIAL Core returns this when the invited user opens their own share link, or re-opens a link they already accepted; the resource is already accessible to them, so `acceptInvitation` SHALL treat this specific case as a successful accept rather than throwing — proceeding to cache invalidation and summary resolution exactly as it does for a genuine `200`, using the `itemId` already resolved from the peek call. If the peek call succeeds but returns a `resources` array with no resolvable primary resource URL, `acceptInvitation` SHALL throw `BadGatewayException('DIAL Core returned an invitation with no shared resource')` without attempting the accepting call.
 
-The `itemId` SHALL be the URL of the **primary resource** in the peek response. When the accept request carries the optional `itemId` query parameter (the `item` value of the share link, see `share-dependencies`) and it names a resource of the peeked invitation (compared after percent-decoding), that resource is the primary resource. Otherwise — a link created before the hint existed, or a hint that names nothing in the invitation — it is the first resource whose URL does not start with `files/`, and if every resource URL starts with `files/`, `resources[0].url` is used as a fallback. DIAL Core does not guarantee resource array order; `itemId` MUST NOT be assumed to be at index 0.
+The `itemId` SHALL be the URL of the **primary resource** in the peek response. When the accept request carries the optional `itemId` query parameter (the `item` value of the share link, see `share-dependencies`) and it names a resource of the peeked invitation (compared after percent-decoding), that resource is the primary resource. Otherwise — a link created before the hint existed, or a hint that names nothing in the invitation — it is the first resource of the highest-priority kind present, in the order conversation, project, application, skill, toolset, prompt, file, and within one kind the first in the response. Priority makes the choice stable for every invitation shape created before the hint existed (a conversation with files, an application with prompts and an icon). DIAL Core does not guarantee resource array order; `itemId` MUST NOT be assumed to be at index 0.
 
 #### Scenario: Peek call resolves itemId from the primary (non-file) resource
 
 - **WHEN** `acceptInvitation(accessToken, invitationId, userSub)` is called for a valid, unexpired invitation whose `resources` contains a conversation URL at a non-zero index and file URLs elsewhere
-- **THEN** DIAL Core's `getInvitation` is called first without `accept`, and the first non-`files/` resource URL becomes the returned `itemId`
+- **THEN** DIAL Core's `getInvitation` is called first without `accept`, and the conversation, the highest-priority kind present, becomes the returned `itemId`
 - **AND** DIAL Core's `getInvitation` is called a second time with `accept=true`
 - **AND** the accepting call's response body (or absence of one) does not affect the returned `itemId`
 
@@ -216,6 +216,12 @@ The `itemId` SHALL be the URL of the **primary resource** in the peek response. 
 
 - **WHEN** `acceptInvitation` is called with an `itemId` that is not a resource of the invitation
 - **THEN** the item is chosen as without a hint and the call does not fail
+
+#### Scenario: Without a hint the kind decides, not the order
+
+- **GIVEN** an invitation whose `resources` holds a prompt, a file and an application in that order
+- **WHEN** `acceptInvitation` is called without `itemId`
+- **THEN** the application is the item
 
 #### Scenario: File-first resource order does not corrupt the itemId
 
