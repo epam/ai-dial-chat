@@ -1,0 +1,225 @@
+# resource-consent-interrupt Specification
+
+## Purpose
+
+Lets the user answer, during a completion, an application's question for consent to act on all of their DIAL data with their rights (a `resource/consent` client-channel request), so the application can repeat a refused access in the same call instead of failing or timing out.
+
+## Requirements
+
+### Requirement: The client channel parses `resource/consent` events
+
+`ClientChannelProvider` (`apps/chat/src/context/ClientChannelContext.tsx`) SHALL parse `resource/consent` JSON-RPC requests from the `subscribe` stream, in addition to `toolset/signin` and `external-service/signin`:
+
+```json
+{"jsonrpc": "2.0", "method": "resource/consent", "id": "<asking application id>/<id chosen by the application>", "params": {"application": "<id to consent to>"}}
+```
+
+A valid event SHALL become a `PendingResourceConsentEvent` with `kind: "resource-consent"` (`PendingSigninEventKind.ResourceConsent`), `id` exactly as received, `askingAppId` = everything before the last `/` of `id`, and `application` = `params.application`. The types and the method constant live in `libs/chat-hooks/src/shared/client-channel.ts`. The provider's pending list SHALL hold events of every kind as `PendingClientChannelEvent`, the union of `PendingSigninEvent` and `PendingResourceConsentEvent`. `PendingSigninEvent` SHALL keep only the two sign-in kinds.
+
+An event SHALL be dropped, unreported, when any of these holds: `id` is not a string, contains no `/`, or has an empty part before the last `/`; `params.application` is not a non-empty string. This matches how malformed `toolset/signin` events are dropped. A repeated `id` SHALL be deduplicated like every other kind.
+
+State owner: `ClientChannelProvider`. No new context.
+
+#### Scenario: Valid consent question is parsed
+- **WHEN** the stream delivers `{"method":"resource/consent","id":"applications/public/pg/test/roman/scheduling-assistant__1.0.0/31f3420e-ddda-4048-94aa-72c50849aa28","params":{"application":"applications/public/pg/test/roman/scheduling-assistant__1.0.0"}}`
+- **THEN** a pending event `{ kind: "resource-consent", id: <as received>, askingAppId: "applications/public/pg/test/roman/scheduling-assistant__1.0.0", application: "applications/public/pg/test/roman/scheduling-assistant__1.0.0" }` is added
+
+#### Scenario: Missing application parameter
+- **WHEN** a `resource/consent` event has no `params.application`, or it is not a string, or it is empty
+- **THEN** the event is dropped and nothing is reported
+
+#### Scenario: Id without an asking application
+- **WHEN** a `resource/consent` event's `id` contains no `/`, or nothing precedes its last `/`
+- **THEN** the event is dropped and nothing is reported
+
+#### Scenario: Consent and sign-in events coexist
+- **WHEN** the pending list holds a `toolset/signin` event and a valid `resource/consent` event arrives
+- **THEN** both are kept, each addressable by its own `id`
+
+### Requirement: Questions nobody should see are answered `denied` at once
+
+Before adding a valid consent event, `ClientChannelProvider` SHALL report `{ id, result: "denied" }` on the channel and SHALL NOT add the event to the pending list when any of these holds:
+
+1. `application` is not exactly `askingAppId`. An application may only ask for itself. A question through an alias is therefore denied, until Core gives a way to resolve aliases (see design.md).
+2. The user refused `askingAppId` less than 10 minutes ago in this tab (see the refusal memory below).
+3. The host turned `OverlayFeature.LiveChatInteraction` off (`useUiFeature`), so the dialog cannot be shown.
+
+The refusal memory SHALL live in the provider's memory only: per tab, lost on reload, keyed by the exact `askingAppId`, and expiring 10 minutes after the refusal. The context SHALL expose `rememberConsentRefusal(askingAppId)` to record a refusal. A failed auto-deny report SHALL NOT be retried or shown; the application's own timeout ends its wait.
+
+#### Scenario: Foreign application
+- **WHEN** a consent event arrives with `askingAppId` `applications/b/app-a` and `params.application` `applications/b/app-b`
+- **THEN** the provider reports `denied` for that id and no row is shown
+
+#### Scenario: Question within 10 minutes of a refusal
+- **WHEN** the user refused `applications/b/app-a` 4 minutes ago and a new question from `applications/b/app-a` arrives
+- **THEN** the provider reports `denied` for it and no row is shown
+
+#### Scenario: Question after the refusal expired
+- **WHEN** the user refused `applications/b/app-a` 11 minutes ago and a new question from it arrives
+- **THEN** the question is added to the pending list and shown
+
+#### Scenario: Overlay feature off
+- **WHEN** the host disabled `OverlayFeature.LiveChatInteraction` and a valid consent question arrives
+- **THEN** the provider reports `denied` for it and no row is shown
+
+#### Scenario: Replayed auto-denial
+- **WHEN** the same consent question id arrives more than once and an auto-denial rule applies
+- **THEN** the provider reports `denied` at most once for that id on the current channel and no row is shown
+
+#### Scenario: Replayed question after a failed auto-denial
+- **WHEN** an auto-denial report fails and the same consent question id arrives again on the current channel
+- **THEN** the provider neither retries the report nor adds the question to the pending list
+
+#### Scenario: Pending question replay after the overlay is disabled
+- **WHEN** a consent question is already pending, the host disables the overlay, and the same question id arrives again
+- **THEN** the pending question is preserved without a duplicate or an auto-denial report
+
+#### Scenario: Refusal memory does not survive a reload
+- **WHEN** the user refused an application and then reloaded the tab
+- **THEN** the next question from that application is shown
+
+### Requirement: The headless consent hook takes every host detail as a callback
+
+`useResourceConsentInterrupt` (`libs/chat-hooks/src/resource-consent/`) SHALL drive consent rows from `pendingEvents: PendingResourceConsentEvent[]` and injected behaviour only:
+
+- `getConsent(applicationId, signal)`: resolves the consent status (`adminConsented`, the access of the `*` entry if any).
+- `grantConsent(applicationId, access)`: records the star consent.
+- `reportEvent(eventId, result, channelId?)`: answers the question on the channel.
+- `rememberConsentRefusal(askingAppId)`.
+- `channelId`.
+
+It SHALL NOT construct or configure a client, read routes, app contexts, storage, i18n or feature flags. It SHALL group pending questions by `askingAppId` into one row per asking application. Allow and Refuse answer every question id merged into that row. A question that arrives while its application's row is pending SHALL join that row.
+
+It SHALL load the consent status once per row, abort the load on unmount or when the row goes away, and return memoised rows and stable action callbacks.
+
+Resolved-id deduplication SHALL last only while the corresponding request remains in `pendingEvents`. Once that request leaves, a later question with the same id on the same channel SHALL be handled as a fresh request. A report finishing after its request leaves SHALL NOT retain the id.
+
+The access to post SHALL be the declared `access` of the `*` entry in `resourceConsentStatus.entries` when one exists, and `["read", "write"]` otherwise.
+
+#### Scenario: Two questions from one application
+- **WHEN** two consent questions with different ids arrive from `applications/b/app-a`
+- **THEN** one row is shown, and Allow reports `success` for both ids
+
+#### Scenario: A later completion reuses a resolved id
+- **WHEN** "Skip the rest" resolves a question, that event leaves `pendingEvents`, and a later completion delivers the same id on the same channel
+- **THEN** a fresh consent row loads its status and the user's decision reports that new question
+
+#### Scenario: Resolved duplicate remains pending
+- **WHEN** a resolved question is delivered again while its request remains in `pendingEvents`
+- **THEN** no new row, status read or report is created for that duplicate
+
+#### Scenario: Report finishes after request removal
+- **WHEN** a request leaves `pendingEvents` before its report finishes, and a later question reuses the id on the same channel
+- **THEN** the old acknowledgement does not suppress the new question's consent row or report
+
+#### Scenario: Star entry narrows the access
+- **WHEN** the consent status lists `{ url: "*", access: ["read"] }`
+- **THEN** Allow posts `["read"]`
+
+#### Scenario: No star entry
+- **WHEN** the consent status has no `*` entry
+- **THEN** Allow posts `["read", "write"]`
+
+### Requirement: Allow records the consent before answering
+
+Allow SHALL be enabled only once the row's consent status has loaded. Allow SHALL call `grantConsent` and, only after it succeeds, report `success` for every id of the row, then remove the row and announce `resourceConsent.statusAllowed`.
+
+- If `grantConsent` fails, the row SHALL report `denied` for every id **without** recording a refusal, remove the row and announce `resourceConsent.grantFailed`.
+- If the report fails after a successful grant with a network error or a `5xx`, the row SHALL stay with `resourceConsent.reportFailed` and a Retry action (`buttons.retry`) that resends only the report and never posts the consent again.
+- If the report answers `4xx` (the application stopped waiting), the row SHALL be removed and `resourceConsent.statusExpired` announced, with no retry.
+
+While an action runs, the row SHALL be `aria-busy` and its actions disabled.
+
+#### Scenario: Allow succeeds
+- **WHEN** the user clicks Allow and both the grant and the report succeed
+- **THEN** the consent is posted before `success` is reported, the row disappears and "Access allowed for <name>." is announced
+
+#### Scenario: Grant fails
+- **WHEN** the user clicks Allow and `grantConsent` fails
+- **THEN** `denied` is reported, no refusal is remembered, the row disappears and the failure is announced
+
+#### Scenario: Report fails after the grant
+- **WHEN** the grant succeeds and the `success` report fails with a network error
+- **THEN** the row stays with a report error, and Retry resends only the report
+
+#### Scenario: The application gave up
+- **WHEN** the `success` report answers `404`
+- **THEN** the row disappears without a retry and "<name> stopped waiting for your answer." is announced
+
+### Requirement: Refuse answers `denied` and remembers the refusal
+
+Refuse SHALL record the refusal for `askingAppId` (`rememberConsentRefusal`) at once, then report `denied` for every id of the row, remove the row and announce `resourceConsent.statusRefused`. A failed report SHALL keep the row with `resourceConsent.reportFailed` and a report-only Retry, except that a `4xx` removes it as for Allow. The memory recorded at the click SHALL stay in force while the report is retried.
+
+#### Scenario: Refuse
+- **WHEN** the user clicks Refuse and the report succeeds
+- **THEN** `denied` is reported, the row disappears, "Access refused for <name>." is announced, and the application's next question within 10 minutes is denied without a row
+
+#### Scenario: Refuse report fails
+- **WHEN** the `denied` report fails with a `5xx`
+- **THEN** the row stays with a report error and Retry, and new questions from that application are still denied without a row
+
+### Requirement: The consent row shows who asks and for what
+
+The consent row SHALL render in the existing global sign-in interrupt dialog (`libs/catalog` `SigninInterruptDialog`, wired by `apps/chat/src/components/SigninInterruptDialog/SigninInterruptDialog.tsx`), in the same list as sign-in rows. The lib receives it through a new optional `consentRows` prop with `onAllowConsent`, `onRefuseConsent`, `onRetryConsentLoad` and `onRetryConsentReport` callbacks. Every value the row shows is resolved by the app. The lib never fetches, reads the user, or builds a URL.
+
+A row SHALL show:
+- the application's display name and icon (from the deployments the user can call; when the application is not listed, the last path segment of its id and the kit's default icon);
+- its full id;
+- its origin: own, published, from administrators or someone else's (`resourceConsent.originOwn` / `originPublished` / `originAdmin` / `originShared`), derived from the id and the user's bucket by a pure function in `libs/chat-hooks`;
+- the access text `resourceConsent.accessAll`, plus `resourceConsent.accessReadOnly` when the access to post is `["read"]` and `resourceConsent.accessAdminRights` when the user is an administrator;
+- Refuse (`resourceConsent.refuse`) and Allow (`resourceConsent.allow`).
+
+Titles:
+- one consent row alone: `resourceConsent.title` ("{{name}} wants access to your data");
+- more than one row when at least one is a consent: `resourceConsent.multipleRequestsTitle` ("{{count}} requests need your answer");
+- sign-in rows alone: keep their existing titles.
+
+The existing "Skip the rest" action (`toolsetSignin.skipRest`, shown when more than one row is pending) SHALL also answer every consent row `denied`, without recording a refusal.
+
+New strings are `*Labels` fields with English defaults in `libs/catalog`, filled by the app with `t()` from the `ResourceConsentI18nKeys` enum (`resourceConsent.*` in `apps/chat/src/i18n/locales/en.json`): `title`, `multipleRequestsTitle`, `accessAll`, `accessReadOnly`, `accessAdminRights`, `originOwn`, `originPublished`, `originAdmin`, `originShared`, `allow`, `refuse`, `loading`, `loadFailed`, `grantFailed`, `reportFailed`, `statusAllowed`, `statusRefused`, `statusExpired`. Retry reuses `buttons.retry`.
+
+Accessibility: each row is a `role="group"` named by the application's name; Allow and Refuse are text-labelled kit buttons named by their labels; outcomes are announced through the dialog's always-mounted `LiveRegion`; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
+
+Gating: the row exists only where the client channel exists (`liveChatInteraction`, `FeatureKey.LiveChatInteraction`) and the overlay allows the dialog (`OverlayFeature.LiveChatInteraction`); no new feature key or role.
+
+Telemetry: none added. The BFF calls are covered by the existing `MetricsInterceptor`.
+
+#### Scenario: Own application asking for read-only access
+- **WHEN** a consent row is shown for `applications/<user bucket>/my-app__1.0` whose `*` entry declares `["read"]`, for a user who is not an administrator
+- **THEN** the row shows the app's name, icon, full id, "Your application", the access text and "Read only", and no administrator text
+
+#### Scenario: Administrator
+- **WHEN** a consent row is shown for a user whose session reports `isAdmin: true`
+- **THEN** the row adds "Including administrator rights"
+
+#### Scenario: Application not in the deployment list
+- **WHEN** the asking application is not among the user's deployments
+- **THEN** the row shows the last segment of its id as the name and the default icon, with the full id below
+
+#### Scenario: Mixed list title
+- **WHEN** one toolset sign-in row and one consent row are pending
+- **THEN** the dialog title reads "2 requests need your answer", and both rows are independently actionable
+
+#### Scenario: Skip the rest with a consent row
+- **WHEN** the user clicks "Skip the rest" with a sign-in row and a consent row pending
+- **THEN** both are answered `denied`, and the consent's application is not remembered as refused
+
+#### Scenario: RTL
+- **WHEN** the document direction is `rtl`
+- **THEN** the row's icon, text and actions follow the inline direction without mirrored icons
+
+### Requirement: The consent details load behind a skeleton
+
+Each consent row SHALL load its consent status (`GET /api/v1/consent/{appId}` through `getConsent`) on its own timing (`useSkeletonTiming`). While it loads, only the access text region SHALL be a kit skeleton, and Allow SHALL be disabled. The name, icon, id, origin and Refuse SHALL stay real, since the app resolves them without this request. Loading SHALL be announced through the dialog's `LiveRegion` with `resourceConsent.loading`. A failed load SHALL show `resourceConsent.loadFailed` with a Retry (`buttons.retry`) that reloads only the status. Refuse stays available. Timing and anatomy follow `openspec/specs/loading-skeletons/spec.md`.
+
+#### Scenario: Slow load
+- **WHEN** the consent status takes longer than the kit's skeleton delay
+- **THEN** the access text region shows a skeleton, Allow is disabled, Refuse is enabled, and "Loading access details for <name>" is announced
+
+#### Scenario: Fast load
+- **WHEN** the consent status resolves before the kit's skeleton delay
+- **THEN** no skeleton is drawn and the access text appears directly
+
+#### Scenario: Load fails
+- **WHEN** the consent status request fails
+- **THEN** the row shows the load error with Retry, Allow stays disabled and Refuse stays enabled
