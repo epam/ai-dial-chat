@@ -41,6 +41,8 @@ const mockUseShareLink = (
     data: undefined,
     isLoading: false,
     error: null,
+    dependencies: undefined,
+    dependencyError: undefined,
     setAccess: vi.fn(),
     ...overrides,
   });

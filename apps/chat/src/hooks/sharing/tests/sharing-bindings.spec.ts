@@ -49,4 +49,21 @@ describe('sharing bindings', () => {
       acceptInvitation,
     });
   });
+
+  it('useAcceptShareInvitation passes the itemId hint of the link through to the lib', () => {
+    const options = {
+      invitationId: 'inv-1',
+      itemId: 'applications/b/app__1.0',
+      onAccepted: vi.fn(),
+    } as unknown as Parameters<typeof useAcceptShareInvitation>[0];
+
+    renderHook(() => useAcceptShareInvitation(options));
+
+    expect(chatHooks.useAcceptShareInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        itemId: 'applications/b/app__1.0',
+        acceptInvitation,
+      }),
+    );
+  });
 });

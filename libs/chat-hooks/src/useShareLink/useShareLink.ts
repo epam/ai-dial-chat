@@ -1,9 +1,16 @@
 import {
+  ResponseError,
+  ShareDependencyErrorCode,
   ShareLinkResponseDtoAccessEnum,
+  type ResourceDependencyDto,
   type ShareApi,
+  type ShareDependenciesDto,
+  type ShareDependencyErrorDto,
 } from '@epam/ai-dial-chat-api-client';
+import type { PublishDependency } from '@epam/ai-dial-publish-panel';
 import { ShareLinkAccess, ShareLinkData } from '@epam/ai-dial-share';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { mapResourceDependencyDto } from '../catalog/resource-dependency-mapper';
 
 const toShareLinkAccess = (
   access: ShareLinkResponseDtoAccessEnum[],
@@ -14,6 +21,34 @@ const toShareLinkAccess = (
       : ShareLinkAccess.View,
   );
 
+const UNPROCESSABLE_ENTITY_STATUS = 422;
+
+const SHARE_DEPENDENCY_ERROR_CODES = new Set<string>(
+  Object.values(ShareDependencyErrorCode),
+);
+
+/** What an application or conversation share link grants besides the item, in the publish panel's dependency model. */
+export interface ShareDependencies {
+  /** Dependencies the link grants. */
+  shared: PublishDependency[];
+  /** Dependencies left out of the link because the sharer does not own them. */
+  notShared: PublishDependency[];
+  /** `false` when the dependencies could not be fully read, so the lists may be incomplete. */
+  isComplete: boolean;
+}
+
+/** The dependency application that blocked link creation, taken from the `422` answer. */
+export type ShareDependencyError = Pick<
+  ShareDependencyErrorDto,
+  'code' | 'resourceUrl'
+>;
+
+/** Host inputs of {@link useShareLink}. */
+export interface UseShareLinkOptions {
+  /** The host's lookup of a displayable icon URL for a dependency; a new function only re-maps `dependencies` and never requests another link. Omitted when the host shows no icons. */
+  resolveDependencyIconUrl?: (dto: ResourceDependencyDto) => string | undefined;
+}
+
 /** Result returned by {@link useShareLink}. */
 export interface UseShareLinkResult {
   /** Resolved share-link data, or `undefined` while loading or on error. */
@@ -22,6 +57,10 @@ export interface UseShareLinkResult {
   isLoading: boolean;
   /** Set when the share link could not be created. */
   error: Error | null;
+  /** What the link grants besides the item; kept while a new access level loads, and `undefined` until a response that carries it arrives. */
+  dependencies: ShareDependencies | undefined;
+  /** Set when the request failed with the `422` answer that names a dependency application. */
+  dependencyError: ShareDependencyError | undefined;
   /** Requests a new share link for the given access levels. */
   setAccess: (access: ShareLinkAccess[]) => void;
 }
@@ -38,6 +77,31 @@ const withOrigin = (url: string, origin: string): string => {
   return `${origin}${resolved.pathname}${resolved.search}${resolved.hash}`;
 };
 
+const parseShareDependencyError = async (
+  error: unknown,
+): Promise<ShareDependencyError | undefined> => {
+  if (
+    !(error instanceof ResponseError) ||
+    error.response.status !== UNPROCESSABLE_ENTITY_STATUS
+  ) {
+    return undefined;
+  }
+  try {
+    const body: unknown = await error.response.clone().json();
+    if (typeof body !== 'object' || body === null) return undefined;
+    const { code, resourceUrl } = body as Partial<ShareDependencyErrorDto>;
+    if (typeof code !== 'string' || !SHARE_DEPENDENCY_ERROR_CODES.has(code)) {
+      return undefined;
+    }
+    return {
+      code,
+      ...(typeof resourceUrl === 'string' && { resourceUrl }),
+    };
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Resolves and manages share-link data for a DIAL Core resource.
  *
@@ -50,10 +114,15 @@ export const useShareLink = (
   shareApi: Pick<ShareApi, 'createShareLink'>,
   itemId: string,
   origin: string = window.location.origin,
+  options?: UseShareLinkOptions,
 ): UseShareLinkResult => {
   const [data, setData] = useState<ShareLinkData>();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const [rawDependencies, setRawDependencies] =
+    useState<ShareDependenciesDto>();
+  const [dependencyError, setDependencyError] =
+    useState<ShareDependencyError>();
   const requestIdRef = useRef(0);
 
   /*
@@ -66,6 +135,7 @@ export const useShareLink = (
       const requestId = ++requestIdRef.current;
       setIsLoading(true);
       setError(null);
+      setDependencyError(undefined);
 
       try {
         const response = await shareApi.createShareLink({
@@ -78,9 +148,12 @@ export const useShareLink = (
             expiresInHours: response.expiresInHours,
             access: toShareLinkAccess(response.access),
           });
+          setRawDependencies(response.dependencies);
         }
       } catch (err) {
+        const parsedDependencyError = await parseShareDependencyError(err);
         if (requestIdRef.current === requestId) {
+          setDependencyError(parsedDependencyError);
           setError(
             err instanceof Error
               ? err
@@ -96,6 +169,7 @@ export const useShareLink = (
 
   useEffect(() => {
     setData(undefined);
+    setRawDependencies(undefined);
     void load();
   }, [itemId, load]);
 
@@ -106,5 +180,25 @@ export const useShareLink = (
     [load],
   );
 
-  return { data, isLoading, error, setAccess };
+  const resolveDependencyIconUrl = options?.resolveDependencyIconUrl;
+  /*
+   * Mapping happens here and not in `load`: the icon lookup changes identity
+   * whenever the host's lists refresh, and the request callback never reads
+   * it, so a new lookup cannot create another invitation.
+   */
+  const dependencies = useMemo<ShareDependencies | undefined>(
+    () =>
+      rawDependencies && {
+        isComplete: rawDependencies.isComplete,
+        shared: rawDependencies.shared.map((dto) =>
+          mapResourceDependencyDto(dto, resolveDependencyIconUrl),
+        ),
+        notShared: rawDependencies.notShared.map(({ dependency }) =>
+          mapResourceDependencyDto(dependency, resolveDependencyIconUrl),
+        ),
+      },
+    [rawDependencies, resolveDependencyIconUrl],
+  );
+
+  return { data, isLoading, error, dependencies, dependencyError, setAccess };
 };
