@@ -53,9 +53,9 @@ For every bullet in the raw notes:
 The frontend (`apps/chat`) does not read env vars directly — all runtime config and feature flags are resolved server-side by `apps/chat-api` and served to the client through `AppConfigContext`. The `Deployment Changes` section is built from primary sources, not PR titles:
 
 - `git diff <prev-tag>..<tag> -- apps/chat-api/src/app-config/config-registry/config-registry.constants.ts` — this `CONFIG_DEFINITIONS` array is the canonical registry for **both** operator-facing config values and feature flags. Each entry has `key`, `type` (`'config'` or `'feature'`), `valueType`, `visibility`, `defaultValue`, `description`, `owner`, and optionally `envVar` / `allowedRolesEnvVar`. Additions/removals/changed `defaultValue` here are deployment-relevant.
-- `git diff <prev-tag>..<tag> -- apps/chat-api/src/config/environment.config.ts` — the `EnvironmentVariables` class validated at boot; this is the source of truth for raw env var names, whether they're required, and their type/validation. Code wins over docs when a name conflicts.
-- `git diff <prev-tag>..<tag> -- apps/chat-api/README.md` — curated, human-readable env var tables (grouped by concern: auth, DIAL Core, themes, file transfer/archives, deployments/catalog, voice/ASR, utility model). Use these for the description/default columns, but verify the **canonical name** against `environment.config.ts` or the `envVar` field in `config-registry.constants.ts` — past releases have caught doc typos this way.
-- Confirm defaults by reading the `defaultValue` field in `config-registry.constants.ts`, or the access-site fallback in `environment.config.ts` when the var isn't in the registry.
+- `git diff <prev-tag>..<tag> -- apps/chat-api/src/config/environment.config.ts apps/chat-api/src/config/env/` — the per-domain env classes in `config/env/*.env.ts`, composed into the `EnvironmentVariables` class validated at boot; together they are the source of truth for raw env var names, whether they're required, and their type/validation. Code wins over docs when a name conflicts.
+- `git diff <prev-tag>..<tag> -- apps/chat-api/README.md` — curated, human-readable env var tables (grouped by concern: auth, DIAL Core, themes, file transfer/archives, deployments/catalog, voice/ASR, utility model). Use these for the description/default columns, but verify the **canonical name** against the `config/env/*.env.ts` class or the `envVar` field in `config-registry.constants.ts` — past releases have caught doc typos this way.
+- Confirm defaults by reading the `defaultValue` field in `config-registry.constants.ts`, or the default in the `config/env/*.env.ts` class when the var isn't in the registry.
 - Entries in `CONFIG_DEFINITIONS` with `type: 'feature'` are the feature flags (see `apps/chat-api/src/app-config/feature-flags/feature-key.enum.ts` for the `FeatureKey` enum backing them). A removed entry means the flag no longer has any effect. The registry's `description` field is the source of truth for what the flag does — same "code wins" rule as env vars. Flags are resolved dynamically (env var + optional `allowedRolesEnvVar` role restriction) via `FeatureFlagsService`, not through a single `ENABLED_FEATURES` blob — do not describe them as such.
 
 ### 4. Classify each bullet (move things between sections, drop the noise)
@@ -205,7 +205,7 @@ If a change requires the operator to touch a config file outside this repo (DIAL
 
 **Crucial — what does _not_ belong here**: per-conversation settings, per-app overlay options the embedder passes at runtime, in-chat user preferences. Those changes belong in the **Features** bullet body where they're introduced. `Deployment Changes` is for operator-facing concerns: env vars, default-on/off behavioral shifts, schema-level deprecations.
 
-For the env-var tables, the description column comes from `apps/chat-api/README.md` when the row exists there; otherwise from the `description` field of the matching `CONFIG_DEFINITIONS` entry, or the surrounding code in `environment.config.ts`. Cite default values verbatim from the doc table's "Default" column or the `defaultValue` field in `config-registry.constants.ts`.
+For the env-var tables, the description column comes from `apps/chat-api/README.md` when the row exists there; otherwise from the `description` field of the matching `CONFIG_DEFINITIONS` entry, or the surrounding code in the `config/env/*.env.ts` class. Cite default values verbatim from the doc table's "Default" column or the `defaultValue` field in `config-registry.constants.ts`.
 
 For the feature-flag tables, the entries are the `CONFIG_DEFINITIONS` entries with `type: 'feature'` added or removed in the range (from the §3 `config-registry.constants.ts` diff), backed by the `FeatureKey` enum in `apps/chat-api/src/app-config/feature-flags/feature-key.enum.ts`. The `Flag` column uses the registry entry's **`key`** in backticks (e.g. `` `features.asrEnabled` ``, `` `features.liveChatInteraction` ``), not a separate kebab-case name — consistent with the §5 rule #5 that backticks feature-flag keys. The description comes from the entry's `description` field; if the entry has an `envVar` (e.g. `LIVE_CHAT_INTERACTION_ENABLED`) or `allowedRolesEnvVar`, mention it since operators toggle the flag through that variable, not through a single combined flags env var.
 
@@ -291,7 +291,7 @@ Return a short summary — five lines or fewer. Include:
 - Reclassifications that happened (e.g. "moved 2 from Other → Features, 1 from Other → Fixes, dropped 11 `chat-e2e` items").
 - Items dropped (count, with one example).
 - Whether a `Deployment Changes` section was added and which subsections.
-- Any open questions for the user (env-var name disagreement between the migration guide/README and `environment.config.ts`/`config-registry.constants.ts`, ambiguous `[Overlay]` vs Features categorization, config-registry `type: 'config'` vs `'feature'` classification of a new entry).
+- Any open questions for the user (env-var name disagreement between the migration guide/README and the `config/env/*.env.ts` classes/`config-registry.constants.ts`, ambiguous `[Overlay]` vs Features categorization, config-registry `type: 'config'` vs `'feature'` classification of a new entry).
 
 Example:
 
@@ -302,7 +302,7 @@ Example:
 - **Never edit GitHub.** No `gh release edit`, no `gh release create`. Drafts only.
 - **Never invent items.** Every kept bullet maps to a PR or a commit hash in the range.
 - **Never silently rename or drop a PR reference.** The bullet ends with the canonical `(Issue #<N>) (#<PR>)` so links resolve on the release page.
-- **Verify canonical names from source**, not from PR bodies or docs. Past PR descriptions and doc tables have used pre-rename names; `environment.config.ts` / `config-registry.constants.ts` in `apps/chat-api/src/**` is the source of truth (the frontend does not read env vars directly).
+- **Verify canonical names from source**, not from PR bodies or docs. Past PR descriptions and doc tables have used pre-rename names; the `config/env/*.env.ts` classes / `config-registry.constants.ts` in `apps/chat-api/src/**` are the source of truth (the frontend does not read env vars directly).
 - **Don't consolidate pre-release notes** into the stable's notes unless the user explicitly asks — each rc tag has its own page.
 - **Match the terseness of the predecessor's notes.** If they're one-liners, your bullets are one-liners. The user has flagged verbose drafts twice; defer to the established style.
 
