@@ -2557,6 +2557,14 @@ processors, no additional listening port, and no outbound network calls for tele
   describes a caught value with `describeErrorForLog` passes one. A `no-restricted-syntax` guard in `eslint.config.mjs` rejects a logger call
   that reads `.message`/`.stack`, logs `String(err)` or an interpolated error, or passes anything
   else after the message.
+  As a backstop, the bridge sets `ConsoleLogger`'s `redact` option to `LOG_REDACT_KEYS`
+  (`authorization`, `cookie`, `set-cookie`, `api-key`, access/refresh/ID tokens, `client_secret`,
+  `password`, `jwt`, the session keys `at`/`rt`/`it`/`csrf`, the PKCE `codeVerifier`/`code_verifier`
+  and their variants): wherever such a property occurs in an object, error, error `cause` or
+  `Headers` the console prints, it is printed as `[REDACTED]`, without mutating the logged value.
+  The redactor sees only property keys, so it does not mask string messages and stacks, the
+  headers of a fetch `Request` or `Response` (held in internal slots), or values in positional
+  arrays such as `IncomingMessage.rawHeaders`; the rule above still applies to all of them.
   OpenTelemetry SDK-internal diagnostics are never routed back through this bridge.
 - **Metrics**: `MetricsInterceptor` records handler observations on
   `http.server.request.duration`, attributed by method, matched route template, and status.
