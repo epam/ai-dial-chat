@@ -13,17 +13,12 @@ import {
   mapDialHttpStatus,
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
-import {
-  APPLICATION_RESOURCE_PREFIX,
-  parseDialApplicationResource,
-} from '../../common/utils/dial-application-resource';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamErrorBodyForLog,
   redactStackForLog,
 } from '../../common/utils/log-safe';
-import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { resolveConversationLocation } from '../../conversations/utils/conversation.utils';
 import {
@@ -33,18 +28,20 @@ import {
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
 import { isPromptResourceUrl } from '../../prompts/utils/prompt-mapper.util';
+import { ResourceDependencyType } from '../../publish/dto/resource-dependency.dto';
 import { getResourceBucket } from '../../publish/publish-target.util';
 import { SkillsLookupService } from '../../skills/lookup/skills-lookup.service';
 import { ToolsetsService } from '../../toolsets/toolsets.service';
+import { ShareDependencyCollector } from '../dependencies/share-dependency-collector.service';
+import { findRefusedDependencyApplication } from '../dependencies/share-dependency-refusal.util';
 import { AcceptInvitationResponseDto } from '../dto/accept-invitation-response.dto';
 import { CreateShareLinkDto, ShareAccess } from '../dto/create-share-link.dto';
+import { createShareDependencyException } from '../dto/share-dependency-error.dto';
 import { ShareLinkResponseDto } from '../dto/share-link-response.dto';
+import { ShareDependencyErrorCode } from '../types/share-dependency-error-code.enum';
 import { ShareInvitationErrorCode } from '../types/share-invitation-error-code.enum';
 import {
   CONVERSATION_RESOURCE_PREFIX,
-  FILE_RESOURCE_PREFIX,
-  collectApplicationIconResourceUrl,
-  collectApplicationPromptResourceUrls,
   collectConversationResourceUrls,
   deriveInvitationExpiry,
   getInvitationRoutePath,
@@ -52,6 +49,7 @@ import {
   getSharedConversationTitle,
   isAcceptedUsersLimitError,
   isAlreadyOwnedError,
+  selectSharedResource,
   toPublicItemId,
   toShareResourceUrl,
 } from '../utils/share-resource.util';
@@ -75,6 +73,7 @@ export class ShareInvitationService {
     private readonly deploymentsService: DeploymentsService,
     private readonly toolsetsService: ToolsetsService,
     private readonly skillsLookupService: SkillsLookupService,
+    private readonly dependencyCollector: ShareDependencyCollector,
   ) {
     const callbackBaseUrl = this.configService.get('AUTH_CALLBACK_BASE_URL', {
       infer: true,
@@ -101,7 +100,7 @@ export class ShareInvitationService {
   }
 
   private buildInvitationUrl(invitationId: string, itemId: string): string {
-    return `${this.appOrigin}${getInvitationRoutePath(itemId)}/${invitationId}`;
+    return `${this.appOrigin}${getInvitationRoutePath(itemId)}/${invitationId}?item=${encodeURIComponent(itemId)}`;
   }
 
   /*
@@ -163,10 +162,6 @@ export class ShareInvitationService {
         sessionBucket,
         resourceUrl,
       );
-    }
-
-    if (resourceUrl.startsWith(APPLICATION_RESOURCE_PREFIX)) {
-      return this.getApplicationRelatedResourceUrls(accessToken, resourceUrl);
     }
 
     return [];
@@ -231,93 +226,11 @@ export class ShareInvitationService {
     );
   }
 
-  /*
-   * Loads a quick app and returns the prompt resource urls it references via
-   * `application_properties.skills[]` (`type: 'dial-prompt'`), plus its
-   * uploaded `files/...` icon, so both are granted alongside the app itself —
-   * otherwise the recipient hits "Access denied to the prompt" when they open
-   * the shared app ([#8529](https://github.com/epam/ai-dial-chat/issues/8529))
-   * and sees no icon ([#9317](https://github.com/epam/ai-dial-chat/issues/9317)). Reuses the same `applications/{bucket}/{path}` →
-   * `getCustomApplication` resolution `buildApplicationDetails` uses.
-   *
-   * Best-effort: the pre-read MUST NOT block sharing the application itself.
-   * Before this related-resource lookup existed, an `applications/...` itemId
-   * could be shared as long as `shareResource` succeeded — the app itself was
-   * never gated on a prior read. Any failure here (network error, upstream
-   * error, empty body, malformed `application_properties`) is logged as a
-   * warning and degrades to sharing the application alone, so a transient
-   * DIAL Core hiccup or token issue on the pre-read never regresses the
-   * baseline "share the app" path. The attached prompts are an enhancement
-   * on top of that baseline, not a precondition for it.
-   *
-   * Same cross-bucket rule as conversations: DIAL Core rejects a single share
-   * request mixing more than one owning bucket, and the caller cannot grant
-   * access to a prompt or icon in another user's private bucket, so a related
-   * resource whose bucket is not the app's own is silently dropped rather than
-   * failing the whole share. See openspec/specs/conversation-share/spec.md.
-   *
-   * An application id whose bucket segment is not a bucket name (a raw space,
-   * `?` or `#`) is the exception: it fails the share with a 400, because the
-   * bucket would reach the SDK as it stands.
-   */
-  private async getApplicationRelatedResourceUrls(
-    accessToken: string,
-    resourceUrl: string,
-  ): Promise<string[]> {
-    const resource = parseDialApplicationResource(resourceUrl);
-    if (resource == null) return [];
-
-    let result;
-    try {
-      result = await this.dialClient.client.getCustomApplication(
-        resource.bucket,
-        resource.path,
-        { headers: getBearerAuthHeaders(accessToken) },
-      );
-    } catch (err) {
-      this.logger.warn(
-        `Failed to load application resources before sharing resourceUrl=${resourceUrl}; sharing without related prompts`,
-        redactStackForLog(err),
-      );
-      return [];
-    }
-
-    if (result.error != null || result.data == null) {
-      this.logger.warn(
-        `DIAL Core returned ${
-          result.error != null
-            ? `an error (status ${result.response?.status})`
-            : 'an empty body'
-        } for resourceUrl=${resourceUrl}; sharing without related prompts`,
-      );
-      return [];
-    }
-
-    const iconResourceUrl = collectApplicationIconResourceUrl(result.data);
-    const relatedResourceUrls = [
-      ...collectApplicationPromptResourceUrls(result.data),
-      ...(iconResourceUrl != null ? [iconResourceUrl] : []),
-    ];
-
-    return relatedResourceUrls.filter((url) => {
-      /*
-       * `collectApplicationPromptResourceUrls` normalizes each url through
-       * `toShareResourceUrl`, so the bucket segment read here is the encoded
-       * form (e.g. `My%20Bucket`). `resource.bucket` is the raw bucket
-       * segment from the application's itemId, which may itself be encoded or
-       * unencoded depending on the caller. Decode both before comparing so a
-       * percent-encoded bucket name (S3-style) matches regardless of which
-       * side carries the encoding.
-       */
-      const relatedBucket = safeDecodeURIComponent(getResourceBucket(url));
-      const appBucket = safeDecodeURIComponent(resource.bucket);
-      return relatedBucket === appBucket;
-    });
-  }
-
   /**
    * Creates a share link for a DIAL Core resource (catalog entity, prompt, or conversation).
+   * An application is shared together with its first-level dependencies in the sharer's bucket, and the answer lists them.
    *
+   * @throws {UnprocessableEntityException} `code: shareDependencyNotFound` or `shareDependencyRejected` when a dependency application blocks the link
    * @throws {BadGatewayException} When DIAL Core returns an error response
    * @throws {ServiceUnavailableException} When DIAL Core is unreachable or times out
    */
@@ -325,34 +238,25 @@ export class ShareInvitationService {
     accessToken: string,
     bucket: string,
     { itemId, access }: CreateShareLinkDto,
+    userSub: string,
   ): Promise<ShareLinkResponseDto> {
     const resourceUrl = toShareResourceUrl(itemId);
     const permissions = Array.from(
       new Set(access.flatMap((level) => ACCESS_PERMISSIONS[level])),
     );
-    const relatedResourceUrls = await this.getRelatedResourceUrls(
-      accessToken,
-      bucket,
+    const plan = await this.dependencyCollector.collect(
+      { accessToken, userSub },
       resourceUrl,
+      permissions,
     );
-    /*
-     * Each related url is normalized through `toShareResourceUrl` for the same
-     * reason the primary `itemId` is: a prompt resource url may be stored in
-     * `application_properties.skills[].url` in the raw, human-readable form
-     * (e.g. `prompts/owner-bucket/My prompt`) that DIAL Core rejects with 400
-     * when sent unencoded. `toShareResourceUrl` encodes prompt urls and passes
-     * every other kind through unchanged; `encodeDialResourcePath` is
-     * idempotent, so already-encoded urls are not double-encoded.
-     */
+    const relatedResources =
+      plan?.resources ??
+      (await this.getRelatedResourceUrls(accessToken, bucket, resourceUrl)).map(
+        (url) => ({ url: toShareResourceUrl(url), permissions }),
+      );
     const requestBody = {
       invitationType: 'LINK' as const,
-      resources: [
-        resourceUrl,
-        ...relatedResourceUrls.map(toShareResourceUrl),
-      ].map((url) => ({
-        url,
-        permissions,
-      })),
+      resources: [{ url: resourceUrl, permissions }, ...relatedResources],
     };
     this.logger.debug(
       `Requesting share link from DIAL Core: ${JSON.stringify(requestBody)}`,
@@ -369,6 +273,23 @@ export class ShareInvitationService {
     }
 
     if (result.error) {
+      if (plan != null && result.response.status === 400) {
+        const refusedApplicationUrl = findRefusedDependencyApplication(
+          result.error,
+          plan.shared
+            .filter(({ type }) => type === ResourceDependencyType.Application)
+            .map(({ id }) => id),
+        );
+        if (refusedApplicationUrl != null) {
+          this.logger.warn(
+            `DIAL Core refused to share ${resourceUrl} because of the dependency application ${refusedApplicationUrl}`,
+          );
+          throw createShareDependencyException(
+            ShareDependencyErrorCode.Rejected,
+            refusedApplicationUrl,
+          );
+        }
+      }
       return mapDialHttpStatus(
         result.response.status,
         'create share link',
@@ -401,6 +322,13 @@ export class ShareInvitationService {
       url: this.buildInvitationUrl(invitationId, resourceUrl),
       ...expiry,
       access,
+      ...(plan != null && {
+        dependencies: {
+          isComplete: plan.isComplete,
+          shared: plan.shared,
+          notShared: plan.notShared,
+        },
+      }),
     };
   }
 
@@ -418,6 +346,7 @@ export class ShareInvitationService {
     invitationId: string,
     userSub: string,
     bucket: string,
+    itemIdHint?: string,
   ): Promise<AcceptInvitationResponseDto> {
     this.logger.debug(
       `Peeking invitation from DIAL Core for invitationId=${invitationId}`,
@@ -451,11 +380,10 @@ export class ShareInvitationService {
       );
     }
 
-    const resources = peekResult.data?.resources ?? [];
-    const sharedResource =
-      resources.find(
-        (r) => r.url != null && !r.url.startsWith(FILE_RESOURCE_PREFIX),
-      ) ?? resources[0];
+    const sharedResource = selectSharedResource(
+      peekResult.data?.resources ?? [],
+      itemIdHint,
+    );
     const itemId = sharedResource?.url;
     if (itemId == null) {
       this.logger.error(

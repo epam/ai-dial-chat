@@ -22,12 +22,14 @@ import type {
   DiscardSharedCatalogItemResponseDto,
   RevokeSharedAccessDto,
   RevokeSharedAccessResponseDto,
+  ShareDependencyErrorDto,
   ShareLinkResponseDto,
   ShareRecipientsResponseDto,
 } from '../models/index';
 
 export interface AcceptInvitationRequest {
   invitationId: string;
+  itemId?: string;
 }
 
 export interface CreateShareLinkRequest {
@@ -55,7 +57,7 @@ export interface RevokeSharedAccessRequest {
  */
 export class ShareApi extends runtime.BaseAPI {
   /**
-   * Accepts a share invitation via DIAL Core, granting the authenticated user the invitation\'s access level, and returns the shared entity\'s identifier so the frontend can navigate to it.
+   * Accepts a share invitation via DIAL Core, granting the authenticated user the invitation\'s access level, and returns the shared entity\'s identifier so the frontend can navigate to it. When the invitation holds several resources, the optional `itemId` (the `item` of the share link) picks the item to return.
    * Accept a share invitation
    */
   async acceptInvitationRaw(
@@ -70,6 +72,10 @@ export class ShareApi extends runtime.BaseAPI {
     }
 
     const queryParameters: runtime.HTTPQuery = {};
+
+    if (requestParameters['itemId'] != null) {
+      queryParameters['itemId'] = requestParameters['itemId'];
+    }
 
     const headerParameters: runtime.HTTPHeaders = {};
 
@@ -102,7 +108,7 @@ export class ShareApi extends runtime.BaseAPI {
   }
 
   /**
-   * Accepts a share invitation via DIAL Core, granting the authenticated user the invitation\'s access level, and returns the shared entity\'s identifier so the frontend can navigate to it.
+   * Accepts a share invitation via DIAL Core, granting the authenticated user the invitation\'s access level, and returns the shared entity\'s identifier so the frontend can navigate to it. When the invitation holds several resources, the optional `itemId` (the `item` of the share link) picks the item to return.
    * Accept a share invitation
    */
   async acceptInvitation(
@@ -117,7 +123,7 @@ export class ShareApi extends runtime.BaseAPI {
   }
 
   /**
-   * Creates a share link for a DIAL Core resource (catalog entity — agent, application, skill, toolset, or model — conversation, or prompt) by proxying DIAL Core\'s resource-sharing API. Returns the share URL, access level, and expiry.
+   * Creates a share link for a DIAL Core resource (catalog entity — agent, application, skill, toolset, or model — conversation, or prompt) by proxying DIAL Core\'s resource-sharing API. Returns the share URL (with the shared item in its `item` query), access level, and expiry. For an application or a conversation the invitation also grants the item\'s first-level dependencies in the caller\'s own bucket with the item\'s access level (`READ` only for the dependencies of a conversation), and the answer lists in `dependencies` what was shared and what was not.
    * Create a share link
    */
   async createShareLinkRaw(
@@ -163,7 +169,7 @@ export class ShareApi extends runtime.BaseAPI {
   }
 
   /**
-   * Creates a share link for a DIAL Core resource (catalog entity — agent, application, skill, toolset, or model — conversation, or prompt) by proxying DIAL Core\'s resource-sharing API. Returns the share URL, access level, and expiry.
+   * Creates a share link for a DIAL Core resource (catalog entity — agent, application, skill, toolset, or model — conversation, or prompt) by proxying DIAL Core\'s resource-sharing API. Returns the share URL (with the shared item in its `item` query), access level, and expiry. For an application or a conversation the invitation also grants the item\'s first-level dependencies in the caller\'s own bucket with the item\'s access level (`READ` only for the dependencies of a conversation), and the answer lists in `dependencies` what was shared and what was not.
    * Create a share link
    */
   async createShareLink(

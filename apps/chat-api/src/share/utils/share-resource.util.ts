@@ -122,6 +122,60 @@ export const getInvitationRoutePath = (itemId: string): string => {
   return CATALOG_SHARE_INVITATION_ROUTE_PATH;
 };
 
+/** Prefixes of the kinds an invitation can hold, from the one the recipient should land on to the one that only supports it. */
+const SHARED_RESOURCE_PRIORITY = [
+  CONVERSATION_RESOURCE_PREFIX,
+  PROJECT_RESOURCE_PREFIX,
+  'applications/',
+  'skills/',
+  'toolsets/',
+  'prompts/',
+];
+
+const getSharedResourceRank = (resourceUrl: string): number => {
+  if (resourceUrl.startsWith(FILE_RESOURCE_PREFIX)) {
+    return SHARED_RESOURCE_PRIORITY.length + 1;
+  }
+  const rank = SHARED_RESOURCE_PRIORITY.findIndex((prefix) =>
+    resourceUrl.startsWith(prefix),
+  );
+  return rank === -1 ? SHARED_RESOURCE_PRIORITY.length : rank;
+};
+
+/**
+ * Picks the resource of an invitation the recipient is taken to. DIAL Core does not keep the order of an invitation's
+ * resources, so the link's own hint wins when it names one of them, and otherwise the first resource of the highest-priority kind is used.
+ * @param resources - resources of the peeked invitation
+ * @param itemIdHint - the `item` of the share link, when the page sent it
+ * @returns the chosen resource, or `undefined` when the invitation holds no resource with a url
+ */
+export const selectSharedResource = <T extends { url?: string }>(
+  resources: T[],
+  itemIdHint?: string,
+): T | undefined => {
+  const withUrl = resources.filter(
+    (resource): resource is T & { url: string } => resource.url != null,
+  );
+  if (itemIdHint != null) {
+    const decodedHint = safeDecodeURIComponent(itemIdHint);
+    const hinted = withUrl.find(
+      ({ url }) => safeDecodeURIComponent(url) === decodedHint,
+    );
+    if (hinted != null) return hinted;
+  }
+
+  let best: (T & { url: string }) | undefined;
+  for (const resource of withUrl) {
+    if (
+      best == null ||
+      getSharedResourceRank(resource.url) < getSharedResourceRank(best.url)
+    ) {
+      best = resource;
+    }
+  }
+  return best;
+};
+
 /*
  * DIAL Core rejects `?accept=true` with 400 and a body like
  * `"Resource <id> already belong to you"` when the invited user already owns

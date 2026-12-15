@@ -1,6 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ShareAccess } from '../dto/create-share-link.dto';
+import {
+  makeService,
+  okResponse,
+} from '../invitation/tests/share-invitation.fixtures';
 import { getInvitationRoutePath } from '../utils/share-resource.util';
 
 /*
@@ -44,4 +49,43 @@ describe('share-invitation routes match the frontend router', () => {
       );
     },
   );
+});
+
+describe('share link names its item', () => {
+  it.each([
+    {
+      itemId: 'applications/bucket/app__1.0.0',
+      expected:
+        'https://example.com/catalog/shared/inv-1?item=applications%2Fbucket%2Fapp__1.0.0',
+    },
+    {
+      itemId: 'conversations/bucket/My%20chat',
+      expected:
+        'https://example.com/conversations/shared/inv-1?item=conversations%2Fbucket%2FMy%2520chat',
+    },
+    {
+      itemId: 'projects/bucket/Q4 launch',
+      expected:
+        'https://example.com/projects/shared/inv-1?item=projects%2Fbucket%2FQ4%2520launch',
+    },
+  ])('appends the encoded item id to the link of $itemId', async (sample) => {
+    const { service, dialClient } = makeService();
+    vi.mocked(dialClient.client.shareResource).mockResolvedValue(
+      okResponse({ invitationLink: '/v1/invitations/inv-1' }),
+    );
+
+    const { url } = await service.createShareLink(
+      'token',
+      'bucket',
+      { itemId: sample.itemId, access: [ShareAccess.View] },
+      'user-sub',
+    );
+
+    expect(url).toBe(sample.expected);
+    expect(new URL(url).searchParams.get('item')).toBe(
+      sample.itemId.startsWith('projects/')
+        ? 'projects/bucket/Q4%20launch'
+        : sample.itemId,
+    );
+  });
 });

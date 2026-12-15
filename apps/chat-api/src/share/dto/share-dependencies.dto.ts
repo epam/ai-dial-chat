@@ -1,0 +1,66 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsObject,
+  ValidateNested,
+} from 'class-validator';
+import { ResourceDependencyDto } from '../../publish/dto/resource-dependency.dto';
+
+/** Why a dependency of a shared item was left out of the share link. */
+export enum ShareNotSharedReason {
+  /** The dependency is in another user's bucket, so the sharer cannot grant access to it. */
+  NotOwned = 'notOwned',
+}
+
+/** A dependency that was not granted by the share link, with the reason. */
+export class ShareNotSharedDependencyDto {
+  @ApiProperty({ type: ResourceDependencyDto })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ResourceDependencyDto)
+  dependency!: ResourceDependencyDto;
+
+  @ApiProperty({
+    enum: ShareNotSharedReason,
+    enumName: 'ShareNotSharedReason',
+    description:
+      '`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it.',
+    example: ShareNotSharedReason.NotOwned,
+  })
+  @IsEnum(ShareNotSharedReason)
+  reason!: ShareNotSharedReason;
+}
+
+/** What a share link grants besides the shared item, and what it does not. */
+export class ShareDependenciesDto {
+  @ApiProperty({
+    description:
+      '`false` when the dependencies of an application could not be fully read, so the lists may be incomplete.',
+    example: true,
+  })
+  @IsBoolean()
+  isComplete!: boolean;
+
+  @ApiProperty({
+    type: [ResourceDependencyDto],
+    description:
+      'First-level dependencies in the sharer’s own bucket that the invitation covers, in the order they were found.',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ResourceDependencyDto)
+  shared!: ResourceDependencyDto[];
+
+  @ApiProperty({
+    type: [ShareNotSharedDependencyDto],
+    description:
+      'First-level dependencies that were not sent to DIAL Core, each with the reason.',
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ShareNotSharedDependencyDto)
+  notShared!: ShareNotSharedDependencyDto[];
+}

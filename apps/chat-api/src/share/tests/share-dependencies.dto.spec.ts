@@ -1,0 +1,134 @@
+import { UnprocessableEntityException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { describe, expect, it } from 'vitest';
+import { AcceptInvitationQueryDto } from '../dto/accept-invitation-query.dto';
+import {
+  ShareDependenciesDto,
+  ShareNotSharedDependencyDto,
+  ShareNotSharedReason,
+} from '../dto/share-dependencies.dto';
+import { createShareDependencyException } from '../dto/share-dependency-error.dto';
+import { ShareDependencyErrorCode } from '../types/share-dependency-error-code.enum';
+
+const dependency = {
+  id: 'toolsets/bucket-1/Search__1.0.0',
+  name: 'Search',
+  version: '1.0.0',
+  type: 'toolset',
+  location: '',
+};
+
+const validateDependencies = (body: Record<string, unknown>) =>
+  validate(
+    plainToInstance(ShareDependenciesDto, {
+      isComplete: true,
+      shared: [dependency],
+      notShared: [{ dependency, reason: ShareNotSharedReason.NotOwned }],
+      ...body,
+    }),
+    { whitelist: true, forbidNonWhitelisted: true },
+  );
+
+describe('ShareDependenciesDto', () => {
+  it('accepts both lists with a dependency each', async () => {
+    expect(await validateDependencies({})).toHaveLength(0);
+  });
+
+  it('accepts empty lists', async () => {
+    expect(
+      await validateDependencies({ shared: [], notShared: [] }),
+    ).toHaveLength(0);
+  });
+
+  it.each([
+    ['isComplete is not a boolean', { isComplete: 'yes' }],
+    ['shared is not an array', { shared: dependency }],
+    [
+      'a shared entry has an unknown type',
+      { shared: [{ ...dependency, type: 'model' }] },
+    ],
+    ['notShared is not an array', { notShared: 'none' }],
+    [
+      'a notShared entry has an unknown reason',
+      { notShared: [{ dependency, reason: 'missing' }] },
+    ],
+    [
+      'a notShared entry has no dependency',
+      { notShared: [{ reason: 'notOwned' }] },
+    ],
+  ])('rejects the body when %s', async (_name, body) => {
+    expect((await validateDependencies(body)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('ShareNotSharedDependencyDto', () => {
+  it('has one reason, notOwned', async () => {
+    expect(Object.values(ShareNotSharedReason)).toEqual(['notOwned']);
+    const entry = plainToInstance(ShareNotSharedDependencyDto, {
+      dependency,
+      reason: 'notOwned',
+    });
+    expect(await validate(entry)).toHaveLength(0);
+  });
+});
+
+describe('createShareDependencyException', () => {
+  it.each([
+    [ShareDependencyErrorCode.NotFound, 'shareDependencyNotFound'],
+    [ShareDependencyErrorCode.Rejected, 'shareDependencyRejected'],
+  ])('builds the 422 body for %s', (code, value) => {
+    const exception = createShareDependencyException(
+      code,
+      'applications/bucket-1/Helper__1.0.0',
+    );
+
+    expect(exception).toBeInstanceOf(UnprocessableEntityException);
+    expect(exception.getStatus()).toBe(422);
+    expect(exception.getResponse()).toEqual({
+      statusCode: 422,
+      error: 'Unprocessable Entity',
+      code: value,
+      message: expect.any(String),
+      resourceUrl: 'applications/bucket-1/Helper__1.0.0',
+    });
+  });
+});
+
+const validateQuery = (query: Record<string, unknown>) =>
+  validate(plainToInstance(AcceptInvitationQueryDto, query), {
+    whitelist: true,
+    forbidNonWhitelisted: true,
+  });
+
+describe('AcceptInvitationQueryDto', () => {
+  it('accepts a query without itemId', async () => {
+    expect(await validateQuery({})).toHaveLength(0);
+  });
+
+  it.each([
+    'applications/bucket-1/Helper__1.0.0',
+    'applications/bucket-1/My%20App__1.0.0',
+    'conversations/bucket-1/Team%2FApp%20One__0.0.1__hello',
+    'prompts/bucket-1/My folder/My prompt, v2',
+  ])('accepts the itemId %s', async (itemId) => {
+    expect(await validateQuery({ itemId })).toHaveLength(0);
+  });
+
+  it.each([
+    '',
+    '/applications/bucket-1/app',
+    'applications/bucket-1/../other/app',
+    'applications/bucket-1/%2e%2e/other/app',
+    'applications/bucket-1/a{b',
+    'applications/bucket-1/a?b',
+    'applications/bucket-1/a#b',
+    'applications/bucket-1/a%zzb',
+  ])('rejects the itemId %j', async (itemId) => {
+    expect(await validateQuery({ itemId })).toHaveLength(1);
+  });
+
+  it('rejects an unknown query field', async () => {
+    expect(await validateQuery({ item: 'applications/b/a' })).toHaveLength(1);
+  });
+});

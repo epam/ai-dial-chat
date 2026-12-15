@@ -30,13 +30,18 @@ describe('ShareInvitationService', () => {
         okResponse({ invitationLink: '/v1/invitations/abc123' }),
       );
 
-      const result = await service.createShareLink('token-abc', 'my-bucket', {
-        itemId: 'gpt-4o',
-        access: [ShareAccess.View],
-      });
+      const result = await service.createShareLink(
+        'token-abc',
+        'my-bucket',
+        {
+          itemId: 'gpt-4o',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(result).toEqual({
-        url: 'https://example.com/catalog/shared/abc123',
+        url: 'https://example.com/catalog/shared/abc123?item=gpt-4o',
         expiresInDays: 3,
         expiresInHours: 72,
         access: [ShareAccess.View],
@@ -52,12 +57,19 @@ describe('ShareInvitationService', () => {
         okResponse({ invitationLink: 'https://dial-core/invite/abc' }),
       );
 
-      const result = await service.createShareLink('token-abc', 'my-bucket', {
-        itemId: 'gpt-4o',
-        access: [ShareAccess.View],
-      });
+      const result = await service.createShareLink(
+        'token-abc',
+        'my-bucket',
+        {
+          itemId: 'gpt-4o',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
-      expect(result.url).toBe('https://example.com/catalog/shared/abc');
+      expect(result.url).toBe(
+        'https://example.com/catalog/shared/abc?item=gpt-4o',
+      );
     });
 
     it('forwards the Authorization header and requested permissions to DIAL Core', async () => {
@@ -69,10 +81,15 @@ describe('ShareInvitationService', () => {
         )
         .mockResolvedValue(okResponse({ invitationLink: '/invite/abc' }));
 
-      await service.createShareLink('my-token', 'my-bucket', {
-        itemId: 'my-app-id',
-        access: [ShareAccess.View, ShareAccess.Edit],
-      });
+      await service.createShareLink(
+        'my-token',
+        'my-bucket',
+        {
+          itemId: 'my-app-id',
+          access: [ShareAccess.View, ShareAccess.Edit],
+        },
+        'user-sub',
+      );
 
       expect(spy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer my-token' },
@@ -98,10 +115,15 @@ describe('ShareInvitationService', () => {
         )
         .mockResolvedValue(okResponse({ invitationLink: '/invite/abc' }));
 
-      await service.createShareLink('my-token', 'my-bucket', {
-        itemId: 'prompts/owner-bucket/Work/AI/tone of voice',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'my-token',
+        'my-bucket',
+        {
+          itemId: 'prompts/owner-bucket/Work/AI/tone of voice',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(spy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer my-token' },
@@ -126,13 +148,18 @@ describe('ShareInvitationService', () => {
         okResponse({ invitationLink: '/v1/invitations/conv-abc' }),
       );
 
-      const result = await service.createShareLink('token-abc', 'my-bucket', {
-        itemId: 'conversations/bucket/my-chat.json',
-        access: [ShareAccess.View],
-      });
+      const result = await service.createShareLink(
+        'token-abc',
+        'my-bucket',
+        {
+          itemId: 'conversations/bucket/my-chat.json',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(result.url).toBe(
-        'https://example.com/conversations/shared/conv-abc',
+        'https://example.com/conversations/shared/conv-abc?item=conversations%2Fbucket%2Fmy-chat.json',
       );
       expect(dialClient.client.getConversation).toHaveBeenCalledWith(
         'bucket',
@@ -151,10 +178,15 @@ describe('ShareInvitationService', () => {
       const itemId =
         'conversations/owner-bucket/anthropic.claude-haiku-4-5-20251001-v1:0__hi__ace3d220-6bf9-4774-afe7-9d641a3de401';
 
-      const result = await service.createShareLink('token-abc', 'my-bucket', {
-        itemId,
-        access: [ShareAccess.View],
-      });
+      const result = await service.createShareLink(
+        'token-abc',
+        'my-bucket',
+        {
+          itemId,
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(dialClient.client.getConversation).toHaveBeenCalledWith(
         'owner-bucket',
@@ -169,7 +201,7 @@ describe('ShareInvitationService', () => {
         },
       });
       expect(result.url).toBe(
-        'https://example.com/conversations/shared/conv-abc',
+        `https://example.com/conversations/shared/conv-abc?item=${encodeURIComponent(itemId)}`,
       );
     });
 
@@ -220,10 +252,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'conversations/owner-bucket/Planning/My%20conversation.json',
-        access: [ShareAccess.View, ShareAccess.Edit],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'conversations/owner-bucket/Planning/My%20conversation.json',
+          access: [ShareAccess.View, ShareAccess.Edit],
+        },
+        'user-sub',
+      );
 
       expect(dialClient.client.getConversation).toHaveBeenCalledWith(
         'owner-bucket',
@@ -280,10 +317,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'conversations/owner-bucket/my-chat.json',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'conversations/owner-bucket/my-chat.json',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -323,10 +365,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'conversations/owner-bucket/my-chat.json',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'conversations/owner-bucket/my-chat.json',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -354,10 +401,15 @@ describe('ShareInvitationService', () => {
       const shareSpy = vi.spyOn(dialClient.client, 'shareResource');
 
       await expect(
-        service.createShareLink('token-abc', 'session-bucket', {
-          itemId: 'conversations/owner-bucket/my-chat.json',
-          access: [ShareAccess.View],
-        }),
+        service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          {
+            itemId: 'conversations/owner-bucket/my-chat.json',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        ),
       ).rejects.toThrow(ServiceUnavailableException);
       expect(shareSpy).not.toHaveBeenCalled();
     });
@@ -370,10 +422,15 @@ describe('ShareInvitationService', () => {
       const shareSpy = vi.spyOn(dialClient.client, 'shareResource');
 
       await expect(
-        service.createShareLink('token-abc', 'session-bucket', {
-          itemId: 'conversations/owner-bucket/my-chat.json',
-          access: [ShareAccess.View],
-        }),
+        service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          {
+            itemId: 'conversations/owner-bucket/my-chat.json',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        ),
       ).rejects.toThrow(NotFoundException);
       expect(shareSpy).not.toHaveBeenCalled();
     });
@@ -386,10 +443,15 @@ describe('ShareInvitationService', () => {
       const shareSpy = vi.spyOn(dialClient.client, 'shareResource');
 
       await expect(
-        service.createShareLink('token-abc', 'session-bucket', {
-          itemId: 'conversations/owner-bucket/my-chat.json',
-          access: [ShareAccess.View],
-        }),
+        service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          {
+            itemId: 'conversations/owner-bucket/my-chat.json',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        ),
       ).rejects.toThrow(BadGatewayException);
       expect(shareSpy).not.toHaveBeenCalled();
     });
@@ -410,10 +472,15 @@ describe('ShareInvitationService', () => {
       const shareSpy = vi.spyOn(dialClient.client, 'shareResource');
 
       const error = await service
-        .createShareLink('token-abc', 'session-bucket', {
-          itemId: 'conversations/owner-bucket/my-chat.json',
-          access: [ShareAccess.View],
-        })
+        .createShareLink(
+          'token-abc',
+          'session-bucket',
+          {
+            itemId: 'conversations/owner-bucket/my-chat.json',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        )
         .catch((err: unknown) => err);
 
       expect(deploymentsService.resolveDeploymentItem).toHaveBeenCalledWith(
@@ -434,10 +501,15 @@ describe('ShareInvitationService', () => {
         okResponse({ invitationLink: '/invite/app' }),
       );
 
-      await service.createShareLink('token-abc', 'my-bucket', {
-        itemId: 'applications/my-bucket/my-app',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'my-bucket',
+        {
+          itemId: 'applications/my-bucket/my-app',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(dialClient.client.getConversation).not.toHaveBeenCalled();
     });
@@ -453,10 +525,15 @@ describe('ShareInvitationService', () => {
           okResponse({ invitationLink: '/v1/invitations/skill-abc' }),
         );
 
-      const result = await service.createShareLink('token-abc', 'my-bucket', {
-        itemId: 'skills/owner-bucket/team-a/docs-helper',
-        access: [ShareAccess.View],
-      });
+      const result = await service.createShareLink(
+        'token-abc',
+        'my-bucket',
+        {
+          itemId: 'skills/owner-bucket/team-a/docs-helper',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(spy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -470,7 +547,9 @@ describe('ShareInvitationService', () => {
           ],
         },
       });
-      expect(result.url).toBe('https://example.com/catalog/shared/skill-abc');
+      expect(result.url).toBe(
+        'https://example.com/catalog/shared/skill-abc?item=skills%2Fowner-bucket%2Fteam-a%2Fdocs-helper',
+      );
     });
 
     it('creates a share link for a full prompts/{bucket}/{path} itemId, unmodified', async () => {
@@ -482,10 +561,15 @@ describe('ShareInvitationService', () => {
         )
         .mockResolvedValue(okResponse({ invitationLink: '/invite/p1' }));
 
-      const result = await service.createShareLink('token-abc', 'my-bucket', {
-        itemId: 'prompts/my-bucket/Work/AI/summarize',
-        access: [ShareAccess.View],
-      });
+      const result = await service.createShareLink(
+        'token-abc',
+        'my-bucket',
+        {
+          itemId: 'prompts/my-bucket/Work/AI/summarize',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(spy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -500,7 +584,9 @@ describe('ShareInvitationService', () => {
         },
       });
       /* Prompts live in the catalog, so they use the catalog accept route. */
-      expect(result.url).toBe('https://example.com/catalog/shared/p1');
+      expect(result.url).toBe(
+        'https://example.com/catalog/shared/p1?item=prompts%2Fmy-bucket%2FWork%2FAI%2Fsummarize',
+      );
       expect(dialClient.client.getConversation).not.toHaveBeenCalled();
     });
 
@@ -513,10 +599,15 @@ describe('ShareInvitationService', () => {
         )
         .mockResolvedValue(okResponse({ invitationLink: '/invite/abc' }));
 
-      await service.createShareLink('token-abc', 'my-bucket', {
-        itemId: 'applications/other-bucket/my-app',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'my-bucket',
+        {
+          itemId: 'applications/other-bucket/my-app',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(spy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -540,10 +631,15 @@ describe('ShareInvitationService', () => {
       ).mockResolvedValue(okResponse({}));
 
       await expect(
-        service.createShareLink('token', 'my-bucket', {
-          itemId: 'gpt-4o',
-          access: [ShareAccess.View],
-        }),
+        service.createShareLink(
+          'token',
+          'my-bucket',
+          {
+            itemId: 'gpt-4o',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        ),
       ).rejects.toThrow(BadGatewayException);
     });
 
@@ -555,10 +651,15 @@ describe('ShareInvitationService', () => {
       ).mockResolvedValue(errResponse(502));
 
       await expect(
-        service.createShareLink('token', 'my-bucket', {
-          itemId: 'gpt-4o',
-          access: [ShareAccess.View],
-        }),
+        service.createShareLink(
+          'token',
+          'my-bucket',
+          {
+            itemId: 'gpt-4o',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        ),
       ).rejects.toThrow(BadGatewayException);
     });
 
@@ -570,10 +671,15 @@ describe('ShareInvitationService', () => {
       ).mockRejectedValue(new TypeError('fetch failed'));
 
       await expect(
-        service.createShareLink('token', 'my-bucket', {
-          itemId: 'gpt-4o',
-          access: [ShareAccess.View],
-        }),
+        service.createShareLink(
+          'token',
+          'my-bucket',
+          {
+            itemId: 'gpt-4o',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        ),
       ).rejects.toThrow(ServiceUnavailableException);
     });
   });
@@ -591,10 +697,15 @@ describe('ShareInvitationService', () => {
         .spyOn(ctx.service['logger'], 'warn')
         .mockImplementation(() => undefined);
       const share = () =>
-        ctx.service.createShareLink('token-abc', 'my-bucket', {
-          itemId: 'gpt-4o',
-          access: [ShareAccess.View],
-        });
+        ctx.service.createShareLink(
+          'token-abc',
+          'my-bucket',
+          {
+            itemId: 'gpt-4o',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        );
       return { ...ctx, warn, share };
     };
 
@@ -605,7 +716,7 @@ describe('ShareInvitationService', () => {
       );
 
       await expect(share()).resolves.toEqual({
-        url: 'https://example.com/catalog/shared/abc123',
+        url: 'https://example.com/catalog/shared/abc123?item=gpt-4o',
         expiresInDays: 7,
         expiresInHours: 168,
         access: [ShareAccess.View],
@@ -632,7 +743,7 @@ describe('ShareInvitationService', () => {
       const result = await share();
 
       expect(result).toEqual({
-        url: 'https://example.com/catalog/shared/abc123',
+        url: 'https://example.com/catalog/shared/abc123?item=gpt-4o',
         access: [ShareAccess.View],
       });
       expect(result).not.toHaveProperty('expiresInDays');
@@ -653,7 +764,9 @@ describe('ShareInvitationService', () => {
 
       expect(result).not.toHaveProperty('expiresInDays');
       expect(result).not.toHaveProperty('expiresInHours');
-      expect(result.url).toBe('https://example.com/catalog/shared/abc123');
+      expect(result.url).toBe(
+        'https://example.com/catalog/shared/abc123?item=gpt-4o',
+      );
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('status 404'));
     });
 

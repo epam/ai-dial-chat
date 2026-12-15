@@ -3,8 +3,12 @@ import { vi } from 'vitest';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import type { DeploymentsService } from '../../../deployments/deployments.service';
 import type { DialClientService } from '../../../dial/dial-client.service';
+import type { ApplicationDependencyResolver } from '../../../publish/dependencies/application-dependency.resolver';
 import type { SkillsLookupService } from '../../../skills/lookup/skills-lookup.service';
 import type { ToolsetsService } from '../../../toolsets/toolsets.service';
+import { ApplicationShareDependenciesReader } from '../../dependencies/application-share-dependencies.reader';
+import { DependencyApplicationExistenceCheck } from '../../dependencies/dependency-application-existence.check';
+import { ShareDependencyCollector } from '../../dependencies/share-dependency-collector.service';
 import { ShareInvitationService } from '../share-invitation.service';
 
 /** A service under test together with the collaborator stubs it was built from. */
@@ -14,6 +18,7 @@ export interface ShareInvitationHarness {
   deploymentsService: DeploymentsService;
   toolsetsService: ToolsetsService;
   skillsLookupService: SkillsLookupService;
+  dependencyResolver: ApplicationDependencyResolver;
 }
 
 export const okResponse = (data: unknown): never =>
@@ -63,12 +68,21 @@ export const makeService = (
     resolveSkillItem: vi.fn().mockResolvedValue(null),
   } as unknown as SkillsLookupService;
 
+  const dependencyResolver = {
+    resolveFromValues: vi.fn().mockResolvedValue([]),
+  } as unknown as ApplicationDependencyResolver;
+  const dependencyCollector = new ShareDependencyCollector(
+    new ApplicationShareDependenciesReader(dialClient, dependencyResolver),
+    new DependencyApplicationExistenceCheck(dialClient),
+  );
+
   const service = new ShareInvitationService(
     dialClient,
     configService,
     deploymentsService,
     toolsetsService,
     skillsLookupService,
+    dependencyCollector,
   );
   return {
     service,
@@ -76,5 +90,6 @@ export const makeService = (
     deploymentsService,
     toolsetsService,
     skillsLookupService,
+    dependencyResolver,
   };
 };

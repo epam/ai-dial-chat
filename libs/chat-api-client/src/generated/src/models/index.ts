@@ -10007,6 +10007,81 @@ export type SendCompletionDtoModeEnum =
   (typeof SendCompletionDtoModeEnum)[keyof typeof SendCompletionDtoModeEnum];
 
 /**
+ *
+ * @export
+ * @interface ShareDependenciesDto
+ */
+export interface ShareDependenciesDto {
+  /**
+   * `false` when the dependencies of an application could not be fully read, so the lists may be incomplete.
+   * @type {boolean}
+   * @memberof ShareDependenciesDto
+   */
+  isComplete: boolean;
+  /**
+   * First-level dependencies in the sharer’s own bucket that the invitation covers, in the order they were found.
+   * @type {Array<ResourceDependencyDto>}
+   * @memberof ShareDependenciesDto
+   */
+  shared: Array<ResourceDependencyDto>;
+  /**
+   * First-level dependencies that were not sent to DIAL Core, each with the reason.
+   * @type {Array<ShareNotSharedDependencyDto>}
+   * @memberof ShareDependenciesDto
+   */
+  notShared: Array<ShareNotSharedDependencyDto>;
+}
+
+/**
+ * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket.
+ * @export
+ */
+export const ShareDependencyErrorCode = {
+  ShareDependencyNotFound: 'shareDependencyNotFound',
+  ShareDependencyRejected: 'shareDependencyRejected',
+} as const;
+export type ShareDependencyErrorCode =
+  (typeof ShareDependencyErrorCode)[keyof typeof ShareDependencyErrorCode];
+
+/**
+ *
+ * @export
+ * @interface ShareDependencyErrorDto
+ */
+export interface ShareDependencyErrorDto {
+  /**
+   *
+   * @type {number}
+   * @memberof ShareDependencyErrorDto
+   */
+  statusCode: number;
+  /**
+   *
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  error: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  message: string;
+  /**
+   * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket.
+   * @type {ShareDependencyErrorCode}
+   * @memberof ShareDependencyErrorDto
+   */
+  code: ShareDependencyErrorCode;
+  /**
+   * DIAL Core resource url of the dependency application.
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  resourceUrl?: string;
+}
+
+/**
  * Why DIAL Core refused the invitation. `shareInvitationNotFound`: the link expired, was revoked, or never existed. `shareInvitationAcceptedUsersLimitReached`: the shared resource has already been accepted by its maximum number of users.
  * @export
  */
@@ -10048,6 +10123,12 @@ export interface ShareLinkResponseDto {
    * @memberof ShareLinkResponseDto
    */
   access: Array<ShareLinkResponseDtoAccessEnum>;
+  /**
+   * What the link grants besides the item and what it does not. Present for an application or a conversation, absent for every other kind of item.
+   * @type {ShareDependenciesDto}
+   * @memberof ShareLinkResponseDto
+   */
+  dependencies?: ShareDependenciesDto;
 }
 
 /**
@@ -10059,6 +10140,36 @@ export const ShareLinkResponseDtoAccessEnum = {
 } as const;
 export type ShareLinkResponseDtoAccessEnum =
   (typeof ShareLinkResponseDtoAccessEnum)[keyof typeof ShareLinkResponseDtoAccessEnum];
+
+/**
+ *
+ * @export
+ * @interface ShareNotSharedDependencyDto
+ */
+export interface ShareNotSharedDependencyDto {
+  /**
+   *
+   * @type {ResourceDependencyDto}
+   * @memberof ShareNotSharedDependencyDto
+   */
+  dependency: ResourceDependencyDto;
+  /**
+   * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it.
+   * @type {ShareNotSharedReason}
+   * @memberof ShareNotSharedDependencyDto
+   */
+  reason: ShareNotSharedReason;
+}
+
+/**
+ * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it.
+ * @export
+ */
+export const ShareNotSharedReason = {
+  NotOwned: 'notOwned',
+} as const;
+export type ShareNotSharedReason =
+  (typeof ShareNotSharedReason)[keyof typeof ShareNotSharedReason];
 
 /**
  *
