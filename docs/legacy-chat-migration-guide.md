@@ -268,7 +268,7 @@ accepted transitionally: it resolves to its replacement `schema-apps` and logs a
 deprecation warning.
 
 The authoritative tables — renamed, became unconditional, no successor, plus the
-complete list of the 41 supported flags and which are on by default — are in the
+complete list of supported flags and which are on by default — are in the
 [Chat Overlay Migration Guide § Migrate UI feature flags](chat-overlay-migration-guide.md#6-migrate-ui-feature-flags).
 They apply to a plain deployment too, not only to embedded ones.
 
