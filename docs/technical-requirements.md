@@ -6,9 +6,7 @@
 
 ## Scope
 
-This document defines functional and non-functional requirements for the initial release of AI DIAL Chat Next Generation. Requirements are derived from the architecture decisions and the current implementation gap analysis.
-
-**Already implemented (out of scope here):** OIDC auth flow, session/CSRF, SSE streaming, theming (ThemeProvider + CSS vars), i18n scaffold (EN + AR), RTL direction switching, conversation CRUD backend endpoints, models/deployments API.
+This document started as the functional and non-functional requirements for the initial release of AI DIAL Chat Next Generation, derived from the architecture decisions and the gap analysis of that time. The requirement tables are kept as the baseline; where the code does not meet a requirement today, the row says so. For what exists now, see [Architecture](./architecture.md).
 
 ---
 
@@ -16,17 +14,17 @@ This document defines functional and non-functional requirements for the initial
 
 ### FR-1 — Conversation Input (`@epam/ai-dial-conversation-input`)
 
-| ID     | Requirement                                                                                                                | Priority |
-| ------ | -------------------------------------------------------------------------------------------------------------------------- | -------- |
-| FR-1.1 | User can type a message and send it via the Send button or `Enter` key                                                     | Must     |
-| FR-1.2 | `Shift+Enter` inserts a newline without sending                                                                            | Must     |
-| FR-1.3 | Send button is disabled when the input is empty or a response is streaming                                                 | Must     |
-| FR-1.4 | User can attach files to a message; attached files are displayed as chips before sending                                   | Should   |
-| FR-1.5 | User can remove an attached file chip before sending                                                                       | Should   |
-| FR-1.6 | Input supports slash commands (e.g. `/help`) with a dropdown picker                                                        | Could    |
-| FR-1.7 | Input supports `@mention` syntax with a dropdown picker                                                                    | Could    |
-| FR-1.8 | Conversation Input warns when a deployment token allowance or the caller's cost budget passes 75%                          | Should   |
-| FR-1.9 | The trigger reveals the worst capped period's percentage and opens a `Usage Limit` popover listing every configured period | Should   |
+| ID     | Requirement                                                                                                                                                   | Priority |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| FR-1.1 | User can type a message and send it via the Send button or `Enter` key                                                                                        | Must     |
+| FR-1.2 | `Shift+Enter` inserts a newline without sending                                                                                                               | Must     |
+| FR-1.3 | Send button is disabled when the input is empty or a response is streaming                                                                                    | Must     |
+| FR-1.4 | User can attach files to a message; attached files are displayed as chips before sending                                                                      | Should   |
+| FR-1.5 | User can remove an attached file chip before sending                                                                                                          | Should   |
+| FR-1.6 | Input supports slash commands with a dropdown picker — implemented as the skill slash menu (`commandMenu` on the input, the menu from `@epam/ai-dial-skills`) | Could    |
+| FR-1.7 | Input supports `@mention` syntax with a dropdown picker — **not implemented**; the only mentions are `/skill` mentions from the slash menu                    | Could    |
+| FR-1.8 | Conversation Input warns when a deployment token allowance or the caller's cost budget passes 75%                                                             | Should   |
+| FR-1.9 | The trigger reveals the worst capped period's percentage and opens a `Usage Limit` popover listing every configured period                                    | Should   |
 
 #### Selected-text attachments
 
@@ -180,7 +178,7 @@ nothing is persisted.
 
 | ID     | Requirement                                                                                                                                                                                                           | Priority |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| FR-8.1 | App ships with full Arabic (`ar`) translation coverage matching all keys in `en.json`                                                                                                                                 | Must     |
+| FR-8.1 | App ships with full Arabic (`ar`) translation coverage matching all keys in `en.json` — **not met**: only `en.json` ships today; an `ar` browser gets the RTL layout with English text (see OQ-4)                     | Must     |
 | FR-8.2 | Active locale is detected from browser settings and persisted in `localStorage`; a language-selector UI allows manual override                                                                                        | Must     |
 | FR-8.3 | When an RTL locale is active, `<html dir="rtl">` and the matching `lang` attribute are set before first render; switching locale updates them                                                                         | Must     |
 | FR-8.4 | All layout components use CSS logical properties (`ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`, `border-s-*`, `border-e-*`); no component relies on physical `left`/`right` utilities for directional behaviour | Must     |
@@ -192,7 +190,7 @@ nothing is persisted.
 
 | ID     | Requirement                                                                     | Priority |
 | ------ | ------------------------------------------------------------------------------- | -------- |
-| FR-7.1 | The active theme is loaded from `GET /api/themes` at app startup                | Must     |
+| FR-7.1 | The active theme is loaded from `GET /api/v1/themes` at app startup             | Must     |
 | FR-7.2 | Theme tokens are injected as CSS custom properties on `:root`                   | Must     |
 | FR-7.3 | All UI components respect the active theme colours with no hardcoded hex values | Must     |
 | FR-7.4 | Theme selection persists across page reloads (localStorage)                     | Must     |
@@ -213,14 +211,14 @@ nothing is persisted.
 
 ### NFR-2 — Security
 
-| ID      | Requirement                                                                                                                                                    |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NFR-2.1 | All state-changing API calls include a `X-CSRF-Token` header validated against the session                                                                     |
-| NFR-2.2 | Session cookies are `HttpOnly`, `Secure` by default, `SameSite=Lax` normally, and `SameSite=None; Secure` only for overlay embedding that must work cross-site |
-| NFR-2.3 | `helmet` enforces CSP, HSTS, and standard security headers by default; local HTTP smoke mode disables HSTS and CSP `upgrade-insecure-requests`                 |
-| NFR-2.4 | No auth tokens or user credentials are ever passed to or stored by UI libraries                                                                                |
-| NFR-2.5 | Conversation completions endpoint is rate-limited to 10 req/min per session                                                                                    |
-| NFR-2.6 | CSP permits OOXML WebAssembly compilation without permitting JavaScript `eval`                                                                                 |
+| ID      | Requirement                                                                                                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NFR-2.1 | All state-changing API calls include a `X-CSRF-Token` header validated against the session                                                                                                   |
+| NFR-2.2 | Session cookies are `HttpOnly`, `Secure` by default, `SameSite=Lax` normally, and `SameSite=None; Secure` only for overlay embedding that must work cross-site                               |
+| NFR-2.3 | `helmet` enforces CSP, HSTS, and standard security headers by default; local HTTP smoke mode disables HSTS and CSP `upgrade-insecure-requests`                                               |
+| NFR-2.4 | No auth tokens or user credentials are ever passed to or stored by UI libraries                                                                                                              |
+| NFR-2.5 | Conversation completions endpoint is rate-limited to 10 req/min per session — **not implemented**: chat-api applies no rate limiting of its own; DIAL Core's limits apply and surface as 429 |
+| NFR-2.6 | CSP permits OOXML WebAssembly compilation without permitting JavaScript `eval`                                                                                                               |
 
 ### NFR-3 — Accessibility
 
@@ -251,13 +249,13 @@ nothing is persisted.
 
 ### NFR-6 — Code Quality
 
-| ID      | Requirement                                                                                                            |
-| ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| NFR-6.1 | TypeScript strict mode — no `any`, no `@ts-ignore` without justification                                               |
-| NFR-6.2 | All exported symbols in `libs/*` have JSDoc comments                                                                   |
-| NFR-6.3 | No direct `fetch` calls in components or hooks — use typed helpers from `server-api/base.ts`                           |
-| NFR-6.4 | All user-visible strings go through `useTranslation()` — no hardcoded UI text                                          |
-| NFR-6.5 | Module boundary rules enforced: `apps/*` may not import from each other; `type:ui` libs import only from `chat-shared` |
+| ID      | Requirement                                                                                                                                                                                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NFR-6.1 | TypeScript strict mode — no `any`, no `@ts-ignore` without justification                                                                                                                                                                                             |
+| NFR-6.2 | All exported symbols in `libs/*` have JSDoc comments                                                                                                                                                                                                                 |
+| NFR-6.3 | No direct `fetch` calls in components or hooks — call business endpoints through the generated `@epam/ai-dial-chat-api-client` via the thin wrappers in `apps/chat/src/server-api/`; `base.ts` is legacy infrastructure (CSRF, streaming, documented generator gaps) |
+| NFR-6.4 | All user-visible strings go through `useTranslation()` — no hardcoded UI text                                                                                                                                                                                        |
+| NFR-6.5 | Module boundary rules enforced: `apps/*` may not import from each other; `type:ui` libs import only `type:shared`, `type:ui` and `type:hooks` projects (see [Module boundary rules](./architecture.md#module-boundary-rules))                                        |
 
 ---
 
@@ -265,9 +263,9 @@ nothing is persisted.
 
 ### OQ-1 — State management
 
-**Owner:** Arch · **Needed before:** FR-4 (conversation list)
+**Owner:** Arch · **Status:** still open — tracked as row 13 of the [Architecture Decision Log](./architecture.md#decision-log)
 
-Currently `apps/chat` uses React Context for auth (`UserContext`) and theming (`ThemeContext`). This is sufficient for the current two-screen scope.
+FR-4 and FR-5 shipped on React Context: `apps/chat` now has about two dozen fine-grained providers in `apps/chat/src/context/` (see [State management](./architecture.md#state-management)), and no external state library has been adopted. The analysis below is the original framing of the question.
 
 **Problem:** Adding a conversation list (FR-4) and a model selector (FR-5) introduces shared mutable state that multiple components need to read and write — conversation list, selected model, active conversation ID, streaming status. Scaling this with more contexts risks deep provider trees and uncontrolled re-renders.
 
@@ -284,7 +282,9 @@ Currently `apps/chat` uses React Context for auth (`UserContext`) and theming (`
 
 ---
 
-### OQ-2 — Attachment support
+### OQ-2 — Attachment support ✅ Resolved
+
+**Resolution:** attachments are implemented. Files are uploaded to the caller's DIAL Core bucket through `/api/v1/files`, the composer handles validation, progress, retry and removal through `@epam/ai-dial-attachment-input`, messages carry them as URL attachments, and `@epam/ai-dial-attachment-canvas` previews them. FR-1.4, FR-1.5 and FR-2.9 are met. The original questions are kept below.
 
 **Owner:** Backend · **Needed before:** FR-1.4 (attachment picker)
 
@@ -300,7 +300,9 @@ Until these are answered, FR-1.4 and FR-2.9 cannot be specced in detail. They ar
 
 ---
 
-### OQ-3 — Conversation title
+### OQ-3 — Conversation title ✅ Resolved
+
+**Resolution:** the conversation list comes from `GET /api/v1/conversations/list`, and titles can be LLM-generated server-side (`POST /api/v1/conversations/generate-title`, using the `UTILITY_MODEL` deployment — see [apps/chat-api/README.md](../apps/chat-api/README.md)). The original options are kept below.
 
 **Owner:** Backend · **Needed before:** FR-4.5 (conversation list items)
 
@@ -336,8 +338,9 @@ Simplest path for initial release: client-side truncation from `conversation.mes
 
 ## Out of Scope (initial release)
 
-- Slash commands and `@mention` support (FR-1.6, FR-1.7)
-- Locales beyond English and Arabic
-- Conversation sharing or export
-- Admin / settings panel
+These were out of scope for the initial release. Since then, slash commands (FR-1.6), conversation sharing (`@epam/ai-dial-share`) and export and a user Settings page (`@epam/ai-dial-settings-panel`) have shipped. Still not implemented:
+
+- `@mention` support (FR-1.7)
+- Locales beyond English — Arabic included (FR-8.1)
+- Admin panel
 - Mobile-native wrapper
