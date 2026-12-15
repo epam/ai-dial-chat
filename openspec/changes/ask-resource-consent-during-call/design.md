@@ -107,6 +107,7 @@ loading --ok--> ready --Allow--> granting --ok--> reporting(success) --ok--> rem
 - Grant uses the declared `access` of the `*` entry when there is one, and `["read", "write"]` otherwise.
 - The load uses `AbortController` with a cancelled guard, per the project's `useFavicon` pattern.
 - `declineAll()` refuses every row with `denied`, without recording refusals, for the dialog's "Skip the rest".
+- Resolved-id deduplication lasts only while that request remains in `pendingEvents`, not for the channel lifetime. Remove resolved ids when their requests leave the list, and do not retain an id when its report finishes after removal. A later request may reuse the same id on the same channel and gets a fresh row and status read; still-pending duplicate delivery and report-only retries retain their existing behavior.
 
 The hook returns memoised rows: `{ id: askingAppId, eventIds, application, access, isAdminConsented, isLoading, loadError, isProcessing, isReportRetry, error }`.
 

@@ -90,11 +90,25 @@ It SHALL NOT construct or configure a client, read routes, app contexts, storage
 
 It SHALL load the consent status once per row, abort the load on unmount or when the row goes away, and return memoised rows and stable action callbacks.
 
+Resolved-id deduplication SHALL last only while the corresponding request remains in `pendingEvents`. Once that request leaves, a later question with the same id on the same channel SHALL be handled as a fresh request. A report finishing after its request leaves SHALL NOT retain the id.
+
 The access to post SHALL be the declared `access` of the `*` entry in `resourceConsentStatus.entries` when one exists, and `["read", "write"]` otherwise.
 
 #### Scenario: Two questions from one application
 - **WHEN** two consent questions with different ids arrive from `applications/b/app-a`
 - **THEN** one row is shown, and Allow reports `success` for both ids
+
+#### Scenario: A later completion reuses a resolved id
+- **WHEN** "Skip the rest" resolves a question, that event leaves `pendingEvents`, and a later completion delivers the same id on the same channel
+- **THEN** a fresh consent row loads its status and the user's decision reports that new question
+
+#### Scenario: Resolved duplicate remains pending
+- **WHEN** a resolved question is delivered again while its request remains in `pendingEvents`
+- **THEN** no new row, status read or report is created for that duplicate
+
+#### Scenario: Report finishes after request removal
+- **WHEN** a request leaves `pendingEvents` before its report finishes, and a later question reuses the id on the same channel
+- **THEN** the old acknowledgement does not suppress the new question's consent row or report
 
 #### Scenario: Star entry narrows the access
 - **WHEN** the consent status lists `{ url: "*", access: ["read"] }`

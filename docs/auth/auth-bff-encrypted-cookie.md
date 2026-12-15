@@ -354,6 +354,11 @@ offers report-only retry for network/server failures. Consent report `4xx`
 releases the provider's event and is rethrown for an expiry announcement;
 sign-in report failures retain their existing pending behavior.
 
+The consent hook suppresses resolved duplicates only while the request remains
+pending. After that event leaves the pending list, a later completion can reuse
+the same RPC id on the same channel and gets a fresh consent row. A late report
+acknowledgement for an already-removed request does not retain its id.
+
 The app-edge consent hook binds the BFF read and grant operations; the catalog
 receives only resolved names, icon URLs, origins, rights and translated labels.
 A consent row keeps its identity and Refuse action real while access details

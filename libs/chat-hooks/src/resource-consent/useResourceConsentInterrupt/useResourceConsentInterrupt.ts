@@ -114,6 +114,10 @@ export const useResourceConsentInterrupt = (
       channelRef.current = options.channelId;
       setAnnouncement(undefined);
     }
+    const pendingIds = new Set(options.pendingEvents.map((event) => event.id));
+    for (const id of resolvedIdsRef.current) {
+      if (!pendingIds.has(id)) resolvedIdsRef.current.delete(id);
+    }
     const applications = new Set<string>();
     for (const event of options.pendingEvents) {
       if (resolvedIdsRef.current.has(event.id)) continue;
@@ -180,7 +184,10 @@ export const useResourceConsentInterrupt = (
           row.hasExpiredReport = true;
         }
         if (!isCurrent(row)) return;
-        resolvedIdsRef.current.add(eventId);
+        if (
+          optionsRef.current.pendingEvents.some((event) => event.id === eventId)
+        )
+          resolvedIdsRef.current.add(eventId);
         row.eventIds = row.eventIds.filter((id) => id !== eventId);
       }
       if (!isCurrent(row)) return;

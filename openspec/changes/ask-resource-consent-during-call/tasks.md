@@ -139,7 +139,7 @@ Before starting: the throwaway debug patch from exploration (`apps/chat-api/src/
   Verification: `npm run validate:docs` and `npm run validate:specs`.
 - [x] 3.10 Slice 3 gate: `npm exec nx test catalog`, `npm exec nx test chat`, `npm run verify:changed`, and `npm run build:quiet` (the lazy dialog chunk changes). Finish with the five-axis review (`code-review-and-quality` skill).
 
-  Review completed on December 15, 2026 with no blocking findings:
+  Initial self-review completed on December 15, 2026 with no blocking findings; the later independent review found the resolved-RPC-id lifetime defect, fixed under task 4.2:
   - Correctness: grouped questions, grant-before-report, report-only retries, terminal failures, refusal expiry, replay deduplication and replacement-channel guards have regression coverage.
   - Readability: consent has its own headless state machine and presentation row; existing sign-in behavior remains separate.
   - Architecture: app-edge operations are injected into the hook, catalog receives resolved values and labels, and the API client is generated from backend Swagger sources.
@@ -156,6 +156,10 @@ Before starting: the throwaway debug patch from exploration (`apps/chat-api/src/
   - The subsequent full formatting check passed, as did `npm run verify:changed` and `npm run build:quiet`.
   - The separate full test stage completed 89 of 90 Nx tasks successfully. Its only failure was a timeout in the unchanged `completion-response-lifecycle.spec.ts` test. That file's focused retry passed, followed by the entire `@epam/chat-api:test` target passing alone; together these results cover all full-test targets. No unrelated lifecycle code was changed.
   - `npm run openapi:check`, `npm run validate:docs`, `npm run validate:specs`, strict OpenSpec validation and `git diff --check` passed. Spec-reference validation reported zero errors and 189 existing warnings.
+
+- [x] 4.2 Fix the independent review's resolved-RPC-id lifetime finding in `useResourceConsentInterrupt`: forget resolved ids when their requests leave `pendingEvents`, and do not retain ids from late report acknowledgements. Preserve pending-duplicate suppression and report-only retries. Verification: the focused Nx hook suite passes all 24 tests, including same-id removal/rearrival after "Skip the rest", retained duplicate delivery and request removal before report completion; both reuse regressions failed before the fix. README, auth design and delta spec describe the occurrence-scoped behavior.
+
+  Final fix verification on December 15, 2026: Nx hook lint and typecheck passed (28 existing lint warnings); docs, spec references, strict OpenSpec validation, changed-file formatting and `git diff --check` passed. The theming, i18n and UI-kit diff scanners found no candidates. Five-axis self-review found no remaining blocker: the fix preserves request/report behavior, remains a small headless change with no new host coupling or authorization changes, and bounds deduplication state to pending requests. No rendering or breakpoint behavior changed. The full aggregate was not rerun.
 
 ## 5. Follow-ups (out of scope, record as issues)
 

@@ -4328,6 +4328,11 @@ and server failures retain only outstanding ids for a report-only retry that
 never repeats the grant. The host report callback must also release its pending
 event on terminal `4xx`.
 
+Resolved ids suppress duplicate delivery only while the corresponding request
+remains in `pendingEvents`. Once it leaves, a later question may reuse the same
+id on the same channel and receives a fresh row and status read. A report that
+finishes after its request leaves does not retain the id.
+
 Rows expose `application`, `access`, `isAdminConsented`, `isLoading`, `loadError`,
 `isProcessing`, `isReportRetry`, and `error` alongside their ids. Load/report
 errors use `ResourceConsentRowError`. `ResourceConsentAnnouncement` carries a

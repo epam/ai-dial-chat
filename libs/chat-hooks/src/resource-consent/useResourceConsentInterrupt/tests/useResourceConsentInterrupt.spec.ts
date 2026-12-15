@@ -284,6 +284,72 @@ describe('useResourceConsentInterrupt', () => {
     expect(result.current.rows).toEqual([]);
   });
 
+  it('handles a reused id after its previous request leaves the same channel', async () => {
+    const options = makeOptions();
+    const { result, rerender } = renderHook(
+      (props) => useResourceConsentInterrupt(props),
+      { initialProps: options },
+    );
+    await act(async () => result.current.declineAll());
+    expect(result.current.rows).toEqual([]);
+    rerender({ ...options, pendingEvents: [] });
+    rerender({ ...options, pendingEvents: [event()] });
+    await waitFor(() => expect(result.current.rows[0]?.isLoading).toBe(false));
+    expect(result.current.rows[0].eventIds).toEqual([event().id]);
+    expect(options.getConsent).toHaveBeenCalledTimes(2);
+    await act(async () => result.current.allow(application));
+    expect(options.reportEvent).toHaveBeenCalledTimes(2);
+    expect(options.reportEvent).toHaveBeenLastCalledWith(
+      event().id,
+      ReportClientChannelDtoResultEnum.Success,
+      'channel',
+    );
+    expect(result.current.rows).toEqual([]);
+  });
+
+  it('suppresses resolved replays while their request remains pending', async () => {
+    const options = makeOptions();
+    const { result, rerender } = renderHook(
+      (props) => useResourceConsentInterrupt(props),
+      { initialProps: options },
+    );
+    await act(async () => result.current.declineAll());
+    rerender({ ...options, pendingEvents: [event(), event()] });
+    expect(result.current.rows).toEqual([]);
+    expect(options.getConsent).toHaveBeenCalledTimes(1);
+    expect(options.reportEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retain an id when its request leaves before the report finishes', async () => {
+    let finish: () => void = () => undefined;
+    const reportEvent = vi.fn().mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const options = makeOptions({ reportEvent });
+    const { result, rerender } = renderHook(
+      (props) => useResourceConsentInterrupt(props),
+      { initialProps: options },
+    );
+    let action: Promise<void> | undefined;
+    act(() => {
+      action = result.current.declineAll();
+    });
+    rerender({ ...options, pendingEvents: [] });
+    await act(async () => {
+      finish();
+      await action;
+    });
+    expect(result.current.rows).toEqual([]);
+    rerender({ ...options, pendingEvents: [event()] });
+    await waitFor(() => expect(result.current.rows[0]?.isLoading).toBe(false));
+    await act(async () => result.current.declineAll());
+    expect(reportEvent).toHaveBeenCalledTimes(2);
+    expect(result.current.rows).toEqual([]);
+  });
+
   it('does not report a grant finishing on a replacement channel', async () => {
     let finish: () => void = () => undefined;
     const options = makeOptions({
