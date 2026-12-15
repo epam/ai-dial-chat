@@ -22,17 +22,12 @@ import {
 } from '../../types/attachment-canvas';
 import { AttachmentCanvasBody } from './AttachmentCanvasBody';
 
-const BODY_HEIGHT = 520;
-
 const meta = {
   component: AttachmentCanvasBody,
   tags: ['autodocs'],
   decorators: [
     (Story) => (
-      <div
-        className="bg-layer-3 overflow-hidden rounded-lg border border-primary"
-        style={{ height: BODY_HEIGHT }}
-      >
+      <div className="bg-layer-3 h-130 overflow-hidden rounded-lg border border-primary">
         <Story />
       </div>
     ),
@@ -105,14 +100,14 @@ export const LongCode: Story = {
 };
 
 /** An image from a URL. */
-export const Image: Story = {
+export const ImageFile: Story = {
   args: {
     content: { type: AttachmentContentType.Image, url: SAMPLE_IMAGE_URL },
   },
 };
 
 /** The browser's audio player for a short generated tone. */
-export const Audio: Story = {
+export const AudioFile: Story = {
   args: {
     content: {
       type: AttachmentContentType.Audio,

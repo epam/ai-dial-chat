@@ -51,7 +51,10 @@ const fetchDarkTheme = async (url: string): Promise<ThemeTokens | null> => {
 
     const colors = findDarkTheme(toThemeList(await response.json()))?.colors;
     if (!colors) {
-      warnLightFallback('the response has no "dark" theme');
+      warnLightFallback(
+        'the response has no "dark" theme; the URL must serve the themes ' +
+          'catalog, for example https://<themes-host>/config.json',
+      );
       return null;
     }
 

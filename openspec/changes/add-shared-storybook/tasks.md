@@ -12,28 +12,28 @@ extensionless; string enums over literal unions; `/* */` for multi-line comments
 
 ## 1. Slice 1: shared Storybook app and celebrations migration
 
-- [ ] 1.1 Create `apps/storybook`: `package.json` (`name: @epam/ai-dial-chat-storybook`, `private`, `license: Apache-2.0`,
-      `nx.tags: ["type:fixture"]`, `nx.implicitDependencies` listing the 28 UI libs), `README.md` (H1 equals the
+- [x] 1.1 Create `apps/storybook`: `package.json` (`name: @epam/ai-dial-chat-storybook`, `private`, `license: Apache-2.0`,
+      `nx.tags: ["type:fixture"]`, `nx.implicitDependencies` listing the 28 UI libs plus `chat-hooks`, which `preview.ts` imports), `README.md` (H1 equals the
       package name), `eslint.config.mjs`, `tsconfig.json` + `tsconfig.storybook.json` (design D8). Confirm with
       `npm exec nx show project @epam/ai-dial-chat-storybook` which project name Nx reports and that `storybook` and
       `build-storybook` are inferred, then set port 6010 and `outputs`/`inputs` for `build-storybook` in
       `package.json` `nx.targets` as in design D8 (no `dependsOn: ^build`).
       Verification: `npm exec nx show project @epam/ai-dial-chat-storybook --json` lists both targets and no `^build` dependency.
-- [ ] 1.2 `.storybook/stories.mjs` (+ `.d.mts`) + `main.ts`: generate one `{ directory, files, titlePrefix }` entry per
+- [x] 1.2 `.storybook/stories.mjs` (+ `.d.mts`) + `main.ts`: generate one `{ directory, files, titlePrefix }` entry per
       `libs/*` folder whose `src` has a story file; framework `@storybook/react-vite`; `viteFinal` adds
       `resolve.conditions: ['@epam/source', ...defaultClientConditions]` and `@tailwindcss/vite`; no
       `viteConfigPath`, no `alias`. Unit test for the title-prefix derivation (`chat-shared` -> `Chat Shared`)
       and for skipping folders without `src` or without a story file.
       Verification: `npm run test:file -- apps/storybook/.storybook/tests/stories.spec.ts`
-- [ ] 1.3 `.storybook/preview.css` (design D3: theme, preflight, preflight-v3, Storybook `base.css`,
+- [x] 1.3 `.storybook/preview.css` (design D3: theme, preflight, preflight-v3, Storybook `base.css`,
       `libs/*/src` scan including stories, kit `dist/components`, excludes) and `preview.ts` importing
       `@epam/ai-dial-ui-kit/styles.css` before `preview.css`; default `parameters.layout: 'padded'`.
-- [ ] 1.4 Prove resolution on a clean checkout: delete every `libs/*/dist`, run
+- [x] 1.4 Prove resolution on a clean checkout: delete every `libs/*/dist`, run
       `npm exec nx build-storybook @epam/ai-dial-chat-storybook` with one throwaway story, confirm no lib `build` task
       ran. Check each lib's `vite.config.mts` for plugins or options beyond React/dts and replicate any
       that exist; drop celebrations' four aliases and confirm the build still passes (if the `chat-shared`
       alias is still needed, record the cause in the design D2 and fix the cause, not the alias).
-- [ ] 1.5 Toolbar: `globalTypes` + decorators for `theme` and `direction` (design D4, D6) in
+- [x] 1.5 Toolbar: `globalTypes` + decorators for `theme` and `direction` (design D4, D6) in
       `.storybook/{themes,decorators}`; viewport presets `mobile` 390x844 and `desktop` 1440x900.
       `theme/load-dark-theme.ts` fetches `VITE_THEME_COLORS_API_URL` once (cached promise), normalises an array or
       `{ themes }`, and selects `dark` by `id`/`displayName`; `theme/apply-theme.ts` calls `applyThemeColors`
@@ -46,7 +46,7 @@ extensionless; string enums over literal unions; `/* */` for multi-line comments
 - [ ] 1.6 Visual check in the real Storybook with the Playwright MCP or `run` skill: a kit-only throwaway
       story in light, dark (with the variable set), RTL and `mobile`; confirm a portal-rendered popup is themed; record cold dev
       start and cold `build-storybook` times in the PR description.
-- [ ] 1.7 Move the celebrations stories to the shared app: delete `libs/celebrations/.storybook`,
+- [x] 1.7 Move the celebrations stories to the shared app: delete `libs/celebrations/.storybook`,
       `libs/celebrations/tsconfig.storybook.json`, the `tsconfig.storybook.json` reference in
       `libs/celebrations/tsconfig.json`, and the `.storybook` / `storybook-static` lines in its
       `eslint.config.mjs`; keep `src/**/*.stories.tsx`, `src/stories/**` and `src/test-utils/**` where they are.
@@ -61,7 +61,7 @@ extensionless; string enums over literal unions; `/* */` for multi-line comments
       only inside historical text.
       Verification: `npm exec nx run @epam/ai-dial-celebrations:test-baseline-browser`, then the other six
       `test-*-browser` targets.
-- [ ] 1.9 Update `libs/celebrations/README.md` "Storybook" section and the port-6010 note
+- [x] 1.9 Update `libs/celebrations/README.md` "Storybook" section and the port-6010 note
       (`npm exec nx storybook @epam/ai-dial-chat-storybook`), and `.claude/skills/celebration-scene-ideas/references/*.md`
       only where they quote a literal path or command.
 - [ ] 1.10 Slice check: `npm exec nx run-many -t typecheck lint -p @epam/ai-dial-chat-storybook @epam/ai-dial-celebrations`,
@@ -145,7 +145,7 @@ Per-library task template, applied to each library below (`<lib>`):
 
 - [ ] 6.1 attachment-input
 - [ ] 6.2 conversation-input (composer, model selector, voice states as props; no real media access)
-- [ ] 6.3 attachment-canvas (viewers with small inline fixtures; heavy engines stay lazy; if a viewer needs a
+- [x] 6.3 attachment-canvas (viewers with small inline fixtures; heavy engines stay lazy; if a viewer needs a
       Vite plugin or worker setting, add it once to `viteFinal` and record it in design D2)
 
 ## 7. Slice 7: skills, settings and editors

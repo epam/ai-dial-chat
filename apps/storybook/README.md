@@ -62,15 +62,20 @@ runtime, the same way the UI kit's own Storybook does it:
 cp apps/storybook/.env.template apps/storybook/.env.local
 ```
 
-Set `VITE_THEME_COLORS_API_URL` in `.env.local` to a themes service that
-returns either an array of themes or `{ "themes": [...] }`. Each theme has an
+Set `VITE_THEME_COLORS_API_URL` in `.env.local` to the themes catalog of a
+themes service: the **`config.json`** file, for example
+`https://<themes-host>/config.json`, not the host root (that serves a listing
+of icon files). The catalog returns either an array of themes or
+`{ "themes": [...] }`. Each theme has an
 `id` or `displayName` and a `colors` map (token name to CSS value). The theme
 named `dark` is applied as `--<token>` custom properties on `<html>` through
 `applyThemeColors` from `@epam/ai-dial-chat-hooks/utils`, the function the
-chat's `ThemeProvider` uses.
+chat's `ThemeProvider` uses. Restart Storybook after changing `.env.local`:
+Vite reads it at startup.
 
 Without the variable, with an unreachable service or without a `dark` theme,
-selecting **Dark** keeps the light tokens and logs one `console.warn`. The
+selecting **Dark** keeps the light tokens and logs one `console.warn` that
+names the cause. The
 build never needs the variable, so CI needs no secret. The service must allow
 cross-origin requests from the Storybook origin.
 

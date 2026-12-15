@@ -17,6 +17,7 @@
       "@epam/ai-dial-builder-form",
       "@epam/ai-dial-catalog",
       "@epam/ai-dial-celebrations",
+      "@epam/ai-dial-chat-hooks",
       "@epam/ai-dial-chat-shared",
       "@epam/ai-dial-conversation-input",
       "@epam/ai-dial-conversation-messages",

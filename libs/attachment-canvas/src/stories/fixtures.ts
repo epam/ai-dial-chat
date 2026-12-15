@@ -1,7 +1,9 @@
 import { strToU8, zipSync } from 'fflate';
 
 /* Story-only sample content. Everything is generated in memory or inlined:
-   no story reads a file API or the network. */
+   no story reads a file API or the network. `fflate` builds the sample DOCX;
+   it is a root dependency of the workspace, not a dependency of this lib, and
+   `tsconfig.lib.json` keeps this folder out of the published build. */
 
 /** Markdown with the elements the renderer styles: headings, lists, a table, code and a quote. */
 export const SAMPLE_MARKDOWN = `# Quarterly report

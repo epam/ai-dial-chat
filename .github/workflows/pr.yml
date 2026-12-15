@@ -319,18 +319,20 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm exec nx run @epam/ai-dial-chat-hooks:test-packed-browser-parity
 
-  # Disabled: the celebrations Storybook is not deployed or consumed by any
-  # release step, and the `typecheck` job already type-checks and lints every
-  # story (libs/celebrations/tsconfig.json references tsconfig.storybook.json).
-  # Building it only adds Storybook config / Vite import / CSS errors, which
-  # almost always come from changes inside libs/celebrations itself — not worth
-  # a full `npm ci` runner on every PR. Run it locally when touching the lib:
-  #   npm exec nx run @epam/ai-dial-celebrations:build-storybook
-  # To bring it back, uncomment the job and gate it on a celebrations-affected
-  # output from the `changes` job instead of running it on every PR.
+  # Disabled: no Storybook is deployed or consumed by a release step, and the
+  # `typecheck` job already type-checks and lints every story through
+  # apps/storybook/tsconfig.storybook.json (it references each lib's
+  # tsconfig.lib.json). Building it only adds Storybook config / Vite import /
+  # CSS errors, which almost always come from the changed lib itself — not
+  # worth a full `npm ci` runner on every PR. Run it locally when touching a
+  # story:
+  #   npm exec nx build-storybook @epam/ai-dial-chat-storybook
+  # The shared Storybook's own `build_storybook` job is task 3.1 of the
+  # `add-shared-storybook` OpenSpec change. To bring it back, uncomment the job
+  # and gate it on a code-affected output from the `changes` job.
   #
-  # build_celebrations_storybook:
-  #   name: celebrations Storybook build
+  # build_storybook:
+  #   name: Storybook build
   #   needs: changes
   #   if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
   #   runs-on: ubuntu-24.04
@@ -343,5 +345,5 @@ jobs:
   #         cache: npm
   #     - name: Install dependencies
   #       run: npm ci
-  #     - name: Build @epam/ai-dial-celebrations Storybook
-  #       run: npm exec nx run @epam/ai-dial-celebrations:build-storybook
+  #     - name: Build the shared Storybook
+  #       run: npm exec nx run @epam/ai-dial-chat-storybook:build-storybook
