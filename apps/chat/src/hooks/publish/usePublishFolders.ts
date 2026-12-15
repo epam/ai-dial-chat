@@ -1,7 +1,7 @@
 import {
   usePublishFolders as usePublishFoldersState,
   type UsePublishFoldersResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { useCallback } from 'react';
 import { useOrgUnitsContext } from '../../context/OrgUnitsContext';
 import { listPublicFiles } from '../../server-api/files.api';

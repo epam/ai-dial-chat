@@ -1,4 +1,4 @@
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import { Tooltip } from '@epam/ai-dial-ui-kit';
 import { useTranslation } from 'react-i18next';
 import { ScheduledTasksI18nKeys } from '../../constants/translation-keys';

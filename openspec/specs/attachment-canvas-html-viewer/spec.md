@@ -333,7 +333,7 @@ The canvas hook's internal `openFileCanvas` SHALL add a branch before the existi
 
 - If the attachment is an HTML source, call the injected `resolvers.resolveHtmlContent(attachment)` and open the canvas with the result.
 
-An attachment counts as an HTML source when `isHtmlPreviewable(attachment.name)` is `true` **or** `isHtmlPreviewable(getUrlFileName(attachment.url))` is `true`. The URL fallback is required because a cited source's `name` is its citation title, which usually carries no file extension — matching on the name alone routes such a source to the Unsupported branch. The same combined check SHALL gate the Unsupported branch, so the two cannot disagree.
+An attachment counts as an HTML source when its MIME base type is `text/html` (any parameters, such as `profile=dial-inline`, ignored; see `parseMimeType` in `libs/chat-shared/src/utils/mime-type.ts`) **or** `isHtmlPreviewable(attachment.name)` is `true` **or** `isHtmlPreviewable(getUrlFileName(attachment.url))` is `true`. The MIME check lets an attachment whose title and URL carry no `.html`/`.htm` extension open in the HTML viewer. The URL fallback is required because a cited source's `name` is its citation title, which usually carries no file extension — matching on the name alone routes such a source to the Unsupported branch. The same combined check SHALL gate the Unsupported branch, so the two cannot disagree.
 
 When `resolveHtmlCanvasContent` returns `null`, the fallback SHALL depend on whether the attachment had text to fetch:
 
@@ -373,3 +373,13 @@ For external URL sources (an `AttachmentResource` whose URL path ends in `.html`
 
 - **WHEN** a locally-picked HTML file attachment with no DIAL download URL has text exceeding the srcdoc size gate, so `resolveHtmlCanvasContent` returns `null`
 - **THEN** `openCanvas` is called with `UnsupportedCanvasContent`, and the frame-blocked panel is not shown
+
+#### Scenario: text/html attachment with no extension opens Html content type
+
+- **WHEN** the user opens an attachment of type `text/html` titled `report`, whose URL file name has no extension either
+- **THEN** `openCanvas` is called with `HtmlCanvasContent`, not `UnsupportedCanvasContent`
+
+#### Scenario: MIME parameters do not change routing
+
+- **WHEN** the user opens an attachment of type `text/html;profile=dial-inline` titled `report`
+- **THEN** it routes to `HtmlCanvasContent` exactly as a `text/html` attachment does

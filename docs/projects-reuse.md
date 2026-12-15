@@ -65,7 +65,7 @@ with the app's `projectsClient`
 (`apps/chat/src/hooks/projects/projects-client.ts`). Action and sharing adapters
 bind configured operations, pins, notifications and navigation to the shared hooks. The
 bindings that remain are thin: `apps/chat/src/utils/project-file-preview.ts`
-(the locator scheme), `apps/chat/src/utils/project-conversation-data-source.ts`
+(the locator scheme), `apps/chat/src/hooks/projects/project-conversation-data-source.ts`
 (stream base path, CSRF store, routes, viewed-mark queue) and
 `apps/chat/src/hooks/projects/useProjectFileManagerPicker.ts` (download and
 toast over the shared `useSkillFileSystemPicker`). On create and edit the host

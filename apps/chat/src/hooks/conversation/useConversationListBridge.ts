@@ -2,11 +2,11 @@ import type {
   ConversationListItemDto,
   ConversationResponseDto,
 } from '@epam/ai-dial-chat-api-client';
+import { getConversationPath } from '@epam/ai-dial-chat-hooks/conversation';
 import {
   getApiErrorMessage,
   getApiErrorStatus,
-  getConversationPath,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import type {
   CreateConversationResponse,
   DeleteConversationResponse,

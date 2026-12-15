@@ -1,5 +1,5 @@
 import type { Annotation } from '@epam/ai-dial-chat-shared';
-import { MIMEType } from '@epam/ai-dial-chat-shared';
+import { getBaseMimeType, MIMEType } from '@epam/ai-dial-chat-shared';
 
 /**
  * Whether an annotation's source is a web page rather than a file. A web
@@ -9,5 +9,7 @@ import { MIMEType } from '@epam/ai-dial-chat-shared';
  */
 export const isWebLinkAnnotation = (annotation: Annotation): boolean => {
   const type = annotation.body?.source?.attachment?.type;
-  return type === MIMEType.HTML || type === MIMEType.XHTML;
+  if (type == null) return false;
+  const baseType = getBaseMimeType(type);
+  return baseType === MIMEType.HTML || baseType === MIMEType.XHTML;
 };

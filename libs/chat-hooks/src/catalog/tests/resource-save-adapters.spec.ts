@@ -4,6 +4,7 @@ import { ResourceSaveError } from '../resource-save';
 import {
   createEmbeddedApplicationSaveAdapter,
   createHostApplicationSaveAdapter,
+  createMergedFolderLister,
   createPromptCreateAdapter,
   createPromptFolderLister,
   createPromptSaveAdapter,
@@ -508,6 +509,83 @@ describe('resource save adapters', () => {
       ],
     ])('offers no direct write for the %s adapter', (_label, build) => {
       expect(build().saveIntoOrgUnit).toBeUndefined();
+    });
+  });
+
+  describe('createMergedFolderLister', () => {
+    const folder = (path: string) => ({
+      name: path.split('/').pop() ?? path,
+      path,
+    });
+
+    it('asks every lister for the same path', async () => {
+      const own = vi.fn().mockResolvedValue({ folders: [] });
+      const files = vi.fn().mockResolvedValue({ folders: [] });
+
+      await createMergedFolderLister([own, files])('Design');
+
+      expect(own).toHaveBeenCalledWith('Design');
+      expect(files).toHaveBeenCalledWith('Design');
+    });
+
+    it('lists the folders of every source, a shared path once, by name', async () => {
+      const own = vi.fn().mockResolvedValue({
+        folders: [folder('Design'), folder('Agents')],
+      });
+      const files = vi.fn().mockResolvedValue({
+        folders: [folder('Reports'), folder('Design')],
+      });
+
+      await expect(createMergedFolderLister([own, files])('')).resolves.toEqual(
+        { folders: [folder('Agents'), folder('Design'), folder('Reports')] },
+      );
+    });
+
+    it('orders names numerically and ignoring case', async () => {
+      const own = vi.fn().mockResolvedValue({
+        folders: [folder('Folder 10'), folder('beta')],
+      });
+      const files = vi.fn().mockResolvedValue({
+        folders: [folder('Folder 2'), folder('Alpha')],
+      });
+
+      const { folders } = await createMergedFolderLister([own, files])('');
+
+      expect(folders.map(({ name }) => name)).toEqual([
+        'Alpha',
+        'beta',
+        'Folder 2',
+        'Folder 10',
+      ]);
+    });
+
+    it("keeps the first lister's name for a path both list", async () => {
+      const own = vi.fn().mockResolvedValue({
+        folders: [{ name: 'Own name', path: 'Design' }],
+      });
+      const files = vi.fn().mockResolvedValue({
+        folders: [{ name: 'File name', path: 'Design' }],
+      });
+
+      await expect(createMergedFolderLister([own, files])('')).resolves.toEqual(
+        { folders: [{ name: 'Own name', path: 'Design' }] },
+      );
+    });
+
+    it('rejects when any lister rejects', async () => {
+      const failure = new Error('files down');
+      const own = vi.fn().mockResolvedValue({ folders: [folder('Design')] });
+      const files = vi.fn().mockRejectedValue(failure);
+
+      await expect(createMergedFolderLister([own, files])('')).rejects.toBe(
+        failure,
+      );
+    });
+
+    it('lists nothing without listers', async () => {
+      await expect(createMergedFolderLister([])('')).resolves.toEqual({
+        folders: [],
+      });
     });
   });
 });

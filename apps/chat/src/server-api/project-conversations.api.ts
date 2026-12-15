@@ -6,7 +6,7 @@ import type {
   GenerateTitleResponseDto,
   RenameConversationResponseDto,
 } from '@epam/ai-dial-chat-api-client';
-import type { ConversationSaveOptions } from '@epam/ai-dial-chat-hooks';
+import type { ConversationSaveOptions } from '@epam/ai-dial-chat-hooks/conversation';
 import type { RequestSkill } from '@epam/ai-dial-chat-shared';
 import { projectsRequests } from './projects.api';
 

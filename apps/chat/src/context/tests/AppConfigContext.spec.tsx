@@ -3,10 +3,8 @@ import {
   CatalogCreationType,
   type ClientConfigResponseDto,
 } from '@epam/ai-dial-chat-api-client';
-import {
-  AnnouncementSeverity,
-  SpendingLimitsMode,
-} from '@epam/ai-dial-chat-hooks';
+import { AnnouncementSeverity } from '@epam/ai-dial-chat-hooks/conversation';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -81,6 +79,7 @@ describe('AppConfigContext', () => {
     expect(result.current.config.overlayEnabled).toBe(false);
     expect(result.current.config.overlayAllowedOrigins).toEqual([]);
     expect(result.current.config.allowedConnectOrigins).toEqual([]);
+    expect(result.current.config.markdownImageAllowedOrigins).toEqual([]);
     expect(result.current.config.enabledUiFeatures).toBeNull();
     expect(result.current.config.announcementHtml).toBeNull();
     expect(result.current.config.customVisualizers).toEqual([]);
@@ -195,6 +194,7 @@ describe('AppConfigContext', () => {
         overlayEnabled: true,
         overlayAllowedOrigins: ['https://partner.example.com'],
         allowedConnectOrigins: ['https://documents.example.com'],
+        markdownImageAllowedOrigins: ['https://img.example.com'],
       },
       metadata: { resolvedAt: '2026-06-22T00:00:00.000Z', cacheTtlSeconds: 60 },
     } as unknown as ClientConfigResponseDto);
@@ -210,6 +210,9 @@ describe('AppConfigContext', () => {
     ]);
     expect(result.current.config.overlayAllowedOrigins).toEqual([
       'https://partner.example.com',
+    ]);
+    expect(result.current.config.markdownImageAllowedOrigins).toEqual([
+      'https://img.example.com',
     ]);
   });
 

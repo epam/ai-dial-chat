@@ -1,7 +1,5 @@
-import {
-  createEmbeddedApplicationSaveAdapter,
-  SaveDestinationRoot,
-} from '@epam/ai-dial-chat-hooks';
+import { createEmbeddedApplicationSaveAdapter } from '@epam/ai-dial-chat-hooks/catalog';
+import { SaveDestinationRoot } from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { type StandaloneSaveToFolderPanelProps } from '@epam/ai-dial-publish-panel';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -51,6 +49,12 @@ vi.mock('../../../server-api/org-units.api', () => ({
 vi.mock('../../../server-api/publish.api', () => ({
   publishCatalogEntity: vi.fn(),
   publishApiClient: { getApplicationValuesPublishDependencies: vi.fn() },
+}));
+vi.mock('../../../server-api/files.api', () => ({
+  listFileFolders: vi.fn().mockResolvedValue({ folders: [] }),
+}));
+vi.mock('../../../hooks/useUiFeature', () => ({
+  useUiFeature: vi.fn(() => true),
 }));
 vi.mock('../../../hooks/publish/usePublishFolders');
 vi.mock('../../../hooks/publish/useResourceVersionHistory');

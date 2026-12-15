@@ -1,5 +1,5 @@
 import { UnpublishOutcome } from '@epam/ai-dial-chat-api-client';
-import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks/utils';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

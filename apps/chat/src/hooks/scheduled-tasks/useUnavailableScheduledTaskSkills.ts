@@ -1,7 +1,5 @@
-import {
-  getApiErrorStatus,
-  parseSkillResourceUrl,
-} from '@epam/ai-dial-chat-hooks';
+import { parseSkillResourceUrl } from '@epam/ai-dial-chat-hooks/catalog';
+import { getApiErrorStatus } from '@epam/ai-dial-chat-hooks/utils';
 import { useEffect, useState } from 'react';
 import { useSkills } from '../../context/SkillsContext';
 import { getSkillMetadata } from '../../server-api/skills.api';

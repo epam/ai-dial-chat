@@ -1,4 +1,4 @@
-import { resolveDialFileApiPath } from '@epam/ai-dial-chat-hooks';
+import { resolveDialFileApiPath } from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   useSkillFileSystemPicker as usePicker,
   type UseSkillFileSystemPickerResult as PickerResult,

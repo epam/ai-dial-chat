@@ -9,7 +9,7 @@ import type {
   PromptResponseDto,
   SkillMetadataItemDto,
 } from '@epam/ai-dial-chat-api-client';
-import { SKILL_MANIFEST_MAX_BYTES } from '@epam/ai-dial-chat-hooks';
+import { SKILL_MANIFEST_MAX_BYTES } from '@epam/ai-dial-chat-hooks/catalog';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { renderHook } from '@testing-library/react';
 import type { TFunction } from 'i18next';

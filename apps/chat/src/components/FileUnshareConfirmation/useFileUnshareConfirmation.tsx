@@ -3,7 +3,7 @@ import {
   getFileSelectionKind,
   type UnshareConfirmationController,
   useUnshareConfirmationState,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   ConfirmationDialog,
   ConfirmationIdentityRow,

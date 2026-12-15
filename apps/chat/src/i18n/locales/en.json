@@ -67,6 +67,7 @@
     "thinking": "Thinking",
     "scrollableTable": "Scrollable table",
     "scrollableFormula": "Scrollable formula",
+    "blockedExternalImage": "External image blocked",
     "scrollableCode": "Scrollable code",
     "markdownTableTitle": "Table",
     "showMoreUserMessage": "Show full user message",
@@ -545,6 +546,7 @@
     "startedYesterday": "Yesterday {{time}}"
   },
   "conversationPanel": {
+    "draftLabel": "(draft)",
     "updatingTitles": "Updating conversation names…",
     "loading": "Loading conversations",
     "pinnedProjectsLoading": "Loading pinned projects",
@@ -1502,6 +1504,9 @@
     "visualizerLoadErrorLabel": "Failed to load visualizer",
     "mcpAppLoadErrorLabel": "Failed to load MCP App",
     "mcpAppForbiddenErrorLabel": "You don't have permission to access this MCP App",
+    "inlineHtmlLoadErrorLabel": "Failed to load HTML content",
+    "inlineHtmlActionsLabel": "HTML content actions",
+    "inlineHtmlFrameTitle": "HTML content",
     "pdfThumbnailsLabel": "Thumbnails",
     "pdfShowThumbnailsLabel": "Show thumbnails",
     "pdfHideThumbnailsLabel": "Hide thumbnails",

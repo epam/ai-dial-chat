@@ -74,3 +74,15 @@ export enum CanvasSkeletonKind {
   /** One block filling the body, for images and visualizers. */
   Media = 'media',
 }
+
+/** Outcome of loading the HTML text of an inline HTML preview. */
+export enum HtmlLoadStatus {
+  /** The text is being loaded. */
+  Loading = 'loading',
+  /** The text is loaded and ready to render. */
+  Ready = 'ready',
+  /** The host has no text for the attachment, so it should not be previewed inline. */
+  Unavailable = 'unavailable',
+  /** Loading the text failed. */
+  Error = 'error',
+}

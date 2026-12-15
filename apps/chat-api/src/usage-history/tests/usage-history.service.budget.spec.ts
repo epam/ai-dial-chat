@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
   startFakeAnalytics,
@@ -30,6 +31,7 @@ import {
 
 describe('UsageHistoryService', () => {
   let analytics: FakeAnalyticsServer;
+  let analyticsCalls: ReturnType<typeof trackAnalyticsCalls>;
   let service: UsageHistoryService;
   let logs: ReturnType<typeof vi.spyOn>[];
 
@@ -54,6 +56,7 @@ describe('UsageHistoryService', () => {
     JSON.stringify(logs.flatMap((spy) => spy.mock.calls));
 
   beforeEach(async () => {
+    analyticsCalls = trackAnalyticsCalls();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     analytics = await startFakeAnalytics(adas());
@@ -69,8 +72,13 @@ describe('UsageHistoryService', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-    vi.restoreAllMocks();
+    /*
+     * A failed request can leave calls in flight, each logging its outcome:
+     * let them finish against the fake while this test's spies still hold.
+     */
+    await analyticsCalls.settled();
     await analytics.close();
+    vi.restoreAllMocks();
   });
 
   describe('budget scope', () => {

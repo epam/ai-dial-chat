@@ -4,6 +4,8 @@ import type {
 } from '@epam/ai-dial-chat-shared';
 import {
   AttachmentType,
+  MIMEType,
+  parseMimeType,
   stripUrlQueryAndFragment,
 } from '@epam/ai-dial-chat-shared';
 import { useCallback, useEffect, useRef } from 'react';
@@ -205,7 +207,7 @@ export const useOpenAttachmentCanvas = (
         }
       }
 
-      const contentType = attachment.contentType.toLowerCase();
+      const contentType = parseMimeType(attachment.contentType).baseType;
 
       const visualizerEntry = findVisualizerForMime(
         contentType,
@@ -292,6 +294,7 @@ export const useOpenAttachmentCanvas = (
        * branch below instead of opening in the iframe.
        */
       const isHtmlSource =
+        contentType === MIMEType.HTML ||
         (attachment.name != null && isHtmlPreviewable(attachment.name)) ||
         (attachment.url != null &&
           isHtmlPreviewable(getUrlFileName(attachment.url)));

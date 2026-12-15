@@ -1,18 +1,20 @@
 import {
   findDeploymentByIdOrReference,
-  findSkillByUrl,
-  getApiErrorDetails,
-  getCleanedLocationTarget,
   normalizeDeploymentId,
-  parsePromptResourceUrl,
   parseSkillResourceUrl,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import {
   useEntityPreselection,
   EntityPreselectionSource as Source,
   EntityPreselectionOutcome as Outcome,
   type EntityPreselectionSnapshot,
 } from '@epam/ai-dial-chat-hooks/conversation';
+import { findSkillByUrl } from '@epam/ai-dial-chat-hooks/skills-state';
+import {
+  getApiErrorDetails,
+  getCleanedLocationTarget,
+  parsePromptResourceUrl,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   extractPromptParams,

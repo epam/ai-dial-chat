@@ -97,6 +97,7 @@ const DEFAULT_APP_CONFIG: AppConfigValues = {
   overlayEnabled: false,
   overlayAllowedOrigins: [],
   allowedConnectOrigins: [],
+  markdownImageAllowedOrigins: [],
   enabledUiFeatures: null,
   announcementHtml: null,
   announcementTitle: null,

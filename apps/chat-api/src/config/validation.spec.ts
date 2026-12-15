@@ -195,11 +195,11 @@ describe('validate - CLIENT_CONFIG_APP_IDS', () => {
 });
 
 describe('validate - DIAL Analytics', () => {
-  it('leaves ANALYTICS_URL unset and defaults ANALYTICS_TIMEOUT_MS to 10000', () => {
+  it('leaves ANALYTICS_URL unset and defaults ANALYTICS_TIMEOUT_MS to 25000', () => {
     const config = validate(validBaseConfig);
 
     expect(config.ANALYTICS_URL).toBeUndefined();
-    expect(config.ANALYTICS_TIMEOUT_MS).toBe(10_000);
+    expect(config.ANALYTICS_TIMEOUT_MS).toBe(25_000);
   });
 
   it('accepts an in-cluster analytics URL and a numeric timeout', () => {
