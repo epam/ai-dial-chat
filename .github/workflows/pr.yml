@@ -150,6 +150,7 @@ jobs:
       ort-enabled: ${{ needs.changes.outputs.deps != 'false' }}
       trivy-severity: 'CRITICAL,HIGH,MEDIUM,LOW'
       trivy-severity-for-sarif: 'CRITICAL,HIGH,MEDIUM,LOW'
+      platforms: "linux/amd64,linux/arm64"
     secrets: inherit
 
   # The unit tests, sharded (`.github/workflows/unit-tests.yml`, shared with

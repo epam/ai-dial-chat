@@ -105,6 +105,8 @@ jobs:
       docker-build-enabled: false
       draft-stable-releases: true
       publish-enabled: true
+      platforms: "linux/amd64,linux/arm64"
+      dockerhub-enabled: true
     secrets: inherit
 
   # node_release.yml calculates the version inside its own jobs and does not expose it,
