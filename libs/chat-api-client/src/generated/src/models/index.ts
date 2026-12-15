@@ -6620,6 +6620,19 @@ export interface GetOfflineCredentialsResponseDto {
 /**
  *
  * @export
+ * @interface GrantResourceConsentDto
+ */
+export interface GrantResourceConsentDto {
+  /**
+   * Rights to consent to on the application's star (`*`): everything the user can reach, with the user's rights, limited to these.
+   * @type {Array<ResourceAccess>}
+   * @memberof GrantResourceConsentDto
+   */
+  access: Array<ResourceAccess>;
+}
+/**
+ *
+ * @export
  * @interface LimitStatsDto
  */
 export interface LimitStatsDto {
@@ -9379,6 +9392,93 @@ export interface RequestSkillDto {
    * @memberof RequestSkillDto
    */
   url: string;
+}
+
+/**
+ * Rights the application declares for this entry.
+ * @export
+ */
+export const ResourceAccess = {
+  Read: 'read',
+  Write: 'write',
+} as const;
+export type ResourceAccess =
+  (typeof ResourceAccess)[keyof typeof ResourceAccess];
+
+/**
+ *
+ * @export
+ * @interface ResourceConsentDocumentDto
+ */
+export interface ResourceConsentDocumentDto {
+  /**
+   * Whether the deployment consent (`features.consentRequired`) is accepted or not required.
+   * @type {boolean}
+   * @memberof ResourceConsentDocumentDto
+   */
+  accepted: boolean;
+  /**
+   * The calling user's resource-consent status for the application.
+   * @type {ResourceConsentStatusDto}
+   * @memberof ResourceConsentDocumentDto
+   */
+  resourceConsentStatus: ResourceConsentStatusDto;
+}
+/**
+ *
+ * @export
+ * @interface ResourceConsentEntryDto
+ */
+export interface ResourceConsentEntryDto {
+  /**
+   * The entry: `*` for the star, otherwise a declared resource or folder URL.
+   * @type {string}
+   * @memberof ResourceConsentEntryDto
+   */
+  url: string;
+  /**
+   * Rights the application declares for this entry.
+   * @type {Array<ResourceAccess>}
+   * @memberof ResourceConsentEntryDto
+   */
+  access: Array<ResourceAccess>;
+  /**
+   * Rights the calling user has consented to.
+   * @type {Array<ResourceAccess>}
+   * @memberof ResourceConsentEntryDto
+   */
+  consented: Array<ResourceAccess>;
+  /**
+   * Rights the application actually gets: the administrator's approval or the user's consent, within the declared ones.
+   * @type {Array<ResourceAccess>}
+   * @memberof ResourceConsentEntryDto
+   */
+  covered: Array<ResourceAccess>;
+  /**
+   * Whether the application declares the entry `required`.
+   * @type {boolean}
+   * @memberof ResourceConsentEntryDto
+   */
+  required?: boolean;
+}
+/**
+ *
+ * @export
+ * @interface ResourceConsentStatusDto
+ */
+export interface ResourceConsentStatusDto {
+  /**
+   * Whether an administrator approved the application's resource dependencies.
+   * @type {boolean}
+   * @memberof ResourceConsentStatusDto
+   */
+  adminConsented: boolean;
+  /**
+   * One entry per declared resource dependency, and one for a consented star the list does not declare.
+   * @type {Array<ResourceConsentEntryDto>}
+   * @memberof ResourceConsentStatusDto
+   */
+  entries: Array<ResourceConsentEntryDto>;
 }
 /**
  *

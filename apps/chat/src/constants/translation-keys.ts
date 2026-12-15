@@ -72,3 +72,4 @@ export { UsageI18nKeys } from './i18n-keys/usage';
 export { UserConfigI18nKeys } from './i18n-keys/user-config';
 export { VersionHistoryI18nKeys } from './i18n-keys/version-history';
 export { VoiceRecordingI18nKeys } from './i18n-keys/voice-recording';
+export { ResourceConsentI18nKeys } from './i18n-keys/resource-consent';

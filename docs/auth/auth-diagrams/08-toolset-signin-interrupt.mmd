@@ -19,6 +19,7 @@ sequenceDiagram
     SPA->>BFF: POST /api/v1/conversations/completions<br/>{ clientChannelId: "chan-1", ... }
     BFF->>CORE: Completion request<br/>X-DIAL-CLIENT-CHANNEL-ID: chan-1
 
+    alt Tool call needs sign-in credentials
     CORE->>CORE: Tool call needs credentials
     CORE-->>BFF: SSE event on chan-1:<br/>{ id, method: "toolset/signin", params: { toolsetId } }
     BFF-->>SPA: Relayed SSE event
@@ -35,7 +36,37 @@ sequenceDiagram
     CORE->>CORE: Resumes the blocked tool call
     CORE-->>BFF: Completion continues streaming
     BFF-->>SPA: Completion continues streaming
+    else Application asks for resource consent
+        CORE-->>BFF: SSE resource/consent on chan-1<br/>{ id: "application/question", params: { application } }
+        BFF-->>SPA: Relayed consent question
+        alt Foreign application, recent refusal, or disabled overlay
+            SPA->>BFF: Report denied without displaying a row
+            BFF->>CORE: Report denied on chan-1
+        else Valid consent question
+            SPA->>U: Show consent row and keep channel pinned<br/>Identity and Refuse stay real while access loads
+            SPA->>BFF: GET /api/v1/consent/{application}
+            BFF->>CORE: GET /v1/consent/{application}<br/>User bearer token
+            CORE-->>BFF: Resource consent status and star access
+            BFF-->>SPA: Slim consent status
+            alt Allow
+                U->>SPA: Allow resource access
+                SPA->>BFF: POST /api/v1/consent/{application}<br/>{ access }
+                BFF->>CORE: Record star consent with user token<br/>{ resourceConsent: { entries: [{ url: "*", access }] } }
+                CORE-->>BFF: Consent accepted
+                BFF-->>SPA: 204
+                SPA->>BFF: Report success on chan-1<br/>Only after grant succeeds
+            else Refuse or Skip the rest
+                U->>SPA: Refuse or Skip the rest
+                Note over U,SPA: Explicit Refuse remembers the application for 10 minutes.<br/>Skip the rest and a failed grant do not remember it.
+                SPA->>BFF: Report denied on chan-1
+            end
+            BFF->>CORE: Report decision on chan-1
+            Note over SPA,CORE: Network/5xx report failures keep a report-only retry.<br/>4xx removes the pending consent and announces expiry.<br/>An allowed decision is never granted twice or reversed.
+            CORE-->>BFF: Completion continues
+            BFF-->>SPA: Completion continues
+        end
+    end
 
-    Note over SPA,CORE: The subscribe above is opened by this message, not by mounting<br/>or returning to a streaming-capable route, and a backgrounded/refocused<br/>tab never resubscribes it either — only a completion request does.<br/>The SPA unsubscribes the channel on logout, tab close, the feature flag<br/>flipping off, leaving a streaming-capable route, or 1s after the last<br/>generation settles. While the sign-in dialog still lists an unresolved<br/>event, the channel stays open instead — the report needs it, and<br/>clearing it would dismiss the dialog.
+    Note over SPA,CORE: The subscribe above is opened by this message, not by mounting<br/>or returning to a streaming-capable route, and a backgrounded/refocused<br/>tab never resubscribes it either — only a completion request does.<br/>The SPA unsubscribes the channel on logout, tab close, the feature flag<br/>flipping off, leaving a streaming-capable route, or 1s after the last<br/>generation settles. While the shared dialog lists an unresolved sign-in<br/>or consent event, the channel stays open — the report needs it,<br/>and clearing it would dismiss the dialog.
     SPA->>BFF: POST /api/v1/client-channel/unsubscribe
     BFF->>CORE: POST /v1/ops/client-channel/unsubscribe

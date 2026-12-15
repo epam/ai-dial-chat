@@ -16,7 +16,14 @@ import {
   Spinner,
 } from '@epam/ai-dial-ui-kit';
 import { IconLock } from '@tabler/icons-react';
-import { type FC, useEffect, useRef } from 'react';
+import {
+  type FC,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   SigninFocusedApiKeyField,
   SigninInterruptDialogProps,
@@ -32,6 +39,7 @@ import {
   isSigninWaitingForWindow,
   resolveSigninInterruptLabels,
 } from '../../utils/signin-interrupt';
+import { SigninConsentRow } from './SigninConsentRow';
 import styles from './SigninInterruptDialog.module.scss';
 import { SigninInterruptRow } from './SigninInterruptRow/SigninInterruptRow';
 import { SigninRequestBody } from './SigninRequestBody/SigninRequestBody';
@@ -42,6 +50,8 @@ const FOCUSABLE_ENABLED_BUTTON = 'button:not([disabled])';
 const NO_RESOLVED_ROWS: NonNullable<
   SigninInterruptDialogProps['resolvedRows']
 > = [];
+const NO_CONSENT_ROWS: NonNullable<SigninInterruptDialogProps['consentRows']> =
+  [];
 
 /**
  * Non-dismissible dialog for pending sign-in requests. One request gets an
@@ -50,6 +60,11 @@ const NO_RESOLVED_ROWS: NonNullable<
  */
 export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   rows,
+  consentRows = NO_CONSENT_ROWS,
+  onAllowConsent,
+  onRefuseConsent,
+  onRetryConsentLoad,
+  onRetryConsentReport,
   resolvedRows = NO_RESOLVED_ROWS,
   statusMessage = '',
   isOfflineUsageConsentShown = false,
@@ -76,7 +91,26 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   waitingTitleClassName = 'dial-body-semi-text',
   privacyClassName = 'dial-tiny-text',
   progressClassName = 'dial-tiny-text',
+  consentAccessClassName = 'dial-small-text',
+  consentAvatarClassName = 'dial-small-semi-text',
+  consentActionClassName = 'dial-small-semi-text',
 }) => {
+  const labels = useMemo(
+    () => resolveSigninInterruptLabels(labelsProp),
+    [labelsProp],
+  );
+  const [consentStatuses, setConsentStatuses] = useState<
+    Record<string, string>
+  >({});
+  const handleConsentStatus = useCallback((rowId: string, message: string) => {
+    setConsentStatuses((previous) => {
+      if ((previous[rowId] ?? '') === message) return previous;
+      const next = { ...previous };
+      if (message) next[rowId] = message;
+      else delete next[rowId];
+      return next;
+    });
+  }, []);
   const runPanelRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const apiKeyInputsRef = useRef(new Map<string, HTMLInputElement>());
@@ -119,15 +153,26 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     focusedApiKeyRef.current = null;
   });
 
-  if (rows.length === 0) return null;
-
-  const labels = resolveSigninInterruptLabels(labelsProp);
-  const canRetryReport = onRetryReport != null;
-  const isSingle = rows.length === 1 && resolvedRows.length === 0 && !run;
-  const total = rows.length + resolvedRows.length;
   const progressText = run
     ? labels.queueProgress(run.name, run.position, run.total)
     : '';
+  const liveRegion = (
+    <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+      {[
+        isRunActive ? progressText : statusMessage,
+        ...Object.values(consentStatuses),
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    </LiveRegion>
+  );
+
+  if (rows.length === 0 && consentRows.length === 0) return liveRegion;
+
+  const canRetryReport = onRetryReport != null;
+  const isSingle =
+    rows.length + consentRows.length === 1 && resolvedRows.length === 0 && !run;
+  const total = rows.length + consentRows.length + resolvedRows.length;
 
   const setApiKeyInput =
     (rowId: string) => (element: HTMLInputElement | null) => {
@@ -169,13 +214,9 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     '--cat-signin-waiting-background': colors?.waitingBackground,
     '--cat-signin-progress-track-background': colors?.progressTrackBackground,
     '--cat-signin-progress-bar-background': colors?.progressBarBackground,
+    '--cat-signin-consent-access-text': colors?.consentAccessText,
   });
 
-  const liveRegion = (
-    <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-      {isRunActive ? progressText : statusMessage}
-    </LiveRegion>
-  );
   const offlineConsent = isOfflineUsageConsentShown && (
     <Checkbox
       isSelected={offlineUsageConsent}
@@ -186,6 +227,85 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
       caption={labels.offlineUsageConsentHint}
     />
   );
+
+  const renderConsentRow = (
+    row: (typeof consentRows)[number],
+    showActions = true,
+  ) => (
+    <SigninConsentRow
+      key={row.id}
+      row={row}
+      labels={labels}
+      showActions={showActions}
+      onStatusChange={handleConsentStatus}
+      nameClassName={nameClassName}
+      hintClassName={hintClassName}
+      errorClassName={errorClassName}
+      consentAccessClassName={consentAccessClassName}
+      consentAvatarClassName={consentAvatarClassName}
+      consentActionClassName={consentActionClassName}
+      onAllowConsent={onAllowConsent}
+      onRefuseConsent={onRefuseConsent}
+      onRetryConsentLoad={onRetryConsentLoad}
+      onRetryConsentReport={onRetryConsentReport}
+    />
+  );
+
+  if (isSingle && consentRows.length === 1) {
+    const row = consentRows[0];
+    const title = labels.consentTitle(row.displayName);
+    return (
+      <>
+        {liveRegion}
+        <Popup
+          open
+          hideClose
+          closeOnOutsideClick={false}
+          size={PopupSize.Md}
+          ariaLabel={title}
+          header={title}
+          footer={
+            <div className="flex flex-col gap-2 tablet-up:flex-row tablet-up:justify-end">
+              <Button
+                label={labels.refuse}
+                className="min-h-11 tablet-up:min-h-0"
+                variant={ButtonVariant.Neutral}
+                appearance={ButtonAppearance.Outlined}
+                disabled={
+                  row.isProcessing || row.isReportRetry || !onRefuseConsent
+                }
+                onClick={() => onRefuseConsent?.(row.id)}
+                textClassName={consentActionClassName}
+              />
+              <Button
+                label={row.isReportRetry ? labels.retry : labels.allow}
+                className="min-h-11 tablet-up:min-h-0"
+                variant={ButtonVariant.Primary}
+                disabled={
+                  row.isProcessing ||
+                  (row.isReportRetry
+                    ? !onRetryConsentReport
+                    : row.isLoading ||
+                      !!row.loadErrorMessage ||
+                      !onAllowConsent)
+                }
+                onClick={() =>
+                  row.isReportRetry
+                    ? onRetryConsentReport?.(row.id)
+                    : onAllowConsent?.(row.id)
+                }
+                textClassName={consentActionClassName}
+              />
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-4 px-6" style={cssVars}>
+            {renderConsentRow(row, false)}
+          </div>
+        </Popup>
+      </>
+    );
+  }
 
   if (isSingle) {
     const row = rows[0];
@@ -225,98 +345,109 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
         ];
 
     return (
-      <Popup
-        open
-        hideClose
-        closeOnOutsideClick={false}
-        size={PopupSize.Md}
-        ariaLabel={title}
-        header={title}
-        mainButtons={mainButtons}
-      >
-        {/* The popup is portalled, so the color vars are set inside it. */}
-        <div
-          ref={rowsRef}
-          role="group"
-          aria-label={row.displayName}
-          aria-busy={row.isProcessing}
-          className="flex flex-col gap-4 px-6"
-          style={cssVars}
+      <>
+        {liveRegion}
+        <Popup
+          open
+          hideClose
+          closeOnOutsideClick={false}
+          size={PopupSize.Md}
+          ariaLabel={title}
+          header={title}
+          mainButtons={mainButtons}
         >
-          {description && (
-            <p
-              className={mergeClasses(descriptionClassName, styles.description)}
-            >
-              {description}
-            </p>
-          )}
-          {liveRegion}
-          <SigninResourceCard
-            row={row}
-            badge={getSigninRowBadge(row, labels)}
-            nameClassName={nameClassName}
-            hintClassName={hintClassName}
-          />
-          {row.requiresNoCredentials ? (
-            <p className={mergeClasses(hintClassName, styles.hint)}>
-              {labels.noCredentialsRequired}
-            </p>
-          ) : (
-            <>
-              <SigninRequestBody
-                row={row}
-                labels={labels}
-                isCompact={false}
-                isWaiting={isSigninWaitingForWindow(row)}
-                canSubmit={!isPrimaryDisabled}
-                onSubmit={handlePrimary}
-                onApiKeyChange={onApiKeyChange}
-                apiKeyInputRef={setApiKeyInput(row.id)}
-                errorClassName={errorClassName}
-                hintClassName={hintClassName}
-                stepsHeadingClassName={stepsHeadingClassName}
-                waitingTitleClassName={waitingTitleClassName}
-              />
+          {/* The popup is portalled, so the color vars are set inside it. */}
+          <div
+            ref={rowsRef}
+            role="group"
+            aria-label={row.displayName}
+            aria-busy={row.isProcessing}
+            className="flex flex-col gap-4 px-6"
+            style={cssVars}
+          >
+            {description && (
               <p
                 className={mergeClasses(
-                  'flex items-start gap-2',
-                  privacyClassName,
-                  styles.hint,
+                  descriptionClassName,
+                  styles.description,
                 )}
               >
-                <IconLock
-                  className="shrink-0"
-                  size={DIAL_ICON_SIZE.SM}
-                  stroke={DIAL_KIT_ICON_STROKE}
-                  aria-hidden
-                />
-                <span>
-                  {isOAuthSigninRow(row)
-                    ? labels.oauthPrivacy
-                    : labels.apiKeyPrivacy}
-                </span>
+                {description}
               </p>
-            </>
-          )}
-          {offlineConsent}
-        </div>
-      </Popup>
+            )}
+            <SigninResourceCard
+              row={row}
+              badge={getSigninRowBadge(row, labels)}
+              nameClassName={nameClassName}
+              hintClassName={hintClassName}
+            />
+            {row.requiresNoCredentials ? (
+              <p className={mergeClasses(hintClassName, styles.hint)}>
+                {labels.noCredentialsRequired}
+              </p>
+            ) : (
+              <>
+                <SigninRequestBody
+                  row={row}
+                  labels={labels}
+                  isCompact={false}
+                  isWaiting={isSigninWaitingForWindow(row)}
+                  canSubmit={!isPrimaryDisabled}
+                  onSubmit={handlePrimary}
+                  onApiKeyChange={onApiKeyChange}
+                  apiKeyInputRef={setApiKeyInput(row.id)}
+                  errorClassName={errorClassName}
+                  hintClassName={hintClassName}
+                  stepsHeadingClassName={stepsHeadingClassName}
+                  waitingTitleClassName={waitingTitleClassName}
+                />
+                <p
+                  className={mergeClasses(
+                    'flex items-start gap-2',
+                    privacyClassName,
+                    styles.hint,
+                  )}
+                >
+                  <IconLock
+                    className="shrink-0"
+                    size={DIAL_ICON_SIZE.SM}
+                    stroke={DIAL_KIT_ICON_STROKE}
+                    aria-hidden
+                  />
+                  <span>
+                    {isOAuthSigninRow(row)
+                      ? labels.oauthPrivacy
+                      : labels.apiKeyPrivacy}
+                  </span>
+                </p>
+              </>
+            )}
+            {offlineConsent}
+          </div>
+        </Popup>
+      </>
     );
   }
 
-  const title = labels.multipleTitle(total);
+  const title = consentRows.length
+    ? labels.multipleRequestsTitle(total)
+    : labels.multipleTitle(total);
   const isLogInAllOffered = onLogInAll != null && canLogInAll && !isRunActive;
-  const additionalButtons: ButtonProps[] | undefined =
-    rows.length > 1
-      ? [
-          {
-            label: labels.skipRest,
-            variant: ButtonVariant.Primary,
-            appearance: ButtonAppearance.Ghost,
-            onClick: onDeclineAll,
-          },
-        ]
-      : undefined;
+  const additionalButtons: ButtonProps[] | undefined = (
+    consentRows.length ? total > 1 : rows.length > 1
+  )
+    ? [
+        {
+          label: labels.skipRest,
+          variant: ButtonVariant.Primary,
+          appearance: ButtonAppearance.Ghost,
+          onClick: onDeclineAll,
+          disabled: consentRows.some(
+            (row) => row.isProcessing || row.isReportRetry,
+          ),
+        },
+      ]
+    : undefined;
   const mainButtons: ButtonProps[] | undefined = isLogInAllOffered
     ? [
         {
@@ -328,108 +459,121 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     : undefined;
 
   return (
-    <Popup
-      open
-      hideClose
-      closeOnOutsideClick={false}
-      size={PopupSize.Md}
-      ariaLabel={title}
-      header={title}
-      additionalButtonsOnLeft
-      additionalButtons={additionalButtons}
-      mainButtons={mainButtons}
-    >
-      {/* The popup is portalled, so the color vars are set inside it. */}
-      <div className="flex flex-col gap-4 px-6" style={cssVars}>
-        <div className="flex flex-col gap-2">
-          <p className={mergeClasses(descriptionClassName, styles.description)}>
-            {labels.multipleDescription}
-          </p>
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden
-              className={mergeClasses(
-                'h-1 flex-1 overflow-hidden rounded-full',
-                styles.progressTrack,
-              )}
-            >
+    <>
+      {liveRegion}
+      <Popup
+        open
+        hideClose
+        closeOnOutsideClick={false}
+        size={PopupSize.Md}
+        ariaLabel={title}
+        header={title}
+        additionalButtonsOnLeft
+        additionalButtons={additionalButtons}
+        mainButtons={mainButtons}
+      >
+        {/* The popup is portalled, so the color vars are set inside it. */}
+        <div className="flex flex-col gap-4 px-6" style={cssVars}>
+          <div className="flex flex-col gap-2">
+            {consentRows.length === 0 && (
+              <p
+                className={mergeClasses(
+                  descriptionClassName,
+                  styles.description,
+                )}
+              >
+                {labels.multipleDescription}
+              </p>
+            )}
+            <div className="flex items-center gap-3">
               <span
-                className={mergeClasses('block h-full', styles.progressBar)}
-                style={{ width: `${(resolvedRows.length / total) * 100}%` }}
-              />
-            </span>
-            <span
-              className={mergeClasses(
-                'shrink-0',
-                progressClassName,
-                styles.hint,
-              )}
-            >
-              {labels.progress(resolvedRows.length, total)}
-            </span>
+                aria-hidden
+                className={mergeClasses(
+                  'h-1 flex-1 overflow-hidden rounded-full',
+                  styles.progressTrack,
+                )}
+              >
+                <span
+                  className={mergeClasses('block h-full', styles.progressBar)}
+                  style={{ width: `${(resolvedRows.length / total) * 100}%` }}
+                />
+              </span>
+              <span
+                className={mergeClasses(
+                  'shrink-0',
+                  progressClassName,
+                  styles.hint,
+                )}
+              >
+                {labels.progress(resolvedRows.length, total)}
+              </span>
+            </div>
           </div>
-        </div>
-        {liveRegion}
-        {run && (
-          <div ref={runPanelRef} className="flex flex-wrap items-center gap-2">
-            {/* Announced through the live region above, so read once. */}
-            <p
-              aria-hidden
-              className={mergeClasses(
-                'min-w-0 flex-1 wrap-break-word',
-                hintClassName,
-                styles.hint,
-              )}
+          {run && (
+            <div
+              ref={runPanelRef}
+              className="flex flex-wrap items-center gap-2"
             >
-              {progressText}
-            </p>
-            {run.isPaused && onContinueRun && (
-              <PrimaryButton
-                size={ElementSize.Small}
-                label={labels.continueWith(run.name)}
-                onClick={onContinueRun}
+              {/* Announced through the live region above, so read once. */}
+              <p
+                aria-hidden
+                className={mergeClasses(
+                  'min-w-0 flex-1 wrap-break-word',
+                  hintClassName,
+                  styles.hint,
+                )}
+              >
+                {progressText}
+              </p>
+              {run.isPaused && onContinueRun && (
+                <PrimaryButton
+                  size={ElementSize.Small}
+                  label={labels.continueWith(run.name)}
+                  onClick={onContinueRun}
+                />
+              )}
+              {onStopRun && (
+                <Button
+                  variant={ButtonVariant.Neutral}
+                  appearance={ButtonAppearance.Outlined}
+                  size={ElementSize.Small}
+                  label={labels.stopQueue}
+                  onClick={onStopRun}
+                />
+              )}
+            </div>
+          )}
+          <div ref={rowsRef} className="flex flex-col gap-2">
+            {resolvedRows.map((resolved) => (
+              <SigninResolvedRow
+                key={resolved.id}
+                row={resolved}
+                labels={labels}
+                nameClassName={nameClassName}
+                hintClassName={hintClassName}
               />
-            )}
-            {onStopRun && (
-              <Button
-                variant={ButtonVariant.Neutral}
-                appearance={ButtonAppearance.Outlined}
-                size={ElementSize.Small}
-                label={labels.stopQueue}
-                onClick={onStopRun}
+            ))}
+            {rows.map((row) => (
+              <SigninInterruptRow
+                key={row.id}
+                row={row}
+                labels={labels}
+                isWaiting={isSigninWaitingForWindow(row)}
+                nameClassName={nameClassName}
+                errorClassName={errorClassName}
+                hintClassName={hintClassName}
+                onApiKeyChange={onApiKeyChange}
+                onLogin={onLogin}
+                onDecline={onDecline}
+                onRetryReport={onRetryReport}
+                apiKeyInputRef={setApiKeyInput(row.id)}
               />
-            )}
+            ))}
+            {consentRows.map((row) => renderConsentRow(row))}
           </div>
-        )}
-        <div ref={rowsRef} className="flex flex-col gap-2">
-          {resolvedRows.map((resolved) => (
-            <SigninResolvedRow
-              key={resolved.id}
-              row={resolved}
-              labels={labels}
-              nameClassName={nameClassName}
-              hintClassName={hintClassName}
-            />
-          ))}
-          {rows.map((row) => (
-            <SigninInterruptRow
-              key={row.id}
-              row={row}
-              labels={labels}
-              isWaiting={isSigninWaitingForWindow(row)}
-              nameClassName={nameClassName}
-              errorClassName={errorClassName}
-              hintClassName={hintClassName}
-              onApiKeyChange={onApiKeyChange}
-              onLogin={onLogin}
-              onDecline={onDecline}
-              onRetryReport={onRetryReport}
-              apiKeyInputRef={setApiKeyInput(row.id)}
-            />
-          ))}
+          {offlineConsent}
         </div>
-        {offlineConsent}
-      </div>
-    </Popup>
+      </Popup>
+    </>
   );
 };
