@@ -504,7 +504,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'number',
     visibility: 'server',
-    defaultValue: 10_000,
+    defaultValue: 25_000,
     critical: false,
     description:
       'Timeout in milliseconds of each DIAL Analytics call made for one usage-history request. No retries. Never exposed to the frontend client-config endpoint (visibility: server).',

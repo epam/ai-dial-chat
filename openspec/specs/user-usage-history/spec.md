@@ -786,7 +786,7 @@ endpoint, and SHALL NOT forward any other browser input into a query.
 
 ### Requirement: Bounded upstream work
 
-Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS` (default `10000`). A user request SHALL make no retries
+Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS` (default `25000`). A user request SHALL make no retries
 and at most seven ADAS calls (eight with `root`, nine with `root_nested`), in at most three sequential steps. Each
 query SHALL request a bounded page: at most 31 daily rows, at most 310 per-day model rows, at most 1000 model rows, at
 most 100 client rows, at most 310 per-day client rows, at most 31 per-day rows without a root, at most 1000 served-by
@@ -855,7 +855,7 @@ rows, one token totals row.
 ### Requirement: Server-only analytics configuration
 
 The BFF SHALL read `ANALYTICS_URL` (optional URL; unset turns the feature off), `ANALYTICS_TIMEOUT_MS` (optional
-integer, at least 1000, default 10000) and `ANALYTICS_BUDGET_BREAKDOWN` (optional `model`, `root` or `root_nested`,
+integer, at least 1000, default 25000) and `ANALYTICS_BUDGET_BREAKDOWN` (optional `model`, `root` or `root_nested`,
 default `model`; empty reads as unset). All are validated at boot. None SHALL appear in the client-config response,
 in `CUSTOM_CLIENT_VARIABLES` or in any browser build variable.
 
