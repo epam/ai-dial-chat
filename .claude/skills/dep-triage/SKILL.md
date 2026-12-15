@@ -1,5 +1,6 @@
 ---
 name: dep-triage
+disable-model-invocation: true
 description: Reviews dependency-scan findings against repo source to mark each as confirmed (real risk) or false_positive (not exploitable in this codebase context). Use after /dep-scan emits CVE findings; reduces reviewer noise before human review.
 ---
 
