@@ -1,5 +1,7 @@
+import { Popup } from '@epam/ai-dial-ui-kit';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   SigninConsentRow,
@@ -10,6 +12,16 @@ import { ResourceConsentOrigin } from '../../../models/signin-interrupt-dialog';
 import { SigninInterruptResolution } from '../../../types/signin-interrupt';
 import { ToolsetAuthenticationType } from '../../../types/toolset-auth';
 import { SigninInterruptDialog } from '../SigninInterruptDialog';
+
+vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
+  return {
+    ...actual,
+    Popup: vi.fn((props: ComponentProps<typeof actual.Popup>) => (
+      <actual.Popup {...props} />
+    )),
+  };
+});
 
 const makeRow = (
   overrides: Partial<SigninInterruptDialogRow> = {},
@@ -96,7 +108,7 @@ describe('SigninInterruptDialog', () => {
     isReportRetry: false,
   };
 
-  it('renders a single consent with its own title and footer actions', () => {
+  it('renders a single consent with its own title and kit-managed footer actions', () => {
     const onAllowConsent = vi.fn();
     const onRefuseConsent = vi.fn();
     renderDialog({
@@ -113,6 +125,12 @@ describe('SigninInterruptDialog', () => {
     expect(
       screen.getByRole('group', { name: consentRow.displayName }),
     ).toBeTruthy();
+    const popupProps = vi.mocked(Popup).mock.lastCall?.[0];
+    expect(popupProps?.footer).toBeUndefined();
+    expect(popupProps?.mainButtons).toEqual([
+      expect.objectContaining({ label: 'Refuse' }),
+      expect.objectContaining({ label: 'Allow' }),
+    ]);
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
     expect(onAllowConsent).toHaveBeenCalledWith(consentRow.id);

@@ -254,6 +254,30 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   if (isSingle && consentRows.length === 1) {
     const row = consentRows[0];
     const title = labels.consentTitle(row.displayName);
+    const mainButtons: ButtonProps[] = [
+      {
+        label: labels.refuse,
+        variant: ButtonVariant.Neutral,
+        appearance: ButtonAppearance.Outlined,
+        disabled: row.isProcessing || row.isReportRetry || !onRefuseConsent,
+        onClick: () => onRefuseConsent?.(row.id),
+        textClassName: consentActionClassName,
+      },
+      {
+        label: row.isReportRetry ? labels.retry : labels.allow,
+        variant: ButtonVariant.Primary,
+        disabled:
+          row.isProcessing ||
+          (row.isReportRetry
+            ? !onRetryConsentReport
+            : row.isLoading || !!row.loadErrorMessage || !onAllowConsent),
+        onClick: () =>
+          row.isReportRetry
+            ? onRetryConsentReport?.(row.id)
+            : onAllowConsent?.(row.id),
+        textClassName: consentActionClassName,
+      },
+    ];
     return (
       <>
         {liveRegion}
@@ -264,40 +288,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
           size={PopupSize.Md}
           ariaLabel={title}
           header={title}
-          footer={
-            <div className="flex flex-col gap-2 tablet-up:flex-row tablet-up:justify-end">
-              <Button
-                label={labels.refuse}
-                className="min-h-11 tablet-up:min-h-0"
-                variant={ButtonVariant.Neutral}
-                appearance={ButtonAppearance.Outlined}
-                disabled={
-                  row.isProcessing || row.isReportRetry || !onRefuseConsent
-                }
-                onClick={() => onRefuseConsent?.(row.id)}
-                textClassName={consentActionClassName}
-              />
-              <Button
-                label={row.isReportRetry ? labels.retry : labels.allow}
-                className="min-h-11 tablet-up:min-h-0"
-                variant={ButtonVariant.Primary}
-                disabled={
-                  row.isProcessing ||
-                  (row.isReportRetry
-                    ? !onRetryConsentReport
-                    : row.isLoading ||
-                      !!row.loadErrorMessage ||
-                      !onAllowConsent)
-                }
-                onClick={() =>
-                  row.isReportRetry
-                    ? onRetryConsentReport?.(row.id)
-                    : onAllowConsent?.(row.id)
-                }
-                textClassName={consentActionClassName}
-              />
-            </div>
-          }
+          mainButtons={mainButtons}
         >
           <div className="flex flex-col gap-4 px-6" style={cssVars}>
             {renderConsentRow(row, false)}
