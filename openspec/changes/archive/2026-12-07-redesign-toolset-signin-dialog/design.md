@@ -22,5 +22,5 @@ Copy that depends on a name, a provider or counts is a function label with an En
 
 ## Risks
 
-- Hosts that pass the removed labels fail type-checking until they migrate (pg-chat).
+- Hosts that pass the removed labels fail type-checking until they migrate.
 - Provider detection by host is a heuristic; a self-hosted identity provider shows its organization's domain label (`sso.example.com` → `Example`).
