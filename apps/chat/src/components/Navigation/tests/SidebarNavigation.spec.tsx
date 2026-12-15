@@ -1,7 +1,6 @@
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   NavigationSidebarVariant,
-  UserMenuTriggerVariant,
   type NavigationPanelItem,
   type NavigationSidebarLinkRenderer,
 } from '@epam/ai-dial-navigation-panel';
@@ -17,6 +16,7 @@ import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOBILE_SIDEBAR_ID } from '../../../constants/layout';
 import {
+  AuthI18nKeys,
   BasicI18nKeys,
   ButtonsI18nKeys,
   NavigationI18nKeys,
@@ -35,33 +35,18 @@ import SidebarNavigation from '../SidebarNavigation';
 
 vi.mock('../../../hooks/useUiFeature');
 
+const userMenuProps = vi.hoisted(
+  (): { current: Record<string, unknown> | undefined } => ({
+    current: undefined,
+  }),
+);
+
 const viewport = vi.hoisted(() => ({ isMobile: false }));
 
 vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-shared')>()),
   useIsMobile: () => viewport.isMobile,
   useUnsavedChanges: () => useUnsavedChangesMock(),
-}));
-
-/* The shipped locale list is data, not behaviour under test: the app ships
-   English only today, which hides the language group outright. Two locales
-   keep the group renderable so its feature gating stays observable; the
-   single-locale case gets its own test by trimming this array. */
-const { supportedLanguages } = vi.hoisted(() => ({
-  supportedLanguages: [] as { code: string; nativeName: string }[],
-}));
-
-const resetSupportedLanguages = () =>
-  supportedLanguages.splice(
-    0,
-    supportedLanguages.length,
-    { code: 'en', nativeName: 'English' },
-    { code: 'de', nativeName: 'Deutsch' },
-  );
-
-vi.mock('../../../hooks/language/useLanguage', () => ({
-  SUPPORTED_LANGUAGES: supportedLanguages,
-  useLanguage: () => ({ language: 'en', changeLanguage: vi.fn() }),
 }));
 
 interface MockDropdownItem {
@@ -91,6 +76,10 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
     /* Rendered by the navigation lib's UserAvatar / AvatarInitials. */
     AvatarShape: { Circle: 'circle', Square: 'square' },
     Avatar: () => <span aria-hidden="true" />,
+    UserMenu: (props: Record<string, unknown>) => {
+      userMenuProps.current = props;
+      return <button>user menu</button>;
+    },
     MenuItem: ({
       label,
       icon,
@@ -185,15 +174,6 @@ vi.mock('../../../context/IsolatedModelViewContext', () => ({
   useIsolatedModelView: () => ({ isActive: isolatedView.isActive }),
 }));
 
-const budgetsState = vi.hoisted(() => ({
-  budgets: [] as { budget: string; displayName?: string }[],
-  selectedBudget: null as string | null,
-}));
-
-vi.mock('../../../context/UserBudgetsContext', () => ({
-  useUserBudgetsContext: () => budgetsState,
-}));
-
 vi.mock('../../../context/ThemeContext', () => ({
   useTheme: () => ({ currentThemeFaviconUrl: undefined }),
 }));
@@ -246,11 +226,10 @@ const setDefaults = (
 ) => {
   vi.clearAllMocks();
   isolatedView.isActive = false;
-  resetSupportedLanguages();
   useAppConfigMock.mockReturnValue({
     status: UserConfigStatus.Ready,
     features: { scheduledTasksEnabled: true },
-    config: { onboardingHints: [] },
+    config: { onboardingHints: [], accountMenuSections: [] },
   });
   useFeatureFlagMock.mockReturnValue(false);
   useUserMock.mockReturnValue(authenticatedUser);
@@ -273,11 +252,6 @@ const setDefaults = (
 };
 
 const sidebarProps = vi.hoisted(
-  (): { current: Record<string, unknown> | undefined } => ({
-    current: undefined,
-  }),
-);
-const userMenuProps = vi.hoisted(
   (): { current: Record<string, unknown> | undefined } => ({
     current: undefined,
   }),
@@ -336,12 +310,27 @@ vi.mock('@epam/ai-dial-navigation-panel', async (importOriginal) => {
         </nav>
       );
     },
-    UserMenu: (props: Record<string, unknown>) => {
-      userMenuProps.current = props;
-      return <button>user menu</button>;
-    },
   };
 });
+
+interface MenuRow {
+  id: string;
+  label: string;
+  href?: string;
+  target?: string;
+  iconSrc?: string;
+  onClick?: () => void;
+}
+
+const getRows = (props: Record<string, unknown> | undefined): MenuRow[] =>
+  (props?.sections as { items: MenuRow[] }[]).flatMap(({ items }) => items);
+
+/* The row the app handed the kit menu, by id. */
+const getRow = (id: string): MenuRow => {
+  const row = getRows(userMenuProps.current).find((item) => item.id === id);
+  if (!row) throw new Error(`No menu row ${id}`);
+  return row;
+};
 
 const enableSidebar = (
   mockUseUiFeature: ReturnType<
@@ -434,72 +423,20 @@ describe('SidebarNavigation', () => {
     ).toBeNull();
   });
 
-  it('shows the profile trigger expanded and the compact one collapsed', () => {
+  it('shows the name beside the avatar expanded and the avatar alone collapsed', () => {
     const { rerender } = render(
       <MemoryRouter>
         <SidebarNavigation />
       </MemoryRouter>,
     );
-    expect(userMenuProps.current?.triggerVariant).toBe(
-      UserMenuTriggerVariant.Profile,
-    );
+    expect(userMenuProps.current?.compact).toBe(false);
 
     rerender(
       <MemoryRouter>
         <SidebarNavigation isCollapsed />
       </MemoryRouter>,
     );
-    expect(userMenuProps.current?.triggerVariant).toBe(
-      UserMenuTriggerVariant.Compact,
-    );
-  });
-
-  describe('package caption', () => {
-    const renderSidebar = () =>
-      render(
-        <MemoryRouter>
-          <SidebarNavigation />
-        </MemoryRouter>,
-      );
-
-    afterEach(() => {
-      budgetsState.budgets = [];
-      budgetsState.selectedBudget = null;
-    });
-
-    it('passes the picked package display name as the caption', () => {
-      budgetsState.budgets = [
-        { budget: 'ORG/a', displayName: 'Team A' },
-        { budget: 'ORG/b', displayName: 'Team B' },
-      ];
-      budgetsState.selectedBudget = 'ORG/a';
-      renderSidebar();
-
-      expect(userMenuProps.current?.caption).toBe('Team A');
-    });
-
-    it('falls back to the budget id when the package has no display name', () => {
-      budgetsState.budgets = [{ budget: 'ORG/t-17' }];
-      budgetsState.selectedBudget = 'ORG/t-17';
-      renderSidebar();
-
-      expect(userMenuProps.current?.caption).toBe('ORG/t-17');
-    });
-
-    it('passes no caption when nothing is picked', () => {
-      budgetsState.budgets = [{ budget: 'ORG/a', displayName: 'Team A' }];
-      renderSidebar();
-
-      expect(userMenuProps.current?.caption).toBeUndefined();
-    });
-
-    it('passes no caption when the pick is not in the list', () => {
-      budgetsState.budgets = [{ budget: 'ORG/a', displayName: 'Team A' }];
-      budgetsState.selectedBudget = 'ORG/gone';
-      renderSidebar();
-
-      expect(userMenuProps.current?.caption).toBeUndefined();
-    });
+    expect(userMenuProps.current?.compact).toBe(true);
   });
 
   it('renders the Usage link to the settings usage tab', () => {
@@ -569,7 +506,7 @@ describe('SidebarNavigation', () => {
       screen.queryByRole('dialog', { name: 'settings dialog' }),
     ).toBeNull();
 
-    act(() => (userMenuProps.current?.onSettings as () => void)());
+    act(() => getRow('settings').onClick?.());
 
     expect(
       await screen.findByRole(
@@ -587,7 +524,7 @@ describe('SidebarNavigation', () => {
         <SidebarNavigation />
       </MemoryRouter>,
     );
-    act(() => (userMenuProps.current?.onSettings as () => void)());
+    act(() => getRow('settings').onClick?.());
 
     await userEvent.click(
       await screen.findByRole('button', { name: 'close settings' }),
@@ -620,7 +557,7 @@ describe('SidebarNavigation', () => {
       useAppConfigMock.mockReturnValue({
         status: UserConfigStatus.Ready,
         features: { scheduledTasksEnabled: false },
-        config: { onboardingHints: [] },
+        config: { onboardingHints: [], accountMenuSections: [] },
       });
       renderItems();
 
@@ -632,7 +569,7 @@ describe('SidebarNavigation', () => {
       useAppConfigMock.mockReturnValue({
         status: UserConfigStatus.Ready,
         features: { projectsEnabled: true, scheduledTasksEnabled: true },
-        config: { onboardingHints: [] },
+        config: { onboardingHints: [], accountMenuSections: [] },
       });
       renderItems();
 
@@ -649,7 +586,7 @@ describe('SidebarNavigation', () => {
       useAppConfigMock.mockReturnValue({
         status: UserConfigStatus.Ready,
         features: { projectsEnabled: true },
-        config: { onboardingHints: [] },
+        config: { onboardingHints: [], accountMenuSections: [] },
       });
       render(
         <MemoryRouter initialEntries={['/projects']}>
@@ -713,38 +650,120 @@ describe('SidebarNavigation', () => {
       expect(screen.queryByRole('button', { name: 'user menu' })).toBeNull();
     });
 
-    it('offers the language group when several locales ship', () => {
-      expect(supportedLanguages.length).toBeGreaterThan(1);
+    it('passes the account identity and the translated names', () => {
       renderMenu();
 
-      expect(userMenuProps.current?.groups).toHaveLength(1);
+      expect(userMenuProps.current).toMatchObject({
+        name: 'John Doe',
+        email: 'john.doe@example.com',
+        logoutLabel: ButtonsI18nKeys.LogOut,
+        triggerAriaLabel: AuthI18nKeys.AccountMenuTrigger,
+        placement: 'top-start',
+      });
     });
 
-    it('drops the language group when only one locale ships', () => {
-      supportedLanguages.splice(1);
+    it('offers the Settings row by default and drops it under hide-settings-page', () => {
       renderMenu();
-
-      expect(userMenuProps.current?.groups).toBeUndefined();
-    });
-
-    it('drops the language group when hide-user-settings is on', () => {
-      mockUseUiFeature.mockImplementation(
-        (feature) => feature === OverlayFeature.HideUserSettings,
-      );
-      renderMenu();
-
-      expect(userMenuProps.current?.groups).toBeUndefined();
-    });
-
-    it('offers the Settings entry by default and drops it under hide-settings-page', () => {
-      renderMenu();
-      expect(userMenuProps.current?.onSettings).toBeTypeOf('function');
+      expect(getRow('settings')).toBeTruthy();
 
       mockUseUiFeature.mockImplementation(
         (feature) => feature === OverlayFeature.HideSettingsPage,
       );
       renderMenu();
-      expect(userMenuProps.current?.onSettings).toBeUndefined();
+      expect(getRows(userMenuProps.current).map(({ id }) => id)).not.toContain(
+        'settings',
+      );
+    });
+
+    it('offers no Appearance submenu under hide-user-settings', () => {
+      renderMenu();
+      expect(userMenuProps.current?.appearance).toBeTruthy();
+
+      mockUseUiFeature.mockImplementation(
+        (feature) => feature === OverlayFeature.HideUserSettings,
+      );
+      renderMenu();
+      expect(userMenuProps.current?.appearance).toBeUndefined();
+    });
+
+    describe('configured links', () => {
+      const withAccountMenu = () =>
+        useAppConfigMock.mockReturnValue({
+          status: UserConfigStatus.Ready,
+          features: { scheduledTasksEnabled: true },
+          config: {
+            onboardingHints: [],
+            accountMenuSections: [
+              {
+                id: 'applications',
+                items: [
+                  {
+                    id: 'applications-0',
+                    label: 'Model Garden',
+                    href: 'https://garden.example.com/',
+                    iconKey: 'dial-model-garden',
+                    opensInNewTab: false,
+                  },
+                ],
+              },
+              {
+                id: 'resources',
+                items: [
+                  {
+                    id: 'resources-0',
+                    label: 'Documentation',
+                    href: 'https://docs.example.com/',
+                    iconKey: 'book',
+                    opensInNewTab: true,
+                  },
+                ],
+              },
+            ],
+          },
+        });
+
+      it('lists products, then help, then Chat actions', () => {
+        withAccountMenu();
+        renderMenu();
+
+        const sections = userMenuProps.current?.sections as {
+          id: string;
+        }[];
+        expect(sections.map(({ id }) => id)).toEqual([
+          'applications',
+          'resources',
+          'actions',
+        ]);
+      });
+
+      it('makes a product row a link that opens in the same tab', () => {
+        withAccountMenu();
+        renderMenu();
+
+        const row = getRow('applications-0');
+        expect(row).toMatchObject({
+          label: 'Model Garden',
+          href: 'https://garden.example.com/',
+        });
+        expect(row.target).toBeUndefined();
+        expect(row.iconSrc).toBeTruthy();
+      });
+
+      it('opens a help row in a new tab', () => {
+        withAccountMenu();
+        renderMenu();
+
+        expect(getRow('resources-0').target).toBe('_blank');
+      });
+
+      it('leaves only the Chat actions when nothing is configured', () => {
+        renderMenu();
+
+        const sections = userMenuProps.current?.sections as {
+          id: string;
+        }[];
+        expect(sections.map(({ id }) => id)).toEqual(['actions']);
+      });
     });
 
     describe('reset tour progress', () => {
@@ -752,26 +771,24 @@ describe('SidebarNavigation', () => {
         useAppConfigMock.mockReturnValue({
           status: UserConfigStatus.Ready,
           features: { scheduledTasksEnabled: true },
-          config: { onboardingHints: [{ id: 'new-chat' }] },
+          config: {
+            onboardingHints: [{ id: 'new-chat' }],
+            accountMenuSections: [],
+          },
         });
 
       afterEach(() => {
         localStorage.clear();
       });
 
-      it('offers the action while the tour has hints', () => {
+      it('offers the row while the tour has hints', () => {
         withTour();
         renderMenu();
 
-        expect(userMenuProps.current?.actions).toEqual([
-          expect.objectContaining({
-            id: 'reset-tour',
-            label: NavigationI18nKeys.ResetTour,
-          }),
-        ]);
+        expect(getRow('reset-tour').label).toBe(NavigationI18nKeys.ResetTour);
       });
 
-      it('clears the seen hints when the action is selected', () => {
+      it('clears the seen hints when the row is chosen', () => {
         withTour();
         localStorage.setItem(
           StorageKey.SeenOnboardingHints,
@@ -779,30 +796,18 @@ describe('SidebarNavigation', () => {
         );
         renderMenu();
 
-        const [action] = userMenuProps.current?.actions as {
-          onSelect: () => void;
-        }[];
-        action.onSelect();
+        getRow('reset-tour').onClick?.();
 
         expect(localStorage.getItem(StorageKey.SeenOnboardingHints)).toBe('[]');
       });
 
-      it('offers nothing when no hints are configured', () => {
+      it('offers no row when no hints are configured', () => {
         renderMenu();
 
-        expect(userMenuProps.current?.actions).toBeUndefined();
+        expect(
+          getRows(userMenuProps.current).map(({ id }) => id),
+        ).not.toContain('reset-tour');
       });
-    });
-
-    it('keeps the identity row by default and hides it under hide-user-menu-identity', () => {
-      renderMenu();
-      expect(userMenuProps.current?.isIdentityHidden).toBe(false);
-
-      mockUseUiFeature.mockImplementation(
-        (feature) => feature === OverlayFeature.HideUserMenuIdentity,
-      );
-      renderMenu();
-      expect(userMenuProps.current?.isIdentityHidden).toBe(true);
     });
   });
 });
@@ -840,20 +845,6 @@ describe('SidebarNavigation — mobile drawer', () => {
       'chat list',
     );
     expect(screen.getByRole('button', { name: 'user menu' })).toBeTruthy();
-  });
-
-  it('hides the identity row of the drawer menu under hide-user-menu-identity', () => {
-    const drawerPosture = mockUseUiFeature.getMockImplementation();
-    mockUseUiFeature.mockImplementation(
-      (feature) =>
-        feature === OverlayFeature.HideUserMenuIdentity ||
-        !!drawerPosture?.(feature),
-    );
-    renderDrawer();
-
-    expect(screen.getByRole('button', { name: 'user menu' })).toBeTruthy();
-
-    expect(userMenuProps.current?.isIdentityHidden).toBe(true);
   });
 
   it('closes through the close button', async () => {
@@ -928,12 +919,6 @@ describe('SidebarNavigation — mobile drawer', () => {
     renderDrawer({ onClose, isOpen: true });
 
     expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it('offers the language and keyboard groups in the drawer menu', () => {
-    renderDrawer();
-
-    expect(userMenuProps.current?.groups).toHaveLength(2);
   });
 
   describe('with hide-navigation-menu', () => {

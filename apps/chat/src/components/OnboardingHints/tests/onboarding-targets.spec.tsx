@@ -73,7 +73,7 @@ const labels: OnboardingTargetLabels = {
   chats: 'Chats and tasks',
   chatsSearch: 'Search chats',
   chatsFilter: 'Filter chats',
-  signedInAs: 'Signed in as',
+  accountMenu: 'Account menu,',
   usage: 'Usage',
   projectsCreate: 'New project',
   projectsSearch: 'Search projects',
@@ -131,7 +131,7 @@ const AppPage = () => (
         <button type="button" aria-label="Filter chats" />
       </section>
       <a href="/usage" aria-label="Usage" />
-      <button type="button" aria-label="Signed in as ann@example.com" />
+      <button type="button" aria-label="Account menu, Ann" />
     </nav>
     <main id="main-content">
       <div role="log" aria-label="Conversation messages" />
@@ -403,7 +403,7 @@ describe('resolveOnboardingTarget', () => {
       [OnboardingHintTarget.SidebarToggle, 'button', 'Sidebar'],
       [OnboardingHintTarget.ChatsSearch, 'button', 'Search chats'],
       [OnboardingHintTarget.ChatsFilter, 'button', 'Filter chats'],
-      [OnboardingHintTarget.UserMenu, 'button', 'Signed in as ann@example.com'],
+      [OnboardingHintTarget.UserMenu, 'button', 'Account menu, Ann'],
       [OnboardingHintTarget.Usage, 'link', 'Usage'],
       [OnboardingHintTarget.ProjectsCreate, 'button', 'New project'],
       [OnboardingHintTarget.ScheduledTasksCreate, 'button', 'New task'],
@@ -479,7 +479,7 @@ describe('resolveOnboardingTarget', () => {
           OnboardingHintTarget.UserMenu,
           {
             ...labels,
-            signedInAs: '',
+            accountMenu: '',
           },
           'main-content',
         ),

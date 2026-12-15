@@ -207,7 +207,7 @@ Every user-visible auth string MUST be looked up via `useTranslation()` from `re
 #### Scenario: Auth namespace populated
 
 - **WHEN** `apps/chat/src/i18n/locales/en.json` is inspected
-- **THEN** it contains the keys `auth.signedInAs`, `auth.loading`, `auth.loginTitle`, `auth.loginDescription`, `auth.providersError`, `auth.overlayLoginTitle`, `auth.overlayLoginDescription`, `auth.overlayExternalLoginBlocked`, `auth.overlayLoginTakingLonger`, `auth.overlayProviderPickerLoading`, `auth.overlayProvidersError`, `auth.logOutConfirmTitle`, `auth.logOutConfirmDescription`, `auth.loggingOutStatus`, and `auth.userAvatar`
+- **THEN** it contains the keys `auth.accountMenuTrigger`, `auth.loading`, `auth.loginTitle`, `auth.loginDescription`, `auth.providersError`, `auth.overlayLoginTitle`, `auth.overlayLoginDescription`, `auth.overlayExternalLoginBlocked`, `auth.overlayLoginTakingLonger`, `auth.overlayProviderPickerLoading`, `auth.overlayProvidersError`, `auth.logOutConfirmTitle`, `auth.logOutConfirmDescription`, `auth.loggingOutStatus`, and `auth.userAvatar`
 - **AND** the Log out label is the shared `buttons.logOut` key
 
 #### Scenario: Components use the typed key enum
@@ -235,7 +235,7 @@ The `ApiEndpoints` enum in `apps/chat/src/server-api/base.ts` SHALL contain `AUT
 
 ### Requirement: Tests cover the auth integration surface
 
-The auth surface SHALL be covered by co-located Vitest specs: `apps/chat/src/context/auth/tests/UserContext.spec.tsx`, `apps/chat/src/hooks/auth/tests/useAuthRedirect.spec.tsx`, `apps/chat/src/pages/auth/tests/Login.spec.tsx`, `apps/chat/src/server-api/tests/base.spec.ts`, `apps/chat/src/server-api/tests/auth.api.spec.ts`, `apps/chat/src/components/LogoutConfirmation/tests/LogoutConfirmationModal.spec.tsx`, and `libs/navigation-panel/src/components/UserMenu/tests/UserMenu.spec.tsx`. Tests MUST use `@testing-library/react` role/label/text queries instead of implementation-specific selectors and describe observable behaviour, not implementation details.
+The auth surface SHALL be covered by co-located Vitest specs: `apps/chat/src/context/auth/tests/UserContext.spec.tsx`, `apps/chat/src/hooks/auth/tests/useAuthRedirect.spec.tsx`, `apps/chat/src/pages/auth/tests/Login.spec.tsx`, `apps/chat/src/server-api/tests/base.spec.ts`, `apps/chat/src/server-api/tests/auth.api.spec.ts`, `apps/chat/src/components/LogoutConfirmation/tests/LogoutConfirmationModal.spec.tsx`, and `apps/chat/src/components/Navigation/tests/SidebarNavigation.spec.tsx`. Tests MUST use `@testing-library/react` role/label/text queries instead of implementation-specific selectors and describe observable behaviour, not implementation details.
 
 #### Scenario: UserContext bootstrap paths are tested
 
@@ -307,14 +307,14 @@ If the revalidation request itself returns `401` (rather than a differing-`sub` 
 
 ### Requirement: The sidebar's user menu shows identity and offers sign-out behind a confirmation
 
-`apps/chat/src/components/Navigation/SidebarNavigation.tsx` SHALL render the `UserMenu` from `@epam/ai-dial-navigation-panel` in the footer of the sidebar (the desktop column and the mobile drawer), only when `status === 'authenticated'` with a `user` and `OverlayFeature.HideUserMenu` is not set. The menu's trigger is a `Button` showing the avatar and, while the sidebar is expanded, the display name; its accessible name contains `t(AuthI18nKeys.SignedInAs, { email })` (`auth.signedInAs`), and it has an email tooltip; the avatar uses `auth.userAvatar` as its alt text. Its 2.0 `Dropdown` holds the user's identity, the language group (when one is offered), a Settings item (`basic.settings`, omitted when `OverlayFeature.HideSettingsPage` is set), and a Log out item (`ButtonsI18nKeys.LogOut`, `buttons.logOut`).
+`apps/chat/src/components/Navigation/SidebarNavigation.tsx` SHALL render the `UserMenu` from `@epam/ai-dial-navigation-panel` in the footer of the sidebar (the desktop column and the mobile drawer), only when `status === 'authenticated'` with a `user` and `OverlayFeature.HideUserMenu` is not set. The menu's trigger is a `Button` showing the avatar and, while the sidebar is expanded, the display name; its accessible name contains `t(AuthI18nKeys.AccountMenuTrigger, { name })` (`auth.accountMenuTrigger`), and it has an email tooltip; the avatar uses `auth.userAvatar` as its alt text. Its 2.0 `Dropdown` holds the user's identity, the language group (when one is offered), a Settings item (`basic.settings`, omitted when `OverlayFeature.HideSettingsPage` is set), and a Log out item (`ButtonsI18nKeys.LogOut`, `buttons.logOut`).
 
 The Log out entry SHALL call `openLogout()` from `useLogout()`, which opens `LogoutConfirmationModal` (a ui-kit `ConfirmationPopup` with `auth.logOutConfirmTitle`, `auth.logOutConfirmDescription`, and confirm label `buttons.logOut`). Confirming SHALL call `logout()` from `server-api/auth.api.ts`, which sends `fetch(ApiEndpoints.AUTH_LOGOUT, { method: 'POST', credentials: 'include', redirect: 'manual' })` with an `X-CSRF-Token` header when a token is held and always clears the CSRF token afterwards. The modal then logs any request failure via `console.error`, calls `useUser().reset()`, and, outside overlay mode, navigates to `ROUTES.Login`; in overlay mode the current route is kept. There is no HTML form submission.
 
 #### Scenario: Authenticated state shows the user menu
 
 - **WHEN** the user is authenticated with email `u@x.io` and `OverlayFeature.HideUserMenu` is not set
-- **THEN** the sidebar footer renders a button whose name contains `auth.signedInAs` interpolated with `u@x.io`, opening a dropdown that contains the Log out item
+- **THEN** the sidebar footer renders a button whose name contains `auth.accountMenuTrigger` interpolated with `u@x.io`, opening a dropdown that contains the Log out item
 
 #### Scenario: Unauthenticated or hidden state omits the menu
 

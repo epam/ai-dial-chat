@@ -45,6 +45,10 @@ import { getClientConfig } from '../server-api/app-config.api';
 import { AuthStatus } from '../types/auth-status';
 import { UserConfigStatus } from '../types/user-config-status';
 import {
+  toAccountMenuSections,
+  type AccountMenuLinkSection,
+} from '../utils/account-menu';
+import {
   getCatalogCreationIdentity,
   parseCatalogCreationPermissions,
 } from '../utils/catalog-creation';
@@ -120,6 +124,8 @@ export interface AppConfigState {
     projectContextTotalMaxBytes: number;
     /** Lower-case extensions, without a dot, accepted as project context files. */
     projectContextAllowedExtensions: string[];
+    /** Product and help links of the account menu, from `customVariables.launchpad.accountMenu`. */
+    accountMenuSections: AccountMenuLinkSection[];
   };
   metadata?: { resolvedAt: string; cacheTtlSeconds: number };
   /**
@@ -199,6 +205,7 @@ const INITIAL_STATE: ProviderState = {
     projectContextFileMaxBytes: DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
     projectContextTotalMaxBytes: DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
     projectContextAllowedExtensions: DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+    accountMenuSections: [],
   },
 };
 
@@ -295,6 +302,10 @@ const toProviderState = (
       projectContextAllowedExtensions: resolveExtensionList(
         response.config?.projectContextAllowedExtensions,
         DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+      ),
+      accountMenuSections: toAccountMenuSections(
+        response.config?.customVariables,
+        window.location.origin,
       ),
     },
     metadata: response.metadata,
