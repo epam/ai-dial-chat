@@ -184,8 +184,11 @@ copy or move before this lands remain as they are.
 - **Product:** is the restriction wanted for Copy/Move as well as for naming? If Product narrows it
   to naming only, drop this change and record the decision in issue #10053 (QA's second offered
   outcome).
-- **Grid paste:** does a paste inside the file manager reach `onMoveToFiles` / `onCopyFiles` with a
-  destination folder other than the browsed one, bypassing the panel? The published types do not
-  say. The guard covers either answer; task 3.4 reproduces it in a handler-level test and records
-  the finding in the PR rather than in the code.
+- **Grid paste:** closed. `@epam/ai-dial-react-file-manager` 0.5.6 has no paste path of its own:
+  its bundle contains no paste handler, and Copy / Cut only remember the selection. The destination
+  comes from `onDestinationRequest`, whose `confirm(path)` calls `handleCopyTo` / `handleMoveTo`,
+  which reach `onCopyFiles` / `onMoveToFiles`. `DialFileManagerShell` supplies
+  `onDestinationRequest`, so the destination always comes from the panel. This was read from the
+  bundle, not run in a browser; the handler test for a destination other than the browsed folder
+  pins the guard either way.
 - **Duplicate edge:** closed, see D4: the guard refuses `x copy/x copy`.

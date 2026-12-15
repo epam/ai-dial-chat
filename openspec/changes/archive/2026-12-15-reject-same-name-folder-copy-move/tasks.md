@@ -100,8 +100,9 @@ only through its root entry, as it does today, so no entry point, peer or bounda
       call, no loader state, no cache invalidation, exactly one Error notification; a paste-shaped
       call (destination folder is not the browsed folder); one conflict refuses the whole batch; a
       compliant batch and a Duplicate / rename batch run as before; a keep-both `destinationUrl`
-      that matches the destination parent (`reports (1)/reports (1)`) is refused. Record in the PR description what
-      the paste test showed about the grid's own paste path (design, Open Questions).
+      that matches the destination parent (`reports (1)/reports (1)`) is refused. The paste finding (package 0.5.6 has no
+      paste path of its own; the destination always comes from `onDestinationRequest`) is recorded in
+      the design's Open Questions and the PR description.
   - Verification: `npm run test:file -- libs/chat-hooks/src/files/useDialFileMutations/tests/useDialFileMutations.copy.spec.tsx`,
     `npm run test:file -- libs/chat-hooks/src/files/useDialFileMutations/tests/useDialFileMutations.move.spec.tsx`
 - [x] 3.5 Map the reason in `apps/chat/src/components/DialFileManagerShell/file-manager-notification-adapter.ts`:
@@ -125,8 +126,8 @@ only through its root entry, as it does today, so no entry point, peer or bounda
       no lib, app, route, context or entry point is added.
 - [ ] 4.3 Close with exactly one `npm run verify:full`; add `npm run build:quiet` only if a bundling
       concern appears (none expected: the panel is already in the lazy `./file-manager` entry).
-- [ ] 4.4 Open the PR with a title ending `(Issue #10053)`. State in its description that Product's
+- [x] 4.4 Open the PR with a title ending `(Issue #10053)`. State in its description that Product's
       confirmation of the rule is still open, and correct the earlier statement in PR #10205 that the
       Copy and Move panels needed no change.
-- [ ] 4.5 After merge, sync the delta specs into `openspec/specs/` and archive the change with
+- [x] 4.5 After merge, sync the delta specs into `openspec/specs/` and archive the change with
       `opsx:archive`.
