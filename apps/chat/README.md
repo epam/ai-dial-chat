@@ -377,9 +377,13 @@ apps/chat/
 │   ├── models/                  # App-level domain models
 │   ├── pages/                   # Route-level pages
 │   ├── server-api/              # Backend adapters — the only REST-aware layer
+│   ├── styles/                  # Global CSS and MCP App UI variables
+│   ├── tests/                   # App-level tests (routes, router)
 │   ├── types/                   # Enums and shared types (incl. ROUTES)
 │   ├── utils/                   # App-level utilities
-│   ├── main.tsx                 # Entry point
+│   ├── main.tsx                 # Entry point — mounts the data router
+│   ├── app-routes.tsx           # buildAppRoutes: the splat route tree
+│   ├── AppRoot.tsx              # Provider stack and top-level <Routes>
 │   ├── tailwind.css             # Tailwind entry
 │   └── styles.scss              # Global styles
 └── README.md                    # This file
@@ -392,29 +396,39 @@ the data, translated strings, and callbacks they need. See the
 ### Routes
 
 Route paths are declared once in the `ROUTES` enum
-(`src/types/routes.ts`); build parameterized paths with the helpers in
+(`src/types/routes.ts`) — the one exception is `/overlay-close`, declared in
+`AppRoot.tsx`; build parameterized paths with the helpers in
 `src/constants/routes.ts` rather than by string concatenation.
 
-| Route                                 | Page                                           |
-| ------------------------------------- | ---------------------------------------------- |
-| `/`                                   | Active conversation (or the new-chat composer) |
-| `/conversations/:id`                  | A specific conversation                        |
-| `/conversations/shared/:invitationId` | Accept a shared-conversation invitation        |
-| `/catalog`                            | Entity catalog                                 |
-| `/catalog/shared/:invitationId`       | Accept a shared-entity invitation              |
-| `/apps-editor`                        | Application editor                             |
-| `/toolset-editor`                     | Toolset editor                                 |
-| `/toolset-editor/callback`            | Registered OAuth redirect for toolset IdPs     |
-| `/custom-app-editor`                  | Custom application editor                      |
-| `/prompt-editor`                      | Prompt editor                                  |
-| `/skill-editor`                       | Skill editor                                   |
-| `/auth/toolset-signin`                | Interactive toolset sign-in                    |
-| `/files`                              | DIAL file manager                              |
-| `/scheduled-tasks`                    | Scheduled tasks list (feature-gated)           |
-| `/scheduled-tasks/new`                | Create a scheduled task                        |
-| `/scheduled-tasks/:scheduleId`        | Scheduled task detail and run history          |
-| `/scheduled-tasks/:scheduleId/edit`   | Edit a scheduled task                          |
-| `/login`                              | Login entry point                              |
+| Route                                 | Page                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `/`                                   | Active conversation (or the new-chat composer)                                             |
+| `/conversations/:id`                  | A specific conversation                                                                    |
+| `/conversations/shared/:invitationId` | Accept a shared-conversation invitation                                                    |
+| `/catalog`                            | Entity catalog                                                                             |
+| `/catalog/shared/:invitationId`       | Accept a shared-entity invitation                                                          |
+| `/apps-editor`                        | Application editor                                                                         |
+| `/toolset-editor`                     | Toolset editor                                                                             |
+| `/toolset-editor/callback`            | Registered OAuth redirect for toolset IdPs                                                 |
+| `/custom-app-editor`                  | Custom application editor                                                                  |
+| `/prompt-editor`                      | Prompt editor                                                                              |
+| `/skill-editor`                       | Skill editor                                                                               |
+| `/auth/toolset-signin`                | Interactive toolset sign-in                                                                |
+| `/files`                              | DIAL file manager                                                                          |
+| `/settings`, `/settings/:tab`         | Settings page with its tab rail                                                            |
+| `/usage`                              | Usage page (limits and spend)                                                              |
+| `/projects`                           | Projects list (feature-gated)                                                              |
+| `/projects/new`                       | Create a project                                                                           |
+| `/projects/view/:bucket/*`            | Project view                                                                               |
+| `/projects/edit/:bucket/*`            | Edit a project                                                                             |
+| `/projects/chat/:bucket/*`            | A conversation inside a project                                                            |
+| `/projects/shared/:invitationId`      | Accept a shared-project invitation                                                         |
+| `/scheduled-tasks`                    | Scheduled tasks list (feature-gated)                                                       |
+| `/scheduled-tasks/new`                | Create a scheduled task                                                                    |
+| `/scheduled-tasks/:scheduleId`        | Scheduled task detail and run history                                                      |
+| `/scheduled-tasks/:scheduleId/edit`   | Edit a scheduled task                                                                      |
+| `/login`                              | Login entry point                                                                          |
+| `/overlay-close`                      | Closes the overlay's external sign-in window (declared in `AppRoot.tsx`, outside `ROUTES`) |
 
 Pages are lazy-loaded behind `Suspense` and wrapped in a `RouteErrorBoundary`,
 so a failure in one route does not take the shell down.
@@ -423,26 +437,34 @@ so a failure in one route does not take the shell down.
 
 State that spans routes lives in providers under `src/context/`:
 
-| Context                       | Owns                                                    |
-| ----------------------------- | ------------------------------------------------------- |
-| `AppConfigContext`            | Server-resolved app configuration                       |
-| `UiFeaturesContext`           | Enabled UI feature flags                                |
-| `UserConfigContext`           | Per-user persisted preferences                          |
-| `ThemeContext`                | Active theme and its CSS custom properties              |
-| `ConversationsContext`        | Conversation list, selection, and mutations             |
-| `ConversationPanelContext`    | Sidebar panel state                                     |
-| `GenerationContext`           | In-flight generation and streaming state                |
-| `DeploymentsContext`          | Models, applications, and their capabilities            |
-| `PromptsContext`              | Prompts and favorites                                   |
-| `SkillsContext`               | Skills                                                  |
-| `FavoriteApplicationsContext` | Favorited applications                                  |
-| `SourcesSidebarContext`       | Conversation sources panel                              |
-| `ActiveScheduledTaskContext`  | The scheduled task being viewed or edited               |
-| `ClientChannelContext`        | Server-initiated interactions (toolset sign-in prompts) |
-| `NotificationContext`         | Toast notifications                                     |
-| `SheetNavigationContext`      | Mobile bottom-sheet navigation stack                    |
-| `context/auth`                | Session state, `SessionGuard`, and sign-in/out          |
-| `context/overlay`             | Overlay-mode bridges for the postMessage protocol       |
+| Context                         | Owns                                                                 |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `AppConfigContext`              | Server-resolved app configuration                                    |
+| `UiFeaturesContext`             | Enabled UI feature flags                                             |
+| `UserConfigContext`             | Per-user persisted preferences                                       |
+| `ThemeContext`                  | Active theme and its CSS custom properties                           |
+| `ConversationsContext`          | Conversation list, selection, and mutations                          |
+| `ConversationPanelContext`      | Sidebar panel state                                                  |
+| `GenerationContext`             | In-flight generation and streaming state                             |
+| `DeploymentsContext`            | Models, applications, and their capabilities                         |
+| `PromptsContext`                | Prompts and favorites                                                |
+| `SkillsContext`                 | Skills                                                               |
+| `FavoriteApplicationsContext`   | Favorited applications                                               |
+| `SourcesSidebarContext`         | Conversation sources panel                                           |
+| `ActiveScheduledTaskContext`    | The scheduled task being viewed or edited                            |
+| `ClientChannelContext`          | Server-initiated interactions (toolset sign-in prompts)              |
+| `NotificationContext`           | Toast notifications                                                  |
+| `OrgUnitsContext`               | The user's DIAL Core org units and the save/publish checks           |
+| `UserBudgetsContext`            | The user's DIAL Core budgets and the selected budget                 |
+| `UnsavedChangesContext`         | Dirty state of the mounted builder and the discard dialog            |
+| `ConversationDataSourceContext` | Where a conversation loads, saves and streams (regular or project)   |
+| `IsolatedModelViewContext`      | Temporary `?isolated-model-id` embed mode                            |
+| `ChatLayoutHeaderSlotContext`   | The desktop top-bar slot offered to the routed page                  |
+| `VisualizerMessageContext`      | Lets a visualizer in the canvas send a message into its conversation |
+| `CelebrationHost`               | Adapts the app to `@epam/ai-dial-celebrations`                       |
+| `MarkdownImagePolicyHost`       | Which Markdown images may load (`MARKDOWN_IMAGE_ALLOWED_ORIGINS`)    |
+| `context/auth`                  | `UserContext` — auth status, the user profile, refresh and reset     |
+| `context/overlay`               | Overlay-mode bridges for the postMessage protocol                    |
 
 ## Configuration
 
