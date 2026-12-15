@@ -37,9 +37,9 @@ describe('toAccountMenuSections', () => {
         ],
         applications: [
           {
-            label: ' Garden ',
-            href: 'https://garden.test/',
-            icon: 'dial-model-garden',
+            label: ' Application A ',
+            href: 'https://app-a.test/',
+            icon: 'dial-chat',
             opensInNewTab: true,
           },
         ],
@@ -53,9 +53,9 @@ describe('toAccountMenuSections', () => {
         items: [
           {
             id: 'applications-0',
-            label: 'Garden',
-            href: 'https://garden.test/',
-            iconKey: 'dial-model-garden',
+            label: 'Application A',
+            href: 'https://app-a.test/',
+            iconKey: 'dial-chat',
             opensInNewTab: true,
           },
         ],

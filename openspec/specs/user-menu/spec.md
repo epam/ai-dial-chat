@@ -6,7 +6,7 @@ The account menu pinned to the foot of the navigation sidebar: the identity head
 
 ## Overview
 
-`SidebarNavigation` (`apps/chat/src/components/Navigation/SidebarNavigation.tsx`) renders the `UserMenu` of `@epam/ai-dial-ui-kit` (0.17.8 and later) in the sidebar's `userMenu` slot, the same menu Launchpad, Models Garden and User Profile render. The kit draws the trigger, the header and the panel; the app supplies the data. `useAccountMenu` (`apps/chat/src/hooks/navigation/useAccountMenu.tsx`) builds the `sections` and the `appearance` prop, and `SidebarNavigation` owns the identity, the Log out flow and the focus return. The menu replaced the former `UserMenu` of `@epam/ai-dial-navigation-panel`.
+`SidebarNavigation` (`apps/chat/src/components/Navigation/SidebarNavigation.tsx`) renders the `UserMenu` of `@epam/ai-dial-ui-kit` (0.17.8 and later) in the sidebar's `userMenu` slot, the same menu the other DIAL applications render. The kit draws the trigger, the header and the panel; the app supplies the data. `useAccountMenu` (`apps/chat/src/hooks/navigation/useAccountMenu.tsx`) builds the `sections` and the `appearance` prop, and `SidebarNavigation` owns the identity, the Log out flow and the focus return. The menu replaced the former `UserMenu` of `@epam/ai-dial-navigation-panel`.
 
 ## Requirements
 
@@ -36,13 +36,13 @@ The menu SHALL show, top to bottom: the kit's identity header (name and email); 
 
 ### Requirement: Product and help links come from the client config
 
-The contract is implemented by `toAccountMenuSections` (`apps/chat/src/utils/account-menu.ts`) and exposed as `useAppConfig().config.accountMenuSections`, SHALL read `customVariables.launchpad.accountMenu` of the client config (`CUSTOM_CLIENT_VARIABLES`, forwarded unchanged by the BFF), the same value Launchpad, Models Garden and User Profile read:
+The contract is implemented by `toAccountMenuSections` (`apps/chat/src/utils/account-menu.ts`) and exposed as `useAppConfig().config.accountMenuSections`, SHALL read `customVariables.launchpad.accountMenu` of the client config (`CUSTOM_CLIENT_VARIABLES`, forwarded unchanged by the BFF), the same value the other DIAL applications read:
 
 - Only `launchpad.version === 1` with an `accountMenu` object counts; anything else yields no links.
 - `applications` then `resources` become two sections; the first 20 valid entries of each list are kept and an invalid entry takes no place.
 - An entry needs a non-empty trimmed `label` and an `href` that is an absolute `https:` URL (or `http:` on `localhost`, `127.0.0.1`, `[::1]`) without credentials. A link to Chat's own origin is left out, so one value serves every application.
 - An application opens in the same tab unless `opensInNewTab` is `true` (a non-boolean value rejects the entry). A resource always opens a new tab (`target: '_blank'`). A resource with `page` is dropped, because Chat has no content pages.
-- `icon` is one of the 16 keys of the contract, else an absolute URL, else a themes-service filename served by `ApiEndpoints.THEME_ICON`; otherwise the section default (the apps glyph, or a link glyph for a resource). `dial-chat` prefers the resolved theme's favicon; the other product icons are bundled under `apps/chat/public/account-menu/`.
+- `icon` is one of the 12 keys of the contract (eleven Tabler glyphs and `dial-chat`), else an absolute URL, else a themes-service filename served by `ApiEndpoints.THEME_ICON`; otherwise the section default (the apps glyph, or a link glyph for a resource). `dial-chat` prefers the resolved theme's favicon; its bundled fallback is `apps/chat/public/account-menu/chat-favicon.png`; another product names an absolute URL or a themes-service filename.
 - Labels are operator text and are not translated. Rows are links (`href`), never `onClick` rows.
 
 #### Scenario: A product link

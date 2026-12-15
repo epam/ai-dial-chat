@@ -27,10 +27,10 @@ const tabler = (icon: Icon): IconSource => ({ kind: 'tabler', icon });
 const product = (src: string): IconSource => ({ kind: 'product', src });
 
 /*
- * Bundled DIAL product artwork, served from `public/account-menu/`. It keeps
- * its own brand colours in every theme. The themes catalog serves only Chat's
- * own favicon, so `dial-chat` prefers it and every other product uses the
- * bundled file.
+ * Chat's own artwork, served from `public/account-menu/`; it keeps its brand
+ * colours in every theme. `dial-chat` prefers the theme favicon and falls back
+ * to the bundled file. Other products name an image URL or a themes-service
+ * file in `icon` instead of a bundled key.
  */
 const ICON_SOURCES: Record<AccountMenuIconKey, IconSource> = {
   apps: tabler(IconApps),
@@ -44,11 +44,7 @@ const ICON_SOURCES: Record<AccountMenuIconKey, IconSource> = {
   'player-play': tabler(IconPlayerPlay),
   'plug-connected': tabler(IconPlugConnected),
   'shield-lock': tabler(IconShieldLock),
-  'dial-model-garden': product('/account-menu/model-garden-favicon.svg'),
   'dial-chat': product('/account-menu/chat-favicon.png'),
-  'dial-launchpad': product('/account-menu/launchpad-favicon.svg'),
-  'dial-user-profile': product('/account-menu/user-portal-favicon.svg'),
-  'dial-proxy': product('/account-menu/dial-proxy.svg'),
 };
 
 const APPLICATION_FALLBACK: IconSource = tabler(IconApps);

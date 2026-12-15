@@ -699,9 +699,9 @@ describe('SidebarNavigation', () => {
                 items: [
                   {
                     id: 'applications-0',
-                    label: 'Model Garden',
-                    href: 'https://garden.example.com/',
-                    iconKey: 'dial-model-garden',
+                    label: 'Application A',
+                    href: 'https://app-a.example.com/',
+                    iconKey: 'dial-chat',
                     opensInNewTab: false,
                   },
                 ],
@@ -742,8 +742,8 @@ describe('SidebarNavigation', () => {
 
         const row = getRow('applications-0');
         expect(row).toMatchObject({
-          label: 'Model Garden',
-          href: 'https://garden.example.com/',
+          label: 'Application A',
+          href: 'https://app-a.example.com/',
         });
         expect(row.target).toBeUndefined();
         expect(row.iconSrc).toBeTruthy();

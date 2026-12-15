@@ -395,7 +395,7 @@ build.
 The sidebar's user menu is the kit `UserMenu` (`@epam/ai-dial-ui-kit` 0.17.8+),
 fed by `useAccountMenu`: the header shows the name and email; the product and
 help link sections come from `customVariables.launchpad.accountMenu` in the
-client config (the contract Launchpad, Models Garden and User Profile read,
+client config (the contract shared with the other DIAL applications,
 parsed by `utils/account-menu.ts`; a link to Chat's own origin is skipped); then
 Settings and Reset tour; then an Appearance submenu over the theme options
 (hidden with fewer than two themes or under `hide-user-settings`); then Log out.

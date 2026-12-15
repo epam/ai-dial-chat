@@ -3,7 +3,7 @@ import { AccountMenuSectionId } from '../types/account-menu';
 
 /*
  * The account menu's product and help links, read from the `accountMenu`
- * object that Launchpad defines inside `customVariables.launchpad`
+ * object of the shared `customVariables.launchpad` entry
  * (CUSTOM_CLIENT_VARIABLES). One value serves every DIAL application, so the
  * rules below are the shared contract. Every invalid entry is dropped on its
  * own; the parser never throws.
@@ -11,10 +11,13 @@ import { AccountMenuSectionId } from '../types/account-menu';
 
 /* The `launchpad` object version that carries `accountMenu`. */
 export const LAUNCHPAD_CONFIG_VERSION = 1;
-/* Per list, counting valid entries only, as in Launchpad. */
+/* Per list, counting valid entries only, as the shared contract says. */
 export const MAX_ACCOUNT_MENU_ENTRIES = 20;
 
-/* The icon keys of the contract: Tabler glyphs, and `dial-` product artwork. */
+/*
+ * The icon keys of the contract: Tabler glyphs, and `dial-chat` for Chat's own
+ * artwork. Any other product icon is an absolute URL or a themes-service file.
+ */
 export const ACCOUNT_MENU_ICON_KEYS = [
   'apps',
   'book',
@@ -27,11 +30,7 @@ export const ACCOUNT_MENU_ICON_KEYS = [
   'player-play',
   'plug-connected',
   'shield-lock',
-  'dial-model-garden',
   'dial-chat',
-  'dial-launchpad',
-  'dial-user-profile',
-  'dial-proxy',
 ] as const;
 
 export type AccountMenuIconKey = (typeof ACCOUNT_MENU_ICON_KEYS)[number];
@@ -130,8 +129,8 @@ const toApplication = (
 };
 
 /*
- * A resource opens a new tab. A `page` entry names a Launchpad content page,
- * which Chat does not have; it is dropped, as is an entry naming both.
+ * A resource opens a new tab. A `page` entry names a content page of the
+ * host that defines the contract, which Chat does not have; it is dropped.
  */
 const toResource = (
   entry: Record<string, unknown>,
