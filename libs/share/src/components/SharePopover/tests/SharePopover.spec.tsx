@@ -759,3 +759,96 @@ describe('SharePopover — loading', () => {
     expect(screen.getByDisplayValue(editUrl)).toBeTruthy();
   });
 });
+
+describe('SharePopover — dependenciesSlot', () => {
+  const SLOT_TEXT = 'Included in the link';
+  const LOADING_TEXT = 'Creating share link…';
+
+  const getSlotContainer = () =>
+    // eslint-disable-next-line testing-library/no-node-access -- the scroll container has no role of its own
+    screen.getByText(SLOT_TEXT).parentElement as HTMLElement;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('renders the slot after the expiry note, below the link controls', () => {
+    render(
+      <SharePopover
+        {...makeProps({ dependenciesSlot: <h2>{SLOT_TEXT}</h2> })}
+      />,
+    );
+
+    const slot = screen.getByText(SLOT_TEXT);
+    const expiry = screen.getByText(EXPIRY_NOTE);
+    const link = screen.getByDisplayValue(ITEM_URL);
+    expect(
+      expiry.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      link.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+  });
+
+  it('holds the slot in a container that scrolls vertically and never overflows sideways', () => {
+    render(
+      <SharePopover
+        {...makeProps({ dependenciesSlot: <h2>{SLOT_TEXT}</h2> })}
+      />,
+    );
+
+    const classNames = getSlotContainer().className.split(' ');
+    expect(classNames).toEqual(
+      expect.arrayContaining([
+        'overflow-y-auto',
+        'overflow-x-hidden',
+        'max-w-full',
+        'min-w-0',
+      ]),
+    );
+    expect(classNames.some((name) => name.startsWith('max-h-'))).toBe(true);
+  });
+
+  it('uses logical spacing only and hardcodes no color or typography in the slot container', () => {
+    render(
+      <SharePopover
+        {...makeProps({ dependenciesSlot: <h2>{SLOT_TEXT}</h2> })}
+      />,
+    );
+
+    const { className } = getSlotContainer();
+    expect(className).not.toMatch(/(^|\s)-?(m|p)[lr]-|(^|\s)(left|right)-/);
+    expect(className).not.toMatch(/(^|\s)(text|bg|border|font|dial)-/);
+  });
+
+  it('renders nothing extra without a slot', () => {
+    render(<SharePopover {...makeProps()} />);
+
+    expect(screen.queryByText(SLOT_TEXT)).toBeNull();
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- asserting the absence of the scroll container
+    expect(document.querySelector('.overflow-y-auto')).toBeNull();
+  });
+
+  it('does not repeat the slot text in its own status region while the link loads', () => {
+    vi.useFakeTimers();
+    render(
+      <SharePopover
+        {...makeProps({
+          url: undefined,
+          isLoading: true,
+          dependenciesSlot: <h2>{SLOT_TEXT}</h2>,
+        })}
+      />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    const announcements = screen
+      .getAllByRole('status')
+      .map((region) => region.textContent);
+    expect(announcements).toContain(LOADING_TEXT);
+    expect(announcements.some((text) => text?.includes(SLOT_TEXT))).toBe(false);
+  });
+});

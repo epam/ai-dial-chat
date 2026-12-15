@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { ShareLinkAccess } from '../types/share';
 
 /** All user-visible strings in {@link SharePopoverProps}, with English defaults. */
@@ -128,6 +129,8 @@ export interface SharePopoverProps {
   onAccessChange: (access: ShareLinkAccess[]) => void;
   /** Called when the popover should close. */
   onClose: () => void;
+  /** Content the host places after the expiry note, inside a container that scrolls vertically when it outgrows the popover. The popover knows nothing about it and never repeats its text in its own status region. Omitted means nothing is rendered. */
+  dependenciesSlot?: ReactNode;
   /** Overrides for user-visible strings. All fields have English defaults. */
   labels?: SharePopoverLabels;
   /** CSS class applied to the popover container. */

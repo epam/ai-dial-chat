@@ -8,7 +8,6 @@ export enum ShareI18nKeys {
   VisibilityNoteConversation = 'share.visibilityNoteConversation',
   VisibilityNoteProject = 'share.visibilityNoteProject',
   VisibilityNoteEditProject = 'share.visibilityNoteEditProject',
-  NestedItemsNote = 'share.nestedItemsNote',
   CopiedButtonLabel = 'share.copiedButtonLabel',
   LinkAriaLabel = 'share.linkAriaLabel',
   ExpiryNote = 'share.expiryNote',

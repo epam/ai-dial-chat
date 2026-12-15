@@ -1,17 +1,32 @@
+import { ShareDependencyErrorCode } from '@epam/ai-dial-chat-api-client';
 import * as chatHooksModuleSharing from '@epam/ai-dial-chat-hooks/sharing';
+import { PublishDependencyType } from '@epam/ai-dial-publish-panel';
 import { ShareLinkAccess, type SharePopoverProps } from '@epam/ai-dial-share';
-import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advanceSkeletonTime,
+  getStatusRegions,
+  queryBusyRegion,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import {
   ButtonsI18nKeys,
+  PublishI18nKeys,
   ShareI18nKeys,
 } from '../../../constants/translation-keys';
 import { shareApi } from '../../../server-api/api-client';
 import ShareConversationPopoverContainer from '../ShareConversationPopoverContainer';
 
-const { mockSharePopover, mockT } = vi.hoisted(() => ({
-  mockSharePopover: vi.fn((_props: SharePopoverProps) => null),
+const { mockSharePopover, mockT, mockResolveIcon } = vi.hoisted(() => ({
+  mockSharePopover: vi.fn(
+    (props: SharePopoverProps) => props.dependenciesSlot ?? null,
+  ),
   mockT: vi.fn((key: string, _options?: Record<string, unknown>) => key),
+  mockResolveIcon: vi.fn(),
+}));
+
+vi.mock('../../../hooks/publish/usePublishDependencyIconResolver', () => ({
+  usePublishDependencyIconResolver: () => mockResolveIcon,
 }));
 
 vi.mock('@epam/ai-dial-chat-hooks/sharing', async (importOriginal) => {
@@ -72,6 +87,8 @@ describe('ShareConversationPopoverContainer', () => {
     expect(chatHooksModuleSharing.useShareLink).toHaveBeenCalledWith(
       shareApi,
       'path-1',
+      undefined,
+      { resolveDependencyIconUrl: mockResolveIcon },
     );
 
     expect(mockSharePopover).toHaveBeenCalledWith(
@@ -246,5 +263,165 @@ describe('ShareConversationPopoverContainer', () => {
       }),
       undefined,
     );
+  });
+
+  describe('dependency block', () => {
+    const toolset = {
+      id: 'toolsets/b/Search__1.0.0',
+      name: 'Search',
+      type: PublishDependencyType.Toolset,
+      location: '',
+    };
+    const skill = {
+      id: 'skills/other/Docs',
+      name: 'Docs',
+      type: PublishDependencyType.Skill,
+      location: '',
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const getLastProps = (): SharePopoverProps => {
+      const calls = mockSharePopover.mock.calls;
+      return calls[calls.length - 1][0];
+    };
+
+    it('lists what the conversation link grants and what it leaves out, worded for a conversation', () => {
+      mockUseShareLink({
+        dependencies: {
+          isComplete: true,
+          shared: [toolset],
+          notShared: [skill],
+        },
+      });
+
+      render(
+        <ShareConversationPopoverContainer
+          conversationPath="path-7"
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByRole('region', {
+          name: ShareI18nKeys.DependenciesIncludedTitle,
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('region', {
+          name: ShareI18nKeys.DependenciesNotSharedTitle,
+        }),
+      ).toBeTruthy();
+      expect(mockT).toHaveBeenCalledWith(
+        ShareI18nKeys.DependenciesIncludedDescription,
+        expect.objectContaining({
+          entity: PublishI18nKeys.DependenciesEntityConversation,
+        }),
+      );
+    });
+
+    it('never describes edit access, because a conversation link is view-only', () => {
+      mockUseShareLink({
+        dependencies: { isComplete: true, shared: [toolset], notShared: [] },
+      });
+
+      render(
+        <ShareConversationPopoverContainer
+          conversationPath="path-7"
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.queryByText(ShareI18nKeys.DependenciesIncludedDescriptionEdit),
+      ).toBeNull();
+    });
+
+    it('draws one dependency skeleton while the first link is created', () => {
+      vi.useFakeTimers();
+      mockUseShareLink({ isLoading: true });
+
+      render(
+        <ShareConversationPopoverContainer
+          conversationPath="path-8"
+          onClose={vi.fn()}
+        />,
+      );
+      act(() => {
+        advanceSkeletonTime(10_000);
+      });
+
+      expect(queryBusyRegion()).toBeTruthy();
+      expect(getStatusRegions().map((region) => region.textContent)).toContain(
+        ShareI18nKeys.DependenciesLoading,
+      );
+    });
+
+    it('shows the named text of a refused dependency application in place of the generic error', () => {
+      mockUseShareLink({
+        error: new Error('refused'),
+        dependencyError: {
+          code: ShareDependencyErrorCode.ShareDependencyRejected,
+          resourceUrl: 'applications/b/Agent__1.0.0',
+        },
+      });
+
+      render(
+        <ShareConversationPopoverContainer
+          conversationPath="path-9"
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(getLastProps().labels?.errorTitle).toBe(
+        ShareI18nKeys.ErrorDependencyRejected,
+      );
+      expect(mockT).toHaveBeenCalledWith(
+        ShareI18nKeys.ErrorDependencyRejected,
+        {
+          entity: PublishI18nKeys.DependenciesEntityConversation,
+          name: 'Agent',
+        },
+      );
+    });
+
+    it('keeps the generic error text for any other failure', () => {
+      mockUseShareLink({ error: new Error('network down') });
+
+      render(
+        <ShareConversationPopoverContainer
+          conversationPath="path-10"
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(getLastProps().labels?.errorTitle).toBe(ShareI18nKeys.ErrorTitle);
+    });
+
+    it('keeps the labels and the slot element stable across a re-render with the same data', () => {
+      mockUseShareLink({
+        dependencies: { isComplete: true, shared: [toolset], notShared: [] },
+      });
+      const { rerender } = render(
+        <ShareConversationPopoverContainer
+          conversationPath="path-11"
+          onClose={vi.fn()}
+        />,
+      );
+      const first = getLastProps();
+
+      rerender(
+        <ShareConversationPopoverContainer
+          conversationPath="path-11"
+          onClose={vi.fn()}
+        />,
+      );
+      const second = getLastProps();
+
+      expect(second.labels).toBe(first.labels);
+      expect(second.dependenciesSlot).toBe(first.dependenciesSlot);
+    });
   });
 });

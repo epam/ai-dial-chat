@@ -1576,7 +1576,6 @@
     "visibilityNoteConversation": "This conversation and its updates will be visible to users with the link.",
     "visibilityNoteProject": "This project, its chats and its updates will be visible to users with the link.",
     "visibilityNoteEditProject": "Anyone with the link will be able to view and edit this project and chat in it.",
-    "nestedItemsNote": "Nested items such as prompts and files aren't shared automatically — share them separately so the app works correctly.",
     "copiedButtonLabel": "Copied",
     "linkAriaLabel": "Share link",
     "expiryNote_one": "This link is active for {{count}} day.",

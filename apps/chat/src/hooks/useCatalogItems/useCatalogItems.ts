@@ -102,7 +102,6 @@ interface UseCatalogItemsParams {
 
 interface UseCatalogItemsResult {
   quickAppSchemaId: string | undefined;
-  quickAppDeploymentIds: Set<string>;
   catalogItems: CatalogItem[];
   visibleCatalogItems: CatalogItem[];
   reconciledFilterTopics: Set<string>;
@@ -164,18 +163,6 @@ export const useCatalogItems = ({
   const runnerSchemaIds = useMemo(
     () => getRunnerSchemas(schemas).map((schema) => schema.id),
     [schemas],
-  );
-
-  const quickAppDeploymentIds = useMemo(
-    () =>
-      new Set(
-        quickAppSchemaId
-          ? deployments
-              .filter((d) => d.applicationTypeSchemaId === quickAppSchemaId)
-              .map((d) => d.id)
-          : [],
-      ),
-    [deployments, quickAppSchemaId],
   );
 
   const promptOverviewLabels: PromptOverviewLabels = useMemo(
@@ -405,7 +392,6 @@ export const useCatalogItems = ({
 
   return {
     quickAppSchemaId,
-    quickAppDeploymentIds,
     catalogItems,
     visibleCatalogItems,
     reconciledFilterTopics,

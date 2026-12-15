@@ -1,0 +1,91 @@
+import type { ShareDependencies } from '@epam/ai-dial-chat-hooks/sharing';
+import {
+  PublishDependenciesList,
+  PublishDependencyType,
+  type PublishDependency,
+} from '@epam/ai-dial-publish-panel';
+import type { ShareLinkAccess } from '@epam/ai-dial-share';
+import {
+  Notification,
+  NotificationType,
+  NotificationVariant,
+  useSkeletonTiming,
+} from '@epam/ai-dial-ui-kit';
+import type { FC } from 'react';
+import { memo, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ShareI18nKeys } from '../../constants/translation-keys';
+import type { PublishDependenciesEntityKey } from '../../utils/publish';
+import { getShareDependenciesLabels } from '../../utils/share';
+
+/** Props for `ShareDependenciesSection`. */
+interface Props {
+  /** What the link grants and what it does not; `undefined` until the first answer arrives or when the item has no dependencies in the sharing model. */
+  dependencies: ShareDependencies | undefined;
+  /** Whether a link is being created; the skeleton is drawn only until the first answer has arrived, so a later request keeps the lists on screen. */
+  isLoading: boolean;
+  /** The access level the sharer has selected, which the "Included in the link" description follows at once. */
+  access: ShareLinkAccess[];
+  /** Key of the lowercase noun naming what is being shared, spliced into the descriptions and the notice. */
+  entityKey: PublishDependenciesEntityKey;
+}
+
+const NO_DEPENDENCIES: PublishDependency[] = [];
+
+/**
+ * The dependency block of the share popover: "Included in the link" and "Not shared" lists, one skeleton for both
+ * while the first answer is awaited, and a notice when the dependencies could not be fully read. Both lists stay
+ * mounted so their announcement regions exist before their text changes.
+ */
+const ShareDependenciesSection: FC<Props> = ({
+  dependencies,
+  isLoading,
+  access,
+  entityKey,
+}) => {
+  const { t } = useTranslation();
+  const isFirstLoad = isLoading && dependencies == null;
+  /* Same flag and options as the list's own timing, so the notice waits out the skeleton exactly as the rows do. */
+  const { showContent } = useSkeletonTiming(isFirstLoad);
+  const isIncomplete = dependencies != null && !dependencies.isComplete;
+  const shared = isIncomplete
+    ? NO_DEPENDENCIES
+    : (dependencies?.shared ?? NO_DEPENDENCIES);
+  const notShared = isIncomplete
+    ? NO_DEPENDENCIES
+    : (dependencies?.notShared ?? NO_DEPENDENCIES);
+  const hasApplication = shared.some(
+    ({ type }) => type === PublishDependencyType.Application,
+  );
+
+  const labels = useMemo(
+    () => getShareDependenciesLabels(t, entityKey, access, hasApplication),
+    [t, entityKey, access, hasApplication],
+  );
+
+  return (
+    <>
+      {isIncomplete && showContent && (
+        <Notification
+          type={NotificationType.SectionMessage}
+          variant={NotificationVariant.Warning}
+          role="status"
+          message={t(ShareI18nKeys.DependenciesIncompleteNotice, {
+            entity: t(entityKey),
+          })}
+        />
+      )}
+      <PublishDependenciesList
+        dependencies={shared}
+        isLoading={isFirstLoad}
+        labels={labels.included}
+      />
+      <PublishDependenciesList
+        dependencies={notShared}
+        labels={labels.notShared}
+      />
+    </>
+  );
+};
+
+export default memo(ShareDependenciesSection);
