@@ -1,0 +1,39 @@
+%% C4 Dynamic — sending a message and streaming the answer
+%% Facts: docs/architecture.md (API layer, SSE streaming, Authentication),
+%% apps/chat-api/src/conversations/conversation-generation.controller.ts,
+%% apps/chat-api/src/conversations/dto/send-completion.dto.ts (clientChannelId),
+%% generation/generation-api-selector.service.ts (Chat Completions vs Responses).
+
+sequenceDiagram
+    autonumber
+    actor User
+    participant SPA as Chat SPA<br/>(apps/chat)
+    participant BFF as Chat API / BFF<br/>(apps/chat-api)
+    participant IdP as OIDC provider
+    participant Core as DIAL Core
+
+    User->>SPA: Types a message, presses Send
+    SPA->>BFF: POST /api/v1/client-channel/subscribe (SSE, opened on demand)
+    BFF->>Core: Open client channel
+    BFF-->>SPA: : init, then channel id
+    SPA->>BFF: POST /api/v1/conversations/completions<br/>cookie, X-CSRF-Token, X-DIAL-BUDGET, clientChannelId
+    Note over BFF: SessionGuard decrypts the cookie,<br/>CSRF guard checks token and origin
+    opt Access token is about to expire (under 60 s)
+        BFF->>IdP: Refresh token exchange
+        IdP-->>BFF: New tokens (cookie rewritten)
+    end
+    Note over BFF: Selects Chat Completions or Responses<br/>for the deployment and registers the generation
+    BFF->>Core: Completion request (user bearer token)
+    loop Streaming
+        Core-->>BFF: Chunks
+        BFF-->>SPA: data: {json} (SSE, : keepalive every 15 s)
+        SPA-->>User: Renders tokens, stages, attachments
+    end
+    opt Toolset or external service needs sign-in
+        Core-->>BFF: Sign-in event on the client channel
+        BFF-->>SPA: Event on the client-channel SSE
+        SPA-->>User: Sign-in dialog
+    end
+    BFF->>Core: Persist the conversation to storage<br/>(backend-owned, also when the browser has left)
+    BFF-->>SPA: Close the SSE response
+    Note over SPA,BFF: Lost connection or 45 s silence:<br/>SPA re-fetches and rejoins via completions/attach

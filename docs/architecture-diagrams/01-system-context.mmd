@@ -1,0 +1,39 @@
+%% C4 Level 1 — System Context
+%% DIAL Chat as one box: who uses it and which external systems it depends on.
+%% Facts: docs/architecture.md (Overview, Overlay, Custom Viewers, Theming,
+%% apps/chat-api), docs/managed-config-schema.md, docs/observability.md.
+
+flowchart TB
+    user(["<b>Chat user</b><br/>[Person]<br/>Talks to models and agents,<br/>manages chats, projects,<br/>catalog entities and files"])
+    host(["<b>Embedding host page</b><br/>[Person / third-party site]<br/>Hosts the chat in an iframe<br/>through the overlay protocol"])
+
+    chat["<b>AI DIAL Chat</b><br/>[Software system]<br/>Web chat over DIAL Core:<br/>conversations, catalog, projects,<br/>scheduled tasks, MCP Apps"]
+
+    idp["<b>OIDC identity provider</b><br/>[External system]<br/>Keycloak / Auth0 / Okta / Entra"]
+    core["<b>DIAL Core</b><br/>[External system]<br/>Deployments, completions, storage,<br/>sharing, publication, MCP proxy,<br/>client channel, budgets"]
+    analytics["<b>DIAL Analytics</b><br/>[External system, optional]<br/>Usage history and spend totals"]
+    themes["<b>Themes host</b><br/>[External system]<br/>config.json, branding assets,<br/>celebration packs"]
+    studio["<b>DIAL Config Studio</b><br/>[External system, optional]<br/>Published managed configuration"]
+    git["<b>GitHub / GitLab</b><br/>[External system, optional]<br/>Markdown content sources"]
+    iframes["<b>Embedded third-party UIs</b><br/>[External system]<br/>Custom viewers, Quick App editors,<br/>visualizers, MCP tool UIs"]
+    otel["<b>Observability backend</b><br/>[External system, optional]<br/>Prometheus scraper / OTLP collector"]
+
+    user -->|"Uses<br/>[HTTPS, browser]"| chat
+    host -->|"Embeds and controls<br/>[iframe + postMessage]"| chat
+
+    chat -->|"Signs users in<br/>[OIDC Authorization Code + PKCE]"| idp
+    chat -->|"Calls on the user's behalf<br/>[HTTPS REST + SSE, bearer token]"| core
+    chat -->|"Reads usage<br/>[HTTPS, DIAL SDK]"| analytics
+    chat -->|"Reads themes and packs<br/>[HTTPS, verified reads]"| themes
+    chat -.->|"Reads published snapshot<br/>[via DIAL Core route]"| studio
+    chat -->|"Reads Markdown and images<br/>[HTTPS, server-side token]"| git
+    chat -->|"Renders in sandboxed iframes<br/>[postMessage]"| iframes
+    chat -.->|"Exports metrics / traces / logs<br/>[OpenTelemetry]"| otel
+
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+    classDef system fill:#1168bd,stroke:#0b4884,color:#ffffff
+    classDef external fill:#999999,stroke:#6b6b6b,color:#ffffff
+
+    class user,host person
+    class chat system
+    class idp,core,analytics,themes,studio,git,iframes,otel external

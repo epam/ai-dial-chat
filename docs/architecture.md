@@ -1327,6 +1327,7 @@ Import direction is enforced by lint. Every Nx project carries exactly one `type
 
 ## Related
 
+- [Architecture Diagrams (C4)](architecture-diagrams/README.md) — context, container, component and dynamic diagrams of this document
 - [Legacy Chat Migration Guide](legacy-chat-migration-guide.md) — moving a deployment from the legacy DIAL Chat to 1.0
 - [Chat Overlay Migration Guide](chat-overlay-migration-guide.md) — embedding and migrating from the legacy overlay
 - [Custom Viewers](custom-viewers.md) — an application's own iframe UI in place of the conversation view

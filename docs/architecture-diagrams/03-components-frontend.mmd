@@ -1,0 +1,65 @@
+%% C4 Level 3 — Components of the Chat SPA (apps/chat)
+%% Facts: docs/architecture.md (apps/chat — Frontend, State management,
+%% API layer, SSE streaming, Module boundary rules).
+%% Lint rules shown as edge labels: views import only types from server-api;
+%% fetch is allowed only inside server-api.
+
+flowchart TB
+    bff["<b>Chat API (BFF)</b><br/>[Container: apps/chat-api]"]
+    hostpage(["<b>Embedding host</b><br/>[via ChatOverlay]"])
+
+    subgraph spa["Chat SPA — apps/chat"]
+        direction TB
+        entry["<b>Router + AppRoot</b><br/>main.tsx, app-routes.tsx, AppRoot.tsx<br/>createBrowserRouter, provider stack,<br/>lazy routes (app/app.tsx)"]
+        pages["<b>Pages</b><br/>pages/*<br/>Conversation, Projects, Catalog editors,<br/>File manager, Scheduled tasks, Settings"]
+        components["<b>App components</b><br/>components/*<br/>Navigation, ConversationView, CustomViewer,<br/>adapters that fill lib *Labels with t()"]
+        contexts["<b>Context providers</b><br/>context/*<br/>User, AppConfig, UiFeatures, Theme,<br/>Conversations, Deployments, Generation,<br/>ClientChannel, UserBudgets, …"]
+        overlayCtx["<b>OverlayContext</b><br/>context/overlay<br/>Handshake, request routing to page bridges,<br/>events to the host"]
+        hooks["<b>App hooks</b><br/>hooks/*<br/>Bind configured clients to chat-hooks,<br/>loaders and controllers"]
+        serverApi["<b>server-api</b><br/>server-api/*<br/>base.ts (CSRF, budget, 401 handling),<br/>chat-stream.api.ts (SSE), api-client.ts"]
+        i18n["<b>i18n</b><br/>i18n/*, constants/i18n-keys<br/>react-i18next, RTL dir"]
+    end
+
+    subgraph libs["@epam/* libraries (libs/*)"]
+        direction TB
+        featureLibs["<b>Feature libs</b> [type:ui]<br/>catalog, conversation-input, conversation-messages,<br/>navigation-panel, projects, publish-panel, share,<br/>scheduled-tasks, attachment-canvas, mcp-apps, …"]
+        chatHooks["<b>chat-hooks</b> [type:hooks]<br/>Headless hooks and DIAL Core adapters;<br/>accepts an already-configured client"]
+        apiClient["<b>chat-api-client</b> [type:api-client]<br/>Generated OpenAPI client"]
+        shared["<b>chat-shared, chat-overlay,<br/>visualizer-connector</b> [type:shared]<br/>Domain types, utils, protocols"]
+        uikit["<b>@epam/ai-dial-ui-kit</b><br/>[External package]<br/>Design-system components"]
+    end
+
+    entry --> contexts
+    entry --> pages
+    pages --> components
+    pages --> hooks
+    components --> hooks
+    components --> featureLibs
+    pages -. "type imports only" .-> serverApi
+    components -. "type imports only" .-> serverApi
+    contexts --> serverApi
+    contexts --> hooks
+    hooks --> serverApi
+    hooks --> chatHooks
+    serverApi --> apiClient
+    chatHooks -. "types and operation signatures" .-> apiClient
+    chatHooks --> shared
+    featureLibs --> shared
+    featureLibs --> uikit
+    components --> i18n
+    overlayCtx --- contexts
+    hostpage -->|postMessage| overlayCtx
+
+    serverApi -->|"fetch, credentials: include<br/>REST + SSE /api/v1/*"| bff
+
+    classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000000
+    classDef lib fill:#c6dff7,stroke:#5d82a8,color:#000000
+    classDef external fill:#999999,stroke:#6b6b6b,color:#ffffff
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+
+    class bff container
+    class entry,pages,components,contexts,overlayCtx,hooks,serverApi,i18n component
+    class featureLibs,chatHooks,apiClient,shared lib
+    class uikit external
+    class hostpage person

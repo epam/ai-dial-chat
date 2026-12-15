@@ -1,0 +1,60 @@
+%% C4 Level 2 — Containers
+%% The deployable/runnable units of AI DIAL Chat and how they talk.
+%% Facts: docs/architecture.md (Monorepo & Tooling, apps/chat-api, Overlay),
+%% docs/mcp-apps.md. Images: ai-dial-chat (BFF + SPA + overlay sandbox),
+%% ai-dial-chat-bff (BFF only), ai-dial-chat-mcp-app-sandbox.
+
+flowchart TB
+    user(["<b>Chat user</b><br/>[Person]"])
+    hostpage(["<b>Embedding host page</b><br/>[Third-party site]"])
+
+    subgraph browser["Browser"]
+        direction TB
+        overlay["<b>ChatOverlay</b><br/>[Library: @epam/ai-dial-chat-overlay]<br/>Host-side iframe + postMessage client"]
+        spa["<b>Chat SPA</b><br/>[Container: React 19, Vite — apps/chat]<br/>Routing, provider stack, pages,<br/>composed from @epam/* libraries"]
+        sandboxPage["<b>MCP App sandbox page</b><br/>[Separate origin]<br/>Double-iframe proxy around<br/>untrusted tool HTML"]
+    end
+
+    subgraph server["AI DIAL Chat deployment"]
+        direction TB
+        bff["<b>Chat API (BFF)</b><br/>[Container: NestJS 12 — apps/chat-api]<br/>OIDC + encrypted cookie session, CSRF,<br/>DIAL Core proxy, generation pipeline,<br/>SSE relay, client config, static SPA"]
+        cache[("<b>In-process caches</b><br/>[Keyv memory LRU, 100 entries;<br/>ImmutableResourceStore, 16 MiB]")]
+        sandbox["<b>MCP App sandbox</b><br/>[Container: NestJS — apps/mcp-app-sandbox]<br/>Serves the sandbox-proxy page"]
+        overlaySandbox["<b>Overlay sandbox</b><br/>[Static page — apps/chat-overlay-sandbox]<br/>Test host for overlay scenarios"]
+    end
+
+    idp["<b>OIDC identity provider</b><br/>[External]"]
+    core["<b>DIAL Core</b><br/>[External]"]
+    analytics["<b>DIAL Analytics</b><br/>[External, optional]"]
+    themes["<b>Themes host</b><br/>[External]"]
+    git["<b>GitHub / GitLab</b><br/>[External, optional]"]
+
+    user -->|Uses| spa
+    hostpage --> overlay
+    overlay -->|"iframe + postMessage<br/>(ALLOWED_IFRAME_ORIGINS)"| spa
+
+    spa -->|"REST + SSE, /api/v1/*<br/>[HTTPS, session cookie,<br/>X-CSRF-Token, X-DIAL-BUDGET]"| bff
+    bff -->|"index.html with CSP nonce,<br/>hashed assets (.br/.gz)"| spa
+    spa -->|"AppFrame loads<br/>[iframe]"| sandboxPage
+    sandboxPage -. served by .-> sandbox
+
+    bff --- cache
+    bff -->|"Authorization Code + PKCE,<br/>token refresh, logout"| idp
+    bff -->|"REST + SSE<br/>[@epam/ai-dial-typescript-sdk,<br/>user bearer token]"| core
+    bff -->|"Usage history<br/>[DIAL SDK]"| analytics
+    bff -->|"Theme catalog, assets, packs<br/>[size + SHA-256 verified]"| themes
+    bff -->|"Markdown proxy"| git
+
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef lib fill:#85bbf0,stroke:#5d82a8,color:#000000
+    classDef store fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef fixture fill:#d9e8f7,stroke:#5d82a8,color:#000000,stroke-dasharray: 4 3
+    classDef external fill:#999999,stroke:#6b6b6b,color:#ffffff
+
+    class user,hostpage person
+    class spa,bff,sandbox container
+    class overlay lib
+    class sandboxPage,overlaySandbox fixture
+    class cache store
+    class idp,core,analytics,themes,git external

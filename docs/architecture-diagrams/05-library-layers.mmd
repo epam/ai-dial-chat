@@ -1,0 +1,40 @@
+%% Library layers and allowed import directions (lint-enforced)
+%% Facts: docs/architecture.md "Module boundary rules", eslint.config.mjs,
+%% tools/module-boundaries.spec.mjs. Solid = allowed; dashed = guarded edge.
+
+flowchart TB
+    app["<b>type:app</b><br/>apps/chat"]
+    fixture["<b>type:fixture</b><br/>apps/chat-overlay-sandbox, apps/mcp-app-sandbox,<br/>tools/*-consumer-fixture"]
+    backend["<b>type:backend</b><br/>apps/chat-api<br/>(imports nothing from the workspace)"]
+
+    hooks["<b>type:hooks</b><br/>libs/chat-hooks<br/>non-rendering code only"]
+    ui["<b>type:ui</b><br/>every other feature lib<br/>(catalog, conversation-*, projects, …)"]
+    apiClient["<b>type:api-client</b><br/>libs/chat-api-client<br/>generated, imports nothing"]
+    shared["<b>type:shared</b><br/>libs/chat-shared, libs/chat-overlay,<br/>libs/visualizer-connector"]
+
+    app --> hooks
+    app --> ui
+    app --> apiClient
+    app --> shared
+
+    fixture --> hooks
+    fixture --> ui
+    fixture --> shared
+
+    hooks --> apiClient
+    hooks --> shared
+    hooks -. "types, enums, pure functions only —<br/>never a use* hook or component" .-> ui
+
+    ui --> shared
+    ui --> ui
+    ui -. "only libs/toolset-editor<br/>(scoped entries ./oauth, ./utils)" .-> hooks
+
+    shared --> shared
+
+    classDef appNode fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef libNode fill:#85bbf0,stroke:#5d82a8,color:#000000
+    classDef isolated fill:#c6dff7,stroke:#5d82a8,color:#000000
+
+    class app,fixture appNode
+    class hooks,ui,shared libNode
+    class apiClient,backend isolated

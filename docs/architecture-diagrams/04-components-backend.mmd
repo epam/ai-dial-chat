@@ -1,0 +1,81 @@
+%% C4 Level 3 — Components of the Chat API / BFF (apps/chat-api)
+%% Domains are grouped; one box can stand for several src/<domain> folders.
+%% Every domain request passes the HTTP pipeline and the global guards.
+%% Facts: docs/architecture.md (apps/chat-api — Backend, Domain structure,
+%% API surface, Authentication), apps/chat-api/README.md.
+
+flowchart LR
+    spa["<b>Chat SPA</b><br/>[Container: apps/chat]"]
+
+    subgraph bff["Chat API (BFF) — apps/chat-api, NestJS 12, global prefix /api"]
+        direction LR
+        pipeline["<b>HTTP pipeline</b><br/>main.ts, app/<br/>helmet + CSP nonce, compression,<br/>CORS, ValidationPipe,<br/>URI versioning, static SPA"]
+        guards["<b>Guards</b><br/>auth/<br/>SessionGuard (decrypt + refresh),<br/>CSRF guard, FeatureGuard,<br/>UserRolesService"]
+
+        subgraph domains["Domain modules — one folder per domain under src/"]
+            direction TB
+            subgraph coreDomains["Chat"]
+                direction TB
+                generation["<b>Conversations + generation</b><br/>conversations/, chat/<br/>CRUD, completions / attach / stop / watch,<br/>Chat Completions or Responses adapter,<br/>generation registry, persistence"]
+                projects["<b>Projects</b><br/>projects/<br/>PROJECT.md + context files,<br/>project conversations, watch SSE"]
+                channel["<b>Client channel</b><br/>client-channel/, external-services/,<br/>offline-credentials/<br/>SSE relay, interactive sign-in"]
+                tasks["<b>Scheduled tasks</b><br/>scheduled-tasks/, scheduled-task-unread/"]
+            end
+            subgraph catalogDomains["Catalog and resources"]
+                direction TB
+                catalog["<b>Catalog entities</b><br/>applications/, toolsets/, skills/, prompts/,<br/>publish/, share/, org-units/, catalog<br/>CRUD, publication, sharing, MCP Apps proxy"]
+                deployments["<b>Deployments + models</b><br/>deployments/, models/,<br/>application-schemas/"]
+                files["<b>Files</b><br/>files/, assets/<br/>upload, listing, streamed download"]
+                utility["<b>Utility-model features</b><br/>text-refinement/, metadata-generation/,<br/>transcription/, rate/"]
+            end
+            subgraph platformDomains["Session, config, account"]
+                direction TB
+                auth["<b>Auth</b><br/>auth/<br/>OIDC login / callback / logout,<br/>provider registry, encrypted cookie"]
+                config["<b>Client config</b><br/>app-config/ (+ managed-runtime)<br/>/client-config, feature flags,<br/>Config Studio snapshot reader"]
+                usage["<b>Usage + budgets</b><br/>usage-history/, user-budgets/"]
+                customApi["<b>Custom Core API</b><br/>custom-api/<br/>allowlisted bridge, off by default"]
+            end
+            subgraph contentDomains["Branding and content"]
+                direction TB
+                branding["<b>Themes + celebrations</b><br/>themes/, celebrations/<br/>verified upstream reads,<br/>immutable store"]
+                content["<b>Content sources</b><br/>content-sources/<br/>read-only Markdown proxy"]
+            end
+        end
+
+        dial["<b>DIAL clients</b><br/>dial/<br/>DialClientService,<br/>DialAnalyticsClientService<br/>(@epam/ai-dial-typescript-sdk)"]
+        telemetry["<b>Telemetry</b><br/>telemetry/<br/>OpenTelemetry SDK,<br/>metrics, logger bridge"]
+    end
+
+    idp["<b>OIDC identity provider</b><br/>[External]"]
+    core["<b>DIAL Core</b><br/>[External]"]
+    analytics["<b>DIAL Analytics</b><br/>[External, optional]"]
+    themes["<b>Themes host</b><br/>[External]"]
+    git["<b>GitHub / GitLab</b><br/>[External, optional]"]
+    otel["<b>Observability backend</b><br/>[External, optional]"]
+
+    spa -->|"REST + SSE /api/v1/*"| pipeline
+    pipeline --> guards
+    guards --> domains
+
+    coreDomains --> dial
+    catalogDomains --> dial
+    config --> dial
+    usage --> dial
+    customApi --> dial
+
+    auth -->|"PKCE, token exchange,<br/>refresh, logout"| idp
+    dial -->|"REST + SSE,<br/>user bearer token"| core
+    dial -->|"usage queries"| analytics
+    branding -->|"size + SHA-256 verified"| themes
+    content --> git
+    telemetry -.->|"Prometheus / OTLP"| otel
+
+    classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef component fill:#85bbf0,stroke:#5d82a8,color:#000000
+    classDef infra fill:#c6dff7,stroke:#5d82a8,color:#000000
+    classDef external fill:#999999,stroke:#6b6b6b,color:#ffffff
+
+    class spa container
+    class auth,config,generation,projects,catalog,files,deployments,channel,tasks,usage,utility,branding,content,customApi component
+    class pipeline,guards,dial,telemetry infra
+    class idp,core,analytics,themes,git,otel external
