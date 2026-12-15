@@ -99,7 +99,8 @@ only through its root entry, as it does today, so no entry point, peer or bounda
       scenarios as direct `onCopyFiles` / `onMoveToFiles` calls; no `copyFiles`/`moveFiles`/`renameFiles`
       call, no loader state, no cache invalidation, exactly one Error notification; a paste-shaped
       call (destination folder is not the browsed folder); one conflict refuses the whole batch; a
-      compliant batch and a Duplicate / rename batch run as before. Record in the PR description what
+      compliant batch and a Duplicate / rename batch run as before; a keep-both `destinationUrl`
+      that matches the destination parent (`reports (1)/reports (1)`) is refused. Record in the PR description what
       the paste test showed about the grid's own paste path (design, Open Questions).
   - Verification: `npm run test:file -- libs/chat-hooks/src/files/useDialFileMutations/tests/useDialFileMutations.copy.spec.tsx`,
     `npm run test:file -- libs/chat-hooks/src/files/useDialFileMutations/tests/useDialFileMutations.move.spec.tsx`

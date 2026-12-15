@@ -88,8 +88,6 @@ signature changes.
 - Same-name nesting that already exists, or that sits inside a copied tree (`Foo/Foo` inside the
   source): only the folder being placed is compared with its new direct parent.
 - Server-side enforcement, and any change to `libs/chat-api-client` or `apps/chat-api`.
-- Same-parent operations: Duplicate (auto-named by the kit) and rename (already validated by
-  `onRenameValidate`). See design D4.
 - Files: only folders are compared.
 - Other panels that choose a folder (publish, save, prompt folder field): they have their own
   `sameAsParent` handling in `libs/publish-panel`.
@@ -114,7 +112,8 @@ signature changes.
   the same name is allowed; a batch with one conflicting folder is disabled as a whole.
 - `onCopyFiles` and `onMoveToFiles` called directly with such a batch make no API call and emit one
   Error notification with the same message; a batch without a conflict behaves exactly as before.
-- Duplicate, rename, and a copy or move into any other folder are unchanged.
+- A file, a folder whose path is unchanged, and any copy, move, Duplicate or rename that does not
+  give a folder its new parent's name are unchanged (design D4).
 - The panel, the create/rename validators and the guard call one `isSameAsParentFolderName`.
 - No new translation key; no change to `apps/chat-api` or the generated client.
 - `npm run validate:docs` and `npm run verify:full` pass.

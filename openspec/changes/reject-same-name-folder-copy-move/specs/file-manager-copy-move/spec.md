@@ -10,7 +10,7 @@ The app adapter (`apps/chat/src/components/DialFileManagerShell/file-manager-not
 
 The guard SHALL NOT apply to a file item, nor to an item whose path does not change (`sourceUrl` equals `destinationUrl` after trailing-slash normalisation), such as a no-op rename of an existing `reports/reports`. A Duplicate or a rename that keeps the parent is checked like any other transfer, so `reports/x` to `reports/reports` is refused whichever caller sends it; the UI rename path is additionally validated by `onRenameValidate` (see `file-manager-rename-ui`). It checks only the folder being placed against its new direct parent; folders already nested inside a copied tree are not examined.
 
-This guard is the execution-time counterpart of the destination panel's same-name reason (see `file-manager-folder-picker`). From the panel it never fires, because the destination is disabled first; it covers cut-and-paste into a folder (`onMoveToFiles` is documented by the file manager package as fired on "cut-paste or rename") and any host that calls the controller directly.
+This guard is the execution-time counterpart of the destination panel's same-name reason (see `file-manager-folder-picker`). The panel disables a destination named like the source folder, so the guard rarely fires from it, but the guard judges the final destination name, which already carries a "keep both" rename from the conflict resolver: copying `reports` into `reports (1)`, which already holds a `reports`, and choosing Keep both yields `reports (1)/reports (1)` and is refused. It also covers cut-and-paste into a folder (`onMoveToFiles` is documented by the file manager package as fired on "cut-paste or rename") and any host that calls the controller directly.
 
 **State ownership**: stateless; the guard is a pure helper beside the create/rename validators in `libs/chat-hooks/src/files/useDialFileMutations/file-name-validation.ts` and adds no state or context.
 
@@ -57,6 +57,11 @@ This guard is the execution-time counterpart of the destination panel's same-nam
 
 - **WHEN** `onCopyFiles` receives a Duplicate `/My files/reports/x` to `/My files/reports/x copy`, or `onMoveToFiles` receives a rename to a name other than the parent's
 - **THEN** the guard does not refuse it and the request is sent as before
+
+#### Scenario: A keep-both name that matches the destination parent is refused
+
+- **WHEN** `onCopyFiles` receives the folder `/My files/reports/` with a `destinationUrl` of `/My files/reports (1)/reports (1)/`, as Keep both produces for a destination `/My files/reports (1)/` that already holds `reports`
+- **THEN** no request is sent and one Error notification with `TransferSameAsParentFolder` is emitted
 
 #### Scenario: An unchanged path is not refused
 

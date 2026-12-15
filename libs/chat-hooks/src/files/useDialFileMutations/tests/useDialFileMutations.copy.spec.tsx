@@ -140,6 +140,28 @@ describe('useDialFileMutations', () => {
           reason: FileManagerNotificationReason.TransferSameAsParentFolder,
         });
       });
+      it('refuses a keep-both copy whose renamed folder matches the destination parent', async () => {
+        const { result, filesApi, onNotification } = renderMutations();
+
+        await act(async () => {
+          result.current.onCopyFiles(
+            [
+              folderCopy(
+                '/My files/reports',
+                '/My files/reports (1)/reports (1)',
+              ),
+            ],
+            '/My files/reports (1)',
+          );
+        });
+
+        expect(filesApi.copyFiles).not.toHaveBeenCalled();
+        expect(onNotification).toHaveBeenCalledOnce();
+        expect(onNotification).toHaveBeenCalledWith({
+          variant: NotificationVariant.Error,
+          reason: FileManagerNotificationReason.TransferSameAsParentFolder,
+        });
+      });
     });
     it('invalidates cache and reports a success event on full copy success', async () => {
       const {

@@ -42,7 +42,8 @@ is the path QA failed:
 
 - Server-side enforcement, retroactive cleanup of existing nesting, and nested names inside a copied
   tree.
-- Changing Duplicate, rename, the publish/save folder panels, or conflict resolution.
+- Changing the publish/save folder panels or conflict resolution. Duplicate and rename are judged by
+  the guard like any other path change (D4).
 - Any new translation key.
 
 ## Decisions
@@ -161,8 +162,14 @@ through the kit's existing `getDisabledReason` handling, which exposes it by too
 - **Guard false positive on paths with unusual roots.** `getPathParentFolderName` already handles a
   missing `parentPath` and trailing slashes for the validators; the transfer helper reuses that code
   and its tests are extended with the virtual and API path forms.
-- **Notification for a path that should be unreachable.** From the panel the guard never fires, so
-  the message is rarely seen; it exists for paste and direct callers, where a silent no-op would be
+- **Panel and guard can disagree on a "keep both" name.** The panel compares the source folder's
+  name with the destination, the guard compares the final `destinationUrl` name, which already
+  carries the conflict resolver's rename (D6). Copying `reports` into `reports (1)`, which already
+  holds a `reports`, passes the panel; choosing Keep both then produces `reports (1)/reports (1)`,
+  which the guard refuses with the Error toast. The refusal is correct, since that path breaks the
+  rule; the cost is a conflict dialog followed by a refusal. A handler test pins it.
+- **Notification for a path the panel does not catch.** The guard rarely fires from the panel, but
+  it does for paste, direct callers and the keep-both case above, where a silent no-op would be
   worse.
 
 ## Migration Plan
@@ -181,4 +188,4 @@ copy or move before this lands remain as they are.
   destination folder other than the browsed one, bypassing the panel? The published types do not
   say. The guard covers either answer; task 3.4 reproduces it in a handler-level test and records
   the finding in the PR rather than in the code.
-- **Duplicate edge:** see D4; accepted as out of scope unless Product asks.
+- **Duplicate edge:** closed, see D4: the guard refuses `x copy/x copy`.
