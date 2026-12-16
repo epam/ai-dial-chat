@@ -183,7 +183,7 @@ There is no Theme row.
 
 Single-select settings pages SHALL be rendered by `OptionListPage` at `libs/navigation-panel/src/components/NavigationSheet/OptionListPage.tsx`, one row per `NavigationMenuOption` (`{ id, label, isActive, icon?, onSelect }`). The active option is marked current and shows a trailing `IconCheck` (`DIAL_ICON_SIZE.SM`). Tap: `option.onSelect()` then `pop()`.
 
-The app's `useNavigationMenuGroups()` (`apps/chat/src/hooks/navigation/useNavigationMenuGroups.tsx`) builds the only group the sheet receives today, `keyboardGroup` (`IconKeyboard`, `settings.keyboardShortcuts`), with two options, `SendOnEnter.Enter` and `SendOnEnter.MetaEnter`, read from and written through `useKeyboardShortcutPreference()`. `keyboardGroup` is `undefined` (so no row is shown) when `OverlayFeature.HideUserSettings` or `OverlayFeature.HideKeyboardShortcuts` is set. The hook's `languageGroup` is passed only to the desktop `UserMenu`.
+The former app hook `useNavigationMenuGroups()` (removed with the kit user menu) built the only group the sheet receives today, `keyboardGroup` (`IconKeyboard`, `settings.keyboardShortcuts`), with two options, `SendOnEnter.Enter` and `SendOnEnter.MetaEnter`, read from and written through `useKeyboardShortcutPreference()`. `keyboardGroup` is `undefined` (so no row is shown) when `OverlayFeature.HideUserSettings` or `OverlayFeature.HideKeyboardShortcuts` is set. The hook's `languageGroup` is passed only to the desktop `UserMenu`.
 
 #### Scenario: Selecting a shortcut persists it and returns
 - **WHEN** the user taps the non-active shortcut row
@@ -200,6 +200,6 @@ The app's `useNavigationMenuGroups()` (`apps/chat/src/hooks/navigation/useNaviga
 | Hook | Location | Purpose |
 |------|----------|---------|
 | `useUserProfile` | `apps/chat/src/hooks/user-profile/useUserProfile.ts` | `email`, `displayName`, `shortName`, `image`, `isFallbackIconShown` from `useUser()` |
-| `useNavigationUserProfile` | `apps/chat/src/hooks/navigation/useNavigationUserProfile.ts` | adapts `useUserProfile()` to the lib's `NavigationUserProfile` |
-| `useNavigationMenuGroups` | `apps/chat/src/hooks/navigation/useNavigationMenuGroups.tsx` | `languageGroup` (desktop `UserMenu`) and `keyboardGroup` (mobile sheet) |
+| `useNavigationUserProfile` | removed; the former adapter of `useUserProfile()` to the lib's `NavigationUserProfile` | no longer exists |
+| `useNavigationMenuGroups` | removed; it formerly built `languageGroup` and `keyboardGroup` | no longer exists |
 | `useLogout` | `apps/chat/src/hooks/logout/useLogout.ts` | `isLogoutOpen`, `openLogout`, `closeLogout` — used by `Navigation` for both `UserMenu` and `NavigationSheet` |

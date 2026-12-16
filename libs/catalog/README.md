@@ -2566,8 +2566,64 @@ Its keyboard and Browse behavior is exercised by the packed scheduler consumer.
 
 `SigninInterruptDialog` is the non-dismissible popup a host shows while a running
 application or toolset waits for the user to sign in mid-flow. It has no close
-icon and ignores Escape and outside clicks; declining is the way out. An empty
-`rows` list renders nothing.
+icon and ignores Escape and outside clicks; declining is the way out. The popup
+closes when both `rows` and `consentRows` are empty; its hidden announcement
+region stays mounted so the final decision is still announced.
+
+`ResourceConsentOrigin` is exported for host-resolved consent presentation:
+`Own` (`'own'`), `Published` (`'published'`), `Administrators`
+(`'administrators'`) and `Shared` (`'shared'`). The host supplies the origin;
+the catalog never looks up the current user or the application's bucket.
+
+**Resource consent.** `consentRows` defaults to `[]`. Each exported
+`SigninConsentRow` model holds `id`, `displayName`, optional `iconUrl`, the full
+`applicationId`, `origin`, `isReadOnly`, `hasAdminRights`, `isLoading`, optional
+`loadErrorMessage`, `isProcessing`, `isReportRetry` and optional `errorMessage`.
+The internal memoized row receives only resolved values and callbacks; it never
+fetches data. One consent alone uses `consentTitle(name)` and Refuse/Allow in the
+footer. Mixed lists and multiple consents use `multipleRequestsTitle(total)`
+and list consents after sign-ins. Sign-in-only titles and actions are unchanged.
+
+Bind `onAllowConsent`, `onRefuseConsent`, `onRetryConsentLoad` and
+`onRetryConsentReport` to the host's headless actions. Load errors retry only
+the access read; confirmation errors retry only the already-made decision.
+Allow is disabled until details load; Refuse stays usable while they load.
+Processing disables both actions. A report retry cannot reverse the decision.
+"Skip the rest" calls `onDeclineAll`; the host denies both request kinds without
+remembering consent refusals. It is disabled while a consent is processing or
+awaiting a report retry, so it cannot reverse an in-flight grant.
+
+Only access details load behind a two-line kit skeleton, independently timed
+with `useSkeletonTiming` and crossfaded into content. Name, avatar, full id,
+origin and Refuse remain real. The dialog's always-mounted `LiveRegion` sits
+outside the popup and announces timed loading, errors and the host's
+`statusMessage`, including after the last row closes. Actions stack on phones
+and use an inline row from 768px; identity and actions follow document direction.
+
+Consent labels and their English defaults are:
+
+| Label                          | Default                                                         |
+| ------------------------------ | --------------------------------------------------------------- |
+| `consentTitle(name)`           | `{{name}} wants access to your data`                            |
+| `multipleRequestsTitle(count)` | `{{count}} requests need your answer`                           |
+| `accessAll`                    | Access to all your data in DIAL with your rights                |
+| `accessReadOnly`               | Read only                                                       |
+| `accessAdminRights`            | Including administrator rights                                  |
+| `originOwn`                    | Your application                                                |
+| `originPublished`              | Published application                                           |
+| `originAdmin`                  | From administrators                                             |
+| `originShared`                 | Shared application                                              |
+| `allow`, `refuse`              | Allow, Refuse                                                   |
+| `loadingLabel(name)`           | `Loading access details for {{name}}`                           |
+| `loadFailed`                   | Could not load access details. Try again.                       |
+| `reportFailed`                 | Could not confirm your answer. Try again.                       |
+| `grantFailed(name)`            | `Could not allow access for {{name}}. The request was refused.` |
+| `statusAllowed(name)`          | `Access allowed for {{name}}.`                                  |
+| `statusRefused(name)`          | `Access refused for {{name}}.`                                  |
+| `statusExpired(name)`          | `The request from {{name}} expired.`                            |
+
+Retry reuses `labels.retry`. Outcome label functions let hosts build
+`statusMessage` from their consent announcements.
 
 **One request.** With a single row, no `resolvedRows` and no `run`, the dialog
 is tailored to the row's `authenticationType` (`ToolsetAuthenticationType`):
@@ -2737,7 +2793,9 @@ back to generic text without it; each label defaults to its English text.
 (`--bg-layer-base`), `successText` (`--text-success`), `waitingBackground`
 (`--bg-layer-sunken`), `progressTrackBackground` (`--stroke-tertiary`) and
 `progressBarBackground` (`--text-success`) as `--cat-signin-*` custom properties
-inside the popup.
+inside the popup. `consentAccessText` sets the access text through
+`--cat-signin-consent-access-text`, defaulting to `--text-primary`. Consent rows
+reuse the existing card, identity, hint and error color channels.
 Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 (`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`),
 `hintClassName` (`'dial-small-text'`, also used for the version),
@@ -2745,6 +2803,9 @@ Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 heading), `waitingTitleClassName` (`'dial-body-semi-text'`, the waiting panel
 heading), `privacyClassName` (`'dial-tiny-text'`, the privacy note) and
 `progressClassName` (`'dial-tiny-text'`, the done count of the list).
+`consentAccessClassName` defaults to `'dial-small-text'`;
+`consentAvatarClassName` and `consentActionClassName` default to
+`'dial-small-semi-text'` for avatar initials and actions respectively.
 
 ## Responsive menus and details
 

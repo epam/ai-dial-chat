@@ -261,6 +261,9 @@ export const getDestinationPanelTexts = (
   createFolderSameAsParentNameError: t(
     ConversationPublishI18nKeys.SameAsParentFolderNameError,
   ),
+  sameAsParentTooltip: t(
+    ConversationPublishI18nKeys.SameAsParentFolderNameError,
+  ),
   createFolderHiddenNameWarning: t(
     DialFileManagerI18nKeys.RenameHiddenItemWarning,
   ),

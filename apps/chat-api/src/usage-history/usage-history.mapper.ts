@@ -26,6 +26,7 @@ import {
   TOP_MODEL_COUNT,
   UNKNOWN_CLIENT,
   type UsageBudget,
+  type UsageSource,
 } from './queries/usage-history.queries';
 import type { UsageHistoryPeriod } from './types/usage-history-period';
 import type { UsageWindow } from './usage-period';
@@ -277,24 +278,34 @@ export interface DeploymentRanking {
   isFullPage: boolean;
 }
 
+/*
+ * Whether a root cell is the group of rows without a root: null on the log, ''
+ * on the rollup (design D2). It is the value Q5 compares, so a cell that Q5
+ * could not match is malformed, not silently missing from `byModel`.
+ */
+const isNoRoot = (cell: unknown, source: UsageSource): boolean =>
+  cell === source.noRootValue;
+
 /**
- * Q2 rows → the named groups in rank order. In a root breakdown a null root
- * is the group of rows without a root: it is not named, and its figures come
- * from the per-day query without a root. Anywhere else a null name is an
- * unexpected response.
+ * Q2 rows → the named groups in rank order. In a root breakdown (a budget's,
+ * or the whole history's on the rollup) a null root, '' on the rollup, is the
+ * group of rows without a root: it is not named, and its figures come from the
+ * per-day query without a root. Anywhere else a null name is an unexpected
+ * response.
  */
 export const rankDeployments = (
   rankingBody: StructuredQueryResultDto,
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): DeploymentRanking => {
   const rows = readRows(rankingBody);
-  const group = groupField(budget);
-  const acceptsNullRoot = isRootBreakdown(budget);
+  const group = groupField(budget, source);
+  const acceptsNoRoot = isRootBreakdown(budget, source);
   const named: RankedDeployment[] = [];
   let hasUnrooted = false;
   for (const row of rows) {
     const usage = parseUsage(row);
-    if (acceptsNullRoot && row[group] === null) {
+    if (acceptsNoRoot && isNoRoot(row[group], source)) {
       hasUnrooted = true;
       continue;
     }
@@ -329,10 +340,11 @@ const RESERVED_ROOT_NAMES: ReadonlySet<string> = new Set([
  */
 export const selectTopDeployments = (
   ranking: DeploymentRanking,
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): TopDeployments => {
   const { named } = ranking;
-  if (isRootBreakdown(budget)) {
+  if (isRootBreakdown(budget, source)) {
     const listable = named.filter(
       (entry) => !RESERVED_ROOT_NAMES.has(entry.deployment),
     );
@@ -360,9 +372,11 @@ export const selectTopDeployments = (
  */
 export const needsUnattributedQuery = (
   ranking: DeploymentRanking,
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): boolean =>
-  isRootBreakdown(budget) && (ranking.hasUnrooted || ranking.isFullPage);
+  isRootBreakdown(budget, source) &&
+  (ranking.hasUnrooted || ranking.isFullPage);
 
 /** Q7's sums: `prompt` includes `cached` and `cacheCreation` (OpenAI accounting). */
 export interface UsageTokens {
@@ -405,6 +419,8 @@ export interface UsageHistorySources {
   window: UsageWindow;
   /** The budget every query was narrowed to; absent for the user's whole history. */
   budget?: UsageBudget;
+  /** Where every query read its rows. */
+  source: UsageSource;
   /** Q1 response. */
   dailyTotals: StructuredQueryResultDto;
   /** Q2 rows, already ranked. */
@@ -675,10 +691,14 @@ const dailyClientsOf = (
 export const buildAvailableHistory = (
   sources: UsageHistorySources,
 ): UserUsageHistoryResponseDto => {
+  const { source } = sources;
   const dates = new Set(sources.window.dates);
   const dailyTotals = mapDailyTotals(sources.dailyTotals, dates);
   const totals = [...dailyTotals.values()].reduce(addUsage, ZERO);
-  const latestRequest = latestRequestOf(sources.dailyTotals, dates);
+  /* The rollup has no request times, so its body has no latest request (D5). */
+  const latestRequest = source.hasLatestRequest
+    ? latestRequestOf(sources.dailyTotals, dates)
+    : undefined;
   const clientBreakdown =
     sources.clientBreakdown === undefined
       ? undefined
@@ -687,6 +707,7 @@ export const buildAvailableHistory = (
   const { top, hasOther } = selectTopDeployments(
     sources.ranked,
     sources.budget,
+    source,
   );
   const topNames = new Set(top.map((entry) => entry.deployment));
   const dailyTopModels =
@@ -696,7 +717,7 @@ export const buildAvailableHistory = (
           sources.dailyTopModels,
           dates,
           topNames,
-          groupField(sources.budget),
+          groupField(sources.budget, source),
         );
   /* Its own query, so rows without a root never count in `other`. */
   const dailyUnattributed =

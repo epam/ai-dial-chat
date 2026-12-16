@@ -44,6 +44,10 @@ import { getClientConfig } from '../server-api/app-config.api';
 import { AuthStatus } from '../types/auth-status';
 import { UserConfigStatus } from '../types/user-config-status';
 import {
+  toAccountMenuSections,
+  type AccountMenuLinkSection,
+} from '../utils/account-menu';
+import {
   getCatalogCreationIdentity,
   parseCatalogCreationPermissions,
 } from '../utils/catalog-creation';
@@ -65,6 +69,8 @@ interface AppConfigOverrides {
   applicationVisualizers: ApplicationVisualizerRegistry;
   /** DIAL Core's spending limits mode as the operator declares it; `Off` before the config loads. */
   spendingLimitsMode: SpendingLimitsMode;
+  /** Product and help links of the account menu, from `customVariables.launchpad.accountMenu`. */
+  accountMenuSections: AccountMenuLinkSection[];
 }
 
 /* Response fields the context does not expose: the provider state holds the
@@ -125,6 +131,7 @@ const DEFAULT_APP_CONFIG: AppConfigValues = {
   projectContextFileMaxBytes: DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
   projectContextTotalMaxBytes: DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
   projectContextAllowedExtensions: DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+  accountMenuSections: [],
 };
 
 /* `config` fields the response sends in a shape of its own, so `toProviderState`
@@ -134,7 +141,8 @@ type DerivedConfigField =
   | 'spendingLimitsMode'
   | 'projectContextFileMaxBytes'
   | 'projectContextTotalMaxBytes'
-  | 'projectContextAllowedExtensions';
+  | 'projectContextAllowedExtensions'
+  | 'accountMenuSections';
 
 /* The `config` fields copied from the response as they are. */
 type PassThroughConfig = Omit<AppConfigValues, DerivedConfigField>;
@@ -248,6 +256,10 @@ const toProviderState = (
       projectContextAllowedExtensions: resolveExtensionList(
         response.config?.projectContextAllowedExtensions,
         DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+      ),
+      accountMenuSections: toAccountMenuSections(
+        response.config?.customVariables,
+        window.location.origin,
       ),
     },
     metadata: response.metadata,

@@ -51,6 +51,8 @@ export interface FileManagerDestinationPanelTexts {
   createFolderDuplicateNameError?: string;
   /** Inline error for a new folder named like its parent folder. */
   createFolderSameAsParentNameError?: string;
+  /** Reason shown when Copy or Move targets a folder named like a copied or moved folder. Defaults to `'A folder cannot have the same name as its parent folder.'`. */
+  sameAsParentTooltip?: string;
   /** Notice for a new folder name starting with a dot, which hides the folder. */
   createFolderHiddenNameWarning?: string;
   /** Label of the action that retries a failed folder listing. */

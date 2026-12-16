@@ -1571,6 +1571,7 @@ describe('AppConfigContext config mapping', () => {
 
     expect(result.current.config).toMatchInlineSnapshot(`
       {
+        "accountMenuSections": [],
         "activeEventId": null,
         "additionalContentLocales": [],
         "aiTextRefinementAvailable": false,
@@ -1634,6 +1635,7 @@ describe('AppConfigContext config mapping', () => {
   it('falls back to every default when the response has no config', async () => {
     expect(await readConfig(undefined)).toMatchInlineSnapshot(`
       {
+        "accountMenuSections": [],
         "activeEventId": null,
         "additionalContentLocales": [],
         "aiTextRefinementAvailable": false,
@@ -1750,6 +1752,7 @@ describe('AppConfigContext config mapping', () => {
 
     expect(await readConfig(nulls)).toMatchInlineSnapshot(`
       {
+        "accountMenuSections": [],
         "activeEventId": null,
         "additionalContentLocales": [],
         "aiTextRefinementAvailable": false,
@@ -1873,6 +1876,7 @@ describe('AppConfigContext config mapping', () => {
       }),
     ).toMatchInlineSnapshot(`
       {
+        "accountMenuSections": [],
         "activeEventId": "winter",
         "additionalContentLocales": [
           "de",
