@@ -560,6 +560,25 @@ describe('selectSharedResource', () => {
     expect(selectSharedResource(resources, hint)).toBe(resources[1]);
   });
 
+  it('ignores a hint longer than a share link can be, even when it names a resource, and chooses by kind', () => {
+    const longApplication = `applications/b/${'a'.repeat(2100)}`;
+    const resources = urls('toolsets/b/Search__1.0', longApplication);
+
+    expect(selectSharedResource(resources, longApplication)).toBe(resources[1]);
+    expect(
+      selectSharedResource(resources, `toolsets/b/${'a'.repeat(2100)}`),
+    ).toBe(resources[1]);
+  });
+
+  it('still honours a hint of exactly the limit', () => {
+    const name = 'a'.repeat(2048 - 'toolsets/b/'.length);
+    const resources = urls(`toolsets/b/${name}`, 'applications/b/App__1.0');
+
+    expect(selectSharedResource(resources, `toolsets/b/${name}`)).toBe(
+      resources[0],
+    );
+  });
+
   it('falls back to the kind priority when the hint names nothing', () => {
     const resources = urls(
       'files/b/a.png',

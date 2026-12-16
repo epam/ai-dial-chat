@@ -41,7 +41,7 @@ describe('ShareInvitationService', () => {
       );
 
       expect(result).toEqual({
-        url: 'https://example.com/catalog/shared/abc123?item=gpt-4o',
+        url: 'https://example.com/catalog/shared/abc123',
         expiresInDays: 3,
         expiresInHours: 72,
         access: [ShareAccess.View],
@@ -67,9 +67,7 @@ describe('ShareInvitationService', () => {
         'user-sub',
       );
 
-      expect(result.url).toBe(
-        'https://example.com/catalog/shared/abc?item=gpt-4o',
-      );
+      expect(result.url).toBe('https://example.com/catalog/shared/abc');
     });
 
     it('forwards the Authorization header and requested permissions to DIAL Core', async () => {
@@ -159,7 +157,7 @@ describe('ShareInvitationService', () => {
       );
 
       expect(result.url).toBe(
-        'https://example.com/conversations/shared/conv-abc?item=conversations%2Fbucket%2Fmy-chat.json',
+        'https://example.com/conversations/shared/conv-abc',
       );
       expect(dialClient.client.getConversation).toHaveBeenCalledWith(
         'bucket',
@@ -201,7 +199,7 @@ describe('ShareInvitationService', () => {
         },
       });
       expect(result.url).toBe(
-        `https://example.com/conversations/shared/conv-abc?item=${encodeURIComponent(itemId)}`,
+        'https://example.com/conversations/shared/conv-abc',
       );
     });
 
@@ -564,7 +562,9 @@ describe('ShareInvitationService', () => {
         );
 
         expect(shareSpy).toHaveBeenCalledOnce();
-        expect(result.url).toContain('/conversations/shared/conv?item=');
+        expect(result.url).toBe(
+          'https://example.com/conversations/shared/conv',
+        );
         expect(result.dependencies?.notShared).toEqual([
           {
             dependency: expect.objectContaining({
@@ -1189,9 +1189,7 @@ describe('ShareInvitationService', () => {
           ],
         },
       });
-      expect(result.url).toBe(
-        'https://example.com/catalog/shared/skill-abc?item=skills%2Fowner-bucket%2Fteam-a%2Fdocs-helper',
-      );
+      expect(result.url).toBe('https://example.com/catalog/shared/skill-abc');
     });
 
     it('creates a share link for a full prompts/{bucket}/{path} itemId, unmodified', async () => {
@@ -1226,9 +1224,7 @@ describe('ShareInvitationService', () => {
         },
       });
       /* Prompts live in the catalog, so they use the catalog accept route. */
-      expect(result.url).toBe(
-        'https://example.com/catalog/shared/p1?item=prompts%2Fmy-bucket%2FWork%2FAI%2Fsummarize',
-      );
+      expect(result.url).toBe('https://example.com/catalog/shared/p1');
       expect(dialClient.client.getConversation).not.toHaveBeenCalled();
     });
 
@@ -1358,7 +1354,7 @@ describe('ShareInvitationService', () => {
       );
 
       await expect(share()).resolves.toEqual({
-        url: 'https://example.com/catalog/shared/abc123?item=gpt-4o',
+        url: 'https://example.com/catalog/shared/abc123',
         expiresInDays: 7,
         expiresInHours: 168,
         access: [ShareAccess.View],
@@ -1385,7 +1381,7 @@ describe('ShareInvitationService', () => {
       const result = await share();
 
       expect(result).toEqual({
-        url: 'https://example.com/catalog/shared/abc123?item=gpt-4o',
+        url: 'https://example.com/catalog/shared/abc123',
         access: [ShareAccess.View],
       });
       expect(result).not.toHaveProperty('expiresInDays');
@@ -1406,9 +1402,7 @@ describe('ShareInvitationService', () => {
 
       expect(result).not.toHaveProperty('expiresInDays');
       expect(result).not.toHaveProperty('expiresInHours');
-      expect(result.url).toBe(
-        'https://example.com/catalog/shared/abc123?item=gpt-4o',
-      );
+      expect(result.url).toBe('https://example.com/catalog/shared/abc123');
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('status 404'));
     });
 

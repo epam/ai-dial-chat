@@ -220,12 +220,29 @@ Generated-client impact: the operation id stays `createShareLink`; its response 
 
 ### Requirement: The share link names the item it was created for
 
-The `url` of the answer SHALL carry the item's id in an `item` query parameter (percent-encoded), because the invitation holds several resources and DIAL Core does not keep their order. The invitation page SHALL pass that value to the accept request as the optional `itemId` query parameter (see the accept requirement of `conversation-share`). The hint is only compared, decoded, with the resources of the peeked invitation: it SHALL NOT be validated as a resource id, build a path, be sent to DIAL Core or be logged, so a value that is malformed, hand-edited or names none of the invitation's resources SHALL be ignored and the item chosen by kind, and SHALL NOT fail the accept. Its length is capped at 2048 characters like the other share inputs, and an unknown query parameter is still rejected. A link without `item`, created before this change, SHALL keep working: the item is then chosen by the kind priority defined in `conversation-share`.
+The `url` of the answer for an **application** SHALL carry the item's id in an `item` query parameter, percent-encoded once from the decoded id (never twice), because the invitation then holds the application and its dependency applications and DIAL Core does not keep their order. The link of every other kind of item (conversation, project, toolset, skill, prompt, model) SHALL be the bare invitation url: a conversation lands by priority and its title must not enter the url, and the others hold one resource. The `item` hint SHALL be left out when the finished link would be longer than `MAX_CALLBACK_URL_LENGTH` (2048, exported by `LoginQueryDto`'s module and reused here), because a signed-out recipient is sent to login with the link as `callbackUrl`, which login rejects above that length. The invitation page SHALL pass that value to the accept request as the optional `itemId` query parameter (see the accept requirement of `conversation-share`). The hint is only compared, decoded, with the resources of the peeked invitation: it SHALL NOT be validated as a resource id, build a path, be sent to DIAL Core or be logged, so a value that is malformed, hand-edited or names none of the invitation's resources SHALL be ignored and the item chosen by kind, and SHALL NOT fail the accept. A hint longer than `MAX_CALLBACK_URL_LENGTH` SHALL be ignored in the same way, not rejected (the query field keeps only `@IsOptional` and `@IsString`), while an unknown query parameter is still rejected. A link without `item`, created before this change, SHALL keep working: the item is then chosen by the kind priority defined in `conversation-share`.
 
-#### Scenario: Link carries the item
+#### Scenario: An application link carries the item, encoded once
 
-- **WHEN** a link is created for `conversations/bucket-1/Chat`
-- **THEN** the returned `url` ends with `?item=conversations%2Fbucket-1%2FChat`
+- **WHEN** a link is created for `applications/bucket-1/Мой агент__1.0.0`
+- **THEN** the returned `url` ends with `?item=applications%2Fbucket-1%2F%D0%9C%D0%BE%D0%B9%20%D0%B0%D0%B3%D0%B5%D0%BD%D1%82__1.0.0`, and the same for the id given already percent-encoded
+
+#### Scenario: Other links are bare
+
+- **WHEN** a link is created for a conversation, project, toolset, skill, prompt or model
+- **THEN** the returned `url` is the invitation url without a query
+
+#### Scenario: A link that would be too long drops the hint
+
+- **GIVEN** an application whose encoded id makes the link longer than 2048 characters
+- **WHEN** a link is created
+- **THEN** the returned `url` has no `item` query and passes the login `callbackUrl` validation, while a link of exactly 2048 characters keeps the hint
+
+#### Scenario: A hint over the limit is ignored
+
+- **GIVEN** an invitation that holds an application and its toolset
+- **WHEN** the accept request carries an `itemId` longer than 2048 characters
+- **THEN** the accept succeeds and the item is chosen by kind
 
 #### Scenario: Recipient lands on the shared item
 

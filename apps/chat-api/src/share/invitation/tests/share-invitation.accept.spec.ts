@@ -618,6 +618,25 @@ describe('ShareInvitationService', () => {
       expect(result.itemId).toBe(URLS.application);
     });
 
+    it('ignores a hint longer than a share link can be and still accepts, choosing by kind', async () => {
+      const { result, dialClient } = await accept(
+        [URLS.toolset, URLS.application],
+        `toolsets/b/${'a'.repeat(2100)}`,
+      );
+
+      expect(result.itemId).toBe(URLS.application);
+      expect(dialClient.client.getInvitation).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a malformed percent-encoded hint and still accepts', async () => {
+      const { result } = await accept(
+        [URLS.toolset, URLS.application],
+        'applications/b/a%zzb',
+      );
+
+      expect(result.itemId).toBe(URLS.application);
+    });
+
     it('falls back to the first resource when only files are shared', async () => {
       const { result } = await accept(['files/b/a.png', 'files/b/b.png']);
 

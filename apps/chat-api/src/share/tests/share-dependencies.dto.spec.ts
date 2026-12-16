@@ -163,12 +163,12 @@ describe('AcceptInvitationQueryDto', () => {
     expect(await validateQuery({ itemId: 42 })).toHaveLength(1);
   });
 
-  it('rejects a hint longer than 2048 characters and accepts one of exactly 2048', async () => {
+  it('accepts a hint of any length, because the service ignores one it cannot have written', async () => {
     const prefix = 'applications/bucket-1/';
 
     expect(
-      await validateQuery({ itemId: `${prefix}${'a'.repeat(2048)}` }),
-    ).toHaveLength(1);
+      await validateQuery({ itemId: `${prefix}${'a'.repeat(5000)}` }),
+    ).toHaveLength(0);
     expect(
       await validateQuery({
         itemId: `${prefix}${'a'.repeat(2048 - prefix.length)}`,

@@ -294,12 +294,21 @@ describe('ShareController (integration)', () => {
       );
     });
 
-    it('returns 400 for an itemId longer than 2048 characters', async () => {
+    it('passes an itemId longer than 2048 characters on, for the service to ignore, and does not fail', async () => {
+      const itemId = `applications/owner-bucket/${'a'.repeat(2048)}`;
+
       await request(app.getHttpServer())
         .get('/api/v1/share/invitations/abc123')
-        .query({ itemId: `applications/owner-bucket/${'a'.repeat(2048)}` })
-        .expect(400);
-      expect(service.acceptInvitation).not.toHaveBeenCalled();
+        .query({ itemId })
+        .expect(200);
+
+      expect(service.acceptInvitation).toHaveBeenCalledWith(
+        expect.anything(),
+        'abc123',
+        expect.anything(),
+        expect.anything(),
+        itemId,
+      );
     });
 
     it('accepts an itemId of exactly 2048 characters', async () => {
@@ -1004,7 +1013,7 @@ describe('POST /api/v1/share with the real share services', () => {
     });
   });
 
-  it('answers 201 with dependencies and an ?item= link for a conversation', async () => {
+  it('answers 201 with dependencies and a link without ?item= for a conversation', async () => {
     const conversationId = 'conversations/owner-bucket/My%20chat';
     const { dialClient } = await setup({ 'Agent__1.0.0': {} });
     vi.mocked(dialClient.client.getConversation).mockResolvedValue(
@@ -1019,9 +1028,7 @@ describe('POST /api/v1/share with the real share services', () => {
       .send({ itemId: conversationId, access: ['view'] })
       .expect(201);
 
-    expect(res.body.url).toBe(
-      `https://example.com/conversations/shared/inv-1?item=${encodeURIComponent(conversationId)}`,
-    );
+    expect(res.body.url).toBe('https://example.com/conversations/shared/inv-1');
     expect(res.body.dependencies).toMatchObject({
       isComplete: true,
       shared: [{ id: AGENT }, { id: TOOLSET }],
@@ -1043,9 +1050,7 @@ describe('POST /api/v1/share with the real share services', () => {
       .expect(201);
 
     expect(res.body).not.toHaveProperty('dependencies');
-    expect(res.body.url).toBe(
-      `https://example.com/catalog/shared/inv-1?item=${encodeURIComponent(TOOLSET)}`,
-    );
+    expect(res.body.url).toBe('https://example.com/catalog/shared/inv-1');
     expect(dialClient.client.getCustomApplication).not.toHaveBeenCalled();
   });
 

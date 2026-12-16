@@ -50,7 +50,7 @@ export class ShareController {
       'Creates a share link for a DIAL Core resource (catalog entity — agent, ' +
       'application, skill, toolset, or model — conversation, or prompt) by proxying ' +
       "DIAL Core's resource-sharing API. Returns the share URL (with the shared item in its " +
-      '`item` query), access level, and expiry. For an application or a conversation the invitation ' +
+      '`item` query for an application only, and left out when the link would be too long for a login callback), access level, and expiry. For an application or a conversation the invitation ' +
       "also grants the item's first-level dependencies in the caller's own bucket with `READ` only, " +
       'whatever the access level of the item, and the answer lists in ' +
       '`dependencies` what was shared and what was not. A dependency application of a conversation that ' +

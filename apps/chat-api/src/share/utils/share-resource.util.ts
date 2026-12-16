@@ -1,4 +1,5 @@
 import type { components } from '@epam/ai-dial-typescript-sdk';
+import { MAX_CALLBACK_URL_LENGTH } from '../../auth/dto/login-query.dto';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import {
@@ -156,7 +157,7 @@ const getSharedResourceRank = (resourceUrl: string): number => {
  * Picks the resource of an invitation the recipient is taken to. DIAL Core does not keep the order of an invitation's
  * resources, so the link's own hint wins when it names one of them, and otherwise the first resource of the highest-priority kind is used.
  * @param resources - resources of the peeked invitation
- * @param itemIdHint - the `item` of the share link, when the page sent it
+ * @param itemIdHint - the `item` of the share link, when the page sent it; ignored when longer than a share link can be (`MAX_CALLBACK_URL_LENGTH`), so it never fails the accept
  * @returns the chosen resource, or `undefined` when the invitation holds no resource with a url
  */
 export const selectSharedResource = <T extends { url?: string }>(
@@ -166,7 +167,7 @@ export const selectSharedResource = <T extends { url?: string }>(
   const withUrl = resources.filter(
     (resource): resource is T & { url: string } => resource.url != null,
   );
-  if (itemIdHint != null) {
+  if (itemIdHint != null && itemIdHint.length <= MAX_CALLBACK_URL_LENGTH) {
     const decodedHint = safeDecodeURIComponent(itemIdHint);
     const hinted = withUrl.find(
       ({ url }) => safeDecodeURIComponent(url) === decodedHint,

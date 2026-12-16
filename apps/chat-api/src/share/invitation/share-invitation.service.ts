@@ -7,16 +7,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { MAX_CALLBACK_URL_LENGTH } from '../../auth/dto/login-query.dto';
 import {
   handleDialFetchError,
   mapDialHttpStatus,
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import { APPLICATION_RESOURCE_PREFIX } from '../../common/utils/dial-application-resource';
 import {
   describeErrorForLog,
   describeUpstreamErrorBodyForLog,
   redactStackForLog,
 } from '../../common/utils/log-safe';
+import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -90,8 +93,21 @@ export class ShareInvitationService {
     return invitationId;
   }
 
+  /**
+   * The frontend url of an invitation. An application link also names its item (`?item=`), because the invitation then holds the application and its
+   * dependency applications and DIAL Core keeps no order; every other kind holds one resource, or lands by priority, so its link stays bare and the title of a conversation stays out of the url.
+   * The id is encoded once from its decoded form, and the hint is left out when the link would be longer than a login callback url may be.
+   * @param invitationId - id of the DIAL Core invitation
+   * @param itemId - DIAL Core resource url of the shared item, in any encoding
+   */
   private buildInvitationUrl(invitationId: string, itemId: string): string {
-    return `${this.appOrigin}${getInvitationRoutePath(itemId)}/${invitationId}?item=${encodeURIComponent(itemId)}`;
+    const invitationUrl = `${this.appOrigin}${getInvitationRoutePath(itemId)}/${invitationId}`;
+    if (!itemId.startsWith(APPLICATION_RESOURCE_PREFIX)) return invitationUrl;
+
+    const urlWithItem = `${invitationUrl}?item=${encodeURIComponent(safeDecodeURIComponent(itemId))}`;
+    return urlWithItem.length > MAX_CALLBACK_URL_LENGTH
+      ? invitationUrl
+      : urlWithItem;
   }
 
   /*
