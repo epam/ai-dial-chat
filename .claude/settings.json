@@ -1,6 +1,40 @@
 {
   "permissions": {
-    "allow": []
+    "allow": [
+      "Bash(npx openspec validate *)",
+      "Bash(npx openspec instructions *)",
+      "Bash(npx openspec status *)",
+      "Bash(npx openspec list *)",
+      "Bash(openspec validate *)",
+      "Bash(openspec instructions *)",
+      "Bash(openspec status *)",
+      "Bash(openspec list *)",
+      "Bash(npm exec -- openspec validate *)",
+      "Bash(npm exec -- openspec status *)",
+      "Bash(npx prettier --check *)",
+      "Bash(npx vitest run *)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(npm run validate:specs *)",
+      "Bash(npm run validate:docs *)",
+      "Bash(npm run validate:agent-docs *)",
+      "Bash(npm run validate:lib-duplicates *)",
+      "Bash(npm run spec:impact *)",
+      "Bash(npm run format:check *)",
+      "Bash(npm run lint:check *)",
+      "Bash(npm run typecheck:affected *)",
+      "Bash(npm exec nx test *)",
+      "Bash(npm exec nx -- test *)",
+      "Bash(npm view *)",
+      "Bash(npm ls *)",
+      "PowerShell(Select-String *)",
+      "PowerShell(Select-Object *)",
+      "PowerShell(Test-Path *)",
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell(Get-Content *)",
+      "mcp__ai-dial-ui-kit__searchEntity",
+      "mcp__ai-dial-ui-kit__getEntityDetails",
+      "mcp__ai-dial-ui-kit__getMigrationGuides"
+    ]
   },
   "enabledPlugins": {
     "nx@nx-claude-plugins": true
@@ -20,11 +54,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.agents/skills/*.md|*.claude/commands/*.md|*.claude/rules/*.md|*.claude/skills/*.md|*.claude/settings.json|*.mcp.json|*/AGENTS.md|*/CLAUDE.md|*openspec/config.yaml) node scripts/validate-agent-docs.mjs \"$f\" 1>&2 || exit 2 ;; esac"
+            "command": "f=$(grep -o '\"file_path\" *: *\"[^\"]*\"' | head -n 1 | sed 's/^.*: *\"//; s/\"$//' | tr -s '\\\\' '/'); case \"$f\" in *.agents/skills/*.md|*.claude/commands/*.md|*.claude/rules/*.md|*.claude/skills/*.md|*.claude/settings.json|*.mcp.json|*/AGENTS.md|*/CLAUDE.md|*openspec/config.yaml) node scripts/validate-agent-docs.mjs \"$f\" 1>&2 || exit 2 ;; esac"
           },
           {
             "type": "command",
-            "command": "node scripts/lint-tailwind-classes.mjs"
+            "command": "i=$(cat); case \"$i\" in *'.ts\"'*|*'.tsx\"'*) printf '%s' \"$i\" | node scripts/lint-tailwind-classes.mjs ;; esac"
           }
         ]
       }

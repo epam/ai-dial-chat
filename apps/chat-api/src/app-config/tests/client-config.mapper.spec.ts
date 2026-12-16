@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+  DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
+  DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
+} from '../../projects/constants/project-context.constants';
+import {
   applyClientConfigValue,
   CLIENT_CONFIG_MAPPINGS,
   type ClientConfigMappingInput,
@@ -93,7 +98,7 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
       }
     });
 
-    it('assigns each response field to exactly one entry and covers every default field', () => {
+    it('assigns each response field part to exactly one entry', () => {
       /* A field shared by several keys is owned part by part. */
       const owners = [...CLIENT_CONFIG_MAPPINGS.values()].map(
         ({ field, part }) => (part ? `${field}.${part}` : field),
@@ -101,19 +106,11 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
       const duplicated = owners.filter(
         (owner, index) => owners.indexOf(owner) !== index,
       );
-      const fields = [
-        ...new Set(
-          [...CLIENT_CONFIG_MAPPINGS.values()].map(({ field }) => field),
-        ),
-      ];
 
       expect(
         duplicated,
         `fields owned twice: ${duplicated.join(', ')}`,
       ).toEqual([]);
-      expect([...fields].sort()).toEqual(
-        Object.keys(createDefaultClientConfig()).sort(),
-      );
     });
   });
 
@@ -176,6 +173,59 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
         'shared',
         'organization',
       ]);
+    });
+
+    /* Pins the defaults and their order, which is the response field order. */
+    it('returns the same defaults in the same field order as the registry-derived contract', () => {
+      const expected = {
+        activeEventId: null,
+        asrModelId: null,
+        transcribeSizeLimitBytes: 5 * 1024 * 1024,
+        defaultDeploymentId: null,
+        dialCoreExternalUrl: null,
+        mcpAppSandboxUrl: null,
+        mcpAppTheme: null,
+        mcpAppUserAgent: null,
+        mcpAppHostName: null,
+        fileManagerTabs: ['all', 'my_files', 'shared', 'organization'],
+        overlayEnabled: false,
+        overlayAllowedOrigins: [],
+        allowedConnectOrigins: [],
+        markdownImageAllowedOrigins: [],
+        announcementHtml: null,
+        announcementTitle: null,
+        announcementDescription: null,
+        announcements: [],
+        onboardingHints: [],
+        welcomeScreenDescription: null,
+        footerHtmlMessage: '',
+        enabledUiFeatures: null,
+        customVisualizers: [],
+        applicationVisualizers: {},
+        customVariables: {},
+        publicationFilterSources: ['title', 'role', 'dial_roles'],
+        additionalContentLocales: [],
+        maxAttachmentFileSizeBytes: 536_870_912,
+        usageLimitsWarningThresholdPercent: 75,
+        spendingLimitsMode: 'off',
+        celebrationsEnabledByDefault: true,
+        celebrationDelivery: {
+          mode: 'bundled',
+          revision: '0',
+          externalScenes: [],
+          externalEvents: [],
+        },
+        projectContextFileMaxBytes: DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
+        projectContextTotalMaxBytes: DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
+        projectContextAllowedExtensions: [
+          ...DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+        ],
+      };
+
+      const defaults = createDefaultClientConfig();
+
+      expect(defaults).toEqual(expected);
+      expect(Object.keys(defaults)).toEqual(Object.keys(expected));
     });
   });
 

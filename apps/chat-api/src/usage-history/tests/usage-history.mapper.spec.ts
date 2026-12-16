@@ -1412,44 +1412,171 @@ describe('usage history mapper', () => {
     });
   });
 
-  describe('priced rows', () => {
+  describe('entries without spend', () => {
     /*
-     * ADAS counts only rows with a price, so a day or a group whose calls all
-     * failed is absent from its answer rather than a row with a null spend.
+     * A group whose calls all failed, or have no pricing, is a row whose sum
+     * is null: its calls count, and it comes after every group with spend.
      */
-    it('maps a day and a deployment whose calls all failed to a zero day and no entry', () => {
+    const withoutSpend = <T extends object>(row: T) => ({
+      ...row,
+      usage_spend: null,
+      ...('usage_spend_rank' in row ? { usage_spend_rank: null } : {}),
+    });
+
+    it('lists a model and a client with only failed calls after those with spend', () => {
       const history = build({
-        daily: [dailyRow('2026-11-17', '0.5', 2, '2026-11-17 09:30:00.000')],
-        models: [modelRow('gpt-4o', '0.5', 2)],
-        dailyModels: [dailyModelRow('2026-11-17', 'gpt-4o', '0.5', 2)],
+        daily: [dailyRow('2026-11-17', '0.1', 6)],
+        models: [
+          withoutSpend(modelRow('claude', '0', 5)),
+          modelRow('gpt-4o', '0.1', 1),
+        ],
+        dailyModels: [dailyModelRow('2026-11-17', 'gpt-4o', '0.1', 1)],
+        clients: [
+          withoutSpend(clientRow('dialcli', '0', 5)),
+          clientRow('chat', '0.1', 1),
+        ],
+        dailyClients: [dailyClientRow('2026-11-17', 'chat', '0.1', 1)],
       });
 
-      expect(history.totals).toEqual({ spend: 0.5, requests: 2 });
+      expect(history.byModel).toEqual([
+        { deployment: 'gpt-4o', spend: 0.1, requests: 1 },
+        { deployment: 'claude', spend: 0, requests: 5 },
+      ]);
+      expect(history.byClient).toEqual([
+        { client: 'chat', spend: 0.1, requests: 1 },
+        { client: 'dialcli', spend: 0, requests: 5 },
+      ]);
+    });
+
+    it('never takes a top 10 place from a model with spend', () => {
+      const paid = Array.from({ length: 10 }, (_, index) =>
+        modelRow(`paid-${index}`, '0.01', 1),
+      );
+
+      const { byModel } = build({
+        daily: [dailyRow('2026-11-17', '0.1', 510)],
+        models: [withoutSpend(modelRow('a-failing', '0', 500)), ...paid],
+        dailyModels: [],
+      });
+
+      expect(byModel).toHaveLength(11);
+      expect(byModel?.slice(0, 10).map((entry) => entry.deployment)).toEqual(
+        paid.map((row) => row.deployment),
+      );
+      expect(byModel?.at(-1)).toEqual({
+        deployment: 'other',
+        spend: 0,
+        requests: 500,
+      });
+    });
+
+    it.each([
+      [
+        'folds it and names nobody in its place when the 11th has no spend',
+        null,
+        9,
+      ],
+      ['names the 11th in its place when that one has spend', '0.001', 10],
+    ])(
+      'with a real paid model and client called other: %s',
+      (_label, spend, listed) => {
+        const names = [
+          'other',
+          ...Array.from({ length: 9 }, (_, i) => `paid-${i}`),
+        ];
+        const { byModel } = build({
+          daily: [dailyRow('2026-11-17', '1', 13)],
+          models: [
+            ...names.map((name) => modelRow(name, '0.1', 1)),
+            { ...modelRow('last', '0', 3), usage_spend: spend },
+          ],
+          dailyModels: [],
+        });
+        const clients = selectTopClients(
+          mapClientSplit({
+            rows: [
+              ...names.map((name) => clientRow(name, '0.1', 1)),
+              { ...clientRow('last', '0', 3), usage_spend: spend },
+            ],
+          }),
+        );
+
+        const named = byModel?.slice(0, -1).map((entry) => entry.deployment);
+        expect(named).toHaveLength(listed);
+        expect(named?.includes('last')).toBe(spend !== null);
+        expect(byModel?.at(-1)?.deployment).toBe('other');
+        expect(clients.listed).toHaveLength(listed);
+        expect(clients.listed.includes('last')).toBe(spend !== null);
+        expect(clients.hasOther).toBe(true);
+      },
+    );
+
+    it('orders entries without spend by requests, then by name', () => {
+      expect(
+        build({
+          daily: [dailyRow('2026-11-17', '0.1', 12)],
+          models: [
+            withoutSpend(modelRow('model-c', '0', 2)),
+            withoutSpend(modelRow('model-a', '0', 2)),
+            withoutSpend(modelRow('model-b', '0', 7)),
+            modelRow('gpt-4o', '0.1', 1),
+          ],
+          dailyModels: [],
+        }).byModel?.map((entry) => entry.deployment),
+      ).toEqual(['gpt-4o', 'model-b', 'model-a', 'model-c']);
+    });
+
+    it('lists a served-by model with only failed calls last', () => {
+      expect(
+        build({
+          budget: ROOT_NESTED_BUDGET,
+          daily: [dailyRow('2026-11-17', '0.8', 33)],
+          models: [rootRow('pro-tier', '0.8', 33)],
+          dailyModels: [dailyRootRow('2026-11-17', 'pro-tier', '0.8', 33)],
+          servedBy: [
+            withoutSpend(servedRow('pro-tier', 'gpt-4o-mini', '0', 3)),
+            servedRow('pro-tier', 'gpt-4o', '0.8', 30),
+          ],
+        }).byModel,
+      ).toEqual([
+        {
+          deployment: 'pro-tier',
+          spend: 0.8,
+          requests: 33,
+          servedBy: [
+            { deployment: 'gpt-4o', spend: 0.8, requests: 30 },
+            { deployment: 'gpt-4o-mini', spend: 0, requests: 3 },
+          ],
+        },
+      ]);
+    });
+
+    it('keeps the requests and the keys of a day with only failed calls', () => {
+      const history = build({
+        daily: [
+          withoutSpend(
+            dailyRow('2026-11-18', '0', 2, '2026-11-18 09:30:00.000'),
+          ),
+        ],
+        models: [withoutSpend(modelRow('gpt-4o', '0', 2))],
+        dailyModels: [
+          withoutSpend(dailyModelRow('2026-11-18', 'gpt-4o', '0', 2)),
+        ],
+        clients: [withoutSpend(clientRow('chat', '0', 2))],
+        dailyClients: [
+          withoutSpend(dailyClientRow('2026-11-18', 'chat', '0', 2)),
+        ],
+      });
+
+      expect(history.totals).toEqual({ spend: 0, requests: 2 });
       expect(history.daily?.[2]).toEqual({
         date: '2026-11-18',
         spend: 0,
-        requests: 0,
-        byModel: {},
+        requests: 2,
+        byModel: { 'gpt-4o': 0 },
+        byClient: { chat: 0 },
       });
-      expect(history.byModel).toEqual([
-        { deployment: 'gpt-4o', spend: 0.5, requests: 2 },
-      ]);
-      expect(history.latestRequestAt).toBe('2026-11-17T09:30:00.000Z');
-    });
-
-    it('maps the priced paid rows of a budget as before', () => {
-      const history = build({
-        budget: BUDGET,
-        daily: [dailyRow('2026-11-17', '0.25', 1)],
-        models: [modelRow('gpt-4o', '0.25', 1)],
-        dailyModels: [dailyModelRow('2026-11-17', 'gpt-4o', '0.25', 1)],
-      });
-
-      expect(history.totals).toEqual({ spend: 0.25, requests: 1 });
-      expect(history.byModel).toEqual([
-        { deployment: 'gpt-4o', spend: 0.25, requests: 1 },
-      ]);
-      expect(history.daily?.[1].byModel).toEqual({ 'gpt-4o': 0.25 });
+      expect(history.latestRequestAt).toBe('2026-11-18T09:30:00.000Z');
     });
   });
 

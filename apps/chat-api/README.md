@@ -1745,15 +1745,18 @@ DIAL Core pays the call from that budget. Without the header nothing is sent and
 
 `GET /api/v1/user/usage/history?period=today|week|month` returns the signed-in user's own spend and request history
 for the current UTC day, ISO week (Monday start) or month, from the window start to the request time. The data comes
-from DIAL Analytics (ADAS). Only priced root spans (`parent_deployment IS NULL` and `total_price IS NOT NULL`) are
-counted, so a call chain counts once with its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists
-the top 10 root deployments by spend plus an `other` remainder. `byClient` is present only when the
+from DIAL Analytics (ADAS). Root spans that reached a deployment (`parent_deployment IS NULL` and `deployment <> ''`)
+are counted, so a call chain counts once with its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists
+the top 10 root deployments by spend plus an `other` remainder. Entries without spend come after every entry with
+spend and never take a top 10 place from one: a real deployment named `other` that joins the remainder leaves its place
+to the next deployment only when that one has spend. `byClient` is present only when the
 `usage_client_identity` enrichment is visible to the caller. Money is in USD, rounded to 6 decimals.
 
 **Spend per client per day.** Whenever `byClient` is present, every `daily` entry also has `byClient`: that day's spend
 per client type, over the same rows. When `byClient` lists at most 10 client types, the keys are its `client` names.
 When it lists more, the keys are its first 10 names other than `other`, plus `other` for the rest of the day's spend
-(the day total minus the listed clients, never below zero), and the enrichment's own `other` label counts in it. A
+(the day total minus the listed clients, never below zero), and the enrichment's own `other` label counts in it. The
+place that label frees goes to the next client only when that one has spend, so fewer than 10 can be named. A
 key with no spend and no requests that day is omitted, so a day without usage reads `{}`, and the values add up to the
 day's `spend` up to rounding. `unknown` covers the rows without an enrichment value. ADAS's join gives such a row an
 empty client type, never NULL; a NULL value or a literal `unknown` label, which the recommended catalog never
@@ -1764,13 +1767,21 @@ any malformed row does. The response is
 
 **Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
 (`analytics.collectFailedRequests`, epam/ai-dial-core#2320), and ADAS ingests them as they are. Those rows carry no
-price, and neither does a call to a model without `pricing`. Every query counts only rows whose summed price column
-is not null (the token totals test `deployment_price`), so such calls add nothing to `requests`, `daily`, `byModel`,
-`byClient`, `latestRequestAt` or `tokens`. A day with only failed calls reads `spend: 0, requests: 0`. On an installation without pricing the
-history therefore counts no requests.
+price, and neither does a call to a model without `pricing`. A failed request is still a request the user made, so such
+calls count in `requests` and add no spend and no `tokens` (the token totals test `deployment_price`):
+
+- The whole history counts every root call that reached a deployment, refused calls included. That covers calls that
+  never have a price: MCP requests to a toolset, route calls and feature calls such as `rate` or `tokenize`. A toolset
+  can therefore appear in `byModel` with spend `0`. A request that reached no deployment (an unknown name, say) is not
+  counted.
+- A budget's history and the spend totals count every call the budget paid for, failed ones included. A refused call was
+  paid by no budget and is not counted there.
+
+A day with only such calls reads `spend: 0` with its `requests`, and its `byModel` and `byClient` keep their keys with
+the value `0`. A client that counts active days by `requests` counts such a day.
 
 **How far the figures reach.** `latestRequestAt` is the `request_time` of the latest row the response counts, in the
-response's scope (the latest priced root span, or with a budget the latest priced model call it paid for), as ISO-8601
+response's scope (the latest user request, or with a budget the latest model call it paid for, failed or not), as ISO-8601
 UTC with milliseconds. It is absent when nothing is counted, and it costs no extra ADAS call: the daily totals query
 selects each day's `max(request_time)`. It is the time of the latest counted request, not an ingest watermark. ADAS
 stores a call about 1–11 minutes after it is made by default, and up to a day later when its poller misses a blob, so
@@ -1806,14 +1817,16 @@ column is hidden from the caller, when the schema read or the query fails, or wh
 `GET /api/v1/user/limits`), every figure is narrowed to the model calls that budget paid for, and the response echoes
 `budget: { costObject, policy }`. DIAL Core writes the charged budget on model rows only (ai-dial-core#2308, ADAS
 columns `budget_cost_object`, `budget_policy`, `budget_outcome` from ai-dial-analytics V18), so this mode filters
-`budget_outcome = 'paid'` rows of that budget with a `deployment_price` instead of root spans and sums that price,
-which is what Core charged the budget. A call that failed after the budget check keeps the `paid` outcome but has no
-price, so it is not counted. `requests` then counts those model calls, and `byModel` lists the models (including
+`budget_outcome = 'paid'` rows of that budget instead of root spans and sums their `deployment_price`, which is what
+Core charged the budget. A call that failed after the budget check keeps the `paid` outcome but has no price, so it
+counts as a request and adds no spend. A call that spending limits refused has another outcome and is not counted.
+`requests` then counts those model calls, and `byModel` lists the models (including
 models an application called), not root deployments. `byClient` classifies each paid model call from its own request
 headers, so a model call made by an application may count toward that application's client rather than the client
 the user called the application from. Rows written
 before Core logged the budget carry none and are not counted. In `shadow` mode the paid budget is the one Core would
-have charged.
+have charged. A budget's sessions (the sessions route) still count only priced calls, so they can show fewer requests
+than its history.
 
 **Breakdown of a budget.** `ANALYTICS_BUDGET_BREAKDOWN` (server-only, read at startup) decides how a budget's paid model
 calls are grouped. The user's whole history ignores it, and every budget response echoes it as `budget.breakdown`.
@@ -1862,10 +1875,10 @@ start to the request time), and what they paid over the same elapsed time of the
 is cut at its own end, so on 31 March it is all of February. Exactly at a period's start both windows are empty and
 both totals are zero. `period` is the only parameter (`400` for any other, `costObject` and `policy` included).
 
-It counts every priced model call a budget paid for, across all of the caller's budgets: rows with
-`budget_outcome = 'paid'` and a `deployment_price`, whatever their cost object and policy, summed over that price, and
-`requests` is the number of those calls. A paid call that failed after the budget check has no price and is not
-counted. Application and router rows carry no outcome and Core charges each call to
+It counts every model call a budget paid for, across all of the caller's budgets: rows with
+`budget_outcome = 'paid'`, whatever their cost object and policy. `spend` is the sum of their `deployment_price`, and
+`requests` is their number. A paid call that failed after the budget check has no price: it counts as a request and
+adds no spend. A call that spending limits refused is not counted. Application and router rows carry no outcome and Core charges each call to
 one budget, so nothing is counted twice. These are budget totals, not all spend: calls charged to no budget are not
 counted, so `current.spend` can differ from the history's `totals.spend`, which sums root spans' `total_price`. Rows
 written before DIAL Core logged the charged budget carry no outcome and are not counted either, so on a deployment
@@ -2148,11 +2161,11 @@ queries.
   whole, up to an hour past its `to`: early in a day, `period=today` compares a few minutes with a full hour.
 - **`byClient` on the rollup.** Each call counts under the client type of its own row. The log counts a whole chain under
   the client of its root, so a nested call can move to another client. The sum does not change.
-- **Calls without a price on the rollup.** Budget histories, the totals route and `tokens` count only rollup rows with a
-  `spend`. A row groups one hour's calls of one root, deployment, client and budget, so an unpriced call is counted only
-  when it shares its row with a priced one. The whole history's `requests` has no such condition, because an
-  application's own row carries the request but no `spend`: there `requests` includes requests without a price. It
-  leaves out rows with an empty `deployment`, requests that reached no deployment and that the log never counts either.
+- **Calls without a price on the rollup.** `requests` (the whole history) and `calls` (budget histories and the totals
+  route) include failed calls and calls to a model without `pricing`, so the counts equal the log's. Only `tokens` is
+  narrowed to rows with a `spend`. A row groups one hour's calls of one root, deployment, client and budget, so tokens a
+  failed call reported are added only when it shares its row with a priced one. The whole history leaves out rows with an
+  empty `deployment`: requests that reached no deployment, which the log leaves out too.
 - **Optional columns.** `byClient` and `tokens` depend only on their own columns: without `client_type`, `byClient` is
   left out; without a token column, `tokens` is left out with one `warn`. Neither sends the request to
   `dial_usage_log`.

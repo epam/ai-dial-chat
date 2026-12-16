@@ -3,6 +3,8 @@ import type {
   FakeResponse,
   RecordedRequest,
 } from '../../dial/tests/fake-analytics.server';
+import type { UsageQuery } from '../queries/usage-history.queries';
+import { evaluateUsageQuery, type UsageRow } from './usage-query-evaluator';
 
 export const TOKEN = 'session-token-for-history';
 export const NOW = new Date('2026-11-03T10:00:00.000Z');
@@ -392,66 +394,13 @@ export const executed = (server: FakeAnalyticsServer): QueryKind[] =>
 export const OWN_ROWS =
   '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}';
 
-/* The priced-row conjunct on the price column a query sums. */
+/* The priced-row conjunct on a price column; only the token totals carry it. */
 export const pricedRow = (column: string): string =>
   `{"op":"ne","args":[{"type":"field","name":"${column}"},{"type":"value","value_type":"null","value":null}]}`;
 
-/*
- * Rows ADAS holds for a window in which every counted call failed: DIAL Core
- * logs them without a price (ai-dial-core#2320), so each sum is null.
- */
-const UNPRICED_ROWS: Partial<Record<QueryKind, FakeResponse>> = {
-  daily: rows({
-    usage_day: '2026-11-02 00:00:00.000',
-    usage_spend: null,
-    usage_requests: 2,
-    usage_latest_request: '2026-11-02 08:15:00.000',
-  }),
-  ranking: rows({
-    deployment: 'gpt-4o',
-    usage_spend: null,
-    usage_spend_rank: null,
-    usage_requests: 2,
-  }),
-  dailyModels: rows({
-    usage_day: '2026-11-02 00:00:00.000',
-    deployment: 'gpt-4o',
-    usage_spend: null,
-    usage_requests: 2,
-  }),
-  clients: rows({
-    usage_client: 'chat',
-    usage_spend: null,
-    usage_spend_rank: null,
-    usage_requests: 2,
-  }),
-  dailyClients: rows({
-    usage_day: '2026-11-02 00:00:00.000',
-    usage_client: 'chat',
-    usage_spend: null,
-    usage_requests: 2,
-  }),
-};
-
-/*
- * ADAS over those rows: a query whose filter carries the priced-row conjunct
- * on `column` matches none of them; one without it gets them all.
- */
-export const unpricedAdas =
-  (
-    schema: FakeResponse,
-    column: string,
-  ): ((request: RecordedRequest) => FakeResponse) =>
-  (request: RecordedRequest): FakeResponse => {
-    if (request.path === '/v1/queries/entities/schema/dial_usage_log')
-      return schema;
-    if (request.path === '/v1/queries/execute') {
-      const { filter } = request.body as { filter: unknown };
-      if (JSON.stringify(filter).includes(pricedRow(column))) return rows();
-      return UNPRICED_ROWS[queryKind(request.body)] ?? rows();
-    }
-    return { status: 404 };
-  };
+/* The whole history's conjunct: the row names the deployment it reached. */
+export const REACHED_DEPLOYMENT =
+  '{"op":"ne","args":[{"type":"field","name":"deployment"},{"type":"value","value_type":"string","value":""}]}';
 
 export const executedFilters = (server: FakeAnalyticsServer): string[] =>
   server.requests
@@ -596,3 +545,134 @@ export const executedEntities = (server: FakeAnalyticsServer): string[] =>
   server.requests
     .filter((request) => request.path === '/v1/queries/execute')
     .map((request) => String((request.body as { entity: unknown }).entity));
+
+/* The user every call belongs to unless it names another one. */
+export const CALLER_HASH = 'caller-hash';
+
+/** One call as DIAL Core logs it. A call that failed or was refused has no price. */
+export interface UsageCall {
+  /** ISO-8601 UTC. */
+  time: string;
+  deployment: string;
+  /** What the user called; the deployment itself unless given, null for a row without a root. */
+  root?: string | null;
+  /** The deployment that made the call; absent on the user's own call. */
+  parent?: string;
+  client?: string;
+  kind?: string;
+  budget?: { costObject: string; policy: string };
+  outcome?: 'paid' | 'exhausted' | 'no_budget';
+  /** The call's own price. */
+  price?: number;
+  /** The chain's price on the user's own call; the call's own price unless given. */
+  totalPrice?: number;
+  promptTokens?: number;
+  userHash?: string;
+}
+
+const toLogRow = (call: UsageCall): UsageRow => ({
+  user_hash: call.userHash ?? CALLER_HASH,
+  request_time: new Date(call.time),
+  parent_deployment: call.parent ?? null,
+  deployment: call.deployment,
+  root_deployment: call.root === undefined ? call.deployment : call.root,
+  'usage_client_identity.client_type': call.client ?? 'chat',
+  event_kind: call.kind ?? 'llm_call',
+  budget_cost_object: call.budget?.costObject ?? null,
+  budget_policy: call.budget?.policy ?? null,
+  budget_outcome: call.outcome ?? null,
+  deployment_price: call.price ?? null,
+  total_price: call.totalPrice ?? call.price ?? null,
+  prompt_tokens: call.promptTokens ?? null,
+  cached_prompt_tokens: null,
+  cache_creation_tokens: null,
+});
+
+/* A sum that skips NULL and is NULL over no value, as in SQL. */
+const sumOf = (values: readonly (number | undefined)[]): number | null => {
+  const known = values.filter((value) => value !== undefined);
+  return known.length === 0 ? null : known.reduce((a, b) => a + b, 0);
+};
+
+/*
+ * The calls as `user_usage_hourly` holds them: one row per user, UTC hour,
+ * root, deployment, client and budget, a missing text as ''. This is our model
+ * of ADAS's pipeline; its request and call counts were checked against the log
+ * on dev (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D6).
+ */
+const toHourlyRows = (calls: readonly UsageCall[]): UsageRow[] => {
+  const groups = new Map<string, { key: UsageRow; calls: UsageCall[] }>();
+  for (const call of calls) {
+    const log = toLogRow(call);
+    const hour = new Date(call.time);
+    hour.setUTCMinutes(0, 0, 0);
+    const key: UsageRow = {
+      user_hash: log.user_hash,
+      hour,
+      root_deployment: log.root_deployment ?? '',
+      deployment: log.deployment,
+      client_type: log['usage_client_identity.client_type'],
+      budget_cost_object: log.budget_cost_object ?? '',
+      budget_policy: log.budget_policy ?? '',
+      budget_outcome: log.budget_outcome ?? '',
+    };
+    const id = JSON.stringify(key);
+    const group = groups.get(id) ?? { key, calls: [] };
+    group.calls.push(call);
+    groups.set(id, group);
+  }
+  return [...groups.values()].map(({ key, calls: grouped }) => ({
+    ...key,
+    spend: sumOf(grouped.map((call) => call.price)),
+    requests: grouped.filter((call) => call.parent === undefined).length,
+    calls: grouped.length,
+    prompt_tokens: sumOf(
+      grouped
+        .filter((call) => call.kind !== 'embedding')
+        .map((call) => call.promptTokens),
+    ),
+    cached_prompt_tokens: null,
+    cache_creation_tokens: null,
+  }));
+};
+
+/**
+ * ADAS holding these calls, for a caller with the hourly rollup or without it
+ * (a 404 to its schema read). It runs each query it gets over the calls, so a
+ * figure depends on the conditions of the document.
+ */
+export const adasWithCalls = (
+  source: 'rollup' | 'log',
+  calls: readonly UsageCall[],
+): ((request: RecordedRequest) => FakeResponse) => {
+  const logRows = calls.map(toLogRow);
+  const hourlyRows = toHourlyRows(calls);
+  const logSchema: FakeResponse = {
+    status: 200,
+    body: {
+      fields: Object.keys(
+        toLogRow({ time: NOW.toISOString(), deployment: 'any' }),
+      ).map((name) => ({ name })),
+    },
+  };
+  return (request: RecordedRequest): FakeResponse => {
+    switch (request.path) {
+      case HOURLY_SCHEMA_PATH:
+        return source === 'rollup' ? hourlySchemaWithout() : { status: 404 };
+      case LOG_SCHEMA_PATH:
+        return source === 'log' ? logSchema : { status: 500 };
+      case '/v1/queries/execute': {
+        const query = request.body as UsageQuery;
+        return rows(
+          ...evaluateUsageQuery(
+            query,
+            query.entity === 'user_usage_hourly' ? hourlyRows : logRows,
+            CALLER_HASH,
+          ),
+        );
+      }
+      default:
+        return { status: 404 };
+    }
+  };
+};
