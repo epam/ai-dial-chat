@@ -302,8 +302,9 @@ visualizer-connector. `onboarding-tour` and `projects` are additions to the issu
 Stories follow the isolation rule: data, callbacks and providers are props or mocks; no `@epam/ai-dial-chat-api-client`,
 no `apps/chat` import, no `fetch` to `/api`, no storage keys, no analytics. Required states per component, when
 the component has them: default, empty, loading (kit `SkeletonShimmer`, driven by the lib's own `isLoading`,
-following `.claude/rules/loading-skeleton.md`), error, disabled, long content / overflow. Light/dark and
-LTR/RTL come from the toolbar, not duplicated stories.
+following `.claude/rules/loading-skeleton.md`), error, disabled, long content / overflow, and one story per customization surface (`*Colors`,
+`*ClassName`/`*Typography`, `*Styles`, `*Labels`, render-changing props), as `.claude/rules/storybook-stories.md`
+requires. Light/dark and LTR/RTL come from the toolbar, not duplicated stories.
 
 Type-level constraint inherited from the boundary rule: a story in a `type:shared` lib (`chat-shared`) may
 import only shared libs, so its stories use kit components and local fixtures; stories in `type:ui` libs may
