@@ -96,7 +96,8 @@
     "sidebar": "Sidebar",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "resetTour": "Reset tour progress"
+    "resetTour": "Reset tour progress",
+    "appearance": "Appearance"
   },
   "favorites": {
     "title": "Your Favorites",
@@ -777,7 +778,7 @@
     "errorUnknown": "Import failed. Please try again."
   },
   "auth": {
-    "signedInAs": "Signed in as {{email}}",
+    "accountMenuTrigger": "Account menu, {{name}}",
     "loading": "Checking your session…",
     "loginTitle": "Welcome to DIAL Chat",
     "loginDescription": "Sign in with:",
