@@ -8,19 +8,28 @@ import type { UsageLimitsSources } from './useDeploymentUsageLimits/useDeploymen
 
 export { isCappedStat };
 
-/** The day/week/month usage stat the composer banner reports on, and how close it is to its limit. */
-export interface UsageBannerSource {
-  /** Calendar period of the stat. */
-  period: UsagePeriod;
+/** Fields every banner source row has, whatever its kind. */
+interface UsageBannerSourceBase {
   /** `Reached` at or above 100%, otherwise `Warning`. */
   severity: UsageLimitBannerSeverity;
   /** Consumed share of the stat's limit, rounded and clamped to 0–100. */
   usedPercent: number;
   /** DIAL Core's `resetsAt` for the stat, when it sent one. */
   resetsAt: string | undefined;
-  /** Kind of the stat that won: a deployment token stat, an account cost stat or a window of the picked package. */
-  kind: UsageLimitKind;
 }
+
+/** The kind and calendar period of a banner source row; a package has a day and a month window only. */
+type UsageBannerSourceIdentity =
+  | { kind: UsageLimitKind.Token | UsageLimitKind.Cost; period: UsagePeriod }
+  | { kind: UsageLimitKind.Package; period: PackageBannerRow['period'] };
+
+/**
+ * The day/week/month usage stat the composer banner reports on, and how close it is to its limit.
+ * `kind` names which stat won: a deployment token stat, an account cost stat or a window of the picked package,
+ * and a package row has only a `Day` or `Month` period.
+ */
+export type UsageBannerSource = UsageBannerSourceBase &
+  UsageBannerSourceIdentity;
 
 type CalendarTokenKey = keyof Pick<
   DeploymentLimitsResponseDto,
@@ -78,32 +87,42 @@ export const selectUsageBannerSource = (
   let worst:
     | {
         stat: BannerStat;
-        period: UsagePeriod;
         ratio: number;
-        kind: UsageLimitKind;
+        identity: UsageBannerSourceIdentity;
       }
     | undefined;
 
   for (const [period, tokenKey, costKey] of BANNER_PERIODS) {
     const candidates: Array<{
       stat: BannerStat | undefined;
-      kind: UsageLimitKind;
+      identity: UsageBannerSourceIdentity;
     }> = [
-      { stat: sources.deployment?.[tokenKey], kind: UsageLimitKind.Token },
+      {
+        stat: sources.deployment?.[tokenKey],
+        identity: { kind: UsageLimitKind.Token, period },
+      },
       ...packageRows
         .filter((row) => row.period === period)
-        .map((row) => ({ stat: row.stat, kind: UsageLimitKind.Package })),
-      { stat: sources.account?.[costKey], kind: UsageLimitKind.Cost },
+        .map(
+          (row): { stat: BannerStat; identity: UsageBannerSourceIdentity } => ({
+            stat: row.stat,
+            identity: { kind: UsageLimitKind.Package, period: row.period },
+          }),
+        ),
+      {
+        stat: sources.account?.[costKey],
+        identity: { kind: UsageLimitKind.Cost, period },
+      },
     ];
 
-    for (const { stat, kind } of candidates) {
+    for (const { stat, identity } of candidates) {
       if (stat == null || !isCappedStat(stat.total)) {
         continue;
       }
 
       const ratio = Math.max(stat.used, 0) / stat.total;
       if (worst == null || ratio > worst.ratio) {
-        worst = { stat, period, ratio, kind };
+        worst = { stat, ratio, identity };
       }
     }
   }
@@ -123,10 +142,9 @@ export const selectUsageBannerSource = (
   }
 
   return {
-    period: worst.period,
+    ...worst.identity,
     severity,
     usedPercent,
     resetsAt: worst.stat.resetsAt,
-    kind: worst.kind,
   };
 };

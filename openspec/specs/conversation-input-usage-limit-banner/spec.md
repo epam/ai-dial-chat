@@ -135,6 +135,8 @@ Every row has a **kind**, the string enum `UsageLimitKind` in
 
 The source row's kind SHALL be returned as `UsageBannerSource.kind`, a required field. The former
 optional `UsageBannerSource.isPackage` SHALL NOT exist: `kind === UsageLimitKind.Package` carries it.
+`UsageBannerSource` SHALL be a union on `kind`: a `Package` source's `period` is `Day` or `Month` only, matching
+`PackageBannerRow.period`, so a package source for the week period is not representable.
 
 Severity SHALL be:
 - **Reached** when the source row's ratio is ≥ 1.
@@ -234,13 +236,13 @@ in `ConversationInputUsageBannerI18nKeys` in `apps/chat/src/constants/translatio
 | Token | Reached | `reachedTokenDay` — "Daily token limit reached." | `reachedTokenWeek` — "Weekly token limit reached." | `reachedTokenMonth` — "Monthly token limit reached." |
 | Cost | Warning | `warningCostDay` — "Daily cost limit {{percent}}% used." | `warningCostWeek` — "Weekly cost limit {{percent}}% used." | `warningCostMonth` — "Monthly cost limit {{percent}}% used." |
 | Cost | Reached | `reachedCostDay` — "Daily cost limit reached." | `reachedCostWeek` — "Weekly cost limit reached." | `reachedCostMonth` — "Monthly cost limit reached." |
-| Package | Warning | `warningPackageDay` — "Daily package limit {{percent}}% used." | `warningPackageWeek` — "Weekly package limit {{percent}}% used." | `warningPackageMonth` — "Monthly package limit {{percent}}% used." |
-| Package | Reached | `reachedPackageDay` — "Daily package limit reached." | `reachedPackageWeek` — "Weekly package limit reached." | `reachedPackageMonth` — "Monthly package limit reached." |
+| Package | Warning | `warningPackageDay` — "Daily package limit {{percent}}% used." | none: a package has no week window | `warningPackageMonth` — "Monthly package limit {{percent}}% used." |
+| Package | Reached | `reachedPackageDay` — "Daily package limit reached." | none: a package has no week window | `reachedPackageMonth` — "Monthly package limit reached." |
 
 Every key in the table is prefixed `conversationInput.usageBanner.`. The unqualified keys
 `warningDay`, `warningWeek`, `warningMonth`, `reachedDay`, `reachedWeek` and `reachedMonth` SHALL NOT
-exist, in the key table, the enum or `en.json`. A host that renders through `useUsageLimitBanner` SHALL
-define the 18 keys above in its translation bundle.
+exist, nor `warningPackageWeek` and `reachedPackageWeek`, in the key table, the enum or `en.json`. A host that
+renders through `useUsageLimitBanner` SHALL define the 16 keys above in its translation bundle.
 
 The select-a-package state (requirement "Select-a-package state") uses one more full sentence,
 `conversationInput.usageBanner.selectPackage` — "Select a package in Settings to send messages." —
@@ -295,7 +297,7 @@ sentence, nor the live region of requirement "Banner accessibility, direction, a
 #### Scenario: Old keys are gone
 
 - **WHEN** the key table, `ConversationInputUsageBannerI18nKeys` and `en.json` are read
-- **THEN** none of `warningDay`, `warningWeek`, `warningMonth`, `reachedDay`, `reachedWeek`, `reachedMonth` is defined, and each of the 18 keys of the table is
+- **THEN** none of `warningDay`, `warningWeek`, `warningMonth`, `reachedDay`, `reachedWeek`, `reachedMonth`, `warningPackageWeek`, `reachedPackageWeek` is defined, and each of the 16 keys of the table is
 
 ### Requirement: Dismissal until the situation worsens
 

@@ -44,7 +44,7 @@ Extensionless relative imports in all new code (`.claude/rules/all-ts.md`).
 - [x] 4.3 Search `apps/` and `libs/` for the six removed enum members and key paths and fix any remaining reader (expected: none outside the files above and tests).
 - [x] 4.4 Update `apps/chat/src/components/UsageLimitBanner/tests/UsageLimitBanner.spec.tsx` for the new copy: a token row, an account cost row and a package row each render their own sentence, and closing the token banner leaves a later cost banner visible.
 - [x] 4.5 Run `apps/chat/src/constants/i18n-keys/tests/usage-key-maps.spec.ts`: every enum member exists in `en.json`, and no `en.json` leaf under the banner namespace is without a member.
-- [ ] 4.6 Open the banner at phone and desktop width with the longest sentence ("Monthly package limit 100% used.") and confirm it wraps without clipping (design, Risks). Use the `run` skill; record the result in the PR rather than adding a test.
+- [x] 4.6 Open the banner at phone and desktop width with the longest sentence ("Monthly package limit 100% used.") and confirm it wraps without clipping (design, Risks). Use the `run` skill; record the result in the PR rather than adding a test. Result: `UsageLimitBannerView` rendered with the real kit and Tailwind styles in a throwaway Vite page. "Monthly package limit 99% used." (a package row at 100% reads "reached", so 99% is the longest warning) plus "Resets on Dec 1." shows no clipping and no horizontal overflow at 375px, with the same height as the old "Monthly limit 99% used."; at 320px the package sentences wrap onto a second line without clipping; at 1280px every banner is one line.
 
 ## 5. Docs and specs
 
@@ -60,5 +60,9 @@ Extensionless relative imports in all new code (`.claude/rules/all-ts.md`).
 
 ## Follow-ups (not in this change)
 
-- [ ] Decide with product whether the banner should yield or merge when the last response's error block already reports a limit (stacked messages in the #9797 screenshot).
+- [x] Decide with product whether the banner should yield or merge when the last response's error block already reports a limit (stacked messages in the #9797 screenshot). Decision: no change. The banner and the response's error block both stay visible near each other, by design.
 - [x] Optionally make the examples in `libs/conversation-input/README.md` name a kind, so copy-pasting hosts show the new form.
+
+## 7. Review follow-up
+
+- [x] 7.1 Make `UsageBannerSource` a union on `kind` so a package source has a `Day` or `Month` period only, type the package branch of the sentence table on those two periods, and drop `warningPackageWeek` and `reachedPackageWeek` from `USAGE_BANNER_I18N_KEYS`, `ConversationInputUsageBannerI18nKeys` and `en.json`. The key table is now 16 keys, not the 18 named above, and `openspec/specs/conversation-input-usage-limit-banner/spec.md` carries the 16.
