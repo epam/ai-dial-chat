@@ -201,6 +201,7 @@ describe('ConversationPage — reload before the first answer saved its start', 
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn(),
       notifyGenerationSettled: vi.fn(),
+      rememberConsentRefusal: vi.fn(),
     });
     vi.mocked(ConversationsContextModule.useConversations).mockReturnValue({
       conversations: [],

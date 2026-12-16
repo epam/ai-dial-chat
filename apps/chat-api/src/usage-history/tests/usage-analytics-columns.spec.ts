@@ -14,8 +14,11 @@ import {
   buildSessionPageQuery,
   buildSessionTotalsQuery,
   buildTokenTotalsQuery,
+  HOURLY_SOURCE,
+  isRootBreakdown,
   type UsageBudget,
   type UsageQuery,
+  LOG_SOURCE,
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
@@ -31,6 +34,13 @@ import { resolveUsageWindow } from '../usage-period';
 
 const README_PATH = join(__dirname, '../../../README.md');
 const TABLE_HEADING = '#### Columns each feature reads';
+/*
+ * The same recipe for the hourly rollup the history and totals routes read
+ * when the caller's schema lists it
+ * (openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md, D9).
+ */
+const HOURLY_TABLE_HEADING =
+  '#### Columns each feature reads in `user_usage_hourly`';
 
 /** The first cell of each table row, exactly as the README writes it. */
 enum Row {
@@ -48,12 +58,24 @@ enum Row {
   SessionsBudget = 'Sessions with a budget',
 }
 
+/** The first cell of each row of the rollup table. */
+enum HourlyRow {
+  Every = 'Every usage query',
+  WholeHistory = 'Whole history (`daily`, `byModel`, `totals`)',
+  ByClient = '`byClient`',
+  Tokens = '`tokens`',
+  BudgetModel = 'Budget history, `model`',
+  BudgetRoot = 'Budget history, `root`',
+  BudgetRootNested = 'Budget history, `root_nested`',
+  Totals = 'Totals route',
+}
+
 type ColumnTable = Map<string, Set<string>>;
 
 /** One feature: the table rows a deployment lists for it, and the documents it sends. */
 interface FeatureCase {
   name: string;
-  rows: Row[];
+  rows: string[];
   documents: UsageQuery[];
 }
 
@@ -62,18 +84,21 @@ const isTableLine = (line: string): boolean => line.trim().startsWith('|');
 const isAlignmentRow = (line: string): boolean =>
   /^\|[\s:|-]+\|$/.test(line.trim());
 
-/** Parses the table under TABLE_HEADING: first cell → the backticked names of the second. */
-const parseColumnTable = (markdown: string): ColumnTable => {
+/** Parses the table under a heading: first cell → the backticked names of the second. */
+const parseColumnTable = (
+  markdown: string,
+  tableHeading = TABLE_HEADING,
+): ColumnTable => {
   const lines = markdown.split('\n');
-  const heading = lines.findIndex((line) => line.trim() === TABLE_HEADING);
+  const heading = lines.findIndex((line) => line.trim() === tableHeading);
   if (heading < 0) {
-    throw new Error(`README has no "${TABLE_HEADING}" heading`);
+    throw new Error(`README has no "${tableHeading}" heading`);
   }
   const start = lines.findIndex(
     (line, index) => index > heading && isTableLine(line),
   );
   if (start < 0) {
-    throw new Error(`No table follows "${TABLE_HEADING}"`);
+    throw new Error(`No table follows "${tableHeading}"`);
   }
   const table: ColumnTable = new Map();
   for (const line of lines.slice(start + 1)) {
@@ -123,9 +148,9 @@ const ROOT_NESTED = budgetIn(UsageHistoryBudgetBreakdown.RootNested);
 
 /* Q1-Q3, which every history sends in its scope. */
 const requiredHistory = (budget?: UsageBudget): UsageQuery[] => [
-  buildDailyTotalsQuery(MONTH, budget),
-  buildModelRankingQuery(MONTH, budget),
-  buildDailyTopModelsQuery(MONTH, TOP_NAMES, budget),
+  buildDailyTotalsQuery(MONTH, budget, LOG_SOURCE),
+  buildModelRankingQuery(MONTH, budget, LOG_SOURCE),
+  buildDailyTopModelsQuery(MONTH, TOP_NAMES, budget, LOG_SOURCE),
 ];
 
 /* The budget history's own row for each breakdown mode. */
@@ -144,12 +169,12 @@ const FEATURE_CASES: FeatureCase[] = [
   {
     name: 'whole history byClient',
     rows: [Row.Every, Row.WholeHistory, Row.ByClient],
-    documents: [buildClientSplitQuery(MONTH)],
+    documents: [buildClientSplitQuery(MONTH, undefined, LOG_SOURCE)],
   },
   {
     name: 'whole history tokens',
     rows: [Row.Every, Row.WholeHistory, Row.Tokens],
-    documents: [buildTokenTotalsQuery(MONTH)],
+    documents: [buildTokenTotalsQuery(MONTH, undefined, LOG_SOURCE)],
   },
   {
     name: 'budget history, model',
@@ -161,7 +186,7 @@ const FEATURE_CASES: FeatureCase[] = [
     rows: [Row.Every, Row.BudgetRoot],
     documents: [
       ...requiredHistory(ROOT),
-      buildDailyUnattributedQuery(MONTH, ROOT),
+      buildDailyUnattributedQuery(MONTH, ROOT, LOG_SOURCE),
     ],
   },
   {
@@ -169,26 +194,26 @@ const FEATURE_CASES: FeatureCase[] = [
     rows: [Row.Every, Row.BudgetRootNested],
     documents: [
       ...requiredHistory(ROOT_NESTED),
-      buildDailyUnattributedQuery(MONTH, ROOT_NESTED),
-      buildServedByQuery(MONTH, TOP_NAMES, ROOT_NESTED),
+      buildDailyUnattributedQuery(MONTH, ROOT_NESTED, LOG_SOURCE),
+      buildServedByQuery(MONTH, TOP_NAMES, ROOT_NESTED, LOG_SOURCE),
     ],
   },
   ...BUDGET_ROWS.flatMap(([budget, row]): FeatureCase[] => [
     {
       name: `budget history byClient, ${budget.breakdown}`,
       rows: [Row.Every, row, Row.ByClient],
-      documents: [buildClientSplitQuery(MONTH, budget)],
+      documents: [buildClientSplitQuery(MONTH, budget, LOG_SOURCE)],
     },
     {
       name: `budget history tokens, ${budget.breakdown}`,
       rows: [Row.Every, row, Row.Tokens],
-      documents: [buildTokenTotalsQuery(MONTH, budget)],
+      documents: [buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE)],
     },
   ]),
   {
     name: 'totals',
     rows: [Row.Every, Row.Totals],
-    documents: [buildPaidSpendTotalsQuery(MONTH)],
+    documents: [buildPaidSpendTotalsQuery(MONTH, LOG_SOURCE)],
   },
   {
     name: 'sessions',
@@ -225,6 +250,58 @@ const FEATURE_CASES: FeatureCase[] = [
   },
 ];
 
+/* Q1-Q3 and, where the rollup groups by root, Q5, as a history sends them on the rollup. */
+const requiredHourlyHistory = (budget?: UsageBudget): UsageQuery[] => [
+  buildDailyTotalsQuery(MONTH, budget, HOURLY_SOURCE),
+  buildModelRankingQuery(MONTH, budget, HOURLY_SOURCE),
+  buildDailyTopModelsQuery(MONTH, TOP_NAMES, budget, HOURLY_SOURCE),
+  ...(isRootBreakdown(budget, HOURLY_SOURCE)
+    ? [buildDailyUnattributedQuery(MONTH, budget, HOURLY_SOURCE)]
+    : []),
+];
+
+/* The rollup documents of each feature, as the history and totals routes send them. */
+const HOURLY_FEATURE_CASES: FeatureCase[] = [
+  {
+    name: 'whole history on the rollup',
+    rows: [HourlyRow.Every, HourlyRow.WholeHistory],
+    documents: requiredHourlyHistory(),
+  },
+  {
+    name: 'whole history byClient on the rollup',
+    rows: [HourlyRow.Every, HourlyRow.WholeHistory, HourlyRow.ByClient],
+    documents: [buildClientSplitQuery(MONTH, undefined, HOURLY_SOURCE)],
+  },
+  {
+    name: 'whole history tokens on the rollup',
+    rows: [HourlyRow.Every, HourlyRow.WholeHistory, HourlyRow.Tokens],
+    documents: [buildTokenTotalsQuery(MONTH, undefined, HOURLY_SOURCE)],
+  },
+  {
+    name: 'budget history on the rollup, model',
+    rows: [HourlyRow.Every, HourlyRow.BudgetModel],
+    documents: requiredHourlyHistory(MODEL),
+  },
+  {
+    name: 'budget history on the rollup, root',
+    rows: [HourlyRow.Every, HourlyRow.BudgetRoot],
+    documents: requiredHourlyHistory(ROOT),
+  },
+  {
+    name: 'budget history on the rollup, root_nested',
+    rows: [HourlyRow.Every, HourlyRow.BudgetRootNested],
+    documents: [
+      ...requiredHourlyHistory(ROOT_NESTED),
+      buildServedByQuery(MONTH, TOP_NAMES, ROOT_NESTED, HOURLY_SOURCE),
+    ],
+  },
+  {
+    name: 'totals on the rollup',
+    rows: [HourlyRow.Every, HourlyRow.Totals],
+    documents: [buildPaidSpendTotalsQuery(MONTH, HOURLY_SOURCE)],
+  },
+];
+
 /**
  * Every disagreement between the table and the documents: a row the test
  * expects but the table lacks (or the reverse), a column a document names
@@ -232,9 +309,13 @@ const FEATURE_CASES: FeatureCase[] = [
  * not add: no feature using that row reads it without another of the
  * feature's rows already listing it.
  */
-const findDrift = (table: ColumnTable, cases: FeatureCase[]): string[] => {
+const findDrift = (
+  table: ColumnTable,
+  cases: FeatureCase[],
+  rowNames: readonly string[] = Object.values(Row),
+): string[] => {
   const drift: string[] = [];
-  const expectedRows = new Set<string>(Object.values(Row));
+  const expectedRows = new Set<string>(rowNames);
   for (const row of expectedRows) {
     if (!table.has(row)) drift.push(`the table has no row "${row}"`);
   }
@@ -336,5 +417,32 @@ describe('the README column table', () => {
     expect(findDrift(shortened, FEATURE_CASES)).toContain(
       `the table has no row "${Row.SessionMcp}"`,
     );
+  });
+});
+
+describe('the README rollup column table', () => {
+  const table = parseColumnTable(
+    readFileSync(README_PATH, 'utf8'),
+    HOURLY_TABLE_HEADING,
+  );
+
+  it('lists exactly the rollup columns each feature reads', () => {
+    expect(
+      findDrift(table, HOURLY_FEATURE_CASES, Object.values(HourlyRow)),
+    ).toEqual([]);
+  });
+
+  it('reports a rollup column a document reads when its row omits it', () => {
+    const narrowed = new Map(table);
+    narrowed.set(
+      HourlyRow.Totals,
+      new Set(
+        [...(table.get(HourlyRow.Totals) ?? [])].filter((c) => c !== 'calls'),
+      ),
+    );
+
+    expect(
+      findDrift(narrowed, HOURLY_FEATURE_CASES, Object.values(HourlyRow)),
+    ).toContain('totals on the rollup reads calls, which its rows do not list');
   });
 });

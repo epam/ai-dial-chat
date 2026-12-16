@@ -7,8 +7,6 @@
 import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
-import { ESLint } from 'eslint';
-
 const RULE_ID = 'tailwindcss/enforces-canonical-classname';
 const workspaceRoot = resolve(import.meta.dirname, '..');
 
@@ -25,6 +23,9 @@ const relativePath = relative(workspaceRoot, filePath).replaceAll('\\', '/');
 
 if (!/^(apps|libs)\/.+\.tsx?$/.test(relativePath)) process.exit(0);
 
+/* Loaded after the path check: a static import costs ~400 ms on every
+   Edit/Write, including the docs and config edits this hook skips. */
+const { ESLint } = await import('eslint');
 const eslint = new ESLint({
   cwd: workspaceRoot,
   ruleFilter: ({ ruleId }) => ruleId === RULE_ID,

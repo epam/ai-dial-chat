@@ -6,6 +6,7 @@ import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.ser
 import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
+  type FakeHandler,
   type FakeResponse,
   type RecordedRequest,
   refusedAnalyticsUrl,
@@ -17,6 +18,7 @@ import { UsageTotalsService } from '../usage-totals.service';
 const TOKEN = 'session-token-for-totals';
 const NOW = new Date('2026-10-20T14:05:09.120Z');
 const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+const HOURLY_SCHEMA_PATH = '/v1/queries/entities/schema/user_usage_hourly';
 const QUERY_PATH = '/v1/queries/execute';
 
 const OWN_ROWS =
@@ -24,9 +26,13 @@ const OWN_ROWS =
 const PAID =
   '{"op":"eq","args":[{"type":"field","name":"budget_outcome"},{"type":"value","value_type":"string","value":"paid"}]}';
 
-/* The priced-row conjunct: a paid row counts only with a `deployment_price`. */
+/* The priced-row conjunct, which no totals document carries. */
 const PRICED =
   '{"op":"ne","args":[{"type":"field","name":"deployment_price"},{"type":"value","value_type":"null","value":null}]}';
+
+/* The same conjunct on the rollup. */
+const HAS_SPEND =
+  '{"op":"ne","args":[{"type":"field","name":"spend"},{"type":"value","value_type":"null","value":null}]}';
 
 type Window = 'current' | 'previous';
 
@@ -67,14 +73,44 @@ const windowOf = (body: unknown): Window =>
     ? 'current'
     : 'previous';
 
+/* The rollup columns of the totals, and the rest of the rollup's schema. */
+const HOURLY_SCHEMA: FakeResponse = {
+  status: 200,
+  body: {
+    fields: [
+      'user_hash',
+      'hour',
+      'root_deployment',
+      'deployment',
+      'client_type',
+      'budget_cost_object',
+      'budget_policy',
+      'budget_outcome',
+      'spend',
+      'requests',
+      'calls',
+    ].map((name) => ({ name })),
+  },
+};
+
+/* No rollup: ADAS has no `user_usage_hourly` for the caller. */
+const NO_ROLLUP: FakeResponse = { status: 404 };
+
 interface AdasScript {
+  /* The rollup schema read; without the rollup by default (the log path). */
+  hourlySchema?: FakeResponse;
   schema?: FakeResponse;
   queries?: Partial<Record<Window, FakeResponse>>;
 }
 
 const adas =
-  ({ schema = SCHEMA_WITH_BUDGETS, queries = {} }: AdasScript = {}) =>
+  ({
+    hourlySchema = NO_ROLLUP,
+    schema = SCHEMA_WITH_BUDGETS,
+    queries = {},
+  }: AdasScript = {}) =>
   (request: RecordedRequest): FakeResponse => {
+    if (request.path === HOURLY_SCHEMA_PATH) return hourlySchema;
     if (request.path === SCHEMA_PATH) return schema;
     if (request.path === QUERY_PATH) {
       const window = windowOf(request.body);
@@ -85,6 +121,15 @@ const adas =
 
 const executed = (server: FakeAnalyticsServer): RecordedRequest[] =>
   server.requests.filter((request) => request.path === QUERY_PATH);
+
+/* A handler of the log path: the rollup schema read answers 404 first. */
+const withoutRollup =
+  (handler: FakeHandler): FakeHandler =>
+  (request) =>
+    request.path === HOURLY_SCHEMA_PATH ? NO_ROLLUP : handler(request);
+
+const entityOf = (request: RecordedRequest): unknown =>
+  (request.body as { entity?: unknown }).entity;
 
 describe('UsageTotalsService', () => {
   let analytics: FakeAnalyticsServer;
@@ -169,27 +214,30 @@ describe('UsageTotalsService', () => {
       });
     });
 
-    it('reads the schema, then sends both window queries before either is answered', async () => {
+    it('reads both schemas in turn on the log path, then sends both window queries before either is answered', async () => {
       let queriesSeenAtFirstAnswer = 0;
       let release: () => void = () => undefined;
       const bothArrived = new Promise<void>((resolve) => {
         release = resolve;
       });
-      analytics.setHandler(async (request) => {
-        if (request.path === SCHEMA_PATH) return SCHEMA_WITH_BUDGETS;
-        if (executed(analytics).length >= 2) release();
-        /* Hold every answer until both queries arrived, or a short fallback. */
-        await Promise.race([
-          bothArrived,
-          new Promise((resolve) => setTimeout(resolve, 300)),
-        ]);
-        queriesSeenAtFirstAnswer ||= executed(analytics).length;
-        return EXAMPLE[windowOf(request.body)];
-      });
+      analytics.setHandler(
+        withoutRollup(async (request) => {
+          if (request.path === SCHEMA_PATH) return SCHEMA_WITH_BUDGETS;
+          if (executed(analytics).length >= 2) release();
+          /* Hold every answer until both queries arrived, or a short fallback. */
+          await Promise.race([
+            bothArrived,
+            new Promise((resolve) => setTimeout(resolve, 300)),
+          ]);
+          queriesSeenAtFirstAnswer ||= executed(analytics).length;
+          return EXAMPLE[windowOf(request.body)];
+        }),
+      );
 
       await expect(totals()).resolves.toMatchObject({ available: true });
 
       expect(analytics.requests.map((request) => request.path)).toEqual([
+        HOURLY_SCHEMA_PATH,
         SCHEMA_PATH,
         QUERY_PATH,
         QUERY_PATH,
@@ -210,8 +258,6 @@ describe('UsageTotalsService', () => {
       for (const filter of filters) {
         expect(filter).toContain(OWN_ROWS);
         expect(filter).toContain(PAID);
-        expect(filter).toContain(PRICED);
-        expect(filter.indexOf(PRICED)).toBeGreaterThan(filter.indexOf(PAID));
         expect(filter).not.toContain('budget_cost_object');
         expect(filter).not.toContain('parent_deployment');
       }
@@ -220,41 +266,33 @@ describe('UsageTotalsService', () => {
       );
     });
 
-    it('counts only the priced paid rows of both windows', async () => {
-      /*
-       * Each window holds one priced paid call and paid calls that failed
-       * after the budget check, which keep `paid` but have no price: ADAS
-       * leaves the failed ones out only under the priced-row conjunct.
-       */
-      const held: Record<Window, { priced: FakeResponse; all: FakeResponse }> =
-        {
-          current: {
-            priced: totalsRow('0.100000000000', 1),
-            all: totalsRow('0.100000000000', 2),
-          },
-          previous: {
-            priced: totalsRow('0.200000000000', 1),
-            all: totalsRow('0.200000000000', 4),
-          },
-        };
-      analytics.setHandler((request) => {
-        if (request.path === SCHEMA_PATH) return SCHEMA_WITH_BUDGETS;
-        const rowsOf = held[windowOf(request.body)];
-        return JSON.stringify(request.body).includes(PRICED)
-          ? rowsOf.priced
-          : rowsOf.all;
-      });
+    it('asks for every paid row of both windows, with no test of a price', async () => {
+      await totals();
+
+      expect(executed(analytics)).toHaveLength(2);
+      for (const request of executed(analytics)) {
+        expect(JSON.stringify(request.body)).toContain(PAID);
+        expect(JSON.stringify(request.body)).not.toContain(PRICED);
+      }
+    });
+
+    it('reads a window whose paid calls all failed as requests without spend', async () => {
+      analytics.setHandler(adas({ queries: { previous: totalsRow(null, 4) } }));
 
       await expect(totals()).resolves.toMatchObject({
-        current: { spend: 0.1, requests: 1 },
-        previous: { spend: 0.2, requests: 1 },
+        available: true,
+        previous: { spend: 0, requests: 4 },
       });
     });
 
     it('answers zero for both windows exactly at the start of a period', async () => {
       vi.setSystemTime(new Date('2026-11-01T00:00:00.000Z'));
-      analytics.setHandler((request) =>
-        request.path === SCHEMA_PATH ? SCHEMA_WITH_BUDGETS : totalsRow(null, 0),
+      analytics.setHandler(
+        withoutRollup((request) =>
+          request.path === SCHEMA_PATH
+            ? SCHEMA_WITH_BUDGETS
+            : totalsRow(null, 0),
+        ),
       );
 
       await expect(totals()).resolves.toMatchObject({
@@ -277,7 +315,7 @@ describe('UsageTotalsService', () => {
       await totals(UsageHistoryPeriod.Today);
       await totals(UsageHistoryPeriod.Today);
 
-      expect(analytics.requests).toHaveLength(6);
+      expect(analytics.requests).toHaveLength(8);
     });
 
     it('never logs the token or row values', async () => {
@@ -303,7 +341,8 @@ describe('UsageTotalsService', () => {
       expect(logs.error).toHaveBeenCalledWith(
         'Usage totals (month) unavailable: DIAL Analytics was unreachable',
       );
-      expect(logged()).not.toContain('503');
+      /* Whole number only: the refused URL's ephemeral port may contain 503 (45503). */
+      expect(logged()).not.toMatch(/\b503\b/);
       expect(logged()).not.toContain('Exception');
     });
 
@@ -470,6 +509,166 @@ describe('UsageTotalsService', () => {
       const line = JSON.stringify(logs.error.mock.calls);
       expect(line).toContain('Usage totals (week)');
       expect(line).toContain('502');
+    });
+  });
+
+  describe('read source', () => {
+    it('reads the rollup in three calls and two steps when its schema lists the totals columns', async () => {
+      analytics.setHandler(adas({ hourlySchema: HOURLY_SCHEMA }));
+
+      await expect(totals()).resolves.toEqual({
+        available: true,
+        period: 'month',
+        currency: 'USD',
+        current: {
+          from: '2026-10-01T00:00:00.000Z',
+          to: '2026-10-20T14:05:09.120Z',
+          spend: 318,
+          requests: 412,
+        },
+        previous: {
+          from: '2026-09-01T00:00:00.000Z',
+          to: '2026-09-20T14:05:09.120Z',
+          spend: 265,
+          requests: 377,
+        },
+      });
+      expect(analytics.requests.map((request) => request.path)).toEqual([
+        HOURLY_SCHEMA_PATH,
+        QUERY_PATH,
+        QUERY_PATH,
+      ]);
+      expect(executed(analytics).map(entityOf)).toEqual([
+        'user_usage_hourly',
+        'user_usage_hourly',
+      ]);
+      expect(logs.warn).not.toHaveBeenCalled();
+      expect(JSON.stringify(logs.debug.mock.calls)).toContain(
+        'Usage totals (month) reads user_usage_hourly',
+      );
+    });
+
+    it('sums spend and calls over the paid rollup rows, with the own-rows predicate and no test of spend', async () => {
+      analytics.setHandler(adas({ hourlySchema: HOURLY_SCHEMA }));
+
+      await totals();
+
+      for (const request of executed(analytics)) {
+        const body = JSON.stringify(request.body);
+        expect(body).toContain(OWN_ROWS);
+        expect(body).toContain(PAID);
+        expect(body).not.toContain(PRICED);
+        expect(body).not.toContain(HAS_SPEND);
+        expect(body).toContain(
+          '{"expr":{"type":"fn","name":"sum","args":[{"type":"field","name":"calls"}]},"as":"usage_requests"}',
+        );
+        expect(request.headers.authorization).toBe(`Bearer ${TOKEN}`);
+      }
+    });
+
+    it('needs neither budget_policy nor budget_cost_object on the rollup', async () => {
+      analytics.setHandler(
+        adas({
+          hourlySchema: schemaOf([
+            'user_hash',
+            'hour',
+            'budget_outcome',
+            'spend',
+            'calls',
+          ]),
+        }),
+      );
+
+      await expect(totals()).resolves.toMatchObject({ available: true });
+      expect(executed(analytics).map(entityOf)).toEqual([
+        'user_usage_hourly',
+        'user_usage_hourly',
+      ]);
+    });
+
+    it('keeps the exact end of the previous window while counting its whole last hour', async () => {
+      analytics.setHandler(adas({ hourlySchema: HOURLY_SCHEMA }));
+
+      await expect(totals()).resolves.toMatchObject({
+        previous: { to: '2026-09-20T14:05:09.120Z' },
+      });
+      const previous = executed(analytics).find(
+        (request) => windowOf(request.body) === 'previous',
+      );
+      expect(JSON.stringify(previous?.body)).toContain(
+        `{"op":"lt","args":[{"type":"field","name":"hour"},{"type":"value","value_type":"timestamp","value":"${Date.parse('2026-09-20T14:05:09.120Z')}"}]}`,
+      );
+    });
+
+    it('reads the log in four calls and three steps when ADAS has no rollup for the caller', async () => {
+      await expect(totals()).resolves.toMatchObject({ available: true });
+
+      expect(analytics.requests.map((request) => request.path)).toEqual([
+        HOURLY_SCHEMA_PATH,
+        SCHEMA_PATH,
+        QUERY_PATH,
+        QUERY_PATH,
+      ]);
+      expect(executed(analytics).map(entityOf)).toEqual([
+        'dial_usage_log',
+        'dial_usage_log',
+      ]);
+      expect(logs.warn).not.toHaveBeenCalled();
+      expect(JSON.stringify(logs.debug.mock.calls)).toContain(
+        'Usage totals (month) reads dial_usage_log: the caller',
+      );
+    });
+
+    it('reads the log and names the column when the rollup schema hides calls', async () => {
+      analytics.setHandler(
+        adas({
+          hourlySchema: schemaOf([
+            'user_hash',
+            'hour',
+            'budget_outcome',
+            'spend',
+          ]),
+        }),
+      );
+
+      await expect(totals()).resolves.toMatchObject({ available: true });
+      expect(executed(analytics).map(entityOf)).toEqual([
+        'dial_usage_log',
+        'dial_usage_log',
+      ]);
+      expect(logs.warn).toHaveBeenCalledOnce();
+      const line = JSON.stringify(logs.warn.mock.calls);
+      expect(line).toContain('Usage totals (month) reads dial_usage_log');
+      expect(line).toContain('user_usage_hourly does not list calls');
+      expect(line).not.toContain(TOKEN);
+    });
+
+    it.each<[string, FakeResponse, string]>([
+      ['401', { status: 401 }, 'forbidden'],
+      ['403', { status: 403 }, 'forbidden'],
+      ['503', { status: 503 }, 'unavailable'],
+      ['a timeout', { hang: true }, 'unavailable'],
+    ])(
+      'answers a rollup schema read refused with %s as %s and reads nothing else',
+      async (_, hourlySchema, reason) => {
+        analytics.setHandler(adas({ hourlySchema }));
+
+        await expect(totals()).resolves.toEqual({ available: false, reason });
+        expect(analytics.requests.map((request) => request.path)).toEqual([
+          HOURLY_SCHEMA_PATH,
+        ]);
+      },
+    );
+
+    it('logs a failed rollup schema read once, with the period and the outcome', async () => {
+      analytics.setHandler(adas({ hourlySchema: { status: 503 } }));
+
+      await totals(UsageHistoryPeriod.Week);
+
+      expect(logs.error).toHaveBeenCalledOnce();
+      const line = JSON.stringify(logs.error.mock.calls);
+      expect(line).toContain('Usage totals (week)');
+      expect(line).toContain('503');
     });
   });
 });

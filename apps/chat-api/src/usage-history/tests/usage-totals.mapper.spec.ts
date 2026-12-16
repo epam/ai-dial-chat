@@ -59,6 +59,19 @@ describe('usage totals mapper', () => {
     expect(build(totalsBody(text, 1)).current?.spend).toBe(expected);
   });
 
+  it('reads a null sum and a null count as no paid calls', () => {
+    expect(build(totalsBody(null, null)).current).toMatchObject({
+      spend: 0,
+      requests: 0,
+    });
+  });
+
+  it('rejects a null count beside a spend', () => {
+    expect(() => build(totalsBody('1.5', null))).toThrow(
+      UsageHistoryMappingError,
+    );
+  });
+
   it('reads a null sum and a zero count as no paid calls', () => {
     expect(build(totalsBody(null, 0)).current).toMatchObject({
       spend: 0,

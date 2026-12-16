@@ -78,7 +78,7 @@ export interface NavigationPanelProps {
   labels: NavigationPanelLabels;
   /** Brand mark shown above the items; omit to render no logo. */
   logo?: NavigationPanelLogo;
-  /** Pinned to the bottom of the rail — typically `UserMenu`. */
+  /** Pinned to the bottom of the rail — typically the host's user menu. */
   footer?: ReactNode;
   /** Wraps each item in a host-owned link element. Defaults to a plain `<a href>`. */
   renderLink?: NavigationLinkRenderer;

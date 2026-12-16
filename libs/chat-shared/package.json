@@ -57,7 +57,7 @@
     "remark-math": "^6.0.0",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
-    "tailwind-merge": "^3.7.0",
+    "tailwind-merge": "^3.7.3",
     "unified": "^11.0.5"
   },
   "nx": {
