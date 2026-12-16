@@ -506,7 +506,7 @@ describe('NewConversationComposer', () => {
     expect(container?.className).not.toContain('justify-center');
     expect(container?.className).not.toContain('justify-end');
     expect(screen.getByTestId('conversation-input').className).toBe(
-      'px-0 py-0 desktop:p-0',
+      'p-0 desktop:p-0',
     );
     expect(screen.queryByText('app footer')).toBeNull();
   });

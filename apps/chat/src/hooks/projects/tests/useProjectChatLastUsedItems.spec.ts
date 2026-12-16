@@ -30,6 +30,7 @@ describe('useProjectChatLastUsedItems', () => {
     act(() => vi.advanceTimersByTime(60_000));
     expect(result.current[0]?.lastUsedText).toBe('1 minute ago');
     expect(items[0]).not.toHaveProperty('lastUsedText');
+    expect(result.current[0]).not.toHaveProperty('updatedAt');
   });
 
   it('leaves rows without an update timestamp unlabeled', () => {

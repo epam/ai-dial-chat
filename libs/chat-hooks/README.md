@@ -530,7 +530,9 @@ that read fails.
 
 The display rows preserve `updatedAt` in epoch milliseconds so hosts can
 format their last-used text. If a resolved title omits the timestamp, the
-listing's known value is retained; a newer resolved value replaces it.
+listing's known value is retained; a resolved value replaces it. Timestamp
+metadata belongs to `ProjectConversationListDataItem` from this package, not
+the Projects UI library's `ProjectConversationListItem`.
 
 A page that shows one project keeps it current with `useProjectWatch`. It
 opens once `etag` is known, skips an event carrying the loaded `etag`, runs

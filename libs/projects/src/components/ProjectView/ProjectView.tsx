@@ -180,9 +180,10 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
     if (!isPinPending) onTogglePin();
   };
 
-  /* The same actions in two placements: on desktop Publish and Edit are
-   * header buttons, on mobile Pin, Publish and Edit lead the ⋮ menu, whose sheet is titled with the project name. CSS hides one copy, so
-   * the hidden one is out of the accessibility tree too. */
+  /* Desktop shows Pin, Share and Edit as header buttons. The mobile menu
+   * starts with Pin, Publish/Unpublish, Edit and Share; Publish/Unpublish stays
+   * in the menu at every width. CSS keeps the hidden placement out of the
+   * accessibility tree. */
   const renderMenuIcon = (Icon: TablerIcon) => (
     <Icon size={DIAL_ICON_SIZE.SM} aria-hidden stroke={DIAL_KIT_ICON_STROKE} />
   );

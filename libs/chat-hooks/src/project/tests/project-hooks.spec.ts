@@ -338,7 +338,7 @@ describe('project hooks', () => {
       );
     });
 
-    it.each([undefined, 200])(
+    it.each([undefined, 50, 200])(
       'preserves the last update when title resolution reports %s',
       async (resolvedUpdatedAt) => {
         client.listProjectConversations.mockResolvedValue({

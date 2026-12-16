@@ -1,5 +1,6 @@
 import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { LiveRegion } from '@epam/ai-dial-ui-kit';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_INPUT_CLASS } from '../../../constants/public-class-names';
@@ -55,12 +56,35 @@ describe('ConversationInput', () => {
     ).toBeTruthy();
   });
 
-  it('hides spacing when an above-input slot renders no content', () => {
-    const { container } = render(<ConversationInput aboveInputSlot={<></>} />);
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the empty slot has no accessible element to query
-    const emptySlot = container.querySelector('.mb-2.empty\\:hidden');
+  it('adds no spacing wrapper around an always-mounted empty live region', () => {
+    const { rerender } = render(
+      <ConversationInput
+        aboveInputSlot={
+          <section aria-label="Usage notice">
+            <LiveRegion />
+          </section>
+        }
+      />,
+    );
+    const slot = screen.getByRole('region', { name: 'Usage notice' });
+    const region = within(slot).getByRole('status');
+    expect(region.textContent).toBe('');
+    // eslint-disable-next-line testing-library/no-node-access -- spacing belongs to the supplied content, not a library wrapper
+    expect(slot.parentElement?.classList.contains('mb-2')).toBe(false);
 
-    expect(emptySlot).not.toBeNull();
+    rerender(
+      <ConversationInput
+        aboveInputSlot={
+          <section aria-label="Usage notice">
+            <LiveRegion>
+              <p className="mb-2">Notice</p>
+            </LiveRegion>
+          </section>
+        }
+      />,
+    );
+    expect(within(slot).getByRole('status')).toBe(region);
+    expect(screen.getByText('Notice').className).toBe('mb-2');
   });
 
   it.each([undefined, null])(

@@ -8,8 +8,6 @@ export interface ProjectConversationListItem {
   title: string;
   /** Display name of the conversation's author; part of the row's accessible name. */
   authorName?: string;
-  /** Last activity time in epoch milliseconds, supplied by the host for formatting. */
-  updatedAt?: number;
   /** Host-formatted last-used time, shown at the end of the row. Omitted or empty text renders no timestamp. */
   lastUsedText?: string;
   /** Whether the conversation changed since the viewer last opened it. Defaults to `false`. */

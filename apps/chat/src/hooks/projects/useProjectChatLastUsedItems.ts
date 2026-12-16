@@ -1,3 +1,4 @@
+import type { ProjectConversationListDataItem } from '@epam/ai-dial-chat-hooks/project';
 import type { ProjectConversationListItem } from '@epam/ai-dial-projects';
 import { useEffect, useMemo, useState } from 'react';
 import { formatProjectChatLastUsed } from '../../utils/project-chat-last-used';
@@ -7,7 +8,7 @@ const LAST_USED_REFRESH_INTERVAL_MS = 60 * 1000;
 
 /** Adds localized last-used text to chat rows and refreshes relative times once a minute. */
 export const useProjectChatLastUsedItems = (
-  items: readonly ProjectConversationListItem[],
+  items: readonly ProjectConversationListDataItem[],
 ): ProjectConversationListItem[] => {
   const { displayLanguage } = useLanguage();
   const [now, setNow] = useState(Date.now);
@@ -22,10 +23,10 @@ export const useProjectChatLastUsedItems = (
 
   return useMemo(
     () =>
-      items.map((item) => ({
+      items.map(({ updatedAt, ...item }) => ({
         ...item,
         lastUsedText: formatProjectChatLastUsed(
-          item.updatedAt,
+          updatedAt,
           displayLanguage,
           now,
         ),

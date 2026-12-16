@@ -21,7 +21,6 @@ import {
   IconShare,
   IconTrashX,
   IconUserOff,
-  IconWorldShare,
   type Icon,
 } from '@tabler/icons-react';
 import {
@@ -314,7 +313,10 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   /* The lib decides which actions a project offers; the app supplies each one's label, icon and handler. */
   const getActions = useCallback(
     (group: PinnedProjectGroup): DropdownItem[] => {
-      const items: Record<PinnedProjectMenuAction, DropdownItem> = {
+      const items: Record<
+        Exclude<PinnedProjectMenuAction, PinnedProjectMenuAction.Publish>,
+        DropdownItem
+      > = {
         [PinnedProjectMenuAction.Unpin]: {
           key: PinnedProjectMenuAction.Unpin,
           label: t(ButtonsI18nKeys.Unpin),
@@ -328,12 +330,6 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
           label: t(ButtonsI18nKeys.Edit),
           icon: renderMenuIcon(IconPencilMinus),
           onClick: () => onOpenRoute(getProjectEditRoute(group.id)),
-        },
-        [PinnedProjectMenuAction.Publish]: {
-          key: PinnedProjectMenuAction.Publish,
-          label: t(ButtonsI18nKeys.Publish),
-          icon: renderMenuIcon(IconWorldShare),
-          onClick: () => openAction(PinnedProjectActionKind.Publish, group.id),
         },
         [PinnedProjectMenuAction.Share]: {
           key: PinnedProjectMenuAction.Share,
@@ -363,10 +359,15 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
             openAction(PinnedProjectActionKind.RemoveFromMyList, group.id),
         },
       };
-      return getPinnedProjectMenuActions(
-        projectsById.get(group.id),
-        canRevokeAccess(group.id),
-      ).map((action) => items[action]);
+      return (
+        getPinnedProjectMenuActions(
+          projectsById.get(group.id),
+          canRevokeAccess(group.id),
+        )
+          /* TODO: Offer Publish alongside the project page when project publishing is supported. */
+          .filter((action) => action !== PinnedProjectMenuAction.Publish)
+          .map((action) => items[action])
+      );
     },
     [handleUnpin, onOpenRoute, openAction, projectsById, canRevokeAccess, t],
   );

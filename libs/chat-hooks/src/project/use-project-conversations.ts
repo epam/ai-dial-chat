@@ -4,6 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyViewedMark, type ViewedMarks } from './project-viewed-marks';
 import type { ProjectsApiClient } from './projects-api-client';
 
+/** A project chat's display data and timestamp metadata for host-owned formatting. */
+export interface ProjectConversationListDataItem extends ProjectConversationListItem {
+  /** Last activity time in epoch milliseconds. Omitted when the listing supplies none. */
+  updatedAt?: number;
+}
+
 interface ProjectConversationsState {
   /** Every conversation of the project, newest first. */
   rows: ConversationRow[];
@@ -16,7 +22,7 @@ interface ProjectConversationsState {
 }
 
 /** A listed conversation with what the hook needs to resolve its title later. */
-interface ConversationRow extends ProjectConversationListItem {
+interface ConversationRow extends ProjectConversationListDataItem {
   /** File name under the project `conversations/` folder. */
   name: string;
   /** The title is the file-name one until the body is read. */
@@ -84,7 +90,7 @@ const toListItem = ({
   authorName,
   updatedAt,
   isUnread,
-}: ConversationRow): ProjectConversationListItem => ({
+}: ConversationRow): ProjectConversationListDataItem => ({
   id,
   title,
   authorName,
