@@ -12110,7 +12110,7 @@ export interface UsageHistoryClientEntryDto {
    */
   spend: number;
   /**
-   * Number from this client. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. Read from the hourly rollup, requests without `budget` include those without a price, and with `budget` a paid call without a price is counted only when it shares its hour, root, deployment and client with a priced one.
+   * Number from this client. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.
    * @type {number}
    * @memberof UsageHistoryClientEntryDto
    */
@@ -12135,7 +12135,7 @@ export interface UsageHistoryDailyEntryDto {
    */
   spend: number;
   /**
-   * Number on that date. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. Read from the hourly rollup, requests without `budget` include those without a price, and with `budget` a paid call without a price is counted only when it shares its hour, root, deployment and client with a priced one.
+   * Number on that date. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.
    * @type {number}
    * @memberof UsageHistoryDailyEntryDto
    */
@@ -12147,7 +12147,7 @@ export interface UsageHistoryDailyEntryDto {
    */
   byModel: { [key: string]: number };
   /**
-   * That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other`, plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.
+   * That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other` (fewer when a client without spend would take the place of a paid `other`), plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.
    * @type {{ [key: string]: number; }}
    * @memberof UsageHistoryDailyEntryDto
    */
@@ -12172,7 +12172,7 @@ export interface UsageHistoryModelEntryDto {
    */
   spend: number;
   /**
-   * Number for this entry. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. Read from the hourly rollup, requests without `budget` include those without a price, and with `budget` a paid call without a price is counted only when it shares its hour, root, deployment and client with a priced one. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
+   * Number for this entry. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
    * @type {number}
    * @memberof UsageHistoryModelEntryDto
    */
@@ -12260,7 +12260,7 @@ export interface UsageHistoryTotalsDto {
    */
   spend: number;
   /**
-   * Number in the window. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. Read from the hourly rollup, requests without `budget` include those without a price, and with `budget` a paid call without a price is counted only when it shares its hour, root, deployment and client with a priced one.
+   * Number in the window. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.
    * @type {number}
    * @memberof UsageHistoryTotalsDto
    */
@@ -12539,13 +12539,13 @@ export interface UsageTotalsWindowDto {
    */
   to: string;
   /**
-   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted. Read from the hourly rollup, a paid call without a price is counted only when it shares its hour, root, deployment, client and budget with a priced one.
+   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
    * @type {number}
    * @memberof UsageTotalsWindowDto
    */
   spend: number;
   /**
-   * Number of model calls budgets paid for in the window. Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted. Read from the hourly rollup, a paid call without a price is counted only when it shares its hour, root, deployment, client and budget with a priced one.
+   * Number of model calls budgets paid for in the window. Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
    * @type {number}
    * @memberof UsageTotalsWindowDto
    */
@@ -12927,7 +12927,7 @@ export interface UserUsageHistoryResponseDto {
    */
   period?: UsageHistoryWindowDto;
   /**
-   * Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest priced root span, with `budget` the latest priced model call that budget paid for), ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted, and when the history is read from the hourly rollup, which keeps no request times.
+   * Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest user request, with `budget` the latest model call that budget paid for), failed or not, ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted, and when the history is read from the hourly rollup, which keeps no request times.
    * @type {string}
    * @memberof UserUsageHistoryResponseDto
    */
