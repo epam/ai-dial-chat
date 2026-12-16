@@ -266,17 +266,16 @@ The adapter SHALL build `getActions` for project rows and See all rows (the same
 | --- | --- | --- |
 | Unpin (`ButtonsI18nKeys.Unpin`) | always | `setPinnedProject(id, false)`. A rejection shows `ProjectsI18nKeys.ActionsUnpinError` through `showErrorNotification`; success raises the "Unpinned from chat panel" notification of `entity-operation-notifications` naming the project. |
 | Edit (`ButtonsI18nKeys.Edit`) | `project.canEdit` | opens `getProjectEditRoute(id)` through `onOpenRoute` |
-| Publish (`ButtonsI18nKeys.Publish`) | `project.canManage` | opens `PublishProjectPanelContainer` for the project, returning focus to the row's ⋮ trigger on close |
 | Share (`ButtonsI18nKeys.Share`) | `project.canManage` | opens `ProjectShareOverlay` for the project |
 | Delete (`ButtonsI18nKeys.Delete`) | `project.canManage` | opens `ProjectDeleteConfirmation`, the side panel `ProjectViewPage` uses. Its label and icon use the error color (`text-error`), as Delete does in a chat's menu. |
 
 `project` is the snapshot's `ProjectDetailsDto` (`usePinnedProjectChats`). So:
 
-- the owner (`canEdit` and `canManage`) gets every item;
+- the owner (`canEdit` and `canManage`) gets every supported item; Publish is filtered at the DIAL app edge until project publishing is supported;
 - a recipient with edit access (`canEdit: true`, `canManage: false`) gets Unpin and Edit;
 - a view-only recipient and an organization project (`canEdit: false`) get Unpin only.
 
-**Overlays.** The overlays SHALL be rendered by a new app component `PinnedProjectActionOverlays` (`apps/chat/src/components/PinnedProjectActionOverlays/PinnedProjectActionOverlays.tsx`). It is mounted with `ConversationPanelView`'s other overlays, portalled out of the sidebar, and it holds at most one open action. Its own guard on the publish panel reads `project.canManage`, the flag the menu item uses.
+**Overlays.** The overlays SHALL be rendered by a new app component `PinnedProjectActionOverlays` (`apps/chat/src/components/PinnedProjectActionOverlays/PinnedProjectActionOverlays.tsx`). It is mounted with `ConversationPanelView`'s other overlays, portalled out of the sidebar, and it holds at most one open action. The reusable action model retains Publish for other integrations, but no DIAL menu item can select its overlay while unsupported.
 
 **Delete.** The confirmed delete SHALL use the app's `useProjectActions` (`apps/chat/src/hooks/projects/useProjectActions.ts`) for the chosen project. That hook gains an optional `leaveOnDelete` option, default `true`:
 
@@ -288,7 +287,7 @@ The adapter SHALL build `getActions` for project rows and See all rows (the same
 #### Scenario: Owner menu
 
 - **WHEN** the owner opens the ⋮ of their own pinned project
-- **THEN** Unpin, Edit, Publish, Share and Delete are offered, in that order
+- **THEN** Unpin, Edit, Share and Delete are offered, in that order, and Publish is absent
 
 #### Scenario: See all menu
 
@@ -322,6 +321,11 @@ The adapter SHALL build `getActions` for project rows and See all rows (the same
 - **GIVEN** the user is on the project's view page
 - **WHEN** they delete it from the sidebar ⋮ and confirm
 - **THEN** the router is at `/projects`
+
+#### Scenario: Unsupported Publish is absent from both entry points
+
+- **WHEN** an owner opens the pinned-project row menu, its See all menu or the project page menu
+- **THEN** no menu offers Publish; existing Share, Edit, Delete and public-copy Unpublish eligibility is unchanged
 
 ### Requirement: Pinned project strings flow through react-i18next
 

@@ -4,6 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyViewedMark, type ViewedMarks } from './project-viewed-marks';
 import type { ProjectsApiClient } from './projects-api-client';
 
+/** A project chat's display data and timestamp metadata for host-owned formatting. */
+export interface ProjectConversationListDataItem extends ProjectConversationListItem {
+  /** Last activity time in epoch milliseconds. Omitted when the listing supplies none. */
+  updatedAt?: number;
+}
+
 interface ProjectConversationsState {
   /** Every conversation of the project, newest first. */
   rows: ConversationRow[];
@@ -16,7 +22,7 @@ interface ProjectConversationsState {
 }
 
 /** A listed conversation with what the hook needs to resolve its title later. */
-interface ConversationRow extends ProjectConversationListItem {
+interface ConversationRow extends ProjectConversationListDataItem {
   /** File name under the project `conversations/` folder. */
   name: string;
   /** The title is the file-name one until the body is read. */
@@ -47,12 +53,13 @@ const toRows = (
   viewed: ViewedMarks,
 ): ConversationRow[] =>
   items.map((item) => {
-    const { id, name, title, author, isTitlePending } = item;
+    const { id, name, title, author, isTitlePending, updatedAt } = item;
     return {
       id,
       name,
       title,
       authorName: author,
+      ...(updatedAt != null ? { updatedAt } : {}),
       isTitlePending: isTitlePending === true,
       ...(applyViewedMark(viewed, item) ? { isUnread: true } : {}),
     };
@@ -65,18 +72,29 @@ const mergeResolved = (
 ): ConversationRow[] => {
   if (resolved.length === 0) return rows;
   const byId = new Map(resolved.map((row) => [row.id, row]));
-  return rows.map((row) => byId.get(row.id) ?? row);
+  return rows.map((row) => {
+    const resolvedRow = byId.get(row.id);
+    if (resolvedRow == null) return row;
+    return {
+      ...resolvedRow,
+      ...(resolvedRow.updatedAt == null && row.updatedAt != null
+        ? { updatedAt: row.updatedAt }
+        : {}),
+    };
+  });
 };
 
 const toListItem = ({
   id,
   title,
   authorName,
+  updatedAt,
   isUnread,
-}: ConversationRow): ProjectConversationListItem => ({
+}: ConversationRow): ProjectConversationListDataItem => ({
   id,
   title,
   authorName,
+  ...(updatedAt != null ? { updatedAt } : {}),
   ...(isUnread ? { isUnread: true } : {}),
 });
 

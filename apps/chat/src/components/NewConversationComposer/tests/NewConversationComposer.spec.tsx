@@ -87,6 +87,7 @@ vi.mock('@epam/ai-dial-conversation-input', () => ({
     onSend,
     belowWelcomeSlot,
     welcomeText,
+    className,
     expandLabel,
     clickLabel,
     usageLimitsSlot,
@@ -101,6 +102,7 @@ vi.mock('@epam/ai-dial-conversation-input', () => ({
     onSend?: (message: string, attachments: never[]) => Promise<void>;
     belowWelcomeSlot?: ReactNode;
     welcomeText?: string;
+    className?: string;
     expandLabel?: string;
     clickLabel?: string;
     usageLimitsSlot?: ReactNode;
@@ -112,7 +114,7 @@ vi.mock('@epam/ai-dial-conversation-input', () => ({
     capturedInputProps.expandLabel = expandLabel;
     capturedInputProps.clickLabel = clickLabel;
     return (
-      <div data-testid="conversation-input">
+      <div className={className} data-testid="conversation-input">
         {belowWelcomeSlot}
         {aboveInputSlot}
         {usageLimitsSlot}
@@ -503,6 +505,9 @@ describe('NewConversationComposer', () => {
     const container = welcomeText.closest('.\\@container');
     expect(container?.className).not.toContain('justify-center');
     expect(container?.className).not.toContain('justify-end');
+    expect(screen.getByTestId('conversation-input').className).toBe(
+      'p-0 desktop:p-0',
+    );
     expect(screen.queryByText('app footer')).toBeNull();
   });
 
