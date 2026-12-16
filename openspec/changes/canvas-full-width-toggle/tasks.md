@@ -51,6 +51,6 @@ Each slice is verifiable on its own; slice 2 depends on slice 1.
 
 ## 3. Docs and close-out
 
-- [ ] 3.1 Leave the main `openspec/specs/canvas/spec.md` to archive (the delta carries the requirement); confirm `docs/` has no canvas-width description that becomes wrong (search `docs/` for "canvas" width/resize text) and update it in the same commit if found.
+- [x] 3.1 Leave the main `openspec/specs/canvas/spec.md` to archive (the delta carries the requirement); confirm `docs/` has no canvas-width description that becomes wrong (search `docs/` for "canvas" width/resize text) and update it in the same commit if found.
   - Verification: `npm run validate:docs` and `npm run validate:specs`
 - [ ] 3.2 Final verification: `npm run verify:full`
