@@ -234,10 +234,10 @@ confirmation step and calls them only once the user confirms:
 />
 ```
 
-An empty `pageTitle` renders no heading at all, so a host that wants the
-Create button alone on the title row passes `pageTitle=""` and gets no empty
-`<h1>`; Create stays at the row's inline end. `hidePageTitle` drops the whole
-title row instead.
+An empty `titles.pageTitle` renders no heading at all, so a host that wants
+the Create button alone on the title row passes `titles={{ pageTitle: '' }}`
+and gets no empty `<h1>`; Create stays at the row's inline end.
+`hidePageTitle` drops the whole title row instead.
 
 #### Read-only mode
 
@@ -1332,8 +1332,9 @@ import type { CatalogItem } from '@epam/ai-dial-catalog';
 See `DetailsPanelProps` (and its `texts` / `styles` overrides) in the Types
 section below; a skills-scoped wrapper lives in `@epam/ai-dial-skills`.
 
-The panel's inline padding — header, tabs, tab content, the credentials block
-and the credentials management view — reads `--cat-details-padding-inline`
+The panel's inline padding — header, tabs, tab content, the credentials block,
+the credentials management view and an `ApplicationCredentials` section drawn
+through `renderCredentials` (its skeleton included) — reads `--cat-details-padding-inline`
 (default `1.5rem`). Set it on the panel's public class to change every edge at
 once:
 

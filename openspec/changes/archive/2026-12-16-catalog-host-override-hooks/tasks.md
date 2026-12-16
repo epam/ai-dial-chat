@@ -15,12 +15,12 @@ Slicing strategy: vertical, one host gap per slice, each verifiable on its own. 
 
 ## 3. Details inline padding variable
 
-- [x] 3.1 Add a class-name constant for `px-[var(--cat-details-padding-inline,1.5rem)]` and use it in place of `px-6` in `Header.tsx`, `DetailsTabs.tsx`, `DetailsTabSkeleton.tsx`, `TabsContent/Content.tsx`, `TabsContent/Overview.tsx` (default `sectionContainerClassName`), `Credentials/CredentialsManagementPanel/CredentialsManagementPanel.tsx` and `DetailsPanel.tsx`; leave nested indents alone.
+- [x] 3.1 Add a class-name constant for `px-[var(--cat-details-padding-inline,1.5rem)]` and use it in place of `px-6` in `Header.tsx`, `DetailsTabs.tsx`, `DetailsTabSkeleton.tsx`, `TabsContent/Content.tsx`, `TabsContent/Overview.tsx` (default `sectionContainerClassName`), `Credentials/CredentialsManagementPanel/CredentialsManagementPanel.tsx`, `ApplicationCredentials/ApplicationCredentials.tsx`, `ApplicationCredentials/ApplicationCredentialsSkeleton.tsx` and `DetailsPanel.tsx`; leave nested indents alone.
   - Verification: existing Details suites, `npm run test:file -- libs/catalog/src/components/Details`
 
 ## 4. Heading row without an empty heading
 
-- [x] 4.1 In `libs/catalog/src/components/Catalog/Catalog.tsx`, render the `<h1>` only for a non-empty `pageTitle` and give the Create wrapper `ms-auto`; test both cases in `Catalog.spec.tsx`.
+- [x] 4.1 In `libs/catalog/src/components/Catalog/Catalog.tsx`, render the `<h1>` only for a non-empty `titles.pageTitle` and give the Create wrapper `ms-auto`; test both cases in `Catalog.spec.tsx`.
   - Verification: `npm run test:file -- libs/catalog/src/components/Catalog/tests/Catalog.spec.tsx`
 
 ## 5. Favorite state for `renderCard`

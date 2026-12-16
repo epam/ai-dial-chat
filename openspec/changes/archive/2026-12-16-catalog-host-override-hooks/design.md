@@ -1,6 +1,6 @@
 ## Context
 
-`libs/catalog` already offers hosts render slots (`renderCard`, `renderToolbar`, `renderDetailsIdentity`, …), `--cat-*` CSS variables through `*Colors` props, and five public classes (`CATALOG_CLASS`, contract in `openspec/specs/lib-public-class-names/spec.md` and `openspec/lib-styling-guide.md`). An audit of an embedding host's overrides found it still reaching for hashed module classes, Tailwind utilities, class-less markup and an empty `pageTitle` where those hooks stop. This change closes the gaps that are small and additive; the proposal lists what it leaves out.
+`libs/catalog` already offers hosts render slots (`renderCard`, `renderToolbar`, `renderDetailsIdentity`, …), `--cat-*` CSS variables through `*Colors` props, and five public classes (`CATALOG_CLASS`, contract in `openspec/specs/lib-public-class-names/spec.md` and `openspec/lib-styling-guide.md`). An audit of an embedding host's overrides found it still reaching for hashed module classes, Tailwind utilities, class-less markup and an empty `titles.pageTitle` where those hooks stop. This change closes the gaps that are small and additive; the proposal lists what it leaves out.
 
 ## Goals / Non-Goals
 
@@ -31,7 +31,7 @@ The 24px section padding becomes `px-[var(--cat-details-padding-inline,1.5rem)]`
 
 ### D4. No `<h1>` for an empty title
 
-`Catalog` renders the `<h1>` only when `pageTitle` is non-empty and gives the Create wrapper `ms-auto`, so Create stays at the inline end with or without a heading. Hosts that relied on the empty heading for layout keep the same layout.
+`Catalog` renders the `<h1>` only when `titles.pageTitle` is non-empty and gives the Create wrapper `ms-auto`, so Create stays at the inline end with or without a heading. Hosts that relied on the empty heading for layout keep the same layout.
 
 ### D5. Favorite state in `CatalogCardRenderProps`
 

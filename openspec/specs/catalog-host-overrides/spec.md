@@ -32,7 +32,7 @@ On a grid `Card` (`libs/catalog/src/components/CardGrid/Card.tsx`), the unstarre
 
 ### Requirement: The details panel's inline padding is host-adjustable
 
-The details panel's sections that use a 24px inline padding (`Header.tsx`, `DetailsTabs.tsx`, `DetailsTabSkeleton.tsx`, `TabsContent/Content.tsx`, `TabsContent/Overview.tsx` default section container, `Credentials/CredentialsManagementPanel/CredentialsManagementPanel.tsx` and the credentials block of `DetailsPanel.tsx`) SHALL take it from `var(--cat-details-padding-inline, 1.5rem)`. The library SHALL NOT set the variable, so without a host value the panel keeps 24px. A host sets it on an ancestor of the panel, typically `.dial-catalog-details-panel`, and may do so per media query. Logical inline padding keeps the panel correct under `dir="rtl"`. Nested indents (such as the content tree's `ps-6`) are not affected.
+The details panel's sections that use a 24px inline padding (`Header.tsx`, `DetailsTabs.tsx`, `DetailsTabSkeleton.tsx`, `TabsContent/Content.tsx`, `TabsContent/Overview.tsx` default section container, `Credentials/CredentialsManagementPanel/CredentialsManagementPanel.tsx`, the credentials block of `DetailsPanel.tsx`, and the application credentials section the host renders between the header and the tabs through `renderCredentials` (`ApplicationCredentials/ApplicationCredentials.tsx` in its error, empty and loaded states, and `ApplicationCredentials/ApplicationCredentialsSkeleton.tsx`)) SHALL take it from `var(--cat-details-padding-inline, 1.5rem)`. The library SHALL NOT set the variable, so without a host value the panel keeps 24px. A host sets it on an ancestor of the panel, typically `.dial-catalog-details-panel`, and may do so per media query. Logical inline padding keeps the panel correct under `dir="rtl"`. Nested indents (such as the content tree's `ps-6`) are not affected.
 
 #### Scenario: Default padding
 
@@ -44,16 +44,21 @@ The details panel's sections that use a 24px inline padding (`Header.tsx`, `Deta
 - **WHEN** the host sets `--cat-details-padding-inline: 16px` on `.dial-catalog-details-panel`
 - **THEN** the panel's sections use a 16px inline padding
 
+#### Scenario: Application credentials follow the panel padding
+
+- **WHEN** a host sets `--cat-details-padding-inline: 1rem` on `.dial-catalog-details-panel` and the panel renders `ApplicationCredentials` through `renderCredentials`
+- **THEN** the credentials section, its skeleton and its error and empty states use the same 16px inline padding as the header and the tabs
+
 ### Requirement: The heading row renders no empty heading
 
-When `pageTitle` resolves to an empty string, `Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL NOT render the `<h1>` of the heading row; the row SHALL still render while the inline Create button is visible, with Create at the row's inline end (`ms-auto`). With a non-empty title the row SHALL render the `<h1>` and Create as before. `hidePageTitle` keeps its meaning.
+When `titles.pageTitle` resolves to an empty string, `Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL NOT render the `<h1>` of the heading row; the row SHALL still render while the inline Create button is visible, with Create at the row's inline end (`ms-auto`). With a non-empty title the row SHALL render the `<h1>` and Create as before. `hidePageTitle` keeps its meaning.
 
 #### Scenario: Empty title keeps Create without a heading
 
-- **WHEN** `Catalog` renders with `pageTitle=""` and a visible Create button
+- **WHEN** `Catalog` renders with `titles={{ pageTitle: '' }}` and a visible Create button
 - **THEN** no `<h1>` is rendered and the Create button is rendered at the row's end
 
 #### Scenario: Title renders as before
 
-- **WHEN** `Catalog` renders with `pageTitle="Agents"`
+- **WHEN** `Catalog` renders with `titles={{ pageTitle: 'Agents' }}`
 - **THEN** an `<h1>` with "Agents" is rendered
