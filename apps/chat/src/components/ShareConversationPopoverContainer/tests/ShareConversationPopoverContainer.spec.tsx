@@ -3,6 +3,7 @@ import * as chatHooksModuleSharing from '@epam/ai-dial-chat-hooks/sharing';
 import { PublishDependencyType } from '@epam/ai-dial-publish-panel';
 import { ShareLinkAccess, type SharePopoverProps } from '@epam/ai-dial-share';
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   advanceSkeletonTime,
@@ -88,7 +89,7 @@ describe('ShareConversationPopoverContainer', () => {
       shareApi,
       'path-1',
       undefined,
-      { resolveDependencyIconUrl: mockResolveIcon },
+      { resolveDependencyIconUrl: mockResolveIcon, includeDependencies: true },
     );
 
     expect(mockSharePopover).toHaveBeenCalledWith(
@@ -321,6 +322,142 @@ describe('ShareConversationPopoverContainer', () => {
           entity: PublishI18nKeys.DependenciesEntityConversation,
         }),
       );
+    });
+
+    describe('the option to leave the agents out', () => {
+      const withToolset = {
+        isComplete: true,
+        hasUnexpandedApplications: false,
+        shared: [toolset],
+        notShared: [],
+      };
+      const filesOnly = {
+        isComplete: true,
+        hasUnexpandedApplications: false,
+        shared: [
+          {
+            id: 'files/b/report.pdf',
+            name: 'report.pdf',
+            type: PublishDependencyType.File,
+            location: '',
+          },
+        ],
+        notShared: [],
+      };
+      const renderContainer = (path = 'path-20') =>
+        render(
+          <ShareConversationPopoverContainer
+            conversationPath={path}
+            onClose={vi.fn()}
+          />,
+        );
+      const lastOptions = () =>
+        vi.mocked(chatHooksModuleSharing.useShareLink).mock.calls.at(-1)?.[3];
+
+      it('shows no checkbox before the first answer or for an answer with files only', () => {
+        mockUseShareLink({ isLoading: true });
+        const { rerender } = renderContainer();
+        expect(screen.queryByRole('checkbox')).toBeNull();
+
+        mockUseShareLink({ dependencies: filesOnly });
+        rerender(
+          <ShareConversationPopoverContainer
+            conversationPath="path-20"
+            onClose={vi.fn()}
+          />,
+        );
+        expect(screen.queryByRole('checkbox')).toBeNull();
+      });
+
+      it('shows a checked checkbox with a name and a description once the answer lists a toolset', () => {
+        mockUseShareLink({ dependencies: withToolset });
+
+        renderContainer();
+
+        const checkbox = screen.getByRole('checkbox', {
+          name: ShareI18nKeys.IncludeDependenciesLabel,
+        });
+        expect((checkbox as HTMLInputElement).checked).toBe(true);
+        expect(checkbox.getAttribute('aria-describedby')).toBeTruthy();
+        expect(
+          screen.getByText(ShareI18nKeys.IncludeDependenciesHint),
+        ).toBeTruthy();
+        expect(lastOptions()).toEqual({
+          resolveDependencyIconUrl: mockResolveIcon,
+          includeDependencies: true,
+        });
+      });
+
+      it.each([
+        ['an application', PublishDependencyType.Application],
+        ['a skill', PublishDependencyType.Skill],
+      ])('is offered for %s too', (_name, type) => {
+        mockUseShareLink({
+          dependencies: {
+            ...withToolset,
+            shared: [{ id: 'x/b/y', name: 'y', type, location: '' }],
+          },
+        });
+
+        renderContainer();
+
+        expect(screen.getByRole('checkbox')).toBeTruthy();
+      });
+
+      it('toggles with the keyboard and asks the hook for a link without the dependencies', async () => {
+        const user = userEvent.setup();
+        mockUseShareLink({ dependencies: withToolset });
+        renderContainer();
+
+        await user.tab();
+        await user.keyboard(' ');
+
+        expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(
+          false,
+        );
+        expect(lastOptions()).toEqual({
+          resolveDependencyIconUrl: mockResolveIcon,
+          includeDependencies: false,
+        });
+      });
+
+      it('stays shown and unchecked when the answer without dependencies arrives', async () => {
+        const user = userEvent.setup();
+        mockUseShareLink({ dependencies: withToolset });
+        const { rerender } = renderContainer();
+        await user.click(screen.getByRole('checkbox'));
+
+        mockUseShareLink({ dependencies: filesOnly });
+        rerender(
+          <ShareConversationPopoverContainer
+            conversationPath="path-20"
+            onClose={vi.fn()}
+          />,
+        );
+
+        const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+        expect(checkbox.checked).toBe(false);
+        await user.click(checkbox);
+        expect(lastOptions()).toMatchObject({ includeDependencies: true });
+      });
+
+      it('starts again, checked and hidden, for another conversation', async () => {
+        const user = userEvent.setup();
+        mockUseShareLink({ dependencies: withToolset });
+        const { rerender } = renderContainer('path-20');
+        await user.click(screen.getByRole('checkbox'));
+
+        mockUseShareLink({ dependencies: undefined, isLoading: true });
+        rerender(
+          <ShareConversationPopoverContainer
+            conversationPath="path-21"
+            onClose={vi.fn()}
+          />,
+        );
+
+        expect(screen.queryByRole('checkbox')).toBeNull();
+        expect(lastOptions()).toMatchObject({ includeDependencies: true });
+      });
     });
 
     it('draws one dependency skeleton while the first link is created', () => {

@@ -44,6 +44,14 @@ interface CollectedShareDependencies {
   unavailableApplicationUrls: string[];
   /** Whether a missing or refused dependency application is left out of the link (a conversation) instead of failing it (an application). */
   canLeaveOutApplications: boolean;
+  /** Whether the dependency applications of the plan are checked for existence; `false` when the plan holds none because they were not asked for. */
+  isExistenceChecked: boolean;
+}
+
+/** Choices of the sharer that change what is collected. */
+export interface ShareDependencyCollectOptions {
+  /** Whether a conversation's agents, toolsets and skills are collected with it; defaults to `true` and is ignored for any other item. When `false` its attachment files are still collected. */
+  includeDependencies?: boolean;
 }
 
 /** The plan of a share link, with a way to rebuild it when DIAL Core refuses a dependency application. */
@@ -80,6 +88,7 @@ export class ShareDependencyCollector {
    * @param context - the sharer's credentials and session bucket
    * @param itemUrl - DIAL Core resource url of the shared item
    * @param permissions - permissions the link grants on the item
+   * @param options - what the sharer asked to leave out
    * @returns the plan with a way to rebuild it, or `undefined` when the item's kind has no dependencies in the sharing model
    * @throws {UnprocessableEntityException} `code: shareDependencyNotFound` when a dependency application of an application share no longer exists; a conversation leaves such an application out and reports it
    * @throws {ForbiddenException} `code: conversationModelHidden` when the conversation's model is hidden
@@ -89,20 +98,26 @@ export class ShareDependencyCollector {
     context: ShareDependencyCollectorContext,
     itemUrl: string,
     permissions: ShareResourcePermissions,
+    options: ShareDependencyCollectOptions = {},
   ): Promise<ShareDependencyCollection | undefined> {
-    const collected = await this.read(context, itemUrl, permissions);
+    const collected = await this.read(context, itemUrl, permissions, options);
     if (collected == null) return undefined;
 
-    const { buildPlan, confirmedApplicationUrls, canLeaveOutApplications } =
-      collected;
+    const {
+      buildPlan,
+      confirmedApplicationUrls,
+      canLeaveOutApplications,
+      isExistenceChecked,
+    } = collected;
     let unavailableApplicationUrls = collected.unavailableApplicationUrls;
     let plan = buildPlan(unavailableApplicationUrls);
-    const missingApplicationUrls =
-      await this.existenceCheck.findMissingApplications(
-        context.accessToken,
-        plan.shared,
-        confirmedApplicationUrls,
-      );
+    const missingApplicationUrls = isExistenceChecked
+      ? await this.existenceCheck.findMissingApplications(
+          context.accessToken,
+          plan.shared,
+          confirmedApplicationUrls,
+        )
+      : [];
     if (missingApplicationUrls.length > 0) {
       if (!canLeaveOutApplications) {
         throw createShareDependencyException(
@@ -140,13 +155,16 @@ export class ShareDependencyCollector {
    * @param context - the sharer's credentials and session bucket
    * @param itemUrl - DIAL Core resource url of the shared item
    * @param permissions - permissions the link grants on the item
+   * @param options - what the sharer asked to leave out
    * @returns what was read with a builder of its plan, or `undefined` when the item's kind has no dependencies in the sharing model
    */
   private async read(
     context: ShareDependencyCollectorContext,
     itemUrl: string,
     permissions: ShareResourcePermissions,
+    options: ShareDependencyCollectOptions,
   ): Promise<CollectedShareDependencies | undefined> {
+    const includeDependencies = options.includeDependencies !== false;
     if (itemUrl.startsWith(APPLICATION_RESOURCE_PREFIX)) {
       const { dependencies, iconUrl, isComplete } =
         await this.applicationReader.read(
@@ -167,17 +185,28 @@ export class ShareDependencyCollector {
         confirmedApplicationUrls: [],
         unavailableApplicationUrls: [],
         canLeaveOutApplications: false,
+        isExistenceChecked: true,
       };
     }
 
     if (itemUrl.startsWith(CONVERSATION_RESOURCE_PREFIX)) {
-      const { ownerBucket, attachmentFileUrls, dependencies } =
-        await this.conversationReader.read(context, itemUrl);
-      const reads = await this.readDependencyApplications(
-        context,
-        dependencies,
+      const {
         ownerBucket,
-      );
+        attachmentFileUrls,
+        dependencies: readDependencies,
+      } = await this.conversationReader.read(context, itemUrl);
+      const dependencies = includeDependencies
+        ? readDependencies
+        : readDependencies.filter(
+            ({ type }) => type === ResourceDependencyType.File,
+          );
+      const reads = includeDependencies
+        ? await this.readDependencyApplications(
+            context,
+            dependencies,
+            ownerBucket,
+          )
+        : [];
       const unavailableApplicationUrls = reads
         .filter(({ status }) => status === ApplicationReadStatus.NotFound)
         .map(({ applicationUrl }) => applicationUrl);
@@ -211,6 +240,7 @@ export class ShareDependencyCollector {
           .map(({ applicationUrl }) => applicationUrl),
         unavailableApplicationUrls,
         canLeaveOutApplications: true,
+        isExistenceChecked: includeDependencies,
       };
     }
 

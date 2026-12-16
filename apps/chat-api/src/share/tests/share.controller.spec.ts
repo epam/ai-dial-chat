@@ -924,6 +924,32 @@ describe('POST /api/v1/share with the real share services', () => {
     );
   });
 
+  it('accepts includeDependencies and ignores it for an application', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp }, [
+      TOOLSET,
+    ]);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'], includeDependencies: false })
+      .expect(201);
+
+    const [{ body }] = vi.mocked(dialClient.client.shareResource).mock
+      .calls[0] as [{ body: { resources: { url: string }[] } }];
+    expect(body.resources.map(({ url }) => url)).toEqual([APP_ID, TOOLSET]);
+  });
+
+  it('rejects a non-boolean includeDependencies with 400', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp });
+
+    await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'], includeDependencies: 'false' })
+      .expect(400);
+
+    expect(dialClient.client.shareResource).not.toHaveBeenCalled();
+  });
+
   it('gives the item READ and WRITE and every dependency READ only for edit access', async () => {
     const { dialClient } = await setup(
       { 'Helper__1.0.0': quickApp, 'Agent__1.0.0': {} },

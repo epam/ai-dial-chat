@@ -20,7 +20,10 @@ identifier, the origin the returned link is re-anchored to (DIAL Core's `url`
 is rebuilt as `origin` + its path/search/hash), and optional host inputs, of
 which `resolveDependencyIconUrl` is the host's lookup of a displayable icon
 URL for a dependency, passed through to the dependency mapping and omitted when
-the host shows no icons. It takes no initial access list: the first request (on
+the host shows no icons, and `includeDependencies` (default `true`; only a
+conversation share reads it), sent to the share operation as
+`includeDependencies: false` only while it is `false`, whose change re-requests
+a link with the access levels last asked for (see `share-dependencies`). It takes no initial access list: the first request (on
 mount and whenever `itemId` changes, which also clears `data`) uses
 `[ShareLinkAccess.View]` (`ShareLinkAccess` from `@epam/ai-dial-share`). The hook SHALL NOT accept, forward, or reference a
 resource-kind parameter — `CreateShareLinkDtoResourceKindEnum` and the
@@ -70,6 +73,12 @@ failure SHALL NOT clear it. Responses from a stale
 - **GIVEN** a resolved link
 - **WHEN** the host passes a new `resolveDependencyIconUrl` function
 - **THEN** the share-link operation is not called again and `dependencies` carries the new icon URLs
+
+#### Scenario: A change of includeDependencies re-requests the link
+
+- **GIVEN** a resolved link whose access was last set to `[View, Edit]`
+- **WHEN** the host changes `includeDependencies` from `true` to `false`
+- **THEN** the share-link operation is called once more with that access and `includeDependencies: false`, `dependencies` keeps its previous value while it loads, and a rerender with the same value does not call it again
 
 #### Scenario: The unexpanded-applications flag is mapped
 

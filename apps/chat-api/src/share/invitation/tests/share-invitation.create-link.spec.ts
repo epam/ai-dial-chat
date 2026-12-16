@@ -501,6 +501,49 @@ describe('ShareInvitationService', () => {
         }
       });
 
+      it('shares only the conversation and its own attachments when includeDependencies is false', async () => {
+        const harness = makeService();
+        vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
+          okResponse(conversationWithDependencies),
+        );
+        const shareSpy = vi
+          .spyOn(harness.dialClient.client, 'shareResource')
+          .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+        const result = await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          {
+            itemId: CONVERSATION_ID,
+            access: [ShareAccess.View],
+            includeDependencies: false,
+          },
+          'user-sub',
+        );
+
+        expect(shareSpy).toHaveBeenCalledWith({
+          headers: { Authorization: 'Bearer token-abc' },
+          body: {
+            invitationType: 'LINK',
+            resources: [
+              { url: CONVERSATION_ID, permissions: ['READ'] },
+              { url: 'files/owner-bucket/report.pdf', permissions: ['READ'] },
+            ],
+          },
+        });
+        expect(
+          harness.dialClient.client.getCustomApplication,
+        ).not.toHaveBeenCalled();
+        expect(result.dependencies).toEqual({
+          isComplete: true,
+          shared: [
+            expect.objectContaining({ id: 'files/owner-bucket/report.pdf' }),
+          ],
+          notShared: [],
+          hasUnexpandedApplications: false,
+        });
+      });
+
       it('leaves out a dependency application that was deleted, reports it and still creates the link', async () => {
         const harness = makeService();
         vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(

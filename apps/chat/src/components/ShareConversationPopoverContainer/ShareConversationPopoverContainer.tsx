@@ -1,6 +1,8 @@
+import { PublishDependencyType } from '@epam/ai-dial-publish-panel';
 import { ShareLinkAccess, SharePopover } from '@epam/ai-dial-share';
+import { Checkbox } from '@epam/ai-dial-ui-kit';
 import type { FC } from 'react';
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
@@ -26,30 +28,82 @@ const DEFAULT_ACCESS: ShareLinkAccess[] = [ShareLinkAccess.View];
 /* canEditAccess=false: the access dropdown is never shown, so this is never called. */
 const handleAccessChangeNoop = (): void => undefined;
 
+/** Kinds of dependency whose accepted users DIAL Core counts apart from the conversation, so the sharer may leave them out. */
+const OPTIONAL_DEPENDENCY_TYPES = new Set<PublishDependencyType>([
+  PublishDependencyType.Application,
+  PublishDependencyType.Toolset,
+  PublishDependencyType.Skill,
+]);
+
 /**
  * Wires `useShareLink` to the host-agnostic `SharePopover` for a conversation.
  * Conversations are always shared view-only — unlike catalog entities, there
  * is no access-level dropdown here, so `onAccessChange` is a no-op. The
  * dependency slot lists the applications, toolsets, skills and files the link
- * grants with the conversation.
+ * grants with the conversation. Once an answer has listed an application,
+ * toolset or skill, the slot offers a checkbox that leaves them out (the files
+ * stay); it stays offered for the rest of the popover's life, because the
+ * answer without them would otherwise remove the control that asked for it.
  */
 const ShareConversationPopoverContainer: FC<Props> = ({
   conversationPath,
   onClose,
 }) => {
   const { t } = useTranslation();
-  const { data, isLoading, error, dependencies } =
-    useShareLink(conversationPath);
+  const [includeDependencies, setIncludeDependencies] = useState(true);
+  const [isOptionOffered, setIsOptionOffered] = useState(false);
+  const [optionPath, setOptionPath] = useState(conversationPath);
+  if (optionPath !== conversationPath) {
+    setOptionPath(conversationPath);
+    setIncludeDependencies(true);
+    setIsOptionOffered(false);
+  }
+  const { data, isLoading, error, dependencies } = useShareLink(
+    conversationPath,
+    { includeDependencies },
+  );
+  const hasOptionalDependencies =
+    dependencies?.shared.some(({ type }) =>
+      OPTIONAL_DEPENDENCY_TYPES.has(type),
+    ) ?? false;
+  if (hasOptionalDependencies && !isOptionOffered) setIsOptionOffered(true);
+
+  const handleIncludeChange = useCallback(
+    (value: boolean) => setIncludeDependencies(value),
+    [],
+  );
+  const includeLabel = t(ShareI18nKeys.IncludeDependenciesLabel);
+  const includeHint = t(ShareI18nKeys.IncludeDependenciesHint);
 
   const dependenciesSlot = useMemo(
     () => (
-      <ShareDependenciesSection
-        dependencies={dependencies}
-        isLoading={isLoading}
-        entityKey={PublishI18nKeys.DependenciesEntityConversation}
-      />
+      <>
+        {isOptionOffered && (
+          <div className="shrink-0">
+            <Checkbox
+              labelProps={{ label: includeLabel }}
+              caption={includeHint}
+              isSelected={includeDependencies}
+              onChange={handleIncludeChange}
+            />
+          </div>
+        )}
+        <ShareDependenciesSection
+          dependencies={dependencies}
+          isLoading={isLoading}
+          entityKey={PublishI18nKeys.DependenciesEntityConversation}
+        />
+      </>
     ),
-    [dependencies, isLoading],
+    [
+      isOptionOffered,
+      includeLabel,
+      includeHint,
+      includeDependencies,
+      handleIncludeChange,
+      dependencies,
+      isLoading,
+    ],
   );
 
   const expiryNote = useMemo(() => formatShareExpiryNote(data, t), [data, t]);

@@ -49,6 +49,8 @@ export type ShareDependencyError = Pick<
 export interface UseShareLinkOptions {
   /** The host's lookup of a displayable icon URL for a dependency; a new function only re-maps `dependencies` and never requests another link. Omitted when the host shows no icons. */
   resolveDependencyIconUrl?: (dto: ResourceDependencyDto) => string | undefined;
+  /** Whether a conversation's link also grants its agents, toolsets and skills. Defaults to `true`, only matters for a conversation, and a change requests a new link with the access levels last asked for. */
+  includeDependencies?: boolean;
 }
 
 /** Result returned by {@link useShareLink}. */
@@ -63,7 +65,7 @@ export interface UseShareLinkResult {
   dependencies: ShareDependencies | undefined;
   /** Set when the request failed with the `422` answer that names a dependency application. */
   dependencyError: ShareDependencyError | undefined;
-  /** Requests a new share link for the given access levels. */
+  /** Requests a new share link for the given access levels, with the current `includeDependencies`. */
   setAccess: (access: ShareLinkAccess[]) => void;
 }
 
@@ -109,8 +111,8 @@ const parseShareDependencyError = async (
  *
  * Accepts an already-configured `ShareApi` instance — this hook owns only
  * the request lifecycle (loading/error, a stale-response guard, and
- * re-fetch on access change), not the client's base URL, auth, or CSRF
- * setup, which stay the caller's responsibility.
+ * re-fetch on access or `includeDependencies` change), not the client's base
+ * URL, auth, or CSRF setup, which stay the caller's responsibility.
  */
 export const useShareLink = (
   shareApi: Pick<ShareApi, 'createShareLink'>,
@@ -126,6 +128,10 @@ export const useShareLink = (
   const [dependencyError, setDependencyError] =
     useState<ShareDependencyError>();
   const requestIdRef = useRef(0);
+  const accessRef = useRef<ShareLinkAccess[]>([ShareLinkAccess.View]);
+  const includeDependencies = options?.includeDependencies ?? true;
+  const includeDependenciesRef = useRef(includeDependencies);
+  includeDependenciesRef.current = includeDependencies;
 
   /*
    * Access is not merely display state: DIAL Core issues a distinct link per
@@ -135,13 +141,20 @@ export const useShareLink = (
   const load = useCallback(
     async (access: ShareLinkAccess[] = [ShareLinkAccess.View]) => {
       const requestId = ++requestIdRef.current;
+      accessRef.current = access;
       setIsLoading(true);
       setError(null);
       setDependencyError(undefined);
 
       try {
         const response = await shareApi.createShareLink({
-          createShareLinkDto: { itemId, access },
+          createShareLinkDto: {
+            itemId,
+            access,
+            ...(!includeDependenciesRef.current && {
+              includeDependencies: false,
+            }),
+          },
         });
         if (requestIdRef.current === requestId) {
           setData({
@@ -175,6 +188,13 @@ export const useShareLink = (
     setRawDependencies(undefined);
     void load();
   }, [itemId, load]);
+
+  const requestedIncludeRef = useRef(includeDependencies);
+  useEffect(() => {
+    if (requestedIncludeRef.current === includeDependencies) return;
+    requestedIncludeRef.current = includeDependencies;
+    void load(accessRef.current);
+  }, [includeDependencies, load]);
 
   const setAccess = useCallback(
     (access: ShareLinkAccess[]) => {

@@ -777,6 +777,105 @@ describe('ShareDependencyCollector', () => {
       });
     });
 
+    describe('without dependencies', () => {
+      const AGENT = 'applications/owner-bucket/Agent__1.0.0';
+      const withDependencies = {
+        attachmentFileUrls: ['files/owner-bucket/report.pdf'],
+        dependencies: dependenciesOf(
+          AGENT,
+          'toolsets/owner-bucket/Search__1.0.0',
+          'skills/owner-bucket/Docs',
+          'files/other-bucket/theirs.pdf',
+        ),
+      };
+
+      it('reads no agent and runs no existence check, and keeps the attachment files with the request permissions', async () => {
+        const { collector, applicationReader, existenceCheck } = makeCollector(
+          {},
+          withDependencies,
+        );
+
+        const plan = await collectPlan(
+          collector,
+          CONTEXT,
+          CONVERSATION_URL,
+          ['READ', 'WRITE'],
+          { includeDependencies: false },
+        );
+
+        expect(applicationReader.read).not.toHaveBeenCalled();
+        expect(existenceCheck.findMissingApplications).not.toHaveBeenCalled();
+        expect(plan?.resources).toEqual([
+          {
+            url: 'files/owner-bucket/report.pdf',
+            permissions: ['READ', 'WRITE'],
+          },
+        ]);
+        expect(plan?.shared.map(({ id }) => id)).toEqual([
+          'files/owner-bucket/report.pdf',
+        ]);
+        expect(plan?.notShared).toEqual([
+          {
+            dependency: toResourceDependency('files/other-bucket/theirs.pdf'),
+            reason: ShareNotSharedReason.NotOwned,
+          },
+        ]);
+        expect(plan?.isComplete).toBe(true);
+        expect(plan?.hasUnexpandedApplications).toBe(false);
+      });
+
+      it('still reads the conversation, so the hidden-model check runs', async () => {
+        const { collector, conversationReader } = makeCollector(
+          {},
+          withDependencies,
+        );
+
+        await collectPlan(collector, CONTEXT, CONVERSATION_URL, ['READ'], {
+          includeDependencies: false,
+        });
+
+        expect(conversationReader.read).toHaveBeenCalledWith(
+          CONTEXT,
+          CONVERSATION_URL,
+        );
+      });
+
+      it('includes the dependencies when the option is true or absent', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          withDependencies,
+        );
+
+        const withTrue = await collectPlan(
+          collector,
+          CONTEXT,
+          CONVERSATION_URL,
+          ['READ'],
+          { includeDependencies: true },
+        );
+
+        expect(applicationReader.read).toHaveBeenCalledOnce();
+        expect(withTrue?.shared.map(({ type }) => type)).toContain(
+          'application',
+        );
+      });
+
+      it('is ignored for an application share', async () => {
+        const { collector, applicationReader } = makeCollector({
+          dependencies: dependenciesOf('toolsets/owner-bucket/Search__1.0.0'),
+        });
+
+        const plan = await collectPlan(collector, CONTEXT, APP_URL, ['READ'], {
+          includeDependencies: false,
+        });
+
+        expect(applicationReader.read).toHaveBeenCalledOnce();
+        expect(plan?.resources.map(({ url }) => url)).toEqual([
+          'toolsets/owner-bucket/Search__1.0.0',
+        ]);
+      });
+    });
+
     it('does not catch a failed read, so no incomplete set is shared', async () => {
       const { collector, conversationReader, existenceCheck } = makeCollector();
       conversationReader.read.mockRejectedValue(new Error('read failed'));

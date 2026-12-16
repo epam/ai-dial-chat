@@ -180,6 +180,7 @@ export class ShareInvitationService {
    * Creates a share link for a DIAL Core resource (catalog entity, prompt, or conversation).
    * An application is shared together with its first-level dependencies in the bucket that owns it (normally the sharer's own), a conversation also with
    * the first-level dependencies of its dependency applications, and the answer lists them.
+   * `includeDependencies: false` shares a conversation with its attachment files only, without its agents, toolsets and skills.
    * The item (and a conversation's attachment files) get the permissions of `access`; every dependency gets `READ` only.
    *
    * A dependency application of a conversation that no longer exists, or that DIAL Core refuses over a file its schema names, is left out and reported in `notShared`, together with what only it refers to: after each refusal the request is sent again without the application DIAL Core named,
@@ -193,7 +194,7 @@ export class ShareInvitationService {
   async createShareLink(
     accessToken: string,
     bucket: string,
-    { itemId, access }: CreateShareLinkDto,
+    { itemId, access, includeDependencies }: CreateShareLinkDto,
     userSub: string,
   ): Promise<ShareLinkResponseDto> {
     const resourceUrl = toShareResourceUrl(itemId);
@@ -204,6 +205,7 @@ export class ShareInvitationService {
       { accessToken, userSub, bucket },
       resourceUrl,
       permissions,
+      { includeDependencies },
     );
     let plan = collection?.plan;
 

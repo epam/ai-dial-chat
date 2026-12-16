@@ -393,6 +393,60 @@ A conversation that could be read before this feature SHALL still get a share li
 - **WHEN** a link is created
 - **THEN** the answer is the `422` of the previous requirement
 
+### Requirement: A conversation link can leave out its agents, toolsets and skills
+
+`POST /api/v1/share` SHALL accept an optional boolean `includeDependencies` in its request body (default `true`; a value that is not a boolean SHALL be rejected with `400`, and the field SHALL pass the whitelist validation). It applies to conversations only and SHALL be ignored for every other item, an application included. The decision SHALL be made in the dependency collector, not in the controller. When it is `false` for a conversation the backend SHALL:
+
+- still read the conversation, so the hidden-model check and the fail-closed read are unchanged, and SHALL NOT read any dependency application nor run the existence check;
+- send the conversation and its attachment files only, handled as when the option is on: own-bucket files with the permissions the request names and listed in `shared`, files of other buckets in `notShared` with reason `notOwned`;
+- send and list no application, toolset or skill;
+- answer with `dependencies` carrying `isComplete: true` and `hasUnexpandedApplications: false`.
+
+The reason is DIAL Core's per-resource accepted-user cap (default 10 for an application, toolset and skill), which makes a link that also grants the agent stop working for everyone when the agent reaches it.
+
+#### Scenario: A conversation without its dependencies
+
+- **GIVEN** a conversation that uses an own agent, an own toolset, an own skill, an own attachment file and an attachment file of another user
+- **WHEN** a link is requested with `includeDependencies: false`
+- **THEN** no application is read, the DIAL Core request holds the conversation and the own file only, `shared` lists the own file, `notShared` lists the other file with `notOwned`, and `isComplete` is `true`
+
+#### Scenario: Default and `true` include the dependencies
+
+- **WHEN** a link is requested for the same conversation without `includeDependencies`, or with `true`
+- **THEN** the agent, the toolset and the skill are sent and listed as before
+
+#### Scenario: Ignored for an application
+
+- **WHEN** a link is requested for an application with `includeDependencies: false`
+- **THEN** its dependencies are granted and listed as for any application share
+
+#### Scenario: A string is rejected
+
+- **WHEN** the body has `includeDependencies: "false"`
+- **THEN** the answer is `400` and DIAL Core is not asked to share
+
+### Requirement: The conversation popover offers to leave the dependencies out
+
+`useShareLink` (`@epam/ai-dial-chat-hooks`) SHALL accept `includeDependencies` among its `options` (default `true`) and SHALL send `includeDependencies: false` to the share operation only while it is `false`. A change of the option SHALL request a new link with the access levels last asked for and SHALL keep the previous `dependencies` on screen while it loads, as a change of access does; a rerender with the same value SHALL NOT request again. The app wrapper `useShareLink(itemId, options?)` SHALL pass it through.
+
+`ShareConversationPopoverContainer` SHALL render a kit `Checkbox` (2.0) at the top of the dependency slot, checked by default, with the label `share.includeDependenciesLabel` ("Also share the agents and other items this conversation uses") and the caption `share.includeDependenciesHint` ("Turn this off to share only the conversation and its files. Agents and their items may limit how many people can open the link."), which the checkbox uses as its description. It SHALL be shown only once an answer has listed at least one application, toolset or skill in `shared`, and from then on for as long as the popover is mounted, so that the answer without them does not remove the control that asked for it. Its state SHALL be local to the popover (it starts checked on every open and for another conversation). While the new request runs the previous lists stay on screen. The application popover SHALL NOT show it. The control is a native checkbox input, so it is reachable and operable by keyboard and has an accessible name and description.
+
+#### Scenario: Hidden until there is something to leave out
+
+- **WHEN** the first answer lists files only, or has not arrived
+- **THEN** no checkbox is shown
+
+#### Scenario: Shown, then kept
+
+- **GIVEN** the first answer lists a toolset
+- **WHEN** the sharer unchecks the box and the answer without dependencies arrives
+- **THEN** the checkbox is still shown and unchecked, and checking it asks for a link with the dependencies again
+
+#### Scenario: Keyboard
+
+- **WHEN** the sharer tabs to the checkbox and presses Space
+- **THEN** it toggles and the hook is called with the new `includeDependencies`
+
 ### Requirement: The share popover shows the dependency sections its host supplies
 
 `SharePopover` SHALL accept an optional slot (`dependenciesSlot`) and render it at the bottom of its content, after the expiry note, in a container whose height is capped and that does not scroll itself, so the link and its actions stay at the top and the host's lists scroll their own rows. The popover knows nothing about what the slot holds. The host application SHALL fill it, for an application and for a conversation (both the catalog and the conversation popover containers), with two sections fed by the answer, drawn in the compact density of the publish panel's list (a 32 px icon, one typography step smaller, tighter rows) and with only the rows scrolling, so each section's heading and description stay in place:

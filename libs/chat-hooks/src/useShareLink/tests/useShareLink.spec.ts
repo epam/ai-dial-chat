@@ -141,6 +141,123 @@ describe('useShareLink', () => {
     ]);
   });
 
+  describe('includeDependencies', () => {
+    const answer = {
+      url: '/chat/share/abc',
+      access: [ShareLinkResponseDtoAccessEnum.View],
+    };
+
+    it('sends no includeDependencies by default', async () => {
+      createShareLink.mockResolvedValue(answer);
+
+      const { result } = renderHook(() =>
+        useShareLink(fakeShareApi, 'conversations/b/c', ORIGIN),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      expect(createShareLink).toHaveBeenCalledOnce();
+      expect(createShareLink).toHaveBeenCalledWith({
+        createShareLinkDto: {
+          itemId: 'conversations/b/c',
+          access: [ShareLinkAccess.View],
+        },
+      });
+    });
+
+    it('sends includeDependencies false from the first request when the host starts with it off', async () => {
+      createShareLink.mockResolvedValue(answer);
+
+      const { result } = renderHook(() =>
+        useShareLink(fakeShareApi, 'conversations/b/c', ORIGIN, {
+          includeDependencies: false,
+        }),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      expect(createShareLink).toHaveBeenCalledOnce();
+      expect(createShareLink).toHaveBeenCalledWith({
+        createShareLinkDto: {
+          itemId: 'conversations/b/c',
+          access: [ShareLinkAccess.View],
+          includeDependencies: false,
+        },
+      });
+    });
+
+    it('requests a new link with the access last asked for when the option changes, and again when it changes back', async () => {
+      createShareLink.mockResolvedValue(answer);
+      const { result, rerender } = renderHook(
+        ({ includeDependencies }) =>
+          useShareLink(fakeShareApi, 'conversations/b/c', ORIGIN, {
+            includeDependencies,
+          }),
+        { initialProps: { includeDependencies: true } },
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      act(() => {
+        result.current.setAccess([ShareLinkAccess.View, ShareLinkAccess.Edit]);
+      });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      createShareLink.mockClear();
+
+      rerender({ includeDependencies: false });
+
+      expect(result.current.isLoading).toBe(true);
+      expect(createShareLink).toHaveBeenCalledOnce();
+      expect(createShareLink).toHaveBeenLastCalledWith({
+        createShareLinkDto: {
+          itemId: 'conversations/b/c',
+          access: [ShareLinkAccess.View, ShareLinkAccess.Edit],
+          includeDependencies: false,
+        },
+      });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      rerender({ includeDependencies: true });
+
+      await waitFor(() => expect(createShareLink).toHaveBeenCalledTimes(2));
+      expect(createShareLink).toHaveBeenLastCalledWith({
+        createShareLinkDto: {
+          itemId: 'conversations/b/c',
+          access: [ShareLinkAccess.View, ShareLinkAccess.Edit],
+        },
+      });
+    });
+
+    it('keeps the lists while the new request runs and does not request again for a rerender with the same value', async () => {
+      createShareLink.mockResolvedValue({
+        ...answer,
+        dependencies: {
+          isComplete: true,
+          shared: [
+            {
+              id: 'toolsets/b/Search__1.0.0',
+              name: 'Search',
+              type: 'toolset',
+              location: '',
+            },
+          ],
+          notShared: [],
+        },
+      });
+      const { result, rerender } = renderHook(
+        ({ includeDependencies }) =>
+          useShareLink(fakeShareApi, 'conversations/b/c', ORIGIN, {
+            includeDependencies,
+          }),
+        { initialProps: { includeDependencies: true } },
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      rerender({ includeDependencies: true });
+      expect(createShareLink).toHaveBeenCalledOnce();
+
+      rerender({ includeDependencies: false });
+
+      expect(result.current.isLoading).toBe(true);
+      expect(result.current.dependencies?.shared).toHaveLength(1);
+    });
+  });
+
   it('refetches when itemId changes', async () => {
     createShareLink.mockResolvedValue({
       url: '/marketplace/share/gpt-4o',

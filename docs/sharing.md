@@ -134,6 +134,16 @@ These come from DIAL Core and are not exposed to chat-api, so the sharer cannot 
 - **An accept is atomic.** One resource over its limit fails the whole accept with `shareInvitationAcceptedUsersLimitReached`. The message names the conversation, even when a dependency reached the limit.
 - **The invitation lasts as long as the shortest lifetime among its resource types.** A conversation link with a dependency can expire sooner than a plain conversation link. The expiry note in the popover is read from the created invitation, so it shows the real value.
 
+### Sharing a conversation without its dependencies
+
+Because of the cap above, a conversation link that also grants its agent, toolsets and skills stops working for everyone, including the first ten, once one of those items has ten accepted users from any of the sharer's links. `POST /api/v1/share` therefore takes an optional boolean `includeDependencies` (default `true`, ignored for every item except a conversation). With `false`:
+
+- The conversation read still runs, so the hidden-model check and the read failure rules are the same. No dependency application is read and no existence check runs.
+- The request holds the conversation and its attachment files only, with the permissions of the request. Own-bucket files are listed in `shared`, files of other buckets are reported in `notShared` with `notOwned`, as when the option is on.
+- No application, toolset or skill is sent or listed. The answer still carries `dependencies`, with `isComplete: true` and `hasUnexpandedApplications: false`.
+
+The decision lives in `ShareDependencyCollector.collect` (its `options` argument), not in the controller. The conversation popover shows a checkbox, checked by default, above the lists once the first answer has listed an application, toolset or skill, and it stays for the life of the popover. Toggling it asks for a new link with the access last asked for; the previous lists stay on screen while it loads. The recipient of a link without them can open the conversation, but a conversation that ran on an agent they cannot use may not continue to work for them.
+
 ## Snapshot and revoke
 
 - **The grant is a snapshot taken when the link is created.** A dependency added to the application or conversation afterwards is not shared; create a new link.
@@ -148,7 +158,7 @@ A scheduled task is a record in DIAL Scheduler that belongs to its creator, and 
 - **Dependencies below the level that is read.** For an application share, what an included application refers to; for a conversation share, what an application found below its agent refers to. chat-api does not grant them, and DIAL Core adds only that application's schema files.
 - **Existence of non-application dependencies.** DIAL Core checks applications only, and chat-api's existence check covers applications only. A missing toolset, skill or prompt is granted without an error.
 - **Hidden entities.** `HIDDEN_ENTITY_TAGS` is checked for the conversation's model only, so a hidden add-on or toolset is granted with the conversation.
-- **A switch to share without dependencies.** An application without its dependencies is broken, so the link always includes them.
+- **A switch to share an application without dependencies.** An application without its dependencies is broken, so an application link always includes them. Only a conversation has the option below.
 - **The recipient's view of an item that was not shared or was unshared later.** The recipient sees the usual "Access denied" from the item.
 
 ## Where DIAL Core's dependency list fits later
