@@ -100,11 +100,11 @@ describe('ShareInvitationService', () => {
             },
             {
               url: 'prompts/owner-bucket/first',
-              permissions: ['READ', 'WRITE'],
+              permissions: ['READ'],
             },
             {
               url: 'prompts/owner-bucket/second',
-              permissions: ['READ', 'WRITE'],
+              permissions: ['READ'],
             },
           ],
         },

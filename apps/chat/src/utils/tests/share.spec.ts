@@ -1,6 +1,5 @@
 import { ShareDependencyErrorCode } from '@epam/ai-dial-chat-api-client';
 import { PublishDependenciesAppearance } from '@epam/ai-dial-publish-panel';
-import { ShareLinkAccess } from '@epam/ai-dial-share';
 import i18next from 'i18next';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PublishI18nKeys } from '../../constants/translation-keys';
@@ -58,19 +57,15 @@ describe('share', () => {
   });
 
   describe('getShareDependenciesLabels', () => {
-    const labelsFor = (
-      access: ShareLinkAccess[],
-      hasUnexpandedApplications = false,
-    ) =>
+    const labelsFor = (hasUnexpandedApplications = false) =>
       getShareDependenciesLabels(
         i18n.t,
         PublishI18nKeys.DependenciesEntityApplication,
-        access,
         hasUnexpandedApplications,
       );
 
     it('titles and lays out the two lists', () => {
-      const { included, notShared } = labelsFor([ShareLinkAccess.View]);
+      const { included, notShared } = labelsFor();
 
       expect(included.title).toBe('Included in the link');
       expect(included.appearance).toBe(PublishDependenciesAppearance.Published);
@@ -78,25 +73,15 @@ describe('share', () => {
       expect(notShared.appearance).toBe(PublishDependenciesAppearance.Warning);
     });
 
-    it('describes view access in the included description', () => {
-      expect(labelsFor([ShareLinkAccess.View]).included.description).toBe(
-        'People who open the link also get access to these items, so this application works for them.',
-      );
-    });
-
-    it('describes edit access in the included description as soon as it is selected', () => {
-      expect(
-        labelsFor([ShareLinkAccess.View, ShareLinkAccess.Edit]).included
-          .description,
-      ).toBe(
-        'People with the link can also view and edit these items, so this application works for them.',
+    it('describes the included items as view-only, whatever access the link grants', () => {
+      expect(labelsFor().included.description).toBe(
+        'People who open the link can also view these items, so this application works for them.',
       );
     });
 
     it('adds the nested-dependencies sentence only when an included application was not expanded', () => {
-      const plain = labelsFor([ShareLinkAccess.View]).included.description;
-      const nested = labelsFor([ShareLinkAccess.View], true).included
-        .description;
+      const plain = labelsFor().included.description;
+      const nested = labelsFor(true).included.description;
 
       expect(plain).not.toContain('own dependencies');
       expect(nested).toBe(
@@ -105,7 +90,7 @@ describe('share', () => {
     });
 
     it('describes the not shared list with the entity noun', () => {
-      expect(labelsFor([ShareLinkAccess.View]).notShared.description).toBe(
+      expect(labelsFor().notShared.description).toBe(
         'These items belong to other people, so you cannot share them. This application may not work fully for people who open the link.',
       );
     });
@@ -114,7 +99,6 @@ describe('share', () => {
       const { included } = getShareDependenciesLabels(
         i18n.t,
         PublishI18nKeys.DependenciesEntityConversation,
-        [ShareLinkAccess.View],
         false,
       );
 
@@ -122,7 +106,7 @@ describe('share', () => {
     });
 
     it('announces counts with the share wording and pluralizes them', () => {
-      const { included, notShared } = labelsFor([ShareLinkAccess.View]);
+      const { included, notShared } = labelsFor();
 
       expect(included.getAnnouncement?.(1)).toBe(
         '1 item is included in the link',
@@ -135,7 +119,7 @@ describe('share', () => {
     });
 
     it('gives the included list the loading text and the row type labels of the publish panel', () => {
-      const { included, notShared } = labelsFor([ShareLinkAccess.View]);
+      const { included, notShared } = labelsFor();
 
       expect(included.loadingLabel).toBe('Checking what is included…');
       expect(included.typeLabels?.toolset).toBe('Toolset');

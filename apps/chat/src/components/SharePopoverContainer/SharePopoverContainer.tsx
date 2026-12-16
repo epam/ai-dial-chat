@@ -1,6 +1,6 @@
 import { ShareLinkAccess, SharePopover } from '@epam/ai-dial-share';
 import type { FC } from 'react';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
@@ -30,7 +30,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Stable reference so the access the sharer selected does not change identity between renders. */
+/** Stable reference so `SharePopover` (wrapped in `memo`) does not see a new `access` array every render while loading. */
 const VIEW_ACCESS: ShareLinkAccess[] = [ShareLinkAccess.View];
 
 /**
@@ -49,24 +49,7 @@ const SharePopoverContainer: FC<Props> = ({
   const { t } = useTranslation();
   const { data, isLoading, error, dependencies, dependencyError, setAccess } =
     useShareLink(itemId);
-  const [selectedAccess, setSelectedAccess] =
-    useState<ShareLinkAccess[]>(VIEW_ACCESS);
   const hasDependencies = hasShareDependencies(itemId);
-  /* A failed request leaves the previous link in place, and the popover falls back to its access, so the description does the same. */
-  const describedAccess =
-    error == null ? selectedAccess : (data?.access ?? VIEW_ACCESS);
-
-  useEffect(() => {
-    setSelectedAccess(VIEW_ACCESS);
-  }, [itemId]);
-
-  const handleAccessChange = useCallback(
-    (access: ShareLinkAccess[]) => {
-      setSelectedAccess(access);
-      setAccess(access);
-    },
-    [setAccess],
-  );
 
   const dependenciesSlot = useMemo(
     () =>
@@ -74,11 +57,10 @@ const SharePopoverContainer: FC<Props> = ({
         <ShareDependenciesSection
           dependencies={dependencies}
           isLoading={isLoading}
-          access={describedAccess}
           entityKey={PublishI18nKeys.DependenciesEntityApplication}
         />
       ) : undefined,
-    [hasDependencies, dependencies, isLoading, describedAccess],
+    [hasDependencies, dependencies, isLoading],
   );
 
   const expiryNote = useMemo(() => formatShareExpiryNote(data, t), [data, t]);
@@ -127,7 +109,7 @@ const SharePopoverContainer: FC<Props> = ({
       error={error}
       access={data?.access ?? VIEW_ACCESS}
       canEditAccess={canEditAccess}
-      onAccessChange={handleAccessChange}
+      onAccessChange={setAccess}
       onClose={onClose}
       dependenciesSlot={dependenciesSlot}
       labels={labels}

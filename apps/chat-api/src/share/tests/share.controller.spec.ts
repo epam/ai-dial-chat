@@ -924,7 +924,7 @@ describe('POST /api/v1/share with the real share services', () => {
     );
   });
 
-  it('gives the item and every dependency READ and WRITE for edit access', async () => {
+  it('gives the item READ and WRITE and every dependency READ only for edit access', async () => {
     const { dialClient } = await setup(
       { 'Helper__1.0.0': quickApp, 'Agent__1.0.0': {} },
       [TOOLSET, AGENT],
@@ -937,10 +937,11 @@ describe('POST /api/v1/share with the real share services', () => {
 
     const [{ body }] = vi.mocked(dialClient.client.shareResource).mock
       .calls[0] as [{ body: { resources: { permissions: string[] }[] } }];
-    expect(body.resources).toHaveLength(3);
-    for (const { permissions } of body.resources) {
-      expect(permissions).toEqual(['READ', 'WRITE']);
-    }
+    expect(body.resources.map(({ permissions }) => permissions)).toEqual([
+      ['READ', 'WRITE'],
+      ['READ'],
+      ['READ'],
+    ]);
   });
 
   it('gives the item and every dependency READ only for view access', async () => {

@@ -38,10 +38,8 @@ vi.mock('../../../server-api/api-client', () => ({
 const createShareLink = vi.mocked(shareApi.createShareLink);
 
 const APPLICATION_ID = 'applications/bucket-1/Helper__1.0.0';
-const VIEW_DESCRIPTION =
-  'People who open the link also get access to these items, so this application works for them.';
-const EDIT_DESCRIPTION =
-  'People with the link can also view and edit these items, so this application works for them.';
+const INCLUDED_DESCRIPTION =
+  'People who open the link can also view these items, so this application works for them.';
 const GENERIC_ERROR = "Couldn't create the share link. Please try again.";
 
 const toolset = {
@@ -99,21 +97,21 @@ describe('SharePopoverContainer with the real popover and dependency lists', () 
     await user.click(screen.getByRole('menuitemradio', { name: 'Can edit' }));
   };
 
-  it('describes edit access as soon as it is picked and keeps the lists while the new link loads', async () => {
+  it('keeps the same view-only description and the lists while the link for edit access loads', async () => {
     await renderLoaded();
-    expect(screen.getByText(VIEW_DESCRIPTION)).toBeTruthy();
+    expect(screen.getByText(INCLUDED_DESCRIPTION)).toBeTruthy();
 
     createShareLink.mockReturnValueOnce(new Promise(() => undefined));
     await chooseEdit();
 
-    expect(screen.getByText(EDIT_DESCRIPTION)).toBeTruthy();
+    expect(screen.getByText(INCLUDED_DESCRIPTION)).toBeTruthy();
     expect(screen.getByText('Search')).toBeTruthy();
     expect(
       screen.getByRole('region', { name: 'Included in the link' }),
     ).toBeTruthy();
   });
 
-  it('goes back to the view description and drops the old lists when the access change fails', async () => {
+  it('drops the old lists and their description when the access change fails', async () => {
     await renderLoaded();
 
     createShareLink.mockRejectedValueOnce(new Error('network down'));
@@ -121,7 +119,7 @@ describe('SharePopoverContainer with the real popover and dependency lists', () 
 
     expect(await screen.findByText(GENERIC_ERROR)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Can view' })).toBeTruthy();
-    expect(screen.queryByText(EDIT_DESCRIPTION)).toBeNull();
+    expect(screen.queryByText(INCLUDED_DESCRIPTION)).toBeNull();
     expect(screen.queryByText('Search')).toBeNull();
     expect(
       screen.queryByRole('region', { name: 'Included in the link' }),
@@ -146,10 +144,10 @@ describe('SharePopoverContainer with the real popover and dependency lists', () 
     ).toBeTruthy();
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();
-    expect(screen.queryByText(EDIT_DESCRIPTION)).toBeNull();
+    expect(screen.queryByText(INCLUDED_DESCRIPTION)).toBeNull();
   });
 
-  it('shows the lists and the edit description again after a successful retry', async () => {
+  it('shows the lists and their description again after a successful retry', async () => {
     await renderLoaded();
     createShareLink.mockRejectedValueOnce(new Error('network down'));
     await chooseEdit();
@@ -163,7 +161,7 @@ describe('SharePopoverContainer with the real popover and dependency lists', () 
     );
     await chooseEdit();
 
-    expect(await screen.findByText(EDIT_DESCRIPTION)).toBeTruthy();
+    expect(await screen.findByText(INCLUDED_DESCRIPTION)).toBeTruthy();
     expect(screen.getByText('Search')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText(GENERIC_ERROR)).toBeNull());
   });

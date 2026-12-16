@@ -475,7 +475,7 @@ describe('buildShareDependencyPlan', () => {
   });
 
   describe('permissions', () => {
-    it('gives every added resource the view permissions of the item', () => {
+    it('gives every dependency READ when the item is viewed', () => {
       const result = plan({
         permissions: ['READ'],
         dependencies: dependenciesOf(
@@ -492,20 +492,28 @@ describe('buildShareDependencyPlan', () => {
       ]);
     });
 
-    it('gives every added resource the edit permissions of the item', () => {
+    it('gives every dependency of an edited application READ only, whatever the kind', () => {
       const result = plan({
         permissions: ['READ', 'WRITE'],
         dependencies: dependenciesOf(
           'toolsets/owner-bucket/Search__1.0.0',
-          'applications/owner-bucket/Agent__1.0.0',
+          'skills/owner-bucket/Docs',
+          'applications/owner-bucket/SubAgent__1.0.0',
+          'prompts/owner-bucket/Greeting',
         ),
         iconUrls: ['files/owner-bucket/icon.png'],
       });
 
-      expect(result.resources).toHaveLength(3);
-      for (const { permissions } of result.resources) {
-        expect(permissions).toEqual(['READ', 'WRITE']);
-      }
+      expect(result.resources).toEqual([
+        { url: 'toolsets/owner-bucket/Search__1.0.0', permissions: ['READ'] },
+        { url: 'skills/owner-bucket/Docs', permissions: ['READ'] },
+        {
+          url: 'applications/owner-bucket/SubAgent__1.0.0',
+          permissions: ['READ'],
+        },
+        { url: 'prompts/owner-bucket/Greeting', permissions: ['READ'] },
+        { url: 'files/owner-bucket/icon.png', permissions: ['READ'] },
+      ]);
     });
 
     it('gives the dependencies of a conversation READ even when edit is named', () => {

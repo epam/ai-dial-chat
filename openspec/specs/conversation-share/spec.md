@@ -102,7 +102,7 @@ The service SHALL collect unique DIAL prompt resource URLs from `application_pro
 
 The service SHALL also collect the application's uploaded icon via `collectApplicationIconResourceUrl` (`apps/chat-api/src/share/utils/share-resource.util.ts`): the top-level `iconUrl` (falling back to `icon_url`) when it is a DIAL file resource (`files/{bucket}/{path}`), with any query string or `#`-fragment stripped and any `..` traversal segment rejected. Absolute URLs and theme icon names carry no DIAL resource and SHALL NOT be added. Without this grant the recipient cannot download an icon stored in the author's private bucket and sees no icon ([#9317](https://github.com/epam/ai-dial-chat/issues/9317)).
 
-The application resource SHALL remain the first item in `shareResource.resources`, followed by each unique related prompt resource, the other dependencies defined by `share-dependencies`, and then the icon file. Every related prompt, the icon and every other dependency SHALL receive the same resolved permissions as the application (`READ` for view access, `READ` and `WRITE` for edit access).
+The application resource SHALL remain the first item in `shareResource.resources`, followed by each unique related prompt resource, the other dependencies defined by `share-dependencies`, and then the icon file. Every related prompt, the icon and every other dependency SHALL receive `READ` only, whatever access the request names, as defined by `share-dependencies`; the application itself keeps the permissions of the request (`READ` for view access, `READ` and `WRITE` for edit access).
 
 A referenced prompt whose bucket (`getResourceBucket`, segment `[1]` of a `prompts/{bucket}/...` url) is not the application's own bucket SHALL NOT be sent to DIAL Core and SHALL NOT fail the share. This covers two distinct cases: a prompt in another user's private bucket — DIAL Core rejects a single share request mixing more than one owning bucket, and the caller cannot grant access to a resource it doesn't own — which is reported in `notShared` with reason `notOwned`; and a prompt in the public/organization bucket (`PUBLIC_BUCKET`, `apps/chat-api/src/conversations/constants/conversation.constants.ts`), which is excluded for a different reason: `public` is DIAL Core's globally-readable bucket, already accessible to every authenticated user without a grant, and is not an owned resource `shareResource` can create an ACL entry for. Including a public-bucket resource in the request makes DIAL Core reject the whole batch with `"Incorrect resource link provided prompts/public/..."`; it is therefore in neither list.
 
@@ -114,11 +114,11 @@ The application pre-read is best-effort: it MUST NOT block sharing the applicati
 - **WHEN** a view share link is created for `applications/owner-bucket/My%20App__1.0`
 - **THEN** `shareResource.resources` contains the application first and `prompts/owner-bucket/My prompt` second, both with `permissions: ['READ']`
 
-#### Scenario: Dependencies follow the edit access of the application
+#### Scenario: Dependencies stay READ under the edit access of the application
 
 - **GIVEN** an owned quick app references an own prompt via a `dial-prompt` skill and an own toolset marked `dial:resource`
 - **WHEN** a share link with edit access is created for it
-- **THEN** the application, the prompt, the toolset and the icon all have `READ` and `WRITE`
+- **THEN** the application has `READ` and `WRITE`, and the prompt, the toolset and the icon have `READ` only
 
 #### Scenario: Duplicate prompt references are shared once
 
@@ -173,7 +173,7 @@ The service SHALL collect unique DIAL file resource URLs from:
 
 Both `url` and `reference_url` fields SHALL be considered. Only URLs starting with `files/` are shareable DIAL resources; public/external URLs and inline `data` attachments SHALL NOT be added to the sharing request. A URL fragment such as `#page=2` identifies a view within a file rather than a distinct resource and SHALL be removed before deduplication and sharing.
 
-The conversation resource SHALL remain the first item in `shareResource.resources`, followed by each unique related file resource in first-seen order, and then by the applications, toolsets and skills defined by `share-dependencies`. Every related resource SHALL receive the same resolved permissions as the conversation (`READ`: a conversation link is view-only).
+The conversation resource SHALL remain the first item in `shareResource.resources`, followed by each unique related file resource in first-seen order, and then by the applications, toolsets and skills defined by `share-dependencies`. Every related file SHALL receive the same resolved permissions as the conversation (`READ`: a conversation link is view-only), and the applications, toolsets and skills `READ` only, as defined by `share-dependencies`.
 
 If the conversation read throws, returns an upstream error, or returns no conversation data, link creation SHALL fail through the existing DIAL error-mapping behavior and `shareResource` SHALL NOT be called with an incomplete resource set.
 

@@ -145,6 +145,7 @@ export class ShareInvitationService {
    * Creates a share link for a DIAL Core resource (catalog entity, prompt, or conversation).
    * An application is shared together with its first-level dependencies in the bucket that owns it (normally the sharer's own), a conversation also with
    * the first-level dependencies of its dependency applications, and the answer lists them.
+   * The item (and a conversation's attachment files) get the permissions of `access`; every dependency gets `READ` only.
    *
    * @throws {UnprocessableEntityException} `code: shareDependencyNotFound` when a dependency application no longer exists, `shareDependencyRejected` when DIAL Core refuses one of them, `shareApplicationFileRejected` when it refuses the shared application over a file
    * @throws {ForbiddenException} `code: conversationModelHidden` when the conversation's model is hidden, or when DIAL Core refuses the sharer

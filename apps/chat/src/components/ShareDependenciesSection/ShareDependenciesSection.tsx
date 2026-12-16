@@ -4,7 +4,6 @@ import {
   PublishDependenciesList,
   type PublishDependency,
 } from '@epam/ai-dial-publish-panel';
-import type { ShareLinkAccess } from '@epam/ai-dial-share';
 import {
   LiveRegion,
   LiveRegionElement,
@@ -26,8 +25,6 @@ interface Props {
   dependencies: ShareDependencies | undefined;
   /** Whether a link is being created; the skeleton is drawn only until the first answer has arrived, so a later request keeps the lists on screen. */
   isLoading: boolean;
-  /** The access level the sharer has selected, which the "Included in the link" description follows at once. */
-  access: ShareLinkAccess[];
   /** Key of the lowercase noun naming what is being shared, spliced into the descriptions and the notice. */
   entityKey: PublishDependenciesEntityKey;
 }
@@ -43,7 +40,6 @@ const NO_DEPENDENCIES: PublishDependency[] = [];
 const ShareDependenciesSection: FC<Props> = ({
   dependencies,
   isLoading,
-  access,
   entityKey,
 }) => {
   const { t } = useTranslation();
@@ -66,14 +62,8 @@ const ShareDependenciesSection: FC<Props> = ({
   });
 
   const labels = useMemo(
-    () =>
-      getShareDependenciesLabels(
-        t,
-        entityKey,
-        access,
-        hasUnexpandedApplications,
-      ),
-    [t, entityKey, access, hasUnexpandedApplications],
+    () => getShareDependenciesLabels(t, entityKey, hasUnexpandedApplications),
+    [t, entityKey, hasUnexpandedApplications],
   );
 
   return (

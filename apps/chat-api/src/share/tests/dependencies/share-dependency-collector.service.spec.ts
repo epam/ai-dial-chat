@@ -97,7 +97,7 @@ describe('ShareDependencyCollector', () => {
     expect(plan?.isComplete).toBe(true);
   });
 
-  it('gives the dependencies the edit permissions of the item', async () => {
+  it('gives the dependencies of an edited application READ only', async () => {
     const { collector } = makeCollector({
       dependencies: dependenciesOf(
         'toolsets/owner-bucket/Search__1.0.0',
@@ -108,8 +108,8 @@ describe('ShareDependencyCollector', () => {
     const plan = await collector.collect(CONTEXT, APP_URL, ['READ', 'WRITE']);
 
     expect(plan?.resources.map(({ permissions }) => permissions)).toEqual([
-      ['READ', 'WRITE'],
-      ['READ', 'WRITE'],
+      ['READ'],
+      ['READ'],
     ]);
   });
 

@@ -11,7 +11,7 @@ When a share link is created for an application (`applications/...`) or a conver
 
 For an application the dependencies are the resources its type schema marks `dial:resource` (applications, toolsets, skills, prompts and files) or with its deprecated synonym `dial:file` (the knowledge-base files and folders of a Quick App 2.0, `contexts[].url`), together with the prompts attached as `dial-prompt` skills. Publishing keeps ignoring `dial:file`, because DIAL Core copies those files itself on publish; only sharing reads them, because DIAL Core treats `dial:file` as `dial:resource` and adds those files to an invitation. For a conversation they are the applications and toolsets it runs on (its model, its assistant model and its enabled add-ons), the skills its messages use, and its attachment files. Resources in the public bucket SHALL be neither listed nor sent to DIAL Core. The existing related resources of an application (its uploaded icon) and of a conversation (its attachment files in the conversation's own bucket) SHALL still be granted.
 
-The uploaded icon of every application the backend reads (the shared application, or the dependency applications of a conversation) SHALL be granted and not listed, with the permissions of the other added resources. An icon SHALL NOT be sent when it is also one of the files a read application's schema names (because DIAL Core adds those files itself and refuses a request that names one of them twice), when it is already in the set, or when it is not in the bucket that owns the item.
+The uploaded icon of every application the backend reads (the shared application, or the dependency applications of a conversation) SHALL be granted and not listed, with `READ` only like the other dependencies. An icon SHALL NOT be sent when it is also one of the files a read application's schema names (because DIAL Core adds those files itself and refuses a request that names one of them twice), when it is already in the set, or when it is not in the bucket that owns the item.
 
 A reference whose url has a `.` or `..` path segment, written literally or percent-encoded (the decoded segments are compared, after any query or fragment is dropped), SHALL NOT be treated as a dependency: it SHALL be neither listed, nor read, nor sent to DIAL Core, because such a url could walk out of its bucket when it is fetched with the sharer's token. This holds for schema references, prompts, attachment files, icons and the dependency applications that are read.
 
@@ -131,17 +131,23 @@ A dependency that is not in the bucket that owns the item (for a normal share, t
 - **WHEN** a share link is created for it
 - **THEN** that file is in `notShared` with reason `notOwned`, as it was silently dropped before this change
 
-### Requirement: Dependencies are granted the access level of the item
+### Requirement: Dependencies are always granted READ
 
-Every resource the backend adds to the invitation besides the item itself (toolsets, skills, prompts, applications, the application icon, and the attachment files of a conversation) SHALL receive the same permissions as the item: `READ` for a link with `Can view`; `READ` and `WRITE` for a link with `Can edit`. This is the rule DIAL Core already applies to the files of an application's schema, which it adds itself with the application's permissions; the backend SHALL NOT send those files, so DIAL Core's own grant is the only one. The dependencies of a conversation are always `READ`, whatever access the request names: a conversation link is view-only in the product, and a direct call with `edit` SHALL NOT give `WRITE` on its toolsets, skills or applications. The conversation itself keeps the permissions the request names, as before.
+Every dependency the backend adds to the invitation (toolsets, skills, prompts, applications, the second-level dependencies of a conversation and the uploaded icon) SHALL receive `READ` only, whatever the kind of the item and whatever access the request names. Only the shared item itself and, for a conversation, its attachment files keep the permissions the request names. The reason is that `WRITE` in DIAL Core includes deleting the resource and a revoke does not cascade to dependencies, so a recipient with `Can edit` on an application SHALL NOT be able to delete a toolset, skill, prompt, icon or sub-agent that other items of the sharer use. A recipient can never re-share `WRITE` either.
 
-`WRITE` in DIAL Core includes deleting the resource; a recipient can never re-share `WRITE`. The consequence for the sharer SHALL be visible before the link is copied: while `Can edit` is selected, the "Included in the link" description says that people with the link can edit these items (see the popover requirement).
+DIAL Core adds the schema files of every application in the request itself, with that application's permissions, and the backend SHALL NOT send those files. Under `Can edit` those files therefore get `WRITE`: this is DIAL Core's own rule, not one of this backend.
 
 #### Scenario: Edit access on an application
 
 - **GIVEN** an application with an own toolset, an own prompt and an own agent
 - **WHEN** a share link with `Can edit` is created
-- **THEN** the application and each of the three dependencies have `READ` and `WRITE`
+- **THEN** the application has `READ` and `WRITE`, and the toolset, the prompt, the agent and the application's icon have `READ` only
+
+#### Scenario: Edit access on an application with a toolset, a skill, a sub-agent, a prompt and an icon
+
+- **GIVEN** an application with an own toolset, an own skill, an own sub-agent application, an own prompt and an uploaded icon
+- **WHEN** a share link with `Can edit` is created
+- **THEN** the DIAL Core request names the application with `READ` and `WRITE` and each of the other five resources with `READ` only
 
 #### Scenario: View access on an application
 
@@ -150,8 +156,8 @@ Every resource the backend adds to the invitation besides the item itself (tools
 
 #### Scenario: Edit named for a conversation through the API
 
-- **WHEN** a share link with `edit` access is requested directly for a conversation that has a toolset and an application dependency
-- **THEN** the toolset and the application have `READ` only
+- **WHEN** a share link with `edit` access is requested directly for a conversation that has a toolset, an application dependency and an attachment file
+- **THEN** the toolset and the application have `READ` only, and the conversation and its attachment file have the permissions the request names
 
 #### Scenario: View access on a conversation
 
@@ -329,7 +335,7 @@ Every other refusal keeps the existing error mapping: the same `400` text for an
 
 `SharePopover` SHALL accept an optional slot (`dependenciesSlot`) and render it at the bottom of its content, after the expiry note, in a container whose height is capped and that does not scroll itself, so the link and its actions stay at the top and the host's lists scroll their own rows. The popover knows nothing about what the slot holds. The host application SHALL fill it, for an application and for a conversation (both the catalog and the conversation popover containers), with two sections fed by the answer, drawn in the compact density of the publish panel's list (a 32 px icon, one typography step smaller, tighter rows) and with only the rows scrolling, so each section's heading and description stay in place:
 
-- **Included in the link**, shown when `shared` is not empty: the publish panel's `Published` row layout (type label over the name, icon, no per-row reason). Title `share.dependenciesIncludedTitle` ("Included in the link"). Description while `Can view` is selected: `share.dependenciesIncludedDescription` ("People who open the link also get access to these items, so this {{entity}} works for them."); while `Can edit` is selected: `share.dependenciesIncludedDescriptionEdit` ("People with the link can also view and edit these items, so this {{entity}} works for them."). The description follows the selected access level at once, before the new link arrives.
+- **Included in the link**, shown when `shared` is not empty: the publish panel's `Published` row layout (type label over the name, icon, no per-row reason). Title `share.dependenciesIncludedTitle` ("Included in the link"). Description `share.dependenciesIncludedDescription` ("People who open the link can also view these items, so this {{entity}} works for them."), the same whatever access level is selected, because every dependency is granted `READ` only.
 - **Not shared**, shown when `notShared` is not empty: the publish panel's `Warning` layout. Title `share.dependenciesNotSharedTitle` ("Not shared"); description `share.dependenciesNotSharedDescription` ("These items belong to other people, so you cannot share them. This {{entity}} may not work fully for people who open the link.").
 
 When the answer's `hasUnexpandedApplications` is `true`, the "Included in the link" section SHALL add the sentence `share.dependenciesIncludedNestedNote` ("This {{entity}} uses applications whose own dependencies are not included."), because the backend did not read the dependencies of an included application. An included application that the backend did read (a dependency application of a conversation) adds no note.
@@ -338,7 +344,7 @@ The sections are shown for an item whose id starts with `applications/` or `conv
 
 `{{entity}}` is the existing noun keys `publish.dependenciesEntityApplication` and `publish.dependenciesEntityConversation`. When `isComplete` is `false` the host SHALL show, instead of the two sections, a kit `Notification` with `share.dependenciesIncompleteNotice` ("We couldn't check what this {{entity}} depends on. Some items may not be shared."). The text SHALL be announced once, by a visually hidden `LiveRegion` that stays mounted before the notice appears and carries the same text while it is shown; the visible `Notification` SHALL be static content (`role="note"`), not a second live region. Row type labels reuse `publish.dependenciesType*`. A section is not rendered for an empty list, and an item with no dependencies shows nothing new. The Quick-App-only note `share.nestedItemsNote` SHALL no longer be passed by the app and its key SHALL be removed; `SharePopover` keeps its optional `nestedItemsNote` label for other hosts.
 
-When a request fails (a network error or a `422`), the dependency lists SHALL NOT stay on screen beside the error text, and the "Included in the link" description SHALL follow the access of the link that is still in place, not the level the sharer picked. While a new access level is loading the lists stay and the description follows the picked level.
+When a request fails (a network error or a `422`), the dependency lists SHALL NOT stay on screen beside the error text. While a new access level is loading the lists stay, with the same description.
 
 The visual design is a first pass built from the publish panel's list and the kit's notification; it has no mockup yet.
 
@@ -348,17 +354,17 @@ The visual design is a first pass built from the publish panel's list and the ki
 - **WHEN** the popover renders
 - **THEN** both sections show, each with its row, below the expiry note, and the copy button is available
 
-#### Scenario: Edit access changes the description
+#### Scenario: Edit access does not change the description
 
 - **GIVEN** a loaded popover for an application with an included toolset
 - **WHEN** the sharer selects "Can edit"
-- **THEN** the "Included in the link" description reads that people with the link can view and edit these items
+- **THEN** the "Included in the link" description still reads that people who open the link can view these items
 
 #### Scenario: A failed access change leaves no stale lists
 
 - **GIVEN** a loaded popover for an application with an included toolset
 - **WHEN** the sharer selects "Can edit" and the request fails
-- **THEN** the error text is shown, the trigger and the description are back at "Can view", and no dependency list is shown
+- **THEN** the error text is shown, the trigger is back at "Can view", and no dependency list is shown
 
 #### Scenario: The incomplete notice is announced once
 
@@ -498,7 +504,7 @@ When `isListScrollable` is `true` the section SHALL get `min-h-0` and the list o
 
 ### Requirement: The sharing matrix and the recipient's access are documented
 
-`docs/` SHALL contain a sharing document, linked from `docs/architecture.md`, with: the matrix of resource type (application and Quick App, conversation) by dependency type (file, toolset, skill, prompt, agent) stating whether it is granted, in which bucket case it is reported as not shared, and the access the recipient gets (the item's own level on every dependency, `READ` for a conversation); the Scheduled Tasks rule (a task is a DIAL Scheduler record that belongs to its creator and is not shareable, while the conversations its runs create are shared like any conversation, which differs from the expectation in #9178 and is recorded there); the per-resource accepted-user limit of DIAL Core (default 10 for applications, toolsets and skills, unlimited for conversations and prompts, role settings can override) and that an accept that hits it fails as a whole; that the invitation lasts as long as the shortest lifetime among its resource types, so a conversation link with a dependency can expire sooner; that the grant is a snapshot taken when the link is created; that revoking an item does not revoke its dependencies; that `WRITE` includes deleting and cannot be re-shared; that toolset credentials are not shared; that dependencies appear in the recipient's "Shared with me" lists; and that DIAL Core counts accepted users per resource across all of the sharer's links, so every conversation that uses the same application, toolset or skill shares one cap, and that the existing limit message names the conversation even when a dependency reached the limit; that DIAL Core adds the schema files of every application in the request, including a dependency application, and answers a missing application with `500`. It SHALL state what this model does not cover (the dependencies of an application one level below a conversation's agent, and of an application share's dependency applications; the existence of non-application dependencies, and hidden-entity tags on dependencies, which are checked for the conversation's model only) and that a conversation's agents are read one level further, that more resources mean more per-resource user limits, and that the same list will come from DIAL Core's dependency list once that is available.
+`docs/` SHALL contain a sharing document, linked from `docs/architecture.md`, with: the matrix of resource type (application and Quick App, conversation) by dependency type (file, toolset, skill, prompt, agent) stating whether it is granted, in which bucket case it is reported as not shared, and the access the recipient gets (`READ` on every dependency; the item itself and, for a conversation, its attachment files keep the permissions of the request; the schema files DIAL Core adds itself get the application's permissions, so `WRITE` under `Can edit`); the Scheduled Tasks rule (a task is a DIAL Scheduler record that belongs to its creator and is not shareable, while the conversations its runs create are shared like any conversation, which differs from the expectation in #9178 and is recorded there); the per-resource accepted-user limit of DIAL Core (default 10 for applications, toolsets and skills, unlimited for conversations and prompts, role settings can override) and that an accept that hits it fails as a whole; that the invitation lasts as long as the shortest lifetime among its resource types, so a conversation link with a dependency can expire sooner; that the grant is a snapshot taken when the link is created; that revoking an item does not revoke its dependencies; that `WRITE` includes deleting and cannot be re-shared, and why no dependency is ever granted it; that toolset credentials are not shared; that dependencies appear in the recipient's "Shared with me" lists; and that DIAL Core counts accepted users per resource across all of the sharer's links, so every conversation that uses the same application, toolset or skill shares one cap, and that the existing limit message names the conversation even when a dependency reached the limit; that DIAL Core adds the schema files of every application in the request, including a dependency application, and answers a missing application with `500`. It SHALL state what this model does not cover (the dependencies of an application one level below a conversation's agent, and of an application share's dependency applications; the existence of non-application dependencies, and hidden-entity tags on dependencies, which are checked for the conversation's model only) and that a conversation's agents are read one level further, that more resources mean more per-resource user limits, and that the same list will come from DIAL Core's dependency list once that is available.
 
 #### Scenario: Docs validate
 

@@ -10019,7 +10019,7 @@ export interface ShareDependenciesDto {
    */
   isComplete: boolean;
   /**
-   * First-level dependencies in the sharer’s own bucket that the invitation covers, in the order they were found.
+   * Dependencies in the bucket that owns the item (for a normal share, the sharer’s own) that the invitation covers, in the order they were found.
    * @type {Array<ResourceDependencyDto>}
    * @memberof ShareDependenciesDto
    */

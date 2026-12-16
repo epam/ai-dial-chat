@@ -43,7 +43,7 @@ export interface ShareDependencyPlanInput {
   itemUrl: string;
   /** Bucket that owns the shared item; only resources in it can be granted. */
   ownerBucket: string;
-  /** Permissions of the item, which its dependencies receive (a conversation's dependencies get `READ` only). */
+  /** Permissions the request names: the item and a conversation's attachment files receive them. Every dependency, whatever the kind of the item, gets `READ` only. */
   permissions: ShareResourcePermissions;
   /** First-level dependencies as found, in any encoding; files are listed but never sent. */
   dependencies: ResourceDependencyDto[];
@@ -79,7 +79,10 @@ interface PlannedEntry {
   isNested: boolean;
 }
 
-const READ_ONLY: ShareResourcePermissions = ['READ'];
+/**
+ * What every dependency is granted. DIAL Core's `WRITE` includes deleting and a revoke does not cascade, so a dependency that other items of the sharer use is never writable through a link.
+ */
+const DEPENDENCY_PERMISSIONS: ShareResourcePermissions = ['READ'];
 
 /**
  * The url of a resource as DIAL Core expects it in a share request: query, fragment and legacy prefix dropped, each segment percent-encoded once, in the form Core writes its own urls.
@@ -114,6 +117,7 @@ const dedupeEntries = (entries: PlannedEntry[]): PlannedEntry[] => {
 
 /**
  * Decides what a share link grants besides its item and what is reported as not shared.
+ * Dependencies are granted `READ` only; the item and a conversation's attachment files keep the permissions of the request.
  * Every url is encoded and deduplicated on the final urls, so DIAL Core never sees one resource twice.
  * A url with a `.` or `..` segment is dropped wherever it comes from: it is not listed, not reported and not sent.
  * @param input - the item, its owner, its permissions and what it refers to
@@ -129,8 +133,6 @@ export const buildShareDependencyPlan = ({
   iconUrls = [],
   isComplete,
 }: ShareDependencyPlanInput): ShareDependencyPlan => {
-  const dependencyPermissions =
-    itemKind === ShareItemKind.Conversation ? READ_ONLY : permissions;
   const isSafeUrl = (resourceUrl: string): boolean =>
     !hasDotPathSegment(resourceUrl);
 
@@ -157,7 +159,7 @@ export const buildShareDependencyPlan = ({
     url: toRequestUrl(dependency.id),
     dependency,
     isSent: dependency.type !== ResourceDependencyType.File,
-    permissions: dependencyPermissions,
+    permissions: DEPENDENCY_PERMISSIONS,
     isNested,
   });
   const dependencyEntries = [
@@ -215,7 +217,7 @@ export const buildShareDependencyPlan = ({
     ) {
       resources.push({
         url: iconRequestUrl,
-        permissions: dependencyPermissions,
+        permissions: DEPENDENCY_PERMISSIONS,
       });
     }
   }

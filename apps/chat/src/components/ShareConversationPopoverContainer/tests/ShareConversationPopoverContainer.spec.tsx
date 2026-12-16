@@ -323,28 +323,6 @@ describe('ShareConversationPopoverContainer', () => {
       );
     });
 
-    it('never describes edit access, because a conversation link is view-only', () => {
-      mockUseShareLink({
-        dependencies: {
-          isComplete: true,
-          hasUnexpandedApplications: false,
-          shared: [toolset],
-          notShared: [],
-        },
-      });
-
-      render(
-        <ShareConversationPopoverContainer
-          conversationPath="path-7"
-          onClose={vi.fn()}
-        />,
-      );
-
-      expect(
-        screen.queryByText(ShareI18nKeys.DependenciesIncludedDescriptionEdit),
-      ).toBeNull();
-    });
-
     it('draws one dependency skeleton while the first link is created', () => {
       vi.useFakeTimers();
       mockUseShareLink({ isLoading: true });

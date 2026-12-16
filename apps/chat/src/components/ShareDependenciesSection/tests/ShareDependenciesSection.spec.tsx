@@ -69,7 +69,6 @@ const answer = (
 interface SectionProps {
   dependencies?: ShareDependencies;
   isLoading?: boolean;
-  access?: ShareLinkAccess[];
   entityKey?:
     | PublishI18nKeys.DependenciesEntityApplication
     | PublishI18nKeys.DependenciesEntityConversation;
@@ -78,13 +77,11 @@ interface SectionProps {
 const section = ({
   dependencies,
   isLoading = false,
-  access = [ShareLinkAccess.View],
   entityKey = PublishI18nKeys.DependenciesEntityApplication,
 }: SectionProps = {}) => (
   <ShareDependenciesSection
     dependencies={dependencies}
     isLoading={isLoading}
-    access={access}
     entityKey={entityKey}
   />
 );
@@ -183,33 +180,14 @@ describe('ShareDependenciesSection', () => {
     );
   });
 
-  it('describes view access for the included items', () => {
+  it('describes the included items as view-only', () => {
     renderSection({ dependencies: answer({ shared: [toolset] }) });
 
     expect(
       screen.getByText(
-        'People who open the link also get access to these items, so this application works for them.',
+        'People who open the link can also view these items, so this application works for them.',
       ),
     ).toBeTruthy();
-  });
-
-  it('describes edit access for the included items, following the selection at once', () => {
-    const dependencies = answer({ shared: [toolset] });
-    const { rerender } = renderSection({ dependencies });
-
-    rerender(
-      section({
-        dependencies,
-        access: [ShareLinkAccess.View, ShareLinkAccess.Edit],
-      }),
-    );
-
-    expect(
-      screen.getByText(
-        'People with the link can also view and edit these items, so this application works for them.',
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByText(/People who open the link/)).toBeNull();
   });
 
   it('adds the nested note when an included application was not expanded', () => {

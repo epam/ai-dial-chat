@@ -645,6 +645,56 @@ describe('ShareInvitationService', () => {
         expect(harness.reads('Other__1.0.0')).toBe(1);
       });
 
+      /*
+       * Regression: a dependency used by the sharer's other items must never
+       * be writable (and so deletable) through a "Can edit" link.
+       */
+      it('gives the application READ and WRITE and every dependency READ only when edit is named', async () => {
+        const harness = makeHarness({}, [
+          'toolsets/owner-bucket/Search__1.0.0',
+          'skills/owner-bucket/Docs',
+          AGENT,
+        ]);
+        vi.mocked(
+          harness.dialClient.client.getCustomApplication,
+        ).mockResolvedValue(
+          okResponse({
+            ...SCHEMA_APP,
+            iconUrl: 'files/owner-bucket/root.png',
+            application_properties: {
+              skills: [
+                { type: 'dial-prompt', url: 'prompts/owner-bucket/Greeting' },
+              ],
+            },
+          }),
+        );
+
+        await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          { itemId: ROOT, access: [ShareAccess.View, ShareAccess.Edit] },
+          'user-sub',
+        );
+
+        expect(harness.shareSpy).toHaveBeenCalledWith({
+          headers: { Authorization: 'Bearer token-abc' },
+          body: {
+            invitationType: 'LINK',
+            resources: [
+              { url: ROOT, permissions: ['READ', 'WRITE'] },
+              { url: 'prompts/owner-bucket/Greeting', permissions: ['READ'] },
+              {
+                url: 'toolsets/owner-bucket/Search__1.0.0',
+                permissions: ['READ'],
+              },
+              { url: 'skills/owner-bucket/Docs', permissions: ['READ'] },
+              { url: AGENT, permissions: ['READ'] },
+              { url: 'files/owner-bucket/root.png', permissions: ['READ'] },
+            ],
+          },
+        });
+      });
+
       it('shares an application whose own read answers 404 without the dependency error', async () => {
         const harness = makeHarness({ 'Root__1.0.0': 404 });
 

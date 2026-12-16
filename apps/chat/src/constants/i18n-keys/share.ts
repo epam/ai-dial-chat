@@ -23,7 +23,6 @@ export enum ShareI18nKeys {
   ErrorApplicationFileRejected = 'share.errorApplicationFileRejected',
   DependenciesIncludedTitle = 'share.dependenciesIncludedTitle',
   DependenciesIncludedDescription = 'share.dependenciesIncludedDescription',
-  DependenciesIncludedDescriptionEdit = 'share.dependenciesIncludedDescriptionEdit',
   DependenciesIncludedNestedNote = 'share.dependenciesIncludedNestedNote',
   DependenciesIncludedAnnouncement = 'share.dependenciesIncludedAnnouncement',
   DependenciesNotSharedTitle = 'share.dependenciesNotSharedTitle',

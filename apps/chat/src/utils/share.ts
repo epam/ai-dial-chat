@@ -5,7 +5,7 @@ import {
   PublishDependenciesAppearance,
   type PublishDependenciesLabels,
 } from '@epam/ai-dial-publish-panel';
-import { ShareLinkAccess, type ShareLinkData } from '@epam/ai-dial-share';
+import type { ShareLinkData } from '@epam/ai-dial-share';
 import type { TFunction } from 'i18next';
 import { ShareI18nKeys } from '../constants/translation-keys';
 import {
@@ -57,23 +57,18 @@ export interface ShareDependenciesLabels {
  * Builds the translated labels of the share popover's dependency lists.
  * @param t - translation function
  * @param entityKey - key of the lowercase noun naming what is being shared, spliced into the descriptions
- * @param access - the access level the sharer has selected, which decides the "Included in the link" description
  * @param hasUnexpandedApplications - whether the included list holds an application whose own dependencies are not included
  */
 export const getShareDependenciesLabels = (
   t: TFunction,
   entityKey: PublishDependenciesEntityKey,
-  access: ShareLinkAccess[],
   hasUnexpandedApplications: boolean,
 ): ShareDependenciesLabels => {
   const entity = t(entityKey);
   const typeLabels = getPublishDependenciesLabels(t, entityKey).typeLabels;
-  const includedDescription = t(
-    access.includes(ShareLinkAccess.Edit)
-      ? ShareI18nKeys.DependenciesIncludedDescriptionEdit
-      : ShareI18nKeys.DependenciesIncludedDescription,
-    { entity },
-  );
+  const includedDescription = t(ShareI18nKeys.DependenciesIncludedDescription, {
+    entity,
+  });
 
   return {
     included: {

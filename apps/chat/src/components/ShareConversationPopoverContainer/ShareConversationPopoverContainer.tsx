@@ -49,7 +49,6 @@ const ShareConversationPopoverContainer: FC<Props> = ({
       <ShareDependenciesSection
         dependencies={dependencies}
         isLoading={isLoading}
-        access={DEFAULT_ACCESS}
         entityKey={PublishI18nKeys.DependenciesEntityConversation}
       />
     ),
