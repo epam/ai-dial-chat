@@ -6,6 +6,7 @@ import {
 } from '@epam/ai-dial-chat-hooks/usage';
 import {
   formatUsageResetTime,
+  resolveChargedCostObject,
   resolveSpendingLimitsMode,
   SpendingLimitsMode,
   omitAccountCostStats,
@@ -30,6 +31,7 @@ import { UsageI18nKeys } from '../../../constants/translation-keys';
 import { useAppConfig } from '../../../context/AppConfigContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useNotification } from '../../../context/NotificationContext';
+import { useUserBudgetsContext } from '../../../context/UserBudgetsContext';
 import { useModelNameResolver } from '../../../hooks/catalog/useModelNameResolver';
 import { useResolveCatalogIconUrl } from '../../../hooks/catalog/useResolveCatalogIconUrl';
 import { useLanguage } from '../../../hooks/language/useLanguage';
@@ -68,14 +70,31 @@ const UsageTab: FC = () => {
   const {
     config: { spendingLimitsMode },
   } = useAppConfig();
+  const {
+    budgets: userBudgets,
+    costObject: budgetsCostObject,
+    hasLoaded: hasBudgetsLoaded,
+    loadError: budgetsLoadError,
+    reload: reloadBudgets,
+  } = useUserBudgetsContext();
+
+  const usageCostObject = usage?.costObject;
+  /* The budgets response and the usage response agree on it; the budgets one wins, usage covers a Core that does not send it there yet. */
+  const chargedCostObject = useMemo(
+    () => resolveChargedCostObject(budgetsCostObject, usageCostObject),
+    [budgetsCostObject, usageCostObject],
+  );
 
   /*
    * DIAL Core does not report its spending limits mode; the operator declares
-   * it, and it falls back to off while the response shows no budgets.
+   * it, and it falls back to off while no charged cost object is reported.
    */
   const effectiveMode = useMemo(
-    () => resolveSpendingLimitsMode(spendingLimitsMode, usage),
-    [spendingLimitsMode, usage],
+    () =>
+      resolveSpendingLimitsMode(spendingLimitsMode, {
+        costObject: chargedCostObject,
+      }),
+    [spendingLimitsMode, chargedCostObject],
   );
   /* In enforce, model calls skip the role cost limit, so nothing derived from it reaches the model table. */
   const modelTableUsage = useMemo(
@@ -99,15 +118,47 @@ const UsageTab: FC = () => {
    */
   const layoutMode = isUsageInitialLoading ? spendingLimitsMode : effectiveMode;
 
+  /*
+   * The provider reads the budgets at startup, so the page asks for a fresh
+   * read on every open, as the usage is fetched on every open.
+   */
+  useEffect(() => {
+    reloadBudgets();
+  }, [reloadBudgets]);
+
   const requestRefresh = useCallback(() => {
     setRefreshToken((token) => token + 1);
-  }, []);
+    reloadBudgets();
+  }, [reloadBudgets]);
 
   useEffect(() => {
     if (usageError == null) return;
 
     showErrorNotification({ message: t(UsageI18nKeys.FullLoadError) });
   }, [usageError, showErrorNotification, t]);
+
+  /*
+   * The provider keeps a failure from its startup read until the next read
+   * starts, and the open-time reload above starts one. That error is not this
+   * page's, so it is ignored by identity: a read that fails while the page is
+   * open yields a new `Error`.
+   */
+  const [staleBudgetsLoadError] = useState(budgetsLoadError);
+  const activeBudgetsLoadError =
+    budgetsLoadError === staleBudgetsLoadError ? undefined : budgetsLoadError;
+
+  useEffect(() => {
+    if (activeBudgetsLoadError == null) return;
+
+    showErrorNotification({ message: t(UsageI18nKeys.FullLoadError) });
+  }, [activeBudgetsLoadError, showErrorNotification, t]);
+
+  /* Only the first read draws the skeleton; a reload keeps the listed budgets on screen. */
+  const isBudgetsInitialLoading =
+    !hasBudgetsLoaded && activeBudgetsLoadError == null;
+  /* A failed first read leaves the list unknown, which is not the same as empty. */
+  const isBudgetsUnavailable =
+    !hasBudgetsLoaded && activeBudgetsLoadError != null;
 
   const labels = useMemo(
     () => ({
@@ -142,19 +193,24 @@ const UsageTab: FC = () => {
 
   const resolveModelName = useModelNameResolver();
 
-  const usageCostObject = usage?.costObject;
-  /* TEMPORARY (group 2): no budgets source until the provider wiring lands in the Usage page slice. */
   const budgets = useMemo(
     () =>
       effectiveMode === SpendingLimitsMode.Off
         ? []
         : mapBudgetsToDashboard(
-            { budgets: [], costObject: usageCostObject },
+            { budgets: userBudgets, costObject: chargedCostObject },
             t,
             formatResetTime,
             resolveModelName,
           ),
-    [effectiveMode, usageCostObject, t, formatResetTime, resolveModelName],
+    [
+      effectiveMode,
+      userBudgets,
+      chargedCostObject,
+      t,
+      formatResetTime,
+      resolveModelName,
+    ],
   );
 
   /*
@@ -327,12 +383,12 @@ const UsageTab: FC = () => {
           isLoading={isUsageInitialLoading}
         />
       )}
-      {layoutMode !== SpendingLimitsMode.Off && (
+      {layoutMode !== SpendingLimitsMode.Off && !isBudgetsUnavailable && (
         <SpendingBudgetsSection
           budgets={budgets}
           labels={budgetsLabels}
           cardLabels={labels}
-          isLoading={isModelDataLoading}
+          isLoading={isModelDataLoading || isBudgetsInitialLoading}
         />
       )}
     </>

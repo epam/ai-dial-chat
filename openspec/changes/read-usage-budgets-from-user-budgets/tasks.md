@@ -46,7 +46,7 @@ and docs: lib helpers, then the provider, then the page. Slice 5 is integration 
 
 ## 4. Usage page reads budgets from the provider
 
-- [ ] 4.1 In `apps/chat/src/pages/SettingsPage/UsageTab/UsageTab.tsx`, wire the page per design D5:
+- [x] 4.1 In `apps/chat/src/pages/SettingsPage/UsageTab/UsageTab.tsx`, wire the page per design D5:
   - read the context;
   - memoise `chargedCostObject` via `resolveChargedCostObject(context.costObject, usage?.costObject)`;
   - compute `effectiveMode` from it;
@@ -65,13 +65,13 @@ and docs: lib helpers, then the provider, then the page. Slice 5 is integration 
   - a reset boundary that triggers one usage fetch and one reload.
 
   Verification: `npm run test:file -- apps/chat/src/pages/SettingsPage/UsageTab/tests/UsageTab.spec.tsx`.
-- [ ] 4.2 Failure state in `UsageTab.tsx`. With no successful read and `loadError` set, render no `SpendingBudgetsSection` (no `enforceEmpty`) and show `t(UsageI18nKeys.FullLoadError)` through `showErrorNotification`, an existing key, so no new string is added. A failed reload keeps the listed budgets and shows the same notification. The model table always renders. Add `UsageTab.spec.tsx` cases with role/text queries:
+- [x] 4.2 Failure state in `UsageTab.tsx`. With no successful read and `loadError` set, render no `SpendingBudgetsSection` (no `enforceEmpty`) and show `t(UsageI18nKeys.FullLoadError)` through `showErrorNotification`, an existing key, so no new string is added. A failed reload keeps the listed budgets and shows the same notification. The model table always renders. Add `UsageTab.spec.tsx` cases with role/text queries:
   - failed first read in `enforce`: no "no budgets" text, notification shown, table present;
   - failed first read in `shadow`: cards and table present, no section;
   - failed reload: budgets kept, notification shown.
 
   Verification: `npm run test:file -- apps/chat/src/pages/SettingsPage/UsageTab/tests/UsageTab.spec.tsx`.
-- [ ] 4.3 Loading skeleton: Usage page spending budgets section. Follow the `loading-skeleton` skill.
+- [x] 4.3 Loading skeleton: Usage page spending budgets section. Follow the `loading-skeleton` skill.
   - **Flag and label:** `SpendingBudgetsSection`'s `isLoading` becomes `isModelDataLoading || isBudgetsInitialLoading`, where `isBudgetsInitialLoading = !hasLoaded && loadError == null`. The label stays `loadingLabel` filled with `t(UsageI18nKeys.BudgetsLoading)`. The model table keeps `isModelDataLoading`.
   - **Composition:** reuse the existing section skeleton; no new `*Skeleton`.
   - **Order:** loading → error (no section) → empty (`enforceEmpty` in `enforce` only) → content.
@@ -84,9 +84,9 @@ and docs: lib helpers, then the provider, then the page. Slice 5 is integration 
   - a case where the model table renders while the budgets read is still in flight.
 
   Run `npm run test:file -- apps/chat/src/pages/SettingsPage/UsageTab/tests/UsageTab.spec.tsx`.
-- [ ] 4.4 RTL: this change adds no new UI and no new classes or icons. Verify the existing RTL case of `SpendingBudgetsSection` still passes: `npm run test:file -- libs/usage-dashboard/src/components/SpendingBudgetsSection/tests/SpendingBudgetsSection.spec.tsx`.
-- [ ] 4.5 Update `docs/architecture.md`, where it says budgets reach the tab as `budgets[]` and `costObject` on the same response. State that budgets come from `GET /api/v1/user/budgets` through `UserBudgetsContext`, that the charged `costObject` comes from that response or else from usage, and that the effective mode depends on `costObject` alone. Verification: `npm run validate:docs`.
-- [ ] 4.6 Run `npm run verify:changed` for slices 3–4.
+- [x] 4.4 RTL: this change adds no new UI and no new classes or icons. Verify the existing RTL case of `SpendingBudgetsSection` still passes: `npm run test:file -- libs/usage-dashboard/src/components/SpendingBudgetsSection/tests/SpendingBudgetsSection.spec.tsx`.
+- [x] 4.5 Update `docs/architecture.md`, where it says budgets reach the tab as `budgets[]` and `costObject` on the same response. State that budgets come from `GET /api/v1/user/budgets` through `UserBudgetsContext`, that the charged `costObject` comes from that response or else from usage, and that the effective mode depends on `costObject` alone. Verification: `npm run validate:docs`.
+- [x] 4.6 Run `npm run verify:changed` for slices 3–4.
 
 ## 5. Integration checks
 
