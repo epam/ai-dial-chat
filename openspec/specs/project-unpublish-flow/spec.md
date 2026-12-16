@@ -12,7 +12,7 @@ Requesting removal of a published project from the project view page: the `Proje
 
 When `onUnpublish` is supplied, `ProjectView` SHALL render an Unpublish action in exactly the places Publish renders today:
 
-- on desktop, a header `NeutralButton` labelled `labels.unpublishLabel` with `IconWorldOff` (`@tabler/icons-react`) at `DIAL_ICON_SIZE.MD`, `stroke={DIAL_KIT_ICON_STROKE}`, `aria-hidden`, hidden below `desktop:`;
+- on desktop, a ⋮ `ActionMenu` item labelled `labels.unpublishLabel`, with `IconWorldOff` at `DIAL_ICON_SIZE.SM`, `stroke={DIAL_KIT_ICON_STROKE}` and `aria-hidden`; no standalone Unpublish header button;
 - on mobile, the ⋮ `ActionMenu` item in Publish's position, right after Pin (key `unpublish`), with `IconWorldOff` at `DIAL_ICON_SIZE.SM`.
 
 Publish and Unpublish SHALL be mutually exclusive: when `onUnpublish` is supplied, Publish SHALL NOT render, whatever `onPublish` is. The Unpublish item SHALL NOT use the `danger` treatment — it removes the published copy only, and the project itself is untouched.
@@ -22,7 +22,8 @@ The lib SHALL perform no request and SHALL know nothing about publish history, o
 #### Scenario: Unpublish replaces Publish on desktop
 
 - **GIVEN** `ProjectView` renders with both `onPublish` and `onUnpublish`
-- **THEN** an `Unpublish` button renders in the header and no `Publish` button or menu item renders
+- **WHEN** the desktop ⋮ menu opens
+- **THEN** Unpublish is a menu item, no standalone publication header button renders, and no Publish item renders
 
 #### Scenario: Unpublish takes Publish's place in the mobile menu
 
@@ -75,7 +76,7 @@ The lookup runs when the entity type, id, `isOwner`, `isAdmin` or `client` chang
 
 The server-side history (`publish-history:{bucket}:{entityType}:{entityId}`, 60 s) and unpublish-access (`unpublish-access:{bucket}:{entityType}:{entityId}`, 60 s) caches already exist in the BFF: the history cache in `PublicationReaderService` (`apps/chat-api/src/publish/publication-reader.service.ts`) and the unpublish-access cache in `PublishService`. The client adds no cache. The BFF drops the history entry on a successful publish/unpublish, which is when the host calls `refresh()`.
 
-The app adapter `useProjectUnpublish` (`apps/chat/src/hooks/projects/useProjectUnpublish.ts`) SHALL call `useUnpublishableFolders(publishApiClient, { entityType: Project, entityId: project.id, isOwner: false }, isAdmin)`, with `publishApiClient` exported from `apps/chat/src/server-api/publish.api.ts` and `isAdmin` from `useUser().user?.isAdmin` (`apps/chat/src/context/auth/UserContext.tsx`). It exposes the result as `isPublishStateResolved`, `publishedFolders` and `refreshPublishState`, and owns only the confirmation dialog state, the unpublish request and its notifications. `isOwner` is always `false` here, whatever `project.canManage` says: a personal project can be published any number of times, to different folders or under different versions, so it never offers Unpublish and keeps offering Publish; Unpublish belongs to the published copy (a public id), for an administrator or the user the BFF confirms published it. No context is introduced; the state is page-local. Its `requestUnpublish` and confirm/close handlers are `useCallback`-memoised and its result `useMemo`-memoised.
+The app adapter `useProjectUnpublish` (`apps/chat/src/hooks/projects/useProjectUnpublish.ts`) SHALL call `useUnpublishableFolders(publishApiClient, { entityType: Project, entityId: project.id, isOwner: false }, isAdmin)`, with `publishApiClient` exported from `apps/chat/src/server-api/publish.api.ts` and `isAdmin` from `useUser().user?.isAdmin` (`apps/chat/src/context/auth/UserContext.tsx`). It exposes the result as `isPublishStateResolved`, `publishedFolders` and `refreshPublishState`, and owns only the confirmation dialog state, the unpublish request and its notifications. `isOwner` is always `false` here, whatever `project.canManage` says: a personal project can be published any number of times, to different folders or under different versions, so it never offers Unpublish; DIAL Chat also omits Publish while unsupported. Unpublish belongs to the published copy (a public id), for an administrator or the user the BFF confirms published it. No context is introduced; the state is page-local. Its `requestUnpublish` and confirm/close handlers are `useCallback`-memoised and its result `useMemo`-memoised.
 
 #### Scenario: Owner of a published entity (generic hook)
 
@@ -123,7 +124,7 @@ The app adapter `useProjectUnpublish` (`apps/chat/src/hooks/projects/useProjectU
 - **WHEN** the entity id changes while the previous lookup is in flight
 - **THEN** the previous response is ignored and the new entity's lookup decides `folders`
 
-### Requirement: ProjectViewPage passes exactly one of Publish and Unpublish once settled
+### Requirement: ProjectViewPage offers eligible Unpublish while publishing is unsupported
 
 `ProjectViewPage` (`apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`) SHALL derive the callbacks from `useProjectUnpublish`:
 
@@ -131,17 +132,25 @@ The app adapter `useProjectUnpublish` (`apps/chat/src/hooks/projects/useProjectU
 | --- | --- | --- |
 | `!isPublishStateResolved` | omitted | omitted |
 | resolved, `publishedFolders.length > 0` | omitted | `requestUnpublish` |
-| resolved, no folders, `canManage` | `handlePublish` | omitted |
+| resolved, no folders, `canManage` | omitted | omitted |
 | resolved, no folders, `!canManage` | omitted | omitted |
 
-So the header never shows Publish and then swaps it for Unpublish on load; the slot appears once, settled. This refines the `onPublish` row of the `project-view-ui` gating table: `onPublish` still requires `canManage`, and additionally a settled lookup with no live folder.
+DIAL Chat SHALL omit Publish at both entry points until supported. Eligible Unpublish SHALL appear in the project page's menu only after the folder lookup settles. Reusable Publish support is unchanged, but there is no page publish-panel state or import.
 
-After a successful publish through `PublishProjectPanelContainer` (its new `onPublished` callback), the page calls `refreshPublishState()`. The personal project keeps offering Publish, because publishing is repeatable to other folders or under other versions; the refresh matters only where a lookup has folders to report, i.e. a public copy.
+After an unpublish request that leaves a published copy live, the existing flow refreshes publish state so the menu retains Unpublish until removal is approved. Personal projects remain distinct from their published copies; they offer neither unsupported Publish nor public-copy Unpublish.
+
+#### Scenario: Personal project that has a published copy offers neither publication action
+
+- **GIVEN** the owner opens their personal project (not a public id) that is also published
+- **THEN** no publish-history request is made, and neither Publish nor Unpublish renders
 
 #### Scenario: Personal project that has a published copy keeps Publish
 
-- **GIVEN** the owner opens their personal project (not a public id) that is also published
-- **THEN** no publish-history request is made, Publish renders and Unpublish never does
+- **GIVEN** a reusable host outside DIAL Chat supports publishing and supplies
+  `ProjectView.onPublish` for a personal project that also has a published copy
+- **WHEN** the host opens that project's actions menu
+- **THEN** the reusable view keeps Publish available in the menu; this does not
+  enable the unsupported Publish entry points in DIAL Chat
 
 #### Scenario: Published copy offers Unpublish
 

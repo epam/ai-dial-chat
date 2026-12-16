@@ -8,10 +8,11 @@ import {
 } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import {
+  ConversationInput,
   UsageLimitBannerSeverity,
   UsageLimitBannerView,
 } from '@epam/ai-dial-conversation-input';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -266,6 +267,40 @@ describe('UsageLimitBanner', () => {
     await renderBanner(DEPLOYMENT_ID);
 
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('adds no spacing around an empty live region inside the conversation input', async () => {
+    setLimits(dayAt(70));
+    render(
+      <ConversationInput
+        aboveInputSlot={
+          <section aria-label="Usage notice">
+            <UsageLimitBanner deploymentId={DEPLOYMENT_ID} />
+          </section>
+        }
+      />,
+    );
+    await settle();
+    const slot = screen.getByRole('region', { name: 'Usage notice' });
+    expect(within(slot).getByRole('status').textContent).toBe('');
+    // eslint-disable-next-line testing-library/no-node-access -- verifies that the input does not wrap an empty live region in a margin-bearing element
+    expect(slot.parentElement?.classList.contains('mb-2')).toBe(false);
+    expect(UsageLimitBannerView).not.toHaveBeenCalled();
+  });
+
+  it('gives only the visible notice a gap while keeping its live region mounted on dismissal', async () => {
+    setLimits(dayAt(80));
+    await renderBanner(DEPLOYMENT_ID);
+    const region = screen.getByRole('status');
+    expect(vi.mocked(UsageLimitBannerView)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ className: 'mb-2' }),
+      undefined,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Close usage notice' }),
+    );
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region.textContent).toBe('');
   });
 
   it('renders nothing for an agent while the account budget is comfortable', async () => {

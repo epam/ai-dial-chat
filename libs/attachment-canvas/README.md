@@ -814,7 +814,8 @@ Style overrides go through `AttachmentCanvasStyles` (`AttachmentCanvasColors`,
 `AttachmentCanvasContextValue` are exported for hosts building those objects.
 Every color the canvas paints has an `AttachmentCanvasColors` field, falling
 back to the app theme token: besides the content-body fields, `headerBorder`
-(`--stroke-tertiary`) colors the panel header's bottom border, `focusOutline`
+(`--stroke-tertiary`) colors a host-added panel header border (the header has
+no divider by default; add one through `panelStyles.headerClassName`), `focusOutline`
 (`--stroke-focus`) the XLSX formula field's focus ring, `codeBackground`
 (`--bg-layer-raised`, or `--bg-layer-base` on a light syntax theme) the code
 viewer, and `mcpAppLoadingBackground` (`--bg-layer-sunken`) and `mcpAppStatusText`
