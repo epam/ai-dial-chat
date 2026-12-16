@@ -14,7 +14,8 @@
 //   - a rule's `paths` (Claude) and `applyTo` (Copilot) name the same globs,
 //     so neither agent loads it everywhere while the other scopes it
 //   - every `.claude/skills/<name>/` has its `.agents/skills/<name>` link,
-//     without which Codex and opencode cannot load the skill
+//     without which Codex and opencode cannot load the skill, and every link
+//     there and in `.github/instructions` names its target exactly
 //   - duplicate Claude skill names (one would silently shadow the other)
 //   - broken `@file` references in docs
 //   - hidden/invisible characters — bidi controls, zero-width chars, BOM, and
@@ -45,7 +46,13 @@
 //
 // With no file arguments, every tracked agent-config location is validated.
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+} from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { parse } from 'yaml';
 import * as prettier from 'prettier';
@@ -55,6 +62,7 @@ const fail = (file, msg) => errors.push(`${file}: ${msg}`);
 
 const AGENT_CONFIG_DIRECTORIES = [
   '.agents/skills',
+  '.github/instructions',
   '.claude/commands',
   '.claude/rules',
   '.claude/skills',
@@ -388,6 +396,32 @@ const checkRuleScope = (fm, file) => {
   }
 };
 
+// A link's target text. Git checks a symlink out as a plain file holding that
+// text when `core.symlinks` is false (the Windows default), so read either form.
+// Returns null when nothing is there and undefined for a real directory.
+const linkTarget = (path) => {
+  let stat;
+  try {
+    stat = lstatSync(path);
+  } catch {
+    return null;
+  }
+  if (stat.isSymbolicLink()) return readlinkSync(path).replaceAll('\\', '/');
+  if (stat.isFile()) return readFileSync(path, 'utf8');
+  return undefined;
+};
+
+// The target must match byte for byte: a trailing newline still opens as text
+// on Windows but makes a symlink that resolves nowhere on Linux and macOS.
+const checkLinkTarget = (file, link, expected) => {
+  const target = linkTarget(link);
+  if (target === undefined || target === null || target === expected) return;
+  fail(
+    file,
+    `\`${link}\` points to ${JSON.stringify(target)}, not ${JSON.stringify(expected)}; the link resolves nowhere on Linux and macOS`,
+  );
+};
+
 // `.claude/skills` is canonical; `.agents/skills/<name>` is a link to it, so
 // Codex and opencode load the same skill. Without the link the skill is
 // invisible to them. Nx-plugin skills live only under `.agents/skills`, so only
@@ -399,12 +433,24 @@ const checkAgentsSkillLink = (file) => {
   if (!match) return;
 
   const [, root, name] = match;
-  if (!existsSync(`${root}.agents/skills/${name}`)) {
+  const link = `${root}.agents/skills/${name}`;
+  if (linkTarget(link) === null) {
     fail(
       file,
       `no \`.agents/skills/${name}\` link, so Codex and opencode cannot load this skill — add a symlink to ../../.claude/skills/${name}`,
     );
+    return;
   }
+  checkLinkTarget(file, link, `../../.claude/skills/${name}`);
+};
+
+// `.github/instructions/<rule>.instructions.md` links a Claude rule for Copilot.
+const COPILOT_INSTRUCTION_FILE =
+  /^(?:.*\/)?\.github\/instructions\/([^/]+)\.instructions\.md$/;
+
+const checkCopilotInstructionLink = (file) => {
+  const [, rule] = COPILOT_INSTRUCTION_FILE.exec(file);
+  checkLinkTarget(file, file, `../../.claude/rules/${rule}.md`);
 };
 
 const checkUniqueClaudeSkillNames = (skillNames) => {
@@ -432,6 +478,12 @@ let checkedConfigFiles = 0;
 for (const argument of files) {
   // Windows passes `\` separators; every check below matches `/` paths.
   const file = argument.replaceAll('\\', '/');
+  if (COPILOT_INSTRUCTION_FILE.test(file)) {
+    // Its content is the rule, which is validated under .claude/rules.
+    checkedConfigFiles += 1;
+    checkCopilotInstructionLink(file);
+    continue;
+  }
   let src;
   try {
     src = readFileSync(file, 'utf8');

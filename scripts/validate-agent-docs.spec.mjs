@@ -48,6 +48,15 @@ const FIXTURES = {
   'broken/.claude/rules/brace-paths.md':
     "---\npaths:\n  - 'apps/**/*.{ts,tsx}'\napplyTo: 'apps/**/*.ts,apps/**/*.tsx'\n---\n\n# Rule\n",
   // A Claude skill with no `.agents/skills/<name>` link is invisible to Codex.
+  // A link target with a trailing newline opens on Windows and resolves
+  // nowhere on Linux; git stored several links that way.
+  'broken-target/.claude/skills/newline/SKILL.md':
+    '---\nname: sample-newline-link-skill\ndescription: Skill fixture whose .agents link ends in a newline.\n---\n\nBody.\n',
+  'broken-target/.agents/skills/newline': '../../.claude/skills/newline\n',
+  'broken-target/.github/instructions/sample.instructions.md':
+    '../../.claude/rules/sample.md\n',
+  'valid/.github/instructions/sample.instructions.md':
+    '../../.claude/rules/sample.md',
   'broken-link/.claude/skills/unlinked/SKILL.md':
     '---\nname: sample-unlinked-skill\ndescription: Skill fixture without its .agents link.\n---\n\nBody.\n',
   'broken/.claude/skills/dup-a/SKILL.md':
@@ -161,6 +170,24 @@ test('rejects a Claude skill without its .agents link', () =>
     'broken-link/.claude/skills/unlinked/SKILL.md',
     /no `\.agents\/skills\/unlinked` link/,
   ));
+
+test('rejects a link whose target is not exact', () => {
+  rejects(
+    'broken-target/.claude/skills/newline/SKILL.md',
+    /resolves nowhere on Linux/,
+  );
+  rejects(
+    'broken-target/.github/instructions/sample.instructions.md',
+    /resolves nowhere on Linux/,
+  );
+});
+
+test('accepts an exact Copilot instruction link', () => {
+  const result = run(
+    fixture('valid/.github/instructions/sample.instructions.md'),
+  );
+  assert.equal(result.status, 0, result.stderr);
+});
 
 test('rejects duplicate Claude skill names', () => {
   const result = run(
