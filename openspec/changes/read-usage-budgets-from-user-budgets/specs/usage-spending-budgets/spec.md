@@ -127,9 +127,11 @@ A budget whose `packages` is `["*"]` SHALL show `usage.budgets.allModels` ("All 
 with another non-empty `packages` list SHALL show `usage.budgets.coveredModels` (`Models: {{models}}`),
 in the order of `packages`, with each term resolved to its localized deployment display name and an
 unknown term (including a `@<package>` term) shown as is. A budget without `packages`, or with an
-empty list, SHALL show no coverage line. DIAL Core sends `packages` sorted, unlike the former
-`object` of the usage body, so a coverage line may list its models in a different order than before
-this change; the chat SHALL NOT re-sort them.
+empty list, SHALL show no coverage line. DIAL Core sends `packages` in the same sorted order as the
+former `object` of the usage body, so the order of a coverage line does not change; the chat SHALL
+NOT re-sort it. A policy whose object is a single `@<package>` reference, which the former `object`
+sent as a bare string and the page showed without a coverage line, now arrives as `["@<package>"]`
+and shows `Models: @<package>`.
 
 #### Scenario: All models
 
@@ -150,6 +152,11 @@ this change; the chat SHALL NOT re-sort them.
 
 - **WHEN** `packages` is `["@premium", "gpt-4o"]`
 - **THEN** the coverage line reads `Models: @premium, GPT-4o`
+
+#### Scenario: Single package reference
+
+- **WHEN** `packages` is `["@premium"]`
+- **THEN** the coverage line reads `Models: @premium`
 
 #### Scenario: Over-budget window
 

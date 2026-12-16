@@ -124,8 +124,13 @@ implemented with the `loading-skeleton` skill, and its tests use `tools/testing/
 
 ## Risks / Trade-offs
 
-- [Coverage order changes for policies whose `object` is not alphabetical] → Accepted and specified
-  (`usage-spending-budgets` "Budget item model coverage"); the order is Core's, not a client sort.
+- [Coverage order] → Unchanged: DIAL Core's `PolicyObjectSet` serialises the former `object` sorted, and
+  `packages` is the same sorted list. Only a single `@<package>` object, formerly a bare string with no coverage
+  line, now shows `Models: @<package>` (`usage-spending-budgets` "Budget item model coverage").
+- [A per-object budget with `slices: []` lists no item] → DIAL Core returns no slice for a per-object budget over
+  every deployment that has no spend yet; the former usage `budgets[]` had no entry for it either, so the page
+  hid it before this change too. Kept for parity and pinned by a mapper test. In `enforce` such a user can see
+  `usage.budgets.enforceEmpty`; showing the budget without figures is new UI and a follow-up.
 - [The provider's list could be older than the usage figures (one read at startup, the other on open)] → The page
   reloads the budgets on open and at every reset (D5). The provider also reloads after each generation.
 - [The banner and the control still read `costObject` from their account response] → Fine while

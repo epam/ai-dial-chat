@@ -97,3 +97,4 @@ and docs: lib helpers, then the provider, then the page. Slice 5 is integration 
 ## 6. Follow-ups (not in this change)
 
 - [ ] 6.1 Record as a follow-up in the OpenSpec change notes: if DIAL Core ever drops the top-level `costObject` from limits and usage, give `useUsageLimitBanner` and `UsageLimitsControl` the same `/user/budgets` fallback (design.md, Open questions). No code in this change.
+- [ ] 6.2 Follow-up, no code in this change: show a per-object budget that has `slices: []` (no spend yet) on the Usage page instead of hiding it, which needs a design for a budget without figures (design.md, Risks).

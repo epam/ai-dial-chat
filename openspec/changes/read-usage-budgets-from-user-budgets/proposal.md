@@ -75,8 +75,8 @@ safely.
 ## Acceptance criteria
 
 - With today's DIAL Core, the Usage page shows the same budgets, figures and order as before, including
-  budgets kept per object. The one difference: a coverage line lists the models in DIAL Core's sorted
-  `packages` order.
+  budgets kept per object, and the same coverage order (DIAL Core sorts `packages` as it sorted `object`).
+  The one difference: a policy whose object is a single `@<package>` reference now shows its coverage line.
 - With `budgets[]` absent from usage and limits, the Usage page still shows the budgets. The effective mode
   stays as configured on the Usage page, in the usage control and in the composer banner.
 - With spending limits off in DIAL Core (no `costObject`), the page shows the role cost limits, as today.
