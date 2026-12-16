@@ -103,6 +103,7 @@ const SCHEMA = ok({
     { name: 'budget_cost_object' },
     { name: 'budget_policy' },
     { name: 'budget_outcome' },
+    { name: 'budget_assignment' },
   ],
 });
 
@@ -195,6 +196,18 @@ describe('UserUsageSessionsController (integration)', () => {
         `?period=today&costObject=eng&policy=${'p'.repeat(1025)}`,
       ],
       ['a repeated policy', '?period=today&costObject=eng&policy=a&policy=b'],
+      ['an empty budget', '?period=today&budget='],
+      ['an over-long budget', `?period=today&budget=${'b'.repeat(1025)}`],
+      ['a repeated budget', '?period=today&budget=eng%2Fa&budget=eng%2Fb'],
+      [
+        'a budget with a cost object',
+        '?period=today&budget=eng%2Fa&costObject=eng',
+      ],
+      ['a budget with a policy', '?period=today&budget=eng%2Fa&policy=p'],
+      [
+        'a budget with a cost object and a policy',
+        '?period=today&budget=eng%2Fa&costObject=eng&policy=p',
+      ],
       ['a search parameter', '?period=week&search=abc'],
       ['an offset parameter', '?period=week&offset=100'],
     ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
@@ -221,6 +234,11 @@ describe('UserUsageSessionsController (integration)', () => {
         ['an empty date', '?date='],
         ['a repeated date', '?date=2026-12-08&date=2026-12-09'],
         ['a date with a cost object alone', '?date=2026-12-08&costObject=eng'],
+        ['a date with an empty budget', '?date=2026-12-08&budget='],
+        [
+          'a date with a budget, a cost object and a policy',
+          '?date=2026-12-08&budget=eng%2Fa&costObject=eng&policy=p',
+        ],
       ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
         await request(app?.getHttpServer())
           .get(`${SESSIONS_PATH}${query}`)
@@ -374,6 +392,32 @@ describe('UserUsageSessionsController (integration)', () => {
       );
     }
   });
+
+  it.each(['period=week', 'date=2026-11-30'])(
+    'passes the budget instance of a %s request to every query and echoes it',
+    async (span) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+      configureAnalytics(analytics.url);
+      app = await buildApp();
+
+      const response = await request(app.getHttpServer())
+        .get(`${SESSIONS_PATH}?${span}&budget=engineering%2Falice`)
+        .expect(200);
+
+      expect(response.body.available).toBe(true);
+      expect(response.body.budget).toEqual({ budget: 'engineering/alice' });
+      const queries = analytics.requests.filter(
+        (recorded) => recorded.path === QUERY_PATH,
+      );
+      expect(queries).toHaveLength(4);
+      for (const recorded of queries) {
+        expect(JSON.stringify(recorded.body)).toContain(
+          '"value":"engineering/alice"',
+        );
+      }
+    },
+  );
 
   it('passes the budget to every query and echoes it', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

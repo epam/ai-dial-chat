@@ -7,6 +7,7 @@ import type {
   UserUsageHistoryResponseDto,
 } from './dto/user-usage-history-response.dto';
 import {
+  budgetFields,
   buildClientSplitQuery,
   buildDailyClientSplitQuery,
   buildDailyTopModelsQuery,
@@ -32,10 +33,10 @@ import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable
 import {
   type AnalyticsCallLimiter,
   ANALYTICS_REQUEST_CONCURRENCY,
-  BUDGET_COLUMNS_HINT,
   chooseUsageSource,
   createAnalyticsCallLimiter,
   describeAnalyticsOutcome,
+  describeMissingBudgetColumns,
   discoverUsageSchema,
   type HourlySchemaDiscovery,
   readUsageSchema,
@@ -86,7 +87,7 @@ interface HistoryRequest {
  */
 const fromHourly = (hourly: HourlySchemaDiscovery): SchemaDiscovery => ({
   exposed: hourly.clientColumn,
-  budgetColumns: true,
+  missingBudgetColumns: [],
   rootColumn: true,
   missingTokenColumns: hourly.missingTokenColumns,
 });
@@ -203,7 +204,7 @@ export class UsageHistoryService {
      * fallback to `model` and no query that names a missing column.
      */
     if (budget) {
-      const { budgetColumns, rootColumn, error } = await discovery;
+      const { missingBudgetColumns, rootColumn, error } = await discovery;
       if (error !== undefined) {
         return unavailable(
           reportSchemaFailure(
@@ -214,11 +215,10 @@ export class UsageHistoryService {
           ),
         );
       }
-      if (!budgetColumns) {
+      if (missingBudgetColumns.length > 0) {
         this.logger.warn(
-          `Usage history (${period}) for a budget unsupported: the caller's DIAL Analytics ` +
-            'schema of dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308); ' +
-            BUDGET_COLUMNS_HINT,
+          `Usage history (${period}) for a budget unsupported: ` +
+            describeMissingBudgetColumns(budget, missingBudgetColumns),
         );
         return unavailable(UsageHistoryUnavailableReason.BudgetUnsupported);
       }
@@ -322,11 +322,14 @@ export class UsageHistoryService {
         await request.limiter.run(() =>
           readUsageSchema(this.analytics, request.accessToken),
         ),
+        request.budget,
       );
     } catch (error) {
       return {
         exposed: false,
-        budgetColumns: false,
+        missingBudgetColumns: request.budget
+          ? [...budgetFields(request.budget)]
+          : [],
         rootColumn: false,
         missingTokenColumns: [...TOKEN_FIELDS],
         error,

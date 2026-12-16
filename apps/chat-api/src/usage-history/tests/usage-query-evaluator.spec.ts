@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   UsageColumn,
   UsageComparison,
+  UsageCondition,
   UsageExpr,
   UsageQuery,
 } from '../queries/usage-history.queries';
@@ -34,7 +35,7 @@ const run = (
     select = [COUNT],
     groupBy = [],
   }: {
-    filter?: UsageComparison[];
+    filter?: UsageCondition[];
     select?: UsageColumn[];
     groupBy?: string[];
   },
@@ -91,6 +92,75 @@ describe('evaluateUsageQuery', () => {
     ],
   ])('reads %s', (_label, comparison, count) => {
     expect(run(ROWS, { filter: [comparison] })).toEqual([{ n: count }]);
+  });
+
+  describe('nested conditions', () => {
+    const is = (name: string, value: string): UsageComparison => ({
+      op: 'eq',
+      args: [field(name), text(value)],
+    });
+    const isNull = (name: string): UsageComparison => ({
+      op: 'eq',
+      args: [field(name), NULL_LITERAL],
+    });
+    const NESTED_ROWS: UsageRow[] = [
+      { id: '1', owner: 'x', group: 'g' },
+      { id: '2', owner: null, group: 'x' },
+      { id: '3', owner: 'y', group: 'x' },
+      { id: '4', owner: null, group: null },
+    ];
+    const ids = (filter: UsageCondition[]) =>
+      run(NESTED_ROWS, {
+        filter,
+        select: [{ expr: field('id'), as: 'id' }],
+        groupBy: ['id'],
+      }).map((row) => row.id);
+
+    it('keeps the rows either side of an or matches, NULL matching neither', () => {
+      expect(
+        ids([{ op: 'or', args: [is('owner', 'x'), is('group', 'x')] }]),
+      ).toEqual(['1', '2', '3']);
+    });
+
+    it('reads an and inside an or', () => {
+      expect(
+        ids([
+          {
+            op: 'or',
+            args: [
+              is('owner', 'x'),
+              { op: 'and', args: [isNull('owner'), is('group', 'x')] },
+            ],
+          },
+        ]),
+      ).toEqual(['1', '2']);
+    });
+
+    it('still requires every other conjunct beside an or', () => {
+      expect(
+        ids([
+          { op: 'or', args: [is('owner', 'x'), is('group', 'x')] },
+          is('id', '2'),
+        ]),
+      ).toEqual(['2']);
+    });
+  });
+
+  it('counts distinct values without NULL', () => {
+    const distinct: UsageColumn = {
+      expr: {
+        type: 'fn',
+        name: 'count',
+        distinct: true,
+        args: [field('name')],
+      },
+      as: 'n',
+    };
+
+    expect(
+      run([...ROWS, { name: 'a', price: 4 }], { select: [distinct] }),
+    ).toEqual([{ n: 2 }]);
+    expect(run([], { select: [distinct] })).toEqual([{ n: 0 }]);
   });
 
   it('skips NULL in sum and max, and gives NULL when no value is left', () => {
@@ -160,15 +230,26 @@ describe('evaluateUsageQuery', () => {
     ['function', { select: [{ expr: fn('lower', field('name')), as: 'x' }] }],
     ['column', { select: [{ expr: fn('sum', field('missing')), as: 'x' }] }],
     [
-      'distinct count',
+      'logical operator',
+      {
+        filter: [
+          {
+            op: 'not' as 'and',
+            args: [{ op: 'eq', args: [field('name'), text('a')] }],
+          },
+        ],
+      },
+    ],
+    [
+      'distinct sum',
       {
         select: [
           {
             expr: {
               type: 'fn',
-              name: 'count',
+              name: 'sum',
               distinct: true,
-              args: [field('name')],
+              args: [field('price')],
             },
             as: 'x',
           },

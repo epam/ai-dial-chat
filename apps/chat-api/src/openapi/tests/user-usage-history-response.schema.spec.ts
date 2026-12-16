@@ -58,6 +58,7 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
       'period',
       'costObject',
       'policy',
+      'budget',
     ]);
     expect(parameters[0]).toMatchObject({ in: 'query', required: true });
     /* `@nestjs/swagger` 12 wraps a `$ref` that has a sibling `example` in `allOf`. */
@@ -70,10 +71,10 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
     });
   });
 
-  it('accepts an optional budget as costObject and policy string query parameters', () => {
+  it('accepts an optional budget, as budget or as costObject and policy, in string query parameters', () => {
     const parameters = (operation()?.parameters ?? []) as QueryParameter[];
 
-    for (const name of ['costObject', 'policy']) {
+    for (const name of ['costObject', 'policy', 'budget']) {
       expect(
         parameters.find((parameter) => parameter.name === name),
       ).toMatchObject({
@@ -151,13 +152,17 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
     });
   });
 
-  it('echoes the budget as UsageHistoryBudgetDto with both fields required', () => {
+  it('echoes the budget as UsageHistoryBudgetDto with every field optional, as the request named it', () => {
     expect(
       schemas['UserUsageHistoryResponseDto'].properties?.['budget'],
     ).toMatchObject({
       allOf: [{ $ref: '#/components/schemas/UsageHistoryBudgetDto' }],
     });
-    expect(schemas['UsageHistoryBudgetDto'].required).toEqual([
+    const budget = schemas['UsageHistoryBudgetDto'];
+    expect(budget.required).toBeUndefined();
+    expect(Object.keys(budget.properties ?? {}).sort()).toEqual([
+      'breakdown',
+      'budget',
       'costObject',
       'policy',
     ]);
