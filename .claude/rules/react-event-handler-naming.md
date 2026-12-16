@@ -16,15 +16,16 @@ applyTo: '{apps,libs}/**/*.tsx'
   `onEvent` and call it from the local `handleEvent` function.
 
 ```tsx
-type DialogProps = {
+interface Props {
+  closeLabel: string;
   onClose: () => void;
-};
+}
 
-const Dialog: FC<DialogProps> = ({ onClose }) => {
+const Dialog: FC<Props> = ({ closeLabel, onClose }) => {
   const handleClose = () => {
     onClose();
   };
 
-  return <button onClick={handleClose}>Close</button>;
+  return <GhostButton label={closeLabel} onClick={handleClose} />;
 };
 ```

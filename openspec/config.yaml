@@ -152,7 +152,7 @@ rules:
       and thin domain wrappers in apps/chat/src/server-api/. Do not call `fetch` directly in
       components or hooks, and do not add new `base.ts` get/post/put/del wrappers for business
       endpoints unless the design documents a generated-client gap.
-    - If the design touches hand-authored libs/*, follow .claude/rules/libs.md and AGENTS.md
+    - If the design touches hand-authored libs/*, follow .claude/rules/libs.md, .claude/rules/libs-manifest.md and AGENTS.md
       §Library isolation — state which app-level adapter, prop, callback, or resolved value
       carries host/external integration knowledge so it stays outside the lib boundary
       (libs/chat-api-client/ is the generated-client exception).

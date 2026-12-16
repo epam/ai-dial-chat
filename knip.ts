@@ -132,7 +132,7 @@ const config: KnipConfiguration = {
     /*
      * This type lists optional peers that code imports. Libs mark peers
      * optional on purpose, so a host installs only the peers of the entry
-     * points it uses (`.claude/rules/libs.md`).
+     * points it uses (`.claude/rules/libs-manifest.md`).
      */
     optionalPeerDependencies: 'off',
   },

@@ -58,21 +58,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('adds the currently-selected item to favorites when its star is clicked', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const user = userEvent.setup({ delay: null });
-  const onToggleFavorite = vi.fn();
-  renderPanel([makeItem('gpt-4o', CatalogEntityType.Model)], {
-    selectedId: 'claude-opus',
-    selectedItem,
-    onToggleFavorite,
-  });
+it('shows the hint only after the start delay', async () => {
+  vi.useFakeTimers();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  renderHints();
 
-  await user.click(screen.getByRole('button', { name: 'Add to favorites' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
 
-  await waitFor(() =>
-    expect(onToggleFavorite).toHaveBeenCalledWith('claude-opus', true),
-  );
+  // The component's own delay constant, never a number copied into the test.
+  await act(() => vi.advanceTimersByTimeAsync(START_DELAY_MS));
+
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Next' }));
 });
 ```
 

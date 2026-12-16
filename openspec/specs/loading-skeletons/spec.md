@@ -154,7 +154,7 @@ A surface SHALL count as covered only when it meets every requirement above; hav
 
 These need no skeleton, because nothing on them loads from the server or their only wait is an action in progress: sidebar navigation, the conversation and pinned project action dialogs, and the message editor. The new-conversation starters have none by decision: many deployments have no starters, so a placeholder would show and collapse.
 
-Still pending and tracked in issue #9927: the scheduled-task conversation banner; the agent description and the usage gauge in the new-conversation input area; HTML, OOXML and MCP App content in the attachment canvas and its code and MCP chunk fallbacks, which still show a spinner; and the PDF viewer's own loader inside the PDF highlighter package.
+Still pending: the scheduled-task conversation banner; the agent description and the usage gauge in the new-conversation input area; HTML, OOXML and MCP App content in the attachment canvas and its code and MCP chunk fallbacks, which still show a spinner; and the PDF viewer's own loader inside the PDF highlighter package.
 
 #### Scenario: A new skeleton is added
 
