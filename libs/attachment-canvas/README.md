@@ -166,7 +166,7 @@ import {
 
 #### Full width
 
-Pass `onToggleFullWidth` to show a full-width toggle as the last header action, directly before the close button. It is a desktop control: it is hidden when `isMobile` or `isBoundedOverlay` is set, where the panel already spans its available width. The button reads `labels.fullWidthLabel` (default `'Expand to full width'`) and, while `isFullWidth` is `true`, `labels.exitFullWidthLabel` (default `'Exit full width'`); the label is both its accessible name and its tooltip. While `isFullWidth` is `true` on desktop the panel is not resizable and takes the remaining width of its flex row; turning it off brings back the width the panel had, including a dragged one. The panel does not hide anything beside it — the host hides its own main content while full width.
+Pass `onToggleFullWidth` to show a full-width toggle as the last header action, directly before the close button. It is a desktop control: it is hidden when `isMobile` or `isBoundedOverlay` is set, where the panel already spans its available width. The button reads `labels.fullWidthLabel` (default `'Expand to full width'`) and, while `isFullWidth` is `true`, `labels.exitFullWidthLabel` (default `'Exit full width'`); the label is both its accessible name and its tooltip. While `isFullWidth` is `true` on desktop the panel is not resizable and takes the remaining width of its flex row; turning it off brings back the width the panel had, including a dragged one. Switching never remounts the panel content, so a running app or a scroll position survives it. The panel does not hide anything beside it — the host hides its own main content while full width.
 
 ```tsx
 <AttachmentCanvas

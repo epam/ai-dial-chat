@@ -55,8 +55,10 @@ afterAll(() => {
 describe('publish-ready package artifact size', () => {
   it('stays within the OOXML-free compressed size budget', () => {
     /* Raised from 75_000: the inline HTML widget's `loadKey` prop and its README rows
-     * (Issue #9984); measured at 75,439. */
-    expect(artifact.size).toBeLessThanOrEqual(76_000);
+     * (Issue #9984); measured at 75,439.
+     * Raised from 76_000: the full-width toggle, its labels and props, and the README's
+     * full-width section (Issue #10139); measured at 76,141. */
+    expect(artifact.size).toBeLessThanOrEqual(76_500);
   });
 
   it('stays within the OOXML-free unpacked size budget', () => {
@@ -112,8 +114,10 @@ describe('publish-ready package artifact size', () => {
      * `useLoadedHtml` hooks, the HTML-preview size constants, their declarations and the
      * README sections (inline HTML widgets, Issue #9984); measured at 281,293.
      * Raised from 282_000: the `loadKey` prop and the README's stylesheet and field notes
-     * for the same widget; measured at 282,485. */
-    expect(artifact.unpackedSize).toBeLessThanOrEqual(283_000);
+     * for the same widget; measured at 282,485.
+     * Raised from 283_000: the full-width toggle, its labels and props, and the README's
+     * full-width section (Issue #10139); measured at 285,046. */
+    expect(artifact.unpackedSize).toBeLessThanOrEqual(285_500);
   });
 
   it('contains no private OOXML renderer or worker chunks', () => {

@@ -20,11 +20,23 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     Left: 'left',
     Right: 'right',
   },
+  /* Mirrors the kit: without enabled or keepMounted the wrapper is dropped. */
   ConditionalResizableContainer: ({
     children,
+    enabled,
+    keepMounted,
   }: {
     children: React.ReactNode;
-  }) => <div>{children}</div>,
+    enabled: boolean;
+    keepMounted?: boolean;
+  }) =>
+    enabled || keepMounted ? (
+      <div data-testid="resizable" data-enabled={String(enabled)}>
+        {children}
+      </div>
+    ) : (
+      <>{children}</>
+    ),
 }));
 
 const defaultProps = {
@@ -377,5 +389,46 @@ describe('SidebarPanel — open/close animation', () => {
   it('marks the closed panel region inert so the mounted actions stay out of the tab order', () => {
     getPanelWrapper({ isOpen: false });
     expect(screen.getByRole('complementary').hasAttribute('inert')).toBe(true);
+  });
+});
+
+describe('SidebarPanel — resize lock', () => {
+  it('turns resizing off while locked without remounting the panel', () => {
+    const { rerender } = render(
+      <SidebarPanel {...defaultProps} resizable>
+        <p>Preview</p>
+      </SidebarPanel>,
+    );
+    const panel = screen.getByRole('complementary', { name: 'Test panel' });
+    expect(screen.getByTestId('resizable').dataset.enabled).toBe('true');
+
+    rerender(
+      <SidebarPanel {...defaultProps} resizable isResizeLocked>
+        <p>Preview</p>
+      </SidebarPanel>,
+    );
+    expect(screen.getByTestId('resizable').dataset.enabled).toBe('false');
+    expect(screen.getByRole('complementary', { name: 'Test panel' })).toBe(
+      panel,
+    );
+
+    rerender(
+      <SidebarPanel {...defaultProps} resizable>
+        <p>Preview</p>
+      </SidebarPanel>,
+    );
+    expect(screen.getByTestId('resizable').dataset.enabled).toBe('true');
+    expect(screen.getByRole('complementary', { name: 'Test panel' })).toBe(
+      panel,
+    );
+  });
+
+  it('ignores the lock on a panel that is not resizable', () => {
+    render(
+      <SidebarPanel {...defaultProps} isResizeLocked>
+        <p>Preview</p>
+      </SidebarPanel>,
+    );
+    expect(screen.queryByTestId('resizable')).toBeNull();
   });
 });

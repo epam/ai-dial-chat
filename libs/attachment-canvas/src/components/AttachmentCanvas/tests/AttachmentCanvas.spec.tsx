@@ -341,6 +341,29 @@ describe('AttachmentCanvas — full width', () => {
     expect(resizeHandle()).toBeNull();
   });
 
+  it('keeps the panel content mounted when full width flips', () => {
+    const { rerender } = render(
+      <AttachmentCanvas {...defaultProps} onToggleFullWidth={vi.fn()} />,
+    );
+    const panel = screen.getByRole('complementary');
+
+    rerender(
+      <AttachmentCanvas
+        {...defaultProps}
+        isFullWidth
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('complementary')).toBe(panel);
+    expect(resizeHandle()).toBeNull();
+
+    rerender(
+      <AttachmentCanvas {...defaultProps} onToggleFullWidth={vi.fn()} />,
+    );
+    expect(screen.getByRole('complementary')).toBe(panel);
+    expect(resizeHandle()).not.toBeNull();
+  });
+
   it('places the toggle directly before the close button', () => {
     render(
       <AttachmentCanvas
