@@ -16,6 +16,17 @@ export enum PublishDependenciesAppearance {
   Published = 'published',
 }
 
+/**
+ * How much room each row takes. `Default` is the layout of the publish panels;
+ * `Compact` suits a secondary block in a narrow surface such as a popover: a
+ * 32px icon in both appearances, one typography step smaller and tighter row
+ * padding. A typography class passed as a prop always wins over the density.
+ */
+export enum PublishDependenciesDensity {
+  Default = 'default',
+  Compact = 'compact',
+}
+
 /** Text overrides for the private-dependencies section. */
 export interface PublishDependenciesLabels {
   /** Section heading. Default: `'Private dependencies'`. */
@@ -64,11 +75,11 @@ export interface PublishDependenciesListProps {
   isLoading?: boolean;
   /** Text overrides. */
   labels?: PublishDependenciesLabels;
-  /** Typography class for the heading. Default: `'dial-body-semi-text'`. */
+  /** Typography class for the heading. Default: `'dial-body-semi-text'`, or `'dial-small-semi-text'` in the `Compact` density. */
   headingClassName?: string;
-  /** Typography class for each dependency name. Default: `'dial-small-semi-text'`, or `'dial-body-semi-text'` in the `Published` appearance. */
+  /** Typography class for each dependency name. Default: `'dial-small-semi-text'`, or `'dial-body-semi-text'` in the `Published` appearance; in the `Compact` density `'dial-tiny-semi-text'` and `'dial-small-semi-text'` respectively. */
   nameClassName?: string;
-  /** Typography class for each dependency's type, version and location. Default: `'dial-small-text'`. */
+  /** Typography class for each dependency's type, version and location. Default: `'dial-small-text'`, or `'dial-tiny-text'` in the `Compact` density. */
   metaClassName?: string;
   /** Typography class for the caption under the heading, in the `Published` appearance. Default: `'dial-tiny-text'`. */
   captionClassName?: string;
@@ -76,4 +87,8 @@ export interface PublishDependenciesListProps {
   typeClassName?: string;
   /** Style overrides. */
   styles?: PublishDependenciesStyles;
+  /** Row size and typography step: `Compact` draws 32px icons, one typography step smaller and tighter rows, in both appearances; the typography props still win. Default: `PublishDependenciesDensity.Default`. */
+  density?: PublishDependenciesDensity;
+  /** Whether only the rows scroll when the section is taller than the space its parent gives it: the heading and the description or notification stay in place. Needs a parent that bounds the section's height. Default: `false`. */
+  isListScrollable?: boolean;
 }

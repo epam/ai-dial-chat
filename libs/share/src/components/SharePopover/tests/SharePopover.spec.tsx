@@ -791,7 +791,7 @@ describe('SharePopover — dependenciesSlot', () => {
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
-  it('holds the slot in a container that scrolls vertically and never overflows sideways', () => {
+  it('caps the slot height and lets its children share it, without scrolling itself or overflowing sideways', () => {
     render(
       <SharePopover
         {...makeProps({ dependenciesSlot: <h2>{SLOT_TEXT}</h2> })}
@@ -801,13 +801,19 @@ describe('SharePopover — dependenciesSlot', () => {
     const classNames = getSlotContainer().className.split(' ');
     expect(classNames).toEqual(
       expect.arrayContaining([
-        'overflow-y-auto',
-        'overflow-x-hidden',
+        'flex',
+        'flex-col',
+        'min-h-0',
         'max-w-full',
         'min-w-0',
+        'overflow-x-clip',
       ]),
     );
-    expect(classNames.some((name) => name.startsWith('max-h-'))).toBe(true);
+    expect(classNames).toContain('max-h-[40vh]');
+    expect(classNames.filter((name) => name.includes('overflow-y'))).toEqual(
+      [],
+    );
+    expect(classNames).not.toContain('overflow-x-hidden');
   });
 
   it('uses logical spacing only and hardcodes no color or typography in the slot container', () => {

@@ -25,7 +25,7 @@
 #### Scenario: The dependencies slot is placed after the expiry note
 
 - **WHEN** a host passes `dependenciesSlot`
-- **THEN** its content renders below the expiry note, scrolls when it is taller than the popover allows, and the popover's own status region does not repeat the slot's loading text
+- **THEN** its content renders below the expiry note, is capped in height so its lists scroll their own rows, and the popover's own status region does not repeat the slot's loading text
 
 ### Requirement: Conversation share reuses the existing generic share-link endpoint
 

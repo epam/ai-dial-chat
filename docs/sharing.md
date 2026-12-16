@@ -92,7 +92,7 @@ Notes on the matrix:
 
 Reading a conversation stays **fail-closed**: a failed or empty read fails link creation through the usual DIAL Core error mapping and DIAL Core is not asked to share. The hidden-model check runs first (`403` with `code: conversationModelHidden`).
 
-The popover (`SharePopover`'s `dependenciesSlot`, filled by `SharePopoverContainer` for ids starting with `applications/` and by `ShareConversationPopoverContainer` for conversations) shows "Included in the link" and "Not shared" under the expiry note, one loading skeleton until the first answer arrives, and keeps the lists on screen while a new access level loads. It scrolls inside the popover and never overflows sideways.
+The popover (`SharePopover`'s `dependenciesSlot`, filled by `SharePopoverContainer` for ids starting with `applications/` and by `ShareConversationPopoverContainer` for conversations) shows "Included in the link" and "Not shared" under the expiry note, one loading skeleton until the first answer arrives, and keeps the lists on screen while a new access level loads. Both lists use the compact density of `PublishDependenciesList`, and only their rows scroll inside the popover: the headings and descriptions stay in place, and the block never overflows sideways.
 
 ## What DIAL Core checks
 

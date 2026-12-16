@@ -373,8 +373,8 @@ const SharePopover: FC<SharePopoverProps> = ({
       )}
 
       {dependenciesSlot != null && (
-        /* Out of the column gap while it holds only visually hidden live regions, so an item with nothing to list gains no empty space. */
-        <div className="-mt-3 flex max-h-[40vh] max-w-full min-w-0 flex-col gap-3 overflow-x-hidden overflow-y-auto has-[>:not(.sr-only)]:mt-0">
+        /* Out of the column gap while it holds only visually hidden live regions, so an item with nothing to list gains no empty space. `overflow-x-clip`, unlike `hidden`, does not make the container a vertical scroller: the host's lists share the capped height and scroll their own rows. */
+        <div className="-mt-3 flex max-h-[40vh] min-h-0 max-w-full min-w-0 flex-col gap-3 overflow-x-clip has-[>:not(.sr-only)]:mt-0">
           {dependenciesSlot}
         </div>
       )}

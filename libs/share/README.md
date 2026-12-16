@@ -73,9 +73,13 @@ property) has been removed; a host that set it can drop it.
 `dependenciesSlot` is an optional `ReactNode` the host places after the expiry
 note, for content about what the link grants besides the shared item (the
 host decides what it holds; the popover knows nothing about it). It renders in
-a container that scrolls vertically when it outgrows `40vh`, never overflows
-sideways, and uses logical spacing only, so the link and the actions stay at
-the top and reachable on a phone. The lib hardcodes no colour or typography
+a flex column capped at `40vh` that never overflows sideways and uses logical
+spacing only, so the link and the actions stay at the top and reachable on a
+phone. The container does not scroll itself: its children share the capped
+height, so a host that wants a long list to scroll gives that list `min-h-0`
+and its own scrolling (`PublishDependenciesList` from
+`@epam/ai-dial-publish-panel` does it with `isListScrollable`, leaving its
+heading and description in place). The lib hardcodes no colour or typography
 there: the slot's own content brings its own.
 
 The popover's status region never repeats the slot's text; a slot that updates

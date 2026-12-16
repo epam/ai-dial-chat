@@ -1,5 +1,6 @@
 import type { ShareDependencies } from '@epam/ai-dial-chat-hooks/sharing';
 import {
+  PublishDependenciesDensity,
   PublishDependenciesList,
   type PublishDependency,
 } from '@epam/ai-dial-publish-panel';
@@ -32,7 +33,7 @@ interface Props {
 const NO_DEPENDENCIES: PublishDependency[] = [];
 
 /**
- * The dependency block of the share popover: "Included in the link" and "Not shared" lists, one skeleton for both
+ * The dependency block of the share popover: compact "Included in the link" and "Not shared" lists whose rows scroll under a heading that stays, one skeleton for both
  * while the first answer is awaited, and a notice when the dependencies could not be fully read. Both lists stay
  * mounted so their announcement regions exist before their text changes.
  */
@@ -83,10 +84,14 @@ const ShareDependenciesSection: FC<Props> = ({
         dependencies={shared}
         isLoading={isFirstLoad}
         labels={labels.included}
+        density={PublishDependenciesDensity.Compact}
+        isListScrollable
       />
       <PublishDependenciesList
         dependencies={notShared}
         labels={labels.notShared}
+        density={PublishDependenciesDensity.Compact}
+        isListScrollable
       />
     </>
   );

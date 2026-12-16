@@ -105,7 +105,7 @@ Setup: DIAL Core with Quick Apps and toolsets available, no new environment vari
 7a. A Quick App uses an own agent application whose schema names a public file. The link is not created and the popover shows "DIAL Core can't share {name}, which this application uses. Check its files and settings, or remove it from the application."
 8. If reading the application fails, the link is still created, "Included" and "Not shared" are not shown, and the popover shows "We couldn't check what this application depends on. Some items may not be shared." If only the application's schema cannot be fetched, its attached prompts and icon are still shared. A conversation whose read fails still fails link creation, as before.
 9. Sharing an item with no dependencies looks and behaves as before: no section is shown and the request to DIAL Core is the one it was.
-9a. On a phone-width screen the dependency block scrolls inside the popover, nothing overflows horizontally, and the link and Copy stay above it.
+9a. On a phone-width screen the rows of the dependency lists scroll inside the popover under their headings, nothing overflows horizontally, and the link and Copy stay above them.
 10. While the link is created the dependency block is one skeleton (after the kit's show delay) whose loading text is announced once, and nothing is announced for a link that arrives within the delay. The layout is correct in an RTL language.
 11. `docs/` contains the matrix (resource type × dependency type), the access the recipient gets, the per-resource user limit, the shortest-lifetime rule, the snapshot rule, that revoke does not cascade and that `WRITE` includes deleting; `npm run validate:docs` and `npm run validate:specs` pass.
 

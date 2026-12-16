@@ -298,7 +298,7 @@ Every other refusal keeps the existing error mapping: the same `400` text for an
 
 ### Requirement: The share popover shows the dependency sections its host supplies
 
-`SharePopover` SHALL accept an optional slot (`dependenciesSlot`) and render it at the bottom of its content, after the expiry note, in a container that scrolls when it is taller than the popover allows, so the link and its actions stay at the top. The popover knows nothing about what the slot holds. The host application SHALL fill it, for an application and for a conversation (both the catalog and the conversation popover containers), with two sections fed by the answer:
+`SharePopover` SHALL accept an optional slot (`dependenciesSlot`) and render it at the bottom of its content, after the expiry note, in a container whose height is capped and that does not scroll itself, so the link and its actions stay at the top and the host's lists scroll their own rows. The popover knows nothing about what the slot holds. The host application SHALL fill it, for an application and for a conversation (both the catalog and the conversation popover containers), with two sections fed by the answer, drawn in the compact density of the publish panel's list (a 32 px icon, one typography step smaller, tighter rows) and with only the rows scrolling, so each section's heading and description stay in place:
 
 - **Included in the link**, shown when `shared` is not empty: the publish panel's `Published` row layout (type label over the name, icon, no per-row reason). Title `share.dependenciesIncludedTitle` ("Included in the link"). Description while `Can view` is selected: `share.dependenciesIncludedDescription` ("People who open the link also get access to these items, so this {{entity}} works for them."); while `Can edit` is selected: `share.dependenciesIncludedDescriptionEdit` ("People with the link can also view and edit these items, so this {{entity}} works for them."). The description follows the selected access level at once, before the new link arrives.
 - **Not shared**, shown when `notShared` is not empty: the publish panel's `Warning` layout. Title `share.dependenciesNotSharedTitle` ("Not shared"); description `share.dependenciesNotSharedDescription` ("These items belong to other people, so you cannot share them. This {{entity}} may not work fully for people who open the link.").
@@ -408,7 +408,7 @@ When the sharer changes the access level and a new link is created, the lists SH
 
 ### Requirement: The dependency sections are direction-, keyboard- and phone-safe
 
-The dependency sections SHALL use logical layout properties and mirror nothing but directional icons (the rows have none), and SHALL stay in reading order for a keyboard and screen-reader user: the sections follow the link controls and are announced by their title. The slot in `libs/share` SHALL hardcode no color or typography; the sections take theirs from the publish panel's list props and the kit. On a phone-width screen the slot SHALL scroll inside the popover, nothing SHALL overflow horizontally, and the link and its actions SHALL stay reachable above it.
+The dependency sections SHALL use logical layout properties and mirror nothing but directional icons (the rows have none), and SHALL stay in reading order for a keyboard and screen-reader user: the sections follow the link controls and are announced by their title. The slot in `libs/share` SHALL hardcode no color or typography; the sections take theirs from the publish panel's list props and the kit. On a phone-width screen the rows of the lists SHALL scroll inside the popover under their headings, nothing SHALL overflow horizontally, and the link and its actions SHALL stay reachable above them.
 
 #### Scenario: Arabic locale
 
@@ -418,7 +418,7 @@ The dependency sections SHALL use logical layout properties and mirror nothing b
 #### Scenario: Phone width
 
 - **WHEN** the popover renders at a phone width with several dependencies
-- **THEN** the dependency block scrolls vertically inside the popover and the page does not scroll horizontally
+- **THEN** the rows of each list scroll vertically inside the popover while its heading and description stay visible, and the page does not scroll horizontally
 
 ### Requirement: The sharing matrix and the recipient's access are documented
 

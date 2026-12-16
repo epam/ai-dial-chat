@@ -274,6 +274,59 @@ describe('ShareDependenciesSection', () => {
     ).toBeTruthy();
   });
 
+  describe('compact scrolling lists', () => {
+    const getHeadingClass = (name: string) =>
+      screen.getByRole('heading', { name }).className;
+
+    it('draws both lists in the compact density: smaller headings and names', () => {
+      renderSection({
+        dependencies: answer({ shared: [toolset], notShared: [skill] }),
+      });
+
+      expect(getHeadingClass('Included in the link')).toContain(
+        'dial-small-semi-text',
+      );
+      expect(getHeadingClass('Not shared')).toContain('dial-small-semi-text');
+      expect(screen.getByText('Search').className).toContain(
+        'dial-small-semi-text',
+      );
+      expect(screen.getByText('Search').className).not.toContain(
+        'dial-body-semi-text',
+      );
+      expect(screen.getByText('Docs').className).toContain(
+        'dial-tiny-semi-text',
+      );
+    });
+
+    it('scrolls only the rows of each list, never its heading or description', () => {
+      renderSection({
+        dependencies: answer({ shared: [toolset], notShared: [skill] }),
+      });
+
+      for (const title of ['Included in the link', 'Not shared']) {
+        const section = screen.getByRole('region', { name: title });
+        const list = within(section).getByRole('list');
+        expect(section.className).toContain('min-h-0');
+        expect(list.className).toContain('overflow-y-auto');
+        expect(within(list).queryByRole('heading', { name: title })).toBeNull();
+      }
+      expect(
+        within(screen.getAllByRole('list')[0]).queryByText(
+          /People who open the link/,
+        ),
+      ).toBeNull();
+    });
+
+    it('keeps the incomplete notice outside every scrolling list', () => {
+      renderSection({ dependencies: answer({ isComplete: false }) });
+
+      const notice = screen.getByText(/couldn't check/);
+      expect(screen.queryByRole('list')).toBeNull();
+      // eslint-disable-next-line testing-library/no-node-access -- looking for a scrolling ancestor
+      expect(notice.closest('.overflow-y-auto')).toBeNull();
+    });
+  });
+
   describe('announcements', () => {
     it('announces the included count in a region that was mounted before the answer', () => {
       vi.useFakeTimers();
@@ -421,7 +474,7 @@ describe('ShareDependenciesSection', () => {
       }
     });
 
-    it('lets the popover slot scroll the long block on a narrow screen without sideways overflow', () => {
+    it('lets the popover slot cap the block on a narrow screen without sideways overflow, the rows scrolling inside the lists', () => {
       render(
         <div style={{ width: 320 }}>
           <SharePopover
@@ -448,8 +501,8 @@ describe('ShareDependenciesSection', () => {
       /* The scroll container has no role of its own, so it is reached from the section it holds. */
       // eslint-disable-next-line testing-library/no-node-access
       const slot = included.parentElement as HTMLElement;
-      expect(slot.className).toContain('overflow-y-auto');
-      expect(slot.className).toContain('overflow-x-hidden');
+      expect(slot.className).toContain('overflow-x-clip');
+      expect(slot.className).not.toContain('overflow-y');
       expect(slot.className).toContain('max-w-full');
       expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
       expect(
