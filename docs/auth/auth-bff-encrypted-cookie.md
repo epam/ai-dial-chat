@@ -342,11 +342,11 @@ _Source: [`auth-diagrams/08-toolset-signin-interrupt.mmd`](./auth-diagrams/08-to
 The client channel also recognizes `resource/consent` questions. Its parser keeps
 the original RPC id and takes the asking application from everything before the
 last slash. The provider immediately reports `denied` if that identity differs
-from `params.application`, if the user refused the application within the last
-ten minutes, or if the host disabled the live-interaction overlay. Refusal memory
-belongs to `ClientChannelProvider`, survives conversation navigation, and is lost
-on reload. `rememberConsentRefusal` records explicit refusals; failed automatic
-denials are swallowed without retry. Other valid questions become consent rows
+from `params.application` or if the host disabled the live-interaction overlay.
+Refuse answers only the current questions: a new valid event with a different
+RPC id can show the dialog immediately, with no refusal cooldown. Replayed ids
+remain deduplicated on the current channel. Failed automatic denials are swallowed
+without retry. Other valid questions become consent rows
 in the shared interrupt dialog and pin the channel until answered.
 The headless `useResourceConsentInterrupt` independently denies foreign targets
 before grouping or loading, using the same self-consent policy as the provider.
@@ -370,9 +370,9 @@ load behind an independently timed kit skeleton. Separate always-mounted live
 regions announce consent outcomes and sign-in/loading progress, so unrelated
 sign-in changes do not repeat the last consent outcome.
 One consent has a Refuse/Allow footer; mixed
-lists use a request-count title and independent actions. Explicit Refuse records
-the ten-minute memory before reporting denied; "Skip the rest" denies without
-remembering. Failed grants also deny without memory. Pending reports can only
+lists use a request-count title and independent actions. Explicit Refuse and
+"Skip the rest" report denied for their current questions. Failed grants also
+report denied. Pending reports can only
 retry the existing decision, never grant twice or switch an allowed decision
 to a refusal.
 

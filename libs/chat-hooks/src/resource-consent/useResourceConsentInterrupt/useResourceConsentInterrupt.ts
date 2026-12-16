@@ -265,8 +265,8 @@ export const useResourceConsentInterrupt = (
     [isCurrent, publish, report],
   );
 
-  const deny = useCallback(
-    async (rowId: string, remember: boolean) => {
+  const refuse = useCallback(
+    async (rowId: string) => {
       const row = rowStatesRef.current.get(rowId);
       if (!row || !isCurrent(row) || row.isProcessing || row.isReportRetry)
         return;
@@ -276,19 +276,17 @@ export const useResourceConsentInterrupt = (
       row.reportResult = ReportClientChannelDtoResultEnum.Denied;
       row.resolution = ResourceConsentAnnouncementKind.Refused;
       row.error = undefined;
-      if (remember) optionsRef.current.rememberConsentRefusal(row.id);
       publish();
       await report(row);
     },
     [isCurrent, publish, report],
   );
 
-  const refuse = useCallback((rowId: string) => deny(rowId, true), [deny]);
   const declineAll = useCallback(async () => {
     await Promise.all(
-      Array.from(rowStatesRef.current.keys(), (rowId) => deny(rowId, false)),
+      Array.from(rowStatesRef.current.keys(), (rowId) => refuse(rowId)),
     );
-  }, [deny]);
+  }, [refuse]);
   const retryLoad = useCallback(
     (rowId: string) => {
       const row = rowStatesRef.current.get(rowId);

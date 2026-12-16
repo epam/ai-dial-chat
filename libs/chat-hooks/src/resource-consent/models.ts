@@ -68,8 +68,6 @@ export interface UseResourceConsentInterruptOptions {
     result: ReportClientChannelDtoResultEnum,
     channelId?: string | null,
   ) => Promise<unknown>;
-  /** Records an explicit refusal in the host's per-tab memory. */
-  rememberConsentRefusal: (applicationId: string) => void;
   /** Resolves the name used in announcements without an additional request. */
   getApplicationName?: (applicationId: string) => string;
 }
@@ -82,12 +80,12 @@ export interface UseResourceConsentInterruptResult {
   announcement?: ResourceConsentAnnouncement;
   /** Grants consent, then reports success. */
   allow: (rowId: string) => Promise<void>;
-  /** Remembers a refusal, then reports denied. */
+  /** Reports denied for the current questions only. */
   refuse: (rowId: string) => Promise<void>;
   /** Reloads only the consent details. */
   retryLoad: (rowId: string) => void;
   /** Retries only outstanding reports, never the grant. */
   retryReport: (rowId: string) => Promise<void>;
-  /** Denies idle rows without remembering refusals. */
+  /** Denies every idle row's current questions. */
   declineAll: () => Promise<void>;
 }

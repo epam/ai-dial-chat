@@ -41,7 +41,6 @@ const makeOptions = (
   getConsent: vi.fn().mockResolvedValue(status),
   grantConsent: vi.fn().mockResolvedValue(undefined),
   reportEvent: vi.fn().mockResolvedValue(undefined),
-  rememberConsentRefusal: vi.fn(),
   getApplicationName: () => 'Application',
   ...overrides,
 });
@@ -68,7 +67,6 @@ describe('useResourceConsentInterrupt', () => {
     expect(options.getConsent).not.toHaveBeenCalled();
     expect(options.grantConsent).not.toHaveBeenCalled();
     expect(options.reportEvent).toHaveBeenCalledTimes(1);
-    expect(options.rememberConsentRefusal).not.toHaveBeenCalled();
   });
 
   it.each([true, false])(
@@ -131,7 +129,6 @@ describe('useResourceConsentInterrupt', () => {
     await act(async () => result.current.declineAll());
     await act(async () => result.current.refuse(application));
     expect(options.reportEvent).toHaveBeenCalledTimes(1);
-    expect(options.rememberConsentRefusal).not.toHaveBeenCalled();
     expect(result.current.rows[0].isReportRetry).toBe(true);
   });
   it('merges questions and loads only once for the application', async () => {
@@ -201,7 +198,7 @@ describe('useResourceConsentInterrupt', () => {
     ]);
   });
 
-  it('denies a failed grant without remembering a refusal', async () => {
+  it('denies a failed grant and announces the failure', async () => {
     const options = makeOptions({
       grantConsent: vi.fn().mockRejectedValue(new Error('grant failed')),
     });
@@ -213,7 +210,6 @@ describe('useResourceConsentInterrupt', () => {
       ReportClientChannelDtoResultEnum.Denied,
       'channel',
     );
-    expect(options.rememberConsentRefusal).not.toHaveBeenCalled();
     expect(result.current.rows).toEqual([]);
     expect(result.current.announcement?.kind).toBe(
       ResourceConsentAnnouncementKind.GrantFailed,
@@ -267,27 +263,60 @@ describe('useResourceConsentInterrupt', () => {
     },
   );
 
-  it('remembers a refusal before reporting and preserves it during retry', async () => {
-    const order: string[] = [];
+  it('retries a refused decision without granting consent', async () => {
     const options = makeOptions({
-      rememberConsentRefusal: vi.fn(() => {
-        order.push('remember');
-      }),
-      reportEvent: vi.fn(async () => {
-        order.push('report');
-        if (order.length === 2) throw apiError(502);
-      }),
+      reportEvent: vi
+        .fn()
+        .mockRejectedValueOnce(apiError(502))
+        .mockResolvedValue(undefined),
     });
     const { result } = renderHook(() => useResourceConsentInterrupt(options));
     await act(async () => result.current.refuse(application));
-    expect(order).toEqual(['remember', 'report']);
-    expect(options.rememberConsentRefusal).toHaveBeenCalledWith(application);
+    expect(options.reportEvent).toHaveBeenCalledWith(
+      event().id,
+      ReportClientChannelDtoResultEnum.Denied,
+      'channel',
+    );
+    expect(result.current.rows[0].isReportRetry).toBe(true);
     await act(async () => result.current.retryReport(application));
-    expect(order).toEqual(['remember', 'report', 'report']);
+    expect(options.reportEvent).toHaveBeenCalledTimes(2);
     expect(options.grantConsent).not.toHaveBeenCalled();
     expect(result.current.announcement?.kind).toBe(
       ResourceConsentAnnouncementKind.Refused,
     );
+  });
+
+  it('shows a new question immediately after refusal and allows a new decision', async () => {
+    const options = makeOptions();
+    const { result, rerender } = renderHook(
+      (pendingEvents: PendingResourceConsentEvent[]) =>
+        useResourceConsentInterrupt({ ...options, pendingEvents }),
+      { initialProps: [event()] },
+    );
+    await waitFor(() => expect(result.current.rows[0]?.isLoading).toBe(false));
+    await act(async () => result.current.refuse(application));
+    expect(result.current.rows).toEqual([]);
+    expect(options.grantConsent).not.toHaveBeenCalled();
+
+    const nextEvent = event(`${application}/next-question`);
+    rerender([event(), nextEvent]);
+    await waitFor(() => expect(result.current.rows[0]?.isLoading).toBe(false));
+    expect(result.current.rows[0].eventIds).toEqual([nextEvent.id]);
+    await act(async () => result.current.allow(application));
+    expect(options.reportEvent).toHaveBeenNthCalledWith(
+      1,
+      event().id,
+      ReportClientChannelDtoResultEnum.Denied,
+      'channel',
+    );
+    expect(options.reportEvent).toHaveBeenNthCalledWith(
+      2,
+      nextEvent.id,
+      ReportClientChannelDtoResultEnum.Success,
+      'channel',
+    );
+    expect(options.grantConsent).toHaveBeenCalledTimes(1);
+    expect(result.current.rows).toEqual([]);
   });
 
   it('reloads failed consent details without granting', async () => {
@@ -329,7 +358,7 @@ describe('useResourceConsentInterrupt', () => {
     expect(options.grantConsent).not.toHaveBeenCalled();
   });
 
-  it('denies every idle row without recording refusals on skip all', async () => {
+  it('denies every idle row on skip all', async () => {
     const options = makeOptions({
       pendingEvents: [event(), event('other/question', 'other')],
     });
@@ -341,7 +370,6 @@ describe('useResourceConsentInterrupt', () => {
       ReportClientChannelDtoResultEnum.Denied,
       'channel',
     );
-    expect(options.rememberConsentRefusal).not.toHaveBeenCalled();
     expect(result.current.rows).toEqual([]);
   });
 
