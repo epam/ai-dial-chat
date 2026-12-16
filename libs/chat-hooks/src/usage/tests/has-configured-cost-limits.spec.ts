@@ -1,6 +1,6 @@
 import type {
-  BudgetStatsDto,
   LimitStatsDto,
+  UserBudgetDto,
   UserLimitStatsResponseDto,
 } from '@epam/ai-dial-chat-api-client';
 import { describe, expect, it } from 'vitest';
@@ -19,7 +19,18 @@ const unlimitedUsage = (): UserLimitStatsResponseDto => ({
   dayCostStats: stats(UNLIMITED),
   weekCostStats: stats(UNLIMITED),
   monthCostStats: stats(UNLIMITED),
-  budgets: [],
+});
+
+const windows = (day: number, month: number) => ({
+  day: stats(day),
+  month: stats(month),
+});
+
+const budget = (overrides: Partial<UserBudgetDto>): UserBudgetDto => ({
+  budget: 'ORG/team',
+  costObject: 'ORG',
+  default: false,
+  ...overrides,
 });
 
 describe('hasConfiguredCostLimits', () => {
@@ -37,15 +48,55 @@ describe('hasConfiguredCostLimits', () => {
   );
 
   it('reports a limit when only a budget window is finite', () => {
-    const budget = {
-      costObject: 'team',
-      policy: 'p',
-      day: stats(UNLIMITED),
-      month: stats(100),
-    } as BudgetStatsDto;
-
     expect(
-      hasConfiguredCostLimits({ ...unlimitedUsage(), budgets: [budget] }),
+      hasConfiguredCostLimits(unlimitedUsage(), [
+        budget({ windows: windows(UNLIMITED, 100) }),
+      ]),
+    ).toBe(true);
+  });
+
+  it('reports a limit when only a slice window is finite', () => {
+    expect(
+      hasConfiguredCostLimits(unlimitedUsage(), [
+        budget({
+          slices: [
+            { slice: 'a', windows: windows(UNLIMITED, UNLIMITED) },
+            { slice: 'b', windows: windows(5, UNLIMITED) },
+          ],
+        }),
+      ]),
+    ).toBe(true);
+  });
+
+  it('reports no limits when every budget window is unlimited', () => {
+    expect(
+      hasConfiguredCostLimits(unlimitedUsage(), [
+        budget({ windows: windows(UNLIMITED, UNLIMITED) }),
+        budget({
+          slices: [{ slice: 'a', windows: windows(UNLIMITED, UNLIMITED) }],
+        }),
+        budget({}),
+      ]),
+    ).toBe(false);
+  });
+
+  it('ignores the budgets of the usage body', () => {
+    const usage = {
+      ...unlimitedUsage(),
+      budgets: [
+        { costObject: 'ORG', policy: 'p', day: stats(5), month: stats(50) },
+      ],
+    } as UserLimitStatsResponseDto;
+
+    expect(hasConfiguredCostLimits(usage)).toBe(false);
+    expect(hasConfiguredCostLimits(usage, [])).toBe(false);
+  });
+
+  it('reads the budgets without a usage response', () => {
+    expect(
+      hasConfiguredCostLimits(undefined, [
+        budget({ windows: windows(10, UNLIMITED) }),
+      ]),
     ).toBe(true);
   });
 

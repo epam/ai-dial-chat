@@ -1,6 +1,6 @@
 import type {
   BudgetStatsDto,
-  UserLimitStatsResponseDto,
+  UserBudgetDto,
 } from '@epam/ai-dial-chat-api-client';
 import { formatCost } from '@epam/ai-dial-chat-shared';
 import { UsageLimitStatus } from '@epam/ai-dial-usage-dashboard';
@@ -33,76 +33,143 @@ const noReset: FormatResetTime = () => undefined;
 const names: Record<string, string> = { 'gpt-4o': 'GPT-4o' };
 const resolveModelName = (id: string) => names[id];
 
-const budget = (overrides: Partial<BudgetStatsDto> = {}): BudgetStatsDto => ({
+const DAY = { total: 10, used: 1, resetsAt: '2026-11-18T00:00:00Z' };
+const MONTH = { total: 200, used: 20, resetsAt: '2026-12-01T00:00:00Z' };
+
+const budget = (overrides: Partial<UserBudgetDto> = {}): UserBudgetDto => ({
+  budget: 'ORG/org-wide',
   costObject: 'ORG',
-  policy: 'org-wide',
-  day: { total: 10, used: 1, resetsAt: '2026-11-18T00:00:00Z' },
-  month: { total: 200, used: 20, resetsAt: '2026-12-01T00:00:00Z' },
+  default: false,
+  windows: { day: DAY, month: MONTH },
   ...overrides,
 });
 
-const usageWith = (
-  budgets: BudgetStatsDto[],
+type Source = { budgets: UserBudgetDto[]; costObject?: string };
+
+const sourceWith = (
+  budgets: UserBudgetDto[],
   costObject: string | undefined = 'ORG',
-): Pick<UserLimitStatsResponseDto, 'budgets' | 'costObject'> => ({
+): Source => ({
   budgets,
   ...(costObject == null ? {} : { costObject }),
 });
 
-const map = (
-  usage: Pick<UserLimitStatsResponseDto, 'budgets' | 'costObject'> | undefined,
-) => mapBudgetsToDashboard(usage, t, noReset, resolveModelName);
+const map = (source: Source | undefined) =>
+  mapBudgetsToDashboard(source, t, noReset, resolveModelName);
 
 describe('mapBudgetsToDashboard', () => {
   it('lists only the budgets of the charged cost object, in response order', () => {
     const result = map(
-      usageWith([
-        budget({ policy: 'first' }),
-        budget({ policy: 'other', costObject: 'project-a' }),
-        budget({ policy: 'second' }),
+      sourceWith([
+        budget({ budget: 'ORG/first' }),
+        budget({ budget: 'PRJ/other', costObject: 'PRJ' }),
+        budget({ budget: 'ORG/second' }),
       ]),
     );
 
-    expect(result.map((entry) => entry.title)).toEqual(['first', 'second']);
+    expect(result.map((entry) => entry.title)).toEqual([
+      'ORG/first',
+      'ORG/second',
+    ]);
   });
 
-  it('keeps a distinct stable id for a policy listed twice', () => {
-    const usage = usageWith([budget(), budget()]);
+  it('keys a budget with windows by its budget id', () => {
+    const result = map(
+      sourceWith([budget({ budget: 'ORG/a' }), budget({ budget: 'ORG/b' })]),
+    );
 
-    const first = map(usage).map((entry) => entry.id);
-    const second = map(usage).map((entry) => entry.id);
+    expect(result.map((entry) => entry.id)).toEqual(['ORG/a', 'ORG/b']);
+  });
 
-    expect(new Set(first).size).toBe(2);
-    expect(second).toEqual(first);
+  it('gives a sliced budget one item per slice, in slice order', () => {
+    const slice = (name: string, used: number) => ({
+      slice: name,
+      windows: {
+        day: { total: 10, used },
+        month: { total: 100, used: used * 2 },
+      },
+    });
+    const result = map(
+      sourceWith([
+        budget({
+          budget: 'ORG/per-model',
+          displayName: 'Per model',
+          packages: ['*'],
+          windows: undefined,
+          slices: [slice('gpt-4o', 1), slice('claude', 3)],
+        }),
+      ]),
+    );
+
+    expect(result.map((entry) => entry.id)).toEqual([
+      'ORG/per-model\u0000gpt-4o',
+      'ORG/per-model\u0000claude',
+    ]);
+    expect(result.map((entry) => entry.title)).toEqual([
+      'Per model',
+      'Per model',
+    ]);
+    expect(result.map((entry) => entry.coverageLabel)).toEqual([
+      'All models',
+      'All models',
+    ]);
+    expect(result.map((entry) => entry.cards[0].used)).toEqual([1, 3]);
+    expect(result.map((entry) => entry.cards[1].used)).toEqual([2, 6]);
+  });
+
+  it('keeps every item id distinct across plain and sliced budgets', () => {
+    const result = map(
+      sourceWith([
+        budget({ budget: 'ORG/a' }),
+        budget({
+          budget: 'ORG/b',
+          windows: undefined,
+          slices: [
+            { slice: 'x', windows: { day: DAY, month: MONTH } },
+            { slice: 'y', windows: { day: DAY, month: MONTH } },
+          ],
+        }),
+      ]),
+    );
+
+    expect(new Set(result.map((entry) => entry.id)).size).toBe(3);
   });
 
   it('returns an empty list without a cost object', () => {
     expect(map({ budgets: [budget()] })).toEqual([]);
   });
 
-  it('returns an empty list without budgets or usage', () => {
-    expect(map({ costObject: 'ORG' })).toEqual([]);
+  it('returns an empty list without budgets or a source', () => {
+    expect(map({ costObject: 'ORG' } as unknown as Source)).toEqual([]);
     expect(map(undefined)).toEqual([]);
+  });
+
+  it('returns an empty list when no budget belongs to the cost object', () => {
+    expect(map(sourceWith([budget()], 'PRJ'))).toEqual([]);
   });
 
   it('titles a budget with its display name', () => {
     const [entry] = map(
-      usageWith([budget({ displayName: 'Organization-wide' })]),
+      sourceWith([budget({ displayName: 'Organization-wide' })]),
     );
 
     expect(entry.title).toBe('Organization-wide');
   });
 
-  it('falls back to the policy for a blank display name', () => {
-    const [entry] = map(
-      usageWith([budget({ displayName: '  ', policy: 'policies/team' })]),
+  it('falls back to the budget id for a blank or absent display name', () => {
+    const [blank, absent] = map(
+      sourceWith([
+        budget({ displayName: '  ', budget: 'ORG/team' }),
+        budget({ budget: 'ORG/other' }),
+      ]),
     );
 
-    expect(entry.title).toBe('policies/team');
+    expect(blank.title).toBe('ORG/team');
+    expect(absent.title).toBe('ORG/other');
   });
 
   it('builds a Today card and a This month card, in that order', () => {
-    const [entry] = map(usageWith([budget()]));
+    const [entry] = map(sourceWith([budget()]));
 
     expect(entry.cards.map((card) => card.title)).toEqual([
       'Today',
@@ -112,10 +179,12 @@ describe('mapBudgetsToDashboard', () => {
 
   it('renders an unlimited day window as spend only', () => {
     const [entry] = map(
-      usageWith([
+      sourceWith([
         budget({
-          day: { total: 2 ** 63, used: 1.5 },
-          month: { total: 200, used: 50 },
+          windows: {
+            day: { total: 9223372036854776000, used: 1.5 },
+            month: { total: 200, used: 50 },
+          },
         }),
       ]),
     );
@@ -136,7 +205,9 @@ describe('mapBudgetsToDashboard', () => {
 
   it('keeps an over-budget percent unclamped', () => {
     const [entry] = map(
-      usageWith([budget({ month: { total: 200, used: 210 } })]),
+      sourceWith([
+        budget({ windows: { day: DAY, month: { total: 200, used: 210 } } }),
+      ]),
     );
 
     expect(entry.cards[1]).toMatchObject({
@@ -146,24 +217,31 @@ describe('mapBudgetsToDashboard', () => {
   });
 
   it('reads a budget that covers every model as All models', () => {
-    const [entry] = map(usageWith([budget({ object: '*' })]));
+    const [entry] = map(sourceWith([budget({ packages: ['*'] })]));
 
     expect(entry.coverageLabel).toBe('All models');
   });
 
-  it('lists covered models by display name and an unknown id as is', () => {
+  it('lists covered models in their own order, by display name, an unknown term and a @package term as is', () => {
     const [entry] = map(
-      usageWith([budget({ object: ['gpt-4o', 'unknown-model'] })]),
+      sourceWith([
+        budget({ packages: ['unknown-model', 'gpt-4o', '@team-pack'] }),
+      ]),
     );
 
-    expect(entry.coverageLabel).toBe('Models: GPT-4o, unknown-model');
+    expect(entry.coverageLabel).toBe(
+      'Models: unknown-model, GPT-4o, @team-pack',
+    );
   });
 
-  it('omits the coverage line when the budget reports no object', () => {
-    const [entry] = map(usageWith([budget()]));
+  it.each([[undefined], [[]]])(
+    'omits the coverage line for packages %j',
+    (packages) => {
+      const [entry] = map(sourceWith([budget({ packages })]));
 
-    expect(entry).not.toHaveProperty('coverageLabel');
-  });
+      expect(entry).not.toHaveProperty('coverageLabel');
+    },
+  );
 
   it('passes each window reset time through the host formatter', () => {
     const formatResetTime = vi.fn<FormatResetTime>((resetsAt) =>
@@ -178,7 +256,7 @@ describe('mapBudgetsToDashboard', () => {
     );
 
     const [entry] = mapBudgetsToDashboard(
-      usageWith([budget()]),
+      sourceWith([budget()]),
       t,
       formatResetTime,
       resolveModelName,
@@ -189,9 +267,99 @@ describe('mapBudgetsToDashboard', () => {
     expect(entry.cards[1].resetIsoValue).toBe('2026-12-01T00:00:00Z');
   });
 
-  it('returns deep-equal results for the same arguments', () => {
-    const usage = usageWith([budget({ object: '*' })]);
+  it('returns deep-equal results for the same arguments without changing the input', () => {
+    const source = sourceWith([budget({ packages: ['*'] })]);
+    const before = structuredClone(source);
 
-    expect(map(usage)).toEqual(map(usage));
+    expect(map(source)).toEqual(map(source));
+    expect(source).toEqual(before);
+  });
+
+  describe('parity with the budgets of the usage response', () => {
+    const legacy = (
+      policy: string,
+      day: { total: number; used: number },
+      month: { total: number; used: number },
+      overrides: Partial<BudgetStatsDto> = {},
+    ): BudgetStatsDto => ({
+      costObject: 'ORG',
+      policy,
+      day,
+      month,
+      ...overrides,
+    });
+
+    const legacyBudgets: BudgetStatsDto[] = [
+      legacy(
+        'org-wide',
+        { total: 10, used: 1 },
+        { total: 200, used: 20 },
+        {
+          displayName: 'Organization-wide',
+          object: '*',
+        },
+      ),
+      legacy(
+        'other',
+        { total: 5, used: 1 },
+        { total: 50, used: 2 },
+        {
+          costObject: 'PRJ',
+        },
+      ),
+      legacy('research', { total: 2 ** 63, used: 3 }, { total: 90, used: 95 }),
+    ];
+
+    const equivalent: UserBudgetDto[] = [
+      budget({
+        budget: 'ORG/org-wide',
+        displayName: 'Organization-wide',
+        packages: ['*'],
+        windows: {
+          day: { total: 10, used: 1 },
+          month: { total: 200, used: 20 },
+        },
+      }),
+      budget({
+        budget: 'PRJ/other',
+        costObject: 'PRJ',
+        windows: {
+          day: { total: 5, used: 1 },
+          month: { total: 50, used: 2 },
+        },
+      }),
+      budget({
+        budget: 'ORG/research',
+        displayName: 'research',
+        windows: {
+          day: { total: 2 ** 63, used: 3 },
+          month: { total: 90, used: 95 },
+        },
+      }),
+    ];
+
+    it('gives the same titles, card figures and order', () => {
+      const expected = legacyBudgets
+        .filter((entry) => entry.costObject === 'ORG')
+        .map((entry) => ({
+          title: entry.displayName?.trim() ? entry.displayName : entry.policy,
+          figures: [entry.day, entry.month].map((stats) => ({
+            used: stats.used,
+            isUnlimited: stats.total >= 2 ** 53,
+            ...(stats.total >= 2 ** 53 ? {} : { total: stats.total }),
+          })),
+        }));
+
+      const actual = map(sourceWith(equivalent)).map((entry) => ({
+        title: entry.title,
+        figures: entry.cards.map((card) => ({
+          used: card.used,
+          isUnlimited: card.isUnlimited === true,
+          ...(card.isUnlimited ? {} : { total: card.total }),
+        })),
+      }));
+
+      expect(actual).toEqual(expected);
+    });
   });
 });

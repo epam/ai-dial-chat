@@ -142,12 +142,19 @@ const UsageTab: FC = () => {
 
   const resolveModelName = useModelNameResolver();
 
+  const usageCostObject = usage?.costObject;
+  /* TEMPORARY (group 2): no budgets source until the provider wiring lands in the Usage page slice. */
   const budgets = useMemo(
     () =>
       effectiveMode === SpendingLimitsMode.Off
         ? []
-        : mapBudgetsToDashboard(usage, t, formatResetTime, resolveModelName),
-    [effectiveMode, usage, t, formatResetTime, resolveModelName],
+        : mapBudgetsToDashboard(
+            { budgets: [], costObject: usageCostObject },
+            t,
+            formatResetTime,
+            resolveModelName,
+          ),
+    [effectiveMode, usageCostObject, t, formatResetTime, resolveModelName],
   );
 
   /*
