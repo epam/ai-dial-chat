@@ -1,4 +1,9 @@
 ---
+paths:
+  - '**/README.md'
+  - 'docs/**'
+  - '**/package.json'
+  - 'openspec/specs/**'
 applyTo: '**/README.md,docs/**,**/package.json,openspec/specs/**'
 ---
 
@@ -36,20 +41,20 @@ spliced into itself by an unescaped `` $` `` in a `replace` call).
 Docs go stale silently — nothing fails when a renamed component leaves its
 README behind. So the obligation is same-change, not follow-up:
 
-| When you                                                   | Update                                                                  |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Rename, remove, or add an export in a lib's `src/index.ts` | That lib's `README.md`                                                  |
-| Add the first `.scss`/`.css` to a lib that had none        | Its `./styles.css` export and README import line ([`libs.md`](libs.md)) |
-| Change a lib's `dependencies` or `peerDependencies`        | `npm run docs:install-matrix`, then commit the regenerated doc          |
-| Rename a prop, change its type, or make it required        | Every README example that passes it                                     |
-| Add, rename, or remove an enum member                      | Every README that lists the members                                     |
-| Add a `*Colors` field or a `*ClassName`/`*Typography` prop | That lib's README where the fields and their defaults are listed        |
-| Add, rename, or remove a public `dial-*` class             | That lib's README class table — `npm run validate:docs` enforces it     |
-| Add or remove a lib/app, backend domain, context, or route | `docs/architecture.md` (see below)                                      |
-| Add or remove an environment variable                      | `apps/chat-api/README.md` and `apps/chat-api/.env.template`             |
-| Change a build output path, port, or npm script            | The root `README.md` and the affected app README                        |
-| Bump a tooling major listed in a version table             | The root `README.md` tech-stack list and `docs/architecture.md`         |
-| Delete a doc                                               | Every link to it — `npm run validate:docs` finds them                   |
+| When you                                                   | Update                                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Rename, remove, or add an export in a lib's `src/index.ts` | That lib's `README.md`                                                                    |
+| Add the first `.scss`/`.css` to a lib that had none        | Its `./styles.css` export and README import line ([`libs-manifest.md`](libs-manifest.md)) |
+| Change a lib's `dependencies` or `peerDependencies`        | `npm run docs:install-matrix`, then commit the regenerated doc                            |
+| Rename a prop, change its type, or make it required        | Every README example that passes it                                                       |
+| Add, rename, or remove an enum member                      | Every README that lists the members                                                       |
+| Add a `*Colors` field or a `*ClassName`/`*Typography` prop | That lib's README where the fields and their defaults are listed                          |
+| Add, rename, or remove a public `dial-*` class             | That lib's README class table — `npm run validate:docs` enforces it                       |
+| Add or remove a lib/app, backend domain, context, or route | `docs/architecture.md` (see below)                                                        |
+| Add or remove an environment variable                      | `apps/chat-api/README.md` and `apps/chat-api/.env.template`                               |
+| Change a build output path, port, or npm script            | The root `README.md` and the affected app README                                          |
+| Bump a tooling major listed in a version table             | The root `README.md` tech-stack list and `docs/architecture.md`                           |
+| Delete a doc                                               | Every link to it — `npm run validate:docs` finds them                                     |
 
 ## Keep `docs/architecture.md` current
 
@@ -118,7 +123,7 @@ Never leave Nx scaffold text ("This library was generated with Nx") in place.
 
 `package.json` must carry `description` (a plain sentence, not the package name)
 and `license: "Apache-2.0"` directly after `name` and `version` — see
-[`libs.md`](libs.md).
+[`libs-manifest.md`](libs-manifest.md).
 
 ## Spec references
 

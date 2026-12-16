@@ -1,8 +1,14 @@
 ---
 paths:
-  - 'apps/**/*.{ts,tsx,css,scss}'
-  - 'libs/**/*.{ts,tsx,css,scss}'
-applyTo: '**'
+  - 'apps/**/*.ts'
+  - 'apps/**/*.tsx'
+  - 'apps/**/*.css'
+  - 'apps/**/*.scss'
+  - 'libs/**/*.ts'
+  - 'libs/**/*.tsx'
+  - 'libs/**/*.css'
+  - 'libs/**/*.scss'
+applyTo: 'apps/**/*.ts,apps/**/*.tsx,apps/**/*.css,apps/**/*.scss,libs/**/*.ts,libs/**/*.tsx,libs/**/*.css,libs/**/*.scss'
 ---
 
 # RTL and Arabic language support
