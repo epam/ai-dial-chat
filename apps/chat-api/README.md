@@ -1956,7 +1956,9 @@ instance per process (`DialAnalyticsClientService` in `src/dial/`). Every call c
 and `User-Agent: ai-dial-chat/<version>`, never follows a redirect, and is aborted after `ANALYTICS_TIMEOUT_MS`
 (response body included) or when the caller cancels it. An ADAS error body is discarded unread, so it is never
 logged or returned; a 2xx JSON body is read by the transport itself. Each call writes one outcome line,
-`DIAL Analytics <METHOD> <path> …`: `answered <status> in <ms>ms` (`debug` for a readable 2xx, `warn` otherwise),
+`DIAL Analytics <METHOD> <path> …`: `answered <status> in <ms>ms` (`debug` for a readable 2xx or for a status the
+call names in its `X-Chat-Expected-Status` header, such as the `404` of the `user_usage_hourly` schema read; `warn`
+otherwise; the header is removed before the call),
 `failed after <ms>ms: <error> [cause=<code>: …]` for a refused, reset or otherwise failed connection,
 `timed out after <ms>ms`, `aborted by the caller after <ms>ms` (`debug`), `answered <status> but its body timed
 out|failed after <ms>ms` when a 2xx body breaks off, and `answered <status> with an unreadable body in <ms>ms
@@ -2035,6 +2037,21 @@ No line carries the token, the query document or any body.
     logs one `warn` naming the missing columns. The per-session `promptTokens` and `cachedPromptTokens` and
     `mcpCalls` need their own columns too.
 
+11. For the hourly rollup: the recommended catalog's `user_usage_hourly` table and its `user_usage_rollup` pipeline.
+    The history and totals routes read it instead of `dial_usage_log` whenever the caller's schema of it lists the
+    columns of the request
+    ([Columns each feature reads in `user_usage_hourly`](#columns-each-feature-reads-in-user_usage_hourly)), and
+    `dial_usage_log` otherwise, so an environment works before and after the import. Grant `*` on it as on
+    `dial_usage_log`: `get` and `read` with `rows` `user_hash = caller.user_hash()`, and for budget histories the
+    `sensitive` clearance with a `columns` allowlist (ADAS marks `budget_cost_object` and `budget_policy` sensitive
+    there; if ADAS sets `SYNC_SENSITIVE_COLUMNS`, it must include both). Give both tables the same grants: a caller
+    who reads its whole history from the rollup but a budget's history from the log (a column hidden on the rollup)
+    sees figures counted two ways on one page. A caller without the table, or without a grant on it, gets ADAS `404`
+    to the schema read, which chat-api logs at `debug` and answers from `dial_usage_log`. Grant it only once the table
+    holds the current and the previous month: chat-api cannot tell an unfilled table from no usage, and answers
+    `available: true` with zeros. The rollup refreshes every 5
+    minutes, so its figures lag by up to that.
+
 ADAS with `SECURITY_MODE=none` fails every authorization check open and resolves no user hash, so every user gets
 `available: true` with zero usage, the same symptom as a `logging-*` mismatch. Use it only to exercise query mapping.
 Verify the token, own-rows and row-policy path against an `oidc` ADAS.
@@ -2098,6 +2115,42 @@ query" applies to all of them.
     "usage_client_identity.client_session_source"
   ]
   ```
+
+#### Columns each feature reads in `user_usage_hourly`
+
+The `user_usage_hourly` columns the history and totals routes read from the rollup, for a deployment that narrows the
+`*` grant on it with a `columns` allowlist. Read it like the table above. A request reads the rollup only when every
+column of its rows is listed, and otherwise reads `dial_usage_log` (one `warn` names the missing columns).
+`apps/chat-api/src/usage-history/tests/usage-analytics-columns.spec.ts` checks this table against the rollup
+queries.
+
+| Feature                                      | Columns                                                                                                    |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Every usage query                            | `user_hash`, `hour`                                                                                        |
+| Whole history (`daily`, `byModel`, `totals`) | `root_deployment`, `deployment`, `spend`, `requests`                                                       |
+| `byClient`                                   | `client_type`                                                                                              |
+| `tokens`                                     | `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens`                                           |
+| Budget history, `model`                      | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `deployment`                    |
+| Budget history, `root`                       | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `root_deployment`               |
+| Budget history, `root_nested`                | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `root_deployment`, `deployment` |
+| Totals route                                 | `budget_outcome`, `spend`, `calls`                                                                         |
+
+- **Figures on the rollup.** Spend is the sum of `deployment_price` in every scope (the whole history included, where
+  the log sums each root span's `total_price`). The whole history also holds the spend of calls no budget paid for and
+  of budgets the caller no longer has, so it can be above the sum of the listed budgets. The whole history
+  groups `byModel` by the root the user called and lists rows without one as `unattributed`. The rollup has no request
+  times, so a history read from it has no `latestRequestAt`, and the totals' previous window counts its last hour
+  whole, up to an hour past its `to`: early in a day, `period=today` compares a few minutes with a full hour.
+- **`byClient` on the rollup.** Each call counts under the client type of its own row. The log counts a whole chain under
+  the client of its root, so a nested call can move to another client. The sum does not change.
+- **Calls without a price on the rollup.** Budget histories, the totals route and `tokens` count only rollup rows with a
+  `spend`. A row groups one hour's calls of one root, deployment, client and budget, so an unpriced call is counted only
+  when it shares its row with a priced one. The whole history's `requests` has no such condition, because an
+  application's own row carries the request but no `spend`: there `requests` includes requests without a price. It
+  leaves out rows with an empty `deployment`, requests that reached no deployment and that the log never counts either.
+- **Optional columns.** `byClient` and `tokens` depend only on their own columns: without `client_type`, `byClient` is
+  left out; without a token column, `tokens` is left out with one `warn`. Neither sends the request to
+  `dial_usage_log`.
 
 ## Project Structure
 

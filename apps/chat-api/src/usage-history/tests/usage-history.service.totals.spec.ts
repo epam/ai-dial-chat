@@ -195,17 +195,18 @@ describe('UsageHistoryService', () => {
       expect(tokenWarnings()).toEqual([]);
     });
 
-    it('makes exactly seven calls in three steps for a whole history', async () => {
+    it('makes exactly eight calls in four steps for a whole history on the log path', async () => {
       analytics.setHandler(
         adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
       );
 
       await history();
 
-      expect(analytics.requests).toHaveLength(7);
-      expect(analytics.requests[0].path).toBe(
+      expect(analytics.requests).toHaveLength(8);
+      expect(analytics.requests.slice(0, 2).map((r) => r.path)).toEqual([
+        '/v1/queries/entities/schema/user_usage_hourly',
         '/v1/queries/entities/schema/dial_usage_log',
-      );
+      ]);
       const order = executed(analytics);
       expect(order.indexOf('dailyModels')).toBeGreaterThan(
         Math.max(order.indexOf('daily'), order.indexOf('ranking')),
@@ -264,7 +265,7 @@ describe('UsageHistoryService', () => {
       expect(body.available).toBe(true);
       expect('tokens' in body).toBe(false);
       expect(executed(analytics)).not.toContain('tokens');
-      expect(analytics.requests).toHaveLength(6);
+      expect(analytics.requests).toHaveLength(7);
       expect(tokenWarnings()).toHaveLength(1);
       expect(tokenWarnings()[0]).toContain('cache_creation_tokens');
       expect(tokenWarnings()[0]).toContain('(month)');
