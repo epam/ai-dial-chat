@@ -245,6 +245,13 @@ export const hasDotPathSegment = (resourceUrl: string): boolean =>
     .split('/')
     .some((segment) => decodeSegment(segment).split('/').some(isDotSegment));
 
+/**
+ * The form in which two spellings of one resource url are equal: query, fragment and legacy prefix dropped, percent-decoded.
+ * @param resourceUrl - a DIAL Core resource url in any encoding
+ */
+export const toComparableResourceUrl = (resourceUrl: string): string =>
+  safeDecodeURIComponent(normalizeResourceUrl(resourceUrl));
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 

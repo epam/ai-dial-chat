@@ -7,7 +7,10 @@ import {
   ResourceDependencyDto,
   ResourceDependencyType,
 } from '../../publish/dto/resource-dependency.dto';
-import { hasDotPathSegment } from '../utils/share-resource.util';
+import {
+  hasDotPathSegment,
+  toComparableResourceUrl,
+} from '../utils/share-resource.util';
 
 /**
  * Checks, before DIAL Core is asked to share, that the dependency applications of an item still exist.
@@ -22,17 +25,24 @@ export class DependencyApplicationExistenceCheck {
   constructor(private readonly dialClient: DialClientService) {}
 
   /**
-   * Reads each application among `dependencies` with the sharer's token. Any failure other than `404` is logged and does not block.
+   * Reads each application among `dependencies` with the sharer's token, except the ones the caller already read successfully. Any failure other than `404` is logged and does not block.
    * @param accessToken - the sharer's bearer token
    * @param dependencies - dependencies in the bucket that owns the item that the link grants
+   * @param confirmedApplicationUrls - applications the caller has just read and found, in any encoding; they are not read again
    * @returns the resource url of the first application DIAL Core does not have, or `undefined` when none is missing
    */
   async findMissingApplication(
     accessToken: string,
     dependencies: ResourceDependencyDto[],
+    confirmedApplicationUrls: readonly string[] = [],
   ): Promise<string | undefined> {
+    const confirmed = new Set(
+      confirmedApplicationUrls.map(toComparableResourceUrl),
+    );
     const applications = dependencies.filter(
-      ({ type }) => type === ResourceDependencyType.Application,
+      ({ type, id }) =>
+        type === ResourceDependencyType.Application &&
+        !confirmed.has(toComparableResourceUrl(id)),
     );
     const isMissingByUrl = await Promise.all(
       applications.map(({ id }) => this.isMissing(accessToken, id)),

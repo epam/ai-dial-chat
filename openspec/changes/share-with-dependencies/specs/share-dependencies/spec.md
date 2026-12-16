@@ -16,7 +16,7 @@ The uploaded icon of every application the backend reads (the shared application
 
 A reference whose url has a `.` or `..` path segment, written literally or percent-encoded (the decoded segments are compared, after any query or fragment is dropped), SHALL NOT be treated as a dependency: it SHALL be neither listed, nor read, nor sent to DIAL Core, because such a url could walk out of its bucket when it is fetched with the sharer's token. This holds for schema references, prompts, attachment files, icons and the dependency applications that are read.
 
-A dependency SHALL be granted once even when it is named several times, in the schema walk and in the prompt skills, or in different percent-encodings: every url sent to DIAL Core SHALL be in the encoding DIAL Core expects, and duplicates SHALL be removed from the final set of urls, because DIAL Core refuses a request that names one resource twice.
+A dependency SHALL be granted once even when it is named several times, in the schema walk and in the prompt skills, or in different percent-encodings: every url sent to DIAL Core SHALL be written in the form DIAL Core writes it, because Core compares the urls of the request with its own as plain strings (so `Q&A.pdf` is sent as `Q&A.pdf` and a name with a comma or a plus keeps them raw, a space is `%20`), and duplicates SHALL be removed from the final set of urls, because DIAL Core refuses a request that names one resource twice.
 
 The item SHALL stay the first resource of the request. Items of any other kind (toolset, skill, prompt, project, model) have no dependencies in this model and SHALL be shared as before, with no extra read.
 
@@ -37,6 +37,12 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 - **GIVEN** an own prompt is attached as a `dial-prompt` skill and also marked `dial:resource` in the schema, the first time with a raw space in its name and the second percent-encoded
 - **WHEN** a share link is created
 - **THEN** the prompt appears once in the DIAL Core request, encoded
+
+#### Scenario: A conversation attachment that is also a schema file is sent once in Core's form
+
+- **GIVEN** an own file `Q&A.pdf` is attached to a conversation and the schema of an agent of the conversation names it as `files/<bucket>/Q%26A.pdf`
+- **WHEN** the link is created
+- **THEN** the file appears once in the DIAL Core request, as `files/<bucket>/Q&A.pdf`, and the request names no resource twice
 
 #### Scenario: An icon that is also a schema file is not sent
 
@@ -269,7 +275,7 @@ Reading the application and its schema before sharing SHALL stay best-effort: if
 
 DIAL Core reads every application of an invitation request, including a dependency application. It answers a missing application or a missing schema file with `500` (not `404`), and refuses an application whose schema names a file that is public or in another bucket with `400` and the text `All files in the application <url> should belong to a requester`. The backend SHALL therefore handle dependency applications in two steps, the shared application itself in one, and SHALL NOT retry without any of them:
 
-- **Before calling DIAL Core**, it SHALL check that each dependency application in the bucket that owns the item exists, by reading it with the sharer's token. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
+- **Before calling DIAL Core**, it SHALL check that each dependency application in the bucket that owns the item exists, by reading it with the sharer's token, and SHALL read no application twice: a dependency application of a conversation that its own read has already found is not read again. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is one of the dependency applications of the request, it SHALL answer `422` with `{ "code": "shareDependencyRejected", "resourceUrl": "<that application>" }` and create no link.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is the url of the **shared application itself**, it SHALL answer `422` with `{ "code": "shareApplicationFileRejected", "resourceUrl": "<the shared application>" }` and create no link. The body does not name the file, because DIAL Core's text does not.
 
@@ -297,6 +303,18 @@ Every other refusal keeps the existing error mapping: the same `400` text for an
 
 - **WHEN** DIAL Core answers `400` with `Duplicated resource` to a request that holds a dependency application
 - **THEN** the answer is mapped as before
+
+#### Scenario: A dependency application is read once
+
+- **GIVEN** a conversation whose model and add-on are own applications, one of which refers to a further own application
+- **WHEN** the link is created
+- **THEN** each of the three applications is read once, and a `404` for the model or the add-on answers `422` with `code: shareDependencyNotFound` before DIAL Core is asked to share
+
+#### Scenario: The shared application itself is gone
+
+- **GIVEN** an application share whose own read answers `404`
+- **WHEN** the link is created
+- **THEN** the answer is not `shareDependencyNotFound`, which is only for dependencies, and the link names the application alone
 
 #### Scenario: The existence check fails for another reason
 

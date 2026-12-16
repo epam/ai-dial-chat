@@ -1,5 +1,5 @@
 import type { components } from '@epam/ai-dial-typescript-sdk';
-import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import { encodeDialResourcePathLikeCore } from '../../common/utils/encode-dial-path';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import {
   dedupeDependencies,
@@ -82,11 +82,12 @@ interface PlannedEntry {
 const READ_ONLY: ShareResourcePermissions = ['READ'];
 
 /**
- * The url of a resource as DIAL Core expects it in a share request: query, fragment and legacy prefix dropped, each segment percent-encoded once.
+ * The url of a resource as DIAL Core expects it in a share request: query, fragment and legacy prefix dropped, each segment percent-encoded once, in the form Core writes its own urls.
+ * Core compares the request urls with its own as plain strings, so a file it adds itself (a schema file of an application in the request) is told apart from one already in the request only when both are spelled alike.
  * @param resourceUrl - a resource url as stored, in any encoding
  */
 const toRequestUrl = (resourceUrl: string): string =>
-  encodeDialResourcePath(normalizeResourceUrl(resourceUrl));
+  encodeDialResourcePathLikeCore(normalizeResourceUrl(resourceUrl));
 
 /**
  * Whether two resource urls name the same resource, compared percent-decoded.

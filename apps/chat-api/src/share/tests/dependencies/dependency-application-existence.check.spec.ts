@@ -111,6 +111,46 @@ describe('DependencyApplicationExistenceCheck', () => {
     },
   );
 
+  it('does not read an application the caller already confirmed, compared decoded, and still reads the others', async () => {
+    const { check, getCustomApplication } = makeCheck();
+    getCustomApplication.mockImplementation((_bucket: string, path: string) =>
+      Promise.resolve(path === 'Gone__1.0.0' ? failed(404) : ok({})),
+    );
+
+    await expect(
+      check.findMissingApplication(
+        'token-abc',
+        dependenciesOf(
+          'applications/owner-bucket/My Agent__1.0.0',
+          'applications/owner-bucket/Nested__1.0.0',
+          'applications/owner-bucket/Gone__1.0.0',
+        ),
+        ['applications/owner-bucket/My%20Agent__1.0.0'],
+      ),
+    ).resolves.toBe('applications/owner-bucket/Gone__1.0.0');
+
+    expect(getCustomApplication).toHaveBeenCalledTimes(2);
+    expect(getCustomApplication).not.toHaveBeenCalledWith(
+      'owner-bucket',
+      'My%20Agent__1.0.0',
+      expect.anything(),
+    );
+  });
+
+  it('reads nothing when every application is confirmed', async () => {
+    const { check, getCustomApplication } = makeCheck();
+
+    await expect(
+      check.findMissingApplication(
+        'token-abc',
+        dependenciesOf('applications/owner-bucket/Agent__1.0.0'),
+        ['applications/owner-bucket/Agent__1.0.0'],
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(getCustomApplication).not.toHaveBeenCalled();
+  });
+
   it('does not read anything when no dependency is an application', async () => {
     const { check, getCustomApplication } = makeCheck();
 

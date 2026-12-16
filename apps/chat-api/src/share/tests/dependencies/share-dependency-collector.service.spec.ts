@@ -13,6 +13,7 @@ import type {
 import type { DependencyApplicationExistenceCheck } from '../../dependencies/dependency-application-existence.check';
 import { ShareDependencyCollector } from '../../dependencies/share-dependency-collector.service';
 import { ShareNotSharedReason } from '../../dto/share-dependencies.dto';
+import { ApplicationReadStatus } from '../../types/application-read-status.enum';
 
 const CONTEXT = {
   accessToken: 'secret-token',
@@ -34,6 +35,7 @@ const makeCollector = (
     read: vi.fn().mockResolvedValue({
       dependencies: [],
       isComplete: true,
+      status: ApplicationReadStatus.Read,
       ...read,
     }),
   };
@@ -138,6 +140,7 @@ describe('ShareDependencyCollector', () => {
     expect(existenceCheck.findMissingApplication).toHaveBeenCalledWith(
       'secret-token',
       dependenciesOf('applications/owner-bucket/Agent__1.0.0'),
+      [],
     );
   });
 
@@ -228,6 +231,7 @@ describe('ShareDependencyCollector', () => {
           Promise.resolve({
             dependencies: [],
             isComplete: true,
+            status: ApplicationReadStatus.Read,
             ...byUrl[url],
           });
 
@@ -333,7 +337,13 @@ describe('ShareDependencyCollector', () => {
         applicationReader.read.mockImplementation(
           () =>
             new Promise((resolve) => {
-              gates.push(() => resolve({ dependencies: [], isComplete: true }));
+              gates.push(() =>
+                resolve({
+                  dependencies: [],
+                  isComplete: true,
+                  status: ApplicationReadStatus.Read,
+                }),
+              );
             }),
         );
 
@@ -439,6 +449,7 @@ describe('ShareDependencyCollector', () => {
         applicationReader.read.mockResolvedValue({
           dependencies: [],
           isComplete: false,
+          status: ApplicationReadStatus.Failed,
         });
 
         const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
@@ -539,7 +550,103 @@ describe('ShareDependencyCollector', () => {
       expect(existenceCheck.findMissingApplication).toHaveBeenCalledWith(
         'secret-token',
         dependenciesOf('applications/owner-bucket/Gone__1.0.0'),
+        ['applications/owner-bucket/Gone__1.0.0'],
       );
+    });
+
+    describe('reading each dependency application once', () => {
+      const AGENT = 'applications/owner-bucket/Agent__1.0.0';
+      const OTHER = 'applications/owner-bucket/Other__1.0.0';
+
+      it('answers 422 shareDependencyNotFound before the plan is built when an agent read answered 404', async () => {
+        const { collector, applicationReader, existenceCheck } = makeCollector(
+          {},
+          { dependencies: dependenciesOf(AGENT, OTHER) },
+        );
+        applicationReader.read.mockImplementation(
+          (_context: unknown, url: string) =>
+            Promise.resolve({
+              dependencies: [],
+              isComplete: url === OTHER,
+              status:
+                url === OTHER
+                  ? ApplicationReadStatus.Read
+                  : ApplicationReadStatus.NotFound,
+            }),
+        );
+
+        const error = await collector
+          .collect(CONTEXT, CONVERSATION_URL, ['READ'])
+          .catch((err: unknown) => err);
+
+        expect(error).toBeInstanceOf(UnprocessableEntityException);
+        expect(
+          (error as UnprocessableEntityException).getResponse(),
+        ).toMatchObject({
+          statusCode: 422,
+          code: 'shareDependencyNotFound',
+          resourceUrl: AGENT,
+        });
+        expect(existenceCheck.findMissingApplication).not.toHaveBeenCalled();
+      });
+
+      it('hands the agents it read to the existence check as confirmed, and not the one whose read failed', async () => {
+        const { collector, applicationReader, existenceCheck } = makeCollector(
+          {},
+          { dependencies: dependenciesOf(AGENT, OTHER) },
+        );
+        applicationReader.read.mockImplementation(
+          (_context: unknown, url: string) =>
+            Promise.resolve({
+              dependencies: [],
+              isComplete: url === AGENT,
+              status:
+                url === AGENT
+                  ? ApplicationReadStatus.Read
+                  : ApplicationReadStatus.Failed,
+            }),
+        );
+
+        await collector.collect(CONTEXT, CONVERSATION_URL, ['READ']);
+
+        expect(existenceCheck.findMissingApplication).toHaveBeenCalledWith(
+          'secret-token',
+          dependenciesOf(AGENT, OTHER),
+          [AGENT],
+        );
+      });
+
+      it('confirms nothing for the applications of an application share, which the check reads itself', async () => {
+        const { collector, existenceCheck } = makeCollector({
+          dependencies: dependenciesOf(AGENT),
+        });
+
+        await collector.collect(CONTEXT, APP_URL, ['READ']);
+
+        expect(existenceCheck.findMissingApplication).toHaveBeenCalledWith(
+          'secret-token',
+          dependenciesOf(AGENT),
+          [],
+        );
+      });
+
+      it('keeps the old behaviour when the shared application itself answers 404: no shareDependencyNotFound', async () => {
+        const { collector, existenceCheck } = makeCollector({
+          isComplete: false,
+          status: ApplicationReadStatus.NotFound,
+        });
+
+        const plan = await collector.collect(CONTEXT, APP_URL, ['READ']);
+
+        expect(plan).toEqual({
+          resources: [],
+          shared: [],
+          notShared: [],
+          isComplete: false,
+          hasUnexpandedApplications: false,
+        });
+        expect(existenceCheck.findMissingApplication).toHaveBeenCalledOnce();
+      });
     });
 
     it('does not catch a failed read, so no incomplete set is shared', async () => {

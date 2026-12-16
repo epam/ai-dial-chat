@@ -84,6 +84,31 @@ describe('buildShareDependencyPlan', () => {
     expect(result.shared[0].name).toBe('My prompt');
   });
 
+  it('writes the item and every dependency in the form DIAL Core writes it', () => {
+    const result = plan({
+      itemUrl: 'applications/owner-bucket/Q%26A__1.0.0',
+      dependencies: dependenciesOf(
+        'prompts/owner-bucket/Q%26A, final',
+        'prompts/owner-bucket/Q&A, final',
+      ),
+    });
+
+    expect(result.resources).toEqual([
+      { url: 'prompts/owner-bucket/Q&A,%20final', permissions: ['READ'] },
+    ]);
+    expect(result.shared).toHaveLength(1);
+  });
+
+  it('does not add the item itself when a dependency names it in another spelling', () => {
+    const result = plan({
+      itemUrl: 'applications/owner-bucket/Q&A__1.0.0',
+      dependencies: dependenciesOf('applications/owner-bucket/Q%26A__1.0.0'),
+    });
+
+    expect(result.resources).toEqual([]);
+    expect(result.shared).toEqual([]);
+  });
+
   it('does not add the item itself when a dependency names it', () => {
     const result = plan({ dependencies: dependenciesOf(APP_URL) });
 
@@ -418,6 +443,19 @@ describe('buildShareDependencyPlan', () => {
       ]);
     });
 
+    it('is written in the form DIAL Core writes it', () => {
+      const result = plan({
+        iconUrls: ['files/owner-bucket/icons/Q%26A, 2.png'],
+      });
+
+      expect(result.resources).toEqual([
+        {
+          url: 'files/owner-bucket/icons/Q&A,%202.png',
+          permissions: ['READ'],
+        },
+      ]);
+    });
+
     it('is dropped when it is also a schema file, compared decoded', () => {
       const result = plan({
         dependencies: dependenciesOf('files/owner-bucket/icons/app icon.png'),
@@ -524,6 +562,47 @@ describe('buildShareDependencyPlan', () => {
 
       expect(result.resources).toEqual([
         { url: 'files/owner-bucket/My%20report.pdf', permissions: ['READ'] },
+      ]);
+      expect(result.shared).toHaveLength(1);
+    });
+
+    it('is sent once, in the form DIAL Core writes it, when an agent schema also names it encoded', () => {
+      const result = plan({
+        itemKind: ShareItemKind.Conversation,
+        itemUrl: 'conversations/owner-bucket/Chat',
+        attachmentFileUrls: ['files/owner-bucket/Q&A.pdf'],
+        dependencies: dependenciesOf(APP_URL),
+        nestedDependencies: dependenciesOf('files/owner-bucket/Q%26A.pdf'),
+      });
+
+      expect(result.resources.map(({ url }) => url)).toEqual([
+        'files/owner-bucket/Q&A.pdf',
+        APP_URL,
+      ]);
+      expect(result.shared.map(({ id }) => id)).toEqual([
+        'files/owner-bucket/Q&A.pdf',
+        APP_URL,
+      ]);
+    });
+
+    it.each([
+      ['Report, final.pdf', 'files/owner-bucket/Report,%20final.pdf'],
+      ['Q4+Q1.pdf', 'files/owner-bucket/Q4+Q1.pdf'],
+      ['a;b=c:d@e$f.pdf', 'files/owner-bucket/a;b=c:d@e$f.pdf'],
+    ])('is sent once in the Core form for %s', (name, expectedUrl) => {
+      const encoded = encodeURIComponent(name);
+      const result = plan({
+        itemKind: ShareItemKind.Conversation,
+        itemUrl: 'conversations/owner-bucket/Chat',
+        attachmentFileUrls: [
+          `files/owner-bucket/${name}`,
+          `files/owner-bucket/${encoded}`,
+        ],
+        dependencies: dependenciesOf(`files/owner-bucket/${encoded}`),
+      });
+
+      expect(result.resources).toEqual([
+        { url: expectedUrl, permissions: ['READ'] },
       ]);
       expect(result.shared).toHaveLength(1);
     });

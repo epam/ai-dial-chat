@@ -10,6 +10,7 @@ import { ApplicationDependencyResolver } from '../../publish/dependencies/applic
 import type { DependencyResolverContext } from '../../publish/dependencies/dependency-resolver';
 import { toResourceDependency } from '../../publish/dependencies/publish-dependency.util';
 import type { ResourceDependencyDto } from '../../publish/dto/resource-dependency.dto';
+import { ApplicationReadStatus } from '../types/application-read-status.enum';
 import {
   hasDotPathSegment,
   collectApplicationIconResourceUrl,
@@ -24,6 +25,8 @@ export interface ApplicationShareDependencies {
   iconUrl?: string;
   /** `false` when the application or its type schema could not be read. */
   isComplete: boolean;
+  /** How the read of the application itself ended; a failed schema fetch does not change it. */
+  status: ApplicationReadStatus;
 }
 
 /**
@@ -42,6 +45,7 @@ export class ApplicationShareDependenciesReader {
   /**
    * Best-effort: a failed application read gives no dependencies and a failed schema fetch gives
    * the prompts and the icon only, both with `isComplete: false`, so the application itself can still be shared.
+   * `status` tells a `404` from any other failure, so a caller that needs to know whether the application exists does not read it again.
    * @param context - the caller's credentials
    * @param applicationUrl - `applications/{bucket}/{path}` of the shared application
    * @throws {BadRequestException} When the bucket segment of the application id is not a bucket name
@@ -51,7 +55,13 @@ export class ApplicationShareDependenciesReader {
     applicationUrl: string,
   ): Promise<ApplicationShareDependencies> {
     const resource = parseDialApplicationResource(applicationUrl);
-    if (resource == null) return { dependencies: [], isComplete: true };
+    if (resource == null) {
+      return {
+        dependencies: [],
+        isComplete: true,
+        status: ApplicationReadStatus.Read,
+      };
+    }
 
     let result;
     try {
@@ -65,7 +75,11 @@ export class ApplicationShareDependenciesReader {
         `Failed to load application resources before sharing resourceUrl=${applicationUrl}; sharing without dependencies`,
         redactStackForLog(err),
       );
-      return { dependencies: [], isComplete: false };
+      return {
+        dependencies: [],
+        isComplete: false,
+        status: ApplicationReadStatus.Failed,
+      };
     }
 
     if (result.error != null || result.data == null) {
@@ -76,7 +90,14 @@ export class ApplicationShareDependenciesReader {
             : 'an empty body'
         } for resourceUrl=${applicationUrl}; sharing without dependencies`,
       );
-      return { dependencies: [], isComplete: false };
+      return {
+        dependencies: [],
+        isComplete: false,
+        status:
+          result.response?.status === 404
+            ? ApplicationReadStatus.NotFound
+            : ApplicationReadStatus.Failed,
+      };
     }
 
     const application = result.data;
@@ -111,6 +132,7 @@ export class ApplicationShareDependenciesReader {
       ),
       ...(iconUrl != null && !hasDotPathSegment(iconUrl) && { iconUrl }),
       isComplete,
+      status: ApplicationReadStatus.Read,
     };
   }
 }

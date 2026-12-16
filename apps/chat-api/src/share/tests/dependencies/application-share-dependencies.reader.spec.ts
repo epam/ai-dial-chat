@@ -2,6 +2,7 @@ import { BadRequestException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationDependencyResolver } from '../../../publish/dependencies/application-dependency.resolver';
 import { ApplicationShareDependenciesReader } from '../../dependencies/application-share-dependencies.reader';
+import { ApplicationReadStatus } from '../../types/application-read-status.enum';
 
 const SCHEMA = {
   $defs: {
@@ -175,6 +176,7 @@ describe('ApplicationShareDependenciesReader', () => {
     await expect(reader.read(CONTEXT, APP_URL)).resolves.toEqual({
       dependencies: [],
       isComplete: true,
+      status: ApplicationReadStatus.Read,
     });
   });
 
@@ -314,6 +316,7 @@ describe('ApplicationShareDependenciesReader', () => {
     await expect(reader.read(CONTEXT, APP_URL)).resolves.toEqual({
       dependencies: [],
       isComplete: true,
+      status: ApplicationReadStatus.Read,
     });
     expect(getApplicationSchema).not.toHaveBeenCalled();
   });
@@ -327,16 +330,30 @@ describe('ApplicationShareDependenciesReader', () => {
       await expect(reader.read(CONTEXT, APP_URL)).resolves.toEqual({
         dependencies: [],
         isComplete: false,
+        status: ApplicationReadStatus.Failed,
       });
       expect(warn).toHaveBeenCalledOnce();
     });
 
     it.each([
-      ['an upstream error', { error: {}, response: { status: 404 } }],
-      ['an empty body', { data: null, response: { status: 200 } }],
+      [
+        'a 404',
+        { error: {}, response: { status: 404 } },
+        ApplicationReadStatus.NotFound,
+      ],
+      [
+        'a 500',
+        { error: {}, response: { status: 500 } },
+        ApplicationReadStatus.Failed,
+      ],
+      [
+        'an empty body',
+        { data: null, response: { status: 200 } },
+        ApplicationReadStatus.Failed,
+      ],
     ])(
-      'gives no dependencies and isComplete false on %s, logging no token',
-      async (_name, response) => {
+      'gives no dependencies, isComplete false and its own status on %s, logging no token',
+      async (_name, response, status) => {
         const { reader, getCustomApplication } = makeReader();
         getCustomApplication.mockResolvedValue(response);
         const warn = vi.spyOn(Logger.prototype, 'warn');
@@ -344,6 +361,7 @@ describe('ApplicationShareDependenciesReader', () => {
         await expect(reader.read(CONTEXT, APP_URL)).resolves.toEqual({
           dependencies: [],
           isComplete: false,
+          status,
         });
         expect(warn).toHaveBeenCalledOnce();
         expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-token');
@@ -368,6 +386,7 @@ describe('ApplicationShareDependenciesReader', () => {
       const result = await reader.read(CONTEXT, APP_URL);
 
       expect(result.isComplete).toBe(false);
+      expect(result.status).toBe(ApplicationReadStatus.Read);
       expect(result.dependencies.map(({ id }) => id)).toEqual([
         'prompts/owner-bucket/Greeting',
       ]);
