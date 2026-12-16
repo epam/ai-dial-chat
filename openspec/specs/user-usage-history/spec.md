@@ -790,7 +790,7 @@ and the own-rows predicate every usage query carries, which ADAS resolves from t
 
 Every ADAS query document SHALL be a constant defined in the BFF. Only bound values SHALL vary, as typed literals: the
 window bounds; the ranked names of the per-day model and served-by queries; the client names of the per-day client
-query; the session ids of the sessions MCP count; and in budget scope the validated `costObject` and `policy`. The
+query; the session ids of the sessions MCP count; and in budget scope the validated `costObject` and `policy`, or `budget`. The
 breakdown mode, the read source and the caller's schema SHALL only select among the documents.
 
 #### Scenario: Only bound values vary
@@ -826,6 +826,12 @@ breakdown mode, the read source and the caller's schema SHALL only select among 
   modes are compared
 - **THEN** each selects the same `to_string(max(request_time))` column beside the day, spend and request columns, and
   they differ only as the daily totals documents did before that column existed
+
+#### Scenario: Two budget instances send the same documents
+
+- **WHEN** the documents of `budget=engineering/alice` and `budget=engineering/bob` for the same period and instant are
+  compared
+- **THEN** they differ only in the instance id literals
 
 ### Requirement: Usage queries carry no other input
 
@@ -1123,14 +1129,26 @@ in no figure.
 
 ### Requirement: Budget of the usage history response
 
-An available response narrowed to a budget SHALL include `budget` with the requested `costObject` and `policy` and the
-configured `breakdown`. Without the parameters, the response SHALL NOT include `budget` and the queries SHALL be those
-of the whole history. The values SHALL reach DIAL Analytics only as string literals of the fixed structured queries.
+An available response narrowed to a budget SHALL include `budget` with the configured `breakdown` and the values the
+request named, and no others: `costObject` and `policy`, or the instance id as `budget`. Without the parameters, the
+response SHALL NOT include `budget` and the queries SHALL be those of the whole history. The values SHALL reach DIAL Analytics only as string literals of the fixed structured queries.
 
 #### Scenario: No budget requested
 
 - **WHEN** the caller requests only `period`
 - **THEN** the queries keep the root-span predicate and `total_price`, and the body has no `budget`
+
+#### Scenario: A budget instance is echoed
+
+- **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN` is unset
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** the body includes `budget: { "budget": "engineering/alice", "breakdown": "model" }`, with no `costObject` and
+  no `policy`
+
+#### Scenario: A cost object and policy are echoed as before
+
+- **WHEN** the caller requests `period=month&costObject=engineering&policy=policies/company/pro`
+- **THEN** the body's `budget` holds `costObject`, `policy` and `breakdown`, and no `budget` field of its own
 
 ### Requirement: Budget parameters are validated together
 
@@ -1146,8 +1164,9 @@ when either is empty or longer than 1024 characters, or when either is repeated.
 
 The route SHALL answer `200` with `available: false` and reason `budget_unsupported`, run no usage query, and
 log the cause at `warn`, when a budget is requested and the caller's schema of `dial_usage_log` does not list
-`budget_cost_object`, `budget_policy` and `budget_outcome`. A failed schema read SHALL answer `forbidden` for
-`401`/`403`/`404` (a `404` is a caller without the `get` grant on the table) and `unavailable` otherwise.
+`budget_policy`, `budget_outcome` and `budget_cost_object` (for `budget`, `budget_assignment` instead). A failed schema
+read SHALL answer `forbidden` for `401`/`403`/`404` (a `404` is a caller without the `get` grant on the table) and
+`unavailable` otherwise.
 
 #### Scenario: ADAS without budget columns
 
@@ -1170,6 +1189,181 @@ log the cause at `warn`, when a budget is requested and the caller's schema of `
 
 - **WHEN** a budget is requested and ADAS answers the schema read with `404`
 - **THEN** the body is `{ "available": false, "reason": "forbidden" }`, logged at `warn`, and no query is executed
+
+#### Scenario: The assignment column is hidden
+
+- **GIVEN** the caller's schema of `dial_usage_log` lists `budget_cost_object`, `budget_policy` and `budget_outcome` but
+  not `budget_assignment`, and the rollup does not list `budget_assignment` either
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** the body is `{ "available": false, "reason": "budget_unsupported" }`, no query is executed, and the `warn` line
+  of that answer names `budget_assignment` and the grant on `dial_usage_log`, not the requested id
+- **AND** the same caller's request with `costObject` and `policy` is answered as before
+
+#### Scenario: An instance does not need the cost object column
+
+- **GIVEN** the caller's schema of `dial_usage_log` lists `budget_assignment`, `budget_policy` and `budget_outcome` but not
+  `budget_cost_object`
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** the body has `available: true`
+
+### Requirement: Rows of one budget instance
+
+`GET /api/v1/user/usage/history` and `GET /api/v1/user/usage/sessions` SHALL accept an optional `budget`: a budget
+instance id, as `budget` of a `GET /api/v1/user/budgets` entry. Every figure SHALL then cover only rows with
+`budget_outcome` `paid` whose `budget_assignment` equals it, or whose `budget_assignment` is empty and whose
+`budget_policy` equals it (a self-applying policy). The other rules of a budget's figures SHALL apply unchanged.
+
+#### Scenario: The policy of an assignment changed during the month
+
+- **GIVEN** assignment `engineering/alice` paid for a call of 0.25 under policy `policies/company/pro` on 2 November and,
+  pointed at `policies/company/max`, for a call of 0.5 on 3 November
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** `totals` is `{ "spend": 0.75, "requests": 2 }` and both days have their spend
+- **AND** the request `period=month&costObject=engineering&policy=policies/company/max` still gives
+  `{ "spend": 0.5, "requests": 1 }`
+
+#### Scenario: A self-applying policy
+
+- **GIVEN** policy `engineering/personal` applies by itself and paid for a call of 0.25, whose row has `budget_policy`
+  `engineering/personal` and no `budget_assignment`
+- **WHEN** the caller requests `period=month&budget=engineering/personal`
+- **THEN** `totals` is `{ "spend": 0.25, "requests": 1 }`
+
+#### Scenario: Two assignments of one policy
+
+- **GIVEN** assignments `engineering/alice` and `engineering/alice-extra` of policy `policies/company/pro` paid for calls
+  of 0.25 and 0.5
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** `totals` is `{ "spend": 0.25, "requests": 1 }`
+
+#### Scenario: A policy path is not an instance of its assignments
+
+- **GIVEN** assignment `engineering/alice` of policy `engineering/pro` paid for a call
+- **WHEN** the caller requests `period=month&budget=engineering/pro`
+- **THEN** `available` is `true` and `totals` is `{ "spend": 0, "requests": 0 }`, because that row has an assignment
+
+#### Scenario: Another budget and calls no budget paid for
+
+- **GIVEN** assignment `engineering/alice` paid for a call of 0.25, a self-applying policy `engineering/personal` paid for
+  another call, one call was refused with outcome `exhausted`, and one call has no budget
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** `totals` is `{ "spend": 0.25, "requests": 1 }`, on the log path and on the rollup path
+
+### Requirement: Conditions of a budget instance
+
+Where other requirements name a budget's three predicates, a document for `budget` SHALL hold two conjuncts in the same
+place: first the instance condition, an `or` of `budget_assignment` `eq` the id and of an `and` of an empty
+`budget_assignment` and `budget_policy` `eq` the id; then `budget_outcome` `eq` `paid`. It SHALL NOT name
+`budget_cost_object`. Empty SHALL be a null comparison on `dial_usage_log`, and null or `''` on `user_usage_hourly`.
+
+#### Scenario: The conditions on the usage log
+
+- **WHEN** any `dial_usage_log` document for `budget=engineering/alice` is inspected, except the sessions MCP count
+- **THEN** the own-rows predicate is a top-level conjunct right after the window bounds, and the next two conjuncts are:
+
+```json
+[
+  {
+    "op": "or",
+    "args": [
+      { "op": "eq", "args": [{ "type": "field", "name": "budget_assignment" }, { "type": "value", "value_type": "string", "value": "engineering/alice" }] },
+      {
+        "op": "and",
+        "args": [
+          { "op": "eq", "args": [{ "type": "field", "name": "budget_assignment" }, { "type": "value", "value_type": "null", "value": null }] },
+          { "op": "eq", "args": [{ "type": "field", "name": "budget_policy" }, { "type": "value", "value_type": "string", "value": "engineering/alice" }] }
+        ]
+      }
+    ]
+  },
+  { "op": "eq", "args": [{ "type": "field", "name": "budget_outcome" }, { "type": "value", "value_type": "string", "value": "paid" }] }
+]
+```
+
+#### Scenario: An empty assignment on the rollup
+
+- **GIVEN** rollup rows of the self-applying policy `engineering/personal`, one with a null `budget_assignment` and one
+  with `''`
+- **WHEN** the caller requests `period=month&budget=engineering/personal` and the request reads the rollup
+- **THEN** both rows count, and every other part of the documents is that of a budget named by `costObject` and `policy`
+
+#### Scenario: Other requests keep their documents
+
+- **WHEN** the documents of a request without `budget` are compared with those sent before this parameter existed
+- **THEN** they are byte-identical on both sources and on the sessions route, and none names `budget_assignment`
+
+### Requirement: Budget instance parameter is validated
+
+Both routes SHALL answer `400` without any call to ADAS when `budget` is empty, longer than 1024 characters or repeated,
+or when it is present together with `costObject`, `policy` or both.
+
+#### Scenario: The instance alone is accepted
+
+- **WHEN** an authenticated client sends `GET /api/v1/user/usage/history?period=today&budget=engineering/alice`
+- **THEN** the response status is `200`
+
+#### Scenario: Empty, too long or repeated
+
+- **WHEN** an authenticated client sends `budget` as an empty value, as 1025 characters, or twice
+- **THEN** each response status is `400` and no call to ADAS is made
+
+#### Scenario: The instance with the cost object and policy
+
+- **WHEN** an authenticated client sends `period=today&budget=engineering/alice` with `costObject=engineering`, with
+  `policy=policies/company/pro`, or with both
+- **THEN** each response status is `400` and no call to ADAS is made
+
+#### Scenario: An unknown instance is not an error
+
+- **WHEN** an authenticated client sends a `budget` that paid for none of the caller's calls in the window
+- **THEN** the response status is `200`, `available` is `true` and the totals are zero
+
+### Requirement: Read source of a budget instance
+
+A history for `budget` SHALL require the rollup columns of a budget history (Rollup columns) with `budget_assignment` in
+place of `budget_cost_object`. The choice between `user_usage_hourly` and `dial_usage_log` SHALL otherwise follow "Usage
+read source". No request without `budget` SHALL require `budget_assignment`.
+
+#### Scenario: The rollup lists the assignment
+
+- **GIVEN** the caller's schema of `user_usage_hourly` lists `budget_assignment` and the other required columns
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** every query names `user_usage_hourly`, and the schema of `dial_usage_log` is not read
+
+#### Scenario: The rollup has no assignment column
+
+- **GIVEN** the caller's schema of `user_usage_hourly` lists every column except `budget_assignment`, and the schema of
+  `dial_usage_log` lists it
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** every query names `dial_usage_log`, and one `warn` line names `user_usage_hourly`, `budget_assignment` and the
+  period
+- **AND** the same caller's whole history, totals and history by `costObject` and `policy` still read the rollup, with no
+  `warn` line
+
+#### Scenario: The sessions route reads only the log
+
+- **GIVEN** the caller's schema of `dial_usage_log` lists the session columns but not `budget_assignment`
+- **WHEN** the caller requests `GET /api/v1/user/usage/sessions?period=week&budget=engineering/alice`
+- **THEN** the body is `{ "available": false, "reason": "budget_unsupported" }`, no query is executed, the `warn` line
+  names `budget_assignment`, and no request is made about `user_usage_hourly`
+
+### Requirement: Budget instance in the API contract
+
+`getUserUsageHistory` and `getUserUsageSessions` SHALL document `budget` as an optional string query parameter of at most
+1024 characters that cannot be combined with `costObject` or `policy`. `UsageHistoryBudgetDto` and
+`UsageSessionsBudgetDto` SHALL have optional `budget`, `costObject` and `policy` strings. The descriptions SHALL say which
+of them a response holds, and that `budget_unsupported` also covers a missing `budget_assignment`.
+
+#### Scenario: Generated client
+
+- **WHEN** `npm run openapi` regenerates the client
+- **THEN** both operations take an optional `budget` string beside their existing parameters, neither budget schema has a
+  required field, and the operations' names, return types and other schemas are unchanged
+
+#### Scenario: A request with the cost object and policy
+
+- **WHEN** a client requests a budget by `costObject` and `policy`
+- **THEN** an available response always holds both, although the schema marks them optional
 
 ### Requirement: Budget breakdown mode
 
@@ -1961,9 +2155,9 @@ variant. The route has no request body and no path parameters, and lists only th
 
 The route SHALL take exactly one of `period` (`today`, `week` or `month`) and `date` (a UTC calendar date written
 `YYYY-MM-DD`, from the first day of the previous UTC month through the current UTC date, both read at the request
-instant), and optionally `costObject` with `policy`, both or neither, each non-empty and at most 1024 characters, the
-budget rules of the history route. Both or neither of `period` and `date`, a missing, empty, repeated, unknown,
-malformed or out-of-range value, one budget parameter alone, or any other parameter SHALL be rejected with `400`, in
+instant), and optionally one budget, as `budget` alone or as `costObject` with `policy`, each non-empty and at most
+1024 characters, the budget rules of the history route. Both or neither of `period` and `date`, a missing, empty, repeated, unknown,
+malformed or out-of-range value, `costObject` or `policy` alone, `budget` with either of them, or any other parameter SHALL be rejected with `400`, in
 the global validation error shape, before any call to ADAS.
 
 #### Scenario: Missing period is rejected
@@ -2044,6 +2238,17 @@ the global validation error shape, before any call to ADAS.
 - **WHEN** an authenticated client sends `GET /api/v1/user/usage/sessions?period=week&period=month`
 - **THEN** the response status is `400` and no call to ADAS is made
 
+#### Scenario: A date with a budget instance is accepted
+
+- **WHEN** an authenticated client sends `GET /api/v1/user/usage/sessions?date=2026-12-08&budget=engineering/alice`
+- **THEN** the response status is `200` and every query except the MCP count carries that instance's conditions
+
+#### Scenario: A budget instance with a cost object and policy is rejected
+
+- **WHEN** an authenticated client sends
+  `GET /api/v1/user/usage/sessions?period=today&budget=engineering/alice&costObject=engineering&policy=policies/company/pro`
+- **THEN** the response status is `400` and no call to ADAS is made
+
 ### Requirement: Usage sessions window
 
 With `period`, the route SHALL use the window of "UTC calendar windows": from the start of the current UTC day, ISO
@@ -2099,7 +2304,8 @@ figure SHALL cover only the rows of that window.
 
 An available body SHALL have `available: true`, `period` (`{ name, from, to }` for a `period` request, `{ date, from,
 to }` for a `date` request, never both `name` and `date`), `currency: "USD"`, `totals`,
-`withoutSession`, `daily`, `sessions` and `truncated`; `budget` `{ costObject, policy }` only in budget scope.
+`withoutSession`, `daily`, `sessions` and `truncated`; `budget` only in budget scope, `{ costObject, policy }` or `{ budget }` as the
+request named it.
 Instants SHALL be ISO-8601 UTC with milliseconds. Each `spend` SHALL be a JSON number rounded on its own to 6 decimal
 places, half away from zero; every count and every `durationMs` a non-negative integer.
 
@@ -2222,11 +2428,17 @@ places, half away from zero; every count and every `durationMs` a non-negative i
 - **WHEN** the sessions are unavailable for any reason
 - **THEN** the body is exactly `{ "available": false, "reason": <reason> }`
 
+#### Scenario: A budget instance is echoed
+
+- **WHEN** the client sends `GET /api/v1/user/usage/sessions?period=week&budget=engineering/alice`
+- **THEN** an available body has `budget: { "budget": "engineering/alice" }`, with no `costObject` and no `policy`
+
 ### Requirement: Rows a session counts
 
 The route SHALL count the caller's own rows of the window, at any depth of the call chain, that have a
 `deployment_price` and a non-empty `usage_client_identity.client_session_id`. With a budget it SHALL also require
-that budget's `budget_cost_object`, `budget_policy` and `budget_outcome = 'paid'`. It SHALL NOT select rows by
+`budget_outcome = 'paid'` and that budget's `budget_cost_object` and `budget_policy` or, for `budget`, the rows of that
+instance (Rows of one budget instance). It SHALL NOT select rows by
 `event_kind`, so Messages and Responses calls count while ADAS labels them `''`.
 
 #### Scenario: A Claude Code session on the Messages API is counted
@@ -2271,6 +2483,14 @@ that budget's `budget_cost_object`, `budget_policy` and `budget_outcome = 'paid'
 - **GIVEN** a priced row ingested seconds ago, for which `usage_client_identity` has no row yet
 - **WHEN** the sessions are returned
 - **THEN** the row counts in `withoutSession` and in no session until the enrichment runs
+
+#### Scenario: Budget instance scope
+
+- **GIVEN** assignment `engineering/alice` paid for a priced call of session `a` under policy `policies/company/pro` and,
+  after the assignment was pointed at `policies/company/max`, for a priced call of session `b`, and assignment
+  `engineering/bob` paid for a priced call of session `c`
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** the counted sessions are `a` and `b`
 
 ### Requirement: What a session is
 

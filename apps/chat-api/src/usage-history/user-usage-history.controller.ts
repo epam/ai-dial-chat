@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { GetUserUsageHistoryQueryDto } from './dto/get-user-usage-history-query.dto';
 import { UserUsageHistoryResponseDto } from './dto/user-usage-history-response.dto';
+import { toBudgetRequest } from './queries/usage-history.queries';
 import { UsageHistoryService } from './usage-history.service';
 
 /*
@@ -30,8 +31,10 @@ export class UserUsageHistoryController {
       'enrichment is available. Each user request counts once (root spans only), with its ' +
       'chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of ' +
       '`GET /user/limits`), every figure is narrowed to the model calls that budget paid for, ' +
-      'each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308); ' +
-      'without budget columns in DIAL Analytics the answer is `budget_unsupported`. ' +
+      'each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308). With ' +
+      '`budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), it covers ' +
+      'every call that budget paid for, whatever policy it had at the time. Without the budget ' +
+      'columns in DIAL Analytics the answer is `budget_unsupported`. ' +
       "The BFF forwards the caller's session access token to ADAS, and every query keeps only " +
       "the caller's own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), " +
       'on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; ' +
@@ -49,8 +52,8 @@ export class UserUsageHistoryController {
   @ApiResponse({
     status: 400,
     description:
-      'Missing or unknown `period`, only one of `costObject` and `policy`, an empty or ' +
-      'over-long one, or an unexpected query parameter',
+      'Missing or unknown `period`, only one of `costObject` and `policy`, `budget` with either ' +
+      'of them, an empty or over-long one, or an unexpected query parameter',
   })
   @ApiResponse({
     status: 401,
@@ -61,12 +64,10 @@ export class UserUsageHistoryController {
     @Query() query: GetUserUsageHistoryQueryDto,
   ): Promise<UserUsageHistoryResponseDto> {
     const { at } = req.user as SessionUser;
-    const { period, costObject, policy } = query;
-    /* The DTO validates both budget parameters as soon as either is present. */
-    const budget =
-      costObject !== undefined && policy !== undefined
-        ? { costObject, policy }
-        : undefined;
-    return this.usageHistoryService.getUsageHistory(at, period, budget);
+    return this.usageHistoryService.getUsageHistory(
+      at,
+      query.period,
+      toBudgetRequest(query),
+    );
   }
 }

@@ -36,6 +36,7 @@ export interface GetUserUsageHistoryRequest {
   period: UsageHistoryPeriod;
   costObject?: string;
   policy?: string;
+  budget?: string;
 }
 
 export interface GetUserUsageSessionsRequest {
@@ -43,6 +44,7 @@ export interface GetUserUsageSessionsRequest {
   date?: string;
   costObject?: string;
   policy?: string;
+  budget?: string;
 }
 
 export interface GetUserUsageTotalsRequest {
@@ -214,7 +216,7 @@ export class UserApi extends runtime.BaseAPI {
   }
 
   /**
-   * Returns the signed-in user\'s spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308); without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
+   * Returns the signed-in user\'s spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308). With `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), it covers every call that budget paid for, whatever policy it had at the time. Without the budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
    * Get the caller\'s own usage history for the current UTC day, week or month
    */
   async getUserUsageHistoryRaw(
@@ -240,6 +242,10 @@ export class UserApi extends runtime.BaseAPI {
 
     if (requestParameters['policy'] != null) {
       queryParameters['policy'] = requestParameters['policy'];
+    }
+
+    if (requestParameters['budget'] != null) {
+      queryParameters['budget'] = requestParameters['budget'];
     }
 
     const headerParameters: runtime.HTTPHeaders = {};
@@ -269,7 +275,7 @@ export class UserApi extends runtime.BaseAPI {
   }
 
   /**
-   * Returns the signed-in user\'s spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308); without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
+   * Returns the signed-in user\'s spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308). With `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), it covers every call that budget paid for, whatever policy it had at the time. Without the budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
    * Get the caller\'s own usage history for the current UTC day, week or month
    */
   async getUserUsageHistory(
@@ -284,7 +290,7 @@ export class UserApi extends runtime.BaseAPI {
   }
 
   /**
-   * Returns the signed-in user\'s sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client\'s own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
+   * Returns the signed-in user\'s sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client\'s own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for; with `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), whatever policy it had at the time. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
    * Get the caller\'s own sessions for the current UTC day, week or month, or one UTC date
    */
   async getUserUsageSessionsRaw(
@@ -307,6 +313,10 @@ export class UserApi extends runtime.BaseAPI {
 
     if (requestParameters['policy'] != null) {
       queryParameters['policy'] = requestParameters['policy'];
+    }
+
+    if (requestParameters['budget'] != null) {
+      queryParameters['budget'] = requestParameters['budget'];
     }
 
     const headerParameters: runtime.HTTPHeaders = {};
@@ -336,7 +346,7 @@ export class UserApi extends runtime.BaseAPI {
   }
 
   /**
-   * Returns the signed-in user\'s sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client\'s own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
+   * Returns the signed-in user\'s sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client\'s own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for; with `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), whatever policy it had at the time. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
    * Get the caller\'s own sessions for the current UTC day, week or month, or one UTC date
    */
   async getUserUsageSessions(

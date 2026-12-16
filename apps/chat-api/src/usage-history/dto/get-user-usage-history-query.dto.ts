@@ -7,17 +7,18 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { IsNotCombinedWith } from './usage-sessions-date.validator';
 
-/** Longest accepted cost object or policy path; DIAL Core paths are far shorter. */
+/** Longest accepted cost object, policy path or instance id; DIAL Core paths are far shorter. */
 export const BUDGET_KEY_MAX_LENGTH = 1024;
 
-/* Both budget parameters are validated as soon as either is present, so one alone is a 400. */
+/* `costObject` and `policy` are validated as soon as either is present, so one alone is a 400. */
 const hasBudget = (query: GetUserUsageHistoryQueryDto): boolean =>
   query.costObject !== undefined || query.policy !== undefined;
 
 /**
  * Query of `GET /user/usage/history`: the period, and optionally one budget
- * (`costObject` with `policy`) to narrow the history to.
+ * (`budget`, or `costObject` with `policy`) to narrow the history to.
  */
 export class GetUserUsageHistoryQueryDto {
   @ApiProperty({
@@ -56,4 +57,23 @@ export class GetUserUsageHistoryQueryDto {
   @IsNotEmpty()
   @MaxLength(BUDGET_KEY_MAX_LENGTH)
   policy?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Instance id of the budget to narrow the history to, as `budget` of a `budgets` entry of ' +
+      '`GET /user/budgets`. It stays the same when the assignment behind the budget is pointed at ' +
+      'another policy, so the history keeps the calls made before the change. Cannot be combined ' +
+      'with `costObject` or `policy`.',
+    example: 'engineering/alice',
+    maxLength: BUDGET_KEY_MAX_LENGTH,
+  })
+  @ValidateIf(
+    (query: GetUserUsageHistoryQueryDto) => query.budget !== undefined,
+  )
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(BUDGET_KEY_MAX_LENGTH)
+  @IsNotCombinedWith('costObject')
+  @IsNotCombinedWith('policy')
+  budget?: string;
 }

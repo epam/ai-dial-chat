@@ -8,6 +8,7 @@ import {
   type FakeAnalyticsServer,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
+import type { UsageBudgetRequest } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { UsageHistoryService } from '../usage-history.service';
 import { UsageTotalsService } from '../usage-totals.service';
@@ -46,7 +47,7 @@ describe.each([
     };
   };
 
-  const budgetHistory = (budget = BUDGET) =>
+  const budgetHistory = (budget: UsageBudgetRequest = BUDGET) =>
     services().history.getUsageHistory(TOKEN, UsageHistoryPeriod.Month, budget);
   const history = () =>
     services().history.getUsageHistory(TOKEN, UsageHistoryPeriod.Month);
@@ -269,6 +270,122 @@ describe.each([
         },
         { deployment: 'unattributed', spend: 0, requests: 1 },
       ]);
+    });
+  });
+
+  /* openspec/changes/archive/2026-12-16-narrow-usage-by-budget-instance/design.md (D2) */
+  describe('one budget instance', () => {
+    const ALICE = 'engineering/alice';
+    const PERSONAL = 'engineering/personal';
+    const policyOf = (policy: string) => ({
+      costObject: 'engineering',
+      policy,
+    });
+
+    it('keeps the calls an assignment paid for before its policy changed', async () => {
+      hold([
+        paid('2026-11-02T10:15:00.000Z', { assignment: ALICE }),
+        paid('2026-11-03T09:40:00.000Z', {
+          assignment: ALICE,
+          budget: policyOf('policies/company/max'),
+          price: 0.5,
+        }),
+      ]);
+
+      const result = await budgetHistory({ budget: ALICE });
+
+      expect(result).toMatchObject({
+        available: true,
+        budget: { budget: ALICE, breakdown: 'model' },
+        totals: { spend: 0.75, requests: 2 },
+        tokens: { prompt: 2400 },
+      });
+      expect(result.daily?.map((day) => day.spend)).toEqual([0, 0.25, 0.5]);
+      await expect(
+        budgetHistory(policyOf('policies/company/max')),
+      ).resolves.toMatchObject({ totals: { spend: 0.5, requests: 1 } });
+      expect(new Set(executedEntities(analytics))).toEqual(new Set([entity]));
+    });
+
+    it('finds a self-applying policy by its path', async () => {
+      hold([
+        paid('2026-11-02T10:15:00.000Z', { budget: policyOf(PERSONAL) }),
+        paid('2026-11-02T10:16:00.000Z', { assignment: ALICE, price: 1 }),
+      ]);
+
+      await expect(budgetHistory({ budget: PERSONAL })).resolves.toMatchObject({
+        available: true,
+        totals: { spend: 0.25, requests: 1 },
+      });
+    });
+
+    it('keeps two assignments of one policy apart', async () => {
+      hold([
+        paid('2026-11-02T10:15:00.000Z', { assignment: ALICE }),
+        paid('2026-11-02T10:16:00.000Z', {
+          assignment: 'engineering/alice-extra',
+          price: 0.5,
+        }),
+      ]);
+
+      await expect(budgetHistory({ budget: ALICE })).resolves.toMatchObject({
+        totals: { spend: 0.25, requests: 1 },
+      });
+      await expect(budgetHistory()).resolves.toMatchObject({
+        totals: { spend: 0.75, requests: 2 },
+      });
+    });
+
+    it('answers zeros for the path of a policy whose calls an assignment paid for', async () => {
+      hold([
+        paid('2026-11-02T10:15:00.000Z', {
+          assignment: ALICE,
+          budget: policyOf('engineering/pro'),
+        }),
+      ]);
+
+      await expect(
+        budgetHistory({ budget: 'engineering/pro' }),
+      ).resolves.toMatchObject({
+        available: true,
+        totals: { spend: 0, requests: 0 },
+        byModel: [],
+      });
+    });
+
+    it('leaves out other budgets of the cost object, refused calls and calls without a budget', async () => {
+      hold([
+        paid('2026-11-02T10:15:00.000Z', { assignment: ALICE }),
+        paid('2026-11-02T10:16:00.000Z', { budget: policyOf(PERSONAL) }),
+        paid('2026-11-02T10:17:00.000Z', {
+          assignment: ALICE,
+          outcome: 'exhausted',
+          price: undefined,
+        }),
+        paid('2026-11-02T10:18:00.000Z', {
+          budget: undefined,
+          outcome: undefined,
+        }),
+        paid('2026-11-02T10:19:00.000Z', {
+          assignment: ALICE,
+          userHash: 'someone-else',
+        }),
+      ]);
+
+      await expect(budgetHistory({ budget: ALICE })).resolves.toMatchObject({
+        totals: { spend: 0.25, requests: 1 },
+      });
+    });
+
+    it('counts a paid call that failed, without spend', async () => {
+      hold([
+        paid('2026-11-02T10:15:00.000Z', { assignment: ALICE }),
+        failed('2026-11-02T11:15:00.000Z', { assignment: ALICE }),
+      ]);
+
+      await expect(budgetHistory({ budget: ALICE })).resolves.toMatchObject({
+        totals: { spend: 0.25, requests: 2 },
+      });
     });
   });
 

@@ -1828,6 +1828,27 @@ before Core logged the budget carry none and are not counted. In `shadow` mode t
 have charged. A budget's sessions (the sessions route) still count only priced calls, so they can show fewer requests
 than its history.
 
+**One budget instance.** A policy path does not identify a budget over time: when an administrator points an assignment
+at another policy, DIAL Core's spend counter carries on, but `costObject` with `policy` finds only the calls made under
+that one policy. `budget` names the budget itself: the instance id `<costObject>/<id>`, as `budget` of a `budgets` entry of
+`GET /api/v1/user/budgets`. It is used alone (with `costObject` or `policy` the answer is `400`), on this route and on the
+sessions route. It narrows to `budget_outcome = 'paid'` rows whose `budget_assignment` is that id, whatever their policy,
+or which have no assignment and whose `budget_policy` is that id: a self-applying policy has no assignment, and its
+instance id is its policy path. Everything else is as for `costObject` with `policy`. The response echoes
+`budget: { budget }` (with `breakdown` on this route), without `costObject` and `policy`.
+
+`budget_assignment` is a column of its own to grant, and has three limits:
+
+- **It can exist and be empty.** Where ADAS sets `SYNC_SENSITIVE_COLUMNS` without it, every row holds `NULL`, so the
+  history of an assignment is empty or almost empty, with `available: true` and no error. chat-api cannot tell that from
+  no usage. Check the setting before granting the column (prerequisite 4 below). Without the grant the answer is
+  `budget_unsupported`, and a client can fall back to `costObject` with `policy`.
+- **Without it in the rollup, a history is read from the log.** Where `user_usage_hourly` is used but has no
+  `budget_assignment` (epam/ai-dial-analytics#133), a history by `budget` scans `dial_usage_log`, which is slow for a
+  month, and logs one `warn` naming the column. A client should switch to `budget` there only once the rollup has it.
+- **Old rollup hours have no assignment.** Hours the rollup wrote before it had the column are missing from a history by
+  `budget` until they are rebuilt. Grant the column there only after that (prerequisite 11 below).
+
 **Breakdown of a budget.** `ANALYTICS_BUDGET_BREAKDOWN` (server-only, read at startup) decides how a budget's paid model
 calls are grouped. The user's whole history ignores it, and every budget response echoes it as `budget.breakdown`.
 
@@ -1858,7 +1879,8 @@ that is mostly `unattributed`, for up to a month. Keep `model` until DIAL Core w
 month window, then set the variable and restart chat-api. To go back, unset it or set `model` and restart.
 
 The route answers `200` whenever the request is valid (`400` for a missing or unknown `period`, only one of
-`costObject` and `policy`, an empty or over-long one, or a repeated parameter; `401` without a session). When ADAS
+`costObject` and `policy`, `budget` with either of them, an empty or over-long one, or a repeated parameter; `401`
+without a session). When ADAS
 cannot answer, the body is `{ "available": false, "reason": "<reason>" }`:
 
 | `reason`             | When                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -1866,14 +1888,15 @@ cannot answer, the body is `{ "available": false, "reason": "<reason>" }`:
 | `not_configured`     | `ANALYTICS_URL` is unset. No outbound call is made.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `forbidden`          | ADAS answered `401`/`403`/`404` to a usage query or to the schema read (the token is refused, or the caller cannot read `dial_usage_log`: ADAS answers the schema read `404` without a `get` grant), or `400` to the first usage queries: an ADAS older than 0.23.3 without query caller values, or a column policy that hides `user_hash` from the caller. Logged at `warn`.                                                                                                                                                                                                                           |
 | `unavailable`        | Timeout, network error, ADAS `5xx`, or any other unexpected ADAS response. Logged at `error` with what happened: `DIAL Analytics answered <status>` (the raw ADAS status), `timed out`, `was unreachable` or `answered an unreadable body`, or `chat-api could not read the DIAL Analytics answer (<class>)` for rows it cannot map, never a status ADAS did not send; the transport line of the same call carries the cause code. Also a budget in a root breakdown whose caller's ADAS schema of `dial_usage_log` has no `root_deployment`: no usage query is run, and the cause is logged at `warn`. |
-| `budget_unsupported` | A budget was requested, but the caller's ADAS schema of `dial_usage_log` has no budget columns: an ADAS without them, or a `*` grant without the `sensitive` clearance, which hides `budget_policy`. For the totals route: the schema lacks `budget_outcome` or `deployment_price`. No usage query is run. Logged at `warn`.                                                                                                                                                                                                                                                                            |
+| `budget_unsupported` | A budget was requested, but the caller's ADAS schema of `dial_usage_log` has no budget columns: an ADAS without them, or a `*` grant without the `sensitive` clearance, which hides `budget_policy`. For `budget`: the schema lacks `budget_assignment`, `budget_policy` or `budget_outcome`; the `warn` names which. For the totals route: the schema lacks `budget_outcome` or `deployment_price`. No usage query is run. Logged at `warn`.                                                                                                                                                           |
 
 **Spend totals.** `GET /api/v1/user/usage/totals?period=today|week|month` is a light companion route for a page
 that needs two numbers: what the caller's budgets paid in the current UTC day, ISO week or month (`current`, from its
 start to the request time), and what they paid over the same elapsed time of the previous one (`previous`). On
 20 October 14:05 that is 1 October to 20 October 14:05 against 1 September to 20 September 14:05. The previous window
 is cut at its own end, so on 31 March it is all of February. Exactly at a period's start both windows are empty and
-both totals are zero. `period` is the only parameter (`400` for any other, `costObject` and `policy` included).
+both totals are zero. `period` is the only parameter (`400` for any other, `costObject`, `policy` and `budget`
+included).
 
 It counts every model call a budget paid for, across all of the caller's budgets: rows with
 `budget_outcome = 'paid'`, whatever their cost object and policy. `spend` is the sum of their `deployment_price`, and
@@ -1894,7 +1917,8 @@ partial. The route reads no other budget column, so it does not need `budget_pol
 answers on a deployment whose `*` grant has no `sensitive` clearance.
 
 **Sessions.** `GET /api/v1/user/usage/sessions?period=today|week|month` lists the caller's own sessions of the current
-UTC day, ISO week or month, with the optional `costObject` and `policy` of the history route; `?date=YYYY-MM-DD` lists
+UTC day, ISO week or month, with the optional budget of the history route (`costObject` with `policy`, or `budget`);
+`?date=YYYY-MM-DD` lists
 those of one UTC date instead (see "One date" below). A session is a chat
 conversation or a coding-agent session: every counted row of the window that shares one
 `usage_client_identity.client_session_id`, the id the recommended catalog's enrichment normalises (the DIAL
@@ -1945,7 +1969,7 @@ which sums tokens over every hop and lags up to 15 minutes, so its figures can d
 
 **One date.** `GET /api/v1/user/usage/sessions?date=YYYY-MM-DD` lists the sessions of one UTC calendar date, so a
 client can open a day of the activity calendar or daily chart it draws from the UTC-keyed `daily` series. A request
-names exactly one of `period` and `date`; `date` works with or without the budget pair. It must be a real calendar
+names exactly one of `period` and `date`; `date` works with or without a budget. It must be a real calendar
 date from the first day of the previous UTC month through the current UTC date (on 9 December, 1 November to
 9 December), so every date a `week` or `month` response lists stays reachable after a week or month rollover. Both,
 neither, a malformed, impossible, future or older date, or a repeated one is a `400` before any ADAS call. The window
@@ -2035,6 +2059,11 @@ No line carries the token, the query document or any body.
    sets `SYNC_SENSITIVE_COLUMNS`, it must include `budget_policy`; otherwise ingest stores `NULL` there and a budget's
    history counts nothing.
 
+   Leave `budget_assignment` out of the allowlist unless clients name a budget by `budget`. Before you add it, check that
+   `SYNC_SENSITIVE_COLUMNS` is unset, is `*`, or includes `budget_assignment`. Otherwise every assignment's history reads
+   as almost no usage instead of `budget_unsupported`. Rows ingested before the setting included the column keep `NULL`
+   until they are ingested again.
+
 5. `user_hash` visible to every caller: no column policy may hide it. ADAS answers a query over a hidden column as
    over a column the table does not have (`400`), so every user would get `forbidden`. The same holds for every
    column a route requires; see [Columns each feature reads](#columns-each-feature-reads).
@@ -2067,8 +2096,10 @@ No line carries the token, the query document or any body.
     sees figures counted two ways on one page. A caller without the table, or without a grant on it, gets ADAS `404`
     to the schema read, which chat-api logs at `debug` and answers from `dial_usage_log`. Grant it only once the table
     holds the current and the previous month: chat-api cannot tell an unfilled table from no usage, and answers
-    `available: true` with zeros. The rollup refreshes every 5
-    minutes, so its figures lag by up to that.
+    `available: true` with zeros. Once the table has a `budget_assignment` column (epam/ai-dial-analytics#133), add it to
+    this allowlist only after the hours written before it are rebuilt: the grant is what makes a history by `budget` read
+    the rollup. Without an allowlist the `sensitive` clearance shows the column as soon as it exists. The rollup
+    refreshes every 5 minutes, so its figures lag by up to that.
 
 ADAS with `SECURITY_MODE=none` fails every authorization check open and resolves no user hash, so every user gets
 `available: true` with zero usage, the same symptom as a `logging-*` mismatch. Use it only to exercise query mapping.
@@ -2095,7 +2126,10 @@ query" applies to all of them.
 | Sessions `promptTokens`, `cachedPromptTokens` | `prompt_tokens`, `cached_prompt_tokens`, `event_kind`                                                                                                         |
 | Sessions `mcpCalls`                           | `event_kind`, `mcp_method`                                                                                                                                    |
 | Sessions with a budget                        | `budget_cost_object`, `budget_policy`, `budget_outcome`                                                                                                       |
+| Budget named by `budget`                      | `budget_assignment`                                                                                                                                           |
 
+- **A budget named by `budget`.** Its row comes on top of the budget history or sessions row. Such a request does not read
+  `budget_cost_object`: the instance id starts with the cost object.
 - **A missing column.** A required column of the history that is missing makes it unavailable: `forbidden`,
   `budget_unsupported` for a budget column, or `unavailable` for `root_deployment` in a root mode. The totals route
   answers `budget_unsupported`. A missing session column answers `sessions_unsupported`, and a missing budget column
@@ -2108,7 +2142,8 @@ query" applies to all of them.
   columns on this list: ADAS shows a column when a role without a row policy allows it, or when every role the caller
   reads through allows it. Add that role's columns here too, or leave `*` without `columns`. Administrators whose
   global read has no row policy are not affected.
-- **Every feature.** The union of the table, on ADAS 0.24 with the enrichment imported:
+- **Every feature.** The union of the table, on ADAS 0.24 with the enrichment imported, without `budget_assignment`, which
+  needs the check of prerequisite 4 first:
 
   ```json
   [
@@ -2152,7 +2187,11 @@ queries.
 | Budget history, `root`                       | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `root_deployment`               |
 | Budget history, `root_nested`                | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `root_deployment`, `deployment` |
 | Totals route                                 | `budget_outcome`, `spend`, `calls`                                                                         |
+| Budget named by `budget`                     | `budget_assignment`                                                                                        |
 
+- **A budget named by `budget`.** Its row comes on top of the budget history row, without `budget_cost_object`. The rollup
+  has no `budget_assignment` yet (epam/ai-dial-analytics#133), and ADAS refuses an allowlist that names it before then.
+  Once it does, grant it only after the hours written before it are rebuilt (prerequisite 11).
 - **Figures on the rollup.** Spend is the sum of `deployment_price` in every scope (the whole history included, where
   the log sums each root span's `total_price`). The whole history also holds the spend of calls no budget paid for and
   of budgets the caller no longer has, so it can be above the sum of the listed budgets. The whole history
