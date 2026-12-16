@@ -310,7 +310,8 @@ export interface UsageSourceChoice {
  * Chooses the source of one history or totals request from the caller's
  * schema of the hourly rollup: the rollup when it lists every `required`
  * column; `dial_usage_log` when ADAS has no such entity for the caller (`404`)
- * or a required column is hidden (one `warn` naming them). Any other failed
+ * or a required column is hidden (one `warn` naming them, or `debug` when it is
+ * only `budget_assignment`). Any other failed
  * schema read is rethrown, for the caller to map with reportSchemaFailure: a
  * refusal is `forbidden`, anything else `unavailable`, and the heavy log scan
  * is never the answer to a failing ADAS. Logs the choice at `debug`. See
@@ -337,7 +338,11 @@ export const chooseUsageSource = async (
   }
   const hourly = discoverHourlySchema(schema, required);
   if (hourly.missingRequired.length > 0) {
-    logger.warn(
+    /* No grant adds the assignment before the rollup has it, so alone it is no warning. */
+    const isActionable = hourly.missingRequired.some(
+      (name) => name !== BUDGET_ASSIGNMENT_FIELD,
+    );
+    logger[isActionable ? 'warn' : 'debug'](
       `${subject} reads ${USAGE_LOG_ENTITY}: the caller's DIAL Analytics schema of ` +
         `${USAGE_HOURLY_ENTITY} does not list ${hourly.missingRequired.join(', ')}; ` +
         hourlyGrantHint(hourly.missingRequired),

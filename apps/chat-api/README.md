@@ -1839,15 +1839,16 @@ instance id is its policy path. Everything else is as for `costObject` with `pol
 
 `budget_assignment` is a column of its own to grant, and has three limits:
 
-- **It can exist and be empty.** Where ADAS sets `SYNC_SENSITIVE_COLUMNS` without it, every row holds `NULL`, so the
-  history of an assignment is empty or almost empty, with `available: true` and no error. chat-api cannot tell that from
-  no usage. Check the setting before granting the column (prerequisite 4 below). Without the grant the answer is
+- **It can exist and be empty.** Where ADAS sets `SYNC_SENSITIVE_COLUMNS` without it, every row holds `NULL`, and the
+  figures are wrong in both directions, with `available: true` and no error. The history of an assignment is empty or
+  almost empty. The history of a self-applying policy can be too high: DIAL Core also accepts an assignment of such a
+  policy, and without its id that assignment's calls count as the policy's own. chat-api cannot detect either. Check the setting before granting the column (prerequisite 4 below). Without the grant the answer is
   `budget_unsupported`, and a client can fall back to `costObject` with `policy`.
 - **Without it in the rollup, a history is read from the log.** Where `user_usage_hourly` is used but has no
   `budget_assignment` (epam/ai-dial-analytics#133), a history by `budget` scans `dial_usage_log`, which is slow for a
-  month, and logs one `warn` naming the column. A client should switch to `budget` there only once the rollup has it.
-- **Old rollup hours have no assignment.** Hours the rollup wrote before it had the column are missing from a history by
-  `budget` until they are rebuilt. Grant the column there only after that (prerequisite 11 below).
+  month, and logs one `debug` line naming the column. A client should switch to `budget` there only once the rollup has it.
+- **Old rollup hours have no assignment.** Until the hours the rollup wrote before it had the column are rebuilt, they are
+  missing from an assignment's history, and can add an assignment's calls to a self-applying policy's. Grant the column there only after that (prerequisite 11 below).
 
 **Breakdown of a budget.** `ANALYTICS_BUDGET_BREAKDOWN` (server-only, read at startup) decides how a budget's paid model
 calls are grouped. The user's whole history ignores it, and every budget response echoes it as `budget.breakdown`.
@@ -2060,8 +2061,8 @@ No line carries the token, the query document or any body.
    history counts nothing.
 
    Leave `budget_assignment` out of the allowlist unless clients name a budget by `budget`. Before you add it, check that
-   `SYNC_SENSITIVE_COLUMNS` is unset, is `*`, or includes `budget_assignment`. Otherwise every assignment's history reads
-   as almost no usage instead of `budget_unsupported`. Rows ingested before the setting included the column keep `NULL`
+   `SYNC_SENSITIVE_COLUMNS` is unset, is `*`, or includes `budget_assignment`. Otherwise an assignment's history reads
+   as almost no usage, and a self-applying policy's can be too high, instead of `budget_unsupported`. Rows ingested before the setting included the column keep `NULL`
    until they are ingested again.
 
 5. `user_hash` visible to every caller: no column policy may hide it. ADAS answers a query over a hidden column as
@@ -2173,7 +2174,8 @@ query" applies to all of them.
 
 The `user_usage_hourly` columns the history and totals routes read from the rollup, for a deployment that narrows the
 `*` grant on it with a `columns` allowlist. Read it like the table above. A request reads the rollup only when every
-column of its rows is listed, and otherwise reads `dial_usage_log` (one `warn` names the missing columns).
+column of its rows is listed, and otherwise reads `dial_usage_log` (one `warn` names the missing columns, or a `debug` line when only
+`budget_assignment` is missing).
 `apps/chat-api/src/usage-history/tests/usage-analytics-columns.spec.ts` checks this table against the rollup
 queries.
 

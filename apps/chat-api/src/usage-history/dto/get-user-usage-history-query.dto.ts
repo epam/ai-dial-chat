@@ -7,7 +7,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
-import { IsNotCombinedWith } from './usage-sessions-date.validator';
+import { IsNotCombinedWith } from './is-not-combined-with.validator';
 
 /** Longest accepted cost object, policy path or instance id; DIAL Core paths are far shorter. */
 export const BUDGET_KEY_MAX_LENGTH = 1024;

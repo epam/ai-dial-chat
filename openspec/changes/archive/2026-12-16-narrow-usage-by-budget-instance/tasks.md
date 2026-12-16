@@ -139,6 +139,15 @@ Working rules:
 - [x] 5.4 Cover a readable rollup and a log that both hide `budget_assignment`. Verification:
       `usage-history.service.rollup.spec.ts`.
 
+## 6. Pull request review fixes (2026-12-16)
+
+- [x] 6.1 State in the README and design.md that a missing assignment can also raise a self-applying policy's figures.
+      Verification: `npm run validate:docs`.
+- [x] 6.2 Say in design.md that the cost of the `or` is not measured while task 4.3 is open.
+- [x] 6.3 Log a rollup that hides only `budget_assignment` at `debug`, in the spec too. Verification: cases in
+      `usage-history.service.rollup.spec.ts`.
+- [x] 6.4 Move `IsNotCombinedWith` out of the sessions date validators. Verification: the query DTO and controller specs.
+
 ## Workflow follow-up
 
 - With the user's go-ahead only: push the branch and open the PR against `development`.

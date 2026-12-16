@@ -15,6 +15,8 @@ DIAL Core at `f018c8eeb` and in DIAL Analytics (ADAS) at `4075d49`, except where
   from the text before the first `/` of the id. An instance id therefore fixes the cost object.
 - Core's policy API refuses an assignment at the path of a self-applying policy of the same cost object, and the reverse
   (`409`). A policy named in the config file does not go through that check.
+- An assignment can use a self-applying budget policy: Core refuses that only for caps. Both are then instances of their
+  own, and only `assignment` tells their rows apart.
 
 **ADAS**
 
@@ -92,9 +94,10 @@ The required columns of an instance are `budget_assignment`, `budget_policy` and
 and group columns a budget history needs today.
 
 - **History.** `hourlyHistoryFields` returns them for an instance. `chooseUsageSource` then does the rest: without
-  `budget_assignment` in the rollup's schema, the request reads the log, with the existing `warn` that names the column.
-  For this column the `warn` does not say "grant it as on the log": it says to grant it only once the table has it and its
-  past hours are rebuilt (Risks, third item).
+  `budget_assignment` in the rollup's schema, the request reads the log. The line that says so names the column and says to
+  grant it only once the table has it and its past hours are rebuilt (Risks, third item). It is a `debug` line when no
+  other column is missing, because no grant can fix that before epam/ai-dial-analytics#133. Any other missing column
+  keeps the `warn`.
 - **Log.** `discoverUsageSchema` and `discoverSessionSchema` take the requested budget and report which of its columns are
   missing, whichever way the budget is named. One list replaces the former `budgetColumns` flag.
 - **Order of the checks.** Unchanged: a failed schema read, then (sessions) the session columns, then the budget columns,
@@ -145,24 +148,25 @@ literal, and an unknown id gives zeros.
 ## Risks / Trade-offs
 
 - **[The column can exist and be empty]** `budget_assignment` is written only where `SYNC_SENSITIVE_COLUMNS` is unset (`*`)
-  or names it. Elsewhere every row holds NULL, so the history of an assignment is empty or almost empty, with
-  `available: true` and no error. The BFF cannot tell this from no usage. → The README tells operators to check the setting
+  or names it. Elsewhere every row holds NULL, so the history of an assignment is empty or almost empty, and the history of
+  a self-applying policy also counts the calls of any assignment of that policy. Both come with `available: true` and no
+  error, and the BFF cannot detect either. → The README tells operators to check the setting
   before they grant the column. Without the grant the answer is `budget_unsupported`, and a client falls back. Rows
   ingested before the column was added to the list stay NULL until they are ingested again.
 - **[A month from the log is slow]** Where the rollup is on but lacks the column, a history by `budget` scans the log again,
-  which is what the rollup is there to avoid, and can reach `ANALYTICS_TIMEOUT_MS` for a month. Each such request also logs
-  a `warn` about the missing rollup column, which no grant can fix yet. → A client should switch to `budget` on
+  which is what the rollup is there to avoid, and can reach `ANALYTICS_TIMEOUT_MS` for a month. → A client should switch to `budget` on
   such an environment only after epam/ai-dial-analytics#133. The README says so.
 - **[Old hours of the rollup]** When the rollup gains the column, hours written before that have no assignment. A history by
-  `budget` then reads the rollup and misses them, with no error. → Grant the column on `user_usage_hourly` only after those
+  `budget` then reads the rollup and, with no error, misses them for an assignment or counts an assignment's calls for a
+  self-applying policy. → Grant the column on `user_usage_hourly` only after those
   hours are rebuilt. This needs a `columns` allowlist on that grant: with the `sensitive` clearance and no allowlist, the
   column is visible, and used, as soon as it exists.
 - **[A client reads `budget.costObject` from an instance response]** It is absent there. → Only a client that sends `budget`
   gets such a response. The DTO descriptions say which fields to expect.
 - **[Same path in the config file]** A self-applying policy and an assignment at one path would both match. → Core's API
   refuses it, and Core itself keys both counters by that id, so their spend is already one figure.
-- **[The `or` is slower than an equality]** → `user_hash` and the window still bound the rows read, as today. Measured on dev
-  in task 4.3.
+- **[The `or` is slower than an equality]** → `user_hash` and the window still bound the rows read, as today. Not
+  measured: task 4.3, the comparison on dev, was open when this change was archived.
 
 ## Migration Plan
 

@@ -260,14 +260,17 @@ describe('UsageHistoryService', () => {
       expect(new Set(executedEntities(analytics).slice(sentBefore))).toEqual(
         new Set(['dial_usage_log']),
       );
-      expect(sourceWarnings()).toHaveLength(1);
-      expect(sourceWarnings()[0]).toContain('Usage history (month)');
-      expect(sourceWarnings()[0]).toContain(
+      /* No grant can fix it yet, so it is not a warning. */
+      expect(sourceWarnings()).toEqual([]);
+      expect(debugLines()).toContain(
+        'Usage history (month) reads dial_usage_log',
+      );
+      expect(debugLines()).toContain(
         'user_usage_hourly does not list budget_assignment',
       );
       /* Granted before the rebuild, the column would hide the older hours. */
-      expect(sourceWarnings()[0]).toContain('its past hours are rebuilt');
-      expect(sourceWarnings()[0]).not.toContain('as on dial_usage_log');
+      expect(debugLines()).toContain('its past hours are rebuilt');
+      expect(debugLines()).not.toContain('as on dial_usage_log');
     });
 
     it('answers budget_unsupported for an instance when neither the rollup nor the log lists the assignment', async () => {
@@ -287,15 +290,14 @@ describe('UsageHistoryService', () => {
       ).resolves.toEqual({ available: false, reason: 'budget_unsupported' });
 
       expect(paths()).toEqual([HOURLY_SCHEMA_PATH, LOG_SCHEMA_PATH]);
-      expect(warnSpy()).toHaveBeenCalledTimes(2);
-      expect(sourceWarnings()).toHaveLength(1);
+      expect(warnSpy()).toHaveBeenCalledOnce();
       expect(linesAt(2)).toContain(
         'schema of dial_usage_log does not list budget_assignment',
       );
       expect(linesAt(2)).not.toContain(BUDGET_INSTANCE.budget);
     });
 
-    it('names each hidden rollup column with its own advice', async () => {
+    it('warns when a column a grant can fix is hidden too, with the advice for each', async () => {
       const log = adas({ schema: SCHEMA_WITH_ASSIGNMENT });
       analytics.setHandler((request) =>
         request.path === HOURLY_SCHEMA_PATH
@@ -309,6 +311,7 @@ describe('UsageHistoryService', () => {
         BUDGET_INSTANCE,
       );
 
+      expect(sourceWarnings()).toHaveLength(1);
       expect(sourceWarnings()[0]).toContain(
         'grant calls on user_usage_hourly as on dial_usage_log',
       );

@@ -9,8 +9,8 @@ import {
 } from 'class-validator';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { BUDGET_KEY_MAX_LENGTH } from './get-user-usage-history-query.dto';
+import { IsNotCombinedWith } from './is-not-combined-with.validator';
 import {
-  IsNotCombinedWith,
   IsUsageSessionsDate,
   USAGE_DATE_PATTERN,
 } from './usage-sessions-date.validator';

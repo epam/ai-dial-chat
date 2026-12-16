@@ -118,7 +118,8 @@ or when it is present together with `costObject`, `policy` or both.
 
 A history for `budget` SHALL require the rollup columns of a budget history (Rollup columns) with `budget_assignment` in
 place of `budget_cost_object`. The choice between `user_usage_hourly` and `dial_usage_log` SHALL otherwise follow "Usage
-read source". No request without `budget` SHALL require `budget_assignment`.
+read source", except that a rollup hiding only `budget_assignment` is logged at `debug`, not `warn`. No request without
+`budget` SHALL require `budget_assignment`.
 
 #### Scenario: The rollup lists the assignment
 
@@ -131,10 +132,16 @@ read source". No request without `budget` SHALL require `budget_assignment`.
 - **GIVEN** the caller's schema of `user_usage_hourly` lists every column except `budget_assignment`, and the schema of
   `dial_usage_log` lists it
 - **WHEN** the caller requests `period=month&budget=engineering/alice`
-- **THEN** every query names `dial_usage_log`, and one `warn` line names `user_usage_hourly`, `budget_assignment` and the
-  period
+- **THEN** every query names `dial_usage_log`, one `debug` line names `user_usage_hourly`, `budget_assignment` and the
+  period, and no `warn` line is logged for the choice
 - **AND** the same caller's whole history, totals and history by `costObject` and `policy` still read the rollup, with no
   `warn` line
+
+#### Scenario: Another rollup column is hidden too
+
+- **GIVEN** the caller's schema of `user_usage_hourly` lists neither `budget_assignment` nor `calls`
+- **WHEN** the caller requests `period=month&budget=engineering/alice`
+- **THEN** the request reads `dial_usage_log`, and one `warn` line names both columns
 
 #### Scenario: The sessions route reads only the log
 
