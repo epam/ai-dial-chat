@@ -48,6 +48,33 @@ export const getConversationRoute = (id: string): string => {
   return `${ROUTES.Conversations}/${encoded}`;
 };
 
+/**
+ * Reads the conversation id from a raw `location.pathname`, keeping it encoded
+ * (the form of a list id), or `null` outside `/conversations/*` or when a
+ * segment decodes to an empty string, `.` or `..`.
+ *
+ * The router's `/conversations/*` splat cannot be used instead: React Router
+ * decodes the splat and then turns every decoded `%2F` into `/`, so a DIAL Core
+ * file name that literally contains `%2F` would address a different resource.
+ */
+export const getRouteConversationId = (pathname: string): string | null => {
+  if (!pathname.startsWith(CONVERSATION_ROUTE_PREFIX)) return null;
+  const id = pathname.slice(CONVERSATION_ROUTE_PREFIX.length);
+  if (!id) return null;
+  const isSafe = id
+    .split('/')
+    .every((segment) => isSafePathSegment(safeDecodeURIComponent(segment)));
+  return isSafe ? id : null;
+};
+
+/**
+ * Turns an encoded conversation id (a list or route id) into the
+ * bucket-qualified plain path the conversation `GET` takes: each segment is
+ * decoded exactly once, so a name that literally contains `%2F` keeps it.
+ */
+export const toConversationRequestId = (id: string): string =>
+  normalizeConversationId(id).split('/').map(safeDecodeURIComponent).join('/');
+
 export const getScheduledTaskDetailRoute = (scheduleId: string): string =>
   `${ROUTES.ScheduledTasks}/${encodeURIComponent(scheduleId)}`;
 

@@ -6,6 +6,10 @@ import {
   getConversationTitleFromName,
   isApplicationDeploymentPath,
 } from '../../conversations/utils/conversation.utils';
+import {
+  encodeDialFilePath,
+  toPlainDialPath,
+} from '../../files/dial-resource-path.util';
 import { isPromptResourceUrl } from '../../prompts/utils/prompt-mapper.util';
 
 type ResourceKind = components['schemas']['ResourceTypes'];
@@ -173,7 +177,10 @@ export const getSharedConversationTitle = (
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-/** Collects unique DIAL file resources referenced by messages, stages, and citations. */
+/**
+ * Collects unique DIAL file resources referenced by messages, stages, and
+ * citations, each in DIAL Core's encoded form.
+ */
 export const collectConversationResourceUrls = (
   conversation: unknown,
 ): string[] => {
@@ -181,7 +188,13 @@ export const collectConversationResourceUrls = (
   for (const value of collectConversationAttachmentUrls(conversation)) {
     const resourceUrl = value.split('#', 1)[0];
     if (resourceUrl.startsWith(FILE_RESOURCE_PREFIX)) {
-      resourceUrls.add(resourceUrl);
+      /*
+       * A generated file can be referenced raw (`files/b/my report.pdf`), and
+       * DIAL Core rejects a share whose url holds a raw space. Decoding each
+       * segment once and encoding it once gives one canonical url, so raw and
+       * encoded spellings of the same file also collapse to one entry.
+       */
+      resourceUrls.add(encodeDialFilePath(toPlainDialPath(resourceUrl)));
     }
   }
   return [...resourceUrls];

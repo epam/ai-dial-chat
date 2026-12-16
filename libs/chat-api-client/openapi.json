@@ -4255,7 +4255,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4314,7 +4314,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4383,7 +4383,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4452,7 +4452,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4580,7 +4580,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4651,7 +4651,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4806,7 +4806,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5125,7 +5125,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5253,7 +5253,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5339,7 +5339,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5411,7 +5411,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5476,7 +5476,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -20180,7 +20180,7 @@
           },
           "path": {
             "type": "string",
-            "description": "Conversation path ({deploymentId}__{name}__{uuid}). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded), {deploymentId}__{name}__{uuid}. May contain slashes.",
             "example": "gpt-4o__My Conversation__cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8"
           },
           "model": {
@@ -20258,7 +20258,7 @@
           },
           "path": {
             "type": "string",
-            "description": "Conversation path of the active generation.",
+            "description": "Plain conversation path (not percent-encoded) of the active generation.",
             "example": "gpt-4o__My Conversation__cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8"
           },
           "content": {
@@ -20274,7 +20274,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Conversation sub-path (bucket-stripped), e.g. \"gpt-4o__My Chat\".",
+            "description": "Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. \"gpt-4o__My Chat\".",
             "example": "gpt-4o__My Chat"
           }
         },
@@ -20484,7 +20484,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Conversation sub-path (bucket-stripped), e.g. \"gpt-4o__My Chat\".",
+            "description": "Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. \"gpt-4o__My Chat\".",
             "example": "gpt-4o__My Chat"
           }
         },
@@ -23686,6 +23686,7 @@
           },
           "conversationId": {
             "type": "string",
+            "description": "Conversation resource url of the run, each path segment percent-encoded once (the form of a conversation list id).",
             "example": "conversations/bucket/.scheduler/sched_123/dial-chathub-v2-gemini-3.5-flash__123123123123123__run_9f2a"
           },
           "resultStage": {

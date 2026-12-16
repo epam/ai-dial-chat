@@ -34,7 +34,10 @@ import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useConversations } from '../../context/ConversationsContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
-import { useConversationDraftStore } from '../../hooks/conversation/useConversationDraftStore';
+import {
+  draftKeyToPanelConversationId,
+  useConversationDraftStore,
+} from '../../hooks/conversation/useConversationDraftStore';
 import { useConversationEditDialogs } from '../../hooks/conversation-panel/useConversationEditDialogs';
 import { useConversationRowActions } from '../../hooks/conversation-panel/useConversationRowActions';
 import { useConversationSharingDialogs } from '../../hooks/conversation-panel/useConversationSharingDialogs';
@@ -261,7 +264,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   );
   const markedConversations = useMemo<ConversationItem[]>(() => {
     const marked = applyConversationDraftMarks(conversations, draftIds, {
-      toPanelConversationId,
+      toPanelConversationId: draftKeyToPanelConversationId,
       activeConversationId: panelActiveConversationId,
     });
     if (marked === conversations) return conversations;

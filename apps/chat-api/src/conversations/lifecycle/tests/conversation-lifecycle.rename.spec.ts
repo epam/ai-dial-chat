@@ -30,9 +30,12 @@ describe('ConversationLifecycleService', () => {
       setupLifecycleService());
   });
 
-  describe('encoded conversation resource paths — mutations', () => {
+  describe('plain conversation paths — mutations', () => {
+    /* The BFF receives a plain path; DIAL Core receives it encoded once. */
     const conversationPath =
-      'applications/catalog/Team%2FApp%20One__0.0.1__hello';
+      'applications/catalog/App One__0.0.1__50%25 done%2FQ1';
+    const coreConversationPath =
+      'applications/catalog/App%20One__0.0.1__50%2525%20done%252FQ1';
 
     it('renames at the same path without moving the resource', async () => {
       const moveSpy = vi.spyOn(mockDialClient.client, 'moveResource');
@@ -60,12 +63,12 @@ describe('ConversationLifecycleService', () => {
       expect(moveSpy).not.toHaveBeenCalled();
       expect(getSpy).toHaveBeenCalledWith(
         'test-bucket',
-        conversationPath,
+        coreConversationPath,
         expect.any(Object),
       );
       expect(saveSpy).toHaveBeenCalledWith(
         'test-bucket',
-        conversationPath,
+        coreConversationPath,
         expect.objectContaining({
           headers: expect.objectContaining({ 'If-Match': '"v1"' }),
           body: expect.objectContaining({
@@ -108,7 +111,7 @@ describe('ConversationLifecycleService', () => {
       expect(saveSpy).toHaveBeenCalledTimes(2);
       expect(saveSpy).toHaveBeenLastCalledWith(
         'test-bucket',
-        conversationPath,
+        coreConversationPath,
         expect.objectContaining({
           headers: expect.objectContaining({ 'If-Match': '"v2"' }),
           body: expect.objectContaining({

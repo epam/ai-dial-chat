@@ -222,6 +222,27 @@ describe('collectConversationResourceUrls', () => {
     ]);
   });
 
+  it('encodes a raw file url and collapses its raw and encoded spellings to one entry', () => {
+    const conversation = {
+      messages: [
+        {
+          custom_content: {
+            attachments: [
+              { url: 'files/owner-bucket/my report.pdf' },
+              { url: 'files/owner-bucket/my%20report.pdf' },
+              { url: 'files/owner-bucket/out/50%2525%20done.csv' },
+            ],
+          },
+        },
+      ],
+    };
+
+    expect(collectConversationResourceUrls(conversation)).toEqual([
+      'files/owner-bucket/my%20report.pdf',
+      'files/owner-bucket/out/50%2525%20done.csv',
+    ]);
+  });
+
   it('returns an empty array when the conversation has no messages', () => {
     expect(collectConversationResourceUrls({})).toEqual([]);
     expect(collectConversationResourceUrls(null)).toEqual([]);

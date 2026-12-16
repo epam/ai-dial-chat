@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import {
+  encodeDialResourcePath,
+  encodePlainDialResourcePath,
+} from '../common/utils/encode-dial-path';
 import { buildBudgetHeaders } from '../common/utils/header-value';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
 import type {
@@ -298,6 +301,26 @@ const deriveDurationSeconds = (
   return Math.round(durationMs / 1000);
 };
 
+const CONVERSATION_RESOURCE_PREFIX = 'conversations/';
+
+/*
+ * DIAL Scheduler stores a run's `conversation_id` as the plain resource path,
+ * while the front-end matches and routes run ids as encoded list ids. Each
+ * segment after `conversations/` is encoded once, so a title that literally
+ * holds `%2F` or `%25` keeps it as text. A missing or empty id stays absent.
+ */
+const toRunConversationId = (
+  conversationId: string | null | undefined,
+): string | undefined => {
+  if (!conversationId) return undefined;
+  if (!conversationId.startsWith(CONVERSATION_RESOURCE_PREFIX)) {
+    return conversationId;
+  }
+  return `${CONVERSATION_RESOURCE_PREFIX}${encodePlainDialResourcePath(
+    conversationId.slice(CONVERSATION_RESOURCE_PREFIX.length),
+  )}`;
+};
+
 export const fromUpstreamRun = (
   upstream: UpstreamScheduleRun,
 ): ScheduledTaskRunDto => {
@@ -318,7 +341,7 @@ export const fromUpstreamRun = (
       upstream.start_time,
       upstream.end_time,
     ),
-    conversationId: upstream.conversation_id ?? undefined,
+    conversationId: toRunConversationId(upstream.conversation_id),
     ...(typeof resultStage === 'string' ? { resultStage } : {}),
     ...(errorText ? { errorText } : {}),
   };

@@ -1,6 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useConversationDraftStore } from '../useConversationDraftStore';
+import {
+  draftKeyToPanelConversationId,
+  useConversationDraftStore,
+} from '../useConversationDraftStore';
 
 const userState = vi.hoisted(() => ({
   user: null as { sub: string } | null,
@@ -37,6 +40,41 @@ describe('useConversationDraftStore', () => {
     ).toBeTruthy();
     expect(result.current?.read('/conversations/bucket/a')?.text).toBe('hello');
     expect(result.current?.read('bucket/a')?.text).toBe('hello');
+  });
+
+  it('keys a draft by the panel id, so encoded route, list and stored keys share it', () => {
+    window.sessionStorage.setItem(
+      'conversationDrafts:alice',
+      JSON.stringify({
+        version: 1,
+        drafts: { 'bucket/gpt-4o__My chat__r2': draft },
+      }),
+    );
+    const { result } = renderHook(() => useConversationDraftStore());
+
+    expect(result.current?.read('bucket/gpt-4o__My%20chat__r2')?.text).toBe(
+      'hello',
+    );
+    expect(
+      result.current?.read('conversations/bucket/gpt-4o__My%20chat__r2')?.text,
+    ).toBe('hello');
+  });
+
+  it('keeps a literal escape in a name distinct from its decoded variant', () => {
+    const { result } = renderHook(() => useConversationDraftStore());
+    result.current?.write('bkt/gpt-4o__50%2525%20done%252FQ1__r1', draft);
+
+    expect(
+      result.current?.read(
+        'conversations/bkt/gpt-4o__50%2525%20done%252FQ1__r1',
+      )?.text,
+    ).toBe('hello');
+    expect(
+      result.current?.read('bkt/gpt-4o__50%25%20done/Q1__r1'),
+    ).toBeUndefined();
+    expect(
+      draftKeyToPanelConversationId('bkt/gpt-4o__50%25 done%2FQ1__r1'),
+    ).toBe('bkt/gpt-4o__50%25 done%2FQ1__r1');
   });
 
   it('keeps another user from reading the drafts', () => {

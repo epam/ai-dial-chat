@@ -1,0 +1,159 @@
+## ADDED Requirements
+
+### Requirement: A conversation path is decoded exactly once between DIAL Core's url and the plain path
+
+A conversation id or path SHALL have one of three forms, and each hop SHALL convert between them exactly once:
+
+- **Encoded id** — DIAL Core's percent-encoded resource url, or a route id. The bucket may be qualified, with or without the `conversations/` prefix. This form comes from the list (`item.url`), from the address bar, and from scheduler runs after the mapping below. Ids that chat-api returns for a newly created conversation (`buildNewConversation` in `apps/chat-api/src/conversations/utils/conversation.utils.ts`) count as encoded ids too: decoding them once yields their plain path, because a title DIAL Chat writes never contains `%`.
+- **Plain path** — the bucket-relative path as text, the form DIAL Core's `name`/`parentPath` metadata uses. It SHALL be produced only by decoding an encoded id once, segment by segment.
+- **Core request path** — a plain path percent-encoded once, segment by segment, without decoding first.
+
+No code SHALL decode a plain path again, and no code SHALL turn a decoded `%2F` into a path separator. A file name that literally contains `%2F`, `%5C` or `%25` (as written by ai-dial-scheduler before its spec 044) SHALL therefore reach DIAL Core unchanged.
+
+#### Scenario: A literal escape survives the round trip
+
+- **GIVEN** DIAL Core lists a conversation with `url` `conversations/bkt/gpt-4o__50%2525%20done%252FQ1__r1`, whose file name is the text `gpt-4o__50%25 done%2FQ1__r1`
+- **WHEN** the user opens, saves, renames, deletes, duplicates, publishes or unpublishes it
+- **THEN** every DIAL Core request for it targets `conversations/bkt/gpt-4o__50%2525%20done%252FQ1__r1`
+- **AND** no request targets `conversations/bkt/gpt-4o__50%25 done/Q1__r1`, `.../50% done%2FQ1__r1` or any other decoded variant
+
+#### Scenario: Names DIAL Chat creates are unchanged on the wire
+
+- **GIVEN** a conversation named by DIAL Chat with spaces, Cyrillic, emoji, `#`, `?` or `(`, or one created for a quick app whose deployment segment arrives encoded
+- **WHEN** any single-conversation operation runs
+- **THEN** the DIAL Core request path is byte-identical to the one sent before this change
+
+### Requirement: The conversation page reads its id from the raw address, not from the router's splat parameter
+
+`ConversationPage` (`apps/chat/src/pages/Conversation/Conversation.tsx`) SHALL take the conversation id from the raw `location.pathname` after the `/conversations/` prefix (an encoded id), not from `useParams()['*']`. React Router decodes a splat and turns a decoded `%2F` into `/`, so the splat cannot carry a name that literally contains `%2F`.
+
+The active-conversation id that `apps/chat/src/app/app.tsx` passes to the conversation panel, and `useRouteConversationId` in `apps/chat/src/context/ActiveScheduledTaskContext.tsx`, SHALL use the same raw-path reader. Every route id SHALL therefore have the same form as the list ids it is compared with through `conversationIdsMatch` (`apps/chat/src/utils/conversation-id-match.ts`). The reader SHALL keep the existing traversal guard: a route whose segment decodes to an empty string, `.` or `..` is not treated as a conversation.
+
+The reader is app code. `libs/chat-hooks` keeps receiving the conversation id as a value.
+
+#### Scenario: Opening from the list keeps the literal escape
+
+- **GIVEN** the address is `/conversations/bkt/gpt-4o__50%2525%20done%252FQ1__r1`
+- **WHEN** `ConversationPage` renders
+- **THEN** its conversation id is `bkt/gpt-4o__50%2525%20done%252FQ1__r1`, and the conversation is loaded from DIAL Core path `conversations/bkt/gpt-4o__50%2525%20done%252FQ1__r1`
+
+#### Scenario: The open conversation is highlighted in the panel
+
+- **GIVEN** that conversation is open
+- **WHEN** the conversation panel renders
+- **THEN** its row is the active row, and its scheduled-task group (if any) is resolved from the same id
+
+#### Scenario: A traversal segment is not opened
+
+- **WHEN** the address is `/conversations/bkt/%2E%2E/x`
+- **THEN** no conversation request is sent for it
+
+### Requirement: The front-end sends chat-api a plain conversation path
+
+Every front-end call that sends chat-api a conversation `path` (query or body) SHALL send the plain path. The call SHALL produce it with `getConversationPath` (`libs/chat-hooks/src/conversation/useConversationStream/conversation-path.ts`), which strips the bucket and decodes once, applied to an encoded id. `getConversationPath` SHALL NOT be applied to an id that has already been decoded, such as a panel id from `toPanelConversationId`. No call SHALL send a still-encoded id.
+
+This covers:
+- `ConversationsContext` (`apps/chat/src/context/ConversationsContext.tsx`): view, delete, rename, title generation, duplicate, and the display-name watch;
+- the conversation page and its bridges: save, the system-prompt and temperature updates, and the loader;
+- the chat-hooks stream, stop, attach, watch, rate and delete handlers fed with the page's id;
+- the publish, unpublish, publish-history and publish-dependency callers.
+
+A call that needs a bucket-qualified plain path (`GET /api/v1/conversations?path=`) SHALL decode the encoded id once and keep its bucket.
+
+#### Scenario: Duplicate from the panel and from the page send the same plain path
+
+- **GIVEN** the conversation with encoded id `bkt/gpt-4o__50%2525%20done%252FQ1__r1`
+- **WHEN** it is duplicated from its panel row and, separately, from the open conversation page
+- **THEN** both `POST /api/v1/conversations/duplicate` requests carry `path=gpt-4o__50%25 done%2FQ1__r1`, sent URL-encoded once by the generated client
+
+#### Scenario: Saving the open conversation targets its own resource
+
+- **GIVEN** that conversation is open and the user sends a message
+- **WHEN** the page saves it
+- **THEN** `PUT /api/v1/conversations?path=` carries `gpt-4o__50%25 done%2FQ1__r1`, and no other conversation is created in DIAL Core
+
+### Requirement: chat-api encodes a front-end conversation path without decoding it
+
+Every chat-api code path that turns a `path` received from the front-end into a DIAL Core request SHALL percent-encode it with `encodePlainDialResourcePath` (`apps/chat-api/src/common/utils/encode-dial-path.ts`) and SHALL NOT call `encodeDialResourcePath` or `safeDecodeURIComponent` on it. This covers:
+- get, metadata, save, rename, delete, duplicate and mark viewed;
+- generation: completion, stop, attach and watch;
+- title generation;
+- publish, unpublish, publish history and publish dependencies;
+- `PublishedFolderAttachmentsService.resolve`.
+
+The background-generation registry key SHALL be derived from the plain path, and the title-cache key from that same path encoded once, so every request for one conversation maps to one key of each.
+
+chat-api code whose input is a DIAL Core url SHALL keep decoding it exactly once: listing, bulk deletion by ids, title projection (`parseConversationResourceId`) and share. Project conversations (`projects/...`) are out of scope and keep their current helpers.
+
+`ConversationPathDto.path` (`apps/chat-api/src/conversations/dto/conversation-path.dto.ts`) and the body `path` fields SHALL document the value as a plain path, not percent-encoded. No validation rule and no response shape changes.
+
+#### Scenario: A literal escape is encoded, not decoded
+
+- **WHEN** `GET /api/v1/conversations?path=gpt-4o__50%2525%20done%252FQ1__r1` is received (the query decodes to the plain path `gpt-4o__50%25 done%2FQ1__r1`)
+- **THEN** chat-api requests DIAL Core conversation `bkt/gpt-4o__50%2525%20done%252FQ1__r1`
+
+#### Scenario: A plain path with spaces is encoded once
+
+- **WHEN** `PUT /api/v1/conversations?path=gpt-4o__My chat__r2` is received
+- **THEN** DIAL Core is asked for `bkt/gpt-4o__My%20chat__r2`, as before this change
+
+#### Scenario: Duplicate reads the source as a plain path
+
+- **WHEN** `POST /api/v1/conversations/duplicate?path=gpt-4o__50%25 done%2FQ1__r1` is received
+- **THEN** the source is read from `bkt/gpt-4o__50%2525%20done%252FQ1__r1`, and the copy is written under a new name in the caller's bucket
+
+### Requirement: Viewed conversation ids are stored encoded and compared after one decode
+
+`ConversationReadStateService` (`apps/chat-api/src/scheduled-task-unread/conversation-read-state.service.ts`) and the scheduled-run viewed store (`apps/chat-api/src/scheduled-task-unread/scheduled-task-unread.service.ts`) SHALL store a viewed conversation as `buildConversationUrl(bucket, encodePlainDialResourcePath(path))`, an encoded id. Every lookup SHALL compare the stored id and the listed `item.url` after decoding each of them exactly once. The scheduled-run store SHALL also skip adding an id that already matches a stored one.
+
+The same encoded url SHALL be used for removing a deleted conversation's pin. `UserConfigService.updatePin` (`apps/chat-api/src/user-config/user-config.service.ts`) SHALL compare the given id and each stored pin after decoding each once: pinning SHALL NOT add an id that already matches a stored pin, and unpinning SHALL remove every matching pin.
+
+#### Scenario: A viewed conversation with a literal escape stays read
+
+- **GIVEN** the user opened the scheduled conversation `conversations/bkt/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1`
+- **WHEN** the conversation list is loaded again
+- **THEN** the conversation is not unread
+
+#### Scenario: Viewing twice stores one entry
+
+- **WHEN** the same scheduled conversation is marked viewed twice
+- **THEN** the viewed store contains it once
+
+#### Scenario: Deleting a pinned conversation removes its pin
+
+- **GIVEN** a pinned conversation whose name contains a space
+- **WHEN** it is deleted
+- **THEN** its pin is removed from the user config
+
+#### Scenario: A pin stored in another encoding is matched
+
+- **GIVEN** the pin `conversations/bkt/gpt-4o__a:b__r1`, stored as DIAL Core lists it
+- **WHEN** `conversations/bkt/gpt-4o__a%3Ab__r1` is unpinned
+- **THEN** the stored pin is removed
+
+### Requirement: A scheduler run's conversation id reaches the front-end as an encoded id
+
+`fromUpstreamRun` (`apps/chat-api/src/scheduled-tasks/scheduled-tasks.mapper.ts`) SHALL treat the scheduler's `conversation_id` as plain path text (`conversations/{bucket}/{folders...}/{name}`). It SHALL return `conversationId` with every segment after `conversations/` percent-encoded once by `encodePlainDialResourcePath`. A missing or empty `conversation_id` SHALL stay absent.
+
+The front-end SHALL match runs to listed conversations through `conversationIdsMatch` and navigate with `getConversationRoute`, both unchanged.
+
+#### Scenario: A run with a literal escape opens its conversation
+
+- **GIVEN** a run with `conversation_id` `conversations/bkt/.scheduler/s1/gpt-4o__50%25 done%2FQ1__r1`
+- **WHEN** the run history is shown and the user activates the run
+- **THEN** the run is matched to the listed conversation, and the route opened is `/conversations/bkt/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1`
+
+#### Scenario: A run whose name has spaces still matches
+
+- **GIVEN** a run with `conversation_id` `conversations/bkt/.scheduler/s1/gpt-4o__Report   Q4__r2`
+- **WHEN** the run history is shown
+- **THEN** the run matches the listed conversation `conversations/bkt/.scheduler/s1/gpt-4o__Report%20%20%20Q4__r2`
+
+### Requirement: Conversation path handling adds no UI, strings, state or feature gate
+
+This capability SHALL add no user-visible string, i18n key, component, loading surface, context, cache, feature flag or telemetry event. RTL impact: none. Accessibility impact: none. Memoisation: the raw-path reader SHALL be derived from `useLocation()` inside the existing `useMemo` hooks in `apps/chat/src/app/app.tsx` and `ConversationPage`, so the id stays referentially stable while the path is unchanged.
+
+#### Scenario: No new strings
+
+- **WHEN** the change is applied
+- **THEN** `apps/chat/src/i18n/locales/en.json` has no new key

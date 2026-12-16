@@ -372,4 +372,38 @@ describe('ConversationService facade', () => {
       'test-bucket',
     );
   });
+
+  it.each([
+    ['markConversationViewed', 'markViewed'],
+    ['markConversationUnviewed', 'markUnviewed'],
+  ] as const)(
+    '%s encodes the plain path once when building the conversation resource URL',
+    async (method, readStateMethod) => {
+      const { service, conversationReadStateService } = makeService();
+
+      await service[method](
+        'gpt-4o__50%25 done%2FQ1__r1',
+        'token',
+        'test-bucket',
+      );
+      await service[method]('gpt-4o__My chat__r2', 'token', 'test-bucket');
+
+      expect(
+        conversationReadStateService[readStateMethod],
+      ).toHaveBeenNthCalledWith(
+        1,
+        'conversations/test-bucket/gpt-4o__50%2525%20done%252FQ1__r1',
+        'token',
+        'test-bucket',
+      );
+      expect(
+        conversationReadStateService[readStateMethod],
+      ).toHaveBeenNthCalledWith(
+        2,
+        'conversations/test-bucket/gpt-4o__My%20chat__r2',
+        'token',
+        'test-bucket',
+      );
+    },
+  );
 });

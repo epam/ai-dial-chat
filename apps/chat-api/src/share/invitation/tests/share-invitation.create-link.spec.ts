@@ -303,6 +303,54 @@ describe('ShareInvitationService', () => {
       });
     });
 
+    it('shares a generated file with a space in its name once, encoded, after the conversation', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse({
+          messages: [
+            {
+              custom_content: {
+                stages: [
+                  {
+                    attachments: [{ url: 'files/owner-bucket/my report.pdf' }],
+                  },
+                ],
+                attachments: [
+                  { url: 'files/owner-bucket/my%20report.pdf' },
+                  { url: 'files/other-bucket/their report.pdf' },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+      const shareSpy = vi
+        .spyOn(dialClient.client, 'shareResource')
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+      await service.createShareLink('token-abc', 'session-bucket', {
+        itemId: 'conversations/owner-bucket/my-chat.json',
+        access: [ShareAccess.View],
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer token-abc' },
+        body: {
+          invitationType: 'LINK',
+          resources: [
+            {
+              url: 'conversations/owner-bucket/my-chat.json',
+              permissions: ['READ'],
+            },
+            {
+              url: 'files/owner-bucket/my%20report.pdf',
+              permissions: ['READ'],
+            },
+          ],
+        },
+      });
+    });
+
     it('excludes a related file in the public/organization bucket', async () => {
       const { service, dialClient } = makeService();
       vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(

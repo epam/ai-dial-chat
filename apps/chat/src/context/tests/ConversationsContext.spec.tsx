@@ -1551,6 +1551,43 @@ describe('ConversationsContext', () => {
     });
   });
 
+  describe('ConversationsContext — duplicateConversation', () => {
+    const duplicate = async (id: string) => {
+      vi.mocked(conversationsApi.duplicateConversation).mockResolvedValueOnce({
+        newPath: 'bkt/copy__uuid',
+      } as never);
+      const { result } = renderHook(() => useConversations(), {
+        wrapper: ConversationsProvider,
+      });
+      await waitFor(() => expect(result.current.conversations).toHaveLength(3));
+      await act(async () => {
+        await result.current.duplicateConversation(id);
+      });
+    };
+
+    it.each([
+      ['a list id', 'conversations/bkt/gpt-4o__50%2525%20done%252FQ1__r1'],
+      ['a route id', 'bkt/gpt-4o__50%2525%20done%252FQ1__r1'],
+    ])(
+      'sends the bucket-qualified path decoded exactly once for %s',
+      async (_kind, id) => {
+        await duplicate(id);
+
+        expect(conversationsApi.duplicateConversation).toHaveBeenCalledWith(
+          'bkt/gpt-4o__50%25 done%2FQ1__r1',
+        );
+      },
+    );
+
+    it('sends a name with spaces as plain text', async () => {
+      await duplicate('conversations/bkt/gpt-4o__My%20chat__r2');
+
+      expect(conversationsApi.duplicateConversation).toHaveBeenCalledWith(
+        'bkt/gpt-4o__My chat__r2',
+      );
+    });
+  });
+
   describe('ConversationsContext — watchForDisplayNameUpdate', () => {
     const buildUpdateEventStream = (
       events: Array<{ action: string; url?: string }> = [{ action: 'UPDATE' }],
@@ -1664,6 +1701,33 @@ describe('ConversationsContext', () => {
       expect(conversationsApi.watchConversation).toHaveBeenCalledWith(
         'applications/bucket/My App__0.0.1__title__uuid',
         expect.anything(),
+      );
+    });
+
+    it('decodes a route id with literal percent escapes exactly once', async () => {
+      vi.mocked(conversationsApi.watchConversation).mockResolvedValueOnce(
+        buildUpdateEventStream([
+          {
+            action: 'UPDATE',
+            url: 'conversations/bkt/gpt-4o__50%2525%20done%252FQ1__r1',
+          },
+        ]),
+      );
+      vi.mocked(conversationsApi.getConversation).mockResolvedValueOnce({
+        name: 'New Name',
+      } as never);
+
+      const onUpdated = await startWatch(
+        'bkt/gpt-4o__50%2525%20done%252FQ1__r1',
+      );
+
+      await waitFor(() => expect(onUpdated).toHaveBeenCalledWith('New Name'));
+      expect(conversationsApi.watchConversation).toHaveBeenCalledWith(
+        'gpt-4o__50%25 done%2FQ1__r1',
+        expect.anything(),
+      );
+      expect(conversationsApi.getConversation).toHaveBeenCalledWith(
+        'bkt/gpt-4o__50%25 done%2FQ1__r1',
       );
     });
 

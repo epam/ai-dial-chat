@@ -4,9 +4,9 @@ import {
 } from '@epam/ai-dial-chat-hooks/conversation';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { useEffect, useMemo } from 'react';
-import { normalizeConversationId } from '../../constants/routes';
 import { useUser } from '../../context/auth/UserContext';
 import { StorageKey } from '../../types/storage-key';
+import { toPanelConversationId } from '../../utils/conversation-id-match';
 import { useUiFeature } from '../useUiFeature';
 
 /*
@@ -16,7 +16,10 @@ import { useUiFeature } from '../useUiFeature';
  * The draft logic lives in `@epam/ai-dial-chat-hooks`; the facts below are
  * host-owned and so live here: drafts are tab-scoped (`sessionStorage`), keyed
  * per user so another account on the same tab never sees them, and indexed by
- * the canonical conversation id so route and API id forms share one entry.
+ * the panel id (the bucket-qualified path decoded exactly once) so route, list
+ * and DIAL Core id forms share one entry. Route ids are encoded, so keying by
+ * the raw id would split one conversation's draft between two keys. Stored
+ * keys are panel ids already: read them back with `draftKeyToPanelConversationId`.
  * The store is stateless over storage, so every caller can build its own.
  *
  * An `undefined` store turns every draft handler into a no-op, so the feature
@@ -36,7 +39,7 @@ export const useConversationDraftStore = ():
         ? createWebStorageConversationDraftStore({
             getStorage: () => window.sessionStorage,
             storageKey: `${StorageKey.ConversationDrafts}:${sub}`,
-            normalizeId: normalizeConversationId,
+            normalizeId: toPanelConversationId,
           })
         : undefined,
     [sub],
@@ -48,3 +51,10 @@ export const useConversationDraftStore = ():
 
   return isEnabled ? store : undefined;
 };
+
+/**
+ * Maps a stored draft key to the panel id it marks. Keys are written as panel
+ * ids, so this is the identity: running them through `toPanelConversationId`
+ * again would decode a literal `%25` or `%2F` in a name a second time.
+ */
+export const draftKeyToPanelConversationId = (key: string): string => key;

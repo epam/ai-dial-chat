@@ -2,7 +2,6 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
-import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
@@ -64,6 +63,7 @@ import {
   buildProjectHeadersForPath,
   qualifySessionConversationPath,
   resolveConversationLocation,
+  toConversationRequestPath,
 } from '../utils/conversation.utils';
 import { assertModelNotHidden } from '../utils/hidden-model';
 import { ForegroundDeferredWrites } from './foreground-deferred-writes';
@@ -261,7 +261,7 @@ export class ConversationStreamingService {
     );
     const resourceUrl = buildConversationUrl(
       bucket,
-      encodeDialResourcePath(subPath),
+      toConversationRequestPath(subPath),
     );
     this.logger.debug(
       `watchConversation subscribing to resource: ${resourceUrl}`,

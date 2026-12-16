@@ -24,6 +24,7 @@ const SidebarValueContext = createContext<{ revision: number }>({
 
 const mocks = vi.hoisted(() => ({
   panelCommits: 0,
+  activeConversationId: undefined as string | undefined,
   closeSourcesPanel: () => undefined,
   closePanel: vi.fn(),
   togglePanel: () => undefined,
@@ -123,10 +124,13 @@ vi.mock(
   async () => {
     const { memo } = await import('react');
     return {
-      default: memo(() => {
-        mocks.panelCommits += 1;
-        return null;
-      }),
+      default: memo(
+        ({ activeConversationId }: { activeConversationId?: string }) => {
+          mocks.panelCommits += 1;
+          mocks.activeConversationId = activeConversationId;
+          return null;
+        },
+      ),
     };
   },
 );
@@ -221,6 +225,25 @@ describe('app', () => {
 
       expect(mocks.panelCommits).toBe(commitsAfterMount);
     });
+  });
+
+  describe('App — active conversation id', () => {
+    it.each([
+      ['bkt/gpt-4o__50%2525%20done%252FQ1__r1'],
+      ['bkt/gpt-4o__My%20chat__r2'],
+    ])(
+      'passes the panel the encoded route id %s, the form of its list ids',
+      async (id) => {
+        render(
+          <MemoryRouter initialEntries={[`/conversations/${id}`]}>
+            <App />
+          </MemoryRouter>,
+        );
+        await screen.findByRole('main');
+
+        expect(mocks.activeConversationId).toBe(id);
+      },
+    );
   });
 
   describe('App — attachment canvas container mounting', () => {

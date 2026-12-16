@@ -154,6 +154,8 @@ The service SHALL collect unique DIAL file resource URLs from:
 
 Both `url` and `reference_url` fields SHALL be considered. Only URLs starting with `files/` are shareable DIAL resources; public/external URLs and inline `data` attachments SHALL NOT be added to the sharing request. A URL fragment such as `#page=2` identifies a view within a file rather than a distinct resource and SHALL be removed before deduplication and sharing.
 
+Each related url SHALL then be canonicalised before deduplication, the bucket filter and `shareResource`: its segments are decoded once with `toPlainDialPath` and percent-encoded again with `encodeDialFilePath` (`apps/chat-api/src/files/dial-resource-path.util.ts`), the rule conversation publish already applies. A url stored raw (for example `files/owner-bucket/my report.pdf`, as a scheduler or a model can write it) and its encoded spelling therefore become one resource, and a raw space never reaches DIAL Core, whose URI check would reject the whole request.
+
 The conversation resource SHALL remain the first item in `shareResource.resources`, followed by each unique related file resource in first-seen order. Every related resource SHALL receive the same resolved permissions as the conversation (`READ` for view access, `READ` and `WRITE` for edit access).
 
 If the conversation read throws, returns an upstream error, or returns no conversation data, link creation SHALL fail through the existing DIAL error-mapping behavior and `shareResource` SHALL NOT be called with an incomplete resource set.
@@ -186,6 +188,13 @@ If the conversation read throws, returns an upstream error, or returns no conver
 
 - **WHEN** DIAL Core rejects or fails the conversation read performed before sharing
 - **THEN** link creation fails through the existing DIAL error mapper and `shareResource` is not called
+
+#### Scenario: A raw attachment url is shared encoded
+
+- **GIVEN** an owned conversation references `files/owner-bucket/my report.pdf` in one message and `files/owner-bucket/my%20report.pdf` in another
+- **WHEN** a share link is created for that conversation
+- **THEN** `shareResource.resources` contains `files/owner-bucket/my%20report.pdf` exactly once after the conversation
+- **AND** the request to DIAL Core succeeds
 
 ### Requirement: Related file resources outside the conversation's own bucket are dropped
 
