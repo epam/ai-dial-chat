@@ -72,6 +72,15 @@ describe('DetailsPanel — favourite visibility', () => {
 });
 
 describe('DetailsPanel', () => {
+  it('marks the drawer with its public class', () => {
+    renderPanel();
+
+    const dialog = screen.getByRole('dialog');
+    // The public class is a styling contract; no Testing Library query reaches it.
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(dialog.closest('.dial-catalog-details-panel')).not.toBeNull();
+  });
+
   it('renders the details content by default', () => {
     renderPanel();
     expect(screen.getByRole('tablist')).toBeTruthy();

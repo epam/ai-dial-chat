@@ -7,8 +7,9 @@
  * exist only as stable selectors.
  *
  * The set is deliberately the catalog's layout skeleton rather than one class
- * per component: the root, the toolbar, the two card kinds, and the list view's
- * box. Everything inside a card is reached by descending from the card's class,
+ * per component: the root, the toolbar, the two card kinds, the list view's
+ * box, the Favorites strip, the details panel and its Manage trigger, and the
+ * phone Create sheet's menu and search row. Everything inside a card is reached by descending from the card's class,
  * which keeps the contract small enough to stay honest as the catalog's
  * internals change.
  *
@@ -39,4 +40,17 @@ export const CATALOG_CLASS = {
    * region gets the same selector either way.
    */
   listView: 'dial-catalog-list-view',
+  /**
+   * The Favorites strip's `section`, on the loaded strip and on its loading
+   * skeleton alike, so a host's spacing survives the hand-off between them.
+   */
+  favorites: 'dial-catalog-favorites',
+  /** The details panel: the `role="dialog"` side drawer panel. */
+  detailsPanel: 'dial-catalog-details-panel',
+  /** The details header's Manage menu button (`aria-haspopup="menu"`). */
+  detailsManageTrigger: 'dial-catalog-details-manage-trigger',
+  /** The phone Create sheet's `role="menu"` list of create options. */
+  createMenu: 'dial-catalog-create-menu',
+  /** The phone Create sheet's search row, present only when the sheet has a search. */
+  createMenuSearch: 'dial-catalog-create-menu-search',
 } as const;

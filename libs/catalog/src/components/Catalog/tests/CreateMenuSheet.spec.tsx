@@ -47,6 +47,22 @@ describe('CreateMenuSheet', () => {
     vi.clearAllMocks();
   });
 
+  it('marks the menu and its search row with their public classes', async () => {
+    render(<SearchableSheet />);
+
+    const sheet = await screen.findByRole('dialog', { name: 'Create' });
+    expect(
+      within(sheet)
+        .getByRole('menu')
+        .classList.contains('dial-catalog-create-menu'),
+    ).toBe(true);
+    const searchInput = within(sheet).getByLabelText('Find');
+    // The public class is a styling contract; no Testing Library query reaches it.
+    // eslint-disable-next-line testing-library/no-node-access
+    const searchRow = searchInput.closest('.dial-catalog-create-menu-search');
+    expect(searchRow).not.toBeNull();
+  });
+
   it('renders each option as a menu item', async () => {
     render(<SearchableSheet />);
 

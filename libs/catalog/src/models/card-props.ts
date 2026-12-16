@@ -64,6 +64,46 @@ export interface CatalogCardRenderProps {
    * grid has no click handler.
    */
   onClick?: () => void;
+  /** Whether the item is starred (`item.isStarred`). */
+  isStarred: boolean;
+  /**
+   * Whether the favorite star is offered: `false` in a read-only grid or when
+   * the grid's `isFavoriteVisible` rule hides it, otherwise `true`.
+   */
+  isFavoriteVisible: boolean;
+  /**
+   * Stars or unstars the item through the grid's `onToggleFavorite`. Absent
+   * when `isFavoriteVisible` is `false`.
+   */
+  onToggleFavorite?: (isStarred: boolean) => void;
+}
+
+/** What the `renderFavoriteCard` slot of `Catalog` and `Favorites` receives for one favorite. */
+export interface CatalogFavoriteCardRenderProps {
+  /** The favorite item to draw. */
+  item: CatalogItem;
+  /** Whether this item is the one marked as selected (`selectedItemId`). */
+  isSelected: boolean;
+  /** Whether the item is starred: `true` until the user unstars it from this card. */
+  isStarred: boolean;
+  /**
+   * Whether the card is fading out after an unstar. The strip removes it once
+   * the fade-out ends; it takes no clicks meanwhile.
+   */
+  isLeaving: boolean;
+  /** Whether the favorite star is offered for this item (the strip's `isFavoriteVisible` rule; `true` without one). */
+  isFavoriteVisible: boolean;
+  /**
+   * Stars or unstars the item. `false` plays the strip's fade-out first and
+   * reports the change once it ends; `true` reports it at once. Absent when
+   * `isFavoriteVisible` is `false`.
+   */
+  onToggleFavorite?: (isStarred: boolean) => void;
+  /**
+   * Opens the item the way a click on the built-in favorite card does. Absent
+   * when the strip has no click handler and while the card is leaving.
+   */
+  onClick?: () => void;
 }
 
 /** Props for `Card`. */

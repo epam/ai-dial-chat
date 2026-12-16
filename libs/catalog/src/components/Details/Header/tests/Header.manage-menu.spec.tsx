@@ -30,6 +30,21 @@ vi.mock('../CredentialsApiKeyOverlay/CredentialsApiKeyOverlay', async () =>
 );
 
 describe('Header', () => {
+  it('marks the Manage trigger with its public class', () => {
+    render(
+      <Header
+        item={{ ...makeItem(CatalogEntityType.Agent), isEditable: true }}
+        onEdit={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Manage' })
+        .classList.contains('dial-catalog-details-manage-trigger'),
+    ).toBe(true);
+  });
+
   it('does not render the Manage button when onEdit is not supplied and no other action applies', () => {
     render(
       <Header

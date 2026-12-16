@@ -47,6 +47,27 @@ describe('Favorites — desktop grid', () => {
     expect(screen.getByText('2 / 2')).toBeTruthy();
   });
 
+  it('draws each favorite with renderFavoriteCard instead of the built-in card', () => {
+    render(
+      <Favorites
+        items={makeItems(3)}
+        renderFavoriteCard={({ item }) => <p>{`host-${item.name}`}</p>}
+      />,
+    );
+
+    expect(getCards()).toHaveLength(0);
+    expect(screen.getAllByText(/^host-Fav \d$/)).toHaveLength(3);
+  });
+
+  it('marks the section with its public class', () => {
+    render(<Favorites items={makeItems(2)} />);
+
+    const heading = screen.getByText('Your Favorites');
+    // The public class is a styling contract; no Testing Library query reaches it.
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(heading.closest('.dial-catalog-favorites')).not.toBeNull();
+  });
+
   it('shows every favorite without a pager when pagination is hidden', () => {
     render(<Favorites items={makeItems(10)} isPaginationHidden />);
 

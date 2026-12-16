@@ -5,6 +5,18 @@
     }
   }
 
+  /* Keyboard users see the star they focus, as mouse users see it on hover. */
+  &:focus-within .emptyStarHidden {
+    opacity: 1;
+  }
+
+  /* Without hover there is no way to reveal it, so it is always shown. */
+  @media (hover: none) {
+    .emptyStarHidden {
+      opacity: 1;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .emptyStarHidden {
       transition: none !important;
