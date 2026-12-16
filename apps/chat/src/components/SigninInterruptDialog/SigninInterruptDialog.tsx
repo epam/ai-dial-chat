@@ -1,4 +1,5 @@
 import {
+  type SigninConsentRow,
   type SigninInterruptDialogFocusRequest,
   type SigninInterruptDialogLabels,
   type SigninInterruptDialogResolvedRow,
@@ -7,28 +8,37 @@ import {
   SigninInterruptDialog as SigninInterruptDialogView,
   SigninInterruptResolution,
 } from '@epam/ai-dial-catalog';
+import { ResourceAccess } from '@epam/ai-dial-chat-api-client';
 import {
+  ResourceConsentAnnouncementKind,
+  resolveConsentApplicationOrigin,
   type SigninInterruptAnnouncement,
   SigninInterruptAnnouncementKind,
   SigninInterruptRowError,
   SigninInterruptRunPhase,
 } from '@epam/ai-dial-chat-hooks/external-services';
+import { isResourceConsentEvent } from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
-import { memo, useMemo, type FC } from 'react';
+import { LiveRegion } from '@epam/ai-dial-ui-kit';
+import { memo, useCallback, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ButtonsI18nKeys,
+  ResourceConsentI18nKeys,
   ToolsetSigninI18nKeys,
 } from '../../constants/translation-keys';
 import { useFeatureFlag } from '../../context/AppConfigContext';
+import { useUser } from '../../context/auth/UserContext';
 import { useClientChannel } from '../../context/ClientChannelContext';
 import { useDeployments } from '../../context/DeploymentsContext';
+import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
 import { useExternalServiceLogin } from '../../hooks/externalServices/useExternalServiceLogin';
 import { useLanguage } from '../../hooks/language/useLanguage';
+import { useResourceConsentInterrupt } from '../../hooks/resource-consent/useResourceConsentInterrupt';
 import { useSigninInterrupt } from '../../hooks/toolsets/useSigninInterrupt';
 import { useToolsetLogin } from '../../hooks/toolsets/useToolsetLogin';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { PRIMARY_LOCALE } from '../../utils/locale';
+import { PRIMARY_LOCALE, resolveLocalizedText } from '../../utils/locale';
 import { toSigninDialogAuthType } from '../../utils/toolsets';
 
 const getRowErrorKey = (
@@ -68,8 +78,38 @@ const getAnnouncementKey = (
 const SigninInterruptDialog: FC = () => {
   const { t } = useTranslation();
   const { language } = useLanguage();
-  const { pendingEvents, reportEvent, channelId } = useClientChannel();
-  const { toolsets, refetchToolsets } = useDeployments();
+  const { pendingEvents, reportEvent, channelId, rememberConsentRefusal } =
+    useClientChannel();
+  const signinEvents = useMemo(
+    () => pendingEvents.filter((event) => !isResourceConsentEvent(event)),
+    [pendingEvents],
+  );
+  const consentEvents = useMemo(
+    () => pendingEvents.filter(isResourceConsentEvent),
+    [pendingEvents],
+  );
+  const { toolsets, refetchToolsets, items } = useDeployments();
+  const { user } = useUser();
+  const resolveCatalogIconUrl = useResolveCatalogIconUrl();
+  const getApplicationName = useCallback(
+    (applicationId: string) => {
+      const deployment = items.find((item) => item.id === applicationId);
+      return (
+        (deployment &&
+          resolveLocalizedText(deployment.displayName, language)) ||
+        applicationId.split('/').pop() ||
+        applicationId
+      );
+    },
+    [items, language],
+  );
+  const consent = useResourceConsentInterrupt({
+    pendingEvents: consentEvents,
+    channelId,
+    reportEvent,
+    rememberConsentRefusal,
+    getApplicationName,
+  });
   const { login: loginToolset, createBatchSession } = useToolsetLogin();
   const { login: loginExternalService } = useExternalServiceLogin();
   const isLiveChatInteractionUiEnabled = useUiFeature(
@@ -99,7 +139,7 @@ const SigninInterruptDialog: FC = () => {
     stopRun,
     apiKeyFocusRequest,
   } = useSigninInterrupt({
-    pendingEvents,
+    pendingEvents: signinEvents,
     toolsets,
     activeLocale: language,
     primaryLocale: PRIMARY_LOCALE,
@@ -114,6 +154,28 @@ const SigninInterruptDialog: FC = () => {
 
   const labels = useMemo(
     (): SigninInterruptDialogLabels => ({
+      consentTitle: (name) => t(ResourceConsentI18nKeys.Title, { name }),
+      multipleRequestsTitle: (count) =>
+        t(ResourceConsentI18nKeys.MultipleRequestsTitle, { count }),
+      accessAll: t(ResourceConsentI18nKeys.AccessAll),
+      accessReadOnly: t(ResourceConsentI18nKeys.AccessReadOnly),
+      accessAdminRights: t(ResourceConsentI18nKeys.AccessAdminRights),
+      originOwn: t(ResourceConsentI18nKeys.OriginOwn),
+      originPublished: t(ResourceConsentI18nKeys.OriginPublished),
+      originAdmin: t(ResourceConsentI18nKeys.OriginAdmin),
+      originShared: t(ResourceConsentI18nKeys.OriginShared),
+      allow: t(ResourceConsentI18nKeys.Allow),
+      refuse: t(ResourceConsentI18nKeys.Refuse),
+      loadingLabel: (name) => t(ResourceConsentI18nKeys.Loading, { name }),
+      loadFailed: t(ResourceConsentI18nKeys.LoadFailed),
+      reportFailed: t(ResourceConsentI18nKeys.ReportFailed),
+      grantFailed: (name) => t(ResourceConsentI18nKeys.GrantFailed, { name }),
+      statusAllowed: (name) =>
+        t(ResourceConsentI18nKeys.StatusAllowed, { name }),
+      statusRefused: (name) =>
+        t(ResourceConsentI18nKeys.StatusRefused, { name }),
+      statusExpired: (name) =>
+        t(ResourceConsentI18nKeys.StatusExpired, { name }),
       connectTitle: (name: string) =>
         t(ToolsetSigninI18nKeys.ConnectTitle, { name }),
       signInTitle: (name: string) =>
@@ -242,35 +304,92 @@ const SigninInterruptDialog: FC = () => {
     [apiKeyFocusRequest],
   );
 
+  const consentRows = useMemo(
+    (): SigninConsentRow[] =>
+      consent.rows.map((row) => ({
+        id: row.id,
+        displayName: getApplicationName(row.id),
+        iconUrl: resolveCatalogIconUrl(
+          items.find((item) => item.id === row.id)?.iconUrl,
+        ),
+        applicationId: row.id,
+        origin: resolveConsentApplicationOrigin(row.id, user?.bucket),
+        isReadOnly:
+          row.access.length === 1 && row.access[0] === ResourceAccess.Read,
+        hasAdminRights: user?.isAdmin === true,
+        isLoading: row.isLoading,
+        loadErrorMessage: row.loadError ? labels.loadFailed : undefined,
+        isProcessing: row.isProcessing,
+        isReportRetry: row.isReportRetry,
+        errorMessage: row.error ? labels.reportFailed : undefined,
+      })),
+    [
+      consent.rows,
+      getApplicationName,
+      items,
+      resolveCatalogIconUrl,
+      user?.bucket,
+      user?.isAdmin,
+      labels,
+    ],
+  );
+  const declineAllConsents = consent.declineAll;
+  const handleDeclineAll = useCallback(async () => {
+    await Promise.all([declineAll(), declineAllConsents()]);
+  }, [declineAll, declineAllConsents]);
+  const consentStatusMessage =
+    consent.announcement &&
+    (() => {
+      const { kind, name } = consent.announcement;
+      switch (kind) {
+        case ResourceConsentAnnouncementKind.Allowed:
+          return labels.statusAllowed?.(name);
+        case ResourceConsentAnnouncementKind.Refused:
+          return labels.statusRefused?.(name);
+        case ResourceConsentAnnouncementKind.Expired:
+          return labels.statusExpired?.(name);
+        case ResourceConsentAnnouncementKind.GrantFailed:
+          return labels.grantFailed?.(name);
+      }
+    })();
+
   if (!isDialogEnabled) {
     return null;
   }
 
   return (
-    <SigninInterruptDialogView
-      rows={dialogRows}
-      resolvedRows={dialogResolvedRows}
-      statusMessage={
-        announcement
-          ? t(getAnnouncementKey(announcement), { name: announcement.name })
-          : ''
-      }
-      isOfflineUsageConsentShown={isOfflineUsageConsentShown}
-      offlineUsageConsent={offlineUsageConsent}
-      onOfflineUsageConsentChange={setOfflineUsageConsent}
-      onApiKeyChange={changeApiKey}
-      onLogin={login}
-      onDecline={decline}
-      onDeclineAll={declineAll}
-      onRetryReport={retryReport}
-      onLogInAll={isToolsetLoginAllEnabled ? logInAll : undefined}
-      canLogInAll={canLogInAll}
-      run={dialogRun}
-      onContinueRun={continueRun}
-      onStopRun={stopRun}
-      apiKeyFocusRequest={focusRequest}
-      labels={labels}
-    />
+    <>
+      <LiveRegion visuallyHidden>{consentStatusMessage}</LiveRegion>
+      <SigninInterruptDialogView
+        rows={dialogRows}
+        consentRows={consentRows}
+        onAllowConsent={consent.allow}
+        onRefuseConsent={consent.refuse}
+        onRetryConsentLoad={consent.retryLoad}
+        onRetryConsentReport={consent.retryReport}
+        resolvedRows={dialogResolvedRows}
+        statusMessage={
+          announcement
+            ? t(getAnnouncementKey(announcement), { name: announcement.name })
+            : ''
+        }
+        isOfflineUsageConsentShown={isOfflineUsageConsentShown}
+        offlineUsageConsent={offlineUsageConsent}
+        onOfflineUsageConsentChange={setOfflineUsageConsent}
+        onApiKeyChange={changeApiKey}
+        onLogin={login}
+        onDecline={decline}
+        onDeclineAll={handleDeclineAll}
+        onRetryReport={retryReport}
+        onLogInAll={isToolsetLoginAllEnabled ? logInAll : undefined}
+        canLogInAll={canLogInAll}
+        run={dialogRun}
+        onContinueRun={continueRun}
+        onStopRun={stopRun}
+        apiKeyFocusRequest={focusRequest}
+        labels={labels}
+      />
+    </>
   );
 };
 

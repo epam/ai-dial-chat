@@ -1,13 +1,27 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { Popup } from '@epam/ai-dial-ui-kit';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  SigninConsentRow,
   SigninInterruptDialogProps,
   SigninInterruptDialogRow,
 } from '../../../models/signin-interrupt-dialog';
+import { ResourceConsentOrigin } from '../../../models/signin-interrupt-dialog';
 import { SigninInterruptResolution } from '../../../types/signin-interrupt';
 import { ToolsetAuthenticationType } from '../../../types/toolset-auth';
 import { SigninInterruptDialog } from '../SigninInterruptDialog';
+
+vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
+  return {
+    ...actual,
+    Popup: vi.fn((props: ComponentProps<typeof actual.Popup>) => (
+      <actual.Popup {...props} />
+    )),
+  };
+});
 
 const makeRow = (
   overrides: Partial<SigninInterruptDialogRow> = {},
@@ -76,9 +90,127 @@ describe('SigninInterruptDialog', () => {
     vi.clearAllMocks();
   });
 
-  it('renders nothing when there are no rows', () => {
-    const { container } = renderDialog({ rows: [] });
-    expect(container.innerHTML).toBe('');
+  it('keeps an empty announcement region without opening a dialog when there are no rows', () => {
+    renderDialog({ rows: [] });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  const consentRow: SigninConsentRow = {
+    id: 'applications/b/app',
+    displayName: 'Research assistant',
+    applicationId: 'applications/b/app',
+    origin: ResourceConsentOrigin.Own,
+    isReadOnly: true,
+    hasAdminRights: false,
+    isLoading: false,
+    isProcessing: false,
+    isReportRetry: false,
+  };
+
+  it('renders a single consent with its own title and kit-managed footer actions', () => {
+    const onAllowConsent = vi.fn();
+    const onRefuseConsent = vi.fn();
+    renderDialog({
+      rows: [],
+      consentRows: [consentRow],
+      onAllowConsent,
+      onRefuseConsent,
+    });
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Research assistant wants access to your data',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('group', { name: consentRow.displayName }),
+    ).toBeTruthy();
+    const popupProps = vi.mocked(Popup).mock.lastCall?.[0];
+    expect(popupProps?.footer).toBeUndefined();
+    expect(popupProps?.mainButtons).toEqual([
+      expect.objectContaining({ label: 'Refuse' }),
+      expect.objectContaining({ label: 'Allow' }),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
+    expect(onAllowConsent).toHaveBeenCalledWith(consentRow.id);
+    expect(onRefuseConsent).toHaveBeenCalledWith(consentRow.id);
+    expect(screen.queryByRole('button', { name: 'Skip the rest' })).toBeNull();
+  });
+
+  it('keeps the same announcement region after the final consent row closes', () => {
+    const { rerender } = renderDialog({
+      rows: [],
+      consentRows: [consentRow],
+    });
+    const liveRegion = screen.getByRole('status');
+    rerender(
+      <SigninInterruptDialog
+        {...baseProps({
+          rows: [],
+          statusMessage: 'Access allowed for Research assistant.',
+        })}
+      />,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status')).toBe(liveRegion);
+    expect(liveRegion.textContent).toBe(
+      'Access allowed for Research assistant.',
+    );
+  });
+
+  it('lists mixed requests with the mixed title and Skip the rest', () => {
+    renderDialog({
+      consentRows: [consentRow],
+      onAllowConsent: vi.fn(),
+      onRefuseConsent: vi.fn(),
+    });
+    expect(
+      screen.getByRole('dialog', { name: '2 requests need your answer' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'My Toolset' })).toBeTruthy();
+    expect(
+      screen.getByRole('group', { name: consentRow.displayName }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip the rest' }));
+    expect(onDeclineAll).toHaveBeenCalledOnce();
+  });
+
+  it('does not let Skip the rest reverse an in-flight or granted consent decision', () => {
+    renderDialog({
+      consentRows: [
+        {
+          ...consentRow,
+          isReportRetry: true,
+          errorMessage: 'Confirmation failed',
+        },
+      ],
+    });
+    expect(
+      screen
+        .getByRole('button', { name: 'Skip the rest' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('keeps one report retry in the single-consent footer', () => {
+    const onRetryConsentReport = vi.fn();
+    renderDialog({
+      rows: [],
+      consentRows: [
+        {
+          ...consentRow,
+          isReportRetry: true,
+          errorMessage: 'Confirmation failed',
+        },
+      ],
+      onRetryConsentReport,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryConsentReport).toHaveBeenCalledWith(consentRow.id);
+    expect(
+      screen.getByRole('button', { name: 'Refuse' }).hasAttribute('disabled'),
+    ).toBe(true);
   });
 
   describe('single API-key request', () => {
