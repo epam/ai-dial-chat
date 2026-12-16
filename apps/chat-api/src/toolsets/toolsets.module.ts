@@ -7,6 +7,7 @@ import { ToolsetsListingModule } from './listing/toolsets-listing.module';
 import { McpAppController } from './mcp-app.controller';
 import { McpAppService } from './mcp-app.service';
 import { ToolsetsMutationService } from './mutation/toolsets-mutation.service';
+import { ToolsetFoldersController } from './toolset-folders.controller';
 import { ToolsetsController } from './toolsets.controller';
 import { ToolsetsService } from './toolsets.service';
 
@@ -17,7 +18,7 @@ import { ToolsetsService } from './toolsets.service';
     ToolsetsListingModule,
     ResourceIdentityModule,
   ],
-  controllers: [ToolsetsController, McpAppController],
+  controllers: [ToolsetsController, ToolsetFoldersController, McpAppController],
   providers: [
     ToolsetsService,
     ToolsetsMutationService,

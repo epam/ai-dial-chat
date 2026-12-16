@@ -23,6 +23,7 @@ import helmet from 'helmet';
 import 'reflect-metadata';
 import { AppModule } from './app/app.module';
 import { createResponseCompressionMiddleware } from './app/response-compression';
+import { BOOT_ROUTE_CONFLICT_POLICY } from './app/route-conflict-policy';
 import { createFrontendMiddleware } from './app/static-assets';
 import { clearLegacyCookies } from './auth/cookies/cookie-options';
 import { TraceparentErrorFilter } from './common/filters/traceparent-error.filter';
@@ -85,6 +86,7 @@ async function bootstrap() {
         runtimeEnvironment['LOG_LEVEL'],
       ),
     ),
+    routeConflictPolicy: BOOT_ROUTE_CONFLICT_POLICY,
   });
 
   /*

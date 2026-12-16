@@ -607,7 +607,7 @@ export class ToolsetsApi extends runtime.BaseAPI {
       }
     }
 
-    let urlPath = `/api/v1/toolsets/folders`;
+    let urlPath = `/api/v1/toolset-folders`;
 
     const response = await this.request(
       {

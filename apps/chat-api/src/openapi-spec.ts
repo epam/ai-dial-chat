@@ -4,6 +4,7 @@ import { dirname, join } from 'path';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
+import { STRICT_ROUTE_CONFLICT_POLICY } from './app/route-conflict-policy';
 import { createOpenApiDocument } from './openapi/openapi.config';
 
 const workspaceRoot = join(__dirname, '..', '..', '..');
@@ -24,7 +25,11 @@ const ensureOpenApiEnv = () => {
 const generateOpenApiSpec = async () => {
   ensureOpenApiEnv();
 
-  const app = await NestFactory.create(AppModule, { logger: false });
+  /* Strict: a duplicate or shadowed route fails generation instead of reaching the client. */
+  const app = await NestFactory.create(AppModule, {
+    logger: false,
+    routeConflictPolicy: STRICT_ROUTE_CONFLICT_POLICY,
+  });
   const globalPrefix = process.env['API_PREFIX'] || 'api';
   const port = process.env['PORT'] || 5000;
 

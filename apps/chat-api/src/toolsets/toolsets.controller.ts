@@ -7,7 +7,6 @@ import {
   Param,
   Patch,
   Post,
-  Query,
   Req,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -15,9 +14,7 @@ import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
-  ListResourceFoldersQueryDto,
   MoveResourceDto,
-  ResourceFoldersResponseDto,
   ResourceIdResponseDto,
 } from '../common/dto/resource-folder.dto';
 import { ResourceNameConflictDto } from '../common/dto/resource-name-conflict.dto';
@@ -79,42 +76,6 @@ export class ToolsetsController {
   listToolsets(@Req() req: Request) {
     const { sub, at, bucket } = req.user as SessionUser;
     return this.toolsetsService.listToolsets(sub, at, bucket);
-  }
-
-  /* Registered before `:toolsetName` so `folders` is never read as a toolset name. */
-  @Get('folders')
-  @ApiOperation({
-    operationId: 'listToolsetFolders',
-    summary: "List the caller's toolset folders",
-    description:
-      "Lists the folders directly under `path` in the caller's own toolsets bucket. " +
-      'A folder that does not exist yet lists as empty. Not cached.',
-  })
-  @ApiDialCoreErrors()
-  @ApiResponse({
-    status: 200,
-    description: 'Folders under the requested path',
-    type: ResourceFoldersResponseDto,
-  })
-  @ApiResponse({ status: 400, description: 'Invalid folder path' })
-  @ApiResponse({
-    status: 401,
-    description: 'Not authenticated — valid session cookie required',
-  })
-  @ApiResponse({
-    status: 502,
-    description: 'DIAL Core returned an error response',
-  })
-  @ApiResponse({
-    status: 503,
-    description: 'DIAL Core is unavailable or timed out',
-  })
-  listToolsetFolders(
-    @Req() req: Request,
-    @Query() query: ListResourceFoldersQueryDto,
-  ): Promise<ResourceFoldersResponseDto> {
-    const { at } = req.user as SessionUser;
-    return this.toolsetsService.listToolsetFolders(at, query.path ?? '');
   }
 
   @Post(':toolsetName/move')

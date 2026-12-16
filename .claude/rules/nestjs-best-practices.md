@@ -14,6 +14,10 @@ description: NestJS conventions for apps/chat-api — controllers thin + Swagger
 - **Controllers are thin**: `@ApiTags` + `@Controller({ path, version })`, `@ApiOperation` +
   `@ApiResponse` for **every** status code, delegate to a service.
   Reference: `apps/chat-api/src/themes/theme.controller.ts`.
+- **No route conflicts**: duplicate routes abort boot and shadowed routes fail
+  `src/app/tests/route-conflicts.spec.ts`. Never put a literal segment beside a user-chosen
+  `:param` at the same position — give the literal route its own path. See
+  `apps/chat-api/AGENTS.md` "Route conflicts".
 - **OpenAPI is part of endpoint implementation**: handler names become generated SDK method
   names through `operationIdFactory`, so use names like `listModels`/`getCurrentUser`.
   Success `@ApiResponse` entries need `type`, `schema`, or `content`; path/query params need

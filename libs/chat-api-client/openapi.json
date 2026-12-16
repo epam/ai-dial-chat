@@ -2469,68 +2469,6 @@
         "tags": ["toolsets"]
       }
     },
-    "/api/v1/toolsets/folders": {
-      "get": {
-        "description": "Lists the folders directly under `path` in the caller's own toolsets bucket. A folder that does not exist yet lists as empty. Not cached.",
-        "operationId": "listToolsetFolders",
-        "parameters": [
-          {
-            "name": "path",
-            "required": false,
-            "in": "query",
-            "description": "Plain-text folder path to list, relative to the caller's bucket. Omit or leave empty for the root.",
-            "schema": {
-              "example": "Design",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Folders under the requested path",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResourceFoldersResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid folder path"
-          },
-          "401": {
-            "description": "Not authenticated — valid session cookie required"
-          },
-          "403": {
-            "description": "DIAL Core denied access to the resource"
-          },
-          "404": {
-            "description": "DIAL Core resource not found"
-          },
-          "409": {
-            "description": "DIAL Core reported a conflict with the current resource state"
-          },
-          "413": {
-            "description": "DIAL Core rejected the payload as too large"
-          },
-          "422": {
-            "description": "DIAL Core could not process the request"
-          },
-          "429": {
-            "description": "DIAL Core rate-limited the request"
-          },
-          "502": {
-            "description": "DIAL Core returned an error response"
-          },
-          "503": {
-            "description": "DIAL Core is unavailable or timed out"
-          }
-        },
-        "summary": "List the caller's toolset folders",
-        "tags": ["toolsets"]
-      }
-    },
     "/api/v1/toolsets/{toolsetName}/move": {
       "post": {
         "description": "Moves a toolset in the caller's own bucket into `folderPath`, never overwriting an existing toolset. Invalidates the toolset caches on success.",
@@ -3011,6 +2949,68 @@
           }
         },
         "summary": "Re-register a toolset's OAuth client",
+        "tags": ["toolsets"]
+      }
+    },
+    "/api/v1/toolset-folders": {
+      "get": {
+        "description": "Lists the folders directly under `path` in the caller's own toolsets bucket. A folder that does not exist yet lists as empty. Not cached.",
+        "operationId": "listToolsetFolders",
+        "parameters": [
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "Plain-text folder path to list, relative to the caller's bucket. Omit or leave empty for the root.",
+            "schema": {
+              "example": "Design",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Folders under the requested path",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceFoldersResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid folder path"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          },
+          "403": {
+            "description": "DIAL Core denied access to the resource"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core returned an error response"
+          },
+          "503": {
+            "description": "DIAL Core is unavailable or timed out"
+          }
+        },
+        "summary": "List the caller's toolset folders",
         "tags": ["toolsets"]
       }
     },

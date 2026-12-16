@@ -131,6 +131,19 @@ describe('ToolsetsController (integration)', () => {
       );
     });
 
+    it('reads a toolset named folders, since the folder listing lives at /toolset-folders', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/toolsets/folders')
+        .expect(200);
+
+      expect(service.getToolset).toHaveBeenCalledWith(
+        TEST_USER.sub,
+        TEST_USER.at,
+        TEST_USER.bucket,
+        'folders',
+      );
+    });
+
     it.each([
       [
         'returns 400 for a toolset name with a forbidden character (%7B)',
@@ -214,15 +227,11 @@ describe('ToolsetsController — write operations (integration)', () => {
     loginToolset: ReturnType<typeof vi.fn>;
     logoutToolset: ReturnType<typeof vi.fn>;
     repairToolset: ReturnType<typeof vi.fn>;
-    listToolsetFolders: ReturnType<typeof vi.fn>;
     moveToolset: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
     service = {
-      listToolsetFolders: vi
-        .fn()
-        .mockResolvedValue({ folders: [{ name: 'Search', path: 'Search' }] }),
       moveToolset: vi
         .fn()
         .mockResolvedValue({ id: 'toolsets/b/Search/my__0.0.1' }),
@@ -350,26 +359,6 @@ describe('ToolsetsController — write operations (integration)', () => {
         .send({ ...validBody, folderPath: 'Search' })
         .expect(400);
       expect(service.updateToolset).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('GET /api/v1/toolsets/folders', () => {
-    it('returns the folder listing, not a toolset lookup', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/api/v1/toolsets/folders')
-        .expect(200);
-      expect(res.body).toEqual({
-        folders: [{ name: 'Search', path: 'Search' }],
-      });
-      expect(service.listToolsetFolders).toHaveBeenCalledWith(TEST_USER.at, '');
-    });
-
-    it('returns 400 for a traversal path', async () => {
-      await request(app.getHttpServer())
-        .get('/api/v1/toolsets/folders')
-        .query({ path: 'a/../b' })
-        .expect(400);
-      expect(service.listToolsetFolders).not.toHaveBeenCalled();
     });
   });
 

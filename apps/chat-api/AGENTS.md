@@ -212,6 +212,32 @@ export class BadController {
 
 ---
 
+### Route conflicts
+
+Express matches routes in registration order, so a literal or parametric route registered
+first silently takes the requests of a later route that could match them. The app checks
+for this at bootstrap with NestJS's `routeConflictPolicy`, defined in
+`src/app/route-conflict-policy.ts`:
+
+| Where                                    | Duplicate | Shadow |
+| ---------------------------------------- | --------- | ------ |
+| `main.ts` (`BOOT_ROUTE_CONFLICT_POLICY`) | error     | warn   |
+| `openapi-spec.ts`, CI (`STRICT_…`)       | error     | error  |
+
+`src/app/tests/route-conflicts.spec.ts` registers every controller reachable from
+`AppModule` under the strict policy, so a new conflict fails `nx test chat-api`.
+`routeResolutionStrategy` stays at its `'declaration'` default.
+
+- Do not put a literal segment next to a user-chosen `:param` at the same position
+  (`/toolsets/folders` beside `/toolsets/:toolsetName`): the literal makes a resource with
+  that name unreachable. Give a collection-level route its own path instead, as
+  `GET /api/v1/toolset-folders` does.
+- If a shadow ever has to stay, the policy has no per-route allowlist. Switch the spec to
+  `shadow: 'warn'` with a capturing logger and compare the collected warnings against a
+  checked-in allowlist with a reason per entry; keep the boot policy unchanged.
+
+---
+
 ## 4. Services — Injectable, Logged, Configured
 
 Services MUST:
