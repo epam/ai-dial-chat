@@ -1,6 +1,7 @@
 #!/bin/sh
-# Hard gate: never let broken agent configuration or an unknown project
-# breakpoint land. Relevant staged files trigger a full semantic validation.
+# Hard gate: never let an unformatted file, broken agent configuration or an
+# unknown project breakpoint land. Relevant staged files trigger a full
+# semantic validation.
 # Bypass in emergencies with `git commit --no-verify`.
 
 if ! command -v node >/dev/null 2>&1; then
@@ -16,6 +17,21 @@ fi
 if ! command -v node >/dev/null 2>&1; then
   echo "pre-commit: Node.js is required to validate staged agent configuration files." >&2
   exit 1
+fi
+
+# Formatting: the check CI runs (`npm run format:check`, same extensions),
+# limited to the staged files so it stays fast. It reports and stops instead of
+# rewriting, so a partially staged file never has its unstaged hunks pulled
+# into the commit.
+format_files=$(git diff --cached --name-only --diff-filter=ACM |
+  grep -E '\.(ts|tsx|js|jsx|json|css|scss|md)$')
+
+if [ -n "$format_files" ] && [ -x node_modules/.bin/prettier ]; then
+  if ! printf '%s\n' "$format_files" | tr '\n' '\0' |
+    xargs -0 node_modules/.bin/prettier --check --log-level warn; then
+    echo "pre-commit: run \`npx prettier --write <file>\` on the files above, stage them, and commit again." >&2
+    exit 1
+  fi
 fi
 
 files=$(git diff --cached --name-only --diff-filter=ACM | grep -E \
