@@ -1757,7 +1757,7 @@
     "originAdmin": "From administrators",
     "originShared": "Shared application",
     "allow": "Allow",
-    "refuse": "Refuse",
+    "refuse": "Decline",
     "loading": "Loading access details for {{name}}",
     "loadFailed": "Could not load access details. Try again.",
     "grantFailed": "Could not allow access for {{name}}. The request was refused.",

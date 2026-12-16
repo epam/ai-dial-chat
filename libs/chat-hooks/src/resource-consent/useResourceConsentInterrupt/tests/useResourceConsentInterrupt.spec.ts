@@ -319,6 +319,132 @@ describe('useResourceConsentInterrupt', () => {
     expect(result.current.rows).toEqual([]);
   });
 
+  it.each(['allow', 'refuse'] as const)(
+    'keeps a question arriving during a denial undecided until a fresh %s decision',
+    async (decision) => {
+      let finishReport: () => void = () => undefined;
+      const reportEvent = vi.fn().mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishReport = resolve;
+          }),
+      );
+      const options = makeOptions({ reportEvent });
+      const { result, rerender } = renderHook(
+        (props) => useResourceConsentInterrupt(props),
+        { initialProps: options },
+      );
+      await waitFor(() =>
+        expect(result.current.rows[0]?.isLoading).toBe(false),
+      );
+      let action: Promise<void> | undefined;
+      act(() => {
+        action = result.current.refuse(application);
+      });
+      const nextEvent = event(`${application}/next-question`);
+      rerender({ ...options, pendingEvents: [event(), nextEvent, nextEvent] });
+      expect(result.current.rows[0].eventIds).toEqual([event().id]);
+      await act(async () => {
+        finishReport();
+        await action;
+      });
+      await waitFor(() =>
+        expect(result.current.rows[0]?.isLoading).toBe(false),
+      );
+      expect(reportEvent).toHaveBeenCalledTimes(1);
+      expect(result.current.rows[0].eventIds).toEqual([nextEvent.id]);
+      expect(result.current.rows[0].isReportRetry).toBe(false);
+      expect(options.getConsent).toHaveBeenCalledTimes(2);
+      await act(async () => result.current[decision](application));
+      expect(reportEvent).toHaveBeenNthCalledWith(
+        2,
+        nextEvent.id,
+        decision === 'allow'
+          ? ReportClientChannelDtoResultEnum.Success
+          : ReportClientChannelDtoResultEnum.Denied,
+        'channel',
+      );
+      expect(result.current.rows).toEqual([]);
+    },
+  );
+
+  it('retries only the declined ids and then shows later questions for a fresh decision', async () => {
+    const reportEvent = vi
+      .fn()
+      .mockRejectedValueOnce(apiError(503))
+      .mockResolvedValue(undefined);
+    const secondEvent = event(`${application}/second-question`);
+    const options = makeOptions({
+      reportEvent,
+      pendingEvents: [event(), secondEvent],
+    });
+    const { result, rerender } = renderHook(
+      (props) => useResourceConsentInterrupt(props),
+      { initialProps: options },
+    );
+    await act(async () => result.current.refuse(application));
+    expect(result.current.rows[0].eventIds).toEqual([event().id]);
+    expect(result.current.rows[0].isReportRetry).toBe(true);
+    const nextEvent = event(`${application}/next-question`);
+    rerender({
+      ...options,
+      pendingEvents: [event(), secondEvent, nextEvent, nextEvent],
+    });
+    expect(result.current.rows[0].eventIds).toEqual([event().id]);
+    await act(async () => result.current.retryReport(application));
+    expect(reportEvent).toHaveBeenCalledTimes(3);
+    expect(reportEvent).toHaveBeenLastCalledWith(
+      event().id,
+      ReportClientChannelDtoResultEnum.Denied,
+      'channel',
+    );
+    await waitFor(() => expect(result.current.rows[0]?.isLoading).toBe(false));
+    expect(result.current.rows[0].eventIds).toEqual([nextEvent.id]);
+    expect(result.current.rows[0].isReportRetry).toBe(false);
+    expect(result.current.rows[0].error).toBeUndefined();
+    expect(options.grantConsent).not.toHaveBeenCalled();
+    await act(async () => result.current.allow(application));
+    expect(options.grantConsent).toHaveBeenCalledTimes(1);
+    expect(reportEvent).toHaveBeenNthCalledWith(
+      4,
+      nextEvent.id,
+      ReportClientChannelDtoResultEnum.Success,
+      'channel',
+    );
+    expect(result.current.rows).toEqual([]);
+  });
+
+  it('does not reopen a later question removed before the denial finishes', async () => {
+    let finishReport: () => void = () => undefined;
+    const reportEvent = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishReport = resolve;
+        }),
+    );
+    const options = makeOptions({ reportEvent });
+    const { result, rerender } = renderHook(
+      (props) => useResourceConsentInterrupt(props),
+      { initialProps: options },
+    );
+    let action: Promise<void> | undefined;
+    act(() => {
+      action = result.current.refuse(application);
+    });
+    rerender({
+      ...options,
+      pendingEvents: [event(), event(`${application}/next-question`)],
+    });
+    rerender(options);
+    await act(async () => {
+      finishReport();
+      await action;
+    });
+    expect(reportEvent).toHaveBeenCalledTimes(1);
+    expect(options.getConsent).toHaveBeenCalledTimes(1);
+    expect(result.current.rows).toEqual([]);
+  });
+
   it('reloads failed consent details without granting', async () => {
     const getConsent = vi
       .fn()

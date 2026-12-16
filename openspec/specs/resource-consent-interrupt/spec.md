@@ -86,7 +86,7 @@ Refusal SHALL apply only to the current question ids. The provider SHALL NOT ret
 - `reportEvent(eventId, result, channelId?)`: answers the question on the channel.
 - `channelId`.
 
-It SHALL NOT construct or configure a client, read routes, app contexts, storage, i18n or feature flags. It SHALL group pending questions by `askingAppId` into one row per asking application. Allow and Refuse answer every question id merged into that row. A question that arrives while its application's row is pending SHALL join that row.
+It SHALL NOT construct or configure a client, read routes, app contexts, storage, i18n or feature flags. It SHALL group pending questions by `askingAppId` into one row per asking application. Allow and Decline answer every question id merged into that row. A question that arrives while its application's row is idle or allowing access SHALL join that row. A question arriving while a denial is being reported or awaiting Retry SHALL remain undecided in a separate queue until the earlier decision's reports finish.
 
 Before grouping or loading, the hook SHALL enforce `application === askingAppId` using the shared self-consent policy. It SHALL report foreign targets `denied` without creating a row or reading or granting consent, even if a host passes them directly. A failed automatic denial remains best-effort with no retry UI. Valid rows SHALL use `id: askingAppId` as the single canonical application identity for status reads and grants.
 
@@ -158,17 +158,29 @@ While an action runs, the row SHALL be `aria-busy` and its actions disabled.
 - **WHEN** the `success` report answers `404`
 - **THEN** the row disappears without a retry and "<name> stopped waiting for your answer." is announced
 
-### Requirement: Refuse answers `denied` for the current questions only
+### Requirement: Decline answers `denied` for the current questions only
 
-Refuse SHALL report `denied` for every id of the row, remove the row and announce `resourceConsent.statusRefused`. It SHALL NOT suppress later questions from that application. A failed report SHALL keep the row with `resourceConsent.reportFailed` and a report-only Retry, except that a terminal `4xx` other than `408` or `429` removes it as for Allow.
+Decline SHALL fix the set of question ids when clicked and report `denied` only for those ids, then announce `resourceConsent.statusRefused`. It SHALL NOT suppress later questions from that application. A failed report SHALL keep only the outstanding declined ids in the row with `resourceConsent.reportFailed` and a report-only Retry. A terminal `4xx` other than `408` or `429` resolves the declined ids as for Allow. Once all declined ids finish, the row SHALL disappear or, if later questions are still pending, become a fresh question row with reloaded access details and enabled Allow/Decline actions. Later ids SHALL NOT inherit the earlier denial, including on Retry.
 
-#### Scenario: Refuse
-- **WHEN** the user clicks Refuse and the report succeeds
+#### Scenario: Decline
+- **WHEN** the user clicks Decline and the report succeeds
 - **THEN** `denied` is reported, the row disappears, "Access refused for <name>." is announced, and the application's next valid question with a different id can show a new row immediately
 
-#### Scenario: Refuse report fails
+#### Scenario: Decline report fails
 - **WHEN** the `denied` report fails with a `5xx`
 - **THEN** the row stays with a report error and Retry; retry preserves the denied decision and does not grant consent
+
+#### Scenario: New question during a denial report
+- **WHEN** a new question id arrives from the same application while its earlier denial is being reported
+- **THEN** only the ids selected by Decline are reported denied, and after their reports finish the still-pending new ids show a fresh row for an independent Allow/Decline decision
+
+#### Scenario: New question while a denial awaits Retry
+- **WHEN** a denial report fails and a new question id arrives before the user retries
+- **THEN** Retry reports only the outstanding declined ids, and when those reports finish the new ids show a fresh question row without inheriting the denial
+
+#### Scenario: A queued question leaves before the denial finishes
+- **WHEN** a question arrives during a denial and leaves the pending list before the declined reports finish
+- **THEN** it is neither reported denied nor reopened as a fresh row
 
 ### Requirement: The consent row shows who asks and for what
 
@@ -190,7 +202,7 @@ The existing "Skip the rest" action (`toolsetSignin.skipRest`, shown when more t
 
 New strings are `*Labels` fields with English defaults in `libs/catalog`, filled by the app with `t()` from the `ResourceConsentI18nKeys` enum (`resourceConsent.*` in `apps/chat/src/i18n/locales/en.json`): `title`, `multipleRequestsTitle`, `accessAll`, `accessReadOnly`, `accessAdminRights`, `originOwn`, `originPublished`, `originAdmin`, `originShared`, `allow`, `refuse`, `loading`, `loadFailed`, `grantFailed`, `reportFailed`, `statusAllowed`, `statusRefused`, `statusExpired`. Retry reuses `buttons.retry`.
 
-Accessibility: each row is a `role="group"` named by the application's name; Allow and Refuse are text-labelled kit buttons named by their labels; consent outcomes and sign-in/loading progress are announced through separate always-mounted `LiveRegion` instances, so a later sign-in update does not repeat a resolved consent announcement; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
+Accessibility: each row is a `role="group"` named by the application's name; Allow and Decline are text-labelled kit buttons named by their labels (`resourceConsent.refuse` retains its key and displays "Decline"); consent outcomes and sign-in/loading progress are announced through separate always-mounted `LiveRegion` instances, so a later sign-in update does not repeat a resolved consent announcement; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
 
 Gating: the row exists only where the client channel exists (`liveChatInteraction`, `FeatureKey.LiveChatInteraction`) and the overlay allows the dialog (`OverlayFeature.LiveChatInteraction`); no new feature key or role.
 

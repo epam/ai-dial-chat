@@ -4331,7 +4331,11 @@ late actions from the replacement's questions.
 `UseResourceConsentInterruptResult` exposes memoized `rows`, `announcement` and
 stable `allow`, `refuse`, `retryLoad`, `retryReport`, `declineAll` actions. Allow
 grants first, then reports success; grant failure reports denied. Refuse reports
-denied for the current questions without suppressing later requests. Skip-all
+denied for the current questions without suppressing later requests. Questions
+arriving while denial is reporting or awaiting Retry remain undecided in a
+separate queue. Once the declined reports finish, the queued questions form a
+fresh row with reloaded access details and enabled Allow/Decline actions. Retry
+never applies the earlier denial to those queued ids. Skip-all
 denies idle rows. Report `4xx`, except `408` and `429`, resolves the
 row as expired; network, timeout, rate-limit and server failures retain only
 outstanding ids for a report-only retry that

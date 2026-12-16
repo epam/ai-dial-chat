@@ -2580,14 +2580,14 @@ the catalog never looks up the current user or the application's bucket.
 `applicationId`, `origin`, `isReadOnly`, `hasAdminRights`, `isLoading`, optional
 `loadErrorMessage`, `isProcessing`, `isReportRetry` and optional `errorMessage`.
 The internal memoized row receives only resolved values and callbacks; it never
-fetches data. One consent alone uses `consentTitle(name)` and Refuse/Allow in the
+fetches data. One consent alone uses `consentTitle(name)` and Decline/Allow in the
 footer. Mixed lists and multiple consents use `multipleRequestsTitle(total)`
 and list consents after sign-ins. Sign-in-only titles and actions are unchanged.
 
 Bind `onAllowConsent`, `onRefuseConsent`, `onRetryConsentLoad` and
 `onRetryConsentReport` to the host's headless actions. Load errors retry only
 the access read; confirmation errors retry only the already-made decision.
-Allow is disabled until details load; Refuse stays usable while they load.
+Allow is disabled until details load; Decline stays usable while they load.
 Processing disables both actions. A report retry cannot reverse the decision.
 "Skip the rest" calls `onDeclineAll`; the host denies both request kinds without
 remembering consent refusals. It is disabled while a consent is processing or
@@ -2595,7 +2595,7 @@ awaiting a report retry, so it cannot reverse an in-flight grant.
 
 Only access details load behind a two-line kit skeleton, independently timed
 with `useSkeletonTiming` and crossfaded into content. Name, avatar, full id,
-origin and Refuse remain real. The dialog's always-mounted `LiveRegion` sits
+origin and Decline remain real. The dialog's always-mounted `LiveRegion` sits
 outside the popup and announces timed loading, errors and the host's
 `statusMessage`, including after the last row closes. Actions stack on phones
 and use an inline row from 768px; identity and actions follow document direction.
@@ -2613,7 +2613,7 @@ Consent labels and their English defaults are:
 | `originPublished`              | Published application                                           |
 | `originAdmin`                  | From administrators                                             |
 | `originShared`                 | Shared application                                              |
-| `allow`, `refuse`              | Allow, Refuse                                                   |
+| `allow`, `refuse`              | Allow, Decline                                                  |
 | `loadingLabel(name)`           | `Loading access details for {{name}}`                           |
 | `loadFailed`                   | Could not load access details. Try again.                       |
 | `reportFailed`                 | Could not confirm your answer. Try again.                       |
