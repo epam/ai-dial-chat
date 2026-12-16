@@ -6,6 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const NO_BUDGETS: UserBudgetDto[] = [];
 
+const toError = (reason: unknown): Error =>
+  reason instanceof Error ? reason : new Error(String(reason));
+
 /** Host-supplied calls {@link useUserBudgets} loads and saves through. */
 export interface UserBudgetsApi {
   /** Reads the budgets (packages) the caller holds and the caller's default pick. */
@@ -24,6 +27,18 @@ export interface UseUserBudgetsResult {
   selectedBudget: string | null;
   /** Whether DIAL Core refuses model calls that declare no budget. `false` until the first load succeeds. */
   budgetMandatory: boolean;
+  /**
+   * The cost object the caller's model calls are charged to, as DIAL Core reports it on the budgets
+   * response; `undefined` until a read succeeds and when DIAL Core omits it (spending limits off).
+   */
+  costObject: string | undefined;
+  /** `true` once any read has succeeded, and stays `true` when a later read fails. */
+  hasLoaded: boolean;
+  /**
+   * The error of the latest read, or `undefined`. It is cleared when a read starts and when one succeeds,
+   * so it reflects only a read that began after the consumer last looked.
+   */
+  loadError: Error | undefined;
   /** `true` while a read is in flight, the first one included. */
   isLoading: boolean;
   /** Reads the budgets again. The last value stays in use while the read runs and if it fails. */
@@ -44,12 +59,14 @@ export interface UseUserBudgetsResult {
 /**
  * Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`, and saves the pick
  * as the default budget. A newer read supersedes an older one, so a slow reply never overwrites fresher
- * data. A failed read keeps the last value; a failed first read leaves the list empty.
+ * data. A failed read keeps the last value and is reported through `loadError`; a failed first read leaves
+ * the list empty and `hasLoaded` false.
  * @param api - the host-supplied `getUserBudgets` and `putUserDefaultBudget` calls
  */
 export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
   const [data, setData] = useState<UserBudgetsResponseDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<Error | undefined>(undefined);
   const [reloadToken, setReloadToken] = useState(0);
   const apiRef = useRef(api);
   apiRef.current = api;
@@ -67,11 +84,16 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
     hasUncoveredReportRef.current = false;
     const load = async () => {
       setIsLoading(true);
+      setLoadError(undefined);
       try {
         const response = await apiRef.current.getUserBudgets();
-        if (!cancelled) setData(response);
-      } catch {
-        // A failed read keeps the last value and shows no error state, as the spec requires.
+        if (!cancelled) {
+          setData(response);
+          setLoadError(undefined);
+        }
+      } catch (reason) {
+        // A failed read keeps the last value; the consumer decides how to surface `loadError`.
+        if (!cancelled) setLoadError(toError(reason));
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -115,11 +137,21 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
       budgets: data?.budgets ?? NO_BUDGETS,
       selectedBudget: data?.defaultBudget == null ? null : data.defaultBudget,
       budgetMandatory: data?.budgetMandatory ?? false,
+      costObject: data?.costObject,
+      hasLoaded: data != null,
+      loadError,
       isLoading,
       reload,
       saveDefaultBudget,
       notifyGenerationCompleted,
     }),
-    [data, isLoading, reload, saveDefaultBudget, notifyGenerationCompleted],
+    [
+      data,
+      isLoading,
+      loadError,
+      reload,
+      saveDefaultBudget,
+      notifyGenerationCompleted,
+    ],
   );
 };

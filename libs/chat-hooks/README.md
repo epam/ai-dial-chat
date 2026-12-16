@@ -3357,6 +3357,9 @@ Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`
 - `budgets` is DIAL Core's list in Core's order, empty until the first load succeeds.
 - `selectedBudget` is the response's `defaultBudget`, `null` when it is `null` or absent.
 - `budgetMandatory` is forwarded as received (`false` until the first load succeeds). The response's `autoBudgetSelection` is not returned: under `budgetMandatory` DIAL Core refuses a call that indicates no budget before it would pick one, so no consumer needs it.
+- `costObject` is the response's top-level `costObject`, the cost object the caller's model calls are charged to. It is `undefined` until a read succeeds and when DIAL Core omits it (spending limits off). See `resolveChargedCostObject`.
+- `hasLoaded` is `true` once any read has succeeded and stays `true` when a later read fails. Unlike `isLoading`, which is `true` on every read, it separates "not loaded yet" from "loaded and empty".
+- `loadError` is the `Error` of the latest read (a non-`Error` rejection is wrapped), or `undefined`. It is cleared when a read starts and when one succeeds. A failed first read leaves `hasLoaded` `false`, `budgets` empty and `loadError` set.
 - A failed read keeps the last value, and a newer read supersedes an older one.
 - `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
 - `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
@@ -3369,7 +3372,15 @@ import {
   putUserDefaultBudget,
 } from './server-api/user-budgets.api';
 
-const { budgets, selectedBudget, saveDefaultBudget, reload } = useUserBudgets({
+const {
+  budgets,
+  selectedBudget,
+  costObject,
+  hasLoaded,
+  loadError,
+  saveDefaultBudget,
+  reload,
+} = useUserBudgets({
   getUserBudgets,
   putUserDefaultBudget,
 });

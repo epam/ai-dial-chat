@@ -36,13 +36,13 @@ and docs: lib helpers, then the provider, then the page. Slice 5 is integration 
   - document `resolveChargedCostObject`.
 
   Verification: `npm run validate:docs`.
-- [ ] 2.7 Run `npm run verify:changed` for slices 1–2. `UsageTab` still compiles against the new `mapBudgetsToDashboard`: pass `{ budgets: [], costObject }` temporarily only if needed. Slice 4 replaces it.
+- [x] 2.7 Run `npm run verify:changed` for slices 1–2. `UsageTab` still compiles against the new `mapBudgetsToDashboard`: pass `{ budgets: [], costObject }` temporarily only if needed. Slice 4 replaces it.
 
 ## 3. Provider reports load state and `costObject`
 
-- [ ] 3.1 In `libs/chat-hooks/src/budgets/useUserBudgets.ts`, add `hasLoaded`, `loadError` (cleared when a read starts and when one succeeds) and `costObject` (from the response) to `UseUserBudgetsResult`, with JSDoc. Keep the last value on failure and keep `isLoading` semantics. Extend `libs/chat-hooks/src/budgets/tests/useUserBudgets.spec.ts` with cases for: a failed first read (`hasLoaded` false, `loadError` set, list empty); a failed reload after success (list kept, `hasLoaded` true, `loadError` set); a new read clearing `loadError`; and `costObject` forwarded or `undefined`. Verification: `npm run test:file -- libs/chat-hooks/src/budgets/tests/useUserBudgets.spec.ts`.
-- [ ] 3.2 In `apps/chat/src/context/UserBudgetsContext.tsx`, add `costObject`, `hasLoaded` and `loadError` to `UserBudgetsContextValue` and to the memoised value. Extend `apps/chat/src/context/tests/UserBudgetsContext.spec.tsx` so the new fields are exposed and a startup `503` still leaves no package state. Verification: `npm run test:file -- apps/chat/src/context/tests/UserBudgetsContext.spec.tsx`.
-- [ ] 3.3 Update `libs/chat-hooks/README.md` `useUserBudgets` section with the new fields. Verification: `npm run validate:docs`.
+- [x] 3.1 In `libs/chat-hooks/src/budgets/useUserBudgets.ts`, add `hasLoaded`, `loadError` (cleared when a read starts and when one succeeds) and `costObject` (from the response) to `UseUserBudgetsResult`, with JSDoc. Keep the last value on failure and keep `isLoading` semantics. Extend `libs/chat-hooks/src/budgets/tests/useUserBudgets.spec.ts` with cases for: a failed first read (`hasLoaded` false, `loadError` set, list empty); a failed reload after success (list kept, `hasLoaded` true, `loadError` set); a new read clearing `loadError`; and `costObject` forwarded or `undefined`. Verification: `npm run test:file -- libs/chat-hooks/src/budgets/tests/useUserBudgets.spec.ts`.
+- [x] 3.2 In `apps/chat/src/context/UserBudgetsContext.tsx`, add `costObject`, `hasLoaded` and `loadError` to `UserBudgetsContextValue` and to the memoised value. Extend `apps/chat/src/context/tests/UserBudgetsContext.spec.tsx` so the new fields are exposed and a startup `503` still leaves no package state. Verification: `npm run test:file -- apps/chat/src/context/tests/UserBudgetsContext.spec.tsx`.
+- [x] 3.3 Update `libs/chat-hooks/README.md` `useUserBudgets` section with the new fields. Verification: `npm run validate:docs`.
 
 ## 4. Usage page reads budgets from the provider
 
