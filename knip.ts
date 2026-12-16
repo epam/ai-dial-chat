@@ -1,6 +1,10 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { KnipConfiguration, WorkspaceProjectConfig } from 'knip';
+import type {
+  KnipConfig,
+  KnipConfiguration,
+  WorkspaceProjectConfig,
+} from 'knip';
 
 /*
  * Knip reachability analysis for the monorepo: unused files, exports, types,
@@ -19,16 +23,6 @@ import type { KnipConfiguration, WorkspaceProjectConfig } from 'knip';
  */
 
 const SOURCE_EXTENSIONS = '{js,jsx,mjs,cjs,ts,tsx,mts,cts}';
-
-/*
- * Knip's Vite/Vitest plugins register a lib's `build.lib.entry` (its
- * `src/index.ts` and entry points) as development entries, and
- * `--production` drops every path matching a development entry, even one
- * also listed as a `!` entry. With the plugins on, the production run
- * reports every lib as unused. They are turned off for libs in that run
- * only; the comprehensive run keeps them for the test and config entries.
- */
-const IS_PRODUCTION_RUN = process.argv.includes('--production');
 
 /* Folders beside `src/` that hold tests and tooling, never shipped code. */
 const NON_PRODUCTION_FOLDERS = [
@@ -125,14 +119,27 @@ const WORKSPACE_OVERRIDES: Record<string, WorkspaceOverride> = {
   },
 };
 
-const toWorkspaceConfig = (dir: string): WorkspaceProjectConfig => {
+/*
+ * Knip's Vite/Vitest plugins register a lib's `build.lib.entry` (its
+ * `src/index.ts` and entry points) as development entries, and a production
+ * run drops every path matching a development entry, even one also listed
+ * as a `!` entry. With the plugins on, a production run no longer treats a
+ * lib's entry points as public API: it reports the symbols they export as
+ * unused exports and types, and on Windows it also reports the lib files
+ * themselves as unused. The plugins are turned off for libs in a production
+ * run only; the comprehensive run keeps them for the test and config entries.
+ */
+const toWorkspaceConfig = (
+  dir: string,
+  isProductionRun: boolean,
+): WorkspaceProjectConfig => {
   const { entry, nonProduction, ignoreUnresolved } =
     WORKSPACE_OVERRIDES[dir] ?? {};
   return {
     ...(entry && { entry }),
     project: packageProject(dir, nonProduction),
     ...(ignoreUnresolved && { ignoreUnresolved }),
-    ...(IS_PRODUCTION_RUN &&
+    ...(isProductionRun &&
       dir.startsWith('libs/') && {
         vite: false,
         vitest: false,
@@ -140,18 +147,25 @@ const toWorkspaceConfig = (dir: string): WorkspaceProjectConfig => {
   };
 };
 
-const packageWorkspaces = Object.fromEntries(
-  ['apps', 'libs']
-    .flatMap((parent) =>
-      readdirSync(parent, { withFileTypes: true })
-        .filter((dirent) => dirent.isDirectory())
-        .map((dirent) => `${parent}/${dirent.name}`),
-    )
-    .filter((dir) => existsSync(join(dir, 'package.json')))
-    .map((dir) => [dir, toWorkspaceConfig(dir)]),
-);
+const toPackageWorkspaces = (
+  isProductionRun: boolean,
+): Record<string, WorkspaceProjectConfig> =>
+  Object.fromEntries(
+    ['apps', 'libs']
+      .flatMap((parent) =>
+        readdirSync(parent, { withFileTypes: true })
+          .filter((dirent) => dirent.isDirectory())
+          .map((dirent) => `${parent}/${dirent.name}`),
+      )
+      .filter((dir) => existsSync(join(dir, 'package.json')))
+      .map((dir) => [dir, toWorkspaceConfig(dir, isProductionRun)]),
+  );
 
-const config: KnipConfiguration = {
+/*
+ * Knip calls an exported function with its parsed CLI arguments, so
+ * `--production`, `-p` and `--strict` (which implies production) all count.
+ */
+const config: KnipConfig = ({ production, strict }): KnipConfiguration => ({
   webpack: false,
   ignoreFiles: ['openspec/**'],
   rules: {
@@ -184,11 +198,6 @@ const config: KnipConfiguration = {
       ignoreDependencies: [
         /* Vite alias target in `apps/chat` and `libs/chat-shared` configs. */
         'micromark-extension-llm-math',
-        /* Peers of `@nx/react`, whose Babel preset `libs/usage-dashboard/.babelrc` uses. */
-        '@babel/core',
-        '@babel/preset-react',
-        /* Peer of `@nx/webpack`, `autoprefixer` and the CSS loaders. */
-        'postcss',
         /* Generators run through `nx g`, never imported. */
         '@nestjs/schematics',
         '@nx/nest',
@@ -197,8 +206,8 @@ const config: KnipConfiguration = {
       /* `tsconfig.base.json` `types: ["*"]`: TypeScript 6's "all `@types`". */
       ignoreUnresolved: [/^\*$/],
     },
-    ...packageWorkspaces,
+    ...toPackageWorkspaces(Boolean(production || strict)),
   },
-};
+});
 
 export default config;

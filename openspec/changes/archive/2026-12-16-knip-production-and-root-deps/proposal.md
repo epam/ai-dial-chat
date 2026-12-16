@@ -21,7 +21,7 @@ Refactoring item B23, the follow-up of B19 (`chat-api-dependency-cleanup`). Both
 
 **Production run (`knip.ts`)**
 
-- Turn off the `vite` and `vitest` plugins for `libs/*` workspaces in the production run only, detected from `process.argv`. Each lib's production entries still come from its manifest `exports`, through Knip's source mapping. The comprehensive run keeps both plugins, which it needs to discover specs and configs.
+- Turn off the `vite` and `vitest` plugins for `libs/*` workspaces in the production run only, detected from the parsed CLI arguments Knip passes to the config function. Each lib's production entries still come from its manifest `exports`, through Knip's source mapping. The comprehensive run keeps both plugins, which it needs to discover specs and configs.
 - Mark `libs/attachment-canvas/src/utils/vite-external-matcher.ts` as non-production. Only that lib's `vite.config.mts` imports it.
 - Make `apps/chat/src/server-api/custom-api.api.ts` a production entry of `apps/chat`. The `configured-core-api-operations` spec requires this adapter as the extension point for host features, and no screen calls it yet.
 
@@ -34,10 +34,9 @@ Refactoring item B23, the follow-up of B19 (`chat-api-dependency-cleanup`). Both
 - Add `tools/*-consumer-fixture/vite.config.mts` and `tools/*-consumer-fixture/src/main.tsx` as root entries. The fixtures' scripts run Vite on them.
 - Declare `tsconfig-paths-webpack-plugin` in root `devDependencies`, at the version already installed. `npm run start:api:dev` loads it through `webpack.hmr.config.js`, and today it arrives only transitively.
 - Remove `import '@testing-library/jest-dom/vitest'` from `libs/navigation-panel/src/components/UserMenu/tests/UserMenuActions.spec.tsx`, and replace its one matcher, `toHaveFocus()`, with `expect(document.activeElement).toBe(trigger)` as the other lib specs do. The package is installed only through `storybook`, and no other spec uses it.
+- Remove `@babel/core`, `@babel/preset-react` and `postcss` from root `devDependencies`, and delete `libs/usage-dashboard/.babelrc`. `@nx/react` has no Babel peers, `@nx/js` and `@nx/webpack` install `@babel/core` and `postcss` as regular dependencies, and `@vitejs/plugin-react` 6 compiles with Oxc, so no build reads the `.babelrc`.
 - Add documented root `ignoreDependencies` entries for the packages that are used where Knip cannot see:
   - `micromark-extension-llm-math`: a Vite alias in `apps/chat` and `libs/chat-shared`;
-  - `@babel/core` and `@babel/preset-react`: peers of `@nx/react` and its Babel preset in `libs/usage-dashboard/.babelrc`;
-  - `postcss`: a peer of `@nx/webpack`, `autoprefixer` and the CSS loaders;
   - `@nestjs/schematics`, `@nx/nest` and `@nx/node`: generator tooling. Each reason is recorded beside the entry.
 - Ignore the unresolved `*` of `tsconfig.base.json` `types`, which means all `@types` packages.
 

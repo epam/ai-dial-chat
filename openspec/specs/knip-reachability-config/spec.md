@@ -6,7 +6,7 @@ Knip configuration that lets both the comprehensive (`npm run knip`) and product
 ## Requirements
 ### Requirement: The production Knip run analyzes every lib from its manifest exports
 
-`knip.ts` SHALL configure the `npm run knip:production` run so that each `libs/*` workspace is reached through the production entries Knip derives from that lib's `package.json` `exports`. Because Knip's Vite/Vitest plugin registers `build.lib.entry` as a development entry, and `--production` removes every path that matches a development entry, the production run SHALL disable the `vite` and `vitest` plugins for `libs/*` workspaces. The comprehensive run (`npm run knip`) SHALL keep both plugins enabled. The reason SHALL be documented beside the setting in `knip.ts`.
+`knip.ts` SHALL configure the `npm run knip:production` run so that each `libs/*` workspace is reached through the production entries Knip derives from that lib's `package.json` `exports`. Because Knip's Vite/Vitest plugin registers `build.lib.entry` as a development entry, and `--production` removes every path that matches a development entry, every production run SHALL disable the `vite` and `vitest` plugins for `libs/*` workspaces. `knip.ts` SHALL take the production flag from the parsed CLI arguments Knip passes to a config function, so `--production`, `-p` and `--strict` (which implies production) all count. The comprehensive run (`npm run knip`) SHALL keep both plugins enabled. The reason SHALL be documented beside the setting in `knip.ts`.
 
 Files under a lib's `src/` that only build tooling imports SHALL be listed as non-production for that workspace. An app-edge adapter that a spec requires before any screen calls it SHALL be a production entry of its app, with the spec named beside the entry.
 
@@ -14,6 +14,16 @@ Files under a lib's `src/` that only build tooling imports SHALL be listed as no
 
 - **WHEN** `npm run knip:production` runs on a clean `development` checkout
 - **THEN** it reports no unused file under `libs/` and no unused dependency in any `libs/*/package.json`
+
+#### Scenario: Symbols exported from lib entry points are not reported in production
+
+- **WHEN** `npm run knip:production` runs on a clean `development` checkout
+- **THEN** no symbol that a file mapped by a lib's `package.json` `exports` (such as its `src/index.ts`) exports is reported as an unused export or type
+
+#### Scenario: Every spelling of production mode is detected
+
+- **WHEN** Knip runs with `-p` or `--production`
+- **THEN** both runs report the same unused export and type counts
 
 #### Scenario: The comprehensive run still discovers specs
 

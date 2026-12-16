@@ -2,7 +2,7 @@
 
 `knip.ts` builds one workspace per app and lib. Its `project` patterns use the `!` suffix to mark the production scope. Two scripts run it, `npm run knip` and `npm run knip:production`, both through `tools/knip/drop-root-manifest-repeats.mjs`. It is advisory: nothing in CI runs it.
 
-Findings on `development`, before this change:
+Findings on `development`, before this change, measured on Windows 11 with Node 24.12, Knip 6.44.1 and a fresh `npm ci`:
 
 | Run           |                   Unused files | Unused deps | Unlisted | Unresolved | Exports | Types |
 | ------------- | -----------------------------: | ----------: | -------: | ---------: | ------: | ----: |
@@ -16,6 +16,10 @@ With the Vite and Vitest plugins turned off for libs, the production run left on
 - `apps/chat/src/server-api/custom-api.api.ts`, the spec-required adapter.
 
 It also left one dependency, `micromark-extension-llm-math`. Exports and types read 488 and 115, the honest production numbers.
+
+The symptom depends on the platform. On macOS the same base commit reports 3 unused files and no lib dependency, but about 1170 unused exports and 958 types: Knip keeps the lib files, yet stops treating their entry points as public API. On both platforms the fix gives the same result, 0 lib files and roughly 488 exports and 115 types. The spec therefore checks the export counts as well as the file counts.
+
+The production flag comes from Knip's parsed CLI arguments: `knip.ts` exports the function form of `KnipConfig`. Reading `process.argv` would miss the `-p` alias and `--strict`, which implies production, and leave the plugins on.
 
 ## Goals / Non-Goals
 
@@ -36,15 +40,18 @@ It also left one dependency, `micromark-extension-llm-math`. Exports and types r
 
 ```ts
 /* … why, as recorded in the proposal … */
-const IS_PRODUCTION_RUN = process.argv.includes('--production');
-
-const toWorkspaceConfig = (dir: string): WorkspaceProjectConfig => ({
-  ...(IS_PRODUCTION_RUN && dir.startsWith('libs/') && { vite: false, vitest: false }),
+const toWorkspaceConfig = (dir: string, isProductionRun: boolean): WorkspaceProjectConfig => ({
+  ...(isProductionRun && dir.startsWith('libs/') && { vite: false, vitest: false }),
   …
+});
+
+const config: KnipConfig = ({ production, strict }) => ({
+  …
+  workspaces: { …, ...toPackageWorkspaces(Boolean(production || strict)) },
 });
 ```
 
-Knip loads `knip.ts` in the same process as its CLI, so `process.argv` carries `--production`. Both npm scripts pass it as a flag, and no other way of selecting production mode is used in the repo. In production, Knip needs only plugin production entries. For libs, those come from the manifest `exports` source mapping, which the debug log of the `libs/share` run confirms: `Source mapping (package.json)` → `src/index.ts`.
+Knip calls a config that exports a function with its parsed CLI arguments, so `--production`, `-p` and `--strict` all select production. A first version read `process.argv` and missed `-p` and `--strict`. In production, Knip needs only plugin production entries. For libs, those come from the manifest `exports` source mapping, which the debug log of the `libs/share` run confirms: `Source mapping (package.json)` → `src/index.ts`.
 
 Apps keep their plugins. `apps/chat`'s Vite input is `index.html`, which yields production entries.
 
@@ -62,9 +69,8 @@ _Alternatives:_ explicit `!` entries (filtered out by the development matcher, a
 - **Remove:** the `@testing-library/jest-dom/vitest` import in `UserMenuActions.spec.tsx`. The package is not declared anywhere and no other spec uses it. Its one matcher there, `toHaveFocus()`, becomes `expect(document.activeElement).toBe(trigger)`, the form the other lib specs use, inside one `expectFocused` helper that carries the `testing-library/no-node-access` disable those specs also carry.
 - **Ignore, with a reason per line,** in the root workspace's `ignoreDependencies`:
   - `micromark-extension-llm-math`: the Vite alias target in `apps/chat/vite.config.mts` and `libs/chat-shared/vite.config.mts`;
-  - `@babel/core` and `@babel/preset-react`: peers of `@nx/react`, whose Babel preset `libs/usage-dashboard/.babelrc` uses;
-  - `postcss`: a peer of `@nx/webpack`, `autoprefixer` and the CSS loaders;
   - `@nestjs/schematics`, `@nx/nest` and `@nx/node`: Nx and Nest generators, run through `nx g`, never imported.
+- **Remove** `@babel/core`, `@babel/preset-react` and `postcss` from the root `devDependencies`, and delete `libs/usage-dashboard/.babelrc`. `@nx/react` 24.1.0 has no Babel peers, `@babel/core` and `postcss` are regular dependencies of `@nx/js` and `@nx/webpack`, and `@vitejs/plugin-react` 6 compiles with Oxc, so no build reads the `.babelrc`. The packages stay installed transitively.
 - **Ignore unresolved** `*` in the root workspace. It is `tsconfig.base.json` `types: ["*"]`, the TypeScript 6 spelling for "all `@types`".
 
 The preprocessor already drops root repeats of workspace dependencies. These entries apply to packages declared only at the root.
@@ -75,7 +81,7 @@ The preprocessor already drops root repeats of workspace dependencies. These ent
 
 ## Risks / Trade-offs
 
-- **`process.argv` detection breaks if Knip changes how it loads the config.** Mitigation: the acceptance check, zero unused lib files in production, fails loudly. The comment names the upstream behaviour.
+- **Knip changes the arguments it passes to a config function.** Mitigation: the spec checks both unused files and unused exports from lib entry points, so the regression shows on every platform. The comment names the upstream behaviour.
 - **A documented ignore hides a dependency that later becomes truly unused.** Accepted: each line carries its reason, so a reviewer can re-check it. Removing the generators stays an owner question.
 - **The lockfile update touches the shared `node_modules`.** Mitigation: `--package-lock-only` installs nothing, and the hidden lockfile is restored from a copy if it changed (D3).
 
