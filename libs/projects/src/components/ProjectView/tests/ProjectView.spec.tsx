@@ -541,7 +541,9 @@ describe('ProjectView', () => {
     );
     const menu = await screen.findByRole('menu');
 
-    expect(within(menu).getByRole('menuitem', { name: 'Publish' })).toBeTruthy();
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Publish' }),
+    ).toBeTruthy();
     expect(within(menu).queryByRole('menuitem', { name: 'Share' })).toBeNull();
     expect(within(menu).getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
     await userEvent.click(
