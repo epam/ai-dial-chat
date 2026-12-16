@@ -1,6 +1,5 @@
 ---
 name: snyk-triage
-disable-model-invocation: true
 description: Validate Snyk SAST / Code findings against repo evidence; emits per-finding verdicts (CONFIRMED / FALSE_POSITIVE / NEEDS_REVIEW / DUPLICATE / NOT_APPLICABLE). Use when a Snyk or Jira-exported scanner report is provided.
 ---
 

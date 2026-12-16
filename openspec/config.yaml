@@ -38,8 +38,10 @@ context: |
   - @epam/ai-dial-chat-shared/file-manager → libs/chat-shared/src/entry-points/file-manager.ts
   - @epam/ai-dial-chat-shared/*        → libs/chat-shared/*
   - @epam/ai-dial-chat-hooks/*         → libs/chat-hooks/*
-  (bare package names such as @epam/ai-dial-chat-hooks resolve through the npm workspace
-  link, not a tsconfig path)
+  - @epam/ai-dial-projects/*           → libs/projects/*
+  - @epam/ai-dial-projects             → libs/projects/src/index.ts
+  (other bare package names such as @epam/ai-dial-chat-hooks resolve through the npm
+  workspace link, not a tsconfig path; @epam/ai-dial-projects is the one exception)
 
   ## Commands
   - Frontend dev: `npm start` (localhost:4207, proxies /api → localhost:5000)

@@ -31,14 +31,16 @@ Process current-branch review feedback: inspect thread state, decide whether cod
    - Get each thread's resolved and outdated state, path, line and replies. With `gh`:
 
      ```sh
-     gh api graphql -F owner=epam -F repo=ai-dial-chat -F pr=<number> -f query='
-       query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){
-         pullRequest(number:$pr){reviewThreads(first:100){nodes{
-           isResolved isOutdated path line
-           comments(first:50){nodes{databaseId author{login} body}}}}}}}'
+     gh api graphql --paginate -F owner=epam -F repo=ai-dial-chat -F pr=<number> -f query='
+       query($owner:String!,$repo:String!,$pr:Int!,$endCursor:String){repository(owner:$owner,name:$repo){
+         pullRequest(number:$pr){reviewThreads(first:100,after:$endCursor){
+           pageInfo{hasNextPage endCursor}
+           nodes{
+             isResolved isOutdated path line
+             comments(first:50){nodes{databaseId author{login} body}}}}}}}'
      ```
 
-     `databaseId` of a thread's first comment is the numeric ID a reply goes to.
+     `--paginate` follows `endCursor` until `hasNextPage` is false, so threads past the first 100 are read too. `databaseId` of a thread's first comment is the numeric ID a reply goes to.
 
    - Fetch flat PR comments for numeric comment IDs only when the user explicitly asked to post replies.
    - Ignore resolved, outdated, approval-only, informational, bot-only, and duplicate threads.
@@ -86,7 +88,7 @@ Process current-branch review feedback: inspect thread state, decide whether cod
     - Fetch the current PR head SHA immediately before posting.
     - Verify that the pushed PR head contains the relevant fix commit and that the fix appears in the PR diff.
     - If the local fix is uncommitted, unpushed, or absent from the PR diff, stop without posting.
-    - Reply inline to the thread's top-level review comment by its numeric ID: `gh api repos/epam/ai-dial-chat/pulls/<number>/comments/<id>/replies -f body='…'`, or the GitHub connector's reply action.
+    - Reply inline to the thread's top-level review comment by its numeric ID: write the reply to a file and post it with `gh api repos/epam/ai-dial-chat/pulls/<number>/comments/<id>/replies -F body=@<file>`, or use the GitHub connector's reply action. Never pass the text inline in shell quotes: an apostrophe ends the quote, and a backticked command between two apostrophes runs in the shell.
     - Post at most one new reply per processed thread.
     - Do not resolve threads, submit a review, approve, request changes, commit, or push unless explicitly requested.
 

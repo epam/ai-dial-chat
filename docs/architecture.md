@@ -23,6 +23,14 @@ Core principle: the chat application is assembled from a set of **independently 
 | **Auth-agnostic**    | Authentication lives in the app layer only, never inside libraries                                                                                  |
 | **Embeddable**       | The whole application can be hosted in a third-party page through the overlay protocol                                                              |
 
+### Performance targets
+
+Carried over from the initial-release requirements. No CI job measures them; check a change that affects page load, routing or streaming against them.
+
+- First Contentful Paint under 2 s on a 10 Mbps connection.
+- `apps/chat-api` adds no more than 100 ms to DIAL Core's first-token latency when it streams a completion.
+- Route components are lazy-loaded, and no route's JS chunk exceeds 200 kB gzipped.
+
 ---
 
 ## Monorepo & Tooling
@@ -49,7 +57,7 @@ root/
 │   ├── chat-overlay-sandbox/  # Static host page for exercising the overlay (port 4300)
 │   └── mcp-app-sandbox/       # Separate-origin MCP Apps sandbox proxy (port 3100)
 ├── libs/                      # 32 @epam/* libraries — see Libraries below
-├── docs/                      # Architecture, requirements, auth, theming, overlay migration
+├── docs/                      # Architecture, auth, theming, overlay migration
 ├── openspec/
 │   ├── config.yaml            # Tech stack, commands, architecture rules for AI agents
 │   ├── lib-styling-guide.md   # CSS variable / SCSS module conventions for libs/*
@@ -586,6 +594,8 @@ Every `chat-api` SSE response (`conversations/completions`, `conversations/watch
 ### Internationalisation
 
 `react-i18next` + `i18next-browser-languagedetector`. All user-visible strings go through `useTranslation()`, and every key is declared in a string enum rather than passed as a string literal: one module per namespace under `apps/chat/src/constants/i18n-keys/`, imported through the `apps/chat/src/constants/translation-keys.ts` barrel so each chunk carries only the namespaces it uses. Locale files live in `apps/chat/src/i18n/locales/`. The i18n config also drives `document.documentElement.dir`, so RTL locales flip the layout — libs rely on CSS logical properties and never read the language themselves.
+
+Only `en.json` ships today. Arabic (`ar`) translation is a known gap: an `ar` browser gets the RTL layout with English text. `.claude/rules/rtl.md` still applies, so the layout is ready when a translation lands.
 
 ---
 

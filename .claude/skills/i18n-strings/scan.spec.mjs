@@ -185,6 +185,7 @@ describe('i18n-strings scan.mjs', () => {
     git('add', '.');
     git('commit', '-q', '-m', 'base');
     try {
+      /* Committed on the branch: reached only through `${base}...HEAD`. */
       writeFileSync(
         join(root, 'libs/demo/src/Added.tsx'),
         'export const Added = () => <h2>Added text</h2>;\n',
@@ -197,12 +198,23 @@ describe('i18n-strings scan.mjs', () => {
         }),
       );
       git('add', '.');
-      const report = runScan('--base', 'HEAD');
+      git('commit', '-q', '-m', 'branch');
+      /* Staged but not committed: reached only through the working-tree diff. */
+      writeFileSync(
+        join(root, 'libs/demo/src/Pending.tsx'),
+        'export const Pending = () => <h2>Pending text</h2>;\n',
+      );
+      git('add', '.');
+      const report = runScan('--base', 'HEAD~1');
       assert.deepEqual(
         report
           .filter((f) => f.signal !== 'duplicate-translation-value')
-          .map((f) => [f.file, f.detail]),
-        [['libs/demo/src/Added.tsx', 'Added text']],
+          .map((f) => [f.file, f.detail])
+          .sort(),
+        [
+          ['libs/demo/src/Added.tsx', 'Added text'],
+          ['libs/demo/src/Pending.tsx', 'Pending text'],
+        ],
       );
       assert.deepEqual(details(report, 'duplicate-translation-value'), [
         '"Cancel": basic.cancel, editor.dismiss',
