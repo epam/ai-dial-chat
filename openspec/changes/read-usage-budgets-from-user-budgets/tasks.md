@@ -90,8 +90,8 @@ and docs: lib helpers, then the provider, then the page. Slice 5 is integration 
 
 ## 5. Integration checks
 
-- [ ] 5.1 `npm run validate:specs` and `npm run spec:impact`. Confirm that the deltas of `usage-spending-budgets`, `usage-model-limits`, `settings-package-tab` and `user-budgets-api` cite only existing paths, and that no other spec listed by `spec:impact` needs a delta.
-- [ ] 5.2 `openspec validate read-usage-budgets-from-user-budgets --strict`.
+- [x] 5.1 `npm run validate:specs` and `npm run spec:impact`. Confirm that the deltas of `usage-spending-budgets`, `usage-model-limits`, `settings-package-tab` and `user-budgets-api` cite only existing paths, and that no other spec listed by `spec:impact` needs a delta.
+- [x] 5.2 `openspec validate read-usage-budgets-from-user-budgets --strict`.
 - [ ] 5.3 Close with one `npm run verify:full`. Report what was not run: a browser session and a live DIAL Core.
 
 ## 6. Follow-ups (not in this change)

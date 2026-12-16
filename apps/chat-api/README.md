@@ -1703,6 +1703,7 @@ access token as the bearer; `DIAL_API_KEY` is not used.
 - The `GET` body is forwarded as received: the BFF does not filter, re-order or reformat it, and `resetsAt`
   is passed through unchanged. A window `total` at or above 2^53 is DIAL Core's unlimited sentinel.
   `budgets` is empty when DIAL Core has spending limits off. The route does not read `SPENDING_LIMITS_MODE`.
+  The optional top-level `costObject` is the cost object the caller's model calls are charged to, with the same meaning as the top-level `costObject` of `GET /api/v1/user/limits`. DIAL Core sends it from epam/ai-dial-core#2523 and omits it when spending limits are off; the BFF forwards it verbatim.
 - The `PUT` body is `{ "budget": "<costObject>/<id>" }` or `{ "budget": null }` to clear. It is validated
   before the upstream call (1 to 256 characters, no control or surrogate characters, no extra properties,
   property required). DIAL Core's `400` message, such as "You hold no budget ...", reaches the client;
