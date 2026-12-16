@@ -3,6 +3,7 @@ import type { Decorator, StoryContext } from '@storybook/react-vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Direction,
+  loadPreviewFonts,
   loadThemeTokens,
   withDirection,
   withTheme,
@@ -169,6 +170,24 @@ describe('decorators', () => {
     expect(
       document.documentElement.style.getPropertyValue('--bg-layer-3'),
     ).toBe('');
+  });
+
+  it('loadPreviewFonts resolves once the preview font and the document fonts are ready', async () => {
+    const load = vi.fn().mockResolvedValue([]);
+    const fonts = { load, ready: Promise.resolve() };
+    vi.stubGlobal(
+      'document',
+      Object.assign(Object.create(document), { fonts }),
+    );
+
+    await expect(loadPreviewFonts(contextOf({}))).resolves.toEqual({});
+
+    expect(load).toHaveBeenCalledWith('1em "Inter Variable"');
+    vi.unstubAllGlobals();
+  });
+
+  it('loadPreviewFonts does nothing when the FontFaceSet API is missing', async () => {
+    await expect(loadPreviewFonts(contextOf({}))).resolves.toEqual({});
   });
 
   it('loadThemeTokens requests the palette only for dark', async () => {

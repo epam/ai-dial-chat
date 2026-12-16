@@ -5,6 +5,7 @@ import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import type { Preview } from '@storybook/react-vite';
 import {
   Direction,
+  loadPreviewFonts,
   loadThemeTokens,
   withDirection,
   withTheme,
@@ -60,7 +61,7 @@ const preview: Preview = {
       },
     },
   },
-  loaders: [loadThemeTokens],
+  loaders: [loadPreviewFonts, loadThemeTokens],
   decorators: [withTheme, withDirection],
 };
 

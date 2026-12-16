@@ -23,6 +23,17 @@ export const loadThemeTokens: Loader = async ({ globals }) =>
     ? { [DARK_TOKENS_KEY]: await loadDarkTheme() }
     : {};
 
+/* The preview font is requested when text first renders, so without this a story that measures its layout (celebrations borrow buttons) sees them reflow once Inter arrives. */
+const PREVIEW_FONT = '1em "Inter Variable"';
+
+/** Waits for the preview font before a story renders, so text does not reflow after the story has measured it. */
+export const loadPreviewFonts: Loader = async () => {
+  if (typeof document === 'undefined' || !document.fonts) return {};
+  await document.fonts.load(PREVIEW_FONT);
+  await document.fonts.ready;
+  return {};
+};
+
 export const withTheme: Decorator = (Story, context) => {
   const scheme =
     context.globals['theme'] === ColorScheme.Dark
