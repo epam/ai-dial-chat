@@ -5,7 +5,6 @@ import { InlineGroupedVisualizer } from './InlineGroupedVisualizer';
 
 const meta = {
   component: InlineGroupedVisualizer,
-  tags: ['autodocs'],
   args: {
     /* A blank page never answers the handshake, so the visualizer stays in
        its loading state; a working visualizer needs a separately hosted app. */

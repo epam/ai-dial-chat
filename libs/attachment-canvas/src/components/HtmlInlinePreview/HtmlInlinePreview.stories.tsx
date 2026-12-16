@@ -9,7 +9,6 @@ import { HtmlInlinePreview } from './HtmlInlinePreview';
 
 const meta = {
   component: HtmlInlinePreview,
-  tags: ['autodocs'],
   args: {
     title: 'report.html',
     bootstrapUrl: createHtmlBootstrapUrl(

@@ -5,7 +5,6 @@ import { McpAppCanvasRenderer } from './McpAppCanvasRenderer';
 
 const meta = {
   component: McpAppCanvasRenderer,
-  tags: ['autodocs'],
   decorators: [
     (Story) => (
       <div className="h-80 overflow-hidden rounded-lg border border-primary">

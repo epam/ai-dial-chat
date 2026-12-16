@@ -10,7 +10,6 @@ import { CodeContent } from './CodeContent';
 
 const meta = {
   component: CodeContent,
-  tags: ['autodocs'],
   args: {
     content: {
       type: AttachmentContentType.Code,

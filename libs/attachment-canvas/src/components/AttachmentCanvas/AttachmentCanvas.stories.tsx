@@ -15,7 +15,6 @@ import { AttachmentCanvas } from './AttachmentCanvas';
 
 const meta = {
   component: AttachmentCanvas,
-  tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
   /* Below 1280px the panel switches to its overlay layout; the desktop viewport shows the docked one. */
   globals: { viewport: { value: 'desktop', isRotated: false } },

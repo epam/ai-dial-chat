@@ -24,7 +24,6 @@ import { AttachmentCanvasBody } from './AttachmentCanvasBody';
 
 const meta = {
   component: AttachmentCanvasBody,
-  tags: ['autodocs'],
   decorators: [
     (Story) => (
       <div className="bg-layer-3 h-130 overflow-hidden rounded-lg border border-primary">
