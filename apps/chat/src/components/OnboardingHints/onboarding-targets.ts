@@ -146,8 +146,8 @@ export interface OnboardingTargetLabels {
   chatsSearch: string;
   /** The chats section's filter button. */
   chatsFilter: string;
-  /** The text every user-menu trigger contains: "Signed in as" without the email. */
-  signedInAs: string;
+  /** The text every user-menu trigger contains: "Account menu," without the name. */
+  accountMenu: string;
   /** The Usage link in the sidebar. */
   usage: string;
   /** The Projects page's "New project" button. */
@@ -338,12 +338,12 @@ const buildResolvers = (
       firstOnScreen(queryAll(chatsSections(labels), 'search, [role="search"]')),
     [OnboardingHintTarget.ChatsFilter]: (labels) =>
       findControl(chatsSections(labels), labels.chatsFilter),
-    /* The trigger's name carries the user's email (and, in the profile layout,
-     * the display name), so it is matched on the fixed part. */
+    /* The trigger's name carries the user's name ("Account menu, <name>"), so
+     * it is matched on the fixed part. */
     [OnboardingHintTarget.UserMenu]: (labels) =>
-      labels.signedInAs
+      labels.accountMenu
         ? findControlBy(navigations(labels), (name) =>
-            name.includes(labels.signedInAs),
+            name.includes(labels.accountMenu),
           )
         : null,
     [OnboardingHintTarget.Usage]: (labels) =>

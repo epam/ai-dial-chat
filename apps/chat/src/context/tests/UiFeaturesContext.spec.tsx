@@ -64,6 +64,7 @@ const mockAppConfig = (enabledUiFeatures: string[] | null = null) =>
       projectContextFileMaxBytes: 1_048_576,
       projectContextTotalMaxBytes: 10_485_760,
       projectContextAllowedExtensions: ['csv', 'pdf', 'xlsx'],
+      accountMenuSections: [],
     },
   } satisfies AppConfigState);
 
