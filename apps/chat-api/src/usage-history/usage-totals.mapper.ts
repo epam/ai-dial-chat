@@ -2,6 +2,7 @@ import type {
   UsageTotalsWindowDto,
   UserUsageTotalsResponseDto,
 } from './dto/user-usage-totals-response.dto';
+import { REQUESTS_ALIAS, SPEND_ALIAS } from './queries/usage-history.queries';
 import type { UsageHistoryPeriod } from './types/usage-history-period';
 import type { StructuredQueryResultDto } from './usage-analytics';
 import {
@@ -23,7 +24,9 @@ import type { UsageInterval } from './usage-period';
 const ZERO: Usage = { spend: 0n, requests: 0 };
 
 /**
- * A totals query's one row: a null sum reads as zero. No row also reads as
+ * A totals query's one row: a null sum reads as zero. The rollup's count is a
+ * sum too, so when both cells are null no call matched and the count is zero
+ * as well; a null count beside a spend is malformed. No row also reads as
  * zero, since a global aggregate over no row has nothing else to say; more
  * than one row, or a malformed cell, is an unexpected response.
  */
@@ -34,7 +37,10 @@ export const readPaidTotals = (body: StructuredQueryResultDto): Usage => {
       'A totals query returned more than one row',
     );
   }
-  return rows.length === 0 ? ZERO : parseUsage(rows[0]);
+  if (rows.length === 0) return ZERO;
+  const [row] = rows;
+  const isEmptySum = row[SPEND_ALIAS] === null && row[REQUESTS_ALIAS] === null;
+  return isEmptySum ? ZERO : parseUsage(row);
 };
 
 export interface UsageTotalsSources {

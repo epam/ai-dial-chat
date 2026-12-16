@@ -318,6 +318,26 @@ export const rankDeployments = (
   };
 };
 
+/*
+ * The first ten ranked entries once a real one called `other` is folded into
+ * the remainder of that name. The place it frees goes to the next entry only
+ * when that one has spend, so a model or client whose calls all failed never
+ * stands in for one that was paid for
+ * (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D4).
+ */
+const topWithoutReserved = <T extends { spend: bigint | number }>(
+  ranked: readonly T[],
+  nameOf: (entry: T) => string,
+  reserved: string,
+  count: number,
+): T[] =>
+  ranked
+    .filter(
+      (entry, rank) =>
+        nameOf(entry) !== reserved && (rank < count || entry.spend > 0),
+    )
+    .slice(0, count);
+
 /** The named entries of `byModel`, and whether an `other` remainder follows them. */
 export interface TopDeployments {
   top: RankedDeployment[];
@@ -358,9 +378,12 @@ export const selectTopDeployments = (
     return { top: [...named], hasOther: false };
   }
   return {
-    top: named
-      .filter((entry) => entry.deployment !== OTHER_DEPLOYMENT)
-      .slice(0, TOP_MODEL_COUNT),
+    top: topWithoutReserved(
+      named,
+      (entry) => entry.deployment,
+      OTHER_DEPLOYMENT,
+      TOP_MODEL_COUNT,
+    ),
     hasOther: true,
   };
 };
@@ -598,10 +621,12 @@ export const selectTopClients = (
     return { listed: clients.map((entry) => entry.client), hasOther: false };
   }
   return {
-    listed: clients
-      .map((entry) => entry.client)
-      .filter((client) => client !== OTHER_CLIENT)
-      .slice(0, DAILY_TOP_CLIENT_COUNT),
+    listed: topWithoutReserved(
+      clients,
+      (entry) => entry.client,
+      OTHER_CLIENT,
+      DAILY_TOP_CLIENT_COUNT,
+    ).map((entry) => entry.client),
     hasOther: true,
   };
 };
