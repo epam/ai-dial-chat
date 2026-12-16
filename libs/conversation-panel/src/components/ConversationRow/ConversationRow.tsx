@@ -4,6 +4,8 @@ import {
   mergeClasses,
 } from '@epam/ai-dial-chat-shared';
 import {
+  Button,
+  CheckboxBox,
   DIAL_ICON_SIZE,
   Highlight,
   Skeleton,
@@ -12,6 +14,7 @@ import {
   type DropdownItem,
 } from '@epam/ai-dial-ui-kit';
 import { memo, useCallback, useMemo, type DragEvent, type FC } from 'react';
+import { CONVERSATION_PANEL_CLASS } from '../../constants/public-class-names';
 import { useRowActions } from '../../hooks/useRowActions';
 import { ConversationItem } from '../../models/panel-props';
 import type { NestedRowPosition } from '../../models/pinned-projects';
@@ -85,6 +88,12 @@ export interface ConversationRowProps {
     targetGroupKey: FilterTab,
     afterId: string | null,
   ) => void;
+  /** Renders the row as a checkbox toggle: no link, no actions menu, no drag-and-drop. Defaults to `false`. */
+  isSelectionMode?: boolean;
+  /** Whether the row is selected; read only in select mode. Defaults to `false`. */
+  isSelected?: boolean;
+  /** Called with the conversation `id` when the row is toggled in select mode. */
+  onToggleSelected?: (id: string) => void;
 }
 
 const ConversationRowComponent: FC<ConversationRowProps> = ({
@@ -113,6 +122,9 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   onDragOver,
   onDragLeave,
   onDrop,
+  isSelectionMode = false,
+  isSelected = false,
+  onToggleSelected,
 }) => {
   /* A host's new `getActions` (e.g. a landed revoke-count lookup) still
      refreshes an open menu. */
@@ -240,6 +252,56 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
       maxLines={1}
     />
   );
+  const rowLabel = item.hasDraft ? (
+    <span className="flex min-w-0 items-baseline gap-1">
+      {title}
+      <span
+        className={mergeClasses(
+          'shrink-0',
+          styles.draftLabel,
+          draftLabelClassName,
+        )}
+      >
+        {draftLabel}
+      </span>
+    </span>
+  ) : (
+    title
+  );
+
+  /* A checkbox toggle: selecting never navigates, and the actions menu and drag-and-drop are off. */
+  if (isSelectionMode) {
+    return (
+      <li
+        aria-current={isActive ? 'page' : undefined}
+        className={mergeClasses('group/conversation relative', styles.row)}
+      >
+        <Button
+          role="checkbox"
+          aria-checked={isSelected}
+          onClick={() => onToggleSelected?.(item.id)}
+          iconBefore={
+            <span className="flex size-6 shrink-0 items-center justify-center">
+              <CheckboxBox isSelected={isSelected} />
+              {item.isUnread && (
+                <span className="sr-only">{unreadIndicatorLabel}</span>
+              )}
+            </span>
+          }
+          label={rowLabel}
+          textClassName="min-w-0 flex-1"
+          className={mergeClasses(
+            'h-8 w-full justify-start py-2 after:pointer-events-none',
+            isIndicator ? 'gap-0.5 ps-2 pe-2' : 'gap-2 ps-3 pe-3',
+            styles.item,
+            isIndicator && styles.itemIndicator,
+            isSelected && styles.itemSelected,
+            CONVERSATION_PANEL_CLASS.rowCheckbox,
+          )}
+        />
+      </li>
+    );
+  }
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
@@ -272,24 +334,7 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
         href={item.href}
         onSelect={() => onSelectConversation(item.id)}
         iconBefore={isIndicator ? leadingIndicator : avatar}
-        label={
-          item.hasDraft ? (
-            <span className="flex min-w-0 items-baseline gap-1">
-              {title}
-              <span
-                className={mergeClasses(
-                  'shrink-0',
-                  styles.draftLabel,
-                  draftLabelClassName,
-                )}
-              >
-                {draftLabel}
-              </span>
-            </span>
-          ) : (
-            title
-          )
-        }
+        label={rowLabel}
         iconAfter={unreadIndicator}
         textClassName="min-w-0 flex-1"
         aria-current={isActive ? 'page' : undefined}

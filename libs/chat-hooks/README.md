@@ -2323,7 +2323,7 @@ const ExportButton = ({
 
 **Returns** (`UseConversationImportResult`): `{ jobs, importConversations(file), cancelJob(jobId), dismissJob(jobId), retryJob(jobId), dismissAll() }`.
 
-`ConversationTransferJob`, `ConversationTransferSubject`, `ConversationTransferJobStatus`, `ConversationTransferSubjectKind`, `ConversationTransferProgress`, `ConversationTransferUnitKind` and `ConversationTransferErrorCode` are owned and exported by `@epam/ai-dial-chat-shared` — import them from there, not from this package. `ConversationTransferJob` is `{ id: string; subject: ConversationTransferSubject; status: ConversationTransferJobStatus; fileName: string; progress: ConversationTransferProgress; errorCode?: ConversationTransferErrorCode }`, where `ConversationTransferSubject` is `{ kind: Single; title: string; sourceBreadcrumb?: string } | { kind: All }`. Render a row from `fileName` and translate `errorCode` at the call site — never from a library-owned string. `ConversationTransferErrorEvent`/`WarningEvent`/`SuccessEvent` carry a `jobId`, a library-owned code (`ConversationTransferErrorCode`/`WarningCode`), and structured facts (`titles`, `names`, `traceId`) — never translated text.
+`ConversationTransferJob`, `ConversationTransferSubject`, `ConversationTransferJobStatus`, `ConversationTransferSubjectKind`, `ConversationTransferProgress`, `ConversationTransferUnitKind` and `ConversationTransferErrorCode` are owned and exported by `@epam/ai-dial-chat-shared` — import them from there, not from this package. `ConversationTransferJob` is `{ id: string; subject: ConversationTransferSubject; status: ConversationTransferJobStatus; fileName: string; progress: ConversationTransferProgress; errorCode?: ConversationTransferErrorCode }`, where `ConversationTransferSubject` is `{ kind: Single; title: string; sourceBreadcrumb?: string } | { kind: All } | { kind: Selected; count: number }`. Render a row from `fileName` and translate `errorCode` at the call site — never from a library-owned string. `ConversationTransferErrorEvent`/`WarningEvent`/`SuccessEvent` carry a `jobId`, a library-owned code (`ConversationTransferErrorCode`/`WarningCode`), and structured facts (`titles`, `names`, `traceId`) — never translated text.
 
 `progress.percent` is an integer 0–100 that never decreases for a given job id: phase weights are fixed per transfer kind, so discovering how many attachments a job has subdivides the work still to do instead of moving the indicator backwards. `progress.units` describes only the phase currently advancing, and is intended for `aria-valuetext` rather than visible text.
 
@@ -7364,7 +7364,7 @@ const handleVisibleConversationIdsChange = useVisibleConversationIdsReporter({
 
 ### isTotalDeletionFailure / resolveConversationPinChange
 
-Conversation-list decisions. `isTotalDeletionFailure(result)` is `true` when a delete-all `ConversationDeletionResultDto` reports failures and nothing deleted or already absent. `resolveConversationPinChange(targetGroupKey, isPinned)` returns the pin state for a conversation dragged into a group: `true` for `FilterTab.Pinned`, `false` when a pinned conversation leaves it, and `undefined` otherwise. Available from the root and `./conversation`.
+Conversation-list decisions. `isConversationReadonly(item)` is `true` for a conversation that is read-only for the user (flagged read-only, shared with them or published to them), which offers no delete. `isTotalDeletionFailure(result)` is `true` when a delete-all `ConversationDeletionResultDto` reports failures and nothing deleted or already absent. `resolveConversationPinChange(targetGroupKey, isPinned)` returns the pin state for a conversation dragged into a group: `true` for `FilterTab.Pinned`, `false` when a pinned conversation leaves it, and `undefined` otherwise. Available from the root and `./conversation`.
 
 ```ts
 import {
@@ -7392,6 +7392,28 @@ if (isConversationInBucket(conversationId, user.bucket)) {
   const row = toOwnConversationListItem(conversationId, conversation, title);
   setConversations((rows) => [row, ...rows]);
 }
+```
+
+### toDeletionBatches / toFailedDeletionResult / mergeDeletionResults
+
+Helpers for deleting conversations by id, which the backend accepts at most `MAX_DELETE_CONVERSATIONS_BATCH` (100) at a time. `toDeletionBatches(ids, size?)` removes duplicates, keeps the first-seen order and cuts the ids into batches of at most `size` (default 100). `toFailedDeletionResult(ids)` is the result for a batch whose request threw: every id counts as failed with the `UNKNOWN` code, so the merged result still covers every id. `mergeDeletionResults(results)` sums the counts of the batch results and joins their `failed` lists in batch order. Send the batches yourself, one after another, and call `isTotalDeletionFailure` on the merged result. Available from the root and `./conversation`.
+
+```ts
+import {
+  mergeDeletionResults,
+  toDeletionBatches,
+  toFailedDeletionResult,
+} from '@epam/ai-dial-chat-hooks/conversation';
+
+const results: ConversationDeletionResultDto[] = [];
+for (const batch of toDeletionBatches(ids)) {
+  try {
+    results.push(await deleteConversations(batch));
+  } catch {
+    results.push(toFailedDeletionResult(batch));
+  }
+}
+const merged = mergeDeletionResults(results);
 ```
 
 ### useAsyncConfirmDialog

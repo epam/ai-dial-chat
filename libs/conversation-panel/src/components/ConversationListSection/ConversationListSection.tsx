@@ -1,11 +1,31 @@
 import { FilterTab, mergeClasses } from '@epam/ai-dial-chat-shared';
-import { type FC, memo, useCallback, useEffect, useId, useState } from 'react';
+import { LiveRegion } from '@epam/ai-dial-ui-kit';
+import {
+  type FC,
+  type KeyboardEvent,
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 import { CONVERSATION_PANEL_CLASS } from '../../constants/public-class-names';
+import { useConversationSelection } from '../../hooks/useConversationSelection';
 import type { ConversationListSectionProps } from '../../models/conversation-list-section';
+import type { ConversationSelectionState } from '../../models/conversation-selection';
 import { ConversationTypeFilter } from '../../types/conversation-kind';
 import { ConversationRowVariant } from '../../types/conversation-row-variant';
+import {
+  matchesKind,
+  matchesSearch,
+  matchesTab,
+} from '../../utils/conversation-filter';
 import { ConversationList } from '../ConversationList/ConversationList';
 import { ConversationListHeader } from '../ConversationListHeader/ConversationListHeader';
+import { SelectionActionBar } from '../SelectionActionBar/SelectionActionBar';
+
+const NO_IDS: string[] = [];
 
 /** Header and list of conversations as one section, owning the search text, the filter and the expanded state. */
 export const ConversationListSection: FC<ConversationListSectionProps> = memo(
@@ -24,6 +44,9 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
     onTypeFilterChange,
     hiddenSources,
     headerActions,
+    isSelectionMode = false,
+    onSelectionModeChange,
+    selectionActions,
     getActions,
     onActionMenuOpen,
     onMoveConversation,
@@ -80,9 +103,100 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
       [],
     );
 
+    /* Select mode needs at least one action to offer; without any the section renders as it always has. */
+    const activeSelectionActions =
+      isSelectionMode && selectionActions != null && selectionActions.length > 0
+        ? selectionActions
+        : undefined;
+    const isSelectionActive = activeSelectionActions != null;
+    const { selectedIds, selectedItems, toggle, selectMany, deselectMany } =
+      useConversationSelection({ conversations, isActive: isSelectionActive });
+
+    /* What Select all covers: the rows the list shows under the current search and filters, groups and limits aside. */
+    const matchingIds = useMemo(() => {
+      if (!isSelectionActive) return NO_IDS;
+      return conversations
+        .filter(
+          (item) =>
+            (item.source == null || !hiddenSources?.includes(item.source)) &&
+            matchesTab(item, activeFilter) &&
+            matchesKind(item, activeTypeFilter) &&
+            matchesSearch(item, searchQuery),
+        )
+        .map((item) => item.id);
+    }, [
+      isSelectionActive,
+      conversations,
+      hiddenSources,
+      activeFilter,
+      activeTypeFilter,
+      searchQuery,
+    ]);
+
+    const selectionState = useMemo<ConversationSelectionState>(() => {
+      const selectedMatching = matchingIds.filter((id) =>
+        selectedIds.has(id),
+      ).length;
+      const isAllSelected =
+        matchingIds.length > 0 && selectedMatching === matchingIds.length;
+      return {
+        selectedCount: selectedItems.length,
+        isAllSelected,
+        isPartiallySelected: selectedMatching > 0 && !isAllSelected,
+        isDisabled: isLoading === true || matchingIds.length === 0,
+      };
+    }, [matchingIds, selectedIds, selectedItems, isLoading]);
+
+    const handleToggleSelectAll = useCallback(() => {
+      if (selectionState.isAllSelected) {
+        deselectMany(matchingIds);
+      } else {
+        selectMany(matchingIds);
+      }
+    }, [selectionState.isAllSelected, deselectMany, selectMany, matchingIds]);
+
+    const handleExitSelection = useCallback(
+      () => onSelectionModeChange?.(false),
+      [onSelectionModeChange],
+    );
+
+    /*
+     * The search field and the kit menus handle their own Escape. A menu's
+     * overlay is portalled, but its key events still bubble here through the
+     * React tree, and the kit does not consume them, so an Escape from inside
+     * an open menu, or from its expanded trigger, is theirs and not ours.
+     */
+    const handleSectionKeyDown = useCallback(
+      (event: KeyboardEvent<HTMLElement>) => {
+        if (
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          !isSelectionActive ||
+          isSearchOpen ||
+          (event.target as HTMLElement).closest(
+            '[role="menu"], [aria-expanded="true"]',
+          )
+        ) {
+          return;
+        }
+        onSelectionModeChange?.(false);
+      },
+      [isSelectionActive, isSearchOpen, onSelectionModeChange],
+    );
+
+    const selectedCountText = isSelectionActive
+      ? (labels.selectedCountLabel ?? ((count: number) => `${count} selected`))(
+          selectedItems.length,
+        )
+      : '';
+    /* Select mode shows every row: a collapsed list would hide what is being picked. */
+    const isExpanded = isListExpanded || isSelectionActive;
+
     return (
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape leaves select mode from anywhere inside the section
       <section
         aria-label={labels.title}
+        onKeyDown={handleSectionKeyDown}
         className={mergeClasses(
           'flex min-h-0 flex-1 flex-col px-1 pt-4',
           className,
@@ -92,7 +206,7 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
         <div className="px-3 pb-2">
           <ConversationListHeader
             labels={labels}
-            isExpanded={isListExpanded}
+            isExpanded={isExpanded}
             onToggleExpanded={handleToggleExpanded}
             controlsId={listId}
             searchQuery={searchQuery}
@@ -109,15 +223,19 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
             }
             hiddenSources={hiddenSources}
             actions={headerActions}
+            isSelectionMode={isSelectionActive}
+            selectionState={selectionState}
+            onToggleSelectAll={handleToggleSelectAll}
+            onExitSelection={handleExitSelection}
             styles={styles?.header}
           />
         </div>
         {/* Kept mounted while collapsed, so the list keeps its open groups and
             its scroll position. */}
         <div
-          hidden={!isListExpanded}
-          inert={!isListExpanded}
-          className={isListExpanded ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}
+          hidden={!isExpanded}
+          inert={!isExpanded}
+          className={isExpanded ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}
         >
           <ConversationList
             id={listId}
@@ -138,10 +256,26 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
             onMoveConversation={onMoveConversation}
             onVisibleConversationIdsChange={onVisibleConversationIdsChange}
             pinnedProjects={pinnedProjects}
+            isSelectionMode={isSelectionActive}
+            selectedIds={selectedIds}
+            onToggleSelected={toggle}
             styles={styles?.list}
             className={listClassName}
           />
         </div>
+        {activeSelectionActions && (
+          <SelectionActionBar
+            actions={activeSelectionActions}
+            selectedItems={selectedItems}
+            isLoading={isLoading}
+            groupLabel={labels.selectionActionsLabel}
+            moreLabel={labels.moreSelectionActionsLabel}
+            unavailableLabel={labels.selectionActionUnavailableLabel}
+            colors={styles?.selectionBar?.colors}
+          />
+        )}
+        {/* Mounted with the section, so the first count after entering the mode is read. */}
+        <LiveRegion visuallyHidden>{selectedCountText}</LiveRegion>
       </section>
     );
   },

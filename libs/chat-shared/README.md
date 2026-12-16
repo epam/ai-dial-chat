@@ -333,14 +333,14 @@ const job: ConversationTransferJob = {
 ```
 
 `ConversationTransferJobStatus` values: `InProgress`, `Success`, `Warning`, `Failed`, `Canceled`.
-`ConversationTransferSubjectKind` values: `Single` (one named conversation), `All` (entire history).
+`ConversationTransferSubjectKind` values: `Single` (one named conversation), `All` (entire history), `Selected` (a picked set; the subject carries `count`).
 `ConversationTransferSubject` is a discriminated union on `kind`; the `Single` variant carries `title` and optional `sourceBreadcrumb`.
 `ConversationTransferProgress.percent` is an integer 0–100 that never decreases for a given job id; `units` is optional and describes only the phase currently advancing.
 `ConversationTransferUnitKind` values: `Attachment`, `Conversation`.
 
 A failed job additionally carries `errorCode: ConversationTransferErrorCode` — values `Unauthorized`, `NotFound`, `UnsupportedFormat`, `MissingBucket`, `FileTooLarge`, `Unknown`. The enum is translation-free; hosts map each member to their own copy.
 
-A `Warning` job delivered its file, but not everything the user asked for made it in. It carries `warningCode: ConversationTransferWarningCode` — currently the single value `AttachmentSkipped` — set only alongside `ConversationTransferJobStatus.Warning`, and translation-free in the same way.
+A `Warning` job delivered its file, but not everything the user asked for made it in. It carries `warningCode: ConversationTransferWarningCode` — `AttachmentSkipped` (an attachment could not be read) or `ConversationSkipped` (a picked conversation could not be read) — set only alongside `ConversationTransferJobStatus.Warning`, and translation-free in the same way.
 
 Warning jobs may also carry `warningNames?: string[]`: untranslated names of skipped attachments. Import jobs retain the same unique names emitted in their warning event so hosts can identify the skipped files after the notification disappears. Names are optional for compatibility with export jobs and older producers.
 

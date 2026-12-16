@@ -22,4 +22,8 @@ export const CONVERSATION_PANEL_CLASS = {
   listHeader: 'dial-cp-list-header',
   /** The root of `ConversationListSection`, which holds the header and the list. */
   listSection: 'dial-cp-list-section',
+  /** The select-mode action bar below the list. */
+  selectionBar: 'dial-cp-selection-bar',
+  /** The checkbox button a conversation row becomes in select mode. */
+  rowCheckbox: 'dial-cp-row-checkbox',
 } as const;

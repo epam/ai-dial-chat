@@ -4,6 +4,7 @@ import {
   mergeClasses,
 } from '@epam/ai-dial-chat-shared';
 import {
+  Checkbox,
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   Dropdown,
@@ -84,6 +85,10 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
     onTypeFilterChange,
     hiddenSources,
     actions,
+    isSelectionMode = false,
+    selectionState,
+    onToggleSelectAll,
+    onExitSelection,
     styles: headerStyles,
     className,
   }) => {
@@ -95,6 +100,11 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
     const searchToggleRef = useRef<HTMLButtonElement>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
     const wasSearchOpenRef = useRef(isSearchOpen);
+    const titleRef = useRef<HTMLButtonElement>(null);
+    /* The kit `Checkbox` forwards no ref, so its input is reached through the wrapper. */
+    const selectAllRef = useRef<HTMLSpanElement>(null);
+    const isSelecting = isSelectionMode && selectionState != null;
+    const wasSelectingRef = useRef(isSelecting);
 
     const filterTriggerLabel =
       labels.filterLabels.groupAriaLabel ?? 'Filter chats';
@@ -114,6 +124,17 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
       }
       wasSearchOpenRef.current = isSearchOpen;
     }, [isSearchOpen]);
+
+    /* Entering select mode lands on Select all; leaving it returns to the title. */
+    useEffect(() => {
+      if (isSelecting && !wasSelectingRef.current) {
+        /* The kit Checkbox exposes no ref to its input. */
+        selectAllRef.current?.querySelector('input')?.focus();
+      } else if (!isSelecting && wasSelectingRef.current) {
+        (titleRef.current ?? searchToggleRef.current)?.focus();
+      }
+      wasSelectingRef.current = isSelecting;
+    }, [isSelecting]);
 
     const handleOpenSearch = useCallback(() => {
       onSearchOpenChange?.(true);
@@ -250,6 +271,20 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
         CONVERSATION_PANEL_CLASS.listHeader,
       );
 
+    /* Kept in the search row too: a query narrows what Select all covers, so it must stay reachable. */
+    const selectAll =
+      isSelecting && selectionState != null ? (
+        <span ref={selectAllRef} className="flex shrink-0 items-center">
+          <Checkbox
+            aria-label={labels.selectAllLabel ?? 'Select all'}
+            isSelected={selectionState.isAllSelected}
+            isIndeterminate={selectionState.isPartiallySelected}
+            disabled={selectionState.isDisabled}
+            onChange={onToggleSelectAll}
+          />
+        </span>
+      ) : null;
+
     if (isSearchAvailable && isSearchOpen) {
       return (
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape handler for the search field it wraps
@@ -259,6 +294,7 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
           className={getRootClassName('gap-2')}
           onKeyDown={handleSearchKeyDown}
         >
+          {selectAll}
           {/* A plain `Input`, not the kit `Search`: the Close search button
               beside it already clears the query, and a second × reads as a
               duplicate (DS rule, Issue #10239). */}
@@ -299,12 +335,115 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
       );
     }
 
+    /* The search toggle and the filter trigger stay in select mode: users narrow the list before picking. */
+    const controls = (
+      <>
+        {isSearchAvailable && (
+          <GhostIconButton
+            ref={searchToggleRef}
+            icon={
+              <IconSearch
+                size={DIAL_ICON_SIZE.SM}
+                stroke={DIAL_KIT_ICON_STROKE}
+                aria-hidden
+              />
+            }
+            size={ElementSize.Small}
+            className={ICON_BUTTON_CLASS}
+            aria-label={labels.searchOpenLabel}
+            onClick={handleOpenSearch}
+          />
+        )}
+        {(onFilterChange || onTypeFilterChange) && (
+          <Dropdown
+            items={filterItems}
+            placement="bottom-end"
+            matchReferenceWidth={false}
+          >
+            <GhostIconButton
+              icon={
+                <span className="relative inline-flex">
+                  <IconFilter2
+                    size={DIAL_ICON_SIZE.SM}
+                    stroke={DIAL_KIT_ICON_STROKE}
+                    aria-hidden
+                  />
+                  {/* Decorative: the applied state reaches assistive tech
+                    through the trigger's description. */}
+                  {isFilterActive && (
+                    <span
+                      aria-hidden
+                      className={mergeClasses(
+                        styles.filterIndicator,
+                        'absolute -inset-e-0.5 -top-0.5 size-1.5 rounded-full',
+                      )}
+                    />
+                  )}
+                </span>
+              }
+              size={ElementSize.Small}
+              className={ICON_BUTTON_CLASS}
+              aria-label={filterTriggerLabel}
+              aria-describedby={isFilterActive ? filterActiveId : undefined}
+            />
+          </Dropdown>
+        )}
+        {isFilterActive && (onFilterChange || onTypeFilterChange) && (
+          <span id={filterActiveId} className="sr-only">
+            {filterActiveLabel}
+          </span>
+        )}
+      </>
+    );
+
+    if (isSelecting) {
+      const { selectedCount } = selectionState;
+      const countText = (
+        labels.selectedCountLabel ?? ((count: number) => `${count} selected`)
+      )(selectedCount);
+      return (
+        <div style={cssVars} className={getRootClassName()}>
+          <div className="flex min-w-0 items-center gap-2">
+            {selectAll}
+            {/* The section's live region announces the count; this copy is for sight only. */}
+            <span
+              aria-hidden
+              className={mergeClasses(
+                titleClassName,
+                'min-w-0 truncate',
+                styles.title,
+              )}
+            >
+              {countText}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {controls}
+            <GhostIconButton
+              icon={
+                <IconX
+                  size={DIAL_ICON_SIZE.SM}
+                  stroke={DIAL_KIT_ICON_STROKE}
+                  aria-hidden
+                />
+              }
+              size={ElementSize.Small}
+              className={ICON_BUTTON_CLASS}
+              aria-label={labels.exitSelectionLabel ?? 'Cancel selection'}
+              onClick={onExitSelection}
+            />
+          </div>
+        </div>
+      );
+    }
+
     const titleText = <span className={titleClassName}>{labels.title}</span>;
 
     return (
       <div style={cssVars} className={getRootClassName()}>
         {onToggleExpanded ? (
           <button
+            ref={titleRef}
             type="button"
             aria-expanded={isExpanded}
             aria-controls={controlsId}
@@ -336,61 +475,7 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
         )}
 
         <div className="flex items-center gap-2">
-          {isSearchAvailable && (
-            <GhostIconButton
-              ref={searchToggleRef}
-              icon={
-                <IconSearch
-                  size={DIAL_ICON_SIZE.SM}
-                  stroke={DIAL_KIT_ICON_STROKE}
-                  aria-hidden
-                />
-              }
-              size={ElementSize.Small}
-              className={ICON_BUTTON_CLASS}
-              aria-label={labels.searchOpenLabel}
-              onClick={handleOpenSearch}
-            />
-          )}
-          {(onFilterChange || onTypeFilterChange) && (
-            <Dropdown
-              items={filterItems}
-              placement="bottom-end"
-              matchReferenceWidth={false}
-            >
-              <GhostIconButton
-                icon={
-                  <span className="relative inline-flex">
-                    <IconFilter2
-                      size={DIAL_ICON_SIZE.SM}
-                      stroke={DIAL_KIT_ICON_STROKE}
-                      aria-hidden
-                    />
-                    {/* Decorative: the applied state reaches assistive tech
-                        through the trigger's description. */}
-                    {isFilterActive && (
-                      <span
-                        aria-hidden
-                        className={mergeClasses(
-                          styles.filterIndicator,
-                          'absolute -inset-e-0.5 -top-0.5 size-1.5 rounded-full',
-                        )}
-                      />
-                    )}
-                  </span>
-                }
-                size={ElementSize.Small}
-                className={ICON_BUTTON_CLASS}
-                aria-label={filterTriggerLabel}
-                aria-describedby={isFilterActive ? filterActiveId : undefined}
-              />
-            </Dropdown>
-          )}
-          {isFilterActive && (onFilterChange || onTypeFilterChange) && (
-            <span id={filterActiveId} className="sr-only">
-              {filterActiveLabel}
-            </span>
-          )}
+          {controls}
           {actions}
         </div>
       </div>

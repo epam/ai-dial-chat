@@ -11,6 +11,8 @@ export interface ConversationListColors {
   itemHover?: string;
   /** Active/selected background for a conversation row. */
   itemActive?: string;
+  /** Background of a row selected in select mode. Defaults to `--bg-control-accent-alpha-active`. */
+  itemSelected?: string;
   /** Primary text color. */
   text?: string;
   /** Text color of the group headers (Pinned, My chats, …), defaulting to `--text-tertiary` for `Avatar` rows and `--text-secondary` for `Indicator` rows, and of See all rows and pinned project icons, defaulting to `--text-secondary`. */
@@ -122,6 +124,12 @@ export interface ConversationListLabels {
   expandProjectLabel?: string;
   /** Accessible name of the chevron of an expanded pinned project. Defaults to `'Collapse project'`. */
   collapseProjectLabel?: string;
+  /** Accessible name of the select-mode action bar. Defaults to `'Selection actions'`. */
+  selectionActionsLabel?: string;
+  /** Accessible name of the button that opens the overflow actions of the bar. Defaults to `'More actions'`. */
+  moreSelectionActionsLabel?: string;
+  /** Tooltip of a disabled select-mode action when the selection holds rows but none the action applies to. Defaults to `'Not available for the selected chats'`. */
+  selectionActionUnavailableLabel?: string;
 }
 
 /** Limits how many chats of one group the list shows. */
@@ -183,6 +191,12 @@ export interface ConversationListProps {
    * referentially stable object: the list is memoized.
    */
   groupLimits?: Partial<Record<FilterTab, ConversationGroupLimit>>;
+  /** Turns each conversation row into a checkbox toggle and disables row menus, drag-and-drop and navigation. Defaults to `false`. */
+  isSelectionMode?: boolean;
+  /** Ids of the selected conversations; read only in select mode. Pass a referentially stable set: the list is memoized. */
+  selectedIds?: ReadonlySet<string>;
+  /** Called with the conversation `id` when a row is toggled in select mode. */
+  onToggleSelected?: (id: string) => void;
   /** Style overrides for colors, typography and the row icon badge. */
   styles?: ConversationListStyles;
   /** `id` of the list root, for a header's `aria-controls` to reference. */

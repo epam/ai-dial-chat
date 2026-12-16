@@ -181,6 +181,12 @@ export interface RowRendererData {
   onDragOver: (id: string) => void;
   /** Called when the drag cursor leaves a row. */
   onDragLeave: () => void;
+  /** Whether conversation rows are checkbox toggles; project rows are inert while it is `true`. Defaults to `false`. */
+  isSelectionMode?: boolean;
+  /** Ids of the selected conversations; read only in select mode. */
+  selectedIds?: ReadonlySet<string>;
+  /** Called with the conversation `id` when a row is toggled in select mode. */
+  onToggleSelected?: (id: string) => void;
   /** Called when the user drops a conversation row onto a target position. */
   onDrop: (
     targetId: string,

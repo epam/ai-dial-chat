@@ -22,6 +22,7 @@ export enum ConversationTransferKind {
   ExportSingle = 'exportSingle',
   ExportSingleWithAttachments = 'exportSingleWithAttachments',
   ExportAll = 'exportAll',
+  ExportSelected = 'exportSelected',
   Import = 'import',
 }
 
@@ -52,6 +53,11 @@ export const TRANSFER_PHASE_WEIGHTS: Record<
     [ConversationTransferPhase.Finalize]: 15,
   },
   [ConversationTransferKind.ExportAll]: {
+    [ConversationTransferPhase.Prepare]: 20,
+    [ConversationTransferPhase.Transfer]: 70,
+    [ConversationTransferPhase.Finalize]: 10,
+  },
+  [ConversationTransferKind.ExportSelected]: {
     [ConversationTransferPhase.Prepare]: 20,
     [ConversationTransferPhase.Transfer]: 70,
     [ConversationTransferPhase.Finalize]: 10,

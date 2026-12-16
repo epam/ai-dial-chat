@@ -45,6 +45,10 @@ export const REVOKE_ERROR = 'conversationPanel.revoke.revokeError';
 
 export const mockDeleteAllConversations =
   vi.fn<() => Promise<ConversationDeletionResultDto>>();
+export const mockDeleteConversations =
+  vi.fn<(ids: string[]) => Promise<ConversationDeletionResultDto>>();
+export const mockExportSelected =
+  vi.fn<(refs: Array<{ id: string; title: string }>) => Promise<void>>();
 export const mockShowNotification = vi.fn();
 export const mockCancelJob = vi.fn();
 export const mockCancelImportJob = vi.fn();
@@ -98,6 +102,7 @@ export const baseContextValue = {
   duplicateConversation: vi.fn(),
   refreshConversations: vi.fn(),
   deleteAllConversations: mockDeleteAllConversations,
+  deleteConversations: mockDeleteConversations,
   setVisibleConversationIds: vi.fn(),
 };
 
@@ -134,6 +139,7 @@ export const setupConversationPanelView = (): void => {
     jobs: [],
     exportSingle: mockExportSingle,
     exportAll: mockExportAll,
+    exportSelected: mockExportSelected,
     cancelJob: mockCancelJob,
     dismissJob: mockDismissJob,
     retryJob: mockRetryJob,

@@ -7,6 +7,9 @@ import {
   getConversationPath,
   isConversationInBucket,
   isTotalDeletionFailure,
+  mergeDeletionResults,
+  toDeletionBatches,
+  toFailedDeletionResult,
   toOwnConversationListItem,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import {
@@ -35,6 +38,7 @@ import { useConversationTitleEnrichment } from '../hooks/conversation/useConvers
 import {
   deleteAllConversations as apiDeleteAllConversations,
   deleteConversation as apiDeleteConversation,
+  deleteConversations as apiDeleteConversations,
   duplicateConversation as apiDuplicateConversation,
   generateConversationTitle as apiGenerateConversationTitle,
   getConversation,
@@ -171,6 +175,17 @@ interface ConversationsContextType {
    * Throws if the API call itself fails before returning per-item results.
    */
   deleteAllConversations: () => Promise<ConversationDeletionResultDto>;
+  /**
+   * Delete the given conversations by id (DIAL resource URLs, as listed).
+   * Ids are deduplicated and sent in batches of at most 100, one batch after
+   * another. A batch whose request throws counts each of its ids as failed, so
+   * the result always covers every id. Unlike `deleteConversation` it removes
+   * nothing from the list up front: the list is re-fetched afterwards unless
+   * every id failed, and the drafts of the conversations that went are dropped.
+   */
+  deleteConversations: (
+    ids: string[],
+  ) => Promise<ConversationDeletionResultDto>;
 }
 
 const ConversationsContext = createContext<
@@ -805,6 +820,36 @@ export const ConversationsProvider = ({
       return result;
     }, [refreshConversations, draftStore]);
 
+  const deleteConversations = useCallback(
+    async (ids: string[]): Promise<ConversationDeletionResultDto> => {
+      const results: ConversationDeletionResultDto[] = [];
+      /* One batch at a time keeps a bulk action from fanning out upstream. */
+      for (const batch of toDeletionBatches(ids)) {
+        try {
+          results.push(await apiDeleteConversations(batch));
+        } catch {
+          results.push(toFailedDeletionResult(batch));
+        }
+      }
+      const result = mergeDeletionResults(results);
+
+      /* A conversation that failed to delete is still there, and so is its draft. */
+      if (draftStore) {
+        const failedIds = new Set(result.failed.map(({ id }) => id));
+        ids
+          .filter((id) => !failedIds.has(id))
+          .forEach((id) => draftStore.remove(id));
+      }
+
+      if (!isTotalDeletionFailure(result)) {
+        await refreshConversations();
+      }
+
+      return result;
+    },
+    [refreshConversations, draftStore],
+  );
+
   const value = useMemo(
     () => ({
       conversations,
@@ -825,6 +870,7 @@ export const ConversationsProvider = ({
       bumpConversationActivity,
       watchForDisplayNameUpdate,
       deleteAllConversations,
+      deleteConversations,
     }),
     [
       conversations,
@@ -845,6 +891,7 @@ export const ConversationsProvider = ({
       bumpConversationActivity,
       watchForDisplayNameUpdate,
       deleteAllConversations,
+      deleteConversations,
     ],
   );
 

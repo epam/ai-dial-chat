@@ -1,0 +1,6 @@
+/* Separates the bar from the list; the list scrolls, the bar stays. */
+.bar {
+  border-top: 1px solid
+    var(--cp-selection-bar-border, var(--stroke-tertiary, #e0e6f0));
+  background: var(--cp-selection-bar-bg, transparent);
+}

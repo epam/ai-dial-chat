@@ -88,6 +88,9 @@ export const ConversationList: FC<ConversationListProps> = memo(
     onVisibleConversationIdsChange,
     pinnedProjects,
     groupLimits,
+    isSelectionMode = false,
+    selectedIds,
+    onToggleSelected,
     styles,
     id,
     className,
@@ -269,6 +272,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
     const cssVars = buildCssVars({
       '--cp-item-hover': colors?.itemHover,
       '--cp-item-active': colors?.itemActive,
+      '--cp-item-selected': colors?.itemSelected,
       '--cp-text': colors?.text,
       '--cp-text-secondary': colors?.textSecondary,
       '--cp-drop-zone-ring': colors?.dropZoneRing,
@@ -690,6 +694,9 @@ export const ConversationList: FC<ConversationListProps> = memo(
         onDragOver: handleDragOver,
         onDragLeave: handleDragLeave,
         onDrop: handleDrop,
+        isSelectionMode,
+        selectedIds,
+        onToggleSelected,
       }),
       [
         virtualRows,
@@ -732,6 +739,9 @@ export const ConversationList: FC<ConversationListProps> = memo(
         handleDragOver,
         handleDragLeave,
         handleDrop,
+        isSelectionMode,
+        selectedIds,
+        onToggleSelected,
       ],
     );
 

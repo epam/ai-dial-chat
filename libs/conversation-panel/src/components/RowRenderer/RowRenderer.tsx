@@ -62,8 +62,16 @@ export const RowRenderer = ({
   onDragOver,
   onDragLeave,
   onDrop,
+  isSelectionMode = false,
+  selectedIds,
+  onToggleSelected,
 }: RowComponentProps<RowRendererData>) => {
   const row = rows[index];
+  /* Projects and their chats are not selectable: they stay in place, dimmed and out of the tab order. */
+  const inertProps = {
+    inert: isSelectionMode || undefined,
+    className: mergeClasses('pt-0.5', isSelectionMode && 'opacity-50'),
+  };
   const isIndicator = rowVariant === ConversationRowVariant.Indicator;
   const nestedRow =
     row.kind === VirtualRowKind.ProjectConversation ||
@@ -135,7 +143,7 @@ export const RowRenderer = ({
         role="listitem"
         aria-hidden="true"
         style={style}
-        className="overflow-hidden pt-0.5"
+        className={mergeClasses('overflow-hidden', inertProps.className)}
       >
         <SkeletonListRows
           rowCount={row.rowCount}
@@ -147,7 +155,7 @@ export const RowRenderer = ({
 
   if (row.kind === VirtualRowKind.Project) {
     return (
-      <div role="presentation" style={style} className="pt-0.5">
+      <div role="presentation" style={style} {...inertProps}>
         <ProjectRow
           project={row.project}
           isActive={row.project.id === activeProjectId}
@@ -170,7 +178,7 @@ export const RowRenderer = ({
 
   if (row.kind === VirtualRowKind.ProjectSeeAll) {
     return (
-      <div role="presentation" style={style} className="pt-0.5">
+      <div role="presentation" style={style} {...inertProps}>
         <ProjectSeeAllRow
           project={row.project}
           position={nestedPosition}
@@ -189,7 +197,7 @@ export const RowRenderer = ({
   /* A nested chat has no actions and no drag: it is opened, nothing more. */
   if (row.kind === VirtualRowKind.ProjectConversation) {
     return (
-      <div role="presentation" style={style} className="pt-0.5">
+      <div role="presentation" style={style} {...inertProps}>
         <ConversationRow
           variant={projectConversationVariant}
           nesting={nestedPosition}
@@ -229,6 +237,9 @@ export const RowRenderer = ({
         draftLabel={draftLabel}
         draftLabelClassName={styles?.draftLabelClassName}
         itemIconBadgeClassName={styles?.itemIconBadgeClassName}
+        isSelectionMode={isSelectionMode}
+        isSelected={selectedIds?.has(row.item.id) ?? false}
+        onToggleSelected={onToggleSelected}
         rowGroupKey={row.groupKey}
         rows={draggingId != null ? rows : undefined}
         draggingId={draggingId}

@@ -851,4 +851,294 @@ describe('useConversationExport', () => {
       );
     });
   });
+
+  describe('exportSelected', () => {
+    interface HttpFailure {
+      status: number;
+    }
+
+    const refs = [
+      { id: 'bucket-a/one', title: 'One' },
+      { id: 'bucket-a/two', title: 'Two' },
+      { id: 'bucket-a/three', title: 'Three' },
+    ];
+
+    const renderSelected = () => {
+      getConversation = vi.fn((params: { path: string }) =>
+        Promise.resolve(
+          makeConversation({ id: params.path, name: params.path }),
+        ),
+      );
+      listConversations = vi.fn();
+      downloadFileRaw = vi.fn();
+      onSuccess = vi.fn();
+      onWarning = vi.fn();
+      onError = vi.fn();
+      return renderHook(() =>
+        useConversationExport({
+          conversationsApi: { getConversation, listConversations },
+          filesApi: { downloadFileRaw },
+          normalizeConversationPath,
+          classifyTransferError: (error: unknown) => ({
+            isUnauthorized: (error as HttpFailure).status === 401,
+            isNotFound: (error as HttpFailure).status === 404,
+          }),
+          onSuccess,
+          onWarning,
+          onError,
+        } as unknown as UseConversationExportParams),
+      );
+    };
+
+    const failWith = (id: string, status: number) =>
+      getConversation.mockImplementation((params: { path: string }) =>
+        params.path === id
+          ? Promise.reject({ status })
+          : Promise.resolve(
+              makeConversation({ id: params.path, name: params.path }),
+            ),
+      );
+
+    const downloadedIds = async (): Promise<string[]> => {
+      const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0];
+      const envelope = JSON.parse(await readBlobAsText(blob as Blob));
+      return envelope.history.map(({ id }: { id: string }) => id);
+    };
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    it('exports exactly the picked conversations into one file named at enqueue', async () => {
+      const { result } = renderSelected();
+
+      await act(() => result.current.exportSelected(refs));
+
+      expect(await downloadedIds()).toEqual([
+        'bucket-a/one',
+        'bucket-a/two',
+        'bucket-a/three',
+      ]);
+      const [job] = result.current.jobs;
+      expect(job.subject).toEqual({
+        kind: ConversationTransferSubjectKind.Selected,
+        count: 3,
+      });
+      expect(job.fileName).toMatch(
+        /^\d{4}-\d{2}-\d{2}_ai_dial_chat_selected_conversations\.json$/,
+      );
+      expect(vi.mocked(triggerBlobDownload)).toHaveBeenCalledWith(
+        expect.any(Blob),
+        job.fileName,
+      );
+      expect(job.status).toBe(ConversationTransferJobStatus.Success);
+      expect(onSuccess).toHaveBeenCalledWith({ jobId: job.id, count: 3 });
+      expect(onWarning).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('strips attachment references from the picked conversations', async () => {
+      const { result } = renderSelected();
+      getConversation.mockResolvedValue(
+        makeConversation({
+          messages: [
+            {
+              role: 'user' as Conversation['messages'][number]['role'],
+              content: 'Take a look',
+              timestamp: '2026-07-10T00:00:00.000Z',
+              custom_content: {
+                attachments: [
+                  { title: 'q1.pdf', url: 'files/bucket-a/q1.pdf' },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+
+      await act(() => result.current.exportSelected(refs.slice(0, 1)));
+
+      const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0];
+      expect(await readBlobAsText(blob as Blob)).not.toContain(
+        'files/bucket-a/q1.pdf',
+      );
+    });
+
+    it('does nothing for an empty list', async () => {
+      const { result } = renderSelected();
+
+      await act(() => result.current.exportSelected([]));
+
+      expect(result.current.jobs).toEqual([]);
+      expect(getConversation).not.toHaveBeenCalled();
+    });
+
+    it('delivers the readable conversations and settles with a warning naming the skipped ones', async () => {
+      const { result } = renderSelected();
+      getConversation.mockImplementation((params: { path: string }) => {
+        if (params.path === 'bucket-a/two')
+          return Promise.reject({ status: 500 });
+        if (params.path === 'bucket-a/four')
+          return Promise.reject({ status: 404 });
+        return Promise.resolve(
+          makeConversation({ id: params.path, name: params.path }),
+        );
+      });
+
+      await act(() =>
+        result.current.exportSelected([
+          ...refs,
+          { id: 'bucket-a/four', title: 'Four' },
+        ]),
+      );
+
+      expect(await downloadedIds()).toEqual(['bucket-a/one', 'bucket-a/three']);
+      const [job] = result.current.jobs;
+      expect(job.status).toBe(ConversationTransferJobStatus.Warning);
+      expect(job.warningCode).toBe(
+        ConversationTransferWarningCode.ConversationSkipped,
+      );
+      expect(job.warningNames).toEqual(['Two', 'Four']);
+      expect(job.progress.percent).toBe(100);
+      expect(onWarning).toHaveBeenCalledWith({
+        jobId: job.id,
+        code: ConversationTransferWarningCode.ConversationSkipped,
+        names: ['Two', 'Four'],
+      });
+      expect(onSuccess).toHaveBeenCalledWith({ jobId: job.id, count: 2 });
+    });
+
+    it('raises no error event for a skipped conversation while the job runs', async () => {
+      const { result } = renderSelected();
+      failWith('bucket-a/two', 500);
+
+      await act(() => result.current.exportSelected(refs));
+
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('fails as NotFound with no file when every conversation is gone', async () => {
+      const { result } = renderSelected();
+      getConversation.mockRejectedValue({ status: 404 });
+
+      await act(() => result.current.exportSelected(refs));
+
+      const [job] = result.current.jobs;
+      expect(job.status).toBe(ConversationTransferJobStatus.Failed);
+      expect(job.errorCode).toBe(ConversationTransferErrorCode.NotFound);
+      expect(vi.mocked(triggerBlobDownload)).not.toHaveBeenCalled();
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledOnce();
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: ConversationTransferErrorCode.NotFound,
+        }),
+      );
+      expect(onError.mock.calls[0][0].titles).toBeUndefined();
+    });
+
+    it('fails as Unknown with no file when every conversation failed for mixed reasons', async () => {
+      const { result } = renderSelected();
+      getConversation
+        .mockRejectedValueOnce({ status: 404 })
+        .mockRejectedValue({ status: 500 });
+
+      await act(() => result.current.exportSelected(refs));
+
+      expect(result.current.jobs[0].errorCode).toBe(
+        ConversationTransferErrorCode.Unknown,
+      );
+      expect(vi.mocked(triggerBlobDownload)).not.toHaveBeenCalled();
+    });
+
+    it('stops at a 401 without a file, a success event or further requests', async () => {
+      const { result } = renderSelected();
+      failWith('bucket-a/two', 401);
+
+      await act(() => result.current.exportSelected(refs));
+
+      const [job] = result.current.jobs;
+      expect(job.status).toBe(ConversationTransferJobStatus.Failed);
+      expect(job.errorCode).toBe(ConversationTransferErrorCode.Unauthorized);
+      expect(getConversation).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(triggerBlobDownload)).not.toHaveBeenCalled();
+      expect(onSuccess).not.toHaveBeenCalled();
+    });
+
+    it('keeps the row and reports nothing when the job is canceled', async () => {
+      const { result } = renderSelected();
+      let capturedSignal: AbortSignal | undefined;
+      getConversation.mockImplementation(
+        (_params: unknown, options: { signal: AbortSignal }) => {
+          capturedSignal = options.signal;
+          return new Promise(() => {
+            /* never resolves */
+          });
+        },
+      );
+
+      await act(async () => {
+        void result.current.exportSelected(refs);
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(capturedSignal).toBeDefined());
+      act(() => result.current.cancelJob(result.current.jobs[0].id));
+
+      expect(capturedSignal?.aborted).toBe(true);
+      expect(result.current.jobs[0].status).toBe(
+        ConversationTransferJobStatus.Canceled,
+      );
+      expect(vi.mocked(triggerBlobDownload)).not.toHaveBeenCalled();
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('retries a failed job with the same conversations', async () => {
+      const { result } = renderSelected();
+      getConversation.mockRejectedValue({ status: 500 });
+      await act(() => result.current.exportSelected(refs));
+      const [{ id: jobId }] = result.current.jobs;
+      expect(result.current.jobs[0].status).toBe(
+        ConversationTransferJobStatus.Failed,
+      );
+
+      getConversation.mockImplementation((params: { path: string }) =>
+        Promise.resolve(
+          makeConversation({ id: params.path, name: params.path }),
+        ),
+      );
+      await act(async () => {
+        result.current.retryJob(jobId);
+        await Promise.resolve();
+      });
+      await waitFor(() =>
+        expect(result.current.jobs[0].status).toBe(
+          ConversationTransferJobStatus.Success,
+        ),
+      );
+
+      expect(result.current.jobs).toHaveLength(1);
+      expect(await downloadedIds()).toHaveLength(3);
+    });
+
+    it('still stops export-all on a non-404 error', async () => {
+      const { result } = renderSelected();
+      listConversations.mockResolvedValueOnce({
+        items: [
+          { id: 'a', title: 'A', sharedWithMe: false, publishedWithMe: false },
+          { id: 'b', title: 'B', sharedWithMe: false, publishedWithMe: false },
+        ],
+      });
+      failWith('a', 500);
+
+      await act(() => result.current.exportAll());
+
+      expect(result.current.jobs[0].status).toBe(
+        ConversationTransferJobStatus.Failed,
+      );
+      expect(getConversation).toHaveBeenCalledOnce();
+      expect(vi.mocked(triggerBlobDownload)).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledOnce();
+    });
+  });
 });

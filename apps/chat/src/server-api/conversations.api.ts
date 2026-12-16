@@ -124,6 +124,12 @@ export const generateConversationTitle = (conversationPath: string) =>
 export const duplicateConversation = (conversationPath: string) =>
   conversationsApi.duplicateConversation({ path: conversationPath });
 
+/** Deletes the given owned conversations; ids are DIAL resource URLs and the backend accepts at most 100 per call. */
+export const deleteConversations = (ids: string[]) =>
+  conversationsApi.deleteConversations({
+    deleteConversationsBodyDto: { ids },
+  });
+
 export const deleteAllConversations = () =>
   conversationsApi.deleteAllConversations({
     deleteAllConversationsBodyDto: { confirm: true },
