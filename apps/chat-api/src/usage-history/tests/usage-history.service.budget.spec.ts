@@ -461,7 +461,7 @@ describe('UsageHistoryService', () => {
       },
     );
 
-    it('makes at most nine calls in three steps in root_nested mode', async () => {
+    it('makes at most ten calls in four steps in root_nested mode on the log path', async () => {
       useMode('root_nested');
       analytics.setHandler(
         adas({
@@ -475,10 +475,11 @@ describe('UsageHistoryService', () => {
 
       await budgetHistory();
 
-      expect(analytics.requests).toHaveLength(9);
-      expect(analytics.requests[0].path).toBe(
+      expect(analytics.requests).toHaveLength(10);
+      expect(analytics.requests.slice(0, 2).map((r) => r.path)).toEqual([
+        '/v1/queries/entities/schema/user_usage_hourly',
         '/v1/queries/entities/schema/dial_usage_log',
-      );
+      ]);
       const order = executed(analytics);
       const lastOfStep2 = Math.max(
         order.indexOf('daily'),
@@ -493,7 +494,7 @@ describe('UsageHistoryService', () => {
       expect(order).toContain('tokens');
     });
 
-    it('makes at most eight calls in three steps in root mode', async () => {
+    it('makes at most nine calls in four steps in root mode on the log path', async () => {
       useMode('root');
       analytics.setHandler(
         adas({
@@ -507,7 +508,7 @@ describe('UsageHistoryService', () => {
 
       await budgetHistory();
 
-      expect(analytics.requests).toHaveLength(8);
+      expect(analytics.requests).toHaveLength(9);
       const order = executed(analytics);
       const lastOfStep2 = Math.max(
         order.indexOf('daily'),

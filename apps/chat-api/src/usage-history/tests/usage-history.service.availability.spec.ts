@@ -167,7 +167,8 @@ describe('UsageHistoryService', () => {
     it('sends the session token on every call and queries only root spans of the window', async () => {
       await history();
 
-      expect(analytics.requests).toHaveLength(6);
+      /* The rollup schema read (404 here), then the log path. */
+      expect(analytics.requests).toHaveLength(7);
       for (const request of analytics.requests) {
         expect(request.headers.authorization).toBe(`Bearer ${TOKEN}`);
       }
@@ -189,7 +190,7 @@ describe('UsageHistoryService', () => {
       }
       expect(
         new Set(analytics.requests.map((r) => `${r.method} ${r.path}`)).size,
-      ).toBe(2);
+      ).toBe(3);
     });
 
     it('asks the per-day query only for the ranked deployments', async () => {
