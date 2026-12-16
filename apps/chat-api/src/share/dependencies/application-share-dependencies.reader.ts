@@ -32,6 +32,7 @@ export interface ApplicationShareDependencies {
 /**
  * Reads the first-level dependencies of an application for sharing: one read of the application,
  * its schema-driven references and the prompts and icon its body carries.
+ * This reader and `ConversationShareDependenciesReader` are the one place where the `.`/`..` path-segment rule is enforced for share urls, because untrusted stored references enter there; every later stage (the existence check, the plan builder, the collector) trusts it.
  */
 @Injectable()
 export class ApplicationShareDependenciesReader {

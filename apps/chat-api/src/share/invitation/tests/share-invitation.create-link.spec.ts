@@ -542,6 +542,80 @@ describe('ShareInvitationService', () => {
         });
       });
 
+      it('never lets a url with a dot segment from a reader reach DIAL Core, neither to read nor to share', async () => {
+        const harness = makeService();
+        const AGENT = 'applications/owner-bucket/Agent__1.0.0';
+        vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
+          okResponse({
+            model: { id: AGENT },
+            selectedAddons: [
+              'applications/owner-bucket/../../x',
+              'toolsets/owner-bucket/%2e%2e/%2e%2e/y',
+            ],
+            messages: [
+              {
+                custom_content: {
+                  attachments: [
+                    { url: 'files/owner-bucket/../other/report.pdf' },
+                    { url: 'files/owner-bucket/mine.pdf' },
+                  ],
+                },
+              },
+            ],
+          }),
+        );
+        vi.mocked(
+          harness.dialClient.client.getCustomApplication,
+        ).mockResolvedValue(
+          okResponse({
+            application_type_schema_id: 'https://schema/quick',
+            iconUrl: 'files/owner-bucket/%2e%2e/icon.png',
+            application_properties: {},
+          }),
+        );
+        vi.mocked(
+          harness.dependencyResolver.resolveFromValues,
+        ).mockResolvedValue([
+          {
+            id: 'toolsets/owner-bucket/../../secret',
+            name: 'secret',
+            type: 'toolset' as never,
+            location: '',
+          },
+          {
+            id: 'toolsets/owner-bucket/Search__1.0.0',
+            name: 'Search',
+            type: 'toolset' as never,
+            location: '',
+          },
+        ]);
+        const shareSpy = vi
+          .spyOn(harness.dialClient.client, 'shareResource')
+          .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+        await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          { itemId: CONVERSATION_ID, access: [ShareAccess.View] },
+          'user-sub',
+        );
+
+        const [{ body }] = shareSpy.mock.calls[0] as [
+          { body: { resources: { url: string }[] } },
+        ];
+        expect(body.resources.map(({ url }) => url)).toEqual([
+          CONVERSATION_ID,
+          'files/owner-bucket/mine.pdf',
+          AGENT,
+          'toolsets/owner-bucket/Search__1.0.0',
+        ]);
+        expect(
+          vi
+            .mocked(harness.dialClient.client.getCustomApplication)
+            .mock.calls.map(([, path]) => path),
+        ).toEqual(['Agent__1.0.0']);
+      });
+
       it('leaves out a dependency application that was deleted, reports it and still creates the link', async () => {
         const harness = makeService();
         vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(

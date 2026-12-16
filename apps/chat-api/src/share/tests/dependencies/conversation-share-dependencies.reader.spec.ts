@@ -107,6 +107,52 @@ describe('ConversationShareDependenciesReader', () => {
     ]);
   });
 
+  it('returns an own legacy metadata/files attachment as an own file, once with the same file written without the prefix, and a foreign one as a dependency', async () => {
+    const { reader } = makeReader(
+      withAttachments(
+        'metadata/files/owner-bucket/docs/',
+        'files/owner-bucket/docs/',
+        'metadata/files/owner-bucket/report.pdf#page=2',
+        'metadata/files/original-owner-bucket/theirs.pdf',
+      ),
+    );
+
+    const result = await reader.read(CONTEXT, CONVERSATION_URL);
+
+    expect(result.attachmentFileUrls).toEqual([
+      'files/owner-bucket/docs/',
+      'files/owner-bucket/report.pdf',
+    ]);
+    expect(result.dependencies.map(({ type, id }) => [type, id])).toEqual([
+      ['file', 'files/original-owner-bucket/theirs.pdf'],
+    ]);
+  });
+
+  it('drops an attachment file, a dependency application, a skill and a foreign file whose url has a dot segment, from both results', async () => {
+    const { reader } = makeReader({
+      model: { id: 'applications/owner-bucket/../../x' },
+      selectedAddons: ['toolsets/owner-bucket/%2e%2e/%2e%2e/y'],
+      messages: [
+        {
+          custom_content: {
+            skills: [{ url: 'skills/owner-bucket/./docs' }],
+            attachments: [
+              { url: 'files/owner-bucket/../other/report.pdf' },
+              { url: 'files/owner-bucket/%2E%2E/secret.pdf#page=1' },
+              { url: 'files/other-bucket/../../theirs.pdf' },
+              { url: 'files/owner-bucket/mine.pdf' },
+            ],
+          },
+        },
+      ],
+    });
+
+    const result = await reader.read(CONTEXT, CONVERSATION_URL);
+
+    expect(result.attachmentFileUrls).toEqual(['files/owner-bucket/mine.pdf']);
+    expect(result.dependencies).toEqual([]);
+  });
+
   it('puts a file in the public bucket in neither result', async () => {
     const { reader } = makeReader(withAttachments('files/public/template.pdf'));
 

@@ -96,25 +96,6 @@ describe('DependencyApplicationExistenceCheck', () => {
     },
   );
 
-  it.each([
-    'applications/owner-bucket/../../x',
-    'applications/owner-bucket/%2e%2e/%2e%2e/x',
-    'applications/owner-bucket/./x',
-    'applications/owner-bucket/..#fragment',
-  ])(
-    'never fetches the application %s and does not report it missing',
-    async (url) => {
-      const { check, getCustomApplication } = makeCheck();
-      getCustomApplication.mockResolvedValue(failed(404));
-
-      await expect(
-        check.findMissingApplications('token-abc', dependenciesOf(url)),
-      ).resolves.toEqual([]);
-
-      expect(getCustomApplication).not.toHaveBeenCalled();
-    },
-  );
-
   it('does not read an application the caller already confirmed, compared decoded, and still reads the others', async () => {
     const { check, getCustomApplication } = makeCheck();
     getCustomApplication.mockImplementation((_bucket: string, path: string) =>

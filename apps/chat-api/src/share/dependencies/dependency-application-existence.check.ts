@@ -7,10 +7,7 @@ import {
   ResourceDependencyDto,
   ResourceDependencyType,
 } from '../../publish/dto/resource-dependency.dto';
-import {
-  hasDotPathSegment,
-  toComparableResourceUrl,
-} from '../utils/share-resource.util';
+import { toComparableResourceUrl } from '../utils/share-resource.util';
 
 /**
  * Checks, before DIAL Core is asked to share, that the dependency applications of an item still exist.
@@ -53,7 +50,7 @@ export class DependencyApplicationExistenceCheck {
   }
 
   /**
-   * Whether DIAL Core answers `404` for the application. An application url with a dot segment is never fetched.
+   * Whether DIAL Core answers `404` for the application.
    * @param accessToken - the sharer's bearer token
    * @param applicationUrl - `applications/{bucket}/{path}` of a dependency application
    */
@@ -61,7 +58,6 @@ export class DependencyApplicationExistenceCheck {
     accessToken: string,
     applicationUrl: string,
   ): Promise<boolean> {
-    if (hasDotPathSegment(applicationUrl)) return false;
     try {
       const resource = parseDialApplicationResource(applicationUrl);
       if (resource == null) return false;

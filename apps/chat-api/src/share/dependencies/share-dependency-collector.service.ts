@@ -12,7 +12,6 @@ import { ApplicationReadStatus } from '../types/application-read-status.enum';
 import { ShareDependencyErrorCode } from '../types/share-dependency-error-code.enum';
 import {
   CONVERSATION_RESOURCE_PREFIX,
-  hasDotPathSegment,
   toComparableResourceUrl,
 } from '../utils/share-resource.util';
 import {
@@ -265,7 +264,6 @@ export class ShareDependencyCollector {
     for (const { id, type } of dependencies) {
       if (
         type === ResourceDependencyType.Application &&
-        !hasDotPathSegment(id) &&
         isResourceInBucket(id, ownerBucket)
       ) {
         const key = toComparableResourceUrl(id);

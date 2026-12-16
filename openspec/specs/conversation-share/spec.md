@@ -171,7 +171,7 @@ The service SHALL collect unique DIAL file resource URLs from:
 - `custom_content.stages[].attachments`;
 - citation attachments at `custom_content.annotations[].body.source.attachment`.
 
-Both `url` and `reference_url` fields SHALL be considered. Only URLs starting with `files/` are shareable DIAL resources; public/external URLs and inline `data` attachments SHALL NOT be added to the sharing request. A URL fragment such as `#page=2` identifies a view within a file rather than a distinct resource and SHALL be removed before deduplication and sharing.
+Both `url` and `reference_url` fields SHALL be considered. Only URLs starting with `files/` are shareable DIAL resources, after the legacy `metadata/` prefix, any query and any fragment are dropped (so an own legacy `metadata/files/{bucket}/docs/` attachment is shared as `files/{bucket}/docs/` and collapses with the same file written without the prefix; one in another bucket is reported in `notShared`); public/external URLs and inline `data` attachments SHALL NOT be added to the sharing request. A URL fragment such as `#page=2` identifies a view within a file rather than a distinct resource and SHALL be removed before deduplication and sharing.
 
 The conversation resource SHALL remain the first item in `shareResource.resources`, followed by each unique related file resource in first-seen order, and then by the applications, toolsets and skills defined by `share-dependencies`. Every related file SHALL receive the same resolved permissions as the conversation (`READ`: a conversation link is view-only), and the applications, toolsets and skills `READ` only, as defined by `share-dependencies`.
 

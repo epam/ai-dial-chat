@@ -99,6 +99,25 @@ describe('buildShareDependencyPlan', () => {
     expect(result.shared).toHaveLength(1);
   });
 
+  it('keeps the first spelling found of a resource named twice, in the order of its first appearance', () => {
+    const result = plan({
+      dependencies: dependenciesOf(
+        'prompts/owner-bucket/My prompt',
+        'toolsets/owner-bucket/Search__1.0.0',
+        'prompts/owner-bucket/My%20prompt',
+      ),
+    });
+
+    expect(result.shared.map(({ id }) => id)).toEqual([
+      'prompts/owner-bucket/My prompt',
+      'toolsets/owner-bucket/Search__1.0.0',
+    ]);
+    expect(result.resources.map(({ url }) => url)).toEqual([
+      'prompts/owner-bucket/My%20prompt',
+      'toolsets/owner-bucket/Search__1.0.0',
+    ]);
+  });
+
   it('does not add the item itself when a dependency names it in another spelling', () => {
     const result = plan({
       itemUrl: 'applications/owner-bucket/Q&A__1.0.0',
@@ -570,53 +589,6 @@ describe('buildShareDependencyPlan', () => {
           ),
         }).hasUnexpandedApplications,
       ).toBe(false);
-    });
-  });
-
-  describe('a url with a dot segment', () => {
-    const traversal = [
-      'applications/owner-bucket/../../x',
-      'toolsets/owner-bucket/%2e%2e/%2e%2e/y',
-      'skills/owner-bucket/./docs',
-      'prompts/owner-bucket/..#fragment',
-    ];
-
-    it('is neither listed, reported nor sent, as a dependency', () => {
-      const result = plan({
-        dependencies: [
-          ...dependenciesOf(...traversal),
-          ...dependenciesOf('toolsets/owner-bucket/Search__1.0.0'),
-        ],
-      });
-
-      expect(result.resources.map(({ url }) => url)).toEqual([
-        'toolsets/owner-bucket/Search__1.0.0',
-      ]);
-      expect(result.shared.map(({ id }) => id)).toEqual([
-        'toolsets/owner-bucket/Search__1.0.0',
-      ]);
-      expect(result.notShared).toEqual([]);
-    });
-
-    it('is dropped as a second-level dependency, an attachment file and an icon', () => {
-      const result = plan({
-        itemKind: ShareItemKind.Conversation,
-        itemUrl: 'conversations/owner-bucket/Chat',
-        agents: [
-          {
-            applicationUrl: 'applications/owner-bucket/Agent__1.0.0',
-            dependencies: dependenciesOf(
-              'skills/owner-bucket/%2e%2e/%2e%2e/secret',
-            ),
-            iconUrl: 'files/owner-bucket/%2E%2E/icon.png',
-          },
-        ],
-        attachmentFileUrls: ['files/owner-bucket/../other/report.pdf'],
-      });
-
-      expect(result.resources).toEqual([]);
-      expect(result.shared).toEqual([]);
-      expect(result.notShared).toEqual([]);
     });
   });
 

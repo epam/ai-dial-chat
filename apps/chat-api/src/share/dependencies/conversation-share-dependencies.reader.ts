@@ -39,6 +39,7 @@ export interface ConversationShareContext {
 /**
  * Reads the first-level dependencies of a conversation for sharing. Unlike an application, the read is fail-closed:
  * DIAL Core is never asked to share on an incomplete set.
+ * This reader and `ApplicationShareDependenciesReader` are the one place where the `.`/`..` path-segment rule is enforced for share urls, because untrusted stored references enter there; every later stage (the existence check, the plan builder, the collector) trusts it.
  */
 @Injectable()
 export class ConversationShareDependenciesReader {

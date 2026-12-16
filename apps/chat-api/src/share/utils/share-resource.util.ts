@@ -256,13 +256,17 @@ export const toComparableResourceUrl = (resourceUrl: string): string =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-/** Collects unique DIAL file resources referenced by messages, stages, and citations. */
+/**
+ * Collects unique DIAL file resources referenced by messages, stages, and citations.
+ * Each reference is normalized first (legacy `metadata/` prefix, query and fragment dropped), so a legacy `metadata/files/...` attachment is collected as `files/...` and collapses with the same file written without the prefix.
+ * @param conversation - a stored conversation body
+ */
 export const collectConversationResourceUrls = (
   conversation: unknown,
 ): string[] => {
   const resourceUrls = new Set<string>();
   for (const value of collectConversationAttachmentUrls(conversation)) {
-    const resourceUrl = value.split('#', 1)[0];
+    const resourceUrl = normalizeResourceUrl(value);
     if (resourceUrl.startsWith(FILE_RESOURCE_PREFIX)) {
       resourceUrls.add(resourceUrl);
     }
