@@ -197,14 +197,14 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
         onClick: handleTogglePin,
       });
     }
-    if (includePrimary && onUnpublish) {
+    if (onUnpublish) {
       items.push({
         key: 'unpublish',
         label: unpublishLabel,
         icon: renderMenuIcon(IconWorldOff),
         onClick: onUnpublish,
       });
-    } else if (includePrimary && onPublish) {
+    } else if (onPublish) {
       items.push({
         key: 'publish',
         label: labels.publishLabel,
@@ -220,7 +220,7 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
         onClick: onEdit,
       });
     }
-    if (onShare) {
+    if (includePrimary && onShare) {
       items.push({
         key: 'share',
         label: labels.shareLabel,
@@ -483,31 +483,17 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
           onClick={handleTogglePin}
           className="hidden shrink-0 desktop:inline-flex"
         />
-        {onUnpublish && (
-          <NeutralButton
-            label={unpublishLabel}
+        {onShare && (
+          <GhostButton
+            label={labels.shareLabel}
             iconBefore={
-              <IconWorldOff
+              <IconShare
                 size={DIAL_ICON_SIZE.MD}
                 aria-hidden
                 stroke={DIAL_KIT_ICON_STROKE}
               />
             }
-            onClick={onUnpublish}
-            className="hidden shrink-0 desktop:inline-flex"
-          />
-        )}
-        {!onUnpublish && onPublish && (
-          <NeutralButton
-            label={labels.publishLabel}
-            iconBefore={
-              <IconWorldShare
-                size={DIAL_ICON_SIZE.MD}
-                aria-hidden
-                stroke={DIAL_KIT_ICON_STROKE}
-              />
-            }
-            onClick={onPublish}
+            onClick={onShare}
             className="hidden shrink-0 desktop:inline-flex"
           />
         )}

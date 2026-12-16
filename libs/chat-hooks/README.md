@@ -528,6 +528,10 @@ because DIAL Core cannot page it in display order, and pages it locally:
 `getProjectConversationTitles(projectId, names, signal)`, and rejects when
 that read fails.
 
+The display rows preserve `updatedAt` in epoch milliseconds so hosts can
+format their last-used text. If a resolved title omits the timestamp, the
+listing's known value is retained; a newer resolved value replaces it.
+
 A page that shows one project keeps it current with `useProjectWatch`. It
 opens once `etag` is known, skips an event carrying the loaded `etag`, runs
 `onChange` one at a time (plus one trailing run for whatever arrived

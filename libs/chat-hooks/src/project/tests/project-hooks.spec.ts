@@ -333,10 +333,38 @@ describe('project hooks', () => {
 
       await waitFor(() =>
         expect(result.current.items).toEqual([
-          { id: 'c1', title: 'Renamed', authorName: undefined },
+          { id: 'c1', title: 'Renamed', authorName: undefined, updatedAt: 20 },
         ]),
       );
     });
+
+    it.each([undefined, 200])(
+      'preserves the last update when title resolution reports %s',
+      async (resolvedUpdatedAt) => {
+        client.listProjectConversations.mockResolvedValue({
+          items: [
+            ...rows(0, 20),
+            row('c20', { updatedAt: 100, isTitlePending: true }),
+          ],
+        });
+        client.getProjectConversationTitles.mockResolvedValue({
+          items: [
+            row('c20', { title: 'Resolved', updatedAt: resolvedUpdatedAt }),
+          ],
+        });
+        const { result } = renderHook(() =>
+          useProjectConversations(client, PROJECT_ID),
+        );
+
+        await waitFor(() => expect(result.current.hasMore).toBe(true));
+        await act(() => result.current.loadMore());
+
+        expect(result.current.items[20]?.title).toBe('Resolved');
+        expect(result.current.items[20]?.updatedAt).toBe(
+          resolvedUpdatedAt ?? 100,
+        );
+      },
+    );
 
     it('shows the first 20 rows of the whole list', async () => {
       client.listProjectConversations.mockResolvedValue({

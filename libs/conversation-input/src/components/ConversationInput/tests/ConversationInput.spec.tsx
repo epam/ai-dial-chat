@@ -55,6 +55,14 @@ describe('ConversationInput', () => {
     ).toBeTruthy();
   });
 
+  it('hides spacing when an above-input slot renders no content', () => {
+    const { container } = render(<ConversationInput aboveInputSlot={<></>} />);
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the empty slot has no accessible element to query
+    const emptySlot = container.querySelector('.mb-2.empty\\:hidden');
+
+    expect(emptySlot).not.toBeNull();
+  });
+
   it.each([undefined, null])(
     'adds no wrapper element when the above-input slot is %s',
     (aboveInputSlot) => {

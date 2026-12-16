@@ -47,12 +47,13 @@ const toRows = (
   viewed: ViewedMarks,
 ): ConversationRow[] =>
   items.map((item) => {
-    const { id, name, title, author, isTitlePending } = item;
+    const { id, name, title, author, isTitlePending, updatedAt } = item;
     return {
       id,
       name,
       title,
       authorName: author,
+      ...(updatedAt != null ? { updatedAt } : {}),
       isTitlePending: isTitlePending === true,
       ...(applyViewedMark(viewed, item) ? { isUnread: true } : {}),
     };
@@ -65,18 +66,29 @@ const mergeResolved = (
 ): ConversationRow[] => {
   if (resolved.length === 0) return rows;
   const byId = new Map(resolved.map((row) => [row.id, row]));
-  return rows.map((row) => byId.get(row.id) ?? row);
+  return rows.map((row) => {
+    const resolvedRow = byId.get(row.id);
+    if (resolvedRow == null) return row;
+    return {
+      ...resolvedRow,
+      ...(resolvedRow.updatedAt == null && row.updatedAt != null
+        ? { updatedAt: row.updatedAt }
+        : {}),
+    };
+  });
 };
 
 const toListItem = ({
   id,
   title,
   authorName,
+  updatedAt,
   isUnread,
 }: ConversationRow): ProjectConversationListItem => ({
   id,
   title,
   authorName,
+  ...(updatedAt != null ? { updatedAt } : {}),
   ...(isUnread ? { isUnread: true } : {}),
 });
 

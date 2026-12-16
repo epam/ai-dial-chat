@@ -46,6 +46,11 @@ so the host maps each to its own message.
 
 ## What stays in the host
 
+DIAL Chat does not currently expose Publish in the project page header or its
+more-actions menu. The page keeps it disabled until project publishing is
+supported; the reusable `ProjectView.onPublish` callback remains available to
+other hosts. Unpublish for eligible existing public copies is unchanged.
+
 The host decides when the form's name is locked. DIAL Chat passes
 `isNameReadOnly` on every project edit page, including the owner's, and
 translates `labels.nameReadOnlyHint` ("The project name can't be changed after
@@ -95,3 +100,14 @@ when either responsive menu opens. DIAL Chat requests the share recipient count,
 shows Revoke access only for a confirmed positive count (hidden initially, at zero,
 and on lookup failure), and updates both mounted menus immediately after
 successful revoke. Every menu open refreshes the count, including after re-sharing.
+
+`useProjectConversations` preserves each chat's `updatedAt` in its display rows,
+including when a later title response omits it. The host formats that timestamp
+into `ProjectConversationListItem.lastUsedText`.
+DIAL Chat uses its display locale and `Intl` formatters: now, minutes or hours
+for updates today, calendar yesterday, and a short-month/day/year date for older
+updates. `apps/chat/src/utils/project-chat-last-used.ts` owns that formatting;
+`apps/chat/src/hooks/projects/useProjectChatLastUsedItems.ts` refreshes it once
+a minute. The library owns the timestamp/actions swap on desktop hover, focus
+or open menu, but no locale or clock. Below the desktop breakpoint the timestamp
+is hidden and the menu remains available.

@@ -265,10 +265,9 @@ const ProjectViewPage: FC = () => {
     project,
     isAdmin: user?.isAdmin ?? false,
   });
-  /* Exactly one of Publish and Unpublish, and neither until the publish state settles. */
   const hasPublishedFolders = unpublish.publishedFolders.length > 0;
-  const shouldOfferPublish =
-    canManage && unpublish.isPublishStateResolved && !hasPublishedFolders;
+  /* TODO: Add Publish to the project page header when project publishing is supported. */
+  const shouldOfferPublish = false;
   const unpublishLabels = useUnpublishDialogLabels(
     {
       title: ProjectsI18nKeys.UnpublishConfirmTitle,
