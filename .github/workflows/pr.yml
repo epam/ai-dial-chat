@@ -273,6 +273,11 @@ jobs:
       - name: Lib Tailwind utilities unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run lib:tailwind-utilities:test
+      # Every lib's tsconfig.lib.json excludes story files, so a story never
+      # ships in a declaration build; no build needed.
+      - name: Lib story exclusion tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lib:stories-excluded:test
       # The build step that inlines theme-init.js into apps/chat's index.html,
       # which chat-api then allows by hash; no build needed.
       - name: Inline head script unit tests

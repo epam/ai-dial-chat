@@ -53,6 +53,7 @@
     "publish:dry": "nx run-many -t publish --output-style=static --projects=tag:publishable --dry=true --ver=0.0.0-preview.0 --tag=dev",
     "publish:lib:test": "node --test tools/publish-lib-package-json.spec.mjs",
     "lib:tailwind-utilities:test": "node --test tools/vite-lib-tailwind-utilities.spec.mjs",
+    "lib:stories-excluded:test": "node --test tools/lib-stories-excluded.spec.mjs",
     "vite:inline-script:test": "node --test tools/vite-inline-public-script.spec.mjs",
     "vite:precompress:test": "node --test tools/vite-precompress-assets.spec.mjs",
     "publish:lib:coherent-release-test": "node --test tools/coherent-release-install.spec.mjs",
