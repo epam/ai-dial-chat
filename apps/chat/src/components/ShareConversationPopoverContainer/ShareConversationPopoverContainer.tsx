@@ -9,10 +9,7 @@ import {
   ShareI18nKeys,
 } from '../../constants/translation-keys';
 import { useShareLink } from '../../hooks/sharing/useShareLink';
-import {
-  formatShareExpiryNote,
-  getShareDependencyErrorText,
-} from '../../utils/share';
+import { formatShareExpiryNote } from '../../utils/share';
 import ShareDependenciesSection from '../ShareDependenciesSection/ShareDependenciesSection';
 
 /** Props for `ShareConversationPopoverContainer`. */
@@ -41,7 +38,7 @@ const ShareConversationPopoverContainer: FC<Props> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const { data, isLoading, error, dependencies, dependencyError } =
+  const { data, isLoading, error, dependencies } =
     useShareLink(conversationPath);
 
   const dependenciesSlot = useMemo(
@@ -56,15 +53,7 @@ const ShareConversationPopoverContainer: FC<Props> = ({
   );
 
   const expiryNote = useMemo(() => formatShareExpiryNote(data, t), [data, t]);
-  const errorTitle = useMemo(
-    () =>
-      getShareDependencyErrorText(
-        t,
-        PublishI18nKeys.DependenciesEntityConversation,
-        dependencyError,
-      ) ?? t(ShareI18nKeys.ErrorTitle),
-    [dependencyError, t],
-  );
+  const errorTitle = useMemo(() => t(ShareI18nKeys.ErrorTitle), [t]);
 
   const labels = useMemo(
     () => ({

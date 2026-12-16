@@ -28,7 +28,7 @@ export const createShareDependencyException = (
     resourceUrl,
   });
 
-/** `422` body of `POST /api/v1/share` when an application blocks the link. */
+/** `422` body of `POST /api/v1/share` when an application blocks the link of an application share; a conversation leaves such an application out instead. */
 export class ShareDependencyErrorDto {
   @ApiProperty({ example: 422 })
   statusCode!: number;

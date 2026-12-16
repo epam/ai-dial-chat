@@ -115,7 +115,7 @@ describe('ShareDependenciesSection', () => {
     expect(within(notShared).getByText('Docs')).toBeTruthy();
     expect(
       within(notShared).getByText(
-        'These items belong to other people, so you cannot share them. This application may not work fully for people who open the link.',
+        "These items can't be shared: they belong to other people or are no longer available. This application may not work fully for people who open the link.",
       ),
     ).toBeTruthy();
   });

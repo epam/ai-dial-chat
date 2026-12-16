@@ -117,7 +117,7 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 
 ### Requirement: Dependencies the sharer cannot grant are reported as not shared and never block the link
 
-A dependency that is not in the bucket that owns the item (for a normal share, the sharer's own) SHALL NOT be sent to DIAL Core, because DIAL Core refuses an invitation that mixes owners and the sharer cannot grant access to someone else's resource. It SHALL be reported in the answer's `notShared` list with the reason `notOwned`, and link creation SHALL continue.
+A dependency that is not in the bucket that owns the item (for a normal share, the sharer's own) SHALL NOT be sent to DIAL Core, because DIAL Core refuses an invitation that mixes owners and the sharer cannot grant access to someone else's resource. It SHALL be reported in the answer's `notShared` list with the reason `notOwned`, and link creation SHALL continue. A dependency application of a conversation that no longer exists or that DIAL Core refuses SHALL be reported with the reason `unavailable` (see the requirement on a broken application of a conversation); `notShared` has exactly these two reasons.
 
 #### Scenario: Skill in another user's bucket
 
@@ -269,34 +269,40 @@ Reading the application and its schema before sharing SHALL stay best-effort: if
 
 - **GIVEN** an own agent of a conversation refers to an own application that no longer exists
 - **WHEN** a share link is created
-- **THEN** the existence check gets `404` for it, the answer is `422` with `code: shareDependencyNotFound` and that application as `resourceUrl`, and DIAL Core is not asked to share
+- **THEN** the existence check gets `404` for it, the application is left out and reported in `notShared` with reason `unavailable`, the agent and its other dependencies stay, and the answer has `isComplete: true`
+
+#### Scenario: A second-level application of an application share is checked for existence
+
+- **GIVEN** an application share refers to an own dependency application that no longer exists
+- **WHEN** a share link is created
+- **THEN** the answer is `422` with `code: shareDependencyNotFound` and that application as `resourceUrl`, and DIAL Core is not asked to share
 
 #### Scenario: Conversation read fails
 
 - **WHEN** DIAL Core fails the conversation read
 - **THEN** link creation fails and DIAL Core is not asked to share
 
-### Requirement: A link that cannot be created because of an application is reported as an error that names it
+### Requirement: A link that cannot be created because of an application of an application share is reported as an error that names it
 
-DIAL Core reads every application of an invitation request, including a dependency application. It answers a missing application or a missing schema file with `500` (not `404`), and refuses an application whose schema names a file that is public or in another bucket with `400` and the text `All files in the application <url> should belong to a requester`. The backend SHALL therefore handle dependency applications in two steps, the shared application itself in one, and SHALL NOT retry without any of them:
+DIAL Core reads every application of an invitation request, including a dependency application. It answers a missing application or a missing schema file with `500` (not `404`), and refuses an application whose schema names a file that is public or in another bucket with `400` and the text `All files in the application <url> should belong to a requester`. For an **application share** the backend SHALL handle dependency applications in two steps, the shared application itself in one, and SHALL NOT retry without any of them:
 
-- **Before calling DIAL Core**, it SHALL check that each dependency application in the bucket that owns the item exists, by reading it with the sharer's token, and SHALL read no application twice: a dependency application of a conversation that its own read has already found is not read again. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
+- **Before calling DIAL Core**, it SHALL check that each dependency application in the bucket that owns the item exists, by reading it with the sharer's token, and SHALL read no application twice. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is one of the dependency applications of the request, it SHALL answer `422` with `{ "code": "shareDependencyRejected", "resourceUrl": "<that application>" }` and create no link.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is the url of the **shared application itself**, it SHALL answer `422` with `{ "code": "shareApplicationFileRejected", "resourceUrl": "<the shared application>" }` and create no link. The body does not name the file, because DIAL Core's text does not.
 
-Every other refusal keeps the existing error mapping: the same `400` text for an application that is neither the shared one nor a dependency of the request, DIAL Core's other `400` texts (a duplicate resource, resources of different owners, re-share rules), `500` and any other status. The backend SHALL build the `422` body itself and never forward DIAL Core's message.
+A **conversation share** SHALL NOT answer `shareDependencyNotFound` or `shareDependencyRejected`: it leaves the broken dependency application out (see the next requirement). Every other refusal keeps the existing error mapping: the same `400` text for an application that is neither the shared one nor a dependency of the request, DIAL Core's other `400` texts (a duplicate resource, resources of different owners, re-share rules), `500` and any other status. The backend SHALL build the `422` body itself and never forward DIAL Core's message.
 
-#### Scenario: Dependency agent was deleted
+#### Scenario: Dependency application of an application share was deleted
 
-- **GIVEN** a conversation whose model is an own application that no longer exists
+- **GIVEN** an application that refers to an own application that no longer exists
 - **WHEN** a link is created
 - **THEN** the existence check gets `404`, the answer is `422` with `code: shareDependencyNotFound` and the application as `resourceUrl`, no link exists and DIAL Core was not asked to share
 
-#### Scenario: Agent with a file outside the sharer's bucket
+#### Scenario: Agent with a file outside the sharer's bucket in an application share
 
 - **GIVEN** an own agent application whose schema names a public file
 - **WHEN** a link is created for a Quick App that uses it and DIAL Core answers `400` with `All files in the application <agent url> should belong to a requester`
-- **THEN** the answer is `422` with `code: shareDependencyRejected` and the agent's url as `resourceUrl`
+- **THEN** the answer is `422` with `code: shareDependencyRejected` and the agent's url as `resourceUrl`, DIAL Core is asked once
 
 #### Scenario: The shared application itself has such a file
 
@@ -313,7 +319,7 @@ Every other refusal keeps the existing error mapping: the same `400` text for an
 
 - **GIVEN** a conversation whose model and add-on are own applications, one of which refers to a further own application
 - **WHEN** the link is created
-- **THEN** each of the three applications is read once, and a `404` for the model or the add-on answers `422` with `code: shareDependencyNotFound` before DIAL Core is asked to share
+- **THEN** each of the three applications is read once before DIAL Core is asked to share
 
 #### Scenario: The shared application itself is gone
 
@@ -329,14 +335,70 @@ Every other refusal keeps the existing error mapping: the same `400` text for an
 #### Scenario: Missing schema file of a dependency application
 
 - **WHEN** DIAL Core answers `500` because a file of a dependency application's schema does not exist
-- **THEN** the answer is mapped as before
+- **THEN** the answer is mapped as before, for an application share and for a conversation share alike
+
+### Requirement: A broken dependency application of a conversation is left out of the link and reported
+
+A conversation that could be read before this feature SHALL still get a share link when a dependency application of it (an agent it ran on, or a sub-agent found through an agent) no longer exists or DIAL Core refuses to share it. Only dependency applications of a conversation are left out; the keeping of a hard `422` for an application share is defined by the previous requirement. The backend SHALL, for an item whose id starts with `conversations/`:
+
+- **Missing application.** Leave out a dependency application whose read answers `404`, and a nested dependency application that the existence check finds missing. It SHALL be in neither the DIAL Core request nor `shared`, and SHALL be listed in `notShared` with the reason `unavailable` (`ShareNotSharedReason.Unavailable`, which the API documents and the generated client carries).
+- **Refused application.** When DIAL Core answers `400` with the text above and the url in it (compared after percent-decoding) is a dependency application of the request, leave that application out and ask again. It SHALL repeat while DIAL Core names another dependency application; each retry removes one application that was in the previous request, so there are at most as many retries as dependency applications. A `400` that names no dependency application of the request, and any other status, keep the existing mapping, and a failure that cannot be attributed to an application (`500`, `502`, a missing schema file) SHALL stay an error and SHALL NOT be answered with a link without dependencies.
+- **What leaves with it.** The dependencies and the uploaded icon that entered the plan only through the left-out application SHALL leave with it and SHALL NOT be listed. A dependency that is also a first-level dependency of the conversation, or is reachable through an application that stays, SHALL stay.
+- **No new reads.** The plan after a refusal SHALL be rebuilt from what was already read: DIAL Core is not asked to read any application again.
+- **Not incomplete.** A left-out application SHALL NOT set `isComplete` to `false`. Each one SHALL be logged at `warn` with its resource url only, without a token or DIAL Core's text.
+
+#### Scenario: A deleted agent still gets a link
+
+- **GIVEN** a conversation runs on an own agent application that no longer exists, and uses an own toolset
+- **WHEN** a share link is created
+- **THEN** the link is created, the agent is in `notShared` with reason `unavailable`, the toolset is in `shared`, the DIAL Core request holds no agent, and `isComplete` is `true`
+
+#### Scenario: A missing sub-agent is left out
+
+- **GIVEN** a conversation runs on an own agent whose schema refers to an own application that no longer exists
+- **WHEN** a share link is created
+- **THEN** the agent stays, the sub-agent is in `notShared` with reason `unavailable` and is not sent, and the "its own dependencies are not included" note is not raised for it
+
+#### Scenario: DIAL Core refuses an agent over a public file
+
+- **GIVEN** a conversation runs on an own agent whose schema names a public file, and the agent also has its own toolset and icon
+- **WHEN** a share link is created and DIAL Core answers `400` with `All files in the application <agent url> should belong to a requester`
+- **THEN** the request is sent again without the agent, its toolset and its icon, the second request is accepted, and the answer lists the agent in `notShared` with reason `unavailable`
+
+#### Scenario: Two refusals in a row
+
+- **GIVEN** a conversation uses two agents that DIAL Core refuses one after the other
+- **WHEN** a share link is created
+- **THEN** the request is sent three times, the last one holds the conversation alone, and both agents are in `notShared` with reason `unavailable`
+
+#### Scenario: A shared toolset stays
+
+- **GIVEN** a toolset is a first-level dependency of a conversation and also a dependency of an agent that is left out
+- **WHEN** a share link is created
+- **THEN** the toolset is still sent and listed in `shared`
+
+#### Scenario: A refusal that names nothing known keeps its mapping
+
+- **WHEN** DIAL Core answers `400` with the text above for an application that is not a dependency of the conversation, or with another text
+- **THEN** the answer is mapped as before and DIAL Core is asked once
+
+#### Scenario: A server error is not hidden
+
+- **WHEN** DIAL Core answers `500` to a conversation share that holds an agent
+- **THEN** the answer is `502` as before and no link without the agent is tried
+
+#### Scenario: An application share keeps the hard errors
+
+- **GIVEN** an application share whose dependency application is missing or refused by DIAL Core
+- **WHEN** a link is created
+- **THEN** the answer is the `422` of the previous requirement
 
 ### Requirement: The share popover shows the dependency sections its host supplies
 
 `SharePopover` SHALL accept an optional slot (`dependenciesSlot`) and render it at the bottom of its content, after the expiry note, in a container whose height is capped and that does not scroll itself, so the link and its actions stay at the top and the host's lists scroll their own rows. The popover knows nothing about what the slot holds. The host application SHALL fill it, for an application and for a conversation (both the catalog and the conversation popover containers), with two sections fed by the answer, drawn in the compact density of the publish panel's list (a 32 px icon, one typography step smaller, tighter rows) and with only the rows scrolling, so each section's heading and description stay in place:
 
 - **Included in the link**, shown when `shared` is not empty: the publish panel's `Published` row layout (type label over the name, icon, no per-row reason). Title `share.dependenciesIncludedTitle` ("Included in the link"). Description `share.dependenciesIncludedDescription` ("People who open the link can also view these items, so this {{entity}} works for them."), the same whatever access level is selected, because every dependency is granted `READ` only.
-- **Not shared**, shown when `notShared` is not empty: the publish panel's `Warning` layout. Title `share.dependenciesNotSharedTitle` ("Not shared"); description `share.dependenciesNotSharedDescription` ("These items belong to other people, so you cannot share them. This {{entity}} may not work fully for people who open the link.").
+- **Not shared**, shown when `notShared` is not empty: the publish panel's `Warning` layout. Title `share.dependenciesNotSharedTitle` ("Not shared"); description `share.dependenciesNotSharedDescription` ("These items can't be shared: they belong to other people or are no longer available. This {{entity}} may not work fully for people who open the link."), which covers both reasons, `notOwned` and `unavailable`.
 
 When the answer's `hasUnexpandedApplications` is `true`, the "Included in the link" section SHALL add the sentence `share.dependenciesIncludedNestedNote` ("This {{entity}} uses applications whose own dependencies are not included."), because the backend did not read the dependencies of an included application. An included application that the backend did read (a dependency application of a conversation) adds no note.
 
@@ -408,13 +470,13 @@ The visual design is a first pass built from the publish panel's list and the ki
 
 ### Requirement: The popover explains a link that was refused because of an application
 
-When link creation fails with `shareDependencyNotFound`, `shareDependencyRejected` or `shareApplicationFileRejected`, the popover SHALL show an error in place of the link that names the resource and says what to do:
+For an application, when link creation fails with `shareDependencyNotFound`, `shareDependencyRejected` or `shareApplicationFileRejected`, the popover SHALL show an error in place of the link that names the resource and says what to do:
 
 - `share.errorDependencyNotFound` ("Can't create the link: {{name}}, which this {{entity}} uses, no longer exists. Remove it from the {{entity}} and try again.") and `share.errorDependencyNotFoundUnnamed` ("Can't create the link: an item this {{entity}} uses no longer exists. Remove it from the {{entity}} and try again.");
 - `share.errorDependencyRejected` ("DIAL Core can't share {{name}}, which this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.") and `share.errorDependencyRejectedUnnamed` ("DIAL Core can't share an item this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.");
 - `share.errorApplicationFileRejected` ("Can't create the link: a file this {{entity}} uses is public or belongs to someone else, so it can't be shared. Replace it with your own file and try again."), which names no file and no application.
 
-`{{name}}` is the display name taken from `resourceUrl`. Any other error keeps the existing `share.errorTitle` text.
+`{{name}}` is the display name taken from `resourceUrl`. Any other error keeps the existing `share.errorTitle` text. The conversation popover SHALL NOT map these codes: a conversation share never fails with them, so it always shows `share.errorTitle`.
 
 #### Scenario: Missing agent is named
 

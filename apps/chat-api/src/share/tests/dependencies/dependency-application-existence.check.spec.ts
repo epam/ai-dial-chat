@@ -29,18 +29,18 @@ describe('DependencyApplicationExistenceCheck', () => {
     vi.restoreAllMocks();
   });
 
-  it('returns undefined when every dependency application exists', async () => {
+  it('returns nothing when every dependency application exists', async () => {
     const { check, getCustomApplication } = makeCheck();
 
     await expect(
-      check.findMissingApplication(
+      check.findMissingApplications(
         'token-abc',
         dependenciesOf(
           'applications/owner-bucket/Agent__1.0.0',
           'applications/owner-bucket/Other Agent__2.0.0',
         ),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([]);
 
     expect(getCustomApplication).toHaveBeenCalledTimes(2);
     expect(getCustomApplication).toHaveBeenCalledWith(
@@ -50,21 +50,25 @@ describe('DependencyApplicationExistenceCheck', () => {
     );
   });
 
-  it('returns the url of the application that answers 404', async () => {
+  it('returns the urls of the applications that answer 404, in order', async () => {
     const { check, getCustomApplication } = makeCheck();
     getCustomApplication.mockImplementation((_bucket: string, path: string) =>
-      Promise.resolve(path === 'Gone__1.0.0' ? failed(404) : ok({})),
+      Promise.resolve(path.startsWith('Gone') ? failed(404) : ok({})),
     );
 
     await expect(
-      check.findMissingApplication(
+      check.findMissingApplications(
         'token-abc',
         dependenciesOf(
-          'applications/owner-bucket/Agent__1.0.0',
           'applications/owner-bucket/Gone__1.0.0',
+          'applications/owner-bucket/Agent__1.0.0',
+          'applications/owner-bucket/Gone__2.0.0',
         ),
       ),
-    ).resolves.toBe('applications/owner-bucket/Gone__1.0.0');
+    ).resolves.toEqual([
+      'applications/owner-bucket/Gone__1.0.0',
+      'applications/owner-bucket/Gone__2.0.0',
+    ]);
   });
 
   it.each([
@@ -79,11 +83,11 @@ describe('DependencyApplicationExistenceCheck', () => {
       const warn = vi.spyOn(Logger.prototype, 'warn');
 
       await expect(
-        check.findMissingApplication(
+        check.findMissingApplications(
           'secret-token',
           dependenciesOf('applications/owner-bucket/Agent__1.0.0'),
         ),
-      ).resolves.toBeUndefined();
+      ).resolves.toEqual([]);
 
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('applications/owner-bucket/Agent__1.0.0'),
@@ -104,8 +108,8 @@ describe('DependencyApplicationExistenceCheck', () => {
       getCustomApplication.mockResolvedValue(failed(404));
 
       await expect(
-        check.findMissingApplication('token-abc', dependenciesOf(url)),
-      ).resolves.toBeUndefined();
+        check.findMissingApplications('token-abc', dependenciesOf(url)),
+      ).resolves.toEqual([]);
 
       expect(getCustomApplication).not.toHaveBeenCalled();
     },
@@ -118,7 +122,7 @@ describe('DependencyApplicationExistenceCheck', () => {
     );
 
     await expect(
-      check.findMissingApplication(
+      check.findMissingApplications(
         'token-abc',
         dependenciesOf(
           'applications/owner-bucket/My Agent__1.0.0',
@@ -127,7 +131,7 @@ describe('DependencyApplicationExistenceCheck', () => {
         ),
         ['applications/owner-bucket/My%20Agent__1.0.0'],
       ),
-    ).resolves.toBe('applications/owner-bucket/Gone__1.0.0');
+    ).resolves.toEqual(['applications/owner-bucket/Gone__1.0.0']);
 
     expect(getCustomApplication).toHaveBeenCalledTimes(2);
     expect(getCustomApplication).not.toHaveBeenCalledWith(
@@ -141,12 +145,12 @@ describe('DependencyApplicationExistenceCheck', () => {
     const { check, getCustomApplication } = makeCheck();
 
     await expect(
-      check.findMissingApplication(
+      check.findMissingApplications(
         'token-abc',
         dependenciesOf('applications/owner-bucket/Agent__1.0.0'),
         ['applications/owner-bucket/Agent__1.0.0'],
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([]);
 
     expect(getCustomApplication).not.toHaveBeenCalled();
   });
@@ -155,17 +159,17 @@ describe('DependencyApplicationExistenceCheck', () => {
     const { check, getCustomApplication } = makeCheck();
 
     await expect(
-      check.findMissingApplication(
+      check.findMissingApplications(
         'token-abc',
         dependenciesOf(
           'toolsets/owner-bucket/Search__1.0.0',
           'prompts/owner-bucket/Greeting',
         ),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([]);
     await expect(
-      check.findMissingApplication('token-abc', []),
-    ).resolves.toBeUndefined();
+      check.findMissingApplications('token-abc', []),
+    ).resolves.toEqual([]);
 
     expect(getCustomApplication).not.toHaveBeenCalled();
   });

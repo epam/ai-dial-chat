@@ -35,6 +35,16 @@ export interface PlannedShareResource {
   permissions: ShareResourcePermissions;
 }
 
+/** A dependency application of a conversation that was read one level further, with what that read found. */
+export interface ShareDependencyAgent {
+  /** Resource url of the application as found. */
+  applicationUrl: string;
+  /** What the application refers to, with the same rules as the conversation's own `dependencies`. Dropped together with the application. */
+  dependencies: ResourceDependencyDto[];
+  /** The application's uploaded icon: granted but not listed, and dropped together with the application. */
+  iconUrl?: string;
+}
+
 /** What the plan builder needs to decide what a share link grants. */
 export interface ShareDependencyPlanInput {
   /** Kind of the shared item. */
@@ -49,10 +59,16 @@ export interface ShareDependencyPlanInput {
   dependencies: ResourceDependencyDto[];
   /** Attachment files of a conversation: granted and listed when in the owner's bucket. */
   attachmentFileUrls?: string[];
-  /** What the applications among `dependencies` refer to, read one level further for a conversation; the same rules as `dependencies`, listed after them. Never read further. */
-  nestedDependencies?: ResourceDependencyDto[];
-  /** Uploaded icons of the applications read (the shared application, or the dependency applications of a conversation): granted but not listed. */
-  iconUrls?: string[];
+  /** The dependency applications of a conversation that were read one level further, listed after `dependencies`. Never read further. */
+  agents?: ShareDependencyAgent[];
+  /** Uploaded icon of the shared application itself: granted but not listed. */
+  itemIconUrl?: string;
+  /**
+   * Applications to leave out because they are missing or DIAL Core refuses them, compared percent-decoded.
+   * Each is reported as `unavailable` instead of being sent, and what only it contributed (its `agents` entry: dependencies and icon) is left out with it.
+   * What is also reachable some other way stays.
+   */
+  unavailableApplicationUrls?: string[];
   /** `false` when the dependencies could not be fully read. */
   isComplete: boolean;
 }
@@ -63,7 +79,7 @@ export interface ShareDependencyPlan {
   resources: PlannedShareResource[];
   /** Dependencies in the owner's bucket that the invitation covers. */
   shared: ResourceDependencyDto[];
-  /** Dependencies that are not in the owner's bucket. */
+  /** Dependencies that are not in the owner's bucket (`notOwned`) and applications left out through `unavailableApplicationUrls` (`unavailable`). */
   notShared: ShareNotSharedDependencyDto[];
   /** `false` when the dependencies could not be fully read. */
   isComplete: boolean;
@@ -129,12 +145,20 @@ export const buildShareDependencyPlan = ({
   permissions,
   dependencies,
   attachmentFileUrls = [],
-  nestedDependencies = [],
-  iconUrls = [],
+  agents = [],
+  itemIconUrl,
+  unavailableApplicationUrls = [],
   isComplete,
 }: ShareDependencyPlanInput): ShareDependencyPlan => {
   const isSafeUrl = (resourceUrl: string): boolean =>
     !hasDotPathSegment(resourceUrl);
+  const isUnavailable = (resourceUrl: string): boolean =>
+    unavailableApplicationUrls.some((url) =>
+      isSameResource(toRequestUrl(url), toRequestUrl(resourceUrl)),
+    );
+  const keptAgents = agents.filter(
+    ({ applicationUrl }) => !isUnavailable(applicationUrl),
+  );
 
   const attachmentEntries = attachmentFileUrls
     .filter(isSafeUrl)
@@ -166,7 +190,8 @@ export const buildShareDependencyPlan = ({
     ...dependencies
       .filter(({ id }) => isSafeUrl(id))
       .map((dependency) => toDependencyEntry(dependency, false)),
-    ...nestedDependencies
+    ...keptAgents
+      .flatMap((agent) => agent.dependencies)
       .filter(({ id }) => isSafeUrl(id))
       .map((dependency) => toDependencyEntry(dependency, true)),
   ];
@@ -188,6 +213,13 @@ export const buildShareDependencyPlan = ({
     permissions: entryPermissions,
     isNested,
   } of entries) {
+    if (
+      dependency.type === ResourceDependencyType.Application &&
+      isUnavailable(url)
+    ) {
+      notShared.push({ dependency, reason: ShareNotSharedReason.Unavailable });
+      continue;
+    }
     if (!isResourceInBucket(url, ownerBucket)) {
       notShared.push({ dependency, reason: ShareNotSharedReason.NotOwned });
       continue;
@@ -201,7 +233,10 @@ export const buildShareDependencyPlan = ({
     }
   }
 
-  for (const iconUrl of iconUrls.filter(isSafeUrl)) {
+  const iconUrls = [itemIconUrl, ...keptAgents.map(({ iconUrl }) => iconUrl)];
+  for (const iconUrl of iconUrls.filter(
+    (url): url is string => url != null && isSafeUrl(url),
+  )) {
     const iconRequestUrl = toRequestUrl(iconUrl);
     const isGrantedAlready = [
       itemRequestUrl,

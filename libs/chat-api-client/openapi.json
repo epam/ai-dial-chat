@@ -7782,7 +7782,7 @@
     },
     "/api/v1/share": {
       "post": {
-        "description": "Creates a share link for a DIAL Core resource (catalog entity — agent, application, skill, toolset, or model — conversation, or prompt) by proxying DIAL Core's resource-sharing API. Returns the share URL (with the shared item in its `item` query), access level, and expiry. For an application or a conversation the invitation also grants the item's first-level dependencies in the caller's own bucket with `READ` only, whatever the access level of the item, and the answer lists in `dependencies` what was shared and what was not.",
+        "description": "Creates a share link for a DIAL Core resource (catalog entity — agent, application, skill, toolset, or model — conversation, or prompt) by proxying DIAL Core's resource-sharing API. Returns the share URL (with the shared item in its `item` query), access level, and expiry. For an application or a conversation the invitation also grants the item's first-level dependencies in the caller's own bucket with `READ` only, whatever the access level of the item, and the answer lists in `dependencies` what was shared and what was not. A dependency application of a conversation that no longer exists, or that DIAL Core refuses to share, is left out of the link and listed in `notShared` with the reason `unavailable`.",
         "operationId": "createShareLink",
         "parameters": [],
         "requestBody": {
@@ -7832,7 +7832,7 @@
             "description": "DIAL Core rejected the payload as too large"
           },
           "422": {
-            "description": "An application blocks the link and `resourceUrl` names it: `code: shareDependencyNotFound` when an application the shared item uses no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share one of them, `code: shareApplicationFileRejected` when DIAL Core refuses the shared application itself because its schema names a file that is public or belongs to another user.",
+            "description": "Only for an application share: an application blocks the link and `resourceUrl` names it. `code: shareDependencyNotFound` when an application the shared item uses no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share one of them, `code: shareApplicationFileRejected` when DIAL Core refuses the shared application itself because its schema names a file that is public or belongs to another user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -22343,8 +22343,8 @@
       },
       "ShareNotSharedReason": {
         "type": "string",
-        "enum": ["notOwned"],
-        "description": "`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it."
+        "enum": ["notOwned", "unavailable"],
+        "description": "`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to."
       },
       "ShareNotSharedDependencyDto": {
         "type": "object",
@@ -22353,7 +22353,7 @@
             "$ref": "#/components/schemas/ResourceDependencyDto"
           },
           "reason": {
-            "description": "`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it.",
+            "description": "`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.",
             "example": "notOwned",
             "allOf": [
               {
@@ -22380,7 +22380,7 @@
             }
           },
           "notShared": {
-            "description": "First-level dependencies that were not sent to DIAL Core, each with the reason.",
+            "description": "Dependencies that were not sent to DIAL Core, each with the reason.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ShareNotSharedDependencyDto"

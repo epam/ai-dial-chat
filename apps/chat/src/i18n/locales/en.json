@@ -1597,7 +1597,7 @@
     "dependenciesIncludedAnnouncement_one": "{{count}} item is included in the link",
     "dependenciesIncludedAnnouncement_other": "{{count}} items are included in the link",
     "dependenciesNotSharedTitle": "Not shared",
-    "dependenciesNotSharedDescription": "These items belong to other people, so you cannot share them. This {{entity}} may not work fully for people who open the link.",
+    "dependenciesNotSharedDescription": "These items can't be shared: they belong to other people or are no longer available. This {{entity}} may not work fully for people who open the link.",
     "dependenciesNotSharedAnnouncement_one": "{{count}} item cannot be shared",
     "dependenciesNotSharedAnnouncement_other": "{{count}} items cannot be shared",
     "dependenciesIncompleteNotice": "We couldn't check what this {{entity}} depends on. Some items may not be shared.",

@@ -10025,7 +10025,7 @@ export interface ShareDependenciesDto {
    */
   shared: Array<ResourceDependencyDto>;
   /**
-   * First-level dependencies that were not sent to DIAL Core, each with the reason.
+   * Dependencies that were not sent to DIAL Core, each with the reason.
    * @type {Array<ShareNotSharedDependencyDto>}
    * @memberof ShareDependenciesDto
    */
@@ -10161,7 +10161,7 @@ export interface ShareNotSharedDependencyDto {
    */
   dependency: ResourceDependencyDto;
   /**
-   * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it.
+   * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.
    * @type {ShareNotSharedReason}
    * @memberof ShareNotSharedDependencyDto
    */
@@ -10169,11 +10169,12 @@ export interface ShareNotSharedDependencyDto {
 }
 
 /**
- * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it.
+ * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.
  * @export
  */
 export const ShareNotSharedReason = {
   NotOwned: 'notOwned',
+  Unavailable: 'unavailable',
 } as const;
 export type ShareNotSharedReason =
   (typeof ShareNotSharedReason)[keyof typeof ShareNotSharedReason];

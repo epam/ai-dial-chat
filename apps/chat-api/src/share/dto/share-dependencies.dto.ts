@@ -14,6 +14,8 @@ import { ResourceDependencyDto } from '../../publish/dto/resource-dependency.dto
 export enum ShareNotSharedReason {
   /** The dependency is in another user's bucket, so the sharer cannot grant access to it. */
   NotOwned = 'notOwned',
+  /** The dependency application of a conversation no longer exists, or DIAL Core refuses to share it, so the link leaves it out. */
+  Unavailable = 'unavailable',
 }
 
 /** A dependency that was not granted by the share link, with the reason. */
@@ -28,7 +30,7 @@ export class ShareNotSharedDependencyDto {
     enum: ShareNotSharedReason,
     enumName: 'ShareNotSharedReason',
     description:
-      '`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it.',
+      '`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.',
     example: ShareNotSharedReason.NotOwned,
   })
   @IsEnum(ShareNotSharedReason)
@@ -58,7 +60,7 @@ export class ShareDependenciesDto {
   @ApiProperty({
     type: [ShareNotSharedDependencyDto],
     description:
-      'First-level dependencies that were not sent to DIAL Core, each with the reason.',
+      'Dependencies that were not sent to DIAL Core, each with the reason.',
   })
   @IsArray()
   @ValidateNested({ each: true })

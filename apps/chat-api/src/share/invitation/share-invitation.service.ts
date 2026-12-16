@@ -25,6 +25,7 @@ import { ResourceDependencyType } from '../../publish/dto/resource-dependency.dt
 import { SkillsLookupService } from '../../skills/lookup/skills-lookup.service';
 import { ToolsetsService } from '../../toolsets/toolsets.service';
 import { ShareDependencyCollector } from '../dependencies/share-dependency-collector.service';
+import type { ShareDependencyPlan } from '../dependencies/share-dependency-plan.util';
 import { findRefusedApplication } from '../dependencies/share-dependency-refusal.util';
 import { AcceptInvitationResponseDto } from '../dto/accept-invitation-response.dto';
 import { CreateShareLinkDto, ShareAccess } from '../dto/create-share-link.dto';
@@ -142,12 +143,49 @@ export class ShareInvitationService {
   }
 
   /**
+   * Asks DIAL Core for one invitation holding the item and the plan's resources.
+   * @param accessToken - the sharer's bearer token
+   * @param resourceUrl - DIAL Core resource url of the shared item
+   * @param permissions - permissions the link grants on the item
+   * @param plan - what the link grants besides the item, if the item has dependencies
+   * @throws {ServiceUnavailableException} When DIAL Core is unreachable or times out
+   */
+  private async requestShare(
+    accessToken: string,
+    resourceUrl: string,
+    permissions: ResourceAccessType[],
+    plan: ShareDependencyPlan | undefined,
+  ) {
+    const requestBody = {
+      invitationType: 'LINK' as const,
+      resources: [
+        { url: resourceUrl, permissions },
+        ...(plan?.resources ?? []),
+      ],
+    };
+    this.logger.debug(
+      `Requesting share link from DIAL Core: ${JSON.stringify(requestBody)}`,
+    );
+    try {
+      return await this.dialClient.client.shareResource({
+        headers: getBearerAuthHeaders(accessToken),
+        body: requestBody,
+      });
+    } catch (err) {
+      return handleDialFetchError(err, 'create share link', this.logger, 0);
+    }
+  }
+
+  /**
    * Creates a share link for a DIAL Core resource (catalog entity, prompt, or conversation).
    * An application is shared together with its first-level dependencies in the bucket that owns it (normally the sharer's own), a conversation also with
    * the first-level dependencies of its dependency applications, and the answer lists them.
    * The item (and a conversation's attachment files) get the permissions of `access`; every dependency gets `READ` only.
    *
-   * @throws {UnprocessableEntityException} `code: shareDependencyNotFound` when a dependency application no longer exists, `shareDependencyRejected` when DIAL Core refuses one of them, `shareApplicationFileRejected` when it refuses the shared application over a file
+   * A dependency application of a conversation that no longer exists, or that DIAL Core refuses over a file its schema names, is left out and reported in `notShared`, together with what only it refers to: after each refusal the request is sent again without the application DIAL Core named,
+   * so the number of requests is at most the number of dependency applications plus one.
+   *
+   * @throws {UnprocessableEntityException} For an application share, `code: shareDependencyNotFound` when a dependency application no longer exists, `shareDependencyRejected` when DIAL Core refuses one of them, and `shareApplicationFileRejected` when it refuses the shared application over a file
    * @throws {ForbiddenException} `code: conversationModelHidden` when the conversation's model is hidden, or when DIAL Core refuses the sharer
    * @throws {BadGatewayException} When DIAL Core returns an error response
    * @throws {ServiceUnavailableException} When DIAL Core is unreachable or times out
@@ -162,30 +200,50 @@ export class ShareInvitationService {
     const permissions = Array.from(
       new Set(access.flatMap((level) => ACCESS_PERMISSIONS[level])),
     );
-    const plan = await this.dependencyCollector.collect(
+    const collection = await this.dependencyCollector.collect(
       { accessToken, userSub, bucket },
       resourceUrl,
       permissions,
     );
-    const requestBody = {
-      invitationType: 'LINK' as const,
-      resources: [
-        { url: resourceUrl, permissions },
-        ...(plan?.resources ?? []),
-      ],
-    };
-    this.logger.debug(
-      `Requesting share link from DIAL Core: ${JSON.stringify(requestBody)}`,
-    );
+    let plan = collection?.plan;
 
-    let result;
-    try {
-      result = await this.dialClient.client.shareResource({
-        headers: getBearerAuthHeaders(accessToken),
-        body: requestBody,
-      });
-    } catch (err) {
-      return handleDialFetchError(err, 'create share link', this.logger, 0);
+    const refusedApplicationUrls: string[] = [];
+    let result = await this.requestShare(
+      accessToken,
+      resourceUrl,
+      permissions,
+      plan,
+    );
+    for (;;) {
+      const refusedApplicationUrl =
+        plan != null && result.error && result.response.status === 400
+          ? findRefusedApplication(
+              result.error,
+              plan.shared
+                .filter(
+                  ({ type }) => type === ResourceDependencyType.Application,
+                )
+                .map(({ id }) => id),
+            )
+          : undefined;
+      if (
+        refusedApplicationUrl == null ||
+        refusedApplicationUrls.includes(refusedApplicationUrl) ||
+        collection?.withoutApplications == null
+      ) {
+        break;
+      }
+      this.logger.warn(
+        `DIAL Core refused to share ${resourceUrl} because of the dependency application ${refusedApplicationUrl}; leaving it out and asking again`,
+      );
+      refusedApplicationUrls.push(refusedApplicationUrl);
+      plan = collection.withoutApplications(refusedApplicationUrls);
+      result = await this.requestShare(
+        accessToken,
+        resourceUrl,
+        permissions,
+        plan,
+      );
     }
 
     if (result.error) {

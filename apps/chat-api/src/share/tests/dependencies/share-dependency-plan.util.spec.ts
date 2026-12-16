@@ -189,11 +189,16 @@ describe('buildShareDependencyPlan', () => {
 
     it('grants and lists the toolset, skill and file of the agent, all READ', () => {
       const result = conversationPlan({
-        nestedDependencies: dependenciesOf(
-          'toolsets/owner-bucket/Search__1.0.0',
-          'skills/owner-bucket/Docs',
-          'files/owner-bucket/uploads/a%20b.pdf',
-        ),
+        agents: [
+          {
+            applicationUrl: AGENT,
+            dependencies: dependenciesOf(
+              'toolsets/owner-bucket/Search__1.0.0',
+              'skills/owner-bucket/Docs',
+              'files/owner-bucket/uploads/a%20b.pdf',
+            ),
+          },
+        ],
       });
 
       expect(result.resources).toEqual([
@@ -213,11 +218,16 @@ describe('buildShareDependencyPlan', () => {
     it('keeps everything READ when edit is named for the conversation', () => {
       const result = conversationPlan({
         permissions: ['READ', 'WRITE'],
-        nestedDependencies: dependenciesOf(
-          'toolsets/owner-bucket/Search__1.0.0',
-          'skills/owner-bucket/Docs',
-        ),
-        iconUrls: ['files/owner-bucket/agent-icon.png'],
+        agents: [
+          {
+            applicationUrl: AGENT,
+            dependencies: dependenciesOf(
+              'toolsets/owner-bucket/Search__1.0.0',
+              'skills/owner-bucket/Docs',
+            ),
+            iconUrl: 'files/owner-bucket/agent-icon.png',
+          },
+        ],
       });
 
       expect(result.resources).toHaveLength(4);
@@ -232,9 +242,15 @@ describe('buildShareDependencyPlan', () => {
           AGENT,
           'applications/owner-bucket/Other__1.0.0',
         ),
-        nestedDependencies: [
-          ...dependenciesOf('toolsets/owner-bucket/Search__1.0.0'),
-          ...dependenciesOf('toolsets/owner-bucket/Search__1.0.0'),
+        agents: [
+          {
+            applicationUrl: AGENT,
+            dependencies: dependenciesOf('toolsets/owner-bucket/Search__1.0.0'),
+          },
+          {
+            applicationUrl: 'applications/owner-bucket/Other__1.0.0',
+            dependencies: dependenciesOf('toolsets/owner-bucket/Search__1.0.0'),
+          },
         ],
       });
 
@@ -251,10 +267,15 @@ describe('buildShareDependencyPlan', () => {
 
     it('reports a foreign skill of the agent as not owned and leaves a public one out', () => {
       const result = conversationPlan({
-        nestedDependencies: dependenciesOf(
-          'skills/other-bucket/Docs',
-          'skills/public/Shared',
-        ),
+        agents: [
+          {
+            applicationUrl: AGENT,
+            dependencies: dependenciesOf(
+              'skills/other-bucket/Docs',
+              'skills/public/Shared',
+            ),
+          },
+        ],
       });
 
       expect(result.resources.map(({ url }) => url)).toEqual([AGENT]);
@@ -267,7 +288,9 @@ describe('buildShareDependencyPlan', () => {
     it('lists a nested agent without reading it further and raises the flag', () => {
       const nested = 'applications/owner-bucket/Nested__1.0.0';
       const result = conversationPlan({
-        nestedDependencies: dependenciesOf(nested),
+        agents: [
+          { applicationUrl: AGENT, dependencies: dependenciesOf(nested) },
+        ],
       });
 
       expect(result.resources.map(({ url }) => url)).toEqual([AGENT, nested]);
@@ -277,7 +300,9 @@ describe('buildShareDependencyPlan', () => {
 
     it('does not raise the flag for an agent that is also a direct dependency', () => {
       const result = conversationPlan({
-        nestedDependencies: dependenciesOf(AGENT),
+        agents: [
+          { applicationUrl: AGENT, dependencies: dependenciesOf(AGENT) },
+        ],
       });
 
       expect(result.shared.map(({ id }) => id)).toEqual([AGENT]);
@@ -286,13 +311,162 @@ describe('buildShareDependencyPlan', () => {
 
     it('does not raise the flag for a nested agent in another bucket, which is not shared', () => {
       const result = conversationPlan({
-        nestedDependencies: dependenciesOf(
-          'applications/other-bucket/Theirs__1.0.0',
-        ),
+        agents: [
+          {
+            applicationUrl: AGENT,
+            dependencies: dependenciesOf(
+              'applications/other-bucket/Theirs__1.0.0',
+            ),
+          },
+        ],
       });
 
       expect(result.notShared).toHaveLength(1);
       expect(result.hasUnexpandedApplications).toBe(false);
+    });
+  });
+
+  describe('applications left out as unavailable', () => {
+    const CONVERSATION = 'conversations/owner-bucket/Chat';
+    const AGENT = 'applications/owner-bucket/Agent__1.0.0';
+    const OTHER = 'applications/owner-bucket/Other__1.0.0';
+    const SEARCH = 'toolsets/owner-bucket/Search__1.0.0';
+    const ONLY_AGENT = 'toolsets/owner-bucket/Only__1.0.0';
+    const conversationPlan = (input: Partial<ShareDependencyPlanInput>) =>
+      plan({
+        itemKind: ShareItemKind.Conversation,
+        itemUrl: CONVERSATION,
+        dependencies: dependenciesOf(AGENT, OTHER),
+        agents: [
+          {
+            applicationUrl: AGENT,
+            dependencies: dependenciesOf(ONLY_AGENT, SEARCH),
+            iconUrl: 'files/owner-bucket/agent.png',
+          },
+          {
+            applicationUrl: OTHER,
+            dependencies: dependenciesOf(SEARCH),
+            iconUrl: 'files/owner-bucket/other.png',
+          },
+        ],
+        ...input,
+      });
+
+    it('sends everything of every agent when none is left out', () => {
+      const result = conversationPlan({});
+
+      expect(result.resources.map(({ url }) => url)).toEqual([
+        AGENT,
+        OTHER,
+        ONLY_AGENT,
+        SEARCH,
+        'files/owner-bucket/agent.png',
+        'files/owner-bucket/other.png',
+      ]);
+      expect(result.notShared).toEqual([]);
+    });
+
+    it('leaves out the agent with its dependencies and icon, reports only the agent, and keeps what another agent also uses', () => {
+      const result = conversationPlan({ unavailableApplicationUrls: [AGENT] });
+
+      expect(result.resources.map(({ url }) => url)).toEqual([
+        OTHER,
+        SEARCH,
+        'files/owner-bucket/other.png',
+      ]);
+      expect(result.shared.map(({ id }) => id)).toEqual([OTHER, SEARCH]);
+      expect(result.notShared).toEqual([
+        {
+          dependency: toResourceDependency(AGENT),
+          reason: ShareNotSharedReason.Unavailable,
+        },
+      ]);
+    });
+
+    it('keeps a dependency that is also a first-level dependency of the conversation', () => {
+      const result = conversationPlan({
+        dependencies: dependenciesOf(AGENT, OTHER, ONLY_AGENT),
+        unavailableApplicationUrls: [AGENT],
+      });
+
+      expect(result.resources.map(({ url }) => url)).toContain(ONLY_AGENT);
+      expect(result.shared.map(({ id }) => id)).toContain(ONLY_AGENT);
+    });
+
+    it('keeps an icon that a surviving agent also names', () => {
+      const result = conversationPlan({
+        agents: [
+          {
+            applicationUrl: AGENT,
+            dependencies: [],
+            iconUrl: 'files/owner-bucket/shared.png',
+          },
+          {
+            applicationUrl: OTHER,
+            dependencies: [],
+            iconUrl: 'files/owner-bucket/shared.png',
+          },
+        ],
+        unavailableApplicationUrls: [AGENT],
+      });
+
+      expect(result.resources.map(({ url }) => url)).toEqual([
+        OTHER,
+        'files/owner-bucket/shared.png',
+      ]);
+    });
+
+    it('leaves out every agent that is named and compares the urls percent-decoded', () => {
+      const result = conversationPlan({
+        unavailableApplicationUrls: [
+          'applications/owner-bucket/Agent__1.0.0',
+          'applications/owner-bucket/Other%5F%5F1.0.0',
+        ],
+        dependencies: dependenciesOf(
+          'applications/owner-bucket/Agent__1.0.0',
+          'applications/owner-bucket/Other__1.0.0',
+        ),
+      });
+
+      expect(result.resources).toEqual([]);
+      expect(result.shared).toEqual([]);
+      expect(result.notShared.map(({ reason }) => reason)).toEqual([
+        ShareNotSharedReason.Unavailable,
+        ShareNotSharedReason.Unavailable,
+      ]);
+    });
+
+    it('reports a sub-agent found through an agent as unavailable and no longer raises the flag', () => {
+      const nested = 'applications/owner-bucket/Nested__1.0.0';
+      const withNested = conversationPlan({
+        dependencies: dependenciesOf(AGENT),
+        agents: [
+          { applicationUrl: AGENT, dependencies: dependenciesOf(nested) },
+        ],
+      });
+      const result = conversationPlan({
+        dependencies: dependenciesOf(AGENT),
+        agents: [
+          { applicationUrl: AGENT, dependencies: dependenciesOf(nested) },
+        ],
+        unavailableApplicationUrls: [nested],
+      });
+
+      expect(withNested.hasUnexpandedApplications).toBe(true);
+      expect(result.resources.map(({ url }) => url)).toEqual([AGENT]);
+      expect(result.notShared).toEqual([
+        {
+          dependency: toResourceDependency(nested),
+          reason: ShareNotSharedReason.Unavailable,
+        },
+      ]);
+      expect(result.hasUnexpandedApplications).toBe(false);
+    });
+
+    it('does not mark the plan incomplete by itself', () => {
+      expect(
+        conversationPlan({ unavailableApplicationUrls: [AGENT] }).isComplete,
+      ).toBe(true);
     });
   });
 
@@ -308,10 +482,22 @@ describe('buildShareDependencyPlan', () => {
     it('grants each own icon READ once, without listing it', () => {
       const result = conversationPlan({
         permissions: ['READ', 'WRITE'],
-        iconUrls: [
-          'files/owner-bucket/a.png',
-          'files/owner-bucket/b.png',
-          'files/owner-bucket/a.png',
+        agents: [
+          {
+            applicationUrl: 'applications/owner-bucket/Agent__1.0.0',
+            dependencies: [],
+            iconUrl: 'files/owner-bucket/a.png',
+          },
+          {
+            applicationUrl: 'applications/owner-bucket/Other__1.0.0',
+            dependencies: [],
+            iconUrl: 'files/owner-bucket/b.png',
+          },
+          {
+            applicationUrl: 'applications/owner-bucket/Third__1.0.0',
+            dependencies: [],
+            iconUrl: 'files/owner-bucket/a.png',
+          },
         ],
       });
 
@@ -324,10 +510,15 @@ describe('buildShareDependencyPlan', () => {
 
     it('skips an icon that is a schema file of a dependency application, compared decoded', () => {
       const result = conversationPlan({
-        nestedDependencies: dependenciesOf(
-          'files/owner-bucket/icons/app icon.png',
-        ),
-        iconUrls: ['files/owner-bucket/icons/app%20icon.png'],
+        agents: [
+          {
+            applicationUrl: 'applications/owner-bucket/Agent__1.0.0',
+            dependencies: dependenciesOf(
+              'files/owner-bucket/icons/app icon.png',
+            ),
+            iconUrl: 'files/owner-bucket/icons/app%20icon.png',
+          },
+        ],
       });
 
       expect(result.resources.map(({ url }) => url)).toEqual([
@@ -337,9 +528,17 @@ describe('buildShareDependencyPlan', () => {
 
     it('skips an icon that is already granted and one in another bucket', () => {
       const result = conversationPlan({
-        iconUrls: [
-          'applications/owner-bucket/Agent__1.0.0',
-          'files/other-bucket/theirs.png',
+        agents: [
+          {
+            applicationUrl: 'applications/owner-bucket/Agent__1.0.0',
+            dependencies: [],
+            iconUrl: 'applications/owner-bucket/Agent__1.0.0',
+          },
+          {
+            applicationUrl: 'applications/owner-bucket/Other__1.0.0',
+            dependencies: [],
+            iconUrl: 'files/other-bucket/theirs.png',
+          },
         ],
       });
 
@@ -403,11 +602,16 @@ describe('buildShareDependencyPlan', () => {
       const result = plan({
         itemKind: ShareItemKind.Conversation,
         itemUrl: 'conversations/owner-bucket/Chat',
-        nestedDependencies: dependenciesOf(
-          'skills/owner-bucket/%2e%2e/%2e%2e/secret',
-        ),
+        agents: [
+          {
+            applicationUrl: 'applications/owner-bucket/Agent__1.0.0',
+            dependencies: dependenciesOf(
+              'skills/owner-bucket/%2e%2e/%2e%2e/secret',
+            ),
+            iconUrl: 'files/owner-bucket/%2E%2E/icon.png',
+          },
+        ],
         attachmentFileUrls: ['files/owner-bucket/../other/report.pdf'],
-        iconUrls: ['files/owner-bucket/%2E%2E/icon.png'],
       });
 
       expect(result.resources).toEqual([]);
@@ -420,7 +624,7 @@ describe('buildShareDependencyPlan', () => {
     it('is sent after the dependencies and is not listed', () => {
       const result = plan({
         dependencies: dependenciesOf('toolsets/owner-bucket/Search__1.0.0'),
-        iconUrls: ['files/owner-bucket/icons/app%20icon.png'],
+        itemIconUrl: 'files/owner-bucket/icons/app%20icon.png',
       });
 
       expect(result.resources.map(({ url }) => url)).toEqual([
@@ -432,7 +636,7 @@ describe('buildShareDependencyPlan', () => {
 
     it('is encoded', () => {
       const result = plan({
-        iconUrls: ['files/owner-bucket/icons/app icon.png'],
+        itemIconUrl: 'files/owner-bucket/icons/app icon.png',
       });
 
       expect(result.resources).toEqual([
@@ -445,7 +649,7 @@ describe('buildShareDependencyPlan', () => {
 
     it('is written in the form DIAL Core writes it', () => {
       const result = plan({
-        iconUrls: ['files/owner-bucket/icons/Q%26A, 2.png'],
+        itemIconUrl: 'files/owner-bucket/icons/Q%26A, 2.png',
       });
 
       expect(result.resources).toEqual([
@@ -459,7 +663,7 @@ describe('buildShareDependencyPlan', () => {
     it('is dropped when it is also a schema file, compared decoded', () => {
       const result = plan({
         dependencies: dependenciesOf('files/owner-bucket/icons/app icon.png'),
-        iconUrls: ['files/owner-bucket/icons/app%20icon.png'],
+        itemIconUrl: 'files/owner-bucket/icons/app%20icon.png',
       });
 
       expect(result.resources).toEqual([]);
@@ -467,7 +671,7 @@ describe('buildShareDependencyPlan', () => {
     });
 
     it('is dropped when it is in another bucket', () => {
-      const result = plan({ iconUrls: ['files/other-bucket/icon.png'] });
+      const result = plan({ itemIconUrl: 'files/other-bucket/icon.png' });
 
       expect(result.resources).toEqual([]);
       expect(result.notShared).toEqual([]);
@@ -482,7 +686,7 @@ describe('buildShareDependencyPlan', () => {
           'toolsets/owner-bucket/Search__1.0.0',
           'prompts/owner-bucket/Greeting',
         ),
-        iconUrls: ['files/owner-bucket/icon.png'],
+        itemIconUrl: 'files/owner-bucket/icon.png',
       });
 
       expect(result.resources.map(({ permissions }) => permissions)).toEqual([
@@ -501,7 +705,7 @@ describe('buildShareDependencyPlan', () => {
           'applications/owner-bucket/SubAgent__1.0.0',
           'prompts/owner-bucket/Greeting',
         ),
-        iconUrls: ['files/owner-bucket/icon.png'],
+        itemIconUrl: 'files/owner-bucket/icon.png',
       });
 
       expect(result.resources).toEqual([
@@ -580,7 +784,12 @@ describe('buildShareDependencyPlan', () => {
         itemUrl: 'conversations/owner-bucket/Chat',
         attachmentFileUrls: ['files/owner-bucket/Q&A.pdf'],
         dependencies: dependenciesOf(APP_URL),
-        nestedDependencies: dependenciesOf('files/owner-bucket/Q%26A.pdf'),
+        agents: [
+          {
+            applicationUrl: APP_URL,
+            dependencies: dependenciesOf('files/owner-bucket/Q%26A.pdf'),
+          },
+        ],
       });
 
       expect(result.resources.map(({ url }) => url)).toEqual([

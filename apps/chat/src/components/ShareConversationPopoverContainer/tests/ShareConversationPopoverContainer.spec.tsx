@@ -343,7 +343,7 @@ describe('ShareConversationPopoverContainer', () => {
       );
     });
 
-    it('shows the named text of a refused dependency application in place of the generic error', () => {
+    it('keeps the generic error text even when a typed dependency error comes with the failure, because a conversation leaves a broken application out instead of failing', () => {
       mockUseShareLink({
         error: new Error('refused'),
         dependencyError: {
@@ -359,16 +359,7 @@ describe('ShareConversationPopoverContainer', () => {
         />,
       );
 
-      expect(getLastProps().labels?.errorTitle).toBe(
-        ShareI18nKeys.ErrorDependencyRejected,
-      );
-      expect(mockT).toHaveBeenCalledWith(
-        ShareI18nKeys.ErrorDependencyRejected,
-        {
-          entity: PublishI18nKeys.DependenciesEntityConversation,
-          name: 'Agent',
-        },
-      );
+      expect(getLastProps().labels?.errorTitle).toBe(ShareI18nKeys.ErrorTitle);
     });
 
     it('keeps the generic error text for any other failure', () => {

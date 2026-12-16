@@ -53,7 +53,8 @@ export class ShareController {
       '`item` query), access level, and expiry. For an application or a conversation the invitation ' +
       "also grants the item's first-level dependencies in the caller's own bucket with `READ` only, " +
       'whatever the access level of the item, and the answer lists in ' +
-      '`dependencies` what was shared and what was not.',
+      '`dependencies` what was shared and what was not. A dependency application of a conversation that ' +
+      'no longer exists, or that DIAL Core refuses to share, is left out of the link and listed in `notShared` with the reason `unavailable`.',
   })
   @ApiBody({ type: CreateShareLinkDto })
   @ApiDialCoreErrors()
@@ -79,7 +80,7 @@ export class ShareController {
   @ApiResponse({
     status: 422,
     description:
-      'An application blocks the link and `resourceUrl` names it: `code: shareDependencyNotFound` when an application the shared item uses no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share one of them, `code: shareApplicationFileRejected` when DIAL Core refuses the shared application itself because its schema names a file that is public or belongs to another user.',
+      'Only for an application share: an application blocks the link and `resourceUrl` names it. `code: shareDependencyNotFound` when an application the shared item uses no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share one of them, `code: shareApplicationFileRejected` when DIAL Core refuses the shared application itself because its schema names a file that is public or belongs to another user.',
     type: ShareDependencyErrorDto,
   })
   @ApiResponse({

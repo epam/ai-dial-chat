@@ -80,13 +80,18 @@ describe('ShareDependenciesDto', () => {
 });
 
 describe('ShareNotSharedDependencyDto', () => {
-  it('has one reason, notOwned', async () => {
-    expect(Object.values(ShareNotSharedReason)).toEqual(['notOwned']);
-    const entry = plainToInstance(ShareNotSharedDependencyDto, {
-      dependency,
-      reason: 'notOwned',
-    });
-    expect(await validate(entry)).toHaveLength(0);
+  it('has the reasons notOwned and unavailable', async () => {
+    expect(Object.values(ShareNotSharedReason)).toEqual([
+      'notOwned',
+      'unavailable',
+    ]);
+    for (const reason of ['notOwned', 'unavailable']) {
+      const entry = plainToInstance(ShareNotSharedDependencyDto, {
+        dependency,
+        reason,
+      });
+      expect(await validate(entry)).toHaveLength(0);
+    }
   });
 });
 

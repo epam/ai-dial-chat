@@ -3,7 +3,6 @@ import {
   ForbiddenException,
   NotFoundException,
   ServiceUnavailableException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConversationErrorCode } from '../../../conversations/types/conversation-error-code.enum';
@@ -502,7 +501,7 @@ describe('ShareInvitationService', () => {
         }
       });
 
-      it('answers 422 and does not ask DIAL Core when a dependency application was deleted', async () => {
+      it('leaves out a dependency application that was deleted, reports it and still creates the link', async () => {
         const harness = makeService();
         vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
           okResponse(conversationWithDependencies),
@@ -510,25 +509,31 @@ describe('ShareInvitationService', () => {
         vi.mocked(
           harness.dialClient.client.getCustomApplication,
         ).mockResolvedValue(errResponse(404));
-        const shareSpy = vi.spyOn(harness.dialClient.client, 'shareResource');
+        const shareSpy = vi
+          .spyOn(harness.dialClient.client, 'shareResource')
+          .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
 
-        const error = await harness.service
-          .createShareLink(
-            'token-abc',
-            'session-bucket',
-            { itemId: CONVERSATION_ID, access: [ShareAccess.View] },
-            'user-sub',
-          )
-          .catch((err: unknown) => err);
+        const result = await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          { itemId: CONVERSATION_ID, access: [ShareAccess.View] },
+          'user-sub',
+        );
 
-        expect(error).toBeInstanceOf(UnprocessableEntityException);
-        expect(
-          (error as UnprocessableEntityException).getResponse(),
-        ).toMatchObject({
-          code: 'shareDependencyNotFound',
-          resourceUrl: 'applications/owner-bucket/Agent__1.0.0',
-        });
-        expect(shareSpy).not.toHaveBeenCalled();
+        expect(shareSpy).toHaveBeenCalledOnce();
+        expect(result.url).toContain('/conversations/shared/conv?item=');
+        expect(result.dependencies?.notShared).toEqual([
+          {
+            dependency: expect.objectContaining({
+              id: 'applications/owner-bucket/Agent__1.0.0',
+            }),
+            reason: 'unavailable',
+          },
+        ]);
+        expect(result.dependencies?.isComplete).toBe(true);
+        expect(result.dependencies?.shared.map(({ id }) => id)).not.toContain(
+          'applications/owner-bucket/Agent__1.0.0',
+        );
       });
     });
 
@@ -600,21 +605,24 @@ describe('ShareInvitationService', () => {
         expect(harness.shareSpy).toHaveBeenCalledOnce();
       });
 
-      it('answers 422 without asking DIAL Core when a first-level agent is gone, after one read of each agent', async () => {
+      it('leaves out a first-level agent that is gone, after one read of each agent, and asks DIAL Core once', async () => {
         const harness = makeHarness({ 'Agent__1.0.0': 404 });
 
-        const error = await shareConversation(harness);
+        const result = (await shareConversation(harness)) as {
+          dependencies?: {
+            notShared: { dependency: { id: string }; reason: string }[];
+          };
+        };
 
-        expect(error).toBeInstanceOf(UnprocessableEntityException);
-        expect(
-          (error as UnprocessableEntityException).getResponse(),
-        ).toMatchObject({
-          code: 'shareDependencyNotFound',
-          resourceUrl: AGENT,
-        });
         expect(harness.reads('Agent__1.0.0')).toBe(1);
         expect(harness.reads('Other__1.0.0')).toBe(1);
-        expect(harness.shareSpy).not.toHaveBeenCalled();
+        expect(harness.shareSpy).toHaveBeenCalledOnce();
+        expect(
+          result.dependencies?.notShared.map(({ dependency, reason }) => [
+            dependency.id,
+            reason,
+          ]),
+        ).toEqual([[AGENT, 'unavailable']]);
       });
 
       it('checks once more an agent whose read failed with a 500 and shares anyway', async () => {

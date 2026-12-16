@@ -29,13 +29,13 @@ export class DependencyApplicationExistenceCheck {
    * @param accessToken - the sharer's bearer token
    * @param dependencies - dependencies in the bucket that owns the item that the link grants
    * @param confirmedApplicationUrls - applications the caller has just read and found, in any encoding; they are not read again
-   * @returns the resource url of the first application DIAL Core does not have, or `undefined` when none is missing
+   * @returns the resource urls of the applications DIAL Core does not have, in the order of `dependencies`
    */
-  async findMissingApplication(
+  async findMissingApplications(
     accessToken: string,
     dependencies: ResourceDependencyDto[],
     confirmedApplicationUrls: readonly string[] = [],
-  ): Promise<string | undefined> {
+  ): Promise<string[]> {
     const confirmed = new Set(
       confirmedApplicationUrls.map(toComparableResourceUrl),
     );
@@ -47,7 +47,9 @@ export class DependencyApplicationExistenceCheck {
     const isMissingByUrl = await Promise.all(
       applications.map(({ id }) => this.isMissing(accessToken, id)),
     );
-    return applications.find((_, index) => isMissingByUrl[index])?.id;
+    return applications
+      .filter((_, index) => isMissingByUrl[index])
+      .map(({ id }) => id);
   }
 
   /**
