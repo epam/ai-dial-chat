@@ -57,8 +57,9 @@ export const FavoriteCardSlot: FC<FavoriteCardSlotProps> = ({
     onToggleFavorite?.(itemId, false);
   };
 
-  const handleClick =
-    onItemClick && !isLeaving ? () => onItemClick(item) : undefined;
+  /* Stable, so a memoized host card does not redraw on every strip render. */
+  const openItem = useCallback(() => onItemClick?.(item), [onItemClick, item]);
+  const handleClick = onItemClick && !isLeaving ? openItem : undefined;
 
   return (
     <div

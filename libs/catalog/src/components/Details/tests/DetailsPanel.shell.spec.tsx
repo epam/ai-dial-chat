@@ -2,6 +2,7 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { CATALOG_CLASS } from '../../../constants/public-class-names';
 import { makeItem, renderPanel } from './details-panel-fixtures';
 
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) =>
@@ -75,10 +76,9 @@ describe('DetailsPanel', () => {
   it('marks the drawer with its public class', () => {
     renderPanel();
 
-    const dialog = screen.getByRole('dialog');
-    // The public class is a styling contract; no Testing Library query reaches it.
-    // eslint-disable-next-line testing-library/no-node-access
-    expect(dialog.closest('.dial-catalog-details-panel')).not.toBeNull();
+    expect(screen.getByRole('dialog').classList).toContain(
+      CATALOG_CLASS.detailsPanel,
+    );
   });
 
   it('renders the details content by default', () => {

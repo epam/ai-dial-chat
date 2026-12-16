@@ -1,13 +1,13 @@
 ## Context
 
-`libs/catalog` already offers hosts render slots (`renderCard`, `renderToolbar`, `renderDetailsIdentity`, …), `--cat-*` CSS variables through `*Colors` props, and five public classes (`CATALOG_CLASS`, contract in `openspec/specs/lib-public-class-names/spec.md` and `openspec/lib-styling-guide.md`). An audit of pg-chat's overrides found it still reaching for hashed module classes, Tailwind utilities, class-less markup and an empty `pageTitle` where those hooks stop. This change closes the gaps that are small and additive; the proposal lists what it leaves out.
+`libs/catalog` already offers hosts render slots (`renderCard`, `renderToolbar`, `renderDetailsIdentity`, …), `--cat-*` CSS variables through `*Colors` props, and five public classes (`CATALOG_CLASS`, contract in `openspec/specs/lib-public-class-names/spec.md` and `openspec/lib-styling-guide.md`). An audit of an embedding host's overrides found it still reaching for hashed module classes, Tailwind utilities, class-less markup and an empty `pageTitle` where those hooks stop. This change closes the gaps that are small and additive; the proposal lists what it leaves out.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - Remove the need for hashed-class and utility-class selectors in a host for the strip, the details panel, the Manage trigger and the phone Create sheet.
-- Fix two accessibility defects every host inherits: the mouse-only empty star and the empty `<h1>`.
+- Fix two accessibility defects every host inherits: the empty star that keyboard users cannot see and the empty `<h1>`.
 - Let a host card drawn with `renderCard` show the star without host-side wiring of the favorites rule.
 - No visible change for `apps/chat`.
 
@@ -19,7 +19,7 @@
 
 ### D1. Star reveal in CSS, not a prop
 
-The hover-only reveal is a defect, not a design option, so it changes for every host: `.card:focus-within .emptyStarHidden` and `@media (hover: none) { .emptyStarHidden { opacity: 1 } }` join the existing hover rule in `CardGrid.module.scss`. Alternative: an `isStarAlwaysVisible` prop — rejected, keyboard and touch access should not be opt-in.
+Keyboard focus reveals the star for every host: `.card:has(:focus-visible) .emptyStarHidden` joins the existing hover rule in `CardGrid.module.scss`. `:focus-visible` rather than `:focus-within`, so a mouse click (which also moves focus) leaves the look exactly as before. Showing the star at rest on touch devices is a design choice, not a defect fix, so it is opt-in: the resting opacity reads `--cat-card-empty-star-opacity` (default `0`), which a host sets to `1` under `@media (hover: none)`. Alternatives: always showing it under `(hover: none)` in the library — rejected, it changes `apps/chat` on phones and tablets; an `isStarAlwaysVisible` prop — rejected, a CSS variable can follow a media query without the host reading the viewport.
 
 ### D2. Public classes on the existing elements
 
@@ -49,7 +49,7 @@ No new loaded surface. `FavoritesSkeleton` gets the same public class as the str
 
 - [A host selector `[role="menu"]:not([class])` stops matching once the menu carries its class] → Documented in the README; the new class replaces it. It was never a contract.
 - [Arbitrary-value Tailwind class missing from the built stylesheet] → The class is a static string in source, which the lib's Tailwind build scans; a test asserts the class on a section, and the package build is checked.
-- [Star visible on touch devices adds visual weight to every card] → Matches the details panel and the favorite cards, where the star is always visible.
+- [A host that never sets the variable keeps a star touch users cannot see] → Unchanged from today and documented in the README next to the variable; the keyboard fix applies regardless.
 
 ## Migration Plan
 

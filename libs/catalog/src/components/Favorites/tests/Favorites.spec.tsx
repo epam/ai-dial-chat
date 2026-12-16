@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CATALOG_CLASS } from '../../../constants/public-class-names';
 import type { CatalogItem } from '../../../models/catalog-item';
 import { Favorites } from '../Favorites';
 
@@ -63,9 +64,10 @@ describe('Favorites — desktop grid', () => {
     render(<Favorites items={makeItems(2)} />);
 
     const heading = screen.getByText('Your Favorites');
-    // The public class is a styling contract; no Testing Library query reaches it.
+    // The strip's <section> has no accessible name, so no query returns it.
     // eslint-disable-next-line testing-library/no-node-access
-    expect(heading.closest('.dial-catalog-favorites')).not.toBeNull();
+    const section = heading.closest('section');
+    expect(section?.classList).toContain(CATALOG_CLASS.favorites);
   });
 
   it('shows every favorite without a pager when pagination is hidden', () => {

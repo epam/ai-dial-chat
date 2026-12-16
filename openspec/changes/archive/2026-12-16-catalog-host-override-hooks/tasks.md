@@ -1,10 +1,10 @@
 # Tasks
 
-Slicing strategy: vertical, one host gap per slice, each verifiable on its own. Host (pg-chat) adoption is a separate change in that repository.
+Slicing strategy: vertical, one host gap per slice, each verifiable on its own. Host adoption is a separate change in each host's repository.
 
 ## 1. Grid star reveal
 
-- [x] 1.1 In `libs/catalog/src/components/CardGrid/CardGrid.module.scss`, show `.emptyStarHidden` on `.card:focus-within` and under `@media (hover: none)`, keeping the hover rule and the reduced-motion rule.
+- [x] 1.1 In `libs/catalog/src/components/CardGrid/CardGrid.module.scss`, show `.emptyStarHidden` on `.card:has(:focus-visible)` and read its resting opacity from `--cat-card-empty-star-opacity` (default `0`), keeping the hover rule and the reduced-motion rule.
   - Verification: `npm run test:file -- libs/catalog/src/components/CardGrid/tests/CardGrid.spec.tsx`
 
 ## 2. Public classes

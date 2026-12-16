@@ -3,7 +3,7 @@
 `Favorites` (`libs/catalog/src/components/Favorites/Favorites.tsx`) renders each favorite as a built-in `FavoriteCard` (`FavoriteCard.tsx`). Besides drawing the card, `FavoriteCard` carries pieces of the strip's own behaviour:
 
 - `data-card-id` on its root, which the strip's FLIP reposition and the mobile row pager read with `querySelectorAll('[data-card-id]')`;
-- the public `dial-catalog-favorite-card` class, which hosts already target (pg-chat pads the strip on mobile through `section:has(.dial-catalog-favorite-card)`);
+- the public `dial-catalog-favorite-card` class, which hosts already target (for example, a host pads the strip on mobile through `section:has(.dial-catalog-favorite-card)`);
 - a local `isStarred`/`isLeaving` state: unstarring flips the star, plays `cardLeaving` (`Favorites.module.scss`) and reports `onToggle(id, false)` only on the root's `animationend`, so the strip removes the card after it has faded out.
 
 The strip itself owns paging, keys (`${favPage}-${item.id}` in the paged grid, `item.id` in the row), the page fade-in (`.gridPage > *`), the row snap (`*:snap-start`), the height lock and the skeleton hand-off.
@@ -54,7 +54,7 @@ Alternative: let the host call the strip's callback directly. Rejected: the card
 
 ### Architecture guard
 
-The library learns nothing about a host: the host passes a function and resolves any extra data (for pg-chat, the item's owner) in its own adapter (`CatalogView` there). No endpoint, client, context, storage or host name enters `libs/catalog`.
+The library learns nothing about a host: the host passes a function and resolves any extra data (for example, the item's owner) in its own adapter. No endpoint, client, context, storage or host name enters `libs/catalog`.
 
 ### Loading state
 

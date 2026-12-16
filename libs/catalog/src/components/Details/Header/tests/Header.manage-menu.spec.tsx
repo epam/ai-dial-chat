@@ -2,6 +2,7 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { CATALOG_CLASS } from '../../../../constants/public-class-names';
 import { Header } from '../Header';
 import {
   makeItem,
@@ -38,11 +39,9 @@ describe('Header', () => {
       />,
     );
 
-    expect(
-      screen
-        .getByRole('button', { name: 'Manage' })
-        .classList.contains('dial-catalog-details-manage-trigger'),
-    ).toBe(true);
+    expect(screen.getByRole('button', { name: 'Manage' }).classList).toContain(
+      CATALOG_CLASS.detailsManageTrigger,
+    );
   });
 
   it('does not render the Manage button when onEdit is not supplied and no other action applies', () => {

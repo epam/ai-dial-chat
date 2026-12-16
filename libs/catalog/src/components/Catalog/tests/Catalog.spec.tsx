@@ -2311,6 +2311,23 @@ describe('Catalog — read-only', () => {
     expect(screen.queryByText('Your favorites')).toBeNull();
   });
 
+  it('still renders the page title when the Create button is withheld', () => {
+    render(<Catalog items={[]} favorites={[]} isReadonly />);
+
+    expect(screen.getByRole('heading', { name: 'Catalog' })).toBeTruthy();
+  });
+});
+
+describe('Catalog — page title row', () => {
+  it('keeps the heading and the Create button for a non-empty title', () => {
+    render(<Catalog items={[]} favorites={[]} onCreateClick={vi.fn()} />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Catalog' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
+  });
+
   it('renders no heading for an empty title and keeps Create at the row end', () => {
     render(
       <Catalog
@@ -2327,12 +2344,6 @@ describe('Catalog — read-only', () => {
     // eslint-disable-next-line testing-library/no-node-access
     const createWrapper = createButton.parentElement as HTMLElement;
     expect(createWrapper.className).toContain('ms-auto');
-  });
-
-  it('still renders the page title when the Create button is withheld', () => {
-    render(<Catalog items={[]} favorites={[]} isReadonly />);
-
-    expect(screen.getByRole('heading', { name: 'Catalog' })).toBeTruthy();
   });
 });
 

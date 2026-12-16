@@ -1,6 +1,6 @@
 ## Why
 
-The Browse grid already lets a host draw its own cards (`renderCard`, `openspec/specs/catalog-card-slot/spec.md`), but the Favorites strip always renders the built-in `FavoriteCard` (`libs/catalog/src/components/Favorites/Favorites.tsx`, the `favSlice.map` that renders `<FavoriteCard>`). A host whose grid cards follow its own design therefore shows two card designs on one page: its own cards in the grid and the library's compact card, with the entity-type caption ("Agent"), the version and the last-used line, in the strip above it. pg-chat is the first such host: its design drops the type caption and shows the item's owner under the name, which `FavoriteCard` cannot do through props or colors.
+The Browse grid already lets a host draw its own cards (`renderCard`, `openspec/specs/catalog-card-slot/spec.md`), but the Favorites strip always renders the built-in `FavoriteCard` (`libs/catalog/src/components/Favorites/Favorites.tsx`, the `favSlice.map` that renders `<FavoriteCard>`). A host whose grid cards follow its own design therefore shows two card designs on one page: its own cards in the grid and the library's compact card, with the entity-type caption ("Agent"), the version and the last-used line, in the strip above it. The first such host's design drops the type caption and shows the item's owner under the name, which `FavoriteCard` cannot do through props or colors.
 
 The shape of a favorite card is a host decision, so it needs the same seam the grid card has rather than another flag on `FavoriteCard`.
 
@@ -17,7 +17,7 @@ Non-goals:
 - A second built-in favorite card variant, or flags on `FavoriteCard` (hide type, show owner, hide version).
 - Adding an owner to `CatalogItem`; the host resolves its own data for its own card.
 - Changing the favorites skeleton (`FavoritesSkeleton`), the pager, the paging or sorting rules.
-- The pg-chat card itself (a host change, outside this repository).
+- A host's own favorite card (a host change, outside this repository).
 
 ## Capabilities
 
@@ -61,5 +61,5 @@ Not breaking: the prop is optional and absent by default. To revert, remove the 
 
 ## Assumptions
 
-- The first consumer is pg-chat (Agents page), which already draws its grid with `renderCard`.
+- The first consumer is an external host that already draws its grid with `renderCard`.
 - The strip's card height stays content-driven (no `favoriteCardHeight` prop): the strip measures its cards, it does not virtualize them.

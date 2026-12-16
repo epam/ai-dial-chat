@@ -5,16 +5,12 @@
     }
   }
 
-  /* Keyboard users see the star they focus, as mouse users see it on hover. */
-  &:focus-within .emptyStarHidden {
+  /*
+   * Keyboard users see the star they focus, as mouse users see it on hover.
+   * Pointer focus does not match, so a click leaves the card as it looked.
+   */
+  &:has(:focus-visible) .emptyStarHidden {
     opacity: 1;
-  }
-
-  /* Without hover there is no way to reveal it, so it is always shown. */
-  @media (hover: none) {
-    .emptyStarHidden {
-      opacity: 1;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -24,8 +20,13 @@
   }
 }
 
+/*
+ * Hidden at rest. A host shows it at rest (on touch devices, where nothing
+ * else reveals it) by setting --cat-card-empty-star-opacity to 1 on
+ * .dial-catalog-card.
+ */
 .emptyStarHidden {
-  opacity: 0;
+  opacity: var(--cat-card-empty-star-opacity, 0);
   transition: opacity 150ms ease !important;
 }
 

@@ -1,6 +1,6 @@
 ## Why
 
-A host that embeds `@epam/ai-dial-catalog` with its own design (pg-chat is the first) today reaches several catalog elements only through hashed CSS-module classes (`[class*="_card_"]`, `[class*="_panel_"]`), Tailwind utilities the library happens to use (`.px-6`), class-less markup (`[role="menu"]:not([class])`) or prop tricks (an empty `pageTitle`). Each of those breaks silently on the next package release. An audit of pg-chat's catalog overrides found the gaps below; each has a small, additive fix in `libs/catalog`:
+A host that embeds `@epam/ai-dial-catalog` with its own design today reaches several catalog elements only through hashed CSS-module classes (`[class*="_card_"]`, `[class*="_panel_"]`), Tailwind utilities the library happens to use (`.px-6`), class-less markup (`[role="menu"]:not([class])`) or prop tricks (an empty `pageTitle`). Each of those breaks silently on the next package release. An audit of such a host's catalog overrides found the gaps below; each has a small, additive fix in `libs/catalog`:
 
 - The empty favorite star on a grid card appears only under `@media (hover: hover)` on `:hover` (`libs/catalog/src/components/CardGrid/CardGrid.module.scss`), so keyboard users never see the star they focus and touch users never see it at all. This is an accessibility bug every host inherits.
 - The Favorites strip, the details panel, its Manage trigger and the phone Create sheet have no public class (`libs/catalog/src/constants/public-class-names.ts` lists five elements), so a host cannot adjust the strip's top padding, the panel or the trigger without hashed or kit-internal selectors.
@@ -10,7 +10,7 @@ A host that embeds `@epam/ai-dial-catalog` with its own design (pg-chat is the f
 
 ## What Changes
 
-- **Star reveal.** The empty star of a grid card is also shown while the card has keyboard focus inside it (`:focus-within`) and on devices without hover (`@media (hover: none)`).
+- **Star reveal.** The empty star of a grid card is also shown while keyboard focus is inside the card (`:has(:focus-visible)`; pointer focus does not count, so a click changes nothing). Its resting opacity reads `--cat-card-empty-star-opacity` (default `0`), so a host can show it at rest on touch devices; the library sets no value, so the default look stays as it is.
 - **Public classes.** `CATALOG_CLASS` gains `favorites` (`dial-catalog-favorites`, the strip's `section` and the skeleton strip's `section`), `detailsPanel` (`dial-catalog-details-panel`, the details `SideDrawer` panel), `detailsManageTrigger` (`dial-catalog-details-manage-trigger`, the Manage menu button), `createMenu` (`dial-catalog-create-menu`, the phone Create sheet's `role="menu"`) and `createMenuSearch` (`dial-catalog-create-menu-search`, the sheet's search row).
 - **Details inline padding.** The details panel's section padding reads `var(--cat-details-padding-inline, 1.5rem)` instead of a fixed `px-6`; a host sets the variable (for example on `.dial-catalog-details-panel` in a media query). Unset, the panel looks as before.
 - **No empty heading.** With an empty `pageTitle` the heading row renders no `<h1>`; Create keeps its place at the row's end (`ms-auto`).
@@ -23,13 +23,13 @@ Non-goals:
 - New props to restyle the Manage trigger (variant, icon); the public class is the hook for now.
 - Controlled search query or view mode, a `hideFavorites`/`hideTabs` prop, external filters in the empty state, and list-row selection variables (other audit items; not needed once the hacks above go, or cosmetic).
 - The Favorites StrictMode height fix: already in the library (`Favorites.spec.tsx`, "releases the wrapper height under StrictMode"); hosts drop their override on upgrade.
-- Host (pg-chat) adoption, which happens in that repository after release.
+- Host adoption, which happens in each host's repository after release.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `catalog-host-overrides`: the grid star's keyboard/touch reveal, the details panel's inline padding variable, and the heading row without an empty `<h1>`.
+- `catalog-host-overrides`: the grid star's keyboard reveal and resting-opacity variable, the details panel's inline padding variable, and the heading row without an empty `<h1>`.
 
 ### Modified Capabilities
 
@@ -53,7 +53,7 @@ Non-goals:
 
 ## Acceptance criteria
 
-- A grid card's empty star is visible while focus is inside the card and on `(hover: none)` devices; it stays hidden at rest on hover devices.
+- A grid card's empty star is visible while keyboard focus is inside the card; at rest it stays hidden on every device unless the host sets `--cat-card-empty-star-opacity`.
 - Each new class is on exactly the element named, in every state, with guard tests.
 - With `--cat-details-padding-inline` unset the panel's sections keep 24px inline padding; with it set they use it.
 - `Catalog` with `pageTitle=""` renders no `<h1>` and keeps Create at the row's end; with a title it renders as before.
@@ -62,4 +62,4 @@ Non-goals:
 
 ## Rollback and compatibility
 
-Additive. To revert, drop the new classes, the variable (back to `px-6`), the empty-title branch and the three render props; restore the star CSS. Hosts that adopted the classes or the variable fall back to the old look; the star fix revert only re-hides the star for keyboard and touch users.
+Additive. To revert, drop the new classes, the variable (back to `px-6`), the empty-title branch and the three render props; restore the star CSS. Hosts that adopted the classes or the variables fall back to the old look; the star revert only re-hides the star for keyboard users and for hosts that set the resting opacity.

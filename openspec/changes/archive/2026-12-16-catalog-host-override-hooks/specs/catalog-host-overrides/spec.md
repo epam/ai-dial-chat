@@ -2,17 +2,27 @@
 
 ### Requirement: The grid card's empty star is reachable without a mouse
 
-On a grid `Card` (`libs/catalog/src/components/CardGrid/Card.tsx`), the unstarred favorite star (`emptyStarHidden` in `CardGrid.module.scss`) SHALL be hidden at rest on devices with hover and SHALL become visible while the card is hovered, while keyboard focus is inside the card (`:focus-within`), and always on devices without hover (`@media (hover: none)`). A starred star SHALL stay visible in every case. The reveal SHALL keep its 150ms opacity transition, dropped under `prefers-reduced-motion: reduce`. No accessible name or role changes.
+On a grid `Card` (`libs/catalog/src/components/CardGrid/Card.tsx`), the unstarred favorite star (`emptyStarHidden` in `CardGrid.module.scss`) SHALL be hidden at rest and SHALL become visible while the card is hovered on a hover device and while keyboard focus is inside the card (`.card:has(:focus-visible)`). Pointer focus SHALL NOT reveal it, so a click leaves the card looking as it did. The star's resting opacity SHALL read `--cat-card-empty-star-opacity` (default `0`); the library SHALL NOT set the variable, so without a host value the look is unchanged on every device. A host that wants the star shown at rest, for example under `@media (hover: none)` where nothing else reveals it, sets the variable to `1` on `.dial-catalog-card` or an ancestor. A starred star SHALL stay visible in every case. The reveal SHALL keep its 150ms opacity transition, dropped under `prefers-reduced-motion: reduce`. No accessible name or role changes; the rule is direction-agnostic.
 
 #### Scenario: Keyboard focus reveals the star
 
 - **WHEN** keyboard focus moves into a grid card whose item is not starred
 - **THEN** the card's star is visible
 
-#### Scenario: Touch device shows the star
+#### Scenario: Pointer focus leaves the look unchanged
 
-- **WHEN** the device matches `(hover: none)`
-- **THEN** the empty star of every grid card is visible
+- **WHEN** a mouse click moves focus into an unstarred grid card and the pointer then leaves the card
+- **THEN** the card's star is hidden again
+
+#### Scenario: Without a host value nothing changes
+
+- **WHEN** no host sets `--cat-card-empty-star-opacity`
+- **THEN** the empty star is hidden at rest on every device, including `(hover: none)` devices
+
+#### Scenario: Host shows the star at rest
+
+- **WHEN** a host sets `--cat-card-empty-star-opacity: 1` on `.dial-catalog-card` inside `@media (hover: none)`
+- **THEN** the empty star of every grid card is visible on touch devices
 
 ### Requirement: The details panel's inline padding is host-adjustable
 

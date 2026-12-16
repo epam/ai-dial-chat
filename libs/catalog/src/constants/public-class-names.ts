@@ -9,9 +9,9 @@
  * The set is deliberately the catalog's layout skeleton rather than one class
  * per component: the root, the toolbar, the two card kinds, the list view's
  * box, the Favorites strip, the details panel and its Manage trigger, and the
- * phone Create sheet's menu and search row. Everything inside a card is reached by descending from the card's class,
- * which keeps the contract small enough to stay honest as the catalog's
- * internals change.
+ * phone Create sheet's menu and search row. Everything inside a card is
+ * reached by descending from the card's class, which keeps the contract small
+ * enough to stay honest as the catalog's internals change.
  *
  * The virtualised grid box inside `CardGrid` has no class on purpose. It is a
  * positioning artifact whose height is computed per scroll frame, so a host

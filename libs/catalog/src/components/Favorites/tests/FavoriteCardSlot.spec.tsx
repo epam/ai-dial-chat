@@ -2,6 +2,7 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CATALOG_CLASS } from '../../../constants/public-class-names';
 import type { CatalogFavoriteCardRenderProps } from '../../../models/card-props';
 import type { CatalogItem } from '../../../models/catalog-item';
 import { FavoriteCardSlot } from '../FavoriteCardSlot';
@@ -84,7 +85,7 @@ describe('FavoriteCardSlot', () => {
 
     const cell = getCell();
     expect(cell.dataset.cardId).toBe('agent-1');
-    expect(cell.className).toContain('dial-catalog-favorite-card');
+    expect(cell.classList).toContain(CATALOG_CLASS.favoriteCard);
   });
 
   it('passes the selected state to the host card', () => {

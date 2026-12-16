@@ -1,6 +1,6 @@
 # Tasks
 
-Slicing strategy: vertical. Slice 1 delivers the slot end to end in `Favorites` (types, cell, rendering) with its spec; slice 2 forwards it through `Catalog` and exports the type; slice 3 documents it and runs the guards. Adopting the slot in a host (pg-chat) is a separate change in that repository.
+Slicing strategy: vertical. Slice 1 delivers the slot end to end in `Favorites` (types, cell, rendering) with its spec; slice 2 forwards it through `Catalog` and exports the type; slice 3 documents it and runs the guards. Adopting the slot in a host is a separate change in that host's repository.
 
 ## 1. Favorite card slot in `Favorites`
 
@@ -22,7 +22,7 @@ Slicing strategy: vertical. Slice 1 delivers the slot end to end in `Favorites` 
 ## 3. Documentation and guards
 
 - [x] 3.1 Document `renderFavoriteCard` in `libs/catalog/README.md` next to `renderCard` (props, the cell the library keeps, the unstar fade-out, `useCallback`, a compiling example), and verify `npm run validate:docs` and `npm run validate:specs` pass.
-- [x] 3.2 Architecture guard: verify by search that the diff under `libs/catalog` adds no `/api` path, generated-client or server-api import, app context, auth or storage access, feature flag, route knowledge or host name (no mention of pg-chat in library code).
+- [x] 3.2 Architecture guard: verify by search that the diff under `libs/catalog` adds no `/api` path, generated-client or server-api import, app context, auth or storage access, feature flag, route knowledge or host name (no host is named in library code).
 - [x] 3.3 RTL check: verify the diff adds no physical-direction utility in `libs/**` (`git diff origin/development -- libs | grep -E '^\+.*\b(ml|mr|pl|pr|left|right)-'` returns nothing). No i18n keys are added, so `en.json` is untouched.
 - [x] 3.4 Close the change with one `npm run verify:full`.
   - Result (2026-12-16): stopped at `@epam/chat-api:typecheck` with errors in `apps/chat-api` that this branch does not touch; `@epam/ai-dial-catalog` typecheck, lint and tests pass, and the format check flags only two untouched `.github/instructions` files.

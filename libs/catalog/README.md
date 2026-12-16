@@ -438,6 +438,21 @@ const renderToolbar = ({
 />;
 ```
 
+#### The grid card's favorite star
+
+An unstarred grid card hides its outline star until the card is hovered or
+keyboard focus is inside it; a mouse click does not reveal it. Devices without
+hover have no way to reveal it, so the star stays hidden there unless the host
+shows it at rest through `--cat-card-empty-star-opacity` (default `0`):
+
+```css
+@media (hover: none) {
+  .dial-catalog-card {
+    --cat-card-empty-star-opacity: 1;
+  }
+}
+```
+
 #### Replacing the Browse cards
 
 The cards of the Browse grid are built in. A host that needs a different card
