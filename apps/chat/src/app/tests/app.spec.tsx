@@ -27,13 +27,14 @@ const mocks = vi.hoisted(() => ({
   closeSourcesPanel: () => undefined,
   closePanel: vi.fn(),
   togglePanel: () => undefined,
-  canvas: { closeCanvas: () => undefined, isOpen: false },
+  canvas: { closeCanvas: () => undefined, isOpen: false, isFullWidth: false },
   enabledFeatures: new Set<string>(),
   canvasProps: null as {
     minWidth?: number;
     leftActions?: ReactNode;
     isMobile?: boolean;
     isBoundedOverlay?: boolean;
+    isFullWidthToggleEnabled?: boolean;
   } | null,
   isMobile: false,
   isTablet: false,
@@ -47,6 +48,7 @@ vi.mock('@epam/ai-dial-attachment-canvas', () => ({
     leftActions?: ReactNode;
     isMobile?: boolean;
     isBoundedOverlay?: boolean;
+    isFullWidthToggleEnabled?: boolean;
   }) => {
     mocks.canvasProps = props;
     return <aside aria-label="attachment canvas" />;
@@ -210,6 +212,7 @@ describe('app', () => {
     mocks.isSourcesOpen = false;
     mocks.isAfterLoadIdle = false;
     mocks.canvas.isOpen = false;
+    mocks.canvas.isFullWidth = false;
   });
 
   describe('App — conversation panel memo boundary', () => {
@@ -343,6 +346,63 @@ describe('app', () => {
       await renderWithCanvas('/', [OverlayFeature.AttachmentsManager]);
 
       expect(mocks.canvasProps?.leftActions).toBeTruthy();
+    });
+  });
+
+  describe('App — full-width canvas', () => {
+    beforeEach(() => {
+      mocks.isAfterLoadIdle = true;
+      mocks.enabledFeatures = new Set([OverlayFeature.AttachmentsManager]);
+      mocks.canvas.isOpen = true;
+    });
+
+    const renderConversation = async (): Promise<void> => {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>,
+      );
+      await screen.findByLabelText('attachment canvas');
+    };
+
+    it('offers the full-width toggle to the canvas', async () => {
+      await renderConversation();
+
+      expect(mocks.canvasProps?.isFullWidthToggleEnabled).toBe(true);
+    });
+
+    it('keeps the page shown while the canvas is beside it', async () => {
+      await renderConversation();
+
+      expect(screen.queryByRole('main')).toBeTruthy();
+    });
+
+    it('hides the page while the canvas is full width on desktop', async () => {
+      mocks.canvas.isFullWidth = true;
+      await renderConversation();
+
+      expect(screen.queryByRole('main')).toBeNull();
+      expect(screen.getByRole('main', { hidden: true })).toBeTruthy();
+    });
+
+    it('shows the page again once the canvas closes', async () => {
+      mocks.canvas.isFullWidth = true;
+      mocks.canvas.isOpen = false;
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>,
+      );
+
+      expect(await screen.findByRole('main')).toBeTruthy();
+    });
+
+    it('keeps the page shown on mobile even when full width was set on desktop', async () => {
+      mocks.isMobile = true;
+      mocks.canvas.isFullWidth = true;
+      await renderConversation();
+
+      expect(screen.queryByRole('main')).toBeTruthy();
     });
   });
 

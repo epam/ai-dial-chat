@@ -164,6 +164,21 @@ import {
 />;
 ```
 
+#### Full width
+
+Pass `onToggleFullWidth` to show a full-width toggle as the last header action, directly before the close button. It is a desktop control: it is hidden when `isMobile` or `isBoundedOverlay` is set, where the panel already spans its available width. The button reads `labels.fullWidthLabel` (default `'Expand to full width'`) and, while `isFullWidth` is `true`, `labels.exitFullWidthLabel` (default `'Exit full width'`); the label is both its accessible name and its tooltip. While `isFullWidth` is `true` on desktop the panel is not resizable and takes the remaining width of its flex row; turning it off brings back the width the panel had, including a dragged one. The panel does not hide anything beside it — the host hides its own main content while full width.
+
+```tsx
+<AttachmentCanvas
+  isOpen={isOpen}
+  onClose={handleClose}
+  content={content}
+  labels={{ ariaLabel: 'Attachment preview' }}
+  isFullWidth={isFullWidth}
+  onToggleFullWidth={() => setIsFullWidth((value) => !value)}
+/>;
+```
+
 ### AttachmentCanvasBody
 
 Content-only renderer shared by `AttachmentCanvas` — the same Markdown/JSON/code/HTML/PDF/OOXML/image/audio/visualizer/unsupported/error rendering, with no sidebar chrome (no panel, header, close/download/copy actions). Use it when a host wants to mount an attachment preview inline in its own layout instead of the resizable side panel `AttachmentCanvas`/`AttachmentCanvasContainer` render. For content type `MarkdownTable`, pass the table copy/download labels in `labels` (and optionally `tableDownloadFilename`) to show the table's own inline copy/download header, same as `AttachmentCanvas`. The code-block, table and formula labels (`codeBlockCopyLabel`, `codeBlockCopiedLabel`, `codeBlockDownloadLabel`, `tableScrollRegionAriaLabel`, `mathScrollRegionAriaLabel`) are part of `AttachmentCanvasBodyLabels` too. While `isLoading` is `true` the body draws one kit `SkeletonShimmer`, timed by `useSkeletonTiming`, in the shape `loadingContentType` names: a PDF page for `AttachmentContentType.Pdf`, a block for an image or visualizer, and lines of text for any other or an unknown type. `useOpenAttachmentCanvas` sets this context field from its routing (PDFs, including MIME-based PDFs without a `.pdf` filename, and custom visualizers). Content that arrives within the kit's show delay draws no skeleton; a drawn one stays for the kit's minimum time and the content then crossfades in. For a PDF one skeleton and one timing span the content request, the viewer's dynamic import and the host's `configurePdfWorker` step, so the shimmer does not restart between them; the viewer library's own document loader, drawn after that, is outside this skeleton. Once the skeleton is drawn the body announces `pdfContentLoadingLabel` (default `'Loading PDF'`) for a PDF and `loadingLabel` (default `'Loading preview'`) otherwise, through a status region mounted before its text. A drawn skeleton keeps the shape and label it was drawn with until it is gone, even when the content that arrived (an image after a request of unknown type, or the error a failed PDF request became) would take another. A failed PDF viewer import or `configurePdfWorker` step is announced through the same region, with `pdfContentErrorLabel` (default `'Failed to load content'`), as soon as it fails; its retry state is drawn once the skeleton leaves. `loadingLabel` also names the remaining loading spinners — the HTML source fetch and iframe load, the OOXML/CSV viewer and the MCP App handshake; `AttachmentCanvas` and `AttachmentCanvasContainer` forward both labels from `AttachmentCanvasLabels`. For content type `McpApp`, pass `onAppInfo` to be notified once the mounted app completes its `ui/initialize` handshake, with its declared name/version.
@@ -186,6 +201,8 @@ import {
 
 Context-connected container that reads state from `AttachmentCanvasProvider` and renders `AttachmentCanvas` with download support wired up. Every prop is optional — `labels` fields all have English defaults. Forwards the table copy/download labels and `tableDownloadFilename` to `AttachmentCanvas` for the `MarkdownTable` content type, and the code-block and formula labels for `Markdown`/`MarkdownTable` content. `defaultWidth`, `minWidth` and `maxWidth` size the resizable desktop panel (`minWidth` defaults to 600). `leftActions` is forwarded to `AttachmentCanvas` unchanged — use it for host navigation that the full-width mobile panel would otherwise cover.
 
+Pass `isFullWidthToggleEnabled` (default `false`) to show the desktop full-width toggle, driven by the context's `isFullWidth` and `toggleFullWidth`. Opt in only when the host hides its own main content while `isFullWidth` is `true` — the container cannot, and the panel then fills the rest of its flex row. The `fullWidthLabel` and `exitFullWidthLabel` labels are forwarded like the others.
+
 Pass `loadPdf?: (url: string) => Promise<Blob>` to provide a host-owned PDF
 loader. It is forwarded to the viewer, just as on `AttachmentCanvas` and
 `AttachmentCanvasBody`. Without it, PDF loading uses the browser's default
@@ -202,6 +219,7 @@ import {
     leftActions={isMobile ? <OpenSourcesButton /> : undefined}
     isMobile={isMobile}
     maxWidth={1200}
+    isFullWidthToggleEnabled
     configurePdfWorker={configurePdfWorker}
   />
 </AttachmentCanvasProvider>;
@@ -326,6 +344,17 @@ again as a new request. `AttachmentCanvasContainer` forwards `retryCanvas` to
 `AttachmentCanvas`'s `onRetry`, and the body then shows a Retry button
 (`labels.loadErrorRetryLabel`, default `'Retry'`) under the load error. A
 `Forbidden` error never offers Retry.
+
+The context also owns the full-width mode: `isFullWidth` (initially `false`)
+and a stable `toggleFullWidth()`. `closeCanvas` resets it; `openCanvas` and
+`openCanvasLoading` keep it, so new content opened into a full-width canvas
+stays full width. A host reads `isFullWidth` to hide its main content:
+
+```tsx
+const { isOpen, isFullWidth } = useAttachmentCanvas();
+
+<main hidden={isOpen && isFullWidth && !isMobile}>…</main>;
+```
 
 ## Hooks
 

@@ -1490,6 +1490,8 @@
   "attachmentCanvas": {
     "ariaLabel": "Attachment preview",
     "closeLabel": "Close attachment preview",
+    "fullWidthLabel": "Expand to full width",
+    "exitFullWidthLabel": "Exit full width",
     "downloadLabel": "Download attachment",
     "unsupportedLabel": "Preview is not supported for this file",
     "loadErrorLabel": "Failed to load file",

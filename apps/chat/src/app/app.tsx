@@ -230,7 +230,11 @@ const App: FC = () => {
     OverlayFeature.ConversationsPanelToggle,
   );
 
-  const { closeCanvas, isOpen: isCanvasOpen } = useAttachmentCanvas();
+  const {
+    closeCanvas,
+    isOpen: isCanvasOpen,
+    isFullWidth: isCanvasFullWidthRequested,
+  } = useAttachmentCanvas();
   const handleCanvasVisualizerSendMessage = useCanvasVisualizerMessageHandler();
   const { handleClose: closeSourcesPanel, isOpen: isSourcesPanelOpen } =
     useSourcesSidebar();
@@ -265,6 +269,11 @@ const App: FC = () => {
       viewportWidth,
       maxWidth: canvasMaxWidth,
     });
+
+  /* Full width is a desktop mode: below it the canvas falls back to its phone
+     or tablet layout, so the page beside it must show again. */
+  const isCanvasFullWidth =
+    isCanvasOpen && isCanvasFullWidthRequested && !isMobile;
 
   useEffect(() => {
     clearAttachmentCache();
@@ -396,6 +405,10 @@ const App: FC = () => {
             id="main-content"
             role="main"
             inert={isMobile && isNavOpen}
+            /* A full-width canvas covers the page. `hidden` takes it out of the
+               layout, the tab order and the accessibility tree while keeping it
+               mounted; Tailwind's preflight makes it win over `flex`. */
+            hidden={isCanvasFullWidth}
             className="relative flex min-h-0 min-w-0 flex-1 flex-col"
           >
             <Header
@@ -671,6 +684,10 @@ const App: FC = () => {
                 labels={{
                   ariaLabel: t(AttachmentCanvasI18nKeys.AriaLabel),
                   closeLabel: t(AttachmentCanvasI18nKeys.CloseLabel),
+                  fullWidthLabel: t(AttachmentCanvasI18nKeys.FullWidthLabel),
+                  exitFullWidthLabel: t(
+                    AttachmentCanvasI18nKeys.ExitFullWidthLabel,
+                  ),
                   resizeLabel: t(SidebarI18nKeys.ResizePanel),
                   visualizerErrorLabel: t(
                     AttachmentCanvasI18nKeys.VisualizerLoadErrorLabel,
@@ -757,6 +774,7 @@ const App: FC = () => {
                 defaultWidth={canvasDefaultWidth}
                 minWidth={canvasMinWidth}
                 maxWidth={canvasMaxWidth}
+                isFullWidthToggleEnabled
                 codeBlockTheme={codeBlockTheme}
                 configurePdfWorker={configurePdfWorker}
               />
