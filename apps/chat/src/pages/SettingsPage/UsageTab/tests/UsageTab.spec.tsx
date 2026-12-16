@@ -59,16 +59,16 @@ const { modelLimitsSectionSpy, cardGroupSpy, cardGroupRendering } = vi.hoisted(
  * labels are only distinguishable once `{{dateTime}}` is interpolated, and
  * every other key in this file still resolves to its own name.
  */
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, unknown>) => {
-      if (params?.dateTime != null) return `${key}|${params.dateTime}`;
-      if (params?.models != null) return `${key}|${params.models}`;
-      return key;
-    },
-    i18n: { language: 'en', changeLanguage: vi.fn() },
-  }),
-}));
+vi.mock('react-i18next', () => {
+  /* Stable, as the real `t` is, so an effect keyed on `t` does not re-run on every render. */
+  const t = (key: string, params?: Record<string, unknown>) => {
+    if (params?.dateTime != null) return `${key}|${params.dateTime}`;
+    if (params?.models != null) return `${key}|${params.models}`;
+    return key;
+  };
+  const i18n = { language: 'en', changeLanguage: vi.fn() };
+  return { useTranslation: () => ({ t, i18n }) };
+});
 
 vi.mock(
   '../../../../context/AppConfigContext',
@@ -1446,6 +1446,58 @@ describe('UsageTab', () => {
           }),
         ).toBeTruthy();
         expect(showNotification).toHaveBeenCalledOnce();
+      });
+
+      it('keeps the section hidden, with no skeleton, while a reload follows a failed first read, until a read succeeds', () => {
+        vi.useFakeTimers();
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        /* A reset reload starts: the provider clears the error. */
+        budgetsContext.settle({ hasLoaded: false, costObject: 'ORG' });
+        advancePastSkeletonDelay();
+
+        expect(budgetsRegion()).toBeNull();
+        expect(queryBusyRegion()).toBeNull();
+        expect(screen.queryByText(UsageI18nKeys.BudgetsLoading)).toBeNull();
+        expect(
+          screen.queryByText(UsageI18nKeys.BudgetsEnforceEmpty),
+        ).toBeNull();
+
+        budgetsContext.settle({
+          hasLoaded: true,
+          budgets: [charged],
+          costObject: 'ORG',
+        });
+        advancePastSkeletonMinDuration();
+
+        expect(
+          within(budgetsRegion() as HTMLElement).getByRole('group', {
+            name: 'Organization-wide',
+          }),
+        ).toBeTruthy();
+        expect(showNotification).toHaveBeenCalledOnce();
+      });
+
+      it('shows a single notification when the usage read and the budgets read both fail', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        mockUseUsageData.mockReturnValue({
+          usage: undefined,
+          isLoading: false,
+          usageError: new Error('usage down'),
+        });
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(showNotification).toHaveBeenCalledOnce();
+        expect(showNotification).toHaveBeenCalledWith(
+          expect.objectContaining({ message: UsageI18nKeys.FullLoadError }),
+        );
       });
 
       it('does not replay an error from before the page opened', () => {

@@ -147,18 +147,44 @@ const UsageTab: FC = () => {
   const activeBudgetsLoadError =
     budgetsLoadError === staleBudgetsLoadError ? undefined : budgetsLoadError;
 
+  /*
+   * Read from the effect below, not listed in its deps: a usage error that
+   * clears later must not make an older budgets error notify again, and when
+   * both reads fail the usage notification is the only one.
+   */
+  const usageErrorRef = useRef(usageError);
   useEffect(() => {
-    if (activeBudgetsLoadError == null) return;
+    usageErrorRef.current = usageError;
+  }, [usageError]);
+
+  useEffect(() => {
+    if (activeBudgetsLoadError == null || usageErrorRef.current != null) return;
 
     showErrorNotification({ message: t(UsageI18nKeys.FullLoadError) });
   }, [activeBudgetsLoadError, showErrorNotification, t]);
 
+  /*
+   * Set once the page has seen the first budgets read fail. A reload that
+   * follows (at a reset) clears `loadError` when it starts, and must not bring
+   * the skeleton back: the section stays hidden until a read succeeds.
+   */
+  const [hasFailedFirstBudgetsRead, setHasFailedFirstBudgetsRead] =
+    useState(false);
+  if (
+    !hasBudgetsLoaded &&
+    activeBudgetsLoadError != null &&
+    !hasFailedFirstBudgetsRead
+  ) {
+    setHasFailedFirstBudgetsRead(true);
+  }
+  const hasFirstBudgetsReadFailed =
+    hasFailedFirstBudgetsRead || activeBudgetsLoadError != null;
+
   /* Only the first read draws the skeleton; a reload keeps the listed budgets on screen. */
   const isBudgetsInitialLoading =
-    !hasBudgetsLoaded && activeBudgetsLoadError == null;
+    !hasBudgetsLoaded && !hasFirstBudgetsReadFailed;
   /* A failed first read leaves the list unknown, which is not the same as empty. */
-  const isBudgetsUnavailable =
-    !hasBudgetsLoaded && activeBudgetsLoadError != null;
+  const isBudgetsUnavailable = !hasBudgetsLoaded && hasFirstBudgetsReadFailed;
 
   const labels = useMemo(
     () => ({

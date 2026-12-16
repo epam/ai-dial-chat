@@ -117,6 +117,21 @@ describe('mapBudgetsToDashboard', () => {
     expect(result.map((entry) => entry.cards[1].used)).toEqual([2, 6]);
   });
 
+  it('lists no item for a per-object budget without slices, as the usage response did', () => {
+    const result = map(
+      sourceWith([
+        budget({
+          budget: 'ORG/per-model',
+          per: ['object'],
+          windows: undefined,
+          slices: [],
+        }),
+      ]),
+    );
+
+    expect(result).toEqual([]);
+  });
+
   it('keeps every item id distinct across plain and sliced budgets', () => {
     const result = map(
       sourceWith([
