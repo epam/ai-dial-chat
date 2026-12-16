@@ -22,7 +22,10 @@ import {
   vi,
 } from 'vitest';
 import { CATALOG_CLASS } from '../../../constants/public-class-names';
-import type { CatalogCardRenderProps } from '../../../models/card-props';
+import type {
+  CatalogCardRenderProps,
+  CatalogFavoriteCardRenderProps,
+} from '../../../models/card-props';
 import type { CatalogItem } from '../../../models/catalog-item';
 import type { ToolbarProps } from '../../../models/toolbar-props';
 import { CatalogFolderRootKind } from '../../../types/catalog-folders';
@@ -262,6 +265,8 @@ vi.mock('../../CardGrid/CardGrid', () => ({
               isSelected: item.id === selectedItemId,
               isReadonly: false,
               onClick: () => onItemClick(item),
+              isStarred: item.isStarred === true,
+              isFavoriteVisible: true,
             })}
           </div>
         ))}
@@ -290,25 +295,43 @@ vi.mock('../../Favorites/Favorites', () => ({
     onItemClick,
     selectedItemId,
     isEnterAnimationEnabled,
+    renderFavoriteCard,
   }: {
     title?: string;
     items: CatalogItem[];
     onItemClick?: (item: CatalogItem) => void;
     selectedItemId?: string;
     isEnterAnimationEnabled?: boolean;
+    renderFavoriteCard?: (
+      props: CatalogFavoriteCardRenderProps,
+    ) => React.ReactNode;
   }) => (
     <div>
       <span>{title ?? 'Your Favorites'}</span>
       <span>{`favoritesEnter:${String(isEnterAnimationEnabled)}`}</span>
-      {items.map((item) => (
-        <button
-          key={item.id}
-          onClick={() => onItemClick?.(item)}
-          aria-pressed={item.id === selectedItemId}
-        >
-          fav-{item.name}
-        </button>
-      ))}
+      {renderFavoriteCard &&
+        items.map((item) => (
+          <React.Fragment key={item.id}>
+            {renderFavoriteCard({
+              item,
+              isSelected: item.id === selectedItemId,
+              isStarred: true,
+              isLeaving: false,
+              isFavoriteVisible: true,
+              onClick: onItemClick ? () => onItemClick(item) : undefined,
+            })}
+          </React.Fragment>
+        ))}
+      {!renderFavoriteCard &&
+        items.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => onItemClick?.(item)}
+            aria-pressed={item.id === selectedItemId}
+          >
+            fav-{item.name}
+          </button>
+        ))}
     </div>
   ),
 }));
@@ -618,6 +641,42 @@ describe('Catalog', () => {
     };
     render(<Catalog items={[]} favorites={[fav]} />);
     expect(screen.getByText('Your favorites')).toBeTruthy();
+  });
+
+  it('draws the favorites with renderFavoriteCard when it is given', async () => {
+    const fav = {
+      id: 'f1',
+      type: CatalogEntityType.Agent,
+      name: 'Research Agent',
+      version: '1',
+      lastUsed: 'now',
+      description: '',
+      folder: [],
+      topics: [],
+    };
+    const onCardClick = vi.fn();
+    const renderFavoriteCard = ({
+      item,
+      onClick,
+    }: CatalogFavoriteCardRenderProps) => (
+      <button type="button" onClick={onClick}>
+        {`host-${item.name}`}
+      </button>
+    );
+    render(
+      <Catalog
+        items={[]}
+        favorites={[fav]}
+        onCardClick={onCardClick}
+        renderFavoriteCard={renderFavoriteCard}
+      />,
+    );
+
+    expect(screen.queryByText('fav-Research Agent')).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'host-Research Agent' }),
+    );
+    expect(onCardClick).toHaveBeenCalledWith(fav);
   });
 
   it('does not render CatalogFavorites when favorites is empty', () => {
@@ -2249,6 +2308,35 @@ describe('Catalog — read-only', () => {
     render(<Catalog items={[]} favorites={[]} isReadonly />);
 
     expect(screen.getByRole('heading', { name: 'Catalog' })).toBeTruthy();
+  });
+});
+
+describe('Catalog — page title row', () => {
+  it('keeps the heading and the Create button for a non-empty title', () => {
+    render(<Catalog items={[]} favorites={[]} onCreateClick={vi.fn()} />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Catalog' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
+  });
+
+  it('renders no heading for an empty title and keeps Create at the row end', () => {
+    render(
+      <Catalog
+        items={[]}
+        favorites={[]}
+        titles={{ pageTitle: '' }}
+        onCreateClick={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    const createButton = screen.getByRole('button', { name: 'Create' });
+    // Layout lives on the wrapper's class; no Testing Library query reports it.
+    // eslint-disable-next-line testing-library/no-node-access
+    const createWrapper = createButton.parentElement as HTMLElement;
+    expect(createWrapper.className).toContain('ms-auto');
   });
 });
 

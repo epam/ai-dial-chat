@@ -50,6 +50,67 @@ describe('CardGrid', () => {
       expect(screen.queryByText('builtin-alpha')).toBeNull();
     });
 
+    it('hands each card its favorite state and a toggle bound to the item', async () => {
+      const onToggleFavorite = vi.fn();
+      const renderCard = ({
+        item,
+        isStarred,
+        onToggleFavorite: toggle,
+      }: CatalogCardRenderProps) => (
+        <button
+          type="button"
+          aria-pressed={isStarred}
+          onClick={() => toggle?.(!isStarred)}
+        >
+          star-{item.name}
+        </button>
+      );
+      render(
+        <CardGrid
+          items={[{ ...buildItem('alpha'), isStarred: true }]}
+          onItemClick={vi.fn()}
+          onToggleFavorite={onToggleFavorite}
+          renderCard={renderCard}
+        />,
+      );
+
+      const star = screen.getByRole('button', { name: 'star-alpha' });
+      expect(star.getAttribute('aria-pressed')).toBe('true');
+      await userEvent.click(star);
+
+      expect(onToggleFavorite).toHaveBeenCalledWith('alpha', false);
+    });
+
+    it('offers no toggle when the favorites rule hides the star', () => {
+      const renderCard = vi.fn(({ item }: CatalogCardRenderProps) => (
+        <div>host-{item.name}</div>
+      ));
+      render(
+        <CardGrid
+          items={items}
+          onItemClick={vi.fn()}
+          onToggleFavorite={vi.fn()}
+          isFavoriteVisible={(item) => item.id !== 'beta'}
+          renderCard={renderCard}
+        />,
+      );
+
+      expect(renderCard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          item: items[0],
+          isFavoriteVisible: true,
+          onToggleFavorite: expect.any(Function),
+        }),
+      );
+      expect(renderCard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          item: items[1],
+          isFavoriteVisible: false,
+          onToggleFavorite: undefined,
+        }),
+      );
+    });
+
     it('hands each card its item, the query, selection, read-only flag and active tab', () => {
       const renderCard = vi.fn(({ item }: CatalogCardRenderProps) => (
         <div>host-{item.name}</div>
@@ -73,6 +134,9 @@ describe('CardGrid', () => {
         isReadonly: true,
         activeTab: CatalogEntityType.Model,
         onClick: expect.any(Function),
+        isStarred: false,
+        isFavoriteVisible: false,
+        onToggleFavorite: undefined,
       });
       expect(renderCard).toHaveBeenCalledWith(
         expect.objectContaining({ item: items[1], isSelected: true }),

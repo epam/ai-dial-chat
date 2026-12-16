@@ -14,6 +14,8 @@ import {
   useRef,
   useState,
 } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../constants/catalog-layout';
+import { CATALOG_CLASS } from '../../constants/public-class-names';
 import type { DetailsPanelProps } from '../../models/item-details-props';
 import { CatalogDetailsTab } from '../../types/detail-tab';
 import { DetailsConfirmationKind } from '../../types/details-confirmation';
@@ -369,6 +371,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
       className={mergeClasses(
         styles.panel,
         'tablet:w-[540px]! tablet:max-w-[calc(100%-32px)]!',
+        CATALOG_CLASS.detailsPanel,
       )}
       overlayClassName={styles.backdrop}
       headerClassName={styles.divider}
@@ -507,7 +510,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
                 const bannerState = getCredentialsBannerState(item.credentials);
                 return (
                   bannerState != null && (
-                    <div className="px-6">
+                    <div className={DETAILS_PADDING_INLINE_CLASS}>
                       <CredentialsBanner
                         state={bannerState}
                         authenticationType={item.credentials.authenticationType}

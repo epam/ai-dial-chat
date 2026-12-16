@@ -14,6 +14,7 @@ import {
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { FC, type ReactNode, useId } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../../constants/catalog-layout';
 import type {
   CatalogContentFilePreview,
   CatalogContentFileTreeRenderProps,
@@ -204,7 +205,8 @@ export const ContentTab: FC<ContentTabProps> = ({
         <>
           <p
             className={mergeClasses(
-              'm-0 shrink-0 px-6 wrap-break-word',
+              'm-0 shrink-0 wrap-break-word',
+              DETAILS_PADDING_INLINE_CLASS,
               bodyClassName,
             )}
           >
@@ -217,7 +219,8 @@ export const ContentTab: FC<ContentTabProps> = ({
       {hasFileChoice && (
         <div
           className={mergeClasses(
-            'sticky top-0 z-10 flex min-h-10 shrink-0 items-center gap-3 px-6',
+            'sticky top-0 z-10 flex min-h-10 shrink-0 items-center gap-3',
+            DETAILS_PADDING_INLINE_CLASS,
             styles.fileSelector,
           )}
         >
@@ -276,7 +279,8 @@ export const ContentTab: FC<ContentTabProps> = ({
         role={hasFileChoice ? 'region' : undefined}
         aria-labelledby={hasFileChoice ? fileSelectorTriggerId : undefined}
         className={mergeClasses(
-          'min-w-0 shrink-0 px-6 text-start',
+          'min-w-0 shrink-0 text-start',
+          DETAILS_PADDING_INLINE_CLASS,
           /* Viewport-based viewers still get a full tab-height surface, but
            * it scrolls with the description instead of shrinking below it. */
           filePreviewContent != null && 'min-h-full',

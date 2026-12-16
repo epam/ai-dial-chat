@@ -7,6 +7,7 @@ import {
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import type { FC, ReactNode } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../constants/catalog-layout';
 import type { ApplicationCredentialsProps } from '../../models/application-credentials';
 import { DetailsTabSkeleton } from '../Details/DetailsTabSkeleton';
 import { ApplicationCredentialRow } from './ApplicationCredentialRow/ApplicationCredentialRow';
@@ -44,7 +45,8 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
     content = (
       <div
         className={mergeClasses(
-          'flex flex-col gap-2 px-6 py-3',
+          'flex flex-col gap-2 py-3',
+          DETAILS_PADDING_INLINE_CLASS,
           loading.contentClassName,
         )}
       >
@@ -60,7 +62,11 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
     content = (
       <CaptionText
         aria-hidden
-        className={mergeClasses('block px-6 py-3', loading.contentClassName)}
+        className={mergeClasses(
+          'block py-3',
+          DETAILS_PADDING_INLINE_CLASS,
+          loading.contentClassName,
+        )}
         text={emptyText}
       />
     );
@@ -69,7 +75,8 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
       <section
         aria-label={texts?.title ?? 'Credentials'}
         className={mergeClasses(
-          'flex min-w-0 flex-col gap-5 px-6 py-4',
+          'flex min-w-0 flex-col gap-5 py-4',
+          DETAILS_PADDING_INLINE_CLASS,
           loading.contentClassName,
         )}
       >

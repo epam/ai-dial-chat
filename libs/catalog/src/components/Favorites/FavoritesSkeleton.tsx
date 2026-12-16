@@ -11,6 +11,7 @@ import {
   SkeletonShimmer,
 } from '@epam/ai-dial-ui-kit';
 import { FC } from 'react';
+import { CATALOG_CLASS } from '../../constants/public-class-names';
 import { useFavColumns } from '../../utils/use-fav-columns';
 import styles from './Favorites.module.scss';
 
@@ -45,6 +46,7 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
       className={mergeClasses(
         'flex shrink-0 flex-col gap-4 pt-2 pb-2',
         className,
+        CATALOG_CLASS.favorites,
       )}
     >
       <ItemHeader

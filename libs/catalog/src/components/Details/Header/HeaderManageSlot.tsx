@@ -10,6 +10,7 @@ import {
 } from '@epam/ai-dial-ui-kit';
 import { IconDots } from '@tabler/icons-react';
 import type { FC, ReactNode } from 'react';
+import { CATALOG_CLASS } from '../../../constants/public-class-names';
 import type { HeaderProps, ManageAction } from '../../../models/details-header';
 import { ShareButton } from './ShareButton/ShareButton';
 
@@ -123,6 +124,7 @@ export const HeaderManageSlot: FC<HeaderManageSlotProps> = ({
           }
           aria-label={texts?.manageActionLabel ?? 'Manage'}
           aria-haspopup="menu"
+          className={CATALOG_CLASS.detailsManageTrigger}
           onMouseEnter={onManageTriggerIntent}
           onFocus={onManageTriggerIntent}
         />

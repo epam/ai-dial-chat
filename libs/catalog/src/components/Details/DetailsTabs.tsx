@@ -6,6 +6,7 @@ import {
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { type FC, useMemo } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../constants/catalog-layout';
 import type { ToolsLabels } from '../../models/item-details-data';
 import type { DetailsPanelProps } from '../../models/item-details-props';
 import { CatalogDetailsTab } from '../../types/detail-tab';
@@ -143,7 +144,12 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
 
   return (
     <>
-      <div className="flex items-center px-6">
+      <div
+        className={mergeClasses(
+          'flex items-center',
+          DETAILS_PADDING_INLINE_CLASS,
+        )}
+      >
         {/* The tab row scrolls on its own so a narrow panel never scrolls sideways as a whole. */}
         <Tabs
           tabs={tabs}
@@ -172,7 +178,7 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
           /* The Content tab pads its own sections so its divider spans the full width. */
           activeTab !== CatalogDetailsTab.Overview &&
             activeTab !== CatalogDetailsTab.Content &&
-            'px-6',
+            DETAILS_PADDING_INLINE_CLASS,
           activeTab !== CatalogDetailsTab.About &&
             !isDetailsBodyLoading &&
             bodyLoading.contentClassName,
