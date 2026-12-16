@@ -359,7 +359,6 @@ describe('Conversation', () => {
       ensureConnected: clientChannelMocks.ensureConnected,
       waitForChannel: clientChannelMocks.waitForChannel,
       notifyGenerationSettled: vi.fn(),
-      rememberConsentRefusal: vi.fn(),
     });
 
     mockUseConversations.mockReturnValue({
@@ -1345,7 +1344,6 @@ describe('Conversation', () => {
         ensureConnected: clientChannelMocks.ensureConnected,
         waitForChannel: clientChannelMocks.waitForChannel,
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       rerender(<ConversationPage />);
 
@@ -1356,7 +1354,6 @@ describe('Conversation', () => {
         ensureConnected: clientChannelMocks.ensureConnected,
         waitForChannel: clientChannelMocks.waitForChannel,
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       rerender(<ConversationPage />);
 

@@ -1,4 +1,3 @@
-import { CONSENT_REFUSAL_MEMORY_MS } from '@epam/ai-dial-chat-hooks/utils';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { StrictMode, useEffect, type ReactNode } from 'react';
 import {
@@ -142,12 +141,11 @@ describe('ClientChannelProvider', () => {
   });
 
   it.each([
-    ['foreign application', 'applications/b/other', true, false],
-    ['disabled overlay', 'applications/b/app', false, false],
-    ['recent refusal', 'applications/b/app', true, true],
+    ['foreign application', 'applications/b/other', true],
+    ['disabled overlay', 'applications/b/app', false],
   ])(
     'denies a %s without adding it to pending events',
-    async (_, application, isUiEnabled, isRefused) => {
+    async (_, application, isUiEnabled) => {
       mockUseFeatureFlag.mockReturnValue(true);
       mockUseUiFeature.mockReturnValue(isUiEnabled);
       const controlled = makeControllableStream();
@@ -160,8 +158,6 @@ describe('ClientChannelProvider', () => {
       await waitFor(() =>
         expect(result.current.channelId).toBe('consent-channel'),
       );
-      if (isRefused)
-        act(() => result.current.rememberConsentRefusal('applications/b/app'));
       act(() =>
         controlled.push(
           `data: ${JSON.stringify({ method: 'resource/consent', id: 'applications/b/app/question', params: { application } })}\n\n`,
@@ -220,21 +216,25 @@ describe('ClientChannelProvider', () => {
     expect(mockReport).not.toHaveBeenCalled();
   });
 
-  it('shows new consent questions after a refusal expires', async () => {
+  it('shows a new consent question immediately after denial but ignores a replay', async () => {
     const { controlled, result } = await connectConsentChannel();
-    vi.useFakeTimers();
-    act(() => result.current.rememberConsentRefusal('applications/b/app'));
-    await act(async () => controlled.push(consentFrame('denied')));
-    expect(mockReport).toHaveBeenCalledTimes(1);
-    await act(async () =>
-      vi.advanceTimersByTimeAsync(CONSENT_REFUSAL_MEMORY_MS),
-    );
-    await act(async () => controlled.push(consentFrame('expired')));
+    await act(async () => controlled.push(consentFrame()));
     expect(result.current.pendingEvents).toHaveLength(1);
+    await act(async () =>
+      result.current.reportEvent('applications/b/app/question', 'denied'),
+    );
+    expect(result.current.pendingEvents).toEqual([]);
+    await act(async () => controlled.push(consentFrame()));
+    expect(result.current.pendingEvents).toEqual([]);
+    await act(async () => controlled.push(consentFrame('new-question')));
+    expect(result.current.pendingEvents).toHaveLength(1);
+    expect(result.current.pendingEvents[0].id).toBe(
+      'applications/b/app/new-question',
+    );
     expect(mockReport).toHaveBeenCalledTimes(1);
   });
 
-  it('remembers a refusal across navigation but not a provider remount', async () => {
+  it('shows new consent questions after denial and conversation navigation', async () => {
     mockUseFeatureFlag.mockReturnValue(true);
     const first = makeControllableStream();
     const second = makeControllableStream();
@@ -247,20 +247,21 @@ describe('ClientChannelProvider', () => {
     });
     createDemand(view.result.current);
     await waitFor(() => expect(view.result.current.channelId).toBe('first'));
-    act(() => view.result.current.rememberConsentRefusal('applications/b/app'));
+    await act(async () => first.push(consentFrame()));
+    await act(async () =>
+      view.result.current.reportEvent('applications/b/app/question', 'denied'),
+    );
     navigable.navigate(ROUTES.Catalog);
     navigable.navigate(ROUTES.Conversations);
     createDemand(view.result.current);
     await waitFor(() => expect(view.result.current.channelId).toBe('second'));
-    await act(async () => second.push(consentFrame()));
-    expect(mockReport).toHaveBeenCalledWith('second', {
+    await act(async () => second.push(consentFrame('new-question')));
+    expect(view.result.current.pendingEvents).toHaveLength(1);
+    expect(mockReport).toHaveBeenCalledWith('first', {
       id: 'applications/b/app/question',
       result: 'denied',
     });
-    view.unmount();
-    const replacement = await connectConsentChannel();
-    await act(async () => replacement.controlled.push(consentFrame()));
-    expect(replacement.result.current.pendingEvents).toHaveLength(1);
+    expect(mockReport).toHaveBeenCalledTimes(1);
   });
 
   it('reads overlay changes from the active stream without resubscribing', async () => {
@@ -470,14 +471,10 @@ describe('ClientChannelProvider', () => {
     await waitFor(() =>
       expect(result.current.channelId).toBe('consent-channel'),
     );
-    vi.useFakeTimers();
     await act(async () =>
       controlled.push(
         'data: {"method":"resource/consent","id":"applications/b/app/question","params":{"application":"applications/b/app"}}\n\n',
       ),
-    );
-    await act(async () =>
-      vi.advanceTimersByTimeAsync(CONSENT_REFUSAL_MEMORY_MS),
     );
     await act(async () => controlled.push(consentFrame()));
     expect(mockReport).toHaveBeenCalledTimes(1);

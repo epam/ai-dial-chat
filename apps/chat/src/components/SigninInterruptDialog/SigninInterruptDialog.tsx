@@ -78,8 +78,7 @@ const getAnnouncementKey = (
 const SigninInterruptDialog: FC = () => {
   const { t } = useTranslation();
   const { language } = useLanguage();
-  const { pendingEvents, reportEvent, channelId, rememberConsentRefusal } =
-    useClientChannel();
+  const { pendingEvents, reportEvent, channelId } = useClientChannel();
   const signinEvents = useMemo(
     () => pendingEvents.filter((event) => !isResourceConsentEvent(event)),
     [pendingEvents],
@@ -107,7 +106,6 @@ const SigninInterruptDialog: FC = () => {
     pendingEvents: consentEvents,
     channelId,
     reportEvent,
-    rememberConsentRefusal,
     getApplicationName,
   });
   const { login: loginToolset, createBatchSession } = useToolsetLogin();

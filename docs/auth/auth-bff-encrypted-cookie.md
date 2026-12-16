@@ -342,11 +342,11 @@ _Source: [`auth-diagrams/08-toolset-signin-interrupt.mmd`](./auth-diagrams/08-to
 The client channel also recognizes `resource/consent` questions. Its parser keeps
 the original RPC id and takes the asking application from everything before the
 last slash. The provider immediately reports `denied` if that identity differs
-from `params.application`, if the user refused the application within the last
-ten minutes, or if the host disabled the live-interaction overlay. Refusal memory
-belongs to `ClientChannelProvider`, survives conversation navigation, and is lost
-on reload. `rememberConsentRefusal` records explicit refusals; failed automatic
-denials are swallowed without retry. Other valid questions become consent rows
+from `params.application` or if the host disabled the live-interaction overlay.
+Decline answers only the current questions: a new valid event with a different
+RPC id can show the dialog immediately, with no refusal cooldown. Replayed ids
+remain deduplicated on the current channel. Failed automatic denials are swallowed
+without retry. Other valid questions become consent rows
 in the shared interrupt dialog and pin the channel until answered.
 The headless `useResourceConsentInterrupt` independently denies foreign targets
 before grouping or loading, using the same self-consent policy as the provider.
@@ -354,6 +354,9 @@ It groups valid questions by application, using the row id as the single identit
 for status reads and grants, loads
 status through the BFF consent adapter, grants before reporting success, and
 offers report-only retry for network/server failures and HTTP `408`/`429`.
+Questions arriving during a denial report or its retry wait stay undecided;
+after those declined reports finish, they appear as a fresh consent row with
+reloaded access details. Retry reports only the ids declined by that decision.
 Other consent report `4xx`
 releases the provider's event and is rethrown for an expiry announcement;
 sign-in report failures retain their existing pending behavior.
@@ -365,14 +368,14 @@ acknowledgement for an already-removed request does not retain its id.
 
 The app-edge consent hook binds the BFF read and grant operations; the catalog
 receives only resolved names, icon URLs, origins, rights and translated labels.
-A consent row keeps its identity and Refuse action real while access details
+A consent row keeps its identity and Decline action real while access details
 load behind an independently timed kit skeleton. Separate always-mounted live
 regions announce consent outcomes and sign-in/loading progress, so unrelated
 sign-in changes do not repeat the last consent outcome.
-One consent has a Refuse/Allow footer; mixed
-lists use a request-count title and independent actions. Explicit Refuse records
-the ten-minute memory before reporting denied; "Skip the rest" denies without
-remembering. Failed grants also deny without memory. Pending reports can only
+One consent has a Decline/Allow footer; mixed
+lists use a request-count title and independent actions. Explicit Decline and
+"Skip the rest" report denied for their current questions. Failed grants also
+report denied. Pending reports can only
 retry the existing decision, never grant twice or switch an allowed decision
 to a refusal.
 
