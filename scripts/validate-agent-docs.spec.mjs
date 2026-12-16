@@ -36,7 +36,20 @@ const FIXTURES = {
     '# Rule\n\nRun `npx nx build app` to build.\n',
   // Cursor is not supported, so its scoping keys must not come back.
   'broken/.claude/rules/cursor-keys.md':
-    "---\npaths:\n  - '**/*.tsx'\nglobs: '**/*.tsx'\nalwaysApply: false\n---\n\n# Rule\n",
+    "---\npaths:\n  - '**/*.tsx'\napplyTo: '**/*.tsx'\nglobs: '**/*.tsx'\nalwaysApply: false\n---\n\n# Rule\n",
+  // Claude reads `paths`, Copilot reads `applyTo`: each alone leaves the rule
+  // global for the other agent, and the two lists must name the same globs.
+  'broken/.claude/rules/apply-to-only.md':
+    "---\napplyTo: '**/*.ts'\n---\n\n# Rule\n",
+  'broken/.claude/rules/paths-only.md':
+    "---\npaths:\n  - '**/*.ts'\n---\n\n# Rule\n",
+  'broken/.claude/rules/scope-mismatch.md':
+    "---\npaths:\n  - 'apps/**/*.ts'\napplyTo: '**'\n---\n\n# Rule\n",
+  'broken/.claude/rules/brace-paths.md':
+    "---\npaths:\n  - 'apps/**/*.{ts,tsx}'\napplyTo: 'apps/**/*.ts,apps/**/*.tsx'\n---\n\n# Rule\n",
+  // A Claude skill with no `.agents/skills/<name>` link is invisible to Codex.
+  'broken-link/.claude/skills/unlinked/SKILL.md':
+    '---\nname: sample-unlinked-skill\ndescription: Skill fixture without its .agents link.\n---\n\nBody.\n',
   'broken/.claude/skills/dup-a/SKILL.md':
     '---\nname: duplicate-name\ndescription: first skill with this name\n---\n\nBody.\n',
   'broken/.claude/skills/dup-b/SKILL.md':
@@ -57,6 +70,12 @@ const FIXTURES = {
   // Placeholder credential — MUST pass (proves no false positive on docs).
   'valid/.claude/rules/placeholder-key.md':
     '# Rule\n\nSet your key, e.g. `sk-ant-xxxxxxxxxxxxxxxxxxxx`, in the env.\n',
+  // Same globs in a different order is still one scope.
+  'valid/.claude/rules/scoped.md':
+    "---\npaths:\n  - '**/*.tsx'\n  - '**/*.ts'\napplyTo: '**/*.ts,**/*.tsx'\n---\n\n# Rule\n",
+  // The link's content stands in for the symlink target (git on Windows
+  // checks a symlink out as a text file like this one).
+  'valid/.agents/skills/good': '../../.claude/skills/good',
   'valid/.claude/skills/good/SKILL.md':
     '---\nname: sample-good-skill\ndescription: Minimal valid skill fixture for the validator test suite.\n---\n\nValid body.\n',
 };
@@ -118,6 +137,30 @@ test('rejects the Cursor scoping keys', () => {
     /`alwaysApply` is a Cursor key/,
   );
 });
+
+test('rejects a rule scoped for only one agent', () => {
+  rejects(
+    'broken/.claude/rules/apply-to-only.md',
+    /Claude loads this rule in every session/,
+  );
+  rejects('broken/.claude/rules/paths-only.md', /without `applyTo`/);
+});
+
+test('rejects a rule whose paths and applyTo differ', () => {
+  rejects('broken/.claude/rules/scope-mismatch.md', /list different globs/);
+  rejects('broken/.claude/rules/brace-paths.md', /brace set/);
+});
+
+test('accepts a rule with the same globs in paths and applyTo', () => {
+  const result = run(fixture('valid/.claude/rules/scoped.md'));
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('rejects a Claude skill without its .agents link', () =>
+  rejects(
+    'broken-link/.claude/skills/unlinked/SKILL.md',
+    /no `\.agents\/skills\/unlinked` link/,
+  ));
 
 test('rejects duplicate Claude skill names', () => {
   const result = run(

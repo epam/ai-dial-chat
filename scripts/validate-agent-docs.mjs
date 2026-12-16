@@ -11,6 +11,10 @@
 //   - unterminated frontmatter blocks
 //   - required frontmatter keys (skills/commands need `name` + `description`)
 //   - cross-agent frontmatter field shapes (paths/applyTo), and no Cursor keys
+//   - a rule's `paths` (Claude) and `applyTo` (Copilot) name the same globs,
+//     so neither agent loads it everywhere while the other scopes it
+//   - every `.claude/skills/<name>/` has its `.agents/skills/<name>` link,
+//     without which Codex and opencode cannot load the skill
 //   - duplicate Claude skill names (one would silently shadow the other)
 //   - broken `@file` references in docs
 //   - hidden/invisible characters — bidi controls, zero-width chars, BOM, and
@@ -337,6 +341,72 @@ const checkSourceBreakpoints = () => {
   return sourceFiles.length;
 };
 
+// Claude reads `paths`, Copilot reads `applyTo`. A rule with only one of them
+// is global for the other agent — `applyTo` alone makes Claude load the rule in
+// every session — and two lists that differ scope one rule two ways. A rule
+// with neither key is deliberately global for both.
+const splitApplyTo = (applyTo) =>
+  applyTo
+    .split(',')
+    .map((glob) => glob.trim())
+    .filter(Boolean);
+
+const checkRuleScope = (fm, file) => {
+  const hasPaths = Array.isArray(fm.paths);
+  const hasApplyTo = typeof fm.applyTo === 'string';
+  if (!hasPaths && !hasApplyTo) return;
+
+  if (!hasPaths) {
+    fail(
+      file,
+      '`applyTo` without `paths`: Claude loads this rule in every session — add the same globs as `paths`',
+    );
+    return;
+  }
+  if (!hasApplyTo) {
+    fail(
+      file,
+      '`paths` without `applyTo`: add the same globs as a comma-separated `applyTo` for Copilot',
+    );
+    return;
+  }
+  if (fm.paths.some((glob) => /[{}]/.test(glob))) {
+    fail(
+      file,
+      '`paths` uses a `{a,b}` brace set, which a comma-separated `applyTo` cannot repeat — list each glob',
+    );
+    return;
+  }
+
+  const paths = [...fm.paths].sort();
+  const applyTo = splitApplyTo(fm.applyTo).sort();
+  if (paths.join('\n') !== applyTo.join('\n')) {
+    fail(
+      file,
+      `\`paths\` and \`applyTo\` list different globs (paths: ${paths.join(', ')}; applyTo: ${applyTo.join(', ')})`,
+    );
+  }
+};
+
+// `.claude/skills` is canonical; `.agents/skills/<name>` is a link to it, so
+// Codex and opencode load the same skill. Without the link the skill is
+// invisible to them. Nx-plugin skills live only under `.agents/skills`, so only
+// this direction is checked.
+const CLAUDE_SKILL_FILE = /^(.*?)\.claude\/skills\/([^/]+)\/SKILL\.md$/;
+
+const checkAgentsSkillLink = (file) => {
+  const match = CLAUDE_SKILL_FILE.exec(file);
+  if (!match) return;
+
+  const [, root, name] = match;
+  if (!existsSync(`${root}.agents/skills/${name}`)) {
+    fail(
+      file,
+      `no \`.agents/skills/${name}\` link, so Codex and opencode cannot load this skill — add a symlink to ../../.claude/skills/${name}`,
+    );
+  }
+};
+
 const checkUniqueClaudeSkillNames = (skillNames) => {
   const seen = new Map();
   for (const { file, name } of skillNames) {
@@ -359,7 +429,9 @@ const files = explicitFiles ? process.argv.slice(2) : allAgentConfigFiles();
 const skillNames = [];
 let checkedConfigFiles = 0;
 
-for (const file of files) {
+for (const argument of files) {
+  // Windows passes `\` separators; every check below matches `/` paths.
+  const file = argument.replaceAll('\\', '/');
   let src;
   try {
     src = readFileSync(file, 'utf8');
@@ -406,6 +478,7 @@ for (const file of files) {
     if (!fm.name) fail(file, 'skill frontmatter missing `name`');
     if (!fm.description) fail(file, 'skill frontmatter missing `description`');
     if (fm.name) skillNames.push({ file, name: fm.name });
+    checkAgentsSkillLink(file);
   }
 
   if (kind === 'command') {
@@ -423,6 +496,7 @@ for (const file of files) {
   if (fm.applyTo !== undefined && typeof fm.applyTo !== 'string') {
     fail(file, '`applyTo` (Copilot) must be a comma-separated string');
   }
+  if (kind === 'rule') checkRuleScope(fm, file);
   for (const key of ['globs', 'alwaysApply']) {
     if (fm[key] !== undefined) {
       fail(
@@ -447,5 +521,5 @@ if (errors.length) {
 
 console.log(`Agent-config validation passed (${summary}).`);
 console.log(
-  'Checks: formatting, JSON/YAML/frontmatter, hidden characters, secrets, settings permissions, file references, Nx commands, skill names, MCP versions, Tailwind breakpoints.',
+  'Checks: formatting, JSON/YAML/frontmatter, rule scope parity, hidden characters, secrets, settings permissions, file references, Nx commands, skill names, .agents skill links, MCP versions, Tailwind breakpoints.',
 );
