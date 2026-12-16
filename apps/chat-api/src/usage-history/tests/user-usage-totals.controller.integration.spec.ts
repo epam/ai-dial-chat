@@ -221,12 +221,12 @@ describe('UserUsageTotalsController (integration)', () => {
     expect(queries).toHaveLength(2);
     for (const recorded of queries) {
       expect(
-        (recorded.body as { filter: { args: unknown[] } }).filter.args,
-      ).toContainEqual({
-        op: 'ne',
+        (recorded.body as { filter: { args: unknown[] } }).filter.args.at(-1),
+      ).toEqual({
+        op: 'eq',
         args: [
-          { type: 'field', name: 'deployment_price' },
-          { type: 'value', value_type: 'null', value: null },
+          { type: 'field', name: 'budget_outcome' },
+          { type: 'value', value_type: 'string', value: 'paid' },
         ],
       });
     }

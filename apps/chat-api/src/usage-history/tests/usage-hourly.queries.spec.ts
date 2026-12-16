@@ -49,7 +49,7 @@ const fieldNames = (query: UsageQuery): string[] =>
     ([, name]) => name,
   );
 
-/* The priced-row conjunct on the rollup: some call of the row has a price. */
+/* The priced-row conjunct of the token totals: some call of the row has a price. */
 const HAS_SPEND = {
   op: 'ne',
   args: [
@@ -145,13 +145,6 @@ describe('rollup totals document (T1)', () => {
               { type: 'value', value_type: 'string', value: 'paid' },
             ],
           },
-          {
-            op: 'ne',
-            args: [
-              { type: 'field', name: 'spend' },
-              { type: 'value', value_type: 'null', value: null },
-            ],
-          },
         ],
       },
       select: [
@@ -184,12 +177,18 @@ describe('rollup totals document (T1)', () => {
     });
   });
 
-  it('filters on the paid outcome and then on rows with spend, after the own rows', () => {
+  it('filters on the paid outcome alone, after the own rows', () => {
     const { args } = buildPaidSpendTotalsQuery(current, HOURLY_SOURCE).filter;
 
     expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
-    expect(args).toHaveLength(5);
-    expect(args[4]).toEqual(HAS_SPEND);
+    expect(args).toHaveLength(4);
+    expect(args[3]).toEqual({
+      op: 'eq',
+      args: [
+        { type: 'field', name: 'budget_outcome' },
+        { type: 'value', value_type: 'string', value: 'paid' },
+      ],
+    });
   });
 
   it('names no column only the usage log has', () => {
@@ -303,10 +302,13 @@ describe('rollup history documents (Q1-Q8)', () => {
   });
 
   it.each(SCOPES.filter(([, budget]) => budget))(
-    'counts only rows with spend in every %s document',
+    'tests spend only in the token totals of %s, so a failed paid call counts',
     (_key, budget) => {
-      for (const query of Object.values(documentsOf(budget))) {
-        expect(query.filter.args[6]).toEqual(HAS_SPEND);
+      const { tokenTotals, ...counted } = documentsOf(budget);
+
+      expect(tokenTotals.filter.args[6]).toEqual(HAS_SPEND);
+      for (const query of Object.values(counted)) {
+        expect(query.filter.args).not.toContainEqual(HAS_SPEND);
       }
     },
   );
