@@ -28,7 +28,7 @@ Architecture guard: no lib source changes besides deleting the dead `publish-pan
 - [x] 3.4 Add the documented root `ignoreDependencies` entries and the `*` `ignoreUnresolved` entry (design D3).
 - [x] 3.5 Confirm that both runs report no unused files and no unused, unlisted or unresolved dependencies. Record the final export and type counts.
   - Production: exports 488, types 115. Comprehensive: exports 260, types 96.
-  - Run Knip from `C:	mpknip`, not `c:	mpknip`: with a lower-case drive letter Knip misses the cross-workspace `globalSetup` reference and reports `tools/vite/vitest-utc-global-setup.mjs` as unused.
+  - Run Knip from a path with an upper-case drive letter (`C:\tmp\knip`), not a lower-case one (`c:\tmp\knip`): with a lower-case drive letter Knip misses the cross-workspace `globalSetup` reference and reports `tools/vite/vitest-utc-global-setup.mjs` as unused.
 
 ## 4. Close
 
