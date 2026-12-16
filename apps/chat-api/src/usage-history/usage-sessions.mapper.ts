@@ -25,7 +25,7 @@ import {
   TURNS_ALIAS,
   type UsageBudgetRequest,
 } from './queries/usage-history.queries';
-import type { UsageHistoryPeriod } from './types/usage-history-period';
+import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import type { StructuredQueryResultDto } from './usage-analytics';
 import {
   parseClientName,
@@ -398,7 +398,8 @@ export const mapMcpCalls = (
 };
 
 export interface UsageSessionsSources {
-  period: UsageHistoryPeriod;
+  /** The period or the date the request named; `period` echoes it. */
+  span: UsageSessionsSpan;
   window: UsageWindow;
   budget?: UsageBudgetRequest;
   page: SessionPage;
@@ -439,7 +440,9 @@ export const buildAvailableSessions = (
   return {
     available: true,
     period: {
-      name: sources.period,
+      ...('date' in sources.span
+        ? { date: sources.span.date }
+        : { name: sources.span.period }),
       from: window.from.toISOString(),
       to: window.to.toISOString(),
     },

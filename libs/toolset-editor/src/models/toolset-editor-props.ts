@@ -3,7 +3,7 @@ import type {
   MetadataFormAvatarGeneration,
   MetadataFormAvatarPicker,
 } from '@epam/ai-dial-builder-form';
-import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks';
+import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks/oauth';
 import type {
   DescriptionGenerationCallback,
   TextRefinementCallback,

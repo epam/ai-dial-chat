@@ -2,7 +2,7 @@ import {
   CatalogCreationType,
   CelebrationDeliveryMode,
 } from '@epam/ai-dial-chat-api-client';
-import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -39,6 +39,7 @@ const mockAppConfig = (enabledUiFeatures: string[] | null = null) =>
       overlayEnabled: false,
       overlayAllowedOrigins: [],
       allowedConnectOrigins: [],
+      markdownImageAllowedOrigins: [],
       announcementHtml: null,
       announcementTitle: null,
       announcementDescription: null,
@@ -63,6 +64,7 @@ const mockAppConfig = (enabledUiFeatures: string[] | null = null) =>
       projectContextFileMaxBytes: 1_048_576,
       projectContextTotalMaxBytes: 10_485_760,
       projectContextAllowedExtensions: ['csv', 'pdf', 'xlsx'],
+      accountMenuSections: [],
     },
   } satisfies AppConfigState);
 

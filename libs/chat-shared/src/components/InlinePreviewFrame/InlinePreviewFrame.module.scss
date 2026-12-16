@@ -1,0 +1,32 @@
+/*
+ * Three-tier fallback per openspec/lib-styling-guide.md: the host's own
+ * variable, then the design token, then the light-theme literal.
+ */
+
+.frame {
+  background-color: var(--ipf-bg, var(--bg-layer-raised, #fcfcfc));
+  border-color: var(--ipf-border, var(--stroke-tertiary, #e0e6f0));
+}
+
+.header {
+  border-block-end-color: var(
+    --ipf-header-border,
+    var(--stroke-tertiary, #e0e6f0)
+  );
+}
+
+.title {
+  color: var(--ipf-title-text, var(--text-primary, #161b2d));
+}
+
+.placeholderText {
+  color: var(--ipf-placeholder-text, var(--text-secondary, #57647a));
+}
+
+.errorIcon {
+  color: var(--ipf-error-icon, var(--text-error, #ae2f2f));
+}
+
+.errorText {
+  color: var(--ipf-error-text, var(--text-primary, #161b2d));
+}

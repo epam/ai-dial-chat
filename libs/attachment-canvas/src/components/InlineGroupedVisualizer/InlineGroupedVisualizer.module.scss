@@ -1,12 +1,10 @@
+/*
+ * Maps this component's own `--igv-*` variables onto the shared frame's
+ * `--ipf-*` ones, keeping the same token fallbacks it always had.
+ */
 .frame {
-  background-color: var(--igv-bg, var(--bg-layer-base, #f5f7fa));
-  border-color: var(--igv-border, var(--stroke-tertiary, #e0e6f0));
-}
-
-.header {
-  border-block-end-color: var(--igv-border, var(--stroke-tertiary, #e0e6f0));
-}
-
-.title {
-  color: var(--igv-title-text, var(--text-primary, #161b2d));
+  --ipf-bg: var(--igv-bg, var(--bg-layer-base, #f5f7fa));
+  --ipf-border: var(--igv-border, var(--stroke-tertiary, #e0e6f0));
+  --ipf-header-border: var(--igv-border, var(--stroke-tertiary, #e0e6f0));
+  --ipf-title-text: var(--igv-title-text, var(--text-primary, #161b2d));
 }

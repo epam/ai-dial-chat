@@ -1,4 +1,4 @@
-import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks';
+import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks/oauth';
 import { describe, expect, it } from 'vitest';
 import { ToolsetTransportType } from '../../constants/toolsets';
 import type {

@@ -9,16 +9,18 @@ import {
 } from '@epam/ai-dial-attachment-input';
 import {
   type AttachmentValidationErrorEvent,
-  getEffectiveDeploymentIds,
-  isQuickAppSchema,
-  normalizeResponseFormat,
-  referenceAttachmentToPdfCanvasContent,
   useAttachmentValidation,
+} from '@epam/ai-dial-chat-hooks/attachments';
+import {
+  getEffectiveDeploymentIds,
+  normalizeResponseFormat,
   useChatSettingsFormConfig,
-  useConversationAnnotationPool,
-} from '@epam/ai-dial-chat-hooks';
-import { useMessageSelectionReply } from '@epam/ai-dial-chat-hooks/conversation';
+  useMessageSelectionReply,
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { useConversationAnnotationPool } from '@epam/ai-dial-chat-hooks/conversation-sources';
+import { referenceAttachmentToPdfCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import { useConversationScroll } from '@epam/ai-dial-chat-hooks/scroll-anchoring';
+import { isQuickAppSchema } from '@epam/ai-dial-chat-hooks/utils';
 import { usePageFileDrag } from '@epam/ai-dial-chat-hooks/viewport-layout';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
@@ -410,6 +412,7 @@ const ConversationView: FC<Props> = ({
     config: { maxAttachmentFileSizeBytes },
   } = useAppConfig();
   const isUsageLimitsControlEnabled = useFeatureFlag('usageLimitsControl');
+  const isInlineHtmlWidgetsEnabled = useFeatureFlag('inlineHtmlWidgets');
   const overlay = useOptionalOverlay();
   const isDisallowChangeAgentEnabled = useUiFeature(
     OverlayFeature.DisallowChangeAgent,
@@ -753,6 +756,7 @@ const ConversationView: FC<Props> = ({
                     /* A read-only conversation is not the viewer's to continue,
                        so its form buttons stay visible but inert (#6878). */
                     isStarterSelectionDisabled={isReadOnly}
+                    isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
                     onVisualizerSendMessage={onVisualizerSendMessage}
                     onStartEdit={isReadOnly ? undefined : handleStartEdit}
                     onDeleteMessage={isReadOnly ? undefined : onDeleteMessage}

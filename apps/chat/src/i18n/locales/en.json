@@ -67,6 +67,7 @@
     "thinking": "Thinking",
     "scrollableTable": "Scrollable table",
     "scrollableFormula": "Scrollable formula",
+    "blockedExternalImage": "External image blocked",
     "scrollableCode": "Scrollable code",
     "markdownTableTitle": "Table",
     "showMoreUserMessage": "Show full user message",
@@ -95,7 +96,8 @@
     "sidebar": "Sidebar",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "resetTour": "Reset tour progress"
+    "resetTour": "Reset tour progress",
+    "appearance": "Appearance"
   },
   "favorites": {
     "title": "Your Favorites",
@@ -545,6 +547,7 @@
     "startedYesterday": "Yesterday {{time}}"
   },
   "conversationPanel": {
+    "draftLabel": "(draft)",
     "updatingTitles": "Updating conversation names…",
     "loading": "Loading conversations",
     "pinnedProjectsLoading": "Loading pinned projects",
@@ -775,7 +778,7 @@
     "errorUnknown": "Import failed. Please try again."
   },
   "auth": {
-    "signedInAs": "Signed in as {{email}}",
+    "accountMenuTrigger": "Account menu, {{name}}",
     "loading": "Checking your session…",
     "loginTitle": "Welcome to DIAL Chat",
     "loginDescription": "Sign in with:",
@@ -1502,6 +1505,9 @@
     "visualizerLoadErrorLabel": "Failed to load visualizer",
     "mcpAppLoadErrorLabel": "Failed to load MCP App",
     "mcpAppForbiddenErrorLabel": "You don't have permission to access this MCP App",
+    "inlineHtmlLoadErrorLabel": "Failed to load HTML content",
+    "inlineHtmlActionsLabel": "HTML content actions",
+    "inlineHtmlFrameTitle": "HTML content",
     "pdfThumbnailsLabel": "Thumbnails",
     "pdfShowThumbnailsLabel": "Show thumbnails",
     "pdfHideThumbnailsLabel": "Hide thumbnails",
@@ -1739,6 +1745,26 @@
       "login": "Successfully logged in.",
       "logout": "Successfully logged out."
     }
+  },
+  "resourceConsent": {
+    "title": "{{name}} wants access to your data",
+    "multipleRequestsTitle": "{{count}} requests need your answer",
+    "accessAll": "Access to all your data in DIAL with your rights",
+    "accessReadOnly": "Read only",
+    "accessAdminRights": "Including administrator rights",
+    "originOwn": "Your application",
+    "originPublished": "Published application",
+    "originAdmin": "From administrators",
+    "originShared": "Shared application",
+    "allow": "Allow",
+    "refuse": "Refuse",
+    "loading": "Loading access details for {{name}}",
+    "loadFailed": "Could not load access details. Try again.",
+    "grantFailed": "Could not allow access for {{name}}. The request was refused.",
+    "reportFailed": "Could not confirm your answer. Try again.",
+    "statusAllowed": "Access allowed for {{name}}.",
+    "statusRefused": "Access refused for {{name}}.",
+    "statusExpired": "The request from {{name}} expired."
   },
   "toolsetSignin": {
     "apiKeyLabel": "API key",

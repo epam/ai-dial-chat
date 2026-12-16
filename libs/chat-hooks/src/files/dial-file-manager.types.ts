@@ -69,6 +69,8 @@ export enum FileManagerNotificationReason {
   UploadArchiveRequestFailed = 'uploadArchiveRequestFailed',
   /** A copy/move targeted a destination in a different All-view section from its source items; no request was made. */
   CrossSectionTransferUnsupported = 'crossSectionTransferUnsupported',
+  /** A copy/move would have put a folder directly inside a folder with the same name; no request was made. */
+  TransferSameAsParentFolder = 'transferSameAsParentFolder',
 }
 
 /**

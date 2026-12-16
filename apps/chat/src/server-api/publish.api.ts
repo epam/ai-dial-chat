@@ -1,5 +1,5 @@
 import { PublishCatalogEntityEntityTypeEnum } from '@epam/ai-dial-chat-api-client';
-import { createPublishApiClient } from '@epam/ai-dial-chat-hooks';
+import { createPublishApiClient } from '@epam/ai-dial-chat-hooks/catalog';
 import { publishApi } from './api-client';
 
 /**

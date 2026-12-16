@@ -36,6 +36,9 @@ class RejectingSessionGuard implements CanActivate {
 
 const TOTALS_PATH = '/api/v1/user/usage/totals';
 const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+const HOURLY_SCHEMA_PATH = '/v1/queries/entities/schema/user_usage_hourly';
+/* ADAS without the hourly rollup for the caller: the log path. */
+const NO_ROLLUP: FakeResponse = { status: 404 };
 
 /*
  * ConfigService reads process.env before its constructor config, so the
@@ -96,6 +99,7 @@ const ok = (body: unknown): FakeResponse => ({ status: 200, body });
  * 265 USD (377 calls) over the same time of the previous one.
  */
 const adas = (recorded: RecordedRequest): FakeResponse => {
+  if (recorded.path === HOURLY_SCHEMA_PATH) return NO_ROLLUP;
   if (recorded.path === SCHEMA_PATH) {
     return ok({
       fields: [
@@ -202,7 +206,12 @@ describe('UserUsageTotalsController (integration)', () => {
         requests: 377,
       },
     });
-    expect(analytics.requests).toHaveLength(3);
+    expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+      HOURLY_SCHEMA_PATH,
+      SCHEMA_PATH,
+      '/v1/queries/execute',
+      '/v1/queries/execute',
+    ]);
     for (const recorded of analytics.requests) {
       expect(recorded.headers.authorization).toBe('Bearer test-access-token');
     }
@@ -259,11 +268,12 @@ describe('UserUsageTotalsController (integration)', () => {
   });
 
   it('answers budget_unsupported with no-store when ADAS has no budget columns', async () => {
-    analytics.setHandler((recorded) =>
-      recorded.path === SCHEMA_PATH
+    analytics.setHandler((recorded) => {
+      if (recorded.path === HOURLY_SCHEMA_PATH) return NO_ROLLUP;
+      return recorded.path === SCHEMA_PATH
         ? ok({ fields: [{ name: 'deployment' }] })
-        : { status: 500 },
-    );
+        : { status: 500 };
+    });
     configureAnalytics(analytics.url);
     app = await buildApp();
 
@@ -277,7 +287,62 @@ describe('UserUsageTotalsController (integration)', () => {
     });
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+      HOURLY_SCHEMA_PATH,
       SCHEMA_PATH,
     ]);
+  });
+
+  it('returns the same body from the hourly rollup when the caller can read it', async () => {
+    analytics.setHandler((recorded) =>
+      recorded.path === HOURLY_SCHEMA_PATH
+        ? ok({
+            fields: [
+              'user_hash',
+              'hour',
+              'budget_outcome',
+              'spend',
+              'calls',
+            ].map((name) => ({ name })),
+          })
+        : adas(recorded),
+    );
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-20T14:05:09.120Z'));
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${TOTALS_PATH}?period=month`)
+      .expect(200);
+
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.body).toEqual({
+      available: true,
+      period: 'month',
+      currency: 'USD',
+      current: {
+        from: '2026-10-01T00:00:00.000Z',
+        to: '2026-10-20T14:05:09.120Z',
+        spend: 318,
+        requests: 412,
+      },
+      previous: {
+        from: '2026-09-01T00:00:00.000Z',
+        to: '2026-09-20T14:05:09.120Z',
+        spend: 265,
+        requests: 377,
+      },
+    });
+    expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+      HOURLY_SCHEMA_PATH,
+      '/v1/queries/execute',
+      '/v1/queries/execute',
+    ]);
+    for (const recorded of analytics.requests.slice(1)) {
+      expect((recorded.body as { entity: string }).entity).toBe(
+        'user_usage_hourly',
+      );
+      expect(recorded.headers.authorization).toBe('Bearer test-access-token');
+    }
   });
 });

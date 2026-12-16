@@ -464,3 +464,57 @@ describe('AttachmentCard — image upload in progress', () => {
     expect(screen.queryByLabelText('Download attachment')).toBeNull();
   });
 });
+
+/*
+ * The tile root has no role of its own: each case locates the tile's text or
+ * action first and walks up, so a class landing on the wrong node fails.
+ */
+/* eslint-disable testing-library/no-node-access -- see above */
+describe('AttachmentCard — public class names', () => {
+  const idleFile: DisplayAttachment = {
+    ...failedAttachment,
+    name: 'doc.pdf',
+    status: RequestStatus.Idle,
+    errorReason: undefined,
+  };
+
+  it('adds the selected class alongside the tile class when selected', () => {
+    render(<AttachmentCard attachment={idleFile} isSelected />);
+
+    const tile = screen
+      .getByText('doc')
+      .closest(`.${ATTACHMENT_INPUT_CLASS.tile}`);
+
+    expect(tile).toBeTruthy();
+    expect(tile!.classList).toContain(ATTACHMENT_INPUT_CLASS.tileSelected);
+  });
+
+  it('omits the selected class when not selected', () => {
+    render(<AttachmentCard attachment={idleFile} />);
+
+    const tile = screen
+      .getByText('doc')
+      .closest(`.${ATTACHMENT_INPUT_CLASS.tile}`);
+
+    expect(tile!.classList).not.toContain(ATTACHMENT_INPUT_CLASS.tileSelected);
+  });
+
+  it('marks every corner action and leaves their ARIA wiring intact', () => {
+    render(
+      <AttachmentCard
+        attachment={failedAttachment}
+        onRetry={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+
+    const retry = screen.getByLabelText('Retry upload');
+    const remove = screen.getByLabelText('Remove attachment');
+
+    expect(retry.classList).toContain(ATTACHMENT_INPUT_CLASS.tileAction);
+    expect(remove.classList).toContain(ATTACHMENT_INPUT_CLASS.tileAction);
+    expect(retry.getAttribute('aria-describedby')).toBeTruthy();
+    expect(remove.getAttribute('aria-describedby')).toBeTruthy();
+  });
+});
+/* eslint-enable testing-library/no-node-access */

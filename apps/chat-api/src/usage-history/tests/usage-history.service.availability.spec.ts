@@ -3,9 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
   type FakeResponse,
+  refusedAnalyticsUrl,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
@@ -27,6 +29,7 @@ import {
 
 describe('UsageHistoryService', () => {
   let analytics: FakeAnalyticsServer;
+  let analyticsCalls: ReturnType<typeof trackAnalyticsCalls>;
   let service: UsageHistoryService;
   let logs: ReturnType<typeof vi.spyOn>[];
 
@@ -51,6 +54,7 @@ describe('UsageHistoryService', () => {
     JSON.stringify(logs.flatMap((spy) => spy.mock.calls));
 
   beforeEach(async () => {
+    analyticsCalls = trackAnalyticsCalls();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     analytics = await startFakeAnalytics(adas());
@@ -66,8 +70,13 @@ describe('UsageHistoryService', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-    vi.restoreAllMocks();
+    /*
+     * A failed request can leave calls in flight, each logging its outcome:
+     * let them finish against the fake while this test's spies still hold.
+     */
+    await analyticsCalls.settled();
     await analytics.close();
+    vi.restoreAllMocks();
   });
 
   describe('access', () => {
@@ -158,7 +167,8 @@ describe('UsageHistoryService', () => {
     it('sends the session token on every call and queries only root spans of the window', async () => {
       await history();
 
-      expect(analytics.requests).toHaveLength(6);
+      /* The rollup schema read (404 here), then the log path. */
+      expect(analytics.requests).toHaveLength(7);
       for (const request of analytics.requests) {
         expect(request.headers.authorization).toBe(`Bearer ${TOKEN}`);
       }
@@ -180,7 +190,7 @@ describe('UsageHistoryService', () => {
       }
       expect(
         new Set(analytics.requests.map((r) => `${r.method} ${r.path}`)).size,
-      ).toBe(2);
+      ).toBe(3);
     });
 
     it('asks the per-day query only for the ranked deployments', async () => {
@@ -311,6 +321,34 @@ describe('UsageHistoryService', () => {
         expect(logged()).not.toContain(TOKEN);
       },
     );
+
+    it('logs a refused connection as unreachable, not as a 503 ADAS never sent', async () => {
+      vi.stubEnv('ANALYTICS_URL', await refusedAnalyticsUrl());
+      service = buildService();
+
+      await expect(history()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+
+      /* `logs` spies on log, debug, warn, error and verbose, in that order. */
+      expect(logs[3]).toHaveBeenCalledWith(
+        'Usage history (month) unavailable: DIAL Analytics was unreachable',
+      );
+      expect(logged()).not.toContain('503');
+      expect(logged()).not.toContain('Exception');
+    });
+
+    it('logs the raw status of an ADAS 503, not the mapped 502', async () => {
+      analytics.setHandler(adas({ queries: { daily: { status: 503 } } }));
+
+      await history();
+
+      expect(logs[3]).toHaveBeenCalledWith(
+        'Usage history (month) unavailable: DIAL Analytics answered 503',
+      );
+      expect(logged()).not.toContain('BadGatewayException');
+    });
 
     it('logs a malformed latest request at error, without the cell value', async () => {
       analytics.setHandler(

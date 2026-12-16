@@ -1,11 +1,11 @@
+import { isDownloadableAttachment } from '@epam/ai-dial-chat-hooks/attachments';
 import {
   isDialFileId,
   isDialFolderId,
-  isDownloadableAttachment,
   parseDialProjectFileId,
   resolveDialFileBucketAndPath,
   type DialProjectFileIdParts,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import type {
   DisplayAttachment,
   FileManagerDestinationPanelTexts,
@@ -33,7 +33,7 @@ export const resolveDialFileDownloadUrl = (
   const resolved = resolveDialFileBucketAndPath(fileId);
   if (!resolved) return undefined;
   const params = new URLSearchParams(resolved);
-  return `/api/v1/files/download?${params.toString()}`;
+  return `${ApiEndpoints.FILES_DOWNLOAD}?${params.toString()}`;
 };
 
 /**
@@ -259,6 +259,9 @@ export const getDestinationPanelTexts = (
     ConversationPublishI18nKeys.DuplicateFolderNameError,
   ),
   createFolderSameAsParentNameError: t(
+    ConversationPublishI18nKeys.SameAsParentFolderNameError,
+  ),
+  sameAsParentTooltip: t(
     ConversationPublishI18nKeys.SameAsParentFolderNameError,
   ),
   createFolderHiddenNameWarning: t(

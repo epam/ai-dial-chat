@@ -504,7 +504,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'number',
     visibility: 'server',
-    defaultValue: 10_000,
+    defaultValue: 25_000,
     critical: false,
     description:
       'Timeout in milliseconds of each DIAL Analytics call made for one usage-history request. No retries. Never exposed to the frontend client-config endpoint (visibility: server).',
@@ -711,6 +711,19 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     management: localOnlyKey(LocalOnlyReason.SecurityPolicy),
   },
   {
+    key: 'markdown.allowedImageOrigins',
+    type: 'config',
+    valueType: 'json',
+    visibility: 'client',
+    defaultValue: [],
+    critical: false,
+    description:
+      'Cross-origin image origins Markdown messages may fetch; also appended to CSP img-src. Empty blocks every external Markdown image.',
+    owner: 'chat-team',
+    envVar: 'MARKDOWN_IMAGE_ALLOWED_ORIGINS',
+    management: localOnlyKey(LocalOnlyReason.SecurityPolicy),
+  },
+  {
     key: 'overlay.allowedOrigins',
     type: 'config',
     valueType: 'json',
@@ -833,6 +846,22 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       'that renders it. Off by default; port of the legacy ALLOW_VISUALIZER_SEND_MESSAGES.',
     owner: 'chat-team',
     envVar: 'ALLOW_VISUALIZER_SEND_MESSAGES',
+    management: localOnlyKey(LocalOnlyReason.SecurityPolicy),
+  },
+  {
+    key: 'features.inlineHtmlWidgets',
+    type: 'feature',
+    valueType: 'boolean',
+    visibility: 'client',
+    defaultValue: false,
+    critical: false,
+    description:
+      'When enabled, an assistant attachment of type `text/html;profile=dial-inline` ' +
+      'is rendered inline in its message as a sandboxed widget, with scripts running ' +
+      'in an isolated frame. Off by default; any other attachment of type `text/html` ' +
+      'stays an ordinary attachment.',
+    owner: 'chat-team',
+    envVar: 'INLINE_HTML_WIDGETS_ENABLED',
     management: localOnlyKey(LocalOnlyReason.SecurityPolicy),
   },
   {

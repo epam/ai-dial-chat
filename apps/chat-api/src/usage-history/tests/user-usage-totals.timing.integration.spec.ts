@@ -37,11 +37,15 @@ const delayed = (response: FakeResponse): Promise<FakeResponse> =>
     setTimeout(() => resolve(response), ADAS_DELAY_MS);
   });
 
+const HOURLY_SCHEMA_PATH = '/v1/queries/entities/schema/user_usage_hourly';
+
 /*
- * Every ADAS answer arrives after ADAS_DELAY_MS: the schema read, then the two
- * window queries together.
+ * Every ADAS answer arrives after ADAS_DELAY_MS. On the log path: the rollup
+ * schema read (404), the usage-log schema read, then the two window queries
+ * together.
  */
 const slowAdas = (recorded: RecordedRequest): Promise<FakeResponse> => {
+  if (recorded.path === HOURLY_SCHEMA_PATH) return delayed({ status: 404 });
   if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
     return delayed({
       status: 200,
@@ -155,12 +159,12 @@ describe('UserUsageTotalsController request timing (integration)', () => {
     );
   };
 
-  it('records the schema read and both window queries as the analytics phase and keeps them out of chat time', async () => {
+  it('records both schema reads and both window queries as the analytics phase and keeps them out of chat time', async () => {
     const response = await request(app.getHttpServer())
       .get(`${TOTALS_PATH}?period=today`)
       .expect(200);
     expect(response.body).toMatchObject({ available: true });
-    expect(analytics.requests).toHaveLength(3);
+    expect(analytics.requests).toHaveLength(4);
 
     const phases = await getPhases();
     expect(Object.keys(phases).sort()).toEqual([
@@ -174,17 +178,56 @@ describe('UserUsageTotalsController request timing (integration)', () => {
     }
     expect(phases.core.sum).toBe(0);
     /*
-     * Two sequential steps of one delay each: the schema read, then the two
-     * window queries together. That overlap is counted once is proven by the
-     * request-timing specs; no wall-clock ceiling is asserted here.
+     * Three sequential steps of one delay each: the two schema reads, then the
+     * two window queries together. That overlap is counted once is proven by
+     * the request-timing specs; no wall-clock ceiling is asserted here.
      */
     expect(phases.analytics.sum).toBeGreaterThanOrEqual(
-      (2 * ADAS_DELAY_MS - 10) / 1000,
+      (3 * ADAS_DELAY_MS - 10) / 1000,
     );
     expect(phases.chat.sum).toBeGreaterThanOrEqual(0);
     expect(phases.chat.sum).toBeCloseTo(
       phases.total.sum - phases.analytics.sum,
       10,
     );
+  });
+
+  it('records the rollup schema read and both rollup queries as two analytics steps', async () => {
+    analytics.setHandler((recorded) =>
+      recorded.path === HOURLY_SCHEMA_PATH
+        ? delayed({
+            status: 200,
+            body: {
+              fields: [
+                'user_hash',
+                'hour',
+                'budget_outcome',
+                'spend',
+                'calls',
+              ].map((name) => ({ name })),
+            },
+          })
+        : slowAdas(recorded),
+    );
+    const before = await getPhases();
+    const sentBefore = analytics.requests.length;
+
+    const response = await request(app.getHttpServer())
+      .get(`${TOTALS_PATH}?period=today`)
+      .expect(200);
+
+    expect(response.body).toMatchObject({ available: true });
+    const sent = analytics.requests.slice(sentBefore);
+    expect(sent.map((recorded) => recorded.path)).toEqual([
+      HOURLY_SCHEMA_PATH,
+      '/v1/queries/execute',
+      '/v1/queries/execute',
+    ]);
+    const after = await getPhases();
+    expect(after.analytics.count - (before.analytics?.count ?? 0)).toBe(1);
+    expect(after.core.sum - (before.core?.sum ?? 0)).toBe(0);
+    expect(
+      after.analytics.sum - (before.analytics?.sum ?? 0),
+    ).toBeGreaterThanOrEqual((2 * ADAS_DELAY_MS - 10) / 1000);
   });
 });

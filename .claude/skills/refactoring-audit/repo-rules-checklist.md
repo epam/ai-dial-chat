@@ -29,12 +29,12 @@ Allowed exceptions (verify manually): trivial test fixtures, generated OpenAPI g
 
 ## Library isolation (AGENTS.md §Library isolation)
 
-| Rule                     | Heuristic                                                | Expected                              |
-| ------------------------ | -------------------------------------------------------- | ------------------------------------- |
-| Lib imports app          | `from '.*apps/chat` or `from '@/` in `libs/**`           | **0** runtime hits                    |
-| Lib imports server-api   | `server-api` in `libs/**` imports                        | **0**                                 |
-| Lib imports i18n         | `react-i18next`, `useTranslation`, `/i18n/` in `libs/**` | **0**                                 |
-| Generated client in libs | `@epam/chat-api-client` in hand-authored libs            | **0** runtime (specs may import DTOs) |
+| Rule                     | Heuristic                                                                                                    | Expected                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Lib imports app          | `from '.*apps/chat` or `from '@/` in `libs/**`                                                               | **0** runtime hits                    |
+| Lib imports server-api   | `server-api` in `libs/**` imports                                                                            | **0**                                 |
+| Lib imports i18n         | `react-i18next`, `useTranslation`, `/i18n/` in `libs/**`                                                     | **0**                                 |
+| Generated client in libs | `@epam/ai-dial-chat-api-client` in hand-authored libs other than `libs/chat-hooks` (its AGENTS.md exception) | **0** runtime (specs may import DTOs) |
 
 ---
 

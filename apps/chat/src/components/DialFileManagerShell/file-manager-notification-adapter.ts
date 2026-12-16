@@ -5,7 +5,7 @@ import {
   type FileManagerNotification,
   type FileNameValidationError,
   type FileOperationSuccessEvent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import { FileUploadFailureReason } from '@epam/ai-dial-chat-shared';
 import type { DialFile } from '@epam/ai-dial-react-file-manager';
 import { DialFileNodeType } from '@epam/ai-dial-react-file-manager';
@@ -203,6 +203,12 @@ export const buildFileManagerNotificationOptions = (
           count,
           files: buildNamesWithRest(),
         }),
+      };
+    case FileManagerNotificationReason.TransferSameAsParentFolder:
+      /* Same rule and wording as the create and rename checks, so no key of its own. */
+      return {
+        variant,
+        message: t(ConversationPublishI18nKeys.SameAsParentFolderNameError),
       };
     default:
       return { variant, message: notification.message ?? '' };

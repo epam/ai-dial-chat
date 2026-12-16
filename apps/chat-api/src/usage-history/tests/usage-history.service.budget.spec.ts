@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
   startFakeAnalytics,
@@ -30,6 +31,7 @@ import {
 
 describe('UsageHistoryService', () => {
   let analytics: FakeAnalyticsServer;
+  let analyticsCalls: ReturnType<typeof trackAnalyticsCalls>;
   let service: UsageHistoryService;
   let logs: ReturnType<typeof vi.spyOn>[];
 
@@ -54,6 +56,7 @@ describe('UsageHistoryService', () => {
     JSON.stringify(logs.flatMap((spy) => spy.mock.calls));
 
   beforeEach(async () => {
+    analyticsCalls = trackAnalyticsCalls();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     analytics = await startFakeAnalytics(adas());
@@ -69,8 +72,13 @@ describe('UsageHistoryService', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-    vi.restoreAllMocks();
+    /*
+     * A failed request can leave calls in flight, each logging its outcome:
+     * let them finish against the fake while this test's spies still hold.
+     */
+    await analyticsCalls.settled();
     await analytics.close();
+    vi.restoreAllMocks();
   });
 
   describe('budget scope', () => {
@@ -453,7 +461,7 @@ describe('UsageHistoryService', () => {
       },
     );
 
-    it('makes at most nine calls in three steps in root_nested mode', async () => {
+    it('makes at most ten calls in four steps in root_nested mode on the log path', async () => {
       useMode('root_nested');
       analytics.setHandler(
         adas({
@@ -467,10 +475,11 @@ describe('UsageHistoryService', () => {
 
       await budgetHistory();
 
-      expect(analytics.requests).toHaveLength(9);
-      expect(analytics.requests[0].path).toBe(
+      expect(analytics.requests).toHaveLength(10);
+      expect(analytics.requests.slice(0, 2).map((r) => r.path)).toEqual([
+        '/v1/queries/entities/schema/user_usage_hourly',
         '/v1/queries/entities/schema/dial_usage_log',
-      );
+      ]);
       const order = executed(analytics);
       const lastOfStep2 = Math.max(
         order.indexOf('daily'),
@@ -485,7 +494,7 @@ describe('UsageHistoryService', () => {
       expect(order).toContain('tokens');
     });
 
-    it('makes at most eight calls in three steps in root mode', async () => {
+    it('makes at most nine calls in four steps in root mode on the log path', async () => {
       useMode('root');
       analytics.setHandler(
         adas({
@@ -499,7 +508,7 @@ describe('UsageHistoryService', () => {
 
       await budgetHistory();
 
-      expect(analytics.requests).toHaveLength(8);
+      expect(analytics.requests).toHaveLength(9);
       const order = executed(analytics);
       const lastOfStep2 = Math.max(
         order.indexOf('daily'),

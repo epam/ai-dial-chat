@@ -357,4 +357,30 @@ describe('getDestinationPanelTexts', () => {
       'No folders match "{query}".',
     );
   });
+
+  it('translates the same-name destination reason with the existing parent-name message', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({
+      lng: 'en',
+      resources: {
+        en: {
+          translation: {
+            conversationPublish: {
+              sameAsParentFolderNameError:
+                'A folder cannot have the same name as its parent folder.',
+            },
+          },
+        },
+      },
+    });
+
+    const texts = getDestinationPanelTexts(i18n.t);
+
+    expect(texts.sameAsParentTooltip).toBe(
+      'A folder cannot have the same name as its parent folder.',
+    );
+    expect(texts.sameAsParentTooltip).toBe(
+      texts.createFolderSameAsParentNameError,
+    );
+  });
 });

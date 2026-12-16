@@ -4,7 +4,7 @@ import {
   CatalogCreationType,
   CelebrationDeliveryMode,
 } from '@epam/ai-dial-chat-api-client';
-import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import {
   canApprovePublicationsAt,
   canWriteIntoOrgUnitAt,
@@ -354,6 +354,7 @@ const setupDefaults = () => {
       overlayEnabled: false,
       overlayAllowedOrigins: [],
       allowedConnectOrigins: [],
+      markdownImageAllowedOrigins: [],
       enabledUiFeatures: null,
       announcementHtml: null,
       announcementTitle: null,
@@ -377,6 +378,7 @@ const setupDefaults = () => {
       projectContextFileMaxBytes: 1_048_576,
       projectContextTotalMaxBytes: 10_485_760,
       projectContextAllowedExtensions: ['csv', 'pdf', 'xlsx'],
+      accountMenuSections: [],
     },
   });
 };

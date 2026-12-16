@@ -47,9 +47,14 @@ import type { UsageInterval } from '../usage-period';
  * rows at any depth; then S4, the MCP rows of the listed sessions, the one
  * document without a price conjunct, as MCP rows carry no price
  * (openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md, D2).
+ * The history and totals documents also read the per-user hourly rollup when
+ * the caller's schema lists it: the same documents through HOURLY_SOURCE, with
+ * the window on `hour`, `spend` in every scope, and the priced-row conjunct on
+ * `spend` in every document but the whole history's Q1-Q6 and Q8
+ * (openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md, D2-D6).
  */
 
-/** The ADAS entity every usage query reads. */
+/** The ADAS entity the sessions documents and the log path read. */
 export const USAGE_LOG_ENTITY = 'dial_usage_log';
 
 export const DAILY_TOTALS_LIMIT = 31;
@@ -146,21 +151,103 @@ export interface UsageBudget extends UsageBudgetRequest {
   breakdown: UsageHistoryBudgetBreakdown;
 }
 
-/** Whether the budget's rows are grouped by the root the user called. */
-export const isRootBreakdown = (budget?: UsageBudget): boolean =>
-  budget !== undefined &&
-  budget.breakdown !== UsageHistoryBudgetBreakdown.Model;
+/**
+ * How one request groups its spend: a budget by its breakdown mode, the whole
+ * history by the source's own rule (the log's root spans by `deployment`, the
+ * rollup by `root_deployment`, with a root mode's rules). See
+ * openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md (D4).
+ */
+export const groupingOf = (
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): UsageHistoryBudgetBreakdown => budget?.breakdown ?? source.userGrouping;
+
+/** Whether the request's rows are grouped by the root the user called. */
+export const isRootBreakdown = (
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): boolean => groupingOf(budget, source) !== UsageHistoryBudgetBreakdown.Model;
 
 /** Whether every named root also lists the models that served it. */
-export const isRootNestedBreakdown = (budget?: UsageBudget): boolean =>
-  budget?.breakdown === UsageHistoryBudgetBreakdown.RootNested;
+export const isRootNestedBreakdown = (
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): boolean =>
+  groupingOf(budget, source) === UsageHistoryBudgetBreakdown.RootNested;
+
+/*
+ * The per-user hourly rollup of the recommended ADAS catalog, filled every 5
+ * minutes by its `user_usage_rollup` pipeline: one row per user, UTC hour,
+ * root deployment, deployment, client type and budget fields, sorted by
+ * `user_hash` first. `spend` is the sum of `deployment_price`, `requests` the
+ * top-level requests and `calls` every call at any depth; its token columns
+ * leave out embedding calls. The history and totals routes read it when the
+ * caller's schema lists the columns of the request
+ * (openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md, D1, D2).
+ */
+export const USAGE_HOURLY_ENTITY = 'user_usage_hourly';
+export const HOUR_FIELD = 'hour';
+export const SPEND_FIELD = 'spend';
+/** The rollup's top-level requests: the user scope's request count. */
+export const HOURLY_USER_REQUESTS_FIELD = 'requests';
+/** The rollup's calls at any depth: the budget scope's and the totals' request count. */
+export const HOURLY_PAID_CALLS_FIELD = 'calls';
+export const HOURLY_CLIENT_TYPE_FIELD = 'client_type';
+/** The rollup's token columns the token totals sum; without any of them `tokens` is omitted. */
+export const HOURLY_TOKEN_FIELDS = [
+  PROMPT_TOKENS_FIELD,
+  CACHED_PROMPT_TOKENS_FIELD,
+  CACHE_CREATION_TOKENS_FIELD,
+] as const;
+
+const OWN_ROWS_FIELD = 'user_hash';
+const HOURLY_BASE_FIELDS = [OWN_ROWS_FIELD, HOUR_FIELD] as const;
+
+/** The rollup columns the totals route requires; `budget_policy` is not one of them. */
+export const HOURLY_TOTALS_FIELDS = [
+  ...HOURLY_BASE_FIELDS,
+  BUDGET_OUTCOME_FIELD,
+  SPEND_FIELD,
+  HOURLY_PAID_CALLS_FIELD,
+] as const;
+
+/**
+ * The rollup columns a history request requires: without any of them it reads
+ * `dial_usage_log`. The user scope groups by the root and tests `deployment`
+ * (HOURLY_SOURCE); a budget groups by the field of its breakdown mode, both in
+ * `root_nested`.
+ */
+export const hourlyHistoryFields = (budget?: UsageBudget): string[] => {
+  if (!budget) {
+    return [
+      ...HOURLY_BASE_FIELDS,
+      ROOT_DEPLOYMENT_FIELD,
+      DEPLOYMENT_FIELD,
+      SPEND_FIELD,
+      HOURLY_USER_REQUESTS_FIELD,
+    ];
+  }
+  const groups = isRootNestedBreakdown(budget, HOURLY_SOURCE)
+    ? [ROOT_DEPLOYMENT_FIELD, DEPLOYMENT_FIELD]
+    : [groupField(budget, HOURLY_SOURCE)];
+  return [
+    ...HOURLY_BASE_FIELDS,
+    ...BUDGET_FIELDS,
+    SPEND_FIELD,
+    HOURLY_PAID_CALLS_FIELD,
+    ...groups,
+  ];
+};
 
 /**
  * The field the model ranking and the per-day split group on: the root in a
  * root breakdown, otherwise the deployment.
  */
-export const groupField = (budget?: UsageBudget): string =>
-  isRootBreakdown(budget) ? ROOT_DEPLOYMENT_FIELD : DEPLOYMENT_FIELD;
+export const groupField = (
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): string =>
+  isRootBreakdown(budget, source) ? ROOT_DEPLOYMENT_FIELD : DEPLOYMENT_FIELD;
 
 type StructuredQuery = AnalyticsComponents['schemas']['StructuredQuery'];
 
@@ -337,6 +424,12 @@ const equals = (name: string, value: string): UsageComparison => ({
   args: [field(name), stringValue(value)],
 });
 
+/* A text column the rollup fills with '' where the log has no value. */
+const isNotEmpty = (name: string): UsageComparison => ({
+  op: 'ne',
+  args: [field(name), stringValue('')],
+});
+
 /*
  * User scope counts each request once, on its root span. Budget scope counts
  * the model rows the budget paid for, wherever they sit in the chain. Both
@@ -344,60 +437,163 @@ const equals = (name: string, value: string): UsageComparison => ({
  * take the budget conjuncts alone and test the model price at any depth
  * (pricedModelScope).
  */
-const scopePredicates = (budget?: UsageBudgetRequest): UsageComparison[] =>
-  budget
-    ? [
-        equals(BUDGET_COST_OBJECT_FIELD, budget.costObject),
-        equals(BUDGET_POLICY_FIELD, budget.policy),
-        equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
-      ]
-    : [ROOT_SPAN_PREDICATE];
+const budgetPredicates = (budget: UsageBudgetRequest): UsageComparison[] => [
+  equals(BUDGET_COST_OBJECT_FIELD, budget.costObject),
+  equals(BUDGET_POLICY_FIELD, budget.policy),
+  equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
+];
+
+/**
+ * Where the history and totals documents read their rows, and the parts of a
+ * document that differ between the usage log and the hourly rollup. Aliases,
+ * scope conjuncts and the own-rows predicate are the same on both. See
+ * openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md (D2).
+ */
+export interface UsageSource {
+  /** The ADAS entity every document reads. */
+  entity: string;
+  /** The timestamp field the window bounds compare. */
+  timeField: string;
+  /**
+   * The money column summed over a budget's paid rows. Those rows and the
+   * token totals' rows count only where it is not null, the priced-row
+   * conjunct (D3).
+   */
+  paidSpendField: string;
+  /** The request count of a budget's paid rows. */
+  paidRequests: UsageExpr;
+  /**
+   * The whole history's conjuncts after the own rows: on the log, priced root
+   * spans only; on the rollup, rows that name a deployment.
+   */
+  userScope: readonly UsageComparison[];
+  /** The money column the whole history sums. */
+  userSpendField: string;
+  /** The whole history's request count. */
+  userRequests: UsageExpr;
+  /** How the whole history groups `byModel` (D4). */
+  userGrouping: UsageHistoryBudgetBreakdown;
+  /** The value `root_deployment` holds on a row without a root. */
+  noRootValue: null | '';
+  /** The client-type field the client split groups on. */
+  clientField: string;
+  /** Whether the daily totals carry each day's latest request time. */
+  hasLatestRequest: boolean;
+  /** One token sum of the token totals. */
+  tokenSum: (column: string, as: string) => UsageColumn;
+}
+
+/** Every document as it reads `dial_usage_log`, the call-level usage log. */
+export const LOG_SOURCE: UsageSource = {
+  entity: USAGE_LOG_ENTITY,
+  timeField: 'request_time',
+  paidSpendField: DEPLOYMENT_PRICE_FIELD,
+  paidRequests: fn('count'),
+  userScope: [ROOT_SPAN_PREDICATE, isNotNull('total_price')],
+  /* A root span's `total_price` includes the calls it made. */
+  userSpendField: 'total_price',
+  userRequests: fn('count'),
+  userGrouping: UsageHistoryBudgetBreakdown.Model,
+  noRootValue: null,
+  clientField: CLIENT_TYPE_FIELD,
+  hasLatestRequest: true,
+  tokenSum: (column, as) => nonEmbeddingTokenSum(column, as),
+};
+
+/**
+ * Every document as it reads `user_usage_hourly`: `spend` is already the sum
+ * of `deployment_price`, and a budget's paid calls at any depth are `calls`.
+ */
+export const HOURLY_SOURCE: UsageSource = {
+  entity: USAGE_HOURLY_ENTITY,
+  timeField: HOUR_FIELD,
+  paidSpendField: SPEND_FIELD,
+  paidRequests: fn('sum', field(HOURLY_PAID_CALLS_FIELD)),
+  /*
+   * No priced-row conjunct: an application's own row has no `spend` but
+   * carries the request, so the conjunct would drop the request. A request
+   * that reached no deployment has neither a price nor a `deployment`, and the
+   * log never counts it.
+   */
+  userScope: [isNotEmpty(DEPLOYMENT_FIELD)],
+  /* The chain's `deployment_price`: `total_price` is often empty on a root. */
+  userSpendField: SPEND_FIELD,
+  userRequests: fn('sum', field(HOURLY_USER_REQUESTS_FIELD)),
+  userGrouping: UsageHistoryBudgetBreakdown.Root,
+  /* The rollup stores the null root of the log as '' (seen on dev). */
+  noRootValue: '',
+  clientField: HOURLY_CLIENT_TYPE_FIELD,
+  hasLatestRequest: false,
+  /* The rollup's token columns already leave out embedding calls. */
+  tokenSum: (column, as) => ({ expr: fn('sum', field(column)), as }),
+};
 
 /*
  * The window bounds, then the caller's own rows, then the scope conjuncts,
- * then any extra conjunct; this order is part of every fixed document.
+ * then any extra conjunct; this order is part of every fixed document. A
+ * rollup window counts every UTC hour that starts inside it (design D6).
  */
-const windowFilter = (
+const sourceWindowFilter = (
+  source: UsageSource,
   window: UsageInterval,
   scope: readonly UsageComparison[],
   ...extra: UsageComparison[]
 ): UsageFilter => ({
   op: 'and',
   args: [
-    { op: 'ge', args: [field('request_time'), timestampValue(window.from)] },
-    { op: 'lt', args: [field('request_time'), timestampValue(window.to)] },
+    { op: 'ge', args: [field(source.timeField), timestampValue(window.from)] },
+    { op: 'lt', args: [field(source.timeField), timestampValue(window.to)] },
     OWN_ROWS_PREDICATE,
     ...scope,
     ...extra,
   ],
 });
 
+/* The window filter of a document that reads only `dial_usage_log`. */
+const windowFilter = (
+  window: UsageInterval,
+  scope: readonly UsageComparison[],
+  ...extra: UsageComparison[]
+): UsageFilter => sourceWindowFilter(LOG_SOURCE, window, scope, ...extra);
+
 /*
  * A root span's `total_price` includes the calls it made; a model row's
- * `deployment_price` is what its budget was charged.
+ * `deployment_price` is what its budget was charged; a rollup row's `spend`
+ * is the sum of its calls' `deployment_price`.
  */
-const priceColumn = (budget?: UsageBudget): string =>
-  budget ? DEPLOYMENT_PRICE_FIELD : 'total_price';
-
-const priceField = (budget?: UsageBudget): FieldExpr =>
-  field(priceColumn(budget));
+const priceField = (
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): FieldExpr => field(budget ? source.paidSpendField : source.userSpendField);
 
 /*
- * The rows Q1-Q6 count: the scope, then a price on the column they sum. A
- * failed or refused call has none, nor has a call to a model without pricing.
+ * The rows Q1-Q6 and Q8 count: the scope, then a price on the column they sum.
+ * A failed or refused call has none, nor has a call to a model without
+ * pricing. A rollup row has one when any of its calls has, so an unpriced call
+ * that shares a row with a priced one still counts. The whole history on the
+ * rollup tests `deployment` instead of a price (HOURLY_SOURCE).
  */
-const countedScope = (budget?: UsageBudget): UsageComparison[] => [
-  ...scopePredicates(budget),
-  isNotNull(priceColumn(budget)),
-];
+const countedScope = (
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): UsageComparison[] =>
+  budget
+    ? [...budgetPredicates(budget), isNotNull(source.paidSpendField)]
+    : [...source.userScope];
 
-const DAY_SELECT: UsageColumn = {
+/* The rows without a root: `IS NULL` on the log, `= ''` on the rollup. */
+const noRootComparison = (source: UsageSource): UsageComparison =>
+  source.noRootValue === null
+    ? isNull(ROOT_DEPLOYMENT_FIELD)
+    : equals(ROOT_DEPLOYMENT_FIELD, source.noRootValue);
+
+const daySelect = (source: UsageSource): UsageColumn => ({
   expr: fn(
     'to_string',
-    fn('date_trunc', stringValue('day'), field('request_time')),
+    fn('date_trunc', stringValue('day'), field(source.timeField)),
   ),
   as: DAY_ALIAS,
-};
+});
 
 /* `to_string` returns the exact decimal text, so money is never a float in transit. */
 const spendSelect = (price: FieldExpr): UsageColumn => ({
@@ -409,11 +605,24 @@ const spendSelect = (price: FieldExpr): UsageColumn => ({
  * Numeric twin of SPEND_SELECT, used only to sort: sorting the decimal text
  * would order "10.5" before "9.1".
  */
-const spendRankSelect = (budget?: UsageBudget): UsageColumn => ({
-  expr: fn('sum', priceField(budget)),
+const spendRankSelect = (
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): UsageColumn => ({
+  expr: fn('sum', priceField(budget, source)),
   as: SPEND_RANK_ALIAS,
 });
 
+const requestsSelect = (
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): UsageColumn => ({
+  expr: budget ? source.paidRequests : source.userRequests,
+  as: REQUESTS_ALIAS,
+});
+
+/* The day bucket and row count of the sessions documents, which read only the log. */
+const DAY_SELECT = daySelect(LOG_SOURCE);
 const REQUESTS_SELECT: UsageColumn = { expr: fn('count'), as: REQUESTS_ALIAS };
 
 /*
@@ -431,19 +640,23 @@ const page = (limit: number): UsageOffsetPage => ({
   limit,
 });
 
-/** Q1: spend, requests and the latest request per UTC day of the window. */
+/**
+ * Q1: spend, requests and, on the log, the latest request per UTC day of the
+ * window. The rollup has no request times, so it has no latest request (D5).
+ */
 export const buildDailyTotalsQuery = (
   window: UsageInterval,
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): UsageQuery => ({
-  entity: USAGE_LOG_ENTITY,
+  entity: source.entity,
   mode: 'aggregate',
-  filter: windowFilter(window, countedScope(budget)),
+  filter: sourceWindowFilter(source, window, countedScope(budget, source)),
   select: [
-    DAY_SELECT,
-    spendSelect(priceField(budget)),
-    REQUESTS_SELECT,
-    LATEST_REQUEST_SELECT,
+    daySelect(source),
+    spendSelect(priceField(budget, source)),
+    requestsSelect(budget, source),
+    ...(source.hasLatestRequest ? [LATEST_REQUEST_SELECT] : []),
   ],
   group_by: [DAY_ALIAS],
   sort: [{ field: DAY_ALIAS, dir: 'asc' }],
@@ -457,18 +670,19 @@ export const buildDailyTotalsQuery = (
  */
 export const buildModelRankingQuery = (
   window: UsageInterval,
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): UsageQuery => {
-  const group = groupField(budget);
+  const group = groupField(budget, source);
   return {
-    entity: USAGE_LOG_ENTITY,
+    entity: source.entity,
     mode: 'aggregate',
-    filter: windowFilter(window, countedScope(budget)),
+    filter: sourceWindowFilter(source, window, countedScope(budget, source)),
     select: [
       { expr: field(group), as: group },
-      spendSelect(priceField(budget)),
-      spendRankSelect(budget),
-      REQUESTS_SELECT,
+      spendSelect(priceField(budget, source)),
+      spendRankSelect(budget, source),
+      requestsSelect(budget, source),
     ],
     group_by: [group],
     sort: [
@@ -484,18 +698,19 @@ export const buildModelRankingQuery = (
 export const buildDailyTopModelsQuery = (
   window: UsageInterval,
   deployments: readonly string[],
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): UsageQuery => {
   if (deployments.length === 0 || deployments.length > TOP_MODEL_COUNT) {
     throw new Error(
       `The per-day model query takes 1 to ${TOP_MODEL_COUNT} deployments, got ${deployments.length}`,
     );
   }
-  const group = groupField(budget);
+  const group = groupField(budget, source);
   return {
-    entity: USAGE_LOG_ENTITY,
+    entity: source.entity,
     mode: 'aggregate',
-    filter: windowFilter(window, countedScope(budget), {
+    filter: sourceWindowFilter(source, window, countedScope(budget, source), {
       op: 'in',
       args: [
         field(group),
@@ -503,10 +718,10 @@ export const buildDailyTopModelsQuery = (
       ],
     }),
     select: [
-      DAY_SELECT,
+      daySelect(source),
       { expr: field(group), as: group },
-      spendSelect(priceField(budget)),
-      REQUESTS_SELECT,
+      spendSelect(priceField(budget, source)),
+      requestsSelect(budget, source),
     ],
     group_by: [DAY_ALIAS, group],
     sort: [
@@ -524,40 +739,50 @@ export const buildDailyTopModelsQuery = (
 export const buildDailyUnattributedQuery = (
   window: UsageInterval,
   budget: UsageBudget | undefined,
+  source: UsageSource,
 ): UsageQuery => {
-  if (!isRootBreakdown(budget)) {
+  if (!isRootBreakdown(budget, source)) {
     throw new Error(
-      'The per-day query without a root takes a budget in a root breakdown',
+      'The per-day query without a root takes a request in a root breakdown',
     );
   }
   return {
-    entity: USAGE_LOG_ENTITY,
+    entity: source.entity,
     mode: 'aggregate',
-    filter: windowFilter(
+    filter: sourceWindowFilter(
+      source,
       window,
-      countedScope(budget),
-      isNull(ROOT_DEPLOYMENT_FIELD),
+      countedScope(budget, source),
+      noRootComparison(source),
     ),
-    select: [DAY_SELECT, spendSelect(priceField(budget)), REQUESTS_SELECT],
+    select: [
+      daySelect(source),
+      spendSelect(priceField(budget, source)),
+      requestsSelect(budget, source),
+    ],
     group_by: [DAY_ALIAS],
     sort: [{ field: DAY_ALIAS, dir: 'asc' }],
     page: page(DAILY_UNATTRIBUTED_LIMIT),
   };
 };
 
-/** Q4: spend and requests per client type from the client-identity enrichment. */
+/**
+ * Q4: spend and requests per client type, from the client-identity enrichment
+ * on the log and from the rollup's own `client_type`.
+ */
 export const buildClientSplitQuery = (
   window: UsageInterval,
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): UsageQuery => ({
-  entity: USAGE_LOG_ENTITY,
+  entity: source.entity,
   mode: 'aggregate',
-  filter: windowFilter(window, countedScope(budget)),
+  filter: sourceWindowFilter(source, window, countedScope(budget, source)),
   select: [
-    { expr: field(CLIENT_TYPE_FIELD), as: CLIENT_ALIAS },
-    spendSelect(priceField(budget)),
-    spendRankSelect(budget),
-    REQUESTS_SELECT,
+    { expr: field(source.clientField), as: CLIENT_ALIAS },
+    spendSelect(priceField(budget, source)),
+    spendRankSelect(budget, source),
+    requestsSelect(budget, source),
   ],
   group_by: [CLIENT_ALIAS],
   sort: [{ field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' }],
@@ -583,7 +808,8 @@ const clientTypeLiteral = (client: string): StringValue =>
 export const buildDailyClientSplitQuery = (
   window: UsageInterval,
   clients: readonly string[],
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): UsageQuery => {
   if (clients.length === 0 || clients.length > DAILY_TOP_CLIENT_COUNT) {
     throw new Error(
@@ -591,20 +817,20 @@ export const buildDailyClientSplitQuery = (
     );
   }
   return {
-    entity: USAGE_LOG_ENTITY,
+    entity: source.entity,
     mode: 'aggregate',
-    filter: windowFilter(window, countedScope(budget), {
+    filter: sourceWindowFilter(source, window, countedScope(budget, source), {
       op: 'in',
       args: [
-        field(CLIENT_TYPE_FIELD),
+        field(source.clientField),
         { type: 'array', items: clients.map(clientTypeLiteral) },
       ],
     }),
     select: [
-      DAY_SELECT,
-      { expr: field(CLIENT_TYPE_FIELD), as: CLIENT_ALIAS },
-      spendSelect(priceField(budget)),
-      REQUESTS_SELECT,
+      daySelect(source),
+      { expr: field(source.clientField), as: CLIENT_ALIAS },
+      spendSelect(priceField(budget, source)),
+      requestsSelect(budget, source),
     ],
     group_by: [DAY_ALIAS, CLIENT_ALIAS],
     sort: [
@@ -624,8 +850,9 @@ export const buildServedByQuery = (
   window: UsageInterval,
   roots: readonly string[],
   budget: UsageBudget | undefined,
+  source: UsageSource,
 ): UsageQuery => {
-  if (!isRootNestedBreakdown(budget)) {
+  if (!isRootNestedBreakdown(budget, source)) {
     throw new Error(
       'The served-by query takes a budget in the root_nested breakdown',
     );
@@ -636,9 +863,9 @@ export const buildServedByQuery = (
     );
   }
   return {
-    entity: USAGE_LOG_ENTITY,
+    entity: source.entity,
     mode: 'aggregate',
-    filter: windowFilter(window, countedScope(budget), {
+    filter: sourceWindowFilter(source, window, countedScope(budget, source), {
       op: 'in',
       args: [
         field(ROOT_DEPLOYMENT_FIELD),
@@ -648,9 +875,9 @@ export const buildServedByQuery = (
     select: [
       { expr: field(ROOT_DEPLOYMENT_FIELD), as: ROOT_DEPLOYMENT_FIELD },
       { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
-      spendSelect(priceField(budget)),
-      spendRankSelect(budget),
-      REQUESTS_SELECT,
+      spendSelect(priceField(budget, source)),
+      spendRankSelect(budget, source),
+      requestsSelect(budget, source),
     ],
     group_by: [ROOT_DEPLOYMENT_FIELD, DEPLOYMENT_FIELD],
     sort: [
@@ -671,9 +898,9 @@ export const buildServedByQuery = (
  * call that fails after it keeps the outcome but has no price: the price test
  * leaves it out.
  */
-const PAID_SCOPE: readonly UsageComparison[] = [
+const paidScope = (source: UsageSource): UsageComparison[] => [
   equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
-  isNotNull(DEPLOYMENT_PRICE_FIELD),
+  isNotNull(source.paidSpendField),
 ];
 
 /*
@@ -689,15 +916,20 @@ export const TOTALS_FIELDS = [
 /**
  * T1: spend and requests of every priced call any budget paid for in the
  * window, as one global aggregate row (no `group_by`: ADAS then answers one
- * row even when no row matches).
+ * row even when no row matches). On the rollup it sums `spend` and `calls`
+ * over the paid rows with a `spend`.
  */
 export const buildPaidSpendTotalsQuery = (
   window: UsageInterval,
+  source: UsageSource,
 ): UsageQuery => ({
-  entity: USAGE_LOG_ENTITY,
+  entity: source.entity,
   mode: 'aggregate',
-  filter: windowFilter(window, PAID_SCOPE),
-  select: [spendSelect(field(DEPLOYMENT_PRICE_FIELD)), REQUESTS_SELECT],
+  filter: sourceWindowFilter(source, window, paidScope(source)),
+  select: [
+    spendSelect(field(source.paidSpendField)),
+    { expr: source.paidRequests, as: REQUESTS_ALIAS },
+  ],
   group_by: [],
   sort: [],
   page: page(PAID_TOTALS_LIMIT),
@@ -712,11 +944,15 @@ export const buildPaidSpendTotalsQuery = (
  * a call whose own cost is positive, so the conjunct keeps the model calls
  * (chat completions, Messages, Responses, embeddings) and drops application,
  * router, MCP and route rows and failed or refused calls, whatever
- * `event_kind` says (ai-dial-analytics#12).
+ * `event_kind` says (ai-dial-analytics#12). On the rollup the conjunct tests
+ * `spend`, which is null on the same rows.
  */
-const pricedModelScope = (budget?: UsageBudgetRequest): UsageComparison[] => [
-  ...(budget ? scopePredicates(budget) : []),
-  isNotNull(DEPLOYMENT_PRICE_FIELD),
+const pricedModelScope = (
+  budget: UsageBudgetRequest | undefined,
+  source: UsageSource,
+): UsageComparison[] => [
+  ...(budget ? budgetPredicates(budget) : []),
+  isNotNull(source.paidSpendField),
 ];
 
 export const EMBEDDING_EVENT_KIND = 'embedding';
@@ -749,18 +985,16 @@ const nonEmbeddingTokenSum = (column: string, as: string): UsageColumn => ({
  */
 export const buildTokenTotalsQuery = (
   window: UsageInterval,
-  budget?: UsageBudget,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
 ): UsageQuery => ({
-  entity: USAGE_LOG_ENTITY,
+  entity: source.entity,
   mode: 'aggregate',
-  filter: windowFilter(window, pricedModelScope(budget)),
+  filter: sourceWindowFilter(source, window, pricedModelScope(budget, source)),
   select: [
-    nonEmbeddingTokenSum(PROMPT_TOKENS_FIELD, PROMPT_TOKENS_ALIAS),
-    nonEmbeddingTokenSum(CACHED_PROMPT_TOKENS_FIELD, CACHED_TOKENS_ALIAS),
-    nonEmbeddingTokenSum(
-      CACHE_CREATION_TOKENS_FIELD,
-      CACHE_CREATION_TOKENS_ALIAS,
-    ),
+    source.tokenSum(PROMPT_TOKENS_FIELD, PROMPT_TOKENS_ALIAS),
+    source.tokenSum(CACHED_PROMPT_TOKENS_FIELD, CACHED_TOKENS_ALIAS),
+    source.tokenSum(CACHE_CREATION_TOKENS_FIELD, CACHE_CREATION_TOKENS_ALIAS),
   ],
   group_by: [],
   sort: [],
@@ -887,7 +1121,11 @@ export const buildSessionPageQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, pricedModelScope(budget), HAS_SESSION_ID),
+  filter: windowFilter(
+    window,
+    pricedModelScope(budget, LOG_SOURCE),
+    HAS_SESSION_ID,
+  ),
   select: [
     SESSION_ID_SELECT,
     { expr: fn('max', field(SESSION_SOURCE_FIELD)), as: SESSION_SOURCE_ALIAS },
@@ -925,7 +1163,7 @@ export const buildSessionTotalsQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, pricedModelScope(budget)),
+  filter: windowFilter(window, pricedModelScope(budget, LOG_SOURCE)),
   select: [
     {
       expr: fn('not_empty', field(SESSION_ID_FIELD)),
@@ -948,7 +1186,11 @@ export const buildSessionDailyQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, pricedModelScope(budget), HAS_SESSION_ID),
+  filter: windowFilter(
+    window,
+    pricedModelScope(budget, LOG_SOURCE),
+    HAS_SESSION_ID,
+  ),
   select: [
     DAY_SELECT,
     { expr: countDistinct(SESSION_ID_FIELD), as: SESSIONS_ALIAS },
@@ -972,7 +1214,11 @@ export const buildSessionDayBoundsQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(range, pricedModelScope(budget), HAS_SESSION_ID),
+  filter: windowFilter(
+    range,
+    pricedModelScope(budget, LOG_SOURCE),
+    HAS_SESSION_ID,
+  ),
   select: [
     DAY_SELECT,
     SESSION_ID_SELECT,

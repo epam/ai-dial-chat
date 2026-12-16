@@ -11,11 +11,9 @@ import {
   type CatalogCreationPermissionsDto,
   CelebrationDeliveryMode,
 } from '@epam/ai-dial-chat-api-client';
-import {
-  FavoriteEntityType,
-  OrgUnitFolderGuardPurpose,
-  SpendingLimitsMode,
-} from '@epam/ai-dial-chat-hooks';
+import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks/catalog';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
+import { OrgUnitFolderGuardPurpose } from '@epam/ai-dial-chat-hooks/utils';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { DropdownItem } from '@epam/ai-dial-ui-kit';
@@ -858,6 +856,7 @@ describe('CatalogView', () => {
         overlayEnabled: false,
         overlayAllowedOrigins: [],
         allowedConnectOrigins: [],
+        markdownImageAllowedOrigins: [],
         enabledUiFeatures: null,
         announcementHtml: null,
         announcementTitle: null,
@@ -881,6 +880,7 @@ describe('CatalogView', () => {
         projectContextFileMaxBytes: 1_048_576,
         projectContextTotalMaxBytes: 10_485_760,
         projectContextAllowedExtensions: ['csv', 'pdf', 'xlsx'],
+        accountMenuSections: [],
       },
     });
   });

@@ -15,28 +15,36 @@ import {
   buildModelRankingQuery,
   buildServedByQuery,
   buildTokenTotalsQuery,
+  hourlyHistoryFields,
   isRootBreakdown,
   isRootNestedBreakdown,
   ROOT_DEPLOYMENT_FIELD,
   TOKEN_FIELDS,
+  USAGE_HOURLY_ENTITY,
   type UsageBudget,
   type UsageBudgetRequest,
   type UsageQuery,
+  type UsageSource,
 } from './queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from './types/usage-history-budget-breakdown';
 import type { UsageHistoryPeriod } from './types/usage-history-period';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
 import {
+  type AnalyticsCallLimiter,
+  ANALYTICS_REQUEST_CONCURRENCY,
   BUDGET_COLUMNS_HINT,
-  describeError,
+  chooseUsageSource,
+  createAnalyticsCallLimiter,
+  describeAnalyticsOutcome,
   discoverUsageSchema,
+  type HourlySchemaDiscovery,
   readUsageSchema,
   reportQueryFailure,
   reportSchemaFailure,
   runUsageQuery,
-  type QueryEntitySchemaDto,
   type SchemaDiscovery,
   type StructuredQueryResultDto,
+  type UsageSourceChoice,
 } from './usage-analytics';
 import {
   buildAvailableHistory,
@@ -60,6 +68,29 @@ const unavailable = (
 const subjectOf = (period: UsageHistoryPeriod): string =>
   `Usage history (${period})`;
 
+/* One history request: what every ADAS call of it needs. */
+interface HistoryRequest {
+  accessToken: string;
+  period: UsageHistoryPeriod;
+  window: UsageWindow;
+  budget: UsageBudget | undefined;
+  source: UsageSource;
+  /* At most ANALYTICS_REQUEST_CONCURRENCY calls of this request in flight. */
+  limiter: AnalyticsCallLimiter;
+}
+
+/*
+ * The rollup's discovery in the log discovery's shape: its required columns
+ * (the budget and root ones included) are already listed, so only the client
+ * field and the token columns remain optional.
+ */
+const fromHourly = (hourly: HourlySchemaDiscovery): SchemaDiscovery => ({
+  exposed: hourly.clientColumn,
+  budgetColumns: true,
+  rootColumn: true,
+  missingTokenColumns: hourly.missingTokenColumns,
+});
+
 /**
  * Builds the signed-in user's usage history from DIAL Analytics (ADAS) with
  * the caller's own token. Every query is confined to the caller's own rows by
@@ -76,6 +107,9 @@ const subjectOf = (period: UsageHistoryPeriod): string =>
  * check follow openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D7).
  * The optional token totals follow
  * openspec/changes/archive/2026-12-02-add-usage-history-freshness-and-tokens/design.md (D4).
+ * It reads the hourly rollup when the caller's schema lists the request's
+ * columns, otherwise the usage log, with at most four ADAS calls in flight
+ * (openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md, D1, D4, D7).
  */
 @Injectable()
 export class UsageHistoryService {
@@ -113,24 +147,54 @@ export class UsageHistoryService {
       return unavailable(UsageHistoryUnavailableReason.NotConfigured);
     }
     const window = resolveUsageWindow(period, new Date());
+    const limiter = createAnalyticsCallLimiter(ANALYTICS_REQUEST_CONCURRENCY);
+
+    /*
+     * Step 0: the source. The rollup is read when the caller's schema of it
+     * lists every column of this request; otherwise the usage log, exactly as
+     * before. A refused or failed rollup schema read answers here.
+     */
+    let choice: UsageSourceChoice;
+    try {
+      choice = await chooseUsageSource(
+        this.analytics,
+        accessToken,
+        limiter,
+        this.logger,
+        subjectOf(period),
+        hourlyHistoryFields(budget),
+      );
+    } catch (error) {
+      return unavailable(
+        reportSchemaFailure(
+          this.logger,
+          subjectOf(period),
+          USAGE_HOURLY_ENTITY,
+          error,
+        ),
+      );
+    }
+    const request: HistoryRequest = {
+      accessToken,
+      period,
+      window,
+      budget,
+      source: choice.source,
+      limiter,
+    };
 
     /*
      * There is no permissions pre-check: every query carries
      * OWN_ROWS_PREDICATE, so it is safe whether or not the caller's view is
      * row-restricted, and a caller who cannot read the table is refused by
-     * the queries themselves. Schema discovery starts first; its rejection
-     * is captured here so it is never unhandled.
+     * the queries themselves. On the log, schema discovery starts first; its
+     * rejection is captured here so it is never unhandled. The rollup's was
+     * read in Step 0.
      */
-    const discovery = this.readSchema(accessToken).then(
-      discoverUsageSchema,
-      (error: unknown): SchemaDiscovery => ({
-        exposed: false,
-        budgetColumns: false,
-        rootColumn: false,
-        missingTokenColumns: [...TOKEN_FIELDS],
-        error,
-      }),
-    );
+    const discovery =
+      choice.hourly === undefined
+        ? this.readLogSchema(request)
+        : Promise.resolve(fromHourly(choice.hourly));
 
     /*
      * Step 1, budget scope only: the budget columns must be visible, or the
@@ -142,7 +206,12 @@ export class UsageHistoryService {
       const { budgetColumns, rootColumn, error } = await discovery;
       if (error !== undefined) {
         return unavailable(
-          reportSchemaFailure(this.logger, subjectOf(period), error),
+          reportSchemaFailure(
+            this.logger,
+            subjectOf(period),
+            request.source.entity,
+            error,
+          ),
         );
       }
       if (!budgetColumns) {
@@ -153,7 +222,7 @@ export class UsageHistoryService {
         );
         return unavailable(UsageHistoryUnavailableReason.BudgetUnsupported);
       }
-      if (isRootBreakdown(budget) && !rootColumn) {
+      if (isRootBreakdown(budget, request.source) && !rootColumn) {
         this.logger.warn(
           `Usage history (${period}) for a budget unavailable: ANALYTICS_BUDGET_BREAKDOWN=` +
             `${budget.breakdown} groups by ${ROOT_DEPLOYMENT_FIELD}, which the caller's DIAL ` +
@@ -166,59 +235,50 @@ export class UsageHistoryService {
     /*
      * Step 2: daily totals and the model ranking start at once; the optional
      * client split and token totals follow discovery on their own, and the
-     * per-day client split follows the client split, in Step 3. Without a
-     * budget a slow schema endpoint therefore never delays the required
-     * queries; in budget scope Step 1 has already awaited it.
+     * per-day client split follows the client split, in Step 3. On the log
+     * path without a budget, a slow schema read of `dial_usage_log` therefore
+     * never delays the required queries; in budget scope Step 1 has already
+     * awaited it. The rollup's schema read (Step 0) delays every request, by up
+     * to ANALYTICS_TIMEOUT_MS: the source must be known before any query.
      */
-    const clientBreakdown = this.queryClientBreakdown(
-      accessToken,
-      period,
-      window,
-      discovery,
-      budget,
-    );
-    const tokens = this.queryTokenTotals(
-      accessToken,
-      period,
-      window,
-      discovery,
-      budget,
-    );
+    const { source } = request;
+    const clientBreakdown = this.queryClientBreakdown(request, discovery);
+    const tokens = this.queryTokenTotals(request, discovery);
     /* Set once ADAS has run a query with the own-rows caller value. */
     let hasAcceptedOwnRows = false;
     try {
       const [dailyTotals, ranking] = await Promise.all([
-        this.runQuery(accessToken, buildDailyTotalsQuery(window, budget)),
-        this.runQuery(accessToken, buildModelRankingQuery(window, budget)),
+        this.runQuery(request, buildDailyTotalsQuery(window, budget, source)),
+        this.runQuery(request, buildModelRankingQuery(window, budget, source)),
       ]);
       hasAcceptedOwnRows = true;
-      const ranked = rankDeployments(ranking, budget);
+      const ranked = rankDeployments(ranking, budget, source);
 
       /*
        * Step 3, sent together: the per-day split of the ranked top groups,
        * in a root breakdown the per-day rows without a root, and in
        * root_nested the models that served the top roots.
        */
-      const topNames = selectTopDeployments(ranked, budget).top.map(
+      const topNames = selectTopDeployments(ranked, budget, source).top.map(
         (entry) => entry.deployment,
       );
       const [dailyTopModels, dailyUnattributed, servedBy] = await Promise.all([
         topNames.length > 0
           ? this.runQuery(
-              accessToken,
-              buildDailyTopModelsQuery(window, topNames, budget),
+              request,
+              buildDailyTopModelsQuery(window, topNames, budget, source),
             )
           : undefined,
-        needsUnattributedQuery(ranked, budget)
+        needsUnattributedQuery(ranked, budget, source)
           ? this.runQuery(
-              accessToken,
-              buildDailyUnattributedQuery(window, budget),
+              request,
+              buildDailyUnattributedQuery(window, budget, source),
             )
           : undefined,
-        isRootNestedBreakdown(budget) && topNames.length > 0
+        isRootNestedBreakdown(budget, source) && topNames.length > 0
           ? this.runQuery(
-              accessToken,
-              buildServedByQuery(window, topNames, budget),
+              request,
+              buildServedByQuery(window, topNames, budget, source),
             )
           : undefined,
       ]);
@@ -231,6 +291,7 @@ export class UsageHistoryService {
         period,
         window,
         budget,
+        source,
         dailyTotals,
         ranked,
         dailyTopModels,
@@ -244,6 +305,7 @@ export class UsageHistoryService {
         reportQueryFailure(
           this.logger,
           subjectOf(period),
+          source.entity,
           error,
           hasAcceptedOwnRows,
         ),
@@ -251,15 +313,34 @@ export class UsageHistoryService {
     }
   }
 
-  private readSchema(accessToken: string): Promise<QueryEntitySchemaDto> {
-    return readUsageSchema(this.analytics, accessToken);
+  /* The log path's schema discovery; never rejects, a failure is in `error`. */
+  private async readLogSchema(
+    request: HistoryRequest,
+  ): Promise<SchemaDiscovery> {
+    try {
+      return discoverUsageSchema(
+        await request.limiter.run(() =>
+          readUsageSchema(this.analytics, request.accessToken),
+        ),
+      );
+    } catch (error) {
+      return {
+        exposed: false,
+        budgetColumns: false,
+        rootColumn: false,
+        missingTokenColumns: [...TOKEN_FIELDS],
+        error,
+      };
+    }
   }
 
   private runQuery(
-    accessToken: string,
+    request: HistoryRequest,
     query: UsageQuery,
   ): Promise<StructuredQueryResultDto> {
-    return runUsageQuery(this.analytics, accessToken, query);
+    return request.limiter.run(() =>
+      runUsageQuery(this.analytics, request.accessToken, query),
+    );
   }
 
   /*
@@ -273,18 +354,16 @@ export class UsageHistoryService {
    * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D3).
    */
   private async queryClientBreakdown(
-    accessToken: string,
-    period: UsageHistoryPeriod,
-    window: UsageWindow,
+    request: HistoryRequest,
     discovery: Promise<SchemaDiscovery>,
-    budget: UsageBudget | undefined,
   ): Promise<
     UsageClientBreakdownSources | UsageHistoryMappingError | undefined
   > {
+    const { period, window, budget, source } = request;
     const { exposed, error } = await discovery;
     if (error !== undefined) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, schema discovery failed with ${describeError(error)}`,
+        `Usage history (${period}): client breakdown omitted, schema discovery failed: ${describeAnalyticsOutcome(error)}`,
       );
       return undefined;
     }
@@ -292,12 +371,12 @@ export class UsageHistoryService {
     let clientSplit: StructuredQueryResultDto;
     try {
       clientSplit = await this.runQuery(
-        accessToken,
-        buildClientSplitQuery(window, budget),
+        request,
+        buildClientSplitQuery(window, budget, source),
       );
     } catch (queryError) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, its query failed with ${describeError(queryError)}`,
+        `Usage history (${period}): client breakdown omitted, its query failed: ${describeAnalyticsOutcome(queryError)}`,
       );
       return undefined;
     }
@@ -316,13 +395,13 @@ export class UsageHistoryService {
         byClient,
         top,
         dailyClientSplit: await this.runQuery(
-          accessToken,
-          buildDailyClientSplitQuery(window, top.listed, budget),
+          request,
+          buildDailyClientSplitQuery(window, top.listed, budget, source),
         ),
       };
     } catch (queryError) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, its per-day query failed with ${describeError(queryError)}`,
+        `Usage history (${period}): client breakdown omitted, its per-day query failed: ${describeAnalyticsOutcome(queryError)}`,
       );
       return undefined;
     }
@@ -336,36 +415,37 @@ export class UsageHistoryService {
    * history unavailable.
    */
   private async queryTokenTotals(
-    accessToken: string,
-    period: UsageHistoryPeriod,
-    window: UsageWindow,
+    request: HistoryRequest,
     discovery: Promise<SchemaDiscovery>,
-    budget: UsageBudget | undefined,
   ): Promise<UsageTokens | undefined> {
+    const { period, window, budget, source } = request;
     const { missingTokenColumns, error } = await discovery;
     if (error !== undefined) {
       this.logger.warn(
-        `Usage history (${period}): tokens omitted, schema discovery failed with ${describeError(error)}`,
+        `Usage history (${period}): tokens omitted, schema discovery failed: ${describeAnalyticsOutcome(error)}`,
       );
       return undefined;
     }
     if (missingTokenColumns.length > 0) {
       this.logger.warn(
         `Usage history (${period}): tokens omitted, the caller's DIAL Analytics schema of ` +
-          `dial_usage_log does not list ${missingTokenColumns.join(', ')}; add them to the ` +
+          `${source.entity} does not list ${missingTokenColumns.join(', ')}; add them to the ` +
           'columns allowlist of its `*` grant to read the token totals',
       );
       return undefined;
     }
     try {
       return mapTokenTotals(
-        await this.runQuery(accessToken, buildTokenTotalsQuery(window, budget)),
+        await this.runQuery(
+          request,
+          buildTokenTotalsQuery(window, budget, source),
+        ),
       );
     } catch (queryError) {
       const cause =
         queryError instanceof UsageHistoryMappingError
           ? 'its response was malformed'
-          : `its query failed with ${describeError(queryError)}`;
+          : `its query failed: ${describeAnalyticsOutcome(queryError)}`;
       this.logger.warn(`Usage history (${period}): tokens omitted, ${cause}`);
       return undefined;
     }

@@ -1,5 +1,5 @@
-import type { UseConversationHandlersParams } from '@epam/ai-dial-chat-hooks';
-import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
+import type { UseConversationHandlersParams } from '@epam/ai-dial-chat-hooks/conversation';
+import * as chatHooksModuleConversation from '@epam/ai-dial-chat-hooks/conversation';
 import { NO_CONVERSATION_LIST_SYNC } from '@epam/ai-dial-chat-hooks/conversation';
 import type { Conversation, ToolMenuItem } from '@epam/ai-dial-chat-shared';
 import {
@@ -249,9 +249,11 @@ vi.mock('../../../server-api/api-client', async (importOriginal) => {
   return { ...actual };
 });
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/conversation')
+    >();
   return {
     ...actual,
     useConversationStream: (params: {
@@ -287,7 +289,7 @@ const mockUseConversations = vi.mocked(
   ConversationsContextModule.useConversations,
 );
 const mockUseConversationHandlers = vi.mocked(
-  chatHooksModule.useConversationHandlers,
+  chatHooksModuleConversation.useConversationHandlers,
 );
 
 const makeConversation = (): Conversation =>
@@ -357,6 +359,7 @@ describe('Conversation', () => {
       ensureConnected: clientChannelMocks.ensureConnected,
       waitForChannel: clientChannelMocks.waitForChannel,
       notifyGenerationSettled: vi.fn(),
+      rememberConsentRefusal: vi.fn(),
     });
 
     mockUseConversations.mockReturnValue({
@@ -1068,8 +1071,12 @@ describe('Conversation', () => {
       render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
       await screen.findByText('conversation-view');
 
-      expect(sourcesSidebarMocks.setMessages).toHaveBeenLastCalledWith(
-        conversation.messages,
+      /* The sync publishes from an effect once the loaded conversation is in
+       * state, which can be a commit after the view first renders. */
+      await waitFor(() =>
+        expect(sourcesSidebarMocks.setMessages).toHaveBeenLastCalledWith(
+          conversation.messages,
+        ),
       );
       expect(
         sourcesSidebarMocks.setConversationModelId,
@@ -1338,6 +1345,7 @@ describe('Conversation', () => {
         ensureConnected: clientChannelMocks.ensureConnected,
         waitForChannel: clientChannelMocks.waitForChannel,
         notifyGenerationSettled: vi.fn(),
+        rememberConsentRefusal: vi.fn(),
       });
       rerender(<ConversationPage />);
 
@@ -1348,6 +1356,7 @@ describe('Conversation', () => {
         ensureConnected: clientChannelMocks.ensureConnected,
         waitForChannel: clientChannelMocks.waitForChannel,
         notifyGenerationSettled: vi.fn(),
+        rememberConsentRefusal: vi.fn(),
       });
       rerender(<ConversationPage />);
 

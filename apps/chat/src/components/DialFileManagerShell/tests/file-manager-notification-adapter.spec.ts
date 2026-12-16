@@ -3,7 +3,7 @@ import {
   FileNameValidationErrorReason,
   FileOperationKind,
   type FileOperationSuccessEvent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import { FileUploadFailureReason } from '@epam/ai-dial-chat-shared';
 import { DialFileNodeType } from '@epam/ai-dial-react-file-manager';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
@@ -388,6 +388,18 @@ describe('buildFileManagerNotificationOptions', () => {
     ).toEqual({
       variant: NotificationVariant.Warning,
       message: 'dialFileManager.crossSectionTransferUnsupported',
+    });
+  });
+
+  it('maps a refused same-name folder transfer to the parent-name error', () => {
+    expect(
+      buildFileManagerNotificationOptions(t, {
+        variant: NotificationVariant.Error,
+        reason: FileManagerNotificationReason.TransferSameAsParentFolder,
+      }),
+    ).toEqual({
+      variant: NotificationVariant.Error,
+      message: 'conversationPublish.sameAsParentFolderNameError',
     });
   });
 

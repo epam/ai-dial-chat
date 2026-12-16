@@ -6,11 +6,8 @@ import {
   MetadataFormSkeleton,
   useMetadataForm,
 } from '@epam/ai-dial-builder-form';
-import {
-  getApiErrorDetails,
-  ToolsetAuthTypes,
-  WithLogin,
-} from '@epam/ai-dial-chat-hooks';
+import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks/oauth';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   ENTITY_DESCRIPTION_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,

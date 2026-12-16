@@ -85,8 +85,8 @@ the app (`AGENTS.md` "Library isolation"); a second host writes its own.
 
 ## Resolver patterns
 
-The helpers in `apps/chat/src/components/OnboardingHints/aria-lookup.ts` and the matchers
-in `onboarding-targets.ts` cover the
+The helpers in `libs/onboarding-tour/src/utils/aria-lookup.ts` (exported from
+`@epam/ai-dial-onboarding-tour`) and the matchers in `onboarding-targets.ts` cover the
 cases new UI keeps producing; reach for them before writing a new lookup.
 
 | The control's name…                                    | Resolve it with                                                                                              |

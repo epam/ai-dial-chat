@@ -160,6 +160,43 @@ describe('validate', () => {
     );
   });
 
+  it('defaults markdown image origins to an empty allowlist', () => {
+    expect(validate({ ...baseConfig }).MARKDOWN_IMAGE_ALLOWED_ORIGINS).toEqual(
+      [],
+    );
+    expect(
+      validate({ ...baseConfig, MARKDOWN_IMAGE_ALLOWED_ORIGINS: '' })
+        .MARKDOWN_IMAGE_ALLOWED_ORIGINS,
+    ).toEqual([]);
+  });
+
+  it('accepts comma-separated markdown image origins and subdomain patterns', () => {
+    expect(
+      validate({
+        ...baseConfig,
+        MARKDOWN_IMAGE_ALLOWED_ORIGINS:
+          ' https://img.example.com, https://*.cdn.example.org, ',
+      }).MARKDOWN_IMAGE_ALLOWED_ORIGINS,
+    ).toEqual(['https://img.example.com', 'https://*.cdn.example.org']);
+  });
+
+  it.each([
+    '*',
+    'https:',
+    'https://img.example.com/path',
+    'https://img.example.com?query=1',
+    'https://user:password@img.example.com',
+    'https://img.example.com;img-src *',
+    'https://img.example.com https://other.example.com',
+  ])(
+    'rejects unsafe markdown image origin %s',
+    (MARKDOWN_IMAGE_ALLOWED_ORIGINS) => {
+      expect(() =>
+        validate({ ...baseConfig, MARKDOWN_IMAGE_ALLOWED_ORIGINS }),
+      ).toThrow(/MARKDOWN_IMAGE_ALLOWED_ORIGINS/);
+    },
+  );
+
   it('defaults the rolling session lifetime to thirty days and accepts an override', () => {
     expect(validate({ ...baseConfig }).AUTH_SESSION_MAX_AGE_SECONDS).toBe(
       2592000,
@@ -585,6 +622,34 @@ describe('validate', () => {
       ALLOW_VISUALIZER_SEND_MESSAGES: rawValue,
     });
     expect(config.ALLOW_VISUALIZER_SEND_MESSAGES).toBe(expected);
+  });
+
+  it('defaults INLINE_HTML_WIDGETS_ENABLED to false when unset', () => {
+    const config = validate({ ...baseConfig });
+    expect(config.INLINE_HTML_WIDGETS_ENABLED).toBe(false);
+  });
+
+  it.each([
+    ['true', true],
+    ['TRUE', true],
+    ['1', true],
+    ['yes', true],
+    ['YES', true],
+    [' true ', true],
+    [' Yes ', true],
+    ['false', false],
+    ['0', false],
+    ['no', false],
+    ['maybe', false],
+    ['on', false],
+    ['enabled', false],
+    ['', false],
+  ])('parses INLINE_HTML_WIDGETS_ENABLED=%j as %s', (rawValue, expected) => {
+    const config = validate({
+      ...baseConfig,
+      INLINE_HTML_WIDGETS_ENABLED: rawValue,
+    });
+    expect(config.INLINE_HTML_WIDGETS_ENABLED).toBe(expected);
   });
 
   it('defaults CSP_ALLOW_STYLE_ATTRIBUTES to false when unset', () => {

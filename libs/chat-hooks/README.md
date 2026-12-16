@@ -359,10 +359,13 @@ const newDeploymentId = getLastDeploymentId(conversation.messages);
 ```
 
 `./conversation` also carries the composer-draft API — `useConversationComposerDraft`,
+`useConversationDraftIds`, `applyConversationDraftMarks`,
 `createWebStorageConversationDraftStore`, `createMemoryConversationDraftStore` and the
 `ConversationDraft`, `ConversationDraftStore`, `WebStorageConversationDraftStoreOptions`,
 `MemoryConversationDraftStoreOptions`, `UseConversationComposerDraftParams` and
-`UseConversationComposerDraftResult` types (see [useConversationComposerDraft](#useconversationcomposerdraft)).
+`UseConversationComposerDraftResult`, `ConversationDraftMarksOptions` and
+`ConversationDraftMarkedItem` types
+(see [useConversationComposerDraft](#useconversationcomposerdraft)).
 
 ```tsx
 // ./conversation-transfer
@@ -1752,6 +1755,81 @@ asynchronous (a backend, IndexedDB), implement `ConversationDraftStore` over a
 synchronous in-memory cache that you hydrate up front and write through to the
 async target in the background.
 
+Both factories also implement the optional `listIds(): readonly string[]` and
+`subscribe(listener: () => void): () => void` members. Snapshots keep their
+array identity while the id set is unchanged. Adding, removing, emptying or
+evicting a draft notifies subscribers; text-only updates do not. Web-storage
+instances sharing a `storageKey` notify each other in the same document;
+memory instances have their own listeners. Unsubscribe removes the listener,
+and a listener error cannot interrupt a write or another listener. A rejected
+write may notify, but `listIds()` still reflects the stored blob. Unavailable
+storage returns a stable empty snapshot and sends no notifications. These
+subscriptions do not observe other tabs.
+
+### useConversationDraftIds / applyConversationDraftMarks
+
+Both helpers are available from the package root and `./conversation`.
+`useConversationDraftIds(store)` subscribes through `useSyncExternalStore`,
+re-renders only when the id snapshot changes, resubscribes when the store
+changes and unsubscribes on unmount. It returns a constant empty array for
+`undefined` or a host store missing either optional member.
+
+`applyConversationDraftMarks(items, draftIds, options)` accepts items with
+`id: string` and `hasDraft?: boolean`. The required `options.toPanelConversationId`
+maps stored draft ids into the form used by the items. The optional
+`options.activeConversationId` is already in that form; its row is never
+marked. Matching inactive items gain `hasDraft: true`; removed drafts and the
+active item lose stale marks. The function does not mutate its input, preserves
+unchanged item identities and returns the original array when nothing changes.
+The host keeps its row rendering, translated marker and id canonicalisation.
+The result's `ConversationDraftMarkedItem<T>` preserves the other item field
+types and widens `hasDraft` to a boolean, including for literal-typed input flags.
+
+```tsx
+import {
+  applyConversationDraftMarks,
+  useConversationDraftIds,
+  type ConversationDraftStore,
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { useMemo } from 'react';
+
+interface DraftListProps {
+  store: ConversationDraftStore | undefined;
+  items: { id: string; title: string; hasDraft?: boolean }[];
+  activeConversationId?: string;
+  toPanelConversationId: (id: string) => string;
+  draftLabel: string;
+}
+
+export const DraftList = ({
+  store,
+  items,
+  activeConversationId,
+  toPanelConversationId,
+  draftLabel,
+}: DraftListProps) => {
+  const draftIds = useConversationDraftIds(store);
+  const markedItems = useMemo(
+    () =>
+      applyConversationDraftMarks(items, draftIds, {
+        toPanelConversationId,
+        activeConversationId,
+      }),
+    [items, draftIds, toPanelConversationId, activeConversationId],
+  );
+  return (
+    <ul>
+      {markedItems.map((item) => (
+        <li key={item.id}>
+          {item.title}
+          {item.hasDraft ? ` ${draftLabel}` : ''}
+        </li>
+      ))}
+    </ul>
+  );
+};
+```
+
 ### useSendOnEnterPreference
 
 `useSendOnEnterPreference(store)` returns `{ preference, setPreference }` for the composer's send shortcut. The host owns the storage: `store` is a `SendOnEnterPreferenceStore` (`{ read, write, subscribe? }`), so the key and the stored format stay in the host. The hook normalises `read()` with `parseSendOnEnter`; `setPreference` calls `write` once and updates every mounted consumer of the same store in the tab; a `subscribe` notification (for example a relayed `storage` event) re-reads the store. Create the store once at module scope: same-tab sync is keyed by its identity. Available from the root and `./preferences`, which needs only `@epam/ai-dial-conversation-input`.
@@ -3114,6 +3192,21 @@ Keep `formatResetTime` referentially stable (for example with `useCallback`) —
 
 `USAGE_DATA_I18N_KEYS` is a const object of the default i18n key strings this function passes to `t`. Include those keys in your translation bundle.
 
+### hasConfiguredCostLimits
+
+Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats, or a window of any budget. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when `usage` is `undefined`, so the host guards on its own loading flag. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
+
+```tsx
+import { hasConfiguredCostLimits } from '@epam/ai-dial-chat-hooks/usage';
+import { ModelLimitsColumn } from '@epam/ai-dial-usage-dashboard';
+
+const hasLimits = hasConfiguredCostLimits(usage);
+const hiddenColumns = useMemo(
+  () => (isLoading || hasLimits ? [] : [ModelLimitsColumn.Month]),
+  [isLoading, hasLimits],
+);
+```
+
 ### mapUserUsageToModelLimits
 
 Maps `usage.deployments` into the `rows` array for `ModelLimitsSection`, joined with display metadata from the `Model` and `Application` entries of a list of `DeploymentItemDto` (toolsets never enrich a row). Ids are compared through `normalizeDeploymentId`, so a custom application id matches whether either side is raw or percent-encoded; the row's `id` stays the `usage.deployments` key. Only deployments that have nonzero usage in at least one displayed period are included. Requires two host-owned callbacks to keep URL construction and locale resolution out of this function:
@@ -3585,7 +3678,7 @@ const mutations = useDialFileMutations({
 
 **Parameters** (`UseDialFileMutationsOptions`, ~13 fields): most are the listing-cache seam threaded straight from `useDialFileListing`'s result (`folderPath`, `currentFolder`, `sharedRootMetaRef`, `listingPermissionsCache`, `invalidateFolders`, `bumpRetry`, `mergeCreatedFolder`, `setFolderPath`) plus `filesApi`, `bucket`, `rootLabel`, `activeTab`, `downloadDestination` (required), and the optional `onNotification`/`onOperationSuccess`/`forbiddenSymbolsRegExp`. See the exported `UseDialFileMutationsOptions` type for the complete shape.
 
-**Returns** (`UseDialFileMutationsResult`): `onCreateFolder`/`onCreateFolderValidate`, `onDownloadFiles`, `onDeleteFiles`, `onRenameValidate`/`onMoveToFiles`, `onCopyFiles`, `cancelCopyMove`, and an `isXxx` in-flight flag for each (`isCreatingFolder`, `isDownloading`, `isDeleting`, `isRenaming`, `isCopying`, `isMoving`). `onDownloadFiles` returns at once and runs each download as an entry of `downloadBatchState` (`FileDownloadBatchState`) with byte progress (`Content-Length` for a file, an estimate from the selected sizes for an archive, capped at 99% until done), cancel (`cancelDownloadFile(id)` / `cancelAllDownloads()`), a `failureReason` on failure, and `clearDownloadBatch()`. `isDownloading` is "a download is running" and does not feed `isAnyOperationInProgress`. `onCreateFolderValidate`/`onRenameValidate` return `FileNameValidationError | null` rather than a message string. `onCreateFolder` resolves `true` once the folder exists and `false` when the name is invalid or the request failed (the failure is already reported through `onNotification`); it never rejects.
+**Returns** (`UseDialFileMutationsResult`): `onCreateFolder`/`onCreateFolderValidate`, `onDownloadFiles`, `onDeleteFiles`, `onRenameValidate`/`onMoveToFiles`, `onCopyFiles`, `cancelCopyMove`, and an `isXxx` in-flight flag for each (`isCreatingFolder`, `isDownloading`, `isDeleting`, `isRenaming`, `isCopying`, `isMoving`). `onDownloadFiles` returns at once and runs each download as an entry of `downloadBatchState` (`FileDownloadBatchState`) with byte progress (`Content-Length` for a file, an estimate from the selected sizes for an archive, capped at 99% until done), cancel (`cancelDownloadFile(id)` / `cancelAllDownloads()`), a `failureReason` on failure, and `clearDownloadBatch()`. `isDownloading` is "a download is running" and does not feed `isAnyOperationInProgress`. `onCreateFolderValidate`/`onRenameValidate` return `FileNameValidationError | null` rather than a message string. `onCopyFiles` and `onMoveToFiles` refuse a whole batch before any request, with one Error `onNotification` whose `reason` is `FileManagerNotificationReason.TransferSameAsParentFolder`, when a folder whose path changes would end up directly inside a folder with the same name (trimmed, case-insensitive; the listing root never matches; files and an item whose path is unchanged are not checked, so a same-parent rename `reports/x` to `reports/reports` and a Duplicate into `x copy/x copy` are refused). `onCreateFolder` resolves `true` once the folder exists and `false` when the name is invalid or the request failed (the failure is already reported through `onNotification`); it never rejects.
 
 ### useDialFileSharing
 
@@ -3653,7 +3746,7 @@ const { handleGridApiChange, reset } = useGridEditingScroll();
 
 - **`DialFilesApi`** — the operation port every file-manager hook that performs network I/O accepts as a parameter, mirroring the host's own files-API transport (list/upload/download/create/rename/move/copy/delete/share methods) instead of a configured REST client.
 - **`FileManagerNotification`** — the structured toast event file-manager hooks emit through `onNotification`, carrying a `variant` (`NotificationVariant`), an optional `reason` (`FileManagerNotificationReason`), and optional interpolation data (`count`, `name`, `folder`, `names`, `restCount`), and, on `UploadFailed`, an optional `failureReason` (`FileUploadFailureReason` from `@epam/ai-dial-chat-shared`) set when every failed file of the batch failed for the same reason.
-- **`FileManagerNotificationReason`** — library-owned enum identifying why a hook is surfacing a notification (e.g. `FolderLoadFailed`, `FolderCreateFailed`, `FilesDeleted`, `UploadCompleted`, `UnshareFailed`) — see the exported enum for the full member list.
+- **`FileManagerNotificationReason`** — library-owned enum identifying why a hook is surfacing a notification (e.g. `FolderLoadFailed`, `FolderCreateFailed`, `FilesDeleted`, `UploadCompleted`, `UnshareFailed`, `TransferSameAsParentFolder`) — see the exported enum for the full member list.
 - **`FileNameValidationErrorReason`** — library-owned enum identifying why a file/folder name failed validation: `Empty`, `ForbiddenSymbols`, `ReservedName`, `TooLong`, `DuplicateName`, `SameAsParent` (a new or renamed folder named like its parent folder; reported by `onCreateFolderValidate` and, for a folder whose name changes, `onRenameValidate`, never at the listing root).
 - **`FileNameValidationError`** — discriminated union returned by `onCreateFolderValidate`/`onRenameValidate` instead of a translated message; members are `{ reason: FileNameValidationErrorReason.Empty }`, `{ reason: FileNameValidationErrorReason.ForbiddenSymbols; symbols: string }`, `{ reason: FileNameValidationErrorReason.ReservedName }`, `{ reason: FileNameValidationErrorReason.TooLong; maxLength: number }`, `{ reason: FileNameValidationErrorReason.DuplicateName; existingName: string }`, `{ reason: FileNameValidationErrorReason.SameAsParent }`.
 - **`FileOperationSuccessEvent`** — the structured success event `useDialFileMutations` emits through `onOperationSuccess`, carrying a `kind` (`FileOperationKind`) plus optional `name`/`count`/`destinationFolderName`/`isFolder`.
@@ -4156,9 +4249,31 @@ parseExternalServiceUrl('applications/bucket/app/external_services/jira');
 // { appId: 'applications/bucket/app', serviceName: 'jira' }
 ```
 
-### Client-channel sign-in events
+### Client-channel interaction events
 
 DIAL Core asks the user to sign in mid-completion through client-channel RPC requests on the `subscribe` SSE stream. `ClientChannelRpcRequest` is that request's shape, and `TOOLSET_SIGNIN_METHOD` (`'toolset/signin'`) and `EXTERNAL_SERVICE_SIGNIN_METHOD` (`'external-service/signin'`) are the two method names a host answers. `PendingSigninEvent` — a union of `PendingToolsetSigninEvent` and `PendingExternalServiceSigninEvent`, told apart by `PendingSigninEventKind` — is a request the host has queued while it waits for the user to sign in or decline. Available from the root and `./utils`.
+
+`RESOURCE_CONSENT_METHOD` (`'resource/consent'`) identifies a question about the
+user's DIAL resources. `parseResourceConsentEvent` validates a
+`ClientChannelRpcRequest` and returns `PendingResourceConsentEvent` or `null`.
+It preserves the RPC `id`, takes `askingAppId` from everything before its last
+slash, and takes `application` from the non-empty `params.application` string.
+`PendingClientChannelEvent` is the union of that question and `PendingSigninEvent`;
+`isResourceConsentEvent` narrows it. Filter consent questions out before passing
+the pending list to `useSigninInterrupt`. These exports are available through
+`./utils`. `CONSENT_REFUSAL_MEMORY_MS` is ten minutes; the host provider owns the
+per-tab refusal memory, not this library.
+
+`shouldAutoDenyResourceConsent(event)` enforces exact equality between the target
+`application` and `askingAppId`. `isResourceConsentReportExpired(status)` identifies
+terminal report `4xx` statuses, excluding retryable `408` and `429`. The provider
+and headless hook share these helpers through `./utils`.
+
+`resolveConsentApplicationOrigin(applicationId, userBucket)` is available through
+`./external-services`. It returns the catalog's `ResourceConsentOrigin`: `Own`
+for the user's bucket, `Published` for `public`, `Administrators` for an id
+without `applications/`, and `Shared` for another or unknown bucket. No request
+or user lookup runs inside this pure resolver.
 
 ```ts
 import {
@@ -4194,6 +4309,45 @@ const toPendingEvent = (
     : undefined;
 };
 ```
+
+### useResourceConsentInterrupt
+
+Available from `@epam/ai-dial-chat-hooks/external-services`, this headless hook
+groups `PendingResourceConsentEvent` questions by asking application and merges
+their correlation ids into `ResourceConsentInterruptRow.eventIds`. It loads each
+row's `ResourceConsentStatus` once through an injected, cancellable `getConsent`
+callback. `access` comes from the star entry, or defaults to read/write.
+
+The hook also enforces self-consent before loading or grouping: foreign targets
+are reported denied without a row, grant or refusal memory. Valid rows use `id`
+as the single canonical application identity for status reads and grants.
+
+`UseResourceConsentInterruptOptions` takes `pendingEvents`, `channelId`,
+`getConsent`, `grantConsent`, `reportEvent`, `rememberConsentRefusal` and an
+optional `getApplicationName` for announcements. It configures no API client and
+owns no persistent storage. A channel replacement cancels reads and isolates
+late actions from the replacement's questions.
+
+`UseResourceConsentInterruptResult` exposes memoized `rows`, `announcement` and
+stable `allow`, `refuse`, `retryLoad`, `retryReport`, `declineAll` actions. Allow
+grants first, then reports success; grant failure reports denied without refusal
+memory. Refuse remembers first, then reports denied. Skip-all denies idle rows
+without remembering refusals. Report `4xx`, except `408` and `429`, resolves the
+row as expired; network, timeout, rate-limit and server failures retain only
+outstanding ids for a report-only retry that
+never repeats the grant. The host report callback must also release its pending
+event on terminal `4xx`, excluding `408` and `429`.
+
+Resolved ids suppress duplicate delivery only while the corresponding request
+remains in `pendingEvents`. Once it leaves, a later question may reuse the same
+id on the same channel and receives a fresh row and status read. A report that
+finishes after its request leaves does not retain the id.
+
+Rows expose `id`, `access`, `isAdminConsented`, `isLoading`, `loadError`,
+`isProcessing`, `isReportRetry`, and `error` alongside their ids. Load/report
+errors use `ResourceConsentRowError`. `ResourceConsentAnnouncement` carries a
+name and `ResourceConsentAnnouncementKind` (`Allowed`, `Refused`, `Expired`,
+`GrantFailed`) for the host to translate.
 
 ### ExternalServiceAuthType / ExternalServiceAuthStatus / ExternalServiceCredentialsLevel
 
@@ -6191,6 +6345,13 @@ Each one takes a configured generated client and never creates one:
 - **`createSkillFolderLister(skillsApi, bucket)`** returns the
   `listPersonalFolders` for skills: the grouping folders of one level, across
   every listing page.
+- **`createMergedFolderLister(listers)`** combines several
+  `listPersonalFolders`-shaped listers into one: it calls every lister for the
+  same path in parallel, lists each folder `path` once (the first lister's
+  entry wins), sorts by name (numeric, case-insensitive) and rejects when any
+  lister rejects, so the Save panel's Retry fetches every source again. The
+  listers arrive already bound to the host's clients; the helper knows no
+  endpoint.
 - **`withResourceNameConflictMessages(adapter, messages)`** wraps the create,
   in-place and new-version steps of any `ResourceSaveAdapter` so that a `409`
   rejecting a duplicate name and version reaches the Save panel as a
@@ -6214,6 +6375,7 @@ The client parameters are typed as the narrow `Pick`s
 
 ```ts
 import {
+  createMergedFolderLister,
   createPromptFolderLister,
   createToolsetSaveAdapter,
 } from '@epam/ai-dial-chat-hooks/catalog';
@@ -6224,6 +6386,11 @@ const adapter = createToolsetSaveAdapter({
   body,
 });
 const listPromptFolders = createPromptFolderLister(promptsApi);
+// listFileFolders: the host's own wrapper of its file-folder listing.
+const listPersonalFolders = createMergedFolderLister([
+  listPromptFolders,
+  listFileFolders,
+]);
 ```
 
 ### useCatalogToolsetCredentials
@@ -6818,6 +6985,18 @@ clearAttachmentCache();
 ```
 
 Also exports `resolveImageCanvasContent`, `resolveTextCanvasContent`, `resolveCodeCanvasContent`, `resolveHtmlCanvasContent`, `resolveOoxmlCanvasContent`, `resolveJsonCanvasContent`, `resolveVisualizerCanvasContent`, `resolveGroupedVisualizerCanvasContent` (both take the host's `themeId` and an optional trailing `colorScheme` (`VisualizerColorScheme` from `@epam/ai-dial-chat-shared`), which lands in the payload's `layout`; the grouped one builds an application visualizer's grouped payload from the attachments its entry claims, taking a host `resolveAbsoluteUrl` callback — the URLs go to a cross-origin iframe, so a host-relative path would resolve against the visualizer's own origin — and reporting which claimed attachments it used so the caller can return the rest to the attachment tray), `annotationToPdfCanvasContent`, `referenceAttachmentToPdfCanvasContent`, `hasAttachmentTextSource`, `getUrlFileName`, `isExternalSourcePreviewable`, and `resolveExternalSourceContentType` (corrects a content type that mislabels an external citation — e.g. a web-search grounding API reporting `text/markdown` for every reference — against a `.pdf`/`.docx`/`.xlsx`/`.pptx`/`.csv` URL extension).
+
+`resolveInlineHtmlWidgetText(attachment, resolvers)` gives an inline HTML widget its text through the same resolver, cache and 1 MiB limit as the canvas's `srcdoc` path: it resolves the text, resolves `null` when the attachment has no text source or the text is over the limit, and rejects when the fetch fails. `partitionInlineHtmlWidgets(attachments)` splits a message's display attachments into `{ widgets, rest }` (each in original order), where a widget is an attachment of type `text/html;profile=dial-inline` that has a `url` or `data`; it knows nothing about feature flags or message state.
+
+`resolveInlineHtmlWidgetText` is available from the root and `./file-manager-canvas`; `partitionInlineHtmlWidgets` from the root and `./attachments` (it needs only `@epam/ai-dial-chat-shared`).
+
+```ts
+import { partitionInlineHtmlWidgets } from '@epam/ai-dial-chat-hooks/attachments';
+import { resolveInlineHtmlWidgetText } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
+
+const { widgets, rest } = partitionInlineHtmlWidgets(displayAttachments);
+const loadHtml = () => resolveInlineHtmlWidgetText(widgets[0], resolvers);
+```
 
 PDF citation previews use `annotationToPdfCanvasContent(annotation, groups, resolvers)`.
 Pass the exact annotation object selected in the citation popup. The mapper finds

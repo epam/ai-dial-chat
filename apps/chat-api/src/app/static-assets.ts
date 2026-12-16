@@ -53,6 +53,7 @@ interface FrontendMiddlewareOptions {
   overlaySandboxEnabled?: boolean;
   allowedIframeOrigins?: string[];
   allowedConnectOrigins?: string[];
+  allowedImageOrigins?: string[];
   secureTransport?: boolean;
   cspMode?: CspMode;
   allowStyleAttributes?: boolean;
@@ -108,6 +109,7 @@ export const createFrontendMiddleware = async ({
   overlaySandboxEnabled = false,
   allowedIframeOrigins = [],
   allowedConnectOrigins = [],
+  allowedImageOrigins = [],
   secureTransport = true,
   cspMode = CspMode.Enforce,
   allowStyleAttributes = false,
@@ -121,7 +123,7 @@ export const createFrontendMiddleware = async ({
     const { contentSecurityPolicy } = createHelmetOptions(
       allowedIframeOrigins,
       secureTransport,
-      { ...options, allowedConnectOrigins },
+      { ...options, allowedConnectOrigins, allowedImageOrigins },
     );
     return helmet.contentSecurityPolicy(
       typeof contentSecurityPolicy === 'object' ? contentSecurityPolicy : {},

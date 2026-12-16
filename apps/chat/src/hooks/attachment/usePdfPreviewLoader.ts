@@ -1,45 +1,18 @@
 import { useCallback, useMemo } from 'react';
 import { useAppConfig } from '../../context/AppConfigContext';
 import { fetchPdfPreviewBlob } from '../../server-api/pdf-preview.api';
-import { matchesAllowedOrigin } from '../../utils/overlay-origin';
+import { normalizeAllowedOrigins } from '../../utils/allowed-origins';
 
-/** Loads external PDFs with browser credentials only for configured connection origins. */
+/** Loads PDFs for preview; normalizes the configured connection origins that may receive browser credentials. */
 export const usePdfPreviewLoader = (): ((url: string) => Promise<Blob>) => {
   const { config } = useAppConfig();
   const allowedOrigins = useMemo(
-    () =>
-      (config.allowedConnectOrigins ?? []).flatMap((origin) => {
-        try {
-          /*
-           * Some browsers serialize a wildcard hostname's * as %2A. Normalize
-           * only the base origin, then restore the pattern for the matcher.
-           */
-          const isWildcard = /^https?:\/\/\*\./.test(origin);
-          const normalized = new URL(
-            isWildcard ? origin.replace('://*.', '://') : origin,
-          );
-          return [
-            isWildcard
-              ? `${normalized.protocol}//*.${normalized.host}`
-              : normalized.origin,
-          ];
-        } catch {
-          return [];
-        }
-      }),
+    () => normalizeAllowedOrigins(config.allowedConnectOrigins ?? []),
     [config.allowedConnectOrigins],
   );
 
   return useCallback(
-    async (url: string) => {
-      const target = new URL(url, window.location.href);
-      return fetchPdfPreviewBlob(url, {
-        withExternalCredentials:
-          (target.protocol === 'https:' || target.protocol === 'http:') &&
-          target.origin !== window.location.origin &&
-          matchesAllowedOrigin(target.origin, allowedOrigins),
-      });
-    },
+    (url: string) => fetchPdfPreviewBlob(url, { allowedOrigins }),
     [allowedOrigins],
   );
 };

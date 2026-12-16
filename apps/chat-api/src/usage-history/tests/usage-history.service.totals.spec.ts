@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
   type FakeResponse,
@@ -31,6 +32,7 @@ import {
 
 describe('UsageHistoryService', () => {
   let analytics: FakeAnalyticsServer;
+  let analyticsCalls: ReturnType<typeof trackAnalyticsCalls>;
   let service: UsageHistoryService;
   let logs: ReturnType<typeof vi.spyOn>[];
 
@@ -55,6 +57,7 @@ describe('UsageHistoryService', () => {
     JSON.stringify(logs.flatMap((spy) => spy.mock.calls));
 
   beforeEach(async () => {
+    analyticsCalls = trackAnalyticsCalls();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     analytics = await startFakeAnalytics(adas());
@@ -70,8 +73,13 @@ describe('UsageHistoryService', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
-    vi.restoreAllMocks();
+    /*
+     * A failed request can leave calls in flight, each logging its outcome:
+     * let them finish against the fake while this test's spies still hold.
+     */
+    await analyticsCalls.settled();
     await analytics.close();
+    vi.restoreAllMocks();
   });
 
   describe('priced rows', () => {
@@ -187,17 +195,18 @@ describe('UsageHistoryService', () => {
       expect(tokenWarnings()).toEqual([]);
     });
 
-    it('makes exactly seven calls in three steps for a whole history', async () => {
+    it('makes exactly eight calls in four steps for a whole history on the log path', async () => {
       analytics.setHandler(
         adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
       );
 
       await history();
 
-      expect(analytics.requests).toHaveLength(7);
-      expect(analytics.requests[0].path).toBe(
+      expect(analytics.requests).toHaveLength(8);
+      expect(analytics.requests.slice(0, 2).map((r) => r.path)).toEqual([
+        '/v1/queries/entities/schema/user_usage_hourly',
         '/v1/queries/entities/schema/dial_usage_log',
-      );
+      ]);
       const order = executed(analytics);
       expect(order.indexOf('dailyModels')).toBeGreaterThan(
         Math.max(order.indexOf('daily'), order.indexOf('ranking')),
@@ -256,7 +265,7 @@ describe('UsageHistoryService', () => {
       expect(body.available).toBe(true);
       expect('tokens' in body).toBe(false);
       expect(executed(analytics)).not.toContain('tokens');
-      expect(analytics.requests).toHaveLength(6);
+      expect(analytics.requests).toHaveLength(7);
       expect(tokenWarnings()).toHaveLength(1);
       expect(tokenWarnings()[0]).toContain('cache_creation_tokens');
       expect(tokenWarnings()[0]).toContain('(month)');
@@ -334,6 +343,21 @@ describe('UsageHistoryService', () => {
         expect(logged()).not.toContain('-5');
       },
     );
+
+    it('names the timeout of the token query, not a 503 ADAS never sent', async () => {
+      analytics.setHandler(
+        adas({
+          schema: withTokenColumns(SCHEMA_WITH_CLIENT),
+          queries: { tokens: { hang: true } },
+        }),
+      );
+
+      await history();
+
+      expect(tokenWarnings()).toEqual([
+        'Usage history (month): tokens omitted, its query failed: DIAL Analytics timed out',
+      ]);
+    });
 
     it('omits tokens and byClient when the schema read fails without a budget', async () => {
       analytics.setHandler(adas({ schema: { status: 503 } }));

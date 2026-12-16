@@ -205,8 +205,8 @@ const KEY_EXPECTATIONS: Readonly<
     },
   },
   'analytics.timeoutMs': {
-    [EnvCaseName.Absent]: { provider: undefined, effective: 10000 },
-    [EnvCaseName.TypedDefault]: { provider: 10000, effective: 10000 },
+    [EnvCaseName.Absent]: { provider: undefined, effective: 25000 },
+    [EnvCaseName.TypedDefault]: { provider: 25000, effective: 25000 },
     [EnvCaseName.NonDefault]: { provider: 5000, effective: 5000 },
     [EnvCaseName.Empty]: {
       bootError:
@@ -293,6 +293,15 @@ const KEY_EXPECTATIONS: Readonly<
     },
     [EnvCaseName.Empty]: { provider: [], effective: [] },
   },
+  'markdown.allowedImageOrigins': {
+    [EnvCaseName.Absent]: { provider: undefined, effective: [] },
+    [EnvCaseName.TypedDefault]: { provider: [], effective: [] },
+    [EnvCaseName.NonDefault]: {
+      provider: ['https://img.example.com'],
+      effective: ['https://img.example.com'],
+    },
+    [EnvCaseName.Empty]: { provider: [], effective: [] },
+  },
   'overlay.allowedOrigins': {
     [EnvCaseName.Absent]: { provider: undefined, effective: [] },
     [EnvCaseName.TypedDefault]: { provider: [], effective: [] },
@@ -351,6 +360,12 @@ const KEY_EXPECTATIONS: Readonly<
     [EnvCaseName.Empty]: { provider: true, effective: true },
   },
   'features.visualizerSendMessages': {
+    [EnvCaseName.Absent]: { provider: undefined, effective: false },
+    [EnvCaseName.TypedDefault]: { provider: false, effective: false },
+    [EnvCaseName.NonDefault]: { provider: true, effective: true },
+    [EnvCaseName.Empty]: { provider: false, effective: false },
+  },
+  'features.inlineHtmlWidgets': {
     [EnvCaseName.Absent]: { provider: undefined, effective: false },
     [EnvCaseName.TypedDefault]: { provider: false, effective: false },
     [EnvCaseName.NonDefault]: { provider: true, effective: true },

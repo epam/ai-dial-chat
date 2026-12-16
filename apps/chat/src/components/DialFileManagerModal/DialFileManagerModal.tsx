@@ -1,10 +1,12 @@
 import {
   areAllMimeTypesAllowed,
   buildAttachConstraintDescription,
+} from '@epam/ai-dial-chat-hooks/attachments';
+import {
   mimeTypesToAttachmentExtensionLabels,
   resolveDialFolderPath,
   useFileAttachmentPicker,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   DialFileManagerActionProfile,
   DialFileManagerVariant,
@@ -33,13 +35,13 @@ import {
 } from '../../constants/translation-keys';
 import { useAppConfig } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
+import { useDialFileManagerHostOptions } from '../../hooks/files/useDialFileManagerHostOptions';
 import { useSearchPlaceholderByTab } from '../../hooks/files/useSearchPlaceholderByTab';
 import { useUploadQueueLabels } from '../../hooks/files/useUploadQueueLabels';
 import {
   getDestinationPanelTexts,
   getDestinationPanelTitles,
 } from '../../utils/dial-file';
-import { useDialFileManagerHostOptions } from '../DialFileManagerShell/useDialFileManagerHostOptions';
 import { getFileDeleteConfirmTitle } from '../FileDeleteConfirmContent/file-delete-confirm-title';
 import { useFileUnshareConfirmation } from '../FileUnshareConfirmation/useFileUnshareConfirmation';
 

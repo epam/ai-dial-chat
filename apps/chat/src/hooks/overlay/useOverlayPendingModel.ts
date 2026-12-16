@@ -1,4 +1,4 @@
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import { useEffect } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';

@@ -8,9 +8,7 @@ import {
 import {
   type AnnouncementListItem,
   mapAnnouncementSeverity,
-  parseSpendingLimitsMode,
-  SpendingLimitsMode,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import {
   DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
   DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
@@ -18,6 +16,10 @@ import {
   resolveByteLimit,
   resolveExtensionList,
 } from '@epam/ai-dial-chat-hooks/project';
+import {
+  parseSpendingLimitsMode,
+  SpendingLimitsMode,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import type {
   ApplicationVisualizerRegistry,
   CustomVisualizer,
@@ -42,6 +44,10 @@ import {
 import { getClientConfig } from '../server-api/app-config.api';
 import { AuthStatus } from '../types/auth-status';
 import { UserConfigStatus } from '../types/user-config-status';
+import {
+  toAccountMenuSections,
+  type AccountMenuLinkSection,
+} from '../utils/account-menu';
 import {
   getCatalogCreationIdentity,
   parseCatalogCreationPermissions,
@@ -87,6 +93,8 @@ export interface AppConfigState {
     overlayEnabled: boolean;
     overlayAllowedOrigins: string[];
     allowedConnectOrigins: string[];
+    /** Cross-origin hosts Markdown images may load from (`MARKDOWN_IMAGE_ALLOWED_ORIGINS`); empty blocks them all. */
+    markdownImageAllowedOrigins: string[];
     enabledUiFeatures: string[] | null;
     announcementHtml: string | null;
     announcementTitle: string | null;
@@ -116,6 +124,8 @@ export interface AppConfigState {
     projectContextTotalMaxBytes: number;
     /** Lower-case extensions, without a dot, accepted as project context files. */
     projectContextAllowedExtensions: string[];
+    /** Product and help links of the account menu, from `customVariables.launchpad.accountMenu`. */
+    accountMenuSections: AccountMenuLinkSection[];
   };
   metadata?: { resolvedAt: string; cacheTtlSeconds: number };
   /**
@@ -173,6 +183,7 @@ const INITIAL_STATE: ProviderState = {
     overlayEnabled: false,
     overlayAllowedOrigins: [],
     allowedConnectOrigins: [],
+    markdownImageAllowedOrigins: [],
     enabledUiFeatures: null,
     announcementHtml: null,
     announcementTitle: null,
@@ -194,6 +205,7 @@ const INITIAL_STATE: ProviderState = {
     projectContextFileMaxBytes: DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
     projectContextTotalMaxBytes: DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
     projectContextAllowedExtensions: DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+    accountMenuSections: [],
   },
 };
 
@@ -242,6 +254,8 @@ const toProviderState = (
       overlayEnabled: response.config?.overlayEnabled ?? false,
       overlayAllowedOrigins: response.config?.overlayAllowedOrigins ?? [],
       allowedConnectOrigins: response.config?.allowedConnectOrigins ?? [],
+      markdownImageAllowedOrigins:
+        response.config?.markdownImageAllowedOrigins ?? [],
       enabledUiFeatures: response.config?.enabledUiFeatures ?? null,
       announcementHtml: response.config?.announcementHtml ?? null,
       announcementTitle: response.config?.announcementTitle ?? null,
@@ -288,6 +302,10 @@ const toProviderState = (
       projectContextAllowedExtensions: resolveExtensionList(
         response.config?.projectContextAllowedExtensions,
         DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+      ),
+      accountMenuSections: toAccountMenuSections(
+        response.config?.customVariables,
+        window.location.origin,
       ),
     },
     metadata: response.metadata,
