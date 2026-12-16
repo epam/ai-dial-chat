@@ -26,7 +26,7 @@ export interface UsageLimitBannerColors {
 export interface UsageLimitBannerViewProps {
   /** Severity of the reported limit; selects the banner icon. */
   severity: UsageLimitBannerSeverity;
-  /** Translated limit sentence, rendered verbatim, e.g. `'Daily limit 80% used.'`. */
+  /** Translated limit sentence, rendered verbatim, e.g. `'Daily token limit 80% used.'`. */
   limitText: string;
   /** Reset sentence rendered after `limitText`. Omitted when absent. */
   reset?: UsageLimitBannerReset;
