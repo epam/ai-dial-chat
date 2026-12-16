@@ -1,10 +1,18 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  expectDrawnSkeletonLifecycle,
-  expectFastLoadWithoutSkeleton,
-  getSkeletonRevealClassName,
-} from '../../../../../../tools/testing/skeleton.mjs';
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+  useSkeletonTiming,
+} from '@epam/ai-dial-ui-kit';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ResourceConsentOrigin,
   type SigninConsentRow as ConsentRow,
@@ -35,6 +43,38 @@ const renderRow = (overrides: Partial<ConsentRow> = {}) => {
     ),
     callbacks,
   };
+};
+
+const loadingLabel = `Loading access details for ${row.displayName}`;
+
+const advanceTime = (ms: number) =>
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+
+/* `SkeletonShimmer` marks its container `aria-busy`; the container has no role or name of its own. */
+const queryBusyRegion = () =>
+  // eslint-disable-next-line testing-library/no-node-access
+  document.body.querySelector('[aria-busy="true"]');
+
+const findAnnouncingRegion = () =>
+  screen
+    .queryAllByRole('status')
+    .find((region) => (region.textContent ?? '').trim() === loadingLabel) ??
+  null;
+
+/* The reveal class the kit hands out once a drawn skeleton settles. */
+const getSkeletonRevealClassName = () => {
+  const view = renderHook(({ isLoading }) => useSkeletonTiming(isLoading), {
+    initialProps: { isLoading: true },
+  });
+  advanceTime(SKELETON_DELAY_MS);
+  view.rerender({ isLoading: false });
+  advanceTime(SKELETON_MIN_DURATION_MS);
+  const { contentClassName } = view.result.current;
+  view.unmount();
+  expect(contentClassName).toBeTruthy();
+  return contentClassName;
 };
 
 describe('SigninConsentRow', () => {
@@ -133,31 +173,52 @@ describe('SigninConsentRow', () => {
       const settledText = hasError
         ? 'Access details failed'
         : 'Access to all your data in DIAL with your rights';
-      expectDrawnSkeletonLifecycle({
-        renderLoading: () =>
-          render(<SigninConsentRow row={{ ...row, isLoading: true }} />),
-        settle: ({ rerender }) =>
-          rerender(
-            <SigninConsentRow
-              row={{
-                ...row,
-                loadErrorMessage: hasError ? settledText : undefined,
-              }}
-            />,
-          ),
-        loadingLabel: `Loading access details for ${row.displayName}`,
-        querySettled: () =>
-          screen
-            .queryAllByText(settledText)
-            .find((element) => element.getAttribute('role') !== 'status') ??
-          null,
-        crossfade: true,
-      });
+      const revealClassName = getSkeletonRevealClassName();
+      const querySettled = () =>
+        screen
+          .queryAllByText(settledText)
+          .find((element) => element.getAttribute('role') !== 'status') ?? null;
+
+      const { rerender } = render(
+        <SigninConsentRow row={{ ...row, isLoading: true }} />,
+      );
+      const regionsBeforeText = screen.queryAllByRole('status');
+      expect(findAnnouncingRegion()).toBeNull();
+      expect(querySettled()).toBeNull();
+      expect(queryBusyRegion()).toBeTruthy();
+
+      advanceTime(SKELETON_DELAY_MS);
+      const announcing = findAnnouncingRegion();
+      expect(announcing).toBeTruthy();
+      expect(regionsBeforeText).toContain(announcing);
+      expect(queryBusyRegion()).toBeTruthy();
+
+      rerender(
+        <SigninConsentRow
+          row={{
+            ...row,
+            loadErrorMessage: hasError ? settledText : undefined,
+          }}
+        />,
+      );
+      advanceTime(SKELETON_MIN_DURATION_MS - 1);
+      expect(querySettled()).toBeNull();
+      expect(findAnnouncingRegion()).toBeTruthy();
+      expect(queryBusyRegion()).toBeTruthy();
+
+      advanceTime(1);
+      expect(querySettled()).toBeTruthy();
+      expect(findAnnouncingRegion()).toBeNull();
+      /* The crossfade keeps the leaving skeleton, still busy, over the settled state for the reveal. */
+      expect(queryBusyRegion()).toBeTruthy();
+      advanceTime(SKELETON_REVEAL_DURATION_MS);
+      expect(queryBusyRegion()).toBeNull();
+
       expect(
         screen.getByText(
           (_, element) =>
-            element?.classList.contains(getSkeletonRevealClassName()) ===
-              true && element.textContent?.includes(settledText) === true,
+            element?.classList.contains(revealClassName) === true &&
+            element.textContent?.includes(settledText) === true,
         ),
       ).toBeTruthy();
     },
@@ -165,14 +226,30 @@ describe('SigninConsentRow', () => {
 
   it('does not draw or announce a skeleton for a fast load', () => {
     vi.useFakeTimers();
-    expectFastLoadWithoutSkeleton({
-      renderLoading: () =>
-        render(<SigninConsentRow row={{ ...row, isLoading: true }} />),
-      settle: ({ rerender }) => rerender(<SigninConsentRow row={row} />),
-      loadingLabel: `Loading access details for ${row.displayName}`,
-      querySettled: () =>
-        screen.queryByText('Access to all your data in DIAL with your rights'),
-    });
+    const { rerender } = render(
+      <SigninConsentRow row={{ ...row, isLoading: true }} />,
+    );
+    const regionsBefore = screen.queryAllByRole('status');
+    const halfDelay = Math.floor(SKELETON_DELAY_MS / 2);
+    advanceTime(halfDelay);
+    expect(findAnnouncingRegion()).toBeNull();
+
+    rerender(<SigninConsentRow row={row} />);
+    const expectSettledWithoutSkeleton = () => {
+      expect(findAnnouncingRegion()).toBeNull();
+      expect(queryBusyRegion()).toBeNull();
+      expect(
+        screen.getByText('Access to all your data in DIAL with your rights'),
+      ).toBeTruthy();
+      for (const region of screen.queryAllByRole('status')) {
+        expect(regionsBefore).toContain(region);
+      }
+    };
+    /* Checked just past the moment a skeleton would have been drawn, and again after its minimum display time, so a late flash fails too. */
+    advanceTime(SKELETON_DELAY_MS - halfDelay + 1);
+    expectSettledWithoutSkeleton();
+    advanceTime(SKELETON_MIN_DURATION_MS);
+    expectSettledWithoutSkeleton();
   });
 
   it('supports translated labels, typography overrides and RTL actions', () => {
