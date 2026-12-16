@@ -64,9 +64,9 @@ Slicing strategy: vertical. Backend for applications first (contract and behavio
 
 ## 6. Integration checks
 
-- [ ] 6.1 Run `npm run verify:changed` once for the completed change. Verification: it exits 0 (if its consumer-fixture step fails on the registry, run its other steps separately and report that).
-- [ ] 6.2 Run `npm run build:quiet` because the popover and the accept path change. Verification: it exits 0.
-- [ ] 6.3 Run `npm run verify:full` once, on the user's command, before the pull request. Verification: it exits 0.
+- [x] 6.1 Run `npm run verify:changed` once for the completed change. Verification: it exits 0 (if its consumer-fixture step fails on the registry, run its other steps separately and report that).
+- [x] 6.2 Run `npm run build:quiet` because the popover and the accept path change. Verification: it exits 0.
+- [x] 6.3 Run `npm run verify:full` once, on the user's command, before the pull request. Verification: it exits 0.
 
 ## 7. Follow-ups recorded by this change (not implemented here)
 
