@@ -22384,6 +22384,11 @@
             "items": {
               "$ref": "#/components/schemas/ShareNotSharedDependencyDto"
             }
+          },
+          "hasUnexpandedApplications": {
+            "type": "boolean",
+            "description": "`true` when `shared` holds an application whose own dependencies were not read, so they are not granted: every application of an application share, a second-level application of a conversation share.",
+            "example": false
           }
         },
         "required": ["isComplete", "shared", "notShared"]

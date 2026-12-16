@@ -546,6 +546,7 @@ describe('ShareInvitationService', () => {
             reason: 'notOwned',
           },
         ],
+        hasUnexpandedApplications: false,
       });
     });
 
@@ -588,6 +589,7 @@ describe('ShareInvitationService', () => {
         isComplete: false,
         shared: [],
         notShared: [],
+        hasUnexpandedApplications: false,
       });
     });
 
@@ -630,6 +632,7 @@ describe('ShareInvitationService', () => {
         isComplete: false,
         shared: [],
         notShared: [],
+        hasUnexpandedApplications: false,
       });
     });
 

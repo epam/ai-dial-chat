@@ -338,7 +338,12 @@ describe('SharePopoverContainer', () => {
       type: PublishDependencyType.Toolset,
       location: '',
     };
-    const dependencies = { isComplete: true, shared: [toolset], notShared: [] };
+    const dependencies = {
+      isComplete: true,
+      hasUnexpandedApplications: false,
+      shared: [toolset],
+      notShared: [],
+    };
     const APPLICATION_ID = 'applications/b/Helper__1.0.0';
 
     afterEach(() => {

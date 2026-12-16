@@ -35,6 +35,19 @@ describe('ShareDependenciesDto', () => {
     expect(await validateDependencies({})).toHaveLength(0);
   });
 
+  it.each([true, false])(
+    'accepts hasUnexpandedApplications %s',
+    async (hasUnexpandedApplications) => {
+      expect(
+        await validateDependencies({ hasUnexpandedApplications }),
+      ).toHaveLength(0);
+    },
+  );
+
+  it('accepts a body without hasUnexpandedApplications, as an older backend sends it', async () => {
+    expect(await validateDependencies({})).toHaveLength(0);
+  });
+
   it('accepts empty lists', async () => {
     expect(
       await validateDependencies({ shared: [], notShared: [] }),
@@ -49,6 +62,10 @@ describe('ShareDependenciesDto', () => {
       { shared: [{ ...dependency, type: 'model' }] },
     ],
     ['notShared is not an array', { notShared: 'none' }],
+    [
+      'hasUnexpandedApplications is not a boolean',
+      { hasUnexpandedApplications: 'yes' },
+    ],
     [
       'a notShared entry has an unknown reason',
       { notShared: [{ dependency, reason: 'missing' }] },

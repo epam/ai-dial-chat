@@ -35,6 +35,8 @@ export interface ShareDependencies {
   notShared: PublishDependency[];
   /** `false` when the dependencies could not be fully read, so the lists may be incomplete. */
   isComplete: boolean;
+  /** `true` when `shared` holds an application whose own dependencies were not read, so they are not granted. `false` when the backend does not say. */
+  hasUnexpandedApplications: boolean;
 }
 
 /** The dependency application that blocked link creation, taken from the `422` answer. */
@@ -190,6 +192,8 @@ export const useShareLink = (
     () =>
       rawDependencies && {
         isComplete: rawDependencies.isComplete,
+        hasUnexpandedApplications:
+          rawDependencies.hasUnexpandedApplications ?? false,
         shared: rawDependencies.shared.map((dto) =>
           mapResourceDependencyDto(dto, resolveDependencyIconUrl),
         ),

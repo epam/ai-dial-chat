@@ -292,6 +292,7 @@ describe('ShareConversationPopoverContainer', () => {
       mockUseShareLink({
         dependencies: {
           isComplete: true,
+          hasUnexpandedApplications: false,
           shared: [toolset],
           notShared: [skill],
         },
@@ -324,7 +325,12 @@ describe('ShareConversationPopoverContainer', () => {
 
     it('never describes edit access, because a conversation link is view-only', () => {
       mockUseShareLink({
-        dependencies: { isComplete: true, shared: [toolset], notShared: [] },
+        dependencies: {
+          isComplete: true,
+          hasUnexpandedApplications: false,
+          shared: [toolset],
+          notShared: [],
+        },
       });
 
       render(
@@ -402,7 +408,12 @@ describe('ShareConversationPopoverContainer', () => {
 
     it('keeps the labels and the slot element stable across a re-render with the same data', () => {
       mockUseShareLink({
-        dependencies: { isComplete: true, shared: [toolset], notShared: [] },
+        dependencies: {
+          isComplete: true,
+          hasUnexpandedApplications: false,
+          shared: [toolset],
+          notShared: [],
+        },
       });
       const { rerender } = render(
         <ShareConversationPopoverContainer

@@ -249,6 +249,7 @@ export class ShareInvitationService {
           isComplete: plan.isComplete,
           shared: plan.shared,
           notShared: plan.notShared,
+          hasUnexpandedApplications: plan.hasUnexpandedApplications,
         },
       }),
     };

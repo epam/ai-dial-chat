@@ -1,10 +1,11 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
   IsEnum,
   IsObject,
+  IsOptional,
   ValidateNested,
 } from 'class-validator';
 import { ResourceDependencyDto } from '../../publish/dto/resource-dependency.dto';
@@ -63,4 +64,13 @@ export class ShareDependenciesDto {
   @ValidateNested({ each: true })
   @Type(() => ShareNotSharedDependencyDto)
   notShared!: ShareNotSharedDependencyDto[];
+
+  @ApiPropertyOptional({
+    description:
+      '`true` when `shared` holds an application whose own dependencies were not read, so they are not granted: every application of an application share, a second-level application of a conversation share.',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  hasUnexpandedApplications?: boolean;
 }

@@ -121,6 +121,7 @@ describe('ShareDependencyCollector', () => {
       shared: [],
       notShared: [],
       isComplete: false,
+      hasUnexpandedApplications: false,
     });
   });
 
@@ -187,7 +188,7 @@ describe('ShareDependencyCollector', () => {
         CONTEXT,
         CONVERSATION_URL,
       );
-      expect(applicationReader.read).not.toHaveBeenCalled();
+      expect(applicationReader.read).toHaveBeenCalledOnce();
       expect(plan?.resources).toEqual([
         {
           url: 'files/owner-bucket/report.pdf',
@@ -210,6 +211,283 @@ describe('ShareDependencyCollector', () => {
         ShareNotSharedReason.NotOwned,
       ]);
       expect(plan?.isComplete).toBe(true);
+    });
+
+    describe('the dependencies of the dependency applications', () => {
+      const AGENT = 'applications/owner-bucket/Agent__1.0.0';
+      const AGENT_CONTEXT = { accessToken: 'secret-token', userSub: 'user-1' };
+
+      const readsOf =
+        (
+          byUrl: Record<string, Partial<ApplicationShareDependencies>>,
+        ): ((
+          context: unknown,
+          url: string,
+        ) => Promise<ApplicationShareDependencies>) =>
+        (_context, url) =>
+          Promise.resolve({
+            dependencies: [],
+            isComplete: true,
+            ...byUrl[url],
+          });
+
+      it('reads each own dependency application once and grants what it refers to, all READ and listed', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          { dependencies: dependenciesOf(AGENT) },
+        );
+        applicationReader.read.mockImplementation(
+          readsOf({
+            [AGENT]: {
+              dependencies: dependenciesOf(
+                'toolsets/owner-bucket/Search__1.0.0',
+                'skills/owner-bucket/Docs',
+                'files/owner-bucket/uploads/docs/a%20b.pdf',
+              ),
+              iconUrl: 'files/owner-bucket/agent.png',
+            },
+          }),
+        );
+
+        const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+          'READ',
+          'WRITE',
+        ]);
+
+        expect(applicationReader.read).toHaveBeenCalledOnce();
+        expect(applicationReader.read).toHaveBeenCalledWith(
+          AGENT_CONTEXT,
+          AGENT,
+        );
+        expect(plan?.resources).toEqual([
+          { url: AGENT, permissions: ['READ'] },
+          { url: 'toolsets/owner-bucket/Search__1.0.0', permissions: ['READ'] },
+          { url: 'skills/owner-bucket/Docs', permissions: ['READ'] },
+          { url: 'files/owner-bucket/agent.png', permissions: ['READ'] },
+        ]);
+        expect(plan?.shared.map(({ type }) => type)).toEqual([
+          'application',
+          'toolset',
+          'skill',
+          'file',
+        ]);
+        expect(plan?.hasUnexpandedApplications).toBe(false);
+        expect(plan?.isComplete).toBe(true);
+      });
+
+      it('does not read a dependency application in another bucket or in the public bucket', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          {
+            dependencies: dependenciesOf(
+              'applications/other-bucket/Theirs__1.0.0',
+              'applications/public/Shared__1.0.0',
+            ),
+          },
+        );
+
+        const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+          'READ',
+        ]);
+
+        expect(applicationReader.read).not.toHaveBeenCalled();
+        expect(plan?.notShared).toHaveLength(1);
+      });
+
+      it('reads an application named in two encodings once, and the agents in parallel', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          {
+            dependencies: [
+              ...dependenciesOf('applications/owner-bucket/My Agent__1.0.0'),
+              ...dependenciesOf('applications/owner-bucket/My%20Agent__1.0.0'),
+              ...dependenciesOf('applications/owner-bucket/Other__1.0.0'),
+            ],
+          },
+        );
+        const gates: (() => void)[] = [];
+        applicationReader.read.mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              gates.push(() => resolve({ dependencies: [], isComplete: true }));
+            }),
+        );
+
+        const pending = collector.collect(CONTEXT, CONVERSATION_URL, ['READ']);
+        await vi.waitFor(() => expect(gates).toHaveLength(2));
+        gates.forEach((release) => release());
+        await pending;
+
+        expect(applicationReader.read).toHaveBeenCalledTimes(2);
+      });
+
+      it('grants a toolset two agents share once, so no url repeats in the request', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          {
+            dependencies: dependenciesOf(
+              AGENT,
+              'applications/owner-bucket/Other__1.0.0',
+            ),
+          },
+        );
+        applicationReader.read.mockImplementation(
+          readsOf({
+            [AGENT]: {
+              dependencies: dependenciesOf(
+                'toolsets/owner-bucket/Search__1.0.0',
+              ),
+            },
+            'applications/owner-bucket/Other__1.0.0': {
+              dependencies: dependenciesOf(
+                'toolsets/owner-bucket/Search__1.0.0',
+              ),
+              iconUrl: 'files/owner-bucket/shared-icon.png',
+            },
+          }),
+        );
+
+        const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+          'READ',
+        ]);
+
+        const urls = plan?.resources.map(({ url }) => url) ?? [];
+        expect(new Set(urls).size).toBe(urls.length);
+        expect(urls.filter((url) => url.startsWith('toolsets/'))).toHaveLength(
+          1,
+        );
+        expect(
+          plan?.shared.filter(({ type }) => type === 'toolset'),
+        ).toHaveLength(1);
+      });
+
+      it('reports a foreign skill of the agent as not shared and leaves a public one out', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          { dependencies: dependenciesOf(AGENT) },
+        );
+        applicationReader.read.mockImplementation(
+          readsOf({
+            [AGENT]: {
+              dependencies: dependenciesOf(
+                'skills/other-bucket/Docs',
+                'skills/public/Shared',
+              ),
+            },
+          }),
+        );
+
+        const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+          'READ',
+        ]);
+
+        expect(plan?.notShared.map(({ dependency }) => dependency.id)).toEqual([
+          'skills/other-bucket/Docs',
+        ]);
+        expect(plan?.resources.map(({ url }) => url)).toEqual([AGENT]);
+      });
+
+      it('lists a nested agent of the agent without reading it, raises the flag and grants its url', async () => {
+        const nested = 'applications/owner-bucket/Nested__1.0.0';
+        const { collector, applicationReader } = makeCollector(
+          {},
+          { dependencies: dependenciesOf(AGENT) },
+        );
+        applicationReader.read.mockImplementation(
+          readsOf({ [AGENT]: { dependencies: dependenciesOf(nested) } }),
+        );
+
+        const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+          'READ',
+        ]);
+
+        expect(applicationReader.read).toHaveBeenCalledOnce();
+        expect(plan?.shared.map(({ id }) => id)).toEqual([AGENT, nested]);
+        expect(plan?.resources.map(({ url }) => url)).toContain(nested);
+        expect(plan?.hasUnexpandedApplications).toBe(true);
+      });
+
+      it('keeps the agent and sets isComplete false when its read fails', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          { dependencies: dependenciesOf(AGENT) },
+        );
+        applicationReader.read.mockResolvedValue({
+          dependencies: [],
+          isComplete: false,
+        });
+
+        const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+          'READ',
+        ]);
+
+        expect(plan?.shared.map(({ id }) => id)).toEqual([AGENT]);
+        expect(plan?.resources.map(({ url }) => url)).toEqual([AGENT]);
+        expect(plan?.isComplete).toBe(false);
+      });
+
+      it('does not send an icon that is also a schema file of the agent', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          { dependencies: dependenciesOf(AGENT) },
+        );
+        applicationReader.read.mockImplementation(
+          readsOf({
+            [AGENT]: {
+              dependencies: dependenciesOf('files/owner-bucket/icons/a b.png'),
+              iconUrl: 'files/owner-bucket/icons/a%20b.png',
+            },
+          }),
+        );
+
+        const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+          'READ',
+        ]);
+
+        expect(plan?.resources.map(({ url }) => url)).toEqual([AGENT]);
+      });
+
+      it('checks that a second-level application exists too, before DIAL Core is asked', async () => {
+        const nested = 'applications/owner-bucket/Nested__1.0.0';
+        const { collector, applicationReader, existenceCheck } = makeCollector(
+          {},
+          { dependencies: dependenciesOf(AGENT) },
+        );
+        applicationReader.read.mockImplementation(
+          readsOf({ [AGENT]: { dependencies: dependenciesOf(nested) } }),
+        );
+        existenceCheck.findMissingApplication.mockImplementation(
+          (_token: string, shared: ResourceDependencyDto[]) =>
+            Promise.resolve(shared.find(({ id }) => id === nested)?.id),
+        );
+
+        const error = await collector
+          .collect(CONTEXT, CONVERSATION_URL, ['READ'])
+          .catch((err: unknown) => err);
+
+        expect(error).toBeInstanceOf(UnprocessableEntityException);
+        expect(
+          (error as UnprocessableEntityException).getResponse(),
+        ).toMatchObject({
+          code: 'shareDependencyNotFound',
+          resourceUrl: nested,
+        });
+      });
+
+      it('leaves sharing an application as it was: one read, first level only', async () => {
+        const { collector, applicationReader } = makeCollector({
+          dependencies: dependenciesOf(AGENT),
+        });
+
+        const plan = await collector.collect(CONTEXT, APP_URL, ['READ']);
+
+        expect(applicationReader.read).toHaveBeenCalledOnce();
+        expect(applicationReader.read).toHaveBeenCalledWith(
+          AGENT_CONTEXT,
+          APP_URL,
+        );
+        expect(plan?.hasUnexpandedApplications).toBe(true);
+      });
     });
 
     it('checks that the dependency applications of a conversation exist', async () => {

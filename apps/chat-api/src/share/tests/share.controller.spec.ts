@@ -934,6 +934,7 @@ describe('POST /api/v1/share with the real share services', () => {
       isComplete: false,
       shared: [],
       notShared: [],
+      hasUnexpandedApplications: false,
     });
   });
 

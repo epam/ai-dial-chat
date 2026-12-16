@@ -58,12 +58,15 @@ describe('share', () => {
   });
 
   describe('getShareDependenciesLabels', () => {
-    const labelsFor = (access: ShareLinkAccess[], hasApplication = false) =>
+    const labelsFor = (
+      access: ShareLinkAccess[],
+      hasUnexpandedApplications = false,
+    ) =>
       getShareDependenciesLabels(
         i18n.t,
         PublishI18nKeys.DependenciesEntityApplication,
         access,
-        hasApplication,
+        hasUnexpandedApplications,
       );
 
     it('titles and lays out the two lists', () => {
@@ -90,7 +93,7 @@ describe('share', () => {
       );
     });
 
-    it('adds the nested-dependencies sentence only when the list holds an application', () => {
+    it('adds the nested-dependencies sentence only when an included application was not expanded', () => {
       const plain = labelsFor([ShareLinkAccess.View]).included.description;
       const nested = labelsFor([ShareLinkAccess.View], true).included
         .description;

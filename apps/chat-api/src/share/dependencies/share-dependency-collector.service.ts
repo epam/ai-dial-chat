@@ -1,6 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { APPLICATION_RESOURCE_PREFIX } from '../../common/utils/dial-application-resource';
+import { safeDecodeURIComponent } from '../../common/utils/uri';
 import type { DependencyResolverContext } from '../../publish/dependencies/dependency-resolver';
+import {
+  isResourceInBucket,
+  normalizeResourceUrl,
+} from '../../publish/dependencies/publish-dependency.util';
+import {
+  ResourceDependencyType,
+  type ResourceDependencyDto,
+} from '../../publish/dto/resource-dependency.dto';
 import { getResourceBucket } from '../../publish/publish-target.util';
 import { createShareDependencyException } from '../dto/share-dependency-error.dto';
 import { ShareDependencyErrorCode } from '../types/share-dependency-error-code.enum';
@@ -87,7 +96,7 @@ export class ShareDependencyCollector {
         ownerBucket: getResourceBucket(itemUrl),
         permissions,
         dependencies,
-        iconUrl,
+        iconUrls: iconUrl == null ? [] : [iconUrl],
         isComplete,
       });
     }
@@ -95,6 +104,11 @@ export class ShareDependencyCollector {
     if (itemUrl.startsWith(CONVERSATION_RESOURCE_PREFIX)) {
       const { ownerBucket, attachmentFileUrls, dependencies } =
         await this.conversationReader.read(context, itemUrl);
+      const agents = await this.readDependencyApplications(
+        context,
+        dependencies,
+        ownerBucket,
+      );
       return buildShareDependencyPlan({
         itemKind: ShareItemKind.Conversation,
         itemUrl,
@@ -102,10 +116,45 @@ export class ShareDependencyCollector {
         permissions,
         dependencies,
         attachmentFileUrls,
-        isComplete: true,
+        nestedDependencies: agents.flatMap((agent) => agent.dependencies),
+        iconUrls: agents.flatMap(({ iconUrl }) => iconUrl ?? []),
+        isComplete: agents.every((agent) => agent.isComplete),
       });
     }
 
     return undefined;
+  }
+
+  /**
+   * Reads, one level and in parallel, what each dependency application of a conversation in the sharer's own bucket refers to:
+   * a conversation that runs on an agent is unusable for the recipient without the agent's own skills, toolsets and files.
+   * The applications found this way are listed but not read further.
+   * @param context - the sharer's credentials
+   * @param dependencies - the conversation's first-level dependencies
+   * @param ownerBucket - bucket that owns the conversation
+   */
+  private readDependencyApplications(
+    context: ShareDependencyCollectorContext,
+    dependencies: ResourceDependencyDto[],
+    ownerBucket: string,
+  ) {
+    const applicationUrls = new Map<string, string>();
+    for (const { id, type } of dependencies) {
+      if (
+        type === ResourceDependencyType.Application &&
+        isResourceInBucket(id, ownerBucket)
+      ) {
+        const key = safeDecodeURIComponent(normalizeResourceUrl(id));
+        if (!applicationUrls.has(key)) applicationUrls.set(key, id);
+      }
+    }
+    return Promise.all(
+      [...applicationUrls.values()].map((applicationUrl) =>
+        this.applicationReader.read(
+          { accessToken: context.accessToken, userSub: context.userSub },
+          applicationUrl,
+        ),
+      ),
+    );
   }
 }

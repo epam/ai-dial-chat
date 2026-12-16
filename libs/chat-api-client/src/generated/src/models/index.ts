@@ -10030,6 +10030,12 @@ export interface ShareDependenciesDto {
    * @memberof ShareDependenciesDto
    */
   notShared: Array<ShareNotSharedDependencyDto>;
+  /**
+   * `true` when `shared` holds an application whose own dependencies were not read, so they are not granted: every application of an application share, a second-level application of a conversation share.
+   * @type {boolean}
+   * @memberof ShareDependenciesDto
+   */
+  hasUnexpandedApplications?: boolean;
 }
 
 /**

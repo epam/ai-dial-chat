@@ -48,8 +48,10 @@ export interface ShareDependencyPlanInput {
   dependencies: ResourceDependencyDto[];
   /** Attachment files of a conversation: granted and listed when in the owner's bucket. */
   attachmentFileUrls?: string[];
-  /** Uploaded icon of an application: granted but not listed. */
-  iconUrl?: string;
+  /** What the applications among `dependencies` refer to, read one level further for a conversation; the same rules as `dependencies`, listed after them. Never read further. */
+  nestedDependencies?: ResourceDependencyDto[];
+  /** Uploaded icons of the applications read (the shared application, or the dependency applications of a conversation): granted but not listed. */
+  iconUrls?: string[];
   /** `false` when the dependencies could not be fully read. */
   isComplete: boolean;
 }
@@ -64,6 +66,8 @@ export interface ShareDependencyPlan {
   notShared: ShareNotSharedDependencyDto[];
   /** `false` when the dependencies could not be fully read. */
   isComplete: boolean;
+  /** `true` when `shared` holds an application whose own dependencies were not read, so they are not granted. */
+  hasUnexpandedApplications: boolean;
 }
 
 interface PlannedEntry {
@@ -71,6 +75,7 @@ interface PlannedEntry {
   dependency: ResourceDependencyDto;
   isSent: boolean;
   permissions: ShareResourcePermissions;
+  isNested: boolean;
 }
 
 const READ_ONLY: ShareResourcePermissions = ['READ'];
@@ -108,7 +113,8 @@ export const buildShareDependencyPlan = ({
   permissions,
   dependencies,
   attachmentFileUrls = [],
-  iconUrl,
+  nestedDependencies = [],
+  iconUrls = [],
   isComplete,
 }: ShareDependencyPlanInput): ShareDependencyPlan => {
   const dependencyPermissions =
@@ -118,14 +124,32 @@ export const buildShareDependencyPlan = ({
     const dependency = toResourceDependency(fileUrl);
     return dependency == null
       ? []
-      : [{ url: toRequestUrl(fileUrl), dependency, isSent: true, permissions }];
+      : [
+          {
+            url: toRequestUrl(fileUrl),
+            dependency,
+            isSent: true,
+            permissions,
+            isNested: false,
+          },
+        ];
   });
-  const dependencyEntries = dependencies.map((dependency) => ({
+  const toDependencyEntry = (
+    dependency: ResourceDependencyDto,
+    isNested: boolean,
+  ): PlannedEntry => ({
     url: toRequestUrl(dependency.id),
     dependency,
     isSent: dependency.type !== ResourceDependencyType.File,
     permissions: dependencyPermissions,
-  }));
+    isNested,
+  });
+  const dependencyEntries = [
+    ...dependencies.map((dependency) => toDependencyEntry(dependency, false)),
+    ...nestedDependencies.map((dependency) =>
+      toDependencyEntry(dependency, true),
+    ),
+  ];
 
   const itemRequestUrl = toRequestUrl(itemUrl);
   const entries = dedupeEntries([
@@ -136,11 +160,13 @@ export const buildShareDependencyPlan = ({
   const resources: PlannedShareResource[] = [];
   const shared: ResourceDependencyDto[] = [];
   const notShared: ShareNotSharedDependencyDto[] = [];
+  let hasNestedApplication = false;
   for (const {
     url,
     dependency,
     isSent,
     permissions: entryPermissions,
+    isNested,
   } of entries) {
     if (!isResourceInBucket(url, ownerBucket)) {
       notShared.push({ dependency, reason: ShareNotSharedReason.NotOwned });
@@ -150,9 +176,12 @@ export const buildShareDependencyPlan = ({
     if (isSent) {
       resources.push({ url, permissions: entryPermissions });
     }
+    if (isNested && dependency.type === ResourceDependencyType.Application) {
+      hasNestedApplication = true;
+    }
   }
 
-  if (iconUrl != null) {
+  for (const iconUrl of iconUrls) {
     const iconRequestUrl = toRequestUrl(iconUrl);
     const isGrantedAlready = [
       itemRequestUrl,
@@ -166,9 +195,23 @@ export const buildShareDependencyPlan = ({
       !isSchemaFile &&
       isResourceInBucket(iconRequestUrl, ownerBucket)
     ) {
-      resources.push({ url: iconRequestUrl, permissions });
+      resources.push({
+        url: iconRequestUrl,
+        permissions: dependencyPermissions,
+      });
     }
   }
 
-  return { resources, shared, notShared, isComplete };
+  const hasUnexpandedApplications =
+    itemKind === ShareItemKind.Application
+      ? shared.some(({ type }) => type === ResourceDependencyType.Application)
+      : hasNestedApplication;
+
+  return {
+    resources,
+    shared,
+    notShared,
+    isComplete,
+    hasUnexpandedApplications,
+  };
 };

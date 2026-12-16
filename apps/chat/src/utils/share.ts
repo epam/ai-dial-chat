@@ -58,13 +58,13 @@ export interface ShareDependenciesLabels {
  * @param t - translation function
  * @param entityKey - key of the lowercase noun naming what is being shared, spliced into the descriptions
  * @param access - the access level the sharer has selected, which decides the "Included in the link" description
- * @param hasApplication - whether the included list holds an application, whose own dependencies are not included
+ * @param hasUnexpandedApplications - whether the included list holds an application whose own dependencies are not included
  */
 export const getShareDependenciesLabels = (
   t: TFunction,
   entityKey: PublishDependenciesEntityKey,
   access: ShareLinkAccess[],
-  hasApplication: boolean,
+  hasUnexpandedApplications: boolean,
 ): ShareDependenciesLabels => {
   const entity = t(entityKey);
   const typeLabels = getPublishDependenciesLabels(t, entityKey).typeLabels;
@@ -78,7 +78,7 @@ export const getShareDependenciesLabels = (
   return {
     included: {
       title: t(ShareI18nKeys.DependenciesIncludedTitle),
-      description: hasApplication
+      description: hasUnexpandedApplications
         ? `${includedDescription} ${t(ShareI18nKeys.DependenciesIncludedNestedNote, { entity })}`
         : includedDescription,
       appearance: PublishDependenciesAppearance.Published,

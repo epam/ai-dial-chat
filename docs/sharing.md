@@ -7,10 +7,10 @@ This document states what `POST /api/v1/share` grants today, what the sharer is 
 A share link is one DIAL Core invitation. `ShareInvitationService.createShareLink` (`apps/chat-api/src/share/invitation/share-invitation.service.ts`) puts the shared item first in the request and adds the resources that belong to it, with the item's access level:
 
 - **An application** (`applications/...`): the resources its type schema marks `dial:resource` (applications, toolsets, skills, prompts, files and folders) or with its deprecated synonym `dial:file` (the knowledge-base files and folders of a Quick App 2.0, `contexts[].url`), the prompts attached as `dial-prompt` skills, and its uploaded icon.
-- **A conversation** (`conversations/...`): the applications and toolsets it runs on (its model, assistant model and enabled add-ons), the skills its messages use, and its attachment files.
+- **A conversation** (`conversations/...`): the applications and toolsets it runs on (its model, assistant model and enabled add-ons), the skills its messages use, and its attachment files. Each of those applications that is in the sharer's own bucket (an agent, which may be a Quick App) is read once more, and what it refers to is granted too: its skills, toolsets, prompts, files and folders, and its uploaded icon. Without them the recipient could open the conversation but not continue it (`Access denied to the skill …`).
 - **Anything else** (toolset, skill, prompt, project, model): no dependencies in this model. The backend reads neither an application nor a conversation, and the answer has no `dependencies` field.
 
-Only **first-level** dependencies are granted. What a dependency application refers to itself is not read by chat-api, and the popover says so when an application is included. DIAL Core does add the schema files of every application in the request, including a dependency application (see [What DIAL Core checks](#what-dial-core-checks)).
+Dependencies are read **one level** when an application is shared, and **two levels** when a conversation is shared (the conversation's dependencies, and what its own dependency applications refer to). An application found at the last level read is listed and granted but not read, and the popover says its own dependencies are not included. DIAL Core does add the schema files of every application in the request, including a dependency application (see [What DIAL Core checks](#what-dial-core-checks)).
 
 The same rule applies to both: a dependency in the sharer's own bucket is granted, one in another user's private bucket is reported as **not shared**, and one in the public bucket is in neither list because everyone can already read it.
 
@@ -18,10 +18,11 @@ The same rule applies to both: a dependency in the sharer's own bucket is grante
 
 What the backend does with a dependency, by what is shared (rows) and what it refers to (columns). "Own" means the sharer's bucket; "foreign" means another user's private bucket.
 
-| Shared item                | Application (agent)                                                                        | Toolset                                  | Skill                                               | Prompt                             | File or folder                                                                                                                                                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- | --------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Application, Quick App** | Own: included. Foreign: not shared. Public: neither list. A missing one: error (422)       | Own: included; foreign: not shared       | Own: included; foreign: not shared                  | Own: included; foreign: not shared | Named by the schema (`dial:resource`, or `dial:file` for the Quick App 2.0 `contexts`): own is listed as included and added by DIAL Core, not sent by chat-api; foreign or public makes DIAL Core refuse the application (see below) |
-| **Conversation**           | Model, assistant model or add-on: own included, foreign not shared, a missing own one: 422 | Add-on: own included, foreign not shared | Used by a message: own included, foreign not shared | Not collected                      | Attachment: own is sent and listed as included, foreign is not shared, public is in neither list                                                                                                                                     |
+| Shared item                         | Application (agent)                                                                        | Toolset                                  | Skill                                               | Prompt                             | File or folder                                                                                                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- | --------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Application, Quick App**          | Own: included. Foreign: not shared. Public: neither list. A missing one: error (422)       | Own: included; foreign: not shared       | Own: included; foreign: not shared                  | Own: included; foreign: not shared | Named by the schema (`dial:resource`, or `dial:file` for the Quick App 2.0 `contexts`): own is listed as included and added by DIAL Core, not sent by chat-api; foreign or public makes DIAL Core refuse the application (see below) |
+| **Conversation**                    | Model, assistant model or add-on: own included, foreign not shared, a missing own one: 422 | Add-on: own included, foreign not shared | Used by a message: own included, foreign not shared | Not collected                      | Attachment: own is sent and listed as included, foreign is not shared, public is in neither list                                                                                                                                     |
+| **Conversation, through its agent** | An own agent's own application: included and not read further; foreign: not shared         | Own: included; foreign: not shared       | Own: included; foreign: not shared                  | Own: included; foreign: not shared | `dial:resource` or `dial:file` file of the agent: own is listed and added by DIAL Core; foreign or public makes DIAL Core refuse the agent                                                                                           |
 
 Notes on the matrix:
 
@@ -29,13 +30,14 @@ Notes on the matrix:
 - **Files named by an application's schema**, with `dial:resource` or `dial:file`, are listed in "Included in the link" but are not sent: DIAL Core adds them itself with the application's permissions, and sending one as well makes DIAL Core see a duplicate. For the same reason the application's uploaded icon is not sent when it is also one of those files. The icon is granted but is never listed, because it is not a dependency.
 - **`dial:file` is read for sharing only.** DIAL Core treats `dial:file` as a synonym of `dial:resource` and adds those files to an invitation, so the lists must name them. Publishing keeps ignoring it, because DIAL Core copies those files itself on publish.
 - A schema file that is public or in another bucket makes DIAL Core refuse the application (see [What DIAL Core checks](#what-dial-core-checks)). The link is then not created, and the sharer gets a `422` error (`shareApplicationFileRejected` for the shared application itself, `shareDependencyRejected` for a dependency application).
+- **An agent of a conversation is read one level, and only in the sharer's own bucket.** An agent in another bucket or in the public bucket is not read. If the read of an own agent fails, the agent stays in the link, the answer has `isComplete: false`, and the popover shows the "couldn't check" notice. The agent's icon is granted `READ` and is not listed. Everything added through an agent is `READ`, whatever access the request names.
 - A dependency named several times, in different percent-encodings or in both the schema and the `dial-prompt` skills, is granted once. DIAL Core refuses a request that names one resource twice.
 - An item with no dependencies answers `dependencies` with empty lists and `isComplete: true`, and the popover shows nothing new.
 
 ## What the recipient gets
 
 - **An application link:** every added resource, including the dependency applications, toolsets, skills, prompts and the icon, gets the **item's own access level**: `READ` for "Can view", `READ` and `WRITE` for "Can edit". This is the rule DIAL Core already applies to an application's schema files, so there is one rule to explain. The popover's "Included in the link" description says so while "Can edit" is selected.
-- **A conversation link:** the conversation's **dependencies are always `READ`**, because a conversation link is view-only in the product. A direct API call that names `edit` for a conversation gives the conversation and its attachment files the permissions the request names, and the applications, toolsets and skills `READ` only.
+- **A conversation link:** the conversation's **dependencies are always `READ`**, including what is added through its agents, because a conversation link is view-only in the product. A direct API call that names `edit` for a conversation gives the conversation and its attachment files the permissions the request names, and the applications, toolsets and skills `READ` only.
 - **`WRITE` includes deleting** the resource in DIAL Core. For a toolset it means the recipient can edit it. A recipient can never re-share `WRITE`.
 - **Landing:** the link names its item (`?item=<encoded item id>`) and the invitation page sends it to `GET /api/v1/share/invitations/{invitationId}` as the optional `itemId` query. When it names a resource of the invitation, the recipient lands on that item. Otherwise (an older link, or a hint that matches nothing) the item is the first resource of the highest-priority kind: conversation, project, application, skill, toolset, prompt, file. DIAL Core keeps no order for an invitation's resources, so the hint is what makes an application link land on the application and not on its toolset.
 - **"Shared with me":** every accepted resource appears in the recipient's own lists, as the attached prompts and the icon already did. A dependency shows up there as a separate shared item.
@@ -53,6 +55,7 @@ Notes on the matrix:
   "access": ["view"],
   "dependencies": {
     "isComplete": true,
+    "hasUnexpandedApplications": false,
     "shared": [
       {
         "id": "toolsets/bucket-1/Search__1.0.0",
@@ -77,7 +80,9 @@ Notes on the matrix:
 }
 ```
 
-`shared` and the DIAL Core request come from one function (`buildShareDependencyPlan`, `apps/chat-api/src/share/dependencies/share-dependency-plan.util.ts`), so the list can never name a resource that was not granted. The one exception is the files DIAL Core adds from the schema of a dependency application (second level): they are granted and not listed.
+`shared` and the DIAL Core request come from one function (`buildShareDependencyPlan`, `apps/chat-api/src/share/dependencies/share-dependency-plan.util.ts`), so the list can never name a resource that was not granted. The one exception is the files DIAL Core adds from the schema of an application that chat-api did not read (a nested application): they are granted and not listed.
+
+`hasUnexpandedApplications` is `true` when `shared` holds an application whose own dependencies were not read: any application of an application share, or an application found one level below a conversation's agent. The popover adds its note from this field. A client that does not know it, or an older backend that omits it, reads it as `false`.
 
 `isComplete` is `false` when an application's dependencies could not be fully read:
 
@@ -112,7 +117,7 @@ The `422` body is built by chat-api and DIAL Core's message is never forwarded. 
 
 These come from DIAL Core and are not exposed to chat-api, so the sharer cannot be warned in advance:
 
-- **Accepted users are counted per resource, across all of the sharer's links.** The defaults are 10 for applications, toolsets and skills, and unlimited for conversations and prompts. Every conversation that uses the same application, toolset or skill therefore shares one cap.
+- **Accepted users are counted per resource, across all of the sharer's links.** The defaults are 10 for applications, toolsets and skills, and unlimited for conversations and prompts. Every conversation that uses the same application, toolset or skill therefore shares one cap. A conversation link that reaches through an agent grants more resources, and each of them has its own cap, so the link can fail to accept because of a toolset or skill the sharer never named.
 - **An accept is atomic.** One resource over its limit fails the whole accept with `shareInvitationAcceptedUsersLimitReached`. The message names the conversation, even when a dependency reached the limit.
 - **The invitation lasts as long as the shortest lifetime among its resource types.** A conversation link with a dependency can expire sooner than a plain conversation link. The expiry note in the popover is read from the created invitation, so it shows the real value.
 
@@ -127,7 +132,7 @@ A scheduled task is a record in DIAL Scheduler that belongs to its creator, and 
 
 ## What is not covered
 
-- **Second-level dependencies.** What an included application refers to itself is not granted by chat-api. DIAL Core adds that application's schema files, nothing more.
+- **Dependencies below the level that is read.** For an application share, what an included application refers to; for a conversation share, what an application found below its agent refers to. chat-api does not grant them, and DIAL Core adds only that application's schema files.
 - **Existence of non-application dependencies.** DIAL Core checks applications only, and chat-api's existence check covers applications only. A missing toolset, skill or prompt is granted without an error.
 - **Hidden entities.** `HIDDEN_ENTITY_TAGS` is checked for the conversation's model only, so a hidden add-on or toolset is granted with the conversation.
 - **A switch to share without dependencies.** An application without its dependencies is broken, so the link always includes them.

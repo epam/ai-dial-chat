@@ -219,6 +219,7 @@ describe('useShareLink', () => {
 
       expect(result.current.dependencies).toEqual({
         isComplete: true,
+        hasUnexpandedApplications: false,
         shared: [toolset, { ...folder, isFolder: true }],
         notShared: [skill],
       });
@@ -250,6 +251,24 @@ describe('useShareLink', () => {
       expect(result.current.dependencies).toBeUndefined();
     });
 
+    it('maps hasUnexpandedApplications and treats an absent field as false', async () => {
+      createShareLink.mockResolvedValueOnce(
+        response({ ...answer, hasUnexpandedApplications: true }),
+      );
+      const { result } = renderLink();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.dependencies?.hasUnexpandedApplications).toBe(true);
+
+      createShareLink.mockResolvedValueOnce(response(answer));
+      act(() => {
+        result.current.setAccess([ShareLinkAccess.View, ShareLinkAccess.Edit]);
+      });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.dependencies?.hasUnexpandedApplications).toBe(
+        false,
+      );
+    });
+
     it('keeps isComplete false from the response', async () => {
       createShareLink.mockResolvedValue(
         response({ isComplete: false, shared: [], notShared: [] }),
@@ -260,6 +279,7 @@ describe('useShareLink', () => {
 
       expect(result.current.dependencies).toEqual({
         isComplete: false,
+        hasUnexpandedApplications: false,
         shared: [],
         notShared: [],
       });

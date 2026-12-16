@@ -1,7 +1,6 @@
 import type { ShareDependencies } from '@epam/ai-dial-chat-hooks/sharing';
 import {
   PublishDependenciesList,
-  PublishDependencyType,
   type PublishDependency,
 } from '@epam/ai-dial-publish-panel';
 import type { ShareLinkAccess } from '@epam/ai-dial-share';
@@ -54,13 +53,18 @@ const ShareDependenciesSection: FC<Props> = ({
   const notShared = isIncomplete
     ? NO_DEPENDENCIES
     : (dependencies?.notShared ?? NO_DEPENDENCIES);
-  const hasApplication = shared.some(
-    ({ type }) => type === PublishDependencyType.Application,
-  );
+  const hasUnexpandedApplications =
+    !isIncomplete && (dependencies?.hasUnexpandedApplications ?? false);
 
   const labels = useMemo(
-    () => getShareDependenciesLabels(t, entityKey, access, hasApplication),
-    [t, entityKey, access, hasApplication],
+    () =>
+      getShareDependenciesLabels(
+        t,
+        entityKey,
+        access,
+        hasUnexpandedApplications,
+      ),
+    [t, entityKey, access, hasUnexpandedApplications],
   );
 
   return (

@@ -358,6 +358,7 @@ describe('ShareInvitationService', () => {
             reason: 'notOwned',
           },
         ],
+        hasUnexpandedApplications: false,
       });
     });
 
@@ -413,6 +414,7 @@ describe('ShareInvitationService', () => {
           expect.objectContaining({ id: 'files/owner-bucket/report.pdf' }),
         ],
         notShared: [],
+        hasUnexpandedApplications: false,
       });
     });
 
@@ -479,6 +481,7 @@ describe('ShareInvitationService', () => {
             expect.objectContaining({ type: 'skill' }),
           ],
           notShared: [],
+          hasUnexpandedApplications: false,
         });
       });
 
@@ -526,6 +529,209 @@ describe('ShareInvitationService', () => {
           resourceUrl: 'applications/owner-bucket/Agent__1.0.0',
         });
         expect(shareSpy).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('conversation whose model is an agent with its own dependencies', () => {
+      const CONVERSATION_ID = 'conversations/owner-bucket/my-chat.json';
+      const AGENT = 'applications/owner-bucket/Agent__1.0.0';
+      const OTHER = 'applications/owner-bucket/Other__1.0.0';
+
+      const share = async (
+        agents: Record<string, unknown>,
+        access: ShareAccess[] = [ShareAccess.View],
+        conversation: Record<string, unknown> = { model: { id: AGENT } },
+      ) => {
+        const harness = makeService();
+        vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
+          okResponse(conversation),
+        );
+        vi.mocked(
+          harness.dialClient.client.getCustomApplication,
+        ).mockImplementation((async (_bucket: string, path: string) =>
+          okResponse(agents[decodeURIComponent(path)] ?? {})) as never);
+        const shareSpy = vi
+          .spyOn(harness.dialClient.client, 'shareResource')
+          .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+        const result = await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          { itemId: CONVERSATION_ID, access },
+          'user-sub',
+        );
+        const [{ body }] = shareSpy.mock.calls[0] as [
+          { body: { resources: { url: string; permissions: string[] }[] } },
+        ];
+        return { ...harness, result, resources: body.resources };
+      };
+
+      it('also grants the skill, toolset and file of the agent and its icon, all READ, and lists them', async () => {
+        const harness = makeService();
+        vi.mocked(
+          harness.dependencyResolver.resolveFromValues,
+        ).mockResolvedValue([
+          {
+            id: 'toolsets/owner-bucket/Search__1.0.0',
+            name: 'Search',
+            version: '1.0.0',
+            type: 'toolset' as never,
+            location: '',
+          },
+          {
+            id: 'skills/owner-bucket/Docs',
+            name: 'Docs',
+            type: 'skill' as never,
+            location: '',
+          },
+          {
+            id: 'files/owner-bucket/uploads/a b.pdf',
+            name: 'a b.pdf',
+            type: 'file' as never,
+            location: 'uploads',
+          },
+        ]);
+        vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
+          okResponse({ model: { id: AGENT } }),
+        );
+        vi.mocked(
+          harness.dialClient.client.getCustomApplication,
+        ).mockResolvedValue(
+          okResponse({
+            application_type_schema_id: 'https://schema/quick',
+            application_properties: {},
+            iconUrl: 'files/owner-bucket/agent.png',
+          }),
+        );
+        const shareSpy = vi
+          .spyOn(harness.dialClient.client, 'shareResource')
+          .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+        const result = await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          {
+            itemId: CONVERSATION_ID,
+            access: [ShareAccess.View, ShareAccess.Edit],
+          },
+          'user-sub',
+        );
+
+        expect(shareSpy).toHaveBeenCalledWith({
+          headers: { Authorization: 'Bearer token-abc' },
+          body: {
+            invitationType: 'LINK',
+            resources: [
+              { url: CONVERSATION_ID, permissions: ['READ', 'WRITE'] },
+              { url: AGENT, permissions: ['READ'] },
+              {
+                url: 'toolsets/owner-bucket/Search__1.0.0',
+                permissions: ['READ'],
+              },
+              { url: 'skills/owner-bucket/Docs', permissions: ['READ'] },
+              { url: 'files/owner-bucket/agent.png', permissions: ['READ'] },
+            ],
+          },
+        });
+        expect(result.dependencies?.shared.map(({ type }) => type)).toEqual([
+          'application',
+          'toolset',
+          'skill',
+          'file',
+        ]);
+        expect(result.dependencies?.hasUnexpandedApplications).toBe(false);
+      });
+
+      it('sends no url twice when two agents use the same toolset and the icon is a schema file', async () => {
+        const harness = makeService();
+        const toolset = {
+          id: 'toolsets/owner-bucket/Search__1.0.0',
+          name: 'Search',
+          type: 'toolset' as never,
+          location: '',
+        };
+        vi.mocked(
+          harness.dependencyResolver.resolveFromValues,
+        ).mockResolvedValue([
+          toolset,
+          {
+            id: 'files/owner-bucket/icon.png',
+            name: 'icon.png',
+            type: 'file' as never,
+            location: '',
+          },
+        ]);
+        vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
+          okResponse({
+            model: { id: AGENT },
+            selectedAddons: [OTHER],
+          }),
+        );
+        vi.mocked(
+          harness.dialClient.client.getCustomApplication,
+        ).mockResolvedValue(
+          okResponse({
+            application_type_schema_id: 'https://schema/quick',
+            application_properties: {},
+            iconUrl: 'files/owner-bucket/icon.png',
+          }),
+        );
+        const shareSpy = vi
+          .spyOn(harness.dialClient.client, 'shareResource')
+          .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+        await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          { itemId: CONVERSATION_ID, access: [ShareAccess.View] },
+          'user-sub',
+        );
+
+        const [{ body }] = shareSpy.mock.calls[0] as [
+          { body: { resources: { url: string }[] } },
+        ];
+        const urls = body.resources.map(({ url }) => url);
+        expect(new Set(urls).size).toBe(urls.length);
+        expect(urls).toEqual([
+          CONVERSATION_ID,
+          AGENT,
+          OTHER,
+          'toolsets/owner-bucket/Search__1.0.0',
+        ]);
+      });
+
+      it('reads the dependencies of an agent in the sharer bucket only', async () => {
+        const { dialClient } = await share({}, [ShareAccess.View], {
+          model: { id: 'applications/other-bucket/Theirs__1.0.0' },
+          selectedAddons: ['applications/public/Shared__1.0.0'],
+        });
+
+        expect(dialClient.client.getCustomApplication).not.toHaveBeenCalled();
+      });
+
+      it('answers isComplete false and keeps the agent when its read fails', async () => {
+        const harness = makeService();
+        vi.mocked(harness.dialClient.client.getConversation).mockResolvedValue(
+          okResponse({ model: { id: AGENT } }),
+        );
+        vi.mocked(
+          harness.dialClient.client.getCustomApplication,
+        ).mockResolvedValue(errResponse(500));
+        const shareSpy = vi
+          .spyOn(harness.dialClient.client, 'shareResource')
+          .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+        const result = await harness.service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          { itemId: CONVERSATION_ID, access: [ShareAccess.View] },
+          'user-sub',
+        );
+
+        expect(result.dependencies).toMatchObject({
+          isComplete: false,
+          shared: [{ id: AGENT }],
+        });
+        expect(shareSpy).toHaveBeenCalledOnce();
       });
     });
 

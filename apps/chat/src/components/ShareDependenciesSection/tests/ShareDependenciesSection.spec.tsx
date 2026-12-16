@@ -60,6 +60,7 @@ const answer = (
   overrides: Partial<ShareDependencies> = {},
 ): ShareDependencies => ({
   isComplete: true,
+  hasUnexpandedApplications: false,
   shared: [],
   notShared: [],
   ...overrides,
@@ -212,12 +213,46 @@ describe('ShareDependenciesSection', () => {
     expect(screen.queryByText(/People who open the link/)).toBeNull();
   });
 
-  it('adds the nested note when the included items hold an application', () => {
-    renderSection({ dependencies: answer({ shared: [agent, toolset] }) });
+  it('adds the nested note when an included application was not expanded', () => {
+    renderSection({
+      dependencies: answer({
+        shared: [agent, toolset],
+        hasUnexpandedApplications: true,
+      }),
+    });
 
     expect(
       screen.getByText(
         /This application uses applications whose own dependencies are not included\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('leaves the nested note out when every included application was expanded, even if one is listed', () => {
+    renderSection({
+      dependencies: answer({
+        shared: [agent, toolset],
+        hasUnexpandedApplications: false,
+      }),
+      entityKey: PublishI18nKeys.DependenciesEntityConversation,
+    });
+
+    expect(screen.getByText('Agent')).toBeTruthy();
+    expect(screen.queryByText(/own dependencies are not included/)).toBeNull();
+  });
+
+  it('words the nested note for a conversation', () => {
+    renderSection({
+      dependencies: answer({
+        shared: [agent],
+        hasUnexpandedApplications: true,
+      }),
+      entityKey: PublishI18nKeys.DependenciesEntityConversation,
+    });
+
+    expect(
+      screen.getByText(
+        /This conversation uses applications whose own dependencies are not included\./,
       ),
     ).toBeTruthy();
   });
