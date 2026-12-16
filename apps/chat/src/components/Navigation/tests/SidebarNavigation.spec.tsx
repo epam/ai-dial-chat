@@ -324,6 +324,7 @@ interface MenuRow {
   id: string;
   label: string;
   href?: string;
+  icon?: unknown;
   target?: string;
   iconSrc?: string;
   onClick?: () => void;
@@ -754,7 +755,7 @@ describe('SidebarNavigation', () => {
           href: 'https://app-a.example.com/',
         });
         expect(row.target).toBeUndefined();
-        expect(row.iconSrc).toBeTruthy();
+        expect(row.icon).toBeTruthy();
       });
 
       it('opens every configured link in a new tab inside the overlay', () => {

@@ -20,55 +20,44 @@ import {
 } from '@tabler/icons-react';
 import type { AccountMenuIconKey, AccountMenuLink } from './account-menu';
 
-type IconSource =
-  { kind: 'tabler'; icon: Icon } | { kind: 'product'; src: string };
-
-const tabler = (icon: Icon): IconSource => ({ kind: 'tabler', icon });
-const product = (src: string): IconSource => ({ kind: 'product', src });
-
 /*
- * Chat's own artwork, served from `public/account-menu/`; it keeps its brand
- * colours in every theme. `dial-chat` prefers the theme favicon and falls back
- * to the bundled file. Other products name an image URL or a themes-service
- * file in `icon` instead of a bundled key.
+ * `dial-chat` is drawn from the resolved theme's favicon (see
+ * `getAccountMenuRowIcon`); this glyph is used while the theme has none. Other
+ * products name an image URL or a themes-service file in `icon`.
  */
-const ICON_SOURCES: Record<AccountMenuIconKey, IconSource> = {
-  apps: tabler(IconApps),
-  book: tabler(IconBook),
-  bug: tabler(IconBug),
-  code: tabler(IconCode),
-  'external-link': tabler(IconExternalLink),
-  key: tabler(IconKey),
-  'layout-grid': tabler(IconLayoutGrid),
-  'message-chatbot': tabler(IconMessageChatbot),
-  'player-play': tabler(IconPlayerPlay),
-  'plug-connected': tabler(IconPlugConnected),
-  'shield-lock': tabler(IconShieldLock),
-  'dial-chat': product('/account-menu/chat-favicon.png'),
+const ICON_SOURCES: Record<AccountMenuIconKey, Icon> = {
+  apps: IconApps,
+  book: IconBook,
+  bug: IconBug,
+  code: IconCode,
+  'external-link': IconExternalLink,
+  key: IconKey,
+  'layout-grid': IconLayoutGrid,
+  'message-chatbot': IconMessageChatbot,
+  'player-play': IconPlayerPlay,
+  'plug-connected': IconPlugConnected,
+  'shield-lock': IconShieldLock,
+  'dial-chat': IconMessageChatbot,
 };
 
-const APPLICATION_FALLBACK: IconSource = tabler(IconApps);
-const RESOURCE_FALLBACK: IconSource = tabler(IconLink);
+const APPLICATION_FALLBACK: Icon = IconApps;
+const RESOURCE_FALLBACK: Icon = IconLink;
 
 type RowIcon = Pick<UserMenuItem, 'icon' | 'iconSrc'>;
 
 /*
- * The kit row draws a 20px slot: artwork is passed as a decorative image
- * source, a Tabler icon as a node in the row's secondary text colour.
+ * The kit row draws a 20px slot: a Tabler icon is passed as a node in the
+ * row's secondary text colour; an image is passed as `iconSrc` instead.
  */
-const toRowIcon = (source: IconSource): RowIcon => {
-  if (source.kind === 'product') return { iconSrc: source.src };
-  const TablerIcon = source.icon;
-  return {
-    icon: (
-      <TablerIcon
-        size={DIAL_ICON_SIZE.MD}
-        stroke={DIAL_KIT_ICON_STROKE}
-        aria-hidden
-      />
-    ),
-  };
-};
+const toRowIcon = (TablerIcon: Icon): RowIcon => ({
+  icon: (
+    <TablerIcon
+      size={DIAL_ICON_SIZE.MD}
+      stroke={DIAL_KIT_ICON_STROKE}
+      aria-hidden
+    />
+  ),
+});
 
 /**
  * The icon of a configured row: its key, else its image URL, else the
