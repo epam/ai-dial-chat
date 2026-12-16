@@ -170,6 +170,16 @@ export class UserBudgetsResponseDto {
   budgetMandatory!: boolean;
 
   @ApiPropertyOptional({
+    example: 'ORG',
+    description:
+      "The cost object the caller's model calls are charged to, with the same meaning as the " +
+      'top-level `costObject` of `GET /api/v1/user/limits`. Sent by DIAL Core from ' +
+      'epam/ai-dial-core#2523 and omitted when spending limits are off. The BFF forwards it ' +
+      'verbatim.',
+  })
+  costObject?: string;
+
+  @ApiPropertyOptional({
     type: String,
     nullable: true,
     example: 'ORG/team-a',
