@@ -21,6 +21,7 @@ import {
   ButtonsI18nKeys,
   NavigationI18nKeys,
 } from '../../../constants/translation-keys';
+import { useOptionalOverlay } from '../../../context/overlay/OverlayContext';
 import {
   useAppConfig as useAppConfigMock,
   useFeatureFlag as useFeatureFlagMock,
@@ -174,6 +175,12 @@ vi.mock('../../../context/IsolatedModelViewContext', () => ({
   useIsolatedModelView: () => ({ isActive: isolatedView.isActive }),
 }));
 
+vi.mock('../../../context/overlay/OverlayContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../context/overlay/OverlayContext')
+  >()),
+  useOptionalOverlay: vi.fn(),
+}));
 vi.mock('../../../context/ThemeContext', () => ({
   useTheme: () => ({ currentThemeFaviconUrl: undefined }),
 }));
@@ -359,6 +366,7 @@ describe('SidebarNavigation', () => {
     viewport.isMobile = false;
     sidebarProps.current = undefined;
     userMenuProps.current = undefined;
+    vi.mocked(useOptionalOverlay).mockReturnValue(undefined);
     setDefaults(mockUseUiFeature);
     enableSidebar(mockUseUiFeature);
   });
@@ -747,6 +755,15 @@ describe('SidebarNavigation', () => {
         });
         expect(row.target).toBeUndefined();
         expect(row.iconSrc).toBeTruthy();
+      });
+
+      it('opens every configured link in a new tab inside the overlay', () => {
+        vi.mocked(useOptionalOverlay).mockReturnValue({} as never);
+        withAccountMenu();
+        renderMenu();
+
+        expect(getRow('applications-0').target).toBe('_blank');
+        expect(getRow('resources-0').target).toBe('_blank');
       });
 
       it('opens a help row in a new tab', () => {

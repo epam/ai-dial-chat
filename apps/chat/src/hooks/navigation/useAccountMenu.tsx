@@ -13,6 +13,7 @@ import {
   NavigationI18nKeys,
 } from '../../constants/translation-keys';
 import { useAppConfig } from '../../context/AppConfigContext';
+import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AccountMenuSectionId } from '../../types/account-menu';
 import { getAccountMenuRowIcon } from '../../utils/account-menu-icons';
@@ -46,6 +47,8 @@ export const useAccountMenu = ({ onOpenSettings }: Params): AccountMenu => {
   const isSettingsPageHidden = useUiFeature(OverlayFeature.HideSettingsPage);
   const isUserSettingsHidden = useUiFeature(OverlayFeature.HideUserSettings);
   const hasTour = onboardingHints.length > 0;
+  /* The overlay frame cannot navigate the top window and a link would replace the embedded chat. */
+  const isOverlay = useOptionalOverlay() != null;
 
   const sections = useMemo<UserMenuSection[]>(() => {
     const linkSections = accountMenuSections.map(({ id, items }) => ({
@@ -54,7 +57,7 @@ export const useAccountMenu = ({ onOpenSettings }: Params): AccountMenu => {
         id: link.id,
         label: link.label,
         href: link.href,
-        ...(link.opensInNewTab ? { target: '_blank' } : {}),
+        ...(link.opensInNewTab || isOverlay ? { target: '_blank' } : {}),
         ...getAccountMenuRowIcon(
           link,
           id === AccountMenuSectionId.Applications,
@@ -101,6 +104,7 @@ export const useAccountMenu = ({ onOpenSettings }: Params): AccountMenu => {
     accountMenuSections,
     currentThemeFaviconUrl,
     hasTour,
+    isOverlay,
     isSettingsPageHidden,
     onOpenSettings,
     t,

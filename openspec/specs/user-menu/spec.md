@@ -41,13 +41,17 @@ The contract is implemented by `toAccountMenuSections` (`apps/chat/src/utils/acc
 - Only `launchpad.version === 1` with an `accountMenu` object counts; anything else yields no links.
 - `applications` then `resources` become two sections; the first 20 valid entries of each list are kept and an invalid entry takes no place.
 - An entry needs a non-empty trimmed `label` and an `href` that is an absolute `https:` URL (or `http:` on `localhost`, `127.0.0.1`, `[::1]`) without credentials. A link to Chat's own origin is left out, so one value serves every application.
-- An application opens in the same tab unless `opensInNewTab` is `true` (a non-boolean value rejects the entry). A resource always opens a new tab (`target: '_blank'`). A resource with `page` is dropped, because Chat has no content pages.
+- An application opens in the same tab unless `opensInNewTab` is `true` or the chat runs inside the overlay, where every configured link gets `target: '_blank'` so that it never replaces the embedded chat (a non-boolean value rejects the entry). A resource always opens a new tab (`target: '_blank'`). A resource with `page` is dropped, because Chat has no content pages.
 - `icon` is one of the 12 keys of the contract (eleven Tabler glyphs and `dial-chat`), else an absolute URL, else a themes-service filename served by `ApiEndpoints.THEME_ICON`; otherwise the section default (the apps glyph, or a link glyph for a resource). `dial-chat` prefers the resolved theme's favicon; its bundled fallback is `apps/chat/public/account-menu/chat-favicon.png`; another product names an absolute URL or a themes-service filename.
 - Labels are operator text and are not translated. Rows are links (`href`), never `onClick` rows.
 
 #### Scenario: A product link
 - **GIVEN** an application entry with an `https:` `href` that is not Chat's origin
 - **THEN** the menu shows a link row that opens in the same tab
+
+#### Scenario: Links inside the overlay
+- **GIVEN** the chat is embedded through the overlay and an application entry without `opensInNewTab`
+- **THEN** its row has `target="_blank"`
 
 #### Scenario: A help link
 - **GIVEN** a resource entry with an `https:` `href`
@@ -113,7 +117,7 @@ i18n keys: `navigation.resetTour`
 
 ### Requirement: Choices the menu does not offer
 
-The menu SHALL NOT offer language or Send-on-Enter submenus: both live only in Settings → Preferences, where the language row appears once a second locale ships. It SHALL NOT show the budget package caption under the name. `OverlayFeature.HideUserMenuIdentity` no longer changes the menu, because the kit always draws its header; the feature name remains accepted so existing overlay hosts keep working.
+The menu SHALL NOT offer language or Send-on-Enter submenus: both live only in Settings → Preferences, where the language row appears once a second locale ships. It SHALL NOT show the budget package caption under the name. `OverlayFeature.HideUserMenuIdentity` is deprecated and no longer changes the menu, because the kit always draws its header; the feature name remains accepted so existing overlay hosts keep working (see `ui-feature-toggles`).
 
 ### Requirement: Logout confirmation modal
 

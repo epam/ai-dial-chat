@@ -307,14 +307,14 @@ If the revalidation request itself returns `401` (rather than a differing-`sub` 
 
 ### Requirement: The sidebar's user menu shows identity and offers sign-out behind a confirmation
 
-`apps/chat/src/components/Navigation/SidebarNavigation.tsx` SHALL render the `UserMenu` from `@epam/ai-dial-navigation-panel` in the footer of the sidebar (the desktop column and the mobile drawer), only when `status === 'authenticated'` with a `user` and `OverlayFeature.HideUserMenu` is not set. The menu's trigger is a `Button` showing the avatar and, while the sidebar is expanded, the display name; its accessible name contains `t(AuthI18nKeys.AccountMenuTrigger, { name })` (`auth.accountMenuTrigger`), and it has an email tooltip; the avatar uses `auth.userAvatar` as its alt text. Its 2.0 `Dropdown` holds the user's identity, the language group (when one is offered), a Settings item (`basic.settings`, omitted when `OverlayFeature.HideSettingsPage` is set), and a Log out item (`ButtonsI18nKeys.LogOut`, `buttons.logOut`).
+`apps/chat/src/components/Navigation/SidebarNavigation.tsx` SHALL render the kit `UserMenu` in the footer of the sidebar (the desktop column and the mobile drawer), only when `status === 'authenticated'` with a `user` and `OverlayFeature.HideUserMenu` is not set. The trigger, the identity header and the menu rows are specified in the `user-menu` spec; this requirement covers the Log out entry (`ButtonsI18nKeys.LogOut`, `buttons.logOut`) and the sign-out it starts.
 
 The Log out entry SHALL call `openLogout()` from `useLogout()`, which opens `LogoutConfirmationModal` (a ui-kit `ConfirmationPopup` with `auth.logOutConfirmTitle`, `auth.logOutConfirmDescription`, and confirm label `buttons.logOut`). Confirming SHALL call `logout()` from `server-api/auth.api.ts`, which sends `fetch(ApiEndpoints.AUTH_LOGOUT, { method: 'POST', credentials: 'include', redirect: 'manual' })` with an `X-CSRF-Token` header when a token is held and always clears the CSRF token afterwards. The modal then logs any request failure via `console.error`, calls `useUser().reset()`, and, outside overlay mode, navigates to `ROUTES.Login`; in overlay mode the current route is kept. There is no HTML form submission.
 
 #### Scenario: Authenticated state shows the user menu
 
-- **WHEN** the user is authenticated with email `u@x.io` and `OverlayFeature.HideUserMenu` is not set
-- **THEN** the sidebar footer renders a button whose name contains `auth.accountMenuTrigger` interpolated with `u@x.io`, opening a dropdown that contains the Log out item
+- **WHEN** the user is authenticated with display name `Ada` and `OverlayFeature.HideUserMenu` is not set
+- **THEN** the sidebar footer renders a button whose name contains `auth.accountMenuTrigger` interpolated with `Ada`, opening a menu that contains the Log out item
 
 #### Scenario: Unauthenticated or hidden state omits the menu
 
