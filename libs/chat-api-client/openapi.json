@@ -3609,6 +3609,133 @@
         "tags": ["client-channel"]
       }
     },
+    "/api/v1/consent/{appId}": {
+      "get": {
+        "description": "Proxies DIAL Core's `GET /v1/consent/{id}` with the user's token and returns the deployment consent flag and the resource-consent status. Not cached: the user can change a consent from another tab at once.",
+        "operationId": "getResourceConsent",
+        "parameters": [
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "description": "Id of the application whose consent is read or written. Slash-separated paths must be percent-encoded in the URL (%2F).",
+            "schema": {
+              "maxLength": 1024,
+              "example": "applications%2Fpublic%2Fpg%2Ftest%2Froman%2Fscheduling-assistant__1.0.0",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The consent document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceConsentDocumentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid application identifier"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "liveChatInteraction is disabled, or DIAL Core refuses the user"
+          },
+          "404": {
+            "description": "Application not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core failed or returned no document"
+          },
+          "503": {
+            "description": "DIAL Core unavailable"
+          }
+        },
+        "summary": "Read the user's resource-consent status of an application",
+        "tags": ["consent"]
+      },
+      "post": {
+        "description": "Records the user's consent to the application's star (`*`) with the given rights, through DIAL Core's `POST /v1/consent/{id}` with the user's token. Only the star is posted.",
+        "operationId": "grantResourceConsent",
+        "parameters": [
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "description": "Id of the application whose consent is read or written. Slash-separated paths must be percent-encoded in the URL (%2F).",
+            "schema": {
+              "maxLength": 1024,
+              "example": "applications%2Fpublic%2Fpg%2Ftest%2Froman%2Fscheduling-assistant__1.0.0",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantResourceConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Consent recorded"
+          },
+          "400": {
+            "description": "Invalid application identifier or body, or DIAL Core rejected the rights"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "liveChatInteraction is disabled, CSRF check failed, or DIAL Core refuses the consent"
+          },
+          "404": {
+            "description": "Application not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core failed"
+          },
+          "503": {
+            "description": "DIAL Core unavailable"
+          }
+        },
+        "summary": "Consent to an application's star",
+        "tags": ["consent"]
+      }
+    },
     "/api/v1/external-services/{appId}": {
       "get": {
         "description": "Reads the accessible application through DIAL Core, including inline services. Returns only public OAuth configuration and credential statuses; never secrets. Not cached so login/logout changes are immediately visible.",
@@ -18920,7 +19047,8 @@
           "id": {
             "type": "string",
             "description": "The `id` of the RPC request being answered.",
-            "example": "a1b2c3d4-e5f6-4789-a012-3456789abcde"
+            "example": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
+            "maxLength": 1024
           },
           "result": {
             "type": "string",
@@ -18929,6 +19057,102 @@
           }
         },
         "required": ["id", "result"]
+      },
+      "ResourceAccess": {
+        "type": "string",
+        "enum": ["read", "write"],
+        "description": "Rights the application declares for this entry."
+      },
+      "ResourceConsentEntryDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The entry: `*` for the star, otherwise a declared resource or folder URL.",
+            "example": "*"
+          },
+          "access": {
+            "type": "array",
+            "description": "Rights the application declares for this entry.",
+            "example": ["read", "write"],
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccess"
+            }
+          },
+          "consented": {
+            "type": "array",
+            "description": "Rights the calling user has consented to.",
+            "example": ["read"],
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccess"
+            }
+          },
+          "covered": {
+            "type": "array",
+            "description": "Rights the application actually gets: the administrator's approval or the user's consent, within the declared ones.",
+            "example": ["read"],
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccess"
+            }
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether the application declares the entry `required`.",
+            "example": false
+          }
+        },
+        "required": ["url", "access", "consented", "covered"]
+      },
+      "ResourceConsentStatusDto": {
+        "type": "object",
+        "properties": {
+          "adminConsented": {
+            "type": "boolean",
+            "description": "Whether an administrator approved the application's resource dependencies.",
+            "example": false
+          },
+          "entries": {
+            "description": "One entry per declared resource dependency, and one for a consented star the list does not declare.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceConsentEntryDto"
+            }
+          }
+        },
+        "required": ["adminConsented", "entries"]
+      },
+      "ResourceConsentDocumentDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether the deployment consent (`features.consentRequired`) is accepted or not required.",
+            "example": true
+          },
+          "resourceConsentStatus": {
+            "description": "The calling user's resource-consent status for the application.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResourceConsentStatusDto"
+              }
+            ]
+          }
+        },
+        "required": ["accepted", "resourceConsentStatus"]
+      },
+      "GrantResourceConsentDto": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "array",
+            "description": "Rights to consent to on the application's star (`*`): everything the user can reach, with the user's rights, limited to these.",
+            "example": ["read", "write"],
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccess"
+            }
+          }
+        },
+        "required": ["access"]
       },
       "ApplicationExternalServiceDto": {
         "type": "object",

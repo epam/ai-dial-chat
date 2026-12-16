@@ -949,6 +949,7 @@ maps each backend domain to its base path.
 | `scheduled-tasks`     | `scheduled-tasks/`     | DIAL Scheduler proxy — schedules and run history                          |
 | `projects`            | `projects/`            | Project listing, creation, view, atomic edit/rename, downloads and delete |
 | `client-channel`      | `client-channel/`      | Server-initiated interactions (mid-stream toolset sign-in), SSE           |
+| `consent`             | `consent/`             | Application resource-consent status and star grants (`/api/v1/consent`)   |
 | `offline-credentials` | `offline-credentials/` | Offline credential consent flow                                           |
 | `external-services`   | `external-services/`   | External service registry and sign-in state                               |
 | `apps`                | `app/`                 | Root application controller                                               |

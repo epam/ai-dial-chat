@@ -1719,6 +1719,26 @@
       "logout": "Successfully logged out."
     }
   },
+  "resourceConsent": {
+    "title": "{{name}} wants access to your data",
+    "multipleRequestsTitle": "{{count}} requests need your answer",
+    "accessAll": "Access to all your data in DIAL with your rights",
+    "accessReadOnly": "Read only",
+    "accessAdminRights": "Including administrator rights",
+    "originOwn": "Your application",
+    "originPublished": "Published application",
+    "originAdmin": "From administrators",
+    "originShared": "Shared application",
+    "allow": "Allow",
+    "refuse": "Refuse",
+    "loading": "Loading access details for {{name}}",
+    "loadFailed": "Could not load access details. Try again.",
+    "grantFailed": "Could not allow access for {{name}}. The request was refused.",
+    "reportFailed": "Could not confirm your answer. Try again.",
+    "statusAllowed": "Access allowed for {{name}}.",
+    "statusRefused": "Access refused for {{name}}.",
+    "statusExpired": "The request from {{name}} expired."
+  },
   "toolsetSignin": {
     "apiKeyLabel": "API key",
     "apiKeyPlaceholder": "Enter API key",

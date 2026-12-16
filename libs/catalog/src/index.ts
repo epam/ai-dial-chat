@@ -256,7 +256,9 @@ export type {
 export { SigninInterruptResolution } from './types/signin-interrupt';
 export { ToolsetAuthenticationType } from './types/toolset-auth';
 export { SigninInterruptDialog } from './components/SigninInterruptDialog/SigninInterruptDialog';
+export { ResourceConsentOrigin } from './models/signin-interrupt-dialog';
 export type {
+  SigninConsentRow,
   SigninInterruptDialogColors,
   SigninInterruptDialogFocusRequest,
   SigninInterruptDialogLabels,

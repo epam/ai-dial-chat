@@ -5,6 +5,7 @@ import {
   CelebrationsApi,
   ClientChannelApi,
   Configuration,
+  ConsentApi,
   ConversationsApi,
   CustomApiApi,
   DeploymentsApi,
@@ -120,6 +121,7 @@ export const publishApi = new PublishApi(config);
 export const promptsApi = new PromptsApi(config);
 export const projectsApi = new ProjectsApi(config);
 export const clientChannelApi = new ClientChannelApi(config);
+export const consentApi = new ConsentApi(config);
 export const scheduledTasksApi = new ScheduledTasksApi(config);
 export const offlineCredentialsApi = new OfflineCredentialsApi(config);
 export const orgUnitsApi = new OrgUnitsApi(config);

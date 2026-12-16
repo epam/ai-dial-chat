@@ -4235,9 +4235,31 @@ parseExternalServiceUrl('applications/bucket/app/external_services/jira');
 // { appId: 'applications/bucket/app', serviceName: 'jira' }
 ```
 
-### Client-channel sign-in events
+### Client-channel interaction events
 
 DIAL Core asks the user to sign in mid-completion through client-channel RPC requests on the `subscribe` SSE stream. `ClientChannelRpcRequest` is that request's shape, and `TOOLSET_SIGNIN_METHOD` (`'toolset/signin'`) and `EXTERNAL_SERVICE_SIGNIN_METHOD` (`'external-service/signin'`) are the two method names a host answers. `PendingSigninEvent` — a union of `PendingToolsetSigninEvent` and `PendingExternalServiceSigninEvent`, told apart by `PendingSigninEventKind` — is a request the host has queued while it waits for the user to sign in or decline. Available from the root and `./utils`.
+
+`RESOURCE_CONSENT_METHOD` (`'resource/consent'`) identifies a question about the
+user's DIAL resources. `parseResourceConsentEvent` validates a
+`ClientChannelRpcRequest` and returns `PendingResourceConsentEvent` or `null`.
+It preserves the RPC `id`, takes `askingAppId` from everything before its last
+slash, and takes `application` from the non-empty `params.application` string.
+`PendingClientChannelEvent` is the union of that question and `PendingSigninEvent`;
+`isResourceConsentEvent` narrows it. Filter consent questions out before passing
+the pending list to `useSigninInterrupt`. These exports are available through
+`./utils`. `CONSENT_REFUSAL_MEMORY_MS` is ten minutes; the host provider owns the
+per-tab refusal memory, not this library.
+
+`shouldAutoDenyResourceConsent(event)` enforces exact equality between the target
+`application` and `askingAppId`. `isResourceConsentReportExpired(status)` identifies
+terminal report `4xx` statuses, excluding retryable `408` and `429`. The provider
+and headless hook share these helpers through `./utils`.
+
+`resolveConsentApplicationOrigin(applicationId, userBucket)` is available through
+`./external-services`. It returns the catalog's `ResourceConsentOrigin`: `Own`
+for the user's bucket, `Published` for `public`, `Administrators` for an id
+without `applications/`, and `Shared` for another or unknown bucket. No request
+or user lookup runs inside this pure resolver.
 
 ```ts
 import {
@@ -4273,6 +4295,45 @@ const toPendingEvent = (
     : undefined;
 };
 ```
+
+### useResourceConsentInterrupt
+
+Available from `@epam/ai-dial-chat-hooks/external-services`, this headless hook
+groups `PendingResourceConsentEvent` questions by asking application and merges
+their correlation ids into `ResourceConsentInterruptRow.eventIds`. It loads each
+row's `ResourceConsentStatus` once through an injected, cancellable `getConsent`
+callback. `access` comes from the star entry, or defaults to read/write.
+
+The hook also enforces self-consent before loading or grouping: foreign targets
+are reported denied without a row, grant or refusal memory. Valid rows use `id`
+as the single canonical application identity for status reads and grants.
+
+`UseResourceConsentInterruptOptions` takes `pendingEvents`, `channelId`,
+`getConsent`, `grantConsent`, `reportEvent`, `rememberConsentRefusal` and an
+optional `getApplicationName` for announcements. It configures no API client and
+owns no persistent storage. A channel replacement cancels reads and isolates
+late actions from the replacement's questions.
+
+`UseResourceConsentInterruptResult` exposes memoized `rows`, `announcement` and
+stable `allow`, `refuse`, `retryLoad`, `retryReport`, `declineAll` actions. Allow
+grants first, then reports success; grant failure reports denied without refusal
+memory. Refuse remembers first, then reports denied. Skip-all denies idle rows
+without remembering refusals. Report `4xx`, except `408` and `429`, resolves the
+row as expired; network, timeout, rate-limit and server failures retain only
+outstanding ids for a report-only retry that
+never repeats the grant. The host report callback must also release its pending
+event on terminal `4xx`, excluding `408` and `429`.
+
+Resolved ids suppress duplicate delivery only while the corresponding request
+remains in `pendingEvents`. Once it leaves, a later question may reuse the same
+id on the same channel and receives a fresh row and status read. A report that
+finishes after its request leaves does not retain the id.
+
+Rows expose `id`, `access`, `isAdminConsented`, `isLoading`, `loadError`,
+`isProcessing`, `isReportRetry`, and `error` alongside their ids. Load/report
+errors use `ResourceConsentRowError`. `ResourceConsentAnnouncement` carries a
+name and `ResourceConsentAnnouncementKind` (`Allowed`, `Refused`, `Expired`,
+`GrantFailed`) for the host to translate.
 
 ### ExternalServiceAuthType / ExternalServiceAuthStatus / ExternalServiceCredentialsLevel
 
