@@ -128,11 +128,11 @@ describe('SigninInterruptDialog', () => {
     const popupProps = vi.mocked(Popup).mock.lastCall?.[0];
     expect(popupProps?.footer).toBeUndefined();
     expect(popupProps?.mainButtons).toEqual([
-      expect.objectContaining({ label: 'Refuse' }),
+      expect.objectContaining({ label: 'Decline' }),
       expect.objectContaining({ label: 'Allow' }),
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     expect(onAllowConsent).toHaveBeenCalledWith(consentRow.id);
     expect(onRefuseConsent).toHaveBeenCalledWith(consentRow.id);
     expect(screen.queryByRole('button', { name: 'Skip the rest' })).toBeNull();
@@ -209,7 +209,7 @@ describe('SigninInterruptDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetryConsentReport).toHaveBeenCalledWith(consentRow.id);
     expect(
-      screen.getByRole('button', { name: 'Refuse' }).hasAttribute('disabled'),
+      screen.getByRole('button', { name: 'Decline' }).hasAttribute('disabled'),
     ).toBe(true);
   });
 

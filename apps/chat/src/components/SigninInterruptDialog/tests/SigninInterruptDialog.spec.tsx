@@ -152,7 +152,6 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
-      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(makeDeploymentsValue() as never);
     mockUseToolsetLogin.mockReturnValue({
@@ -182,7 +181,6 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
-      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(makeDeploymentsValue() as never);
     mockUseToolsetLogin.mockReturnValue({
@@ -206,7 +204,6 @@ describe('SigninInterruptDialog', () => {
 
   const renderConsent = (mixed = false) => {
     const reportEvent = vi.fn().mockResolvedValue(undefined);
-    const rememberConsentRefusal = vi.fn();
     mockUseClientChannel.mockReturnValue({
       channelId: 'channel-1',
       pendingEvents: [
@@ -219,7 +216,6 @@ describe('SigninInterruptDialog', () => {
         },
       ],
       reportEvent,
-      rememberConsentRefusal,
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn(),
       notifyGenerationSettled: vi.fn(),
@@ -239,7 +235,7 @@ describe('SigninInterruptDialog', () => {
       createBatchSession: vi.fn(),
     });
     const view = render(<SigninInterruptDialog />);
-    return { ...view, reportEvent, rememberConsentRefusal };
+    return { ...view, reportEvent };
   };
 
   it('grants consent before reporting success for the application', async () => {
@@ -319,8 +315,8 @@ describe('SigninInterruptDialog', () => {
     );
   });
 
-  it('remembers an explicit refusal before reporting denied', async () => {
-    const { reportEvent, rememberConsentRefusal } = renderConsent();
+  it('reports an explicit refusal without granting consent', async () => {
+    const { reportEvent } = renderConsent();
     fireEvent.click(
       screen.getByRole('button', { name: ResourceConsentI18nKeys.Refuse }),
     );
@@ -330,10 +326,6 @@ describe('SigninInterruptDialog', () => {
         'denied',
         'channel-1',
       ),
-    );
-    expect(rememberConsentRefusal).toHaveBeenCalledWith('applications/b/app');
-    expect(rememberConsentRefusal.mock.invocationCallOrder[0]).toBeLessThan(
-      reportEvent.mock.invocationCallOrder[0],
     );
     expect(grantResourceConsent).not.toHaveBeenCalled();
     expect(
@@ -346,8 +338,8 @@ describe('SigninInterruptDialog', () => {
     ).toBe(true);
   });
 
-  it('shows mixed requests and denies both without remembering a refusal', async () => {
-    const { reportEvent, rememberConsentRefusal } = renderConsent(true);
+  it('shows mixed requests and denies both', async () => {
+    const { reportEvent } = renderConsent(true);
     expect(
       screen.getByRole('dialog', {
         name: ResourceConsentI18nKeys.MultipleRequestsTitle,
@@ -367,7 +359,6 @@ describe('SigninInterruptDialog', () => {
       'channel-1',
     );
     expect(reportEvent).toHaveBeenCalledWith('signin', 'denied', 'channel-1');
-    expect(rememberConsentRefusal).not.toHaveBeenCalled();
   });
 
   it('renders the toolset display name and version when known', () => {
@@ -378,7 +369,6 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
-      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
@@ -407,7 +397,6 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
-      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
@@ -462,7 +451,6 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
-      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
@@ -511,7 +499,6 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
-      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([notionToolset]) as never,
@@ -555,7 +542,6 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
       mockUseToolsetLogin.mockReturnValue({
@@ -578,7 +564,6 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
       mockUseToolsetLogin.mockReturnValue({
@@ -606,7 +591,6 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
       mockUseToolsetLogin.mockReturnValue({
@@ -677,7 +661,6 @@ describe('SigninInterruptDialog', () => {
           ensureConnected: vi.fn(),
           waitForChannel: vi.fn().mockResolvedValue('channel-1'),
           notifyGenerationSettled: vi.fn(),
-          rememberConsentRefusal: vi.fn(),
         });
         mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
         mockUseToolsetLogin.mockReturnValue({
@@ -715,7 +698,6 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
       mockUseToolsetLogin.mockReturnValue({
@@ -748,7 +730,6 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(
         makeDeploymentsValue([apiKeyToolset]) as never,
@@ -827,7 +808,6 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(
         makeDeploymentsValue([JIRA, DOCS, apiKeyToolset]) as never,

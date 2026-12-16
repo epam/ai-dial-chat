@@ -101,7 +101,7 @@ describe('SigninConsentRow', () => {
   it('allows or refuses the displayed application', () => {
     const { callbacks } = renderRow();
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     expect(callbacks.onAllowConsent).toHaveBeenCalledWith(row.id);
     expect(callbacks.onRefuseConsent).toHaveBeenCalledWith(row.id);
   });
@@ -117,7 +117,7 @@ describe('SigninConsentRow', () => {
       screen.getByRole('button', { name: 'Allow' }).hasAttribute('disabled'),
     ).toBe(true);
     expect(
-      screen.getByRole('button', { name: 'Refuse' }).hasAttribute('disabled'),
+      screen.getByRole('button', { name: 'Decline' }).hasAttribute('disabled'),
     ).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(callbacks.onRetryConsentLoad).toHaveBeenCalledWith(row.id);
@@ -133,7 +133,7 @@ describe('SigninConsentRow', () => {
       0,
     );
     expect(
-      screen.getByRole('button', { name: 'Refuse' }).hasAttribute('disabled'),
+      screen.getByRole('button', { name: 'Decline' }).hasAttribute('disabled'),
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(callbacks.onRetryConsentReport).toHaveBeenCalledWith(row.id);
@@ -156,7 +156,7 @@ describe('SigninConsentRow', () => {
     renderRow({ isLoading: true });
     expect(screen.getByText(row.applicationId)).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Refuse' }).hasAttribute('disabled'),
+      screen.getByRole('button', { name: 'Decline' }).hasAttribute('disabled'),
     ).toBe(false);
     expect(
       screen.getByRole('button', { name: 'Allow' }).hasAttribute('disabled'),
