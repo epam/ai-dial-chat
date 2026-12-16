@@ -98,6 +98,7 @@ const SharePopoverContainer: FC<Props> = ({
       qrDownloadFileName: t(ShareI18nKeys.QrDownloadFileName),
       loadingLabel: t(ShareI18nKeys.LoadingLabel),
       errorTitle,
+      dependenciesRegionLabel: t(ShareI18nKeys.DependenciesRegionLabel),
     }),
     [t, visibilityNote, visibilityNoteEdit, expiryNote, errorTitle],
   );

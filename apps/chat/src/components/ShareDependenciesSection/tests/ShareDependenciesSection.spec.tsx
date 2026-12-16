@@ -88,6 +88,12 @@ const section = ({
 
 const renderSection = (props?: SectionProps) => render(section(props));
 
+/* The "Not shared" warning is a note too, and the live region repeats the notice text, so the notice is picked by role and text. */
+const getNotice = (): HTMLElement | undefined =>
+  screen
+    .queryAllByRole('note')
+    .find((note) => /We couldn't check/.test(note.textContent ?? ''));
+
 describe('ShareDependenciesSection', () => {
   beforeAll(async () => {
     await i18n.init({
@@ -153,7 +159,7 @@ describe('ShareDependenciesSection', () => {
     expect(queryBusyRegion()).toBeNull();
   });
 
-  it('shows the notice instead of both sections when the dependencies are incomplete', () => {
+  it('shows the notice together with both lists when the dependencies are incomplete', () => {
     renderSection({
       dependencies: answer({
         isComplete: false,
@@ -162,11 +168,30 @@ describe('ShareDependenciesSection', () => {
       }),
     });
 
-    expect(screen.getByRole('note').textContent).toBe(
+    expect(getNotice()?.textContent).toBe(
       "We couldn't check what this application depends on. Some items may not be shared.",
     );
-    expect(screen.queryByRole('region')).toBeNull();
-    expect(screen.queryByText('Search')).toBeNull();
+    const included = screen.getByRole('region', {
+      name: 'Included in the link',
+    });
+    const notShared = screen.getByRole('region', { name: 'Not shared' });
+    expect(within(included).getByText('Search')).toBeTruthy();
+    expect(within(notShared).getByText('Docs')).toBeTruthy();
+  });
+
+  it('adds the nested-dependencies note to the known lists of an incomplete answer', () => {
+    renderSection({
+      dependencies: answer({
+        isComplete: false,
+        hasUnexpandedApplications: true,
+        shared: [agent],
+      }),
+    });
+
+    expect(
+      screen.getByText(/uses applications whose own dependencies are not/),
+    ).toBeTruthy();
+    expect(getNotice()).toBeTruthy();
   });
 
   it('names a conversation in the notice and the descriptions', () => {
@@ -251,7 +276,7 @@ describe('ShareDependenciesSection', () => {
     ).toBeTruthy();
   });
 
-  describe('compact scrolling lists', () => {
+  describe('compact lists', () => {
     const getHeadingClass = (name: string) =>
       screen.getByRole('heading', { name }).className;
 
@@ -275,7 +300,7 @@ describe('ShareDependenciesSection', () => {
       );
     });
 
-    it('scrolls only the rows of each list, never its heading or description', () => {
+    it('adds no scrolling or shrinking classes to either list, because the popover slot is the only scroller', () => {
       renderSection({
         dependencies: answer({ shared: [toolset], notShared: [skill] }),
       });
@@ -283,24 +308,24 @@ describe('ShareDependenciesSection', () => {
       for (const title of ['Included in the link', 'Not shared']) {
         const section = screen.getByRole('region', { name: title });
         const list = within(section).getByRole('list');
-        expect(section.className).toContain('min-h-0');
-        expect(list.className).toContain('overflow-y-auto');
+        expect(section.className).not.toContain('min-h-0');
+        expect(section.className).not.toContain('overflow');
+        expect(list.className).not.toContain('overflow');
         expect(within(list).queryByRole('heading', { name: title })).toBeNull();
       }
-      expect(
-        within(screen.getAllByRole('list')[0]).queryByText(
-          /People who open the link/,
-        ),
-      ).toBeNull();
     });
 
-    it('keeps the incomplete notice outside every scrolling list', () => {
-      renderSection({ dependencies: answer({ isComplete: false }) });
+    it('keeps the incomplete notice outside every list', () => {
+      renderSection({
+        dependencies: answer({ isComplete: false, shared: [toolset] }),
+      });
 
-      const notice = screen.getByRole('note');
-      expect(screen.queryByRole('list')).toBeNull();
-      // eslint-disable-next-line testing-library/no-node-access -- looking for a scrolling ancestor
-      expect(notice.closest('.overflow-y-auto')).toBeNull();
+      const notice = getNotice();
+      expect(within(screen.getByRole('list')).queryByRole('note')).toBeNull();
+      expect(
+        within(screen.getByRole('list')).queryByText(/We couldn't check/),
+      ).toBeNull();
+      expect(notice).toBeTruthy();
     });
   });
 
@@ -503,7 +528,7 @@ describe('ShareDependenciesSection', () => {
       }
     });
 
-    it('lets the popover slot cap the block on a narrow screen without sideways overflow, the rows scrolling inside the lists', () => {
+    it('lets the popover slot cap the block on a narrow screen without sideways overflow, the slot being the only scroller', () => {
       render(
         <div style={{ width: 320 }}>
           <SharePopover
@@ -531,7 +556,8 @@ describe('ShareDependenciesSection', () => {
       // eslint-disable-next-line testing-library/no-node-access
       const slot = included.parentElement as HTMLElement;
       expect(slot.className).toContain('overflow-x-clip');
-      expect(slot.className).not.toContain('overflow-y');
+      expect(slot.className).toContain('overflow-y-auto');
+      expect(slot.className).toContain('*:shrink-0');
       expect(slot.className).toContain('max-w-full');
       expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
       expect(

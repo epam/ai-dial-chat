@@ -75,12 +75,16 @@ note, for content about what the link grants besides the shared item (the
 host decides what it holds; the popover knows nothing about it). It renders in
 a flex column capped at `40vh` that never overflows sideways and uses logical
 spacing only, so the link and the actions stay at the top and reachable on a
-phone. The container does not scroll itself: its children share the capped
-height, so a host that wants a long list to scroll gives that list `min-h-0`
-and its own scrolling (`PublishDependenciesList` from
-`@epam/ai-dial-publish-panel` does it with `isListScrollable`, leaving its
-heading and description in place). The lib hardcodes no colour or typography
-there: the slot's own content brings its own.
+phone. The container is the slot's only scroller: its children keep their
+content height (`*:shrink-0`) and scroll together, headings included, so a
+host's lists need no scrolling of their own. While the content is taller than
+the cap the container becomes a keyboard-focusable `region` named by
+`labels.dependenciesRegionLabel` (default `'What the link includes'`), so arrow
+keys scroll it; while it fits, or holds only visually hidden live regions, it
+has no role, name or tab stop. Overflow is measured with `useIsVerticallyClamped`
+from `@epam/ai-dial-chat-shared` (a `ResizeObserver` on the container, which
+changes size whenever the content crosses the cap). The lib hardcodes no colour
+or typography there: the slot's own content brings its own.
 
 The popover's status region never repeats the slot's text; a slot that updates
 over time keeps its own live regions mounted. While the slot holds only

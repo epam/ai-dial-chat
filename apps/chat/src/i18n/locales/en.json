@@ -1602,6 +1602,7 @@
     "dependenciesNotSharedAnnouncement_other": "{{count}} items cannot be shared",
     "dependenciesIncompleteNotice": "We couldn't check what this {{entity}} depends on. Some items may not be shared.",
     "dependenciesLoading": "Checking what is included…",
+    "dependenciesRegionLabel": "What the link includes",
     "includeDependenciesLabel": "Also share the agents and other items this conversation uses",
     "includeDependenciesHint": "Turn this off to share only the conversation and its files. Agents and their items may limit how many people can open the link.",
     "invitationAcceptError": "This share link is invalid or has expired.",

@@ -449,7 +449,7 @@ The reason is DIAL Core's per-resource accepted-user cap (default 10 for an appl
 
 ### Requirement: The share popover shows the dependency sections its host supplies
 
-`SharePopover` SHALL accept an optional slot (`dependenciesSlot`) and render it at the bottom of its content, after the expiry note, in a container whose height is capped and that does not scroll itself, so the link and its actions stay at the top and the host's lists scroll their own rows. The popover knows nothing about what the slot holds. The host application SHALL fill it, for an application and for a conversation (both the catalog and the conversation popover containers), with two sections fed by the answer, drawn in the compact density of the publish panel's list (a 32 px icon, one typography step smaller, tighter rows) and with only the rows scrolling, so each section's heading and description stay in place:
+`SharePopover` SHALL accept an optional slot (`dependenciesSlot`) and render it at the bottom of its content, after the expiry note, in a container whose height is capped (`max-h-[40vh]`) and that is the slot's only vertical scroller (`overflow-y-auto`, with the sideways clip kept), so the link and its actions stay at the top and everything the host puts in the slot, headings included, scrolls together; no heading is sticky. Every child of the container SHALL keep its content height (`*:shrink-0`), so no list, heading or notice can be squeezed to nothing or overlap another. The popover knows nothing about what the slot holds. The host application SHALL fill it, for an application and for a conversation (both the catalog and the conversation popover containers), with two sections fed by the answer, drawn in the compact density of the publish panel's list (a 32 px icon, one typography step smaller, tighter rows), which does not scroll by itself:
 
 - **Included in the link**, shown when `shared` is not empty: the publish panel's `Published` row layout (type label over the name, icon, no per-row reason). Title `share.dependenciesIncludedTitle` ("Included in the link"). Description `share.dependenciesIncludedDescription` ("People who open the link can also view these items, so this {{entity}} works for them."), the same whatever access level is selected, because every dependency is granted `READ` only.
 - **Not shared**, shown when `notShared` is not empty: the publish panel's `Warning` layout. Title `share.dependenciesNotSharedTitle` ("Not shared"); description `share.dependenciesNotSharedDescription` ("These items can't be shared: they belong to other people or are no longer available. This {{entity}} may not work fully for people who open the link."), which covers both reasons, `notOwned` and `unavailable`.
@@ -458,7 +458,7 @@ When the answer's `hasUnexpandedApplications` is `true`, the "Included in the li
 
 The sections are shown for an item whose id starts with `applications/` or `conversations/` and for no other kind of item, including the other catalog items and projects that use the same popover container.
 
-`{{entity}}` is the existing noun keys `publish.dependenciesEntityApplication` and `publish.dependenciesEntityConversation`. When `isComplete` is `false` the host SHALL show, instead of the two sections, a kit `Notification` with `share.dependenciesIncompleteNotice` ("We couldn't check what this {{entity}} depends on. Some items may not be shared."). The text SHALL be announced once, by a visually hidden `LiveRegion` that stays mounted before the notice appears and carries the same text while it is shown; the visible `Notification` SHALL be static content (`role="note"`), not a second live region. Row type labels reuse `publish.dependenciesType*`. A section is not rendered for an empty list, and an item with no dependencies shows nothing new. The Quick-App-only note `share.nestedItemsNote` SHALL no longer be passed by the app and its key SHALL be removed; `SharePopover` keeps its optional `nestedItemsNote` label for other hosts.
+`{{entity}}` is the existing noun keys `publish.dependenciesEntityApplication` and `publish.dependenciesEntityConversation`. When `isComplete` is `false` the host SHALL show a kit `Notification` with `share.dependenciesIncompleteNotice` ("We couldn't check what this {{entity}} depends on. Some items may not be shared."). The text SHALL be announced once, by a visually hidden `LiveRegion` that stays mounted before the notice appears and carries the same text while it is shown; the visible `Notification` SHALL be static content (`role="note"`), not a second live region. The notice SHALL be drawn together with the two sections, fed by what the backend did report (`shared`, `notShared` and the nested-dependencies note as received), because an incomplete answer still lists what was granted and skipped. The notice still waits for the loading skeleton to end, as before. Row type labels reuse `publish.dependenciesType*`. A section is not rendered for an empty list, and an item with no dependencies shows nothing new. The Quick-App-only note `share.nestedItemsNote` SHALL no longer be passed by the app and its key SHALL be removed; `SharePopover` keeps its optional `nestedItemsNote` label for other hosts.
 
 When a request fails (a network error or a `422`), the dependency lists SHALL NOT stay on screen beside the error text. While a new access level is loading the lists stay, with the same description.
 
@@ -515,7 +515,7 @@ The visual design is a first pass built from the publish panel's list and the ki
 
 - **GIVEN** an answer with `isComplete: false`
 - **WHEN** the popover renders
-- **THEN** the notice is shown and neither section is rendered
+- **THEN** the notice is shown above the sections for the `shared` and `notShared` entries the answer holds, and the nested note appears when `hasUnexpandedApplications` is `true`
 
 #### Scenario: A conversation popover
 
@@ -573,7 +573,7 @@ When the sharer changes the access level and a new link is created, the lists SH
 
 ### Requirement: The dependency sections are direction-, keyboard- and phone-safe
 
-The dependency sections SHALL use logical layout properties and mirror nothing but directional icons (the rows have none), and SHALL stay in reading order for a keyboard and screen-reader user: the sections follow the link controls and are announced by their title. The slot in `libs/share` SHALL hardcode no color or typography; the sections take theirs from the publish panel's list props and the kit. On a phone-width screen the rows of the lists SHALL scroll inside the popover under their headings, nothing SHALL overflow horizontally, and the link and its actions SHALL stay reachable above them.
+The dependency sections SHALL use logical layout properties and mirror nothing but directional icons (the rows have none), and SHALL stay in reading order for a keyboard and screen-reader user: the sections follow the link controls and are announced by their title. The slot in `libs/share` SHALL hardcode no color or typography; the sections take theirs from the publish panel's list props and the kit. On a phone-width screen the slot SHALL scroll as one block inside the popover, nothing SHALL overflow horizontally, and the link and its actions SHALL stay reachable above it. While the slot's content is taller than its cap, the slot container SHALL be a keyboard-focusable scroll region: `tabIndex` 0, `role="region"` and an accessible name, so arrow keys scroll it and the popover's Tab trap includes it. The name comes from the optional label `dependenciesRegionLabel` of `SharePopover`'s `labels` (default "What the link includes"), which the app fills with `share.dependenciesRegionLabel` in both popover containers. While the content fits, or the slot holds only visually hidden live regions, the container SHALL have no role, name or tab stop. Overflow SHALL be measured with the existing `useIsVerticallyClamped` hook of `libs/chat-shared`, which observes the container's size with a `ResizeObserver` and disconnects on unmount; the container changes size exactly when its content crosses the cap. A control inside the slot, such as the conversation popover's checkbox, stays its own tab stop.
 
 #### Scenario: Arabic locale
 
@@ -583,19 +583,36 @@ The dependency sections SHALL use logical layout properties and mirror nothing b
 #### Scenario: Phone width
 
 - **WHEN** the popover renders at a phone width with several dependencies
-- **THEN** the rows of each list scroll vertically inside the popover while its heading and description stay visible, and the page does not scroll horizontally
+- **THEN** the slot scrolls vertically inside the popover as one block, headings and rows together, and the page does not scroll horizontally
 
-### Requirement: The publish panel's dependency list offers a compact density and scrollable rows
+#### Scenario: Overflowing slot is a focusable region
 
-`PublishDependenciesList` (`libs/publish-panel`) SHALL accept two optional props, both additive: `density`, a value of the string enum `PublishDependenciesDensity` (`Default`, `Compact`; default `Default`), and `isListScrollable` (a boolean, default `false`). The enum SHALL be exported from the lib's index next to `PublishDependenciesAppearance`, no existing export SHALL be renamed, and with neither prop the list SHALL render exactly as before, so the publish panels are unchanged.
+- **GIVEN** a slot whose content is taller than its cap
+- **WHEN** the sharer presses Tab from the Copy button
+- **THEN** the slot container, named "What the link includes", takes focus and arrow keys scroll it, and the next Tab reaches the first control inside it
+
+#### Scenario: Fitting slot is not a tab stop
+
+- **GIVEN** a slot whose content fits, or that holds only visually hidden live regions
+- **WHEN** the popover renders
+- **THEN** the container has no `tabindex`, role or name
+
+#### Scenario: The region follows the content
+
+- **WHEN** the content grows past the cap and later shrinks to fit
+- **THEN** the container becomes a focusable region and then a plain container again
+
+### Requirement: The publish panel's dependency list offers a compact density and does not scroll
+
+`PublishDependenciesList` (`libs/publish-panel`) SHALL accept an optional additive prop `density`, a value of the string enum `PublishDependenciesDensity` (`Default`, `Compact`; default `Default`). It has no scrolling prop: the list grows to its content and a host that bounds its height scrolls the whole block itself. The enum SHALL be exported from the lib's index next to `PublishDependenciesAppearance`, no existing export SHALL be renamed, and with neither prop the list SHALL render exactly as before, so the publish panels are unchanged.
 
 In the `Compact` density the list SHALL draw, in both appearances: a 32 px icon (a 24 px file glyph); the heading in `dial-small-semi-text`; the name in `dial-small-semi-text` (`Published`) or `dial-tiny-semi-text` (`Warning`); the location and version in `dial-tiny-text`; and row padding of `py-1.5` (`Published`) or `py-1` (`Warning`). The skeleton rows SHALL follow the same icon size and padding. A typography class given as a prop (`headingClassName`, `nameClassName`, `metaClassName`, `captionClassName`, `typeClassName`) SHALL always win over the density, and the list SHALL hardcode no color.
 
-When `isListScrollable` is `true` the section SHALL get `min-h-0` and the list of rows `min-h-0 overflow-x-hidden overflow-y-auto`, while the heading and the description or notification stay outside the scrolling element. Without a parent that bounds the section's height the list simply grows.
+The section and the list of rows SHALL carry no `min-h-0` or overflow class in any density or appearance.
 
 #### Scenario: Default density is unchanged
 
-- **WHEN** the list renders with neither `density` nor `isListScrollable`
+- **WHEN** the list renders without `density`
 - **THEN** its typography classes, row padding and icon sizes (32 px for `Warning`, 40 px for `Published`) are the ones it had before, and neither the section nor the list carries `min-h-0` or an overflow class
 
 #### Scenario: Compact density in both appearances
@@ -613,10 +630,10 @@ When `isListScrollable` is `true` the section SHALL get `min-h-0` and the list o
 - **WHEN** the list is loading in `Compact` density
 - **THEN** the skeleton's icons are 32 px and its rows use the compact padding
 
-#### Scenario: Only the rows scroll
+#### Scenario: The list does not scroll by itself
 
-- **WHEN** the list renders with `isListScrollable`
-- **THEN** the rows' list has the scrolling classes and the heading and the description are not inside it
+- **WHEN** the list renders in either appearance
+- **THEN** neither the section nor the rows' list carries a scrolling or `min-h-0` class
 
 ### Requirement: The sharing matrix and the recipient's access are documented
 

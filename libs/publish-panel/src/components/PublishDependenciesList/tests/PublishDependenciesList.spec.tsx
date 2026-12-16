@@ -523,56 +523,24 @@ describe('PublishDependenciesList — density', () => {
   });
 });
 
-describe('PublishDependenciesList — scrollable rows', () => {
-  it('scrolls only the rows when asked, leaving the heading and the description outside', () => {
-    render(
-      <PublishDependenciesList dependencies={[prompt]} isListScrollable />,
-    );
-
-    const section = screen.getByRole('region', {
-      name: 'Private dependencies',
-    });
-    const list = screen.getByRole('list');
-    expect(section.className).toContain('min-h-0');
-    expect(list.className).toContain('min-h-0');
-    expect(list.className).toContain('overflow-y-auto');
-    expect(list.className).toContain('overflow-x-hidden');
-    expect(section.className).not.toContain('overflow');
-    expect(list.className).toContain(PUBLISH_PANEL_CLASS.dependenciesList);
-    expect(
-      within(list).queryByRole('heading', { name: 'Private dependencies' }),
-    ).toBeNull();
-    expect(within(list).queryByRole('note')).toBeNull();
-  });
-
-  it('keeps the Published caption outside the scrolling rows', () => {
-    render(
-      <PublishDependenciesList
-        dependencies={[prompt]}
-        labels={{ ...publishedLabels, description: 'Granted with the link.' }}
-        isListScrollable
-      />,
-    );
-
-    expect(
-      within(screen.getByRole('list')).queryByText('Granted with the link.'),
-    ).toBeNull();
-    expect(screen.getByText('Granted with the link.')).toBeTruthy();
-  });
-
+describe('PublishDependenciesList — no scrolling of its own', () => {
   it.each([
-    ['by default', {}],
-    ['when switched off', { isListScrollable: false }],
-  ])('adds no scrolling classes %s', (_name, props) => {
-    render(<PublishDependenciesList dependencies={[prompt]} {...props} />);
+    ['Warning', {}],
+    ['Published', { labels: publishedLabels }],
+  ])(
+    'adds no scrolling or shrinking classes in the %s appearance',
+    (_name, props) => {
+      render(<PublishDependenciesList dependencies={[prompt]} {...props} />);
 
-    const section = screen.getByRole('region', {
-      name: 'Private dependencies',
-    });
-    expect(section.className).not.toContain('min-h-0');
-    expect(screen.getByRole('list').className).not.toContain('overflow');
-    expect(screen.getByRole('list').className).not.toContain('min-h-0');
-  });
+      const section = screen.getAllByRole('region')[0];
+      const list = screen.getByRole('list');
+      expect(section.className).not.toContain('min-h-0');
+      expect(section.className).not.toContain('overflow');
+      expect(list.className).not.toContain('overflow');
+      expect(list.className).not.toContain('min-h-0');
+      expect(list.className).toContain(PUBLISH_PANEL_CLASS.dependenciesList);
+    },
+  );
 });
 
 describe('PublishDependenciesList — loading', () => {

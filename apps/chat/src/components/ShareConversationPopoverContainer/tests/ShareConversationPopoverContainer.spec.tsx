@@ -104,6 +104,26 @@ describe('ShareConversationPopoverContainer', () => {
     );
   });
 
+  it('passes the accessible name of the dependency scroll region to SharePopover', () => {
+    mockUseShareLink();
+
+    render(
+      <ShareConversationPopoverContainer
+        conversationPath="path-1"
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(mockSharePopover).toHaveBeenCalledWith(
+      expect.objectContaining({
+        labels: expect.objectContaining({
+          dependenciesRegionLabel: ShareI18nKeys.DependenciesRegionLabel,
+        }),
+      }),
+      undefined,
+    );
+  });
+
   it('passes no expiry note when the share link has no expiresInDays', () => {
     mockUseShareLink({
       data: {

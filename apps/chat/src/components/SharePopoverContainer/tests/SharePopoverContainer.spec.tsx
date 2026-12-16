@@ -266,6 +266,26 @@ describe('SharePopoverContainer', () => {
     );
   });
 
+  it('passes the accessible name of the dependency scroll region to SharePopover', () => {
+    mockUseShareLink();
+    render(
+      <SharePopoverContainer
+        itemId="applications/b/App__1.0.0"
+        canEditAccess
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(mockSharePopover).toHaveBeenCalledWith(
+      expect.objectContaining({
+        labels: expect.objectContaining({
+          dependenciesRegionLabel: ShareI18nKeys.DependenciesRegionLabel,
+        }),
+      }),
+      undefined,
+    );
+  });
+
   it('passes translated QR copy and download labels to SharePopover', () => {
     mockUseShareLink();
     render(

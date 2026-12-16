@@ -395,7 +395,7 @@ const dependencies: PublishDependency[] = [
 
 The list is informational: rows are not interactive, and it never changes what the submit button does. The library receives the list as data and knows nothing of how it was found. A `PublishDependency` is `{ id, name, version?, type, location, iconUrl?, isFolder? }`, with `type` a `PublishDependencyType` (`Application`, `Toolset`, `Prompt`, `Skill`, `File`), shown as text next to the folder. `iconUrl` is the already-resolved icon of the entity: an application, toolset, prompt or skill shows it in `DeploymentIcon`, or the initials of its name when there is none, and a `File` shows the UI kit's `FileIcon`, whose glyph is picked from the extension in `name` (the folder glyph when `isFolder` is `true`). `location` is the folder path inside the owner's bucket, empty at the bucket root.
 
-Copy comes from `PublishPanelLabels.dependenciesLabels` (`PublishDependenciesLabels`): `title` (default `'Private dependencies'`), `description` (the host names the published entity in it, such as application or conversation; the default says "this item"), `appearance` (a `PublishDependenciesAppearance`: `Warning`, the default, with a warning notification and compact rows, or `Published`, for a host that publishes the listed dependencies together with the item and says so in `title` and `description`: a plain caption instead of the notification and rows with a 40px icon next to the type label over the name; the library does not know why a host picks one), `typeLabels` (default `'Application'`, `'Toolset'`, `'Prompt'`, `'Skill'`, `'File'`) and `getAnnouncement(count)`, the screen-reader text for the count, so a host can pluralise it in its own language. Colors come from `PublishPanelStyles.dependencies.colors` (`PublishDependenciesColors`: `headingText`, `nameText`, `metaText`, falling back to `--text-primary` and `--text-secondary`, and for `Published` also `captionText` falling back to `--text-secondary`, `typeText` falling back to `--text-visual-violet-1` and `divider` falling back to `--stroke-tertiary`). `PublishDependenciesList` can also be used on its own; it then takes `labels`, `styles`, `density` and `isListScrollable` (see below), and the typography classes `headingClassName` (default `'dial-body-semi-text'`), `nameClassName` (default `'dial-small-semi-text'`, or `'dial-body-semi-text'` for `Published`), `metaClassName` (default `'dial-small-text'`), and for `Published` `captionClassName` (default `'dial-tiny-text'`) and `typeClassName` (default `'dial-tiny-lead-semi-text'`, which also upper-cases the label).
+Copy comes from `PublishPanelLabels.dependenciesLabels` (`PublishDependenciesLabels`): `title` (default `'Private dependencies'`), `description` (the host names the published entity in it, such as application or conversation; the default says "this item"), `appearance` (a `PublishDependenciesAppearance`: `Warning`, the default, with a warning notification and compact rows, or `Published`, for a host that publishes the listed dependencies together with the item and says so in `title` and `description`: a plain caption instead of the notification and rows with a 40px icon next to the type label over the name; the library does not know why a host picks one), `typeLabels` (default `'Application'`, `'Toolset'`, `'Prompt'`, `'Skill'`, `'File'`) and `getAnnouncement(count)`, the screen-reader text for the count, so a host can pluralise it in its own language. Colors come from `PublishPanelStyles.dependencies.colors` (`PublishDependenciesColors`: `headingText`, `nameText`, `metaText`, falling back to `--text-primary` and `--text-secondary`, and for `Published` also `captionText` falling back to `--text-secondary`, `typeText` falling back to `--text-visual-violet-1` and `divider` falling back to `--stroke-tertiary`). `PublishDependenciesList` can also be used on its own; it then takes `labels`, `styles` and `density` (see below), and the typography classes `headingClassName` (default `'dial-body-semi-text'`), `nameClassName` (default `'dial-small-semi-text'`, or `'dial-body-semi-text'` for `Published`), `metaClassName` (default `'dial-small-text'`), and for `Published` `captionClassName` (default `'dial-tiny-text'`) and `typeClassName` (default `'dial-tiny-lead-semi-text'`, which also upper-cases the label).
 
 ### VersionHistorySection
 
@@ -631,7 +631,7 @@ const {
 
 `Default` and `Compact`: how much room each row of `PublishDependenciesList` takes, passed as its `density` prop (default `Default`, which is the layout of the publish panels). `Compact` suits a secondary block in a narrow surface such as a popover. In both appearances it draws a 32px icon (a 24px file glyph), steps the heading down to `'dial-small-semi-text'`, the name one step (`'dial-tiny-semi-text'` for `Warning`, `'dial-small-semi-text'` for `Published`) and the location and version to `'dial-tiny-text'`, and tightens the row padding (`py-1` for `Warning`, `py-1.5` for `Published`). The skeleton follows the same icon size and padding. The type label and the `Published` caption already use the tiny scale and stay. A typography class passed as a prop (`headingClassName`, `nameClassName`, `metaClassName`, `captionClassName`, `typeClassName`) always wins over the density.
 
-`isListScrollable` (default `false`) keeps the heading and the description or notification in place and scrolls only the rows (`min-h-0` on the section, `min-h-0 overflow-y-auto overflow-x-hidden` on the rows' list). It takes effect only inside a parent that bounds the section's height, for example a flex column with a `max-h`; without one the list simply grows.
+The list never scrolls itself: it grows to its content, so a host that bounds its height puts it in one scroll container together with its heading (the share popover's dependency slot does this).
 
 ```tsx
 import {
@@ -641,7 +641,7 @@ import {
   PublishDependencyType,
 } from '@epam/ai-dial-publish-panel';
 
-<div className="flex max-h-60 flex-col">
+<div className="flex max-h-60 flex-col overflow-y-auto">
   <PublishDependenciesList
     dependencies={[
       {
@@ -654,7 +654,6 @@ import {
     ]}
     labels={{ appearance: PublishDependenciesAppearance.Published }}
     density={PublishDependenciesDensity.Compact}
-    isListScrollable
   />
 </div>;
 ```

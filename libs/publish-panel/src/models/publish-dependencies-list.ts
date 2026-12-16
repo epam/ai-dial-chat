@@ -89,6 +89,4 @@ export interface PublishDependenciesListProps {
   styles?: PublishDependenciesStyles;
   /** Row size and typography step: `Compact` draws 32px icons, one typography step smaller and tighter rows, in both appearances; the typography props still win. Default: `PublishDependenciesDensity.Default`. */
   density?: PublishDependenciesDensity;
-  /** Whether only the rows scroll when the section is taller than the space its parent gives it: the heading and the description or notification stay in place. Needs a parent that bounds the section's height. Default: `false`. */
-  isListScrollable?: boolean;
 }

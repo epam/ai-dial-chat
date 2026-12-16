@@ -146,7 +146,6 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
   typeClassName = 'dial-tiny-lead-semi-text',
   styles: stylesProp = {},
   density = PublishDependenciesDensity.Default,
-  isListScrollable = false,
 }) => {
   const headingId = useId();
   const {
@@ -379,7 +378,6 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
           className={mergeClasses(
             'flex flex-col',
             isPublished ? 'gap-2' : 'gap-3',
-            isListScrollable && 'min-h-0',
             PUBLISH_PANEL_CLASS.dependencies,
           )}
           style={cssVars}
@@ -402,12 +400,7 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
               role="note"
             />
           )}
-          <ul
-            className={mergeClasses(
-              isListScrollable && 'min-h-0 overflow-x-hidden overflow-y-auto',
-              PUBLISH_PANEL_CLASS.dependenciesList,
-            )}
-          >
+          <ul className={PUBLISH_PANEL_CLASS.dependenciesList}>
             {dependencies.map(
               isPublished ? renderPublishedRow : renderWarningRow,
             )}

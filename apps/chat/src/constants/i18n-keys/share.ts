@@ -30,6 +30,7 @@ export enum ShareI18nKeys {
   DependenciesNotSharedAnnouncement = 'share.dependenciesNotSharedAnnouncement',
   DependenciesIncompleteNotice = 'share.dependenciesIncompleteNotice',
   DependenciesLoading = 'share.dependenciesLoading',
+  DependenciesRegionLabel = 'share.dependenciesRegionLabel',
   IncludeDependenciesLabel = 'share.includeDependenciesLabel',
   IncludeDependenciesHint = 'share.includeDependenciesHint',
   InvitationAcceptError = 'share.invitationAcceptError',

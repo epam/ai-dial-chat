@@ -32,10 +32,10 @@ interface Props {
 const NO_DEPENDENCIES: PublishDependency[] = [];
 
 /**
- * The dependency block of the share popover: compact "Included in the link" and "Not shared" lists whose rows scroll under a heading that stays, one skeleton for both
+ * The dependency block of the share popover: compact "Included in the link" and "Not shared" lists, one skeleton for both
  * while the first answer is awaited, and a notice when the dependencies could not be fully read. The notice is announced
- * through an always-mounted live region and drawn as static content. Both lists stay mounted so their announcement
- * regions exist before their text changes.
+ * through an always-mounted live region and drawn as static content, above the lists the backend did report. Both lists stay
+ * mounted so their announcement regions exist before their text changes. The popover's slot scrolls the whole block.
  */
 const ShareDependenciesSection: FC<Props> = ({
   dependencies,
@@ -47,14 +47,10 @@ const ShareDependenciesSection: FC<Props> = ({
   /* Same flag and options as the list's own timing, so the notice waits out the skeleton exactly as the rows do. */
   const { showContent } = useSkeletonTiming(isFirstLoad);
   const isIncomplete = dependencies != null && !dependencies.isComplete;
-  const shared = isIncomplete
-    ? NO_DEPENDENCIES
-    : (dependencies?.shared ?? NO_DEPENDENCIES);
-  const notShared = isIncomplete
-    ? NO_DEPENDENCIES
-    : (dependencies?.notShared ?? NO_DEPENDENCIES);
+  const shared = dependencies?.shared ?? NO_DEPENDENCIES;
+  const notShared = dependencies?.notShared ?? NO_DEPENDENCIES;
   const hasUnexpandedApplications =
-    !isIncomplete && (dependencies?.hasUnexpandedApplications ?? false);
+    dependencies?.hasUnexpandedApplications ?? false;
 
   const isNoticeShown = isIncomplete && showContent;
   const noticeText = t(ShareI18nKeys.DependenciesIncompleteNotice, {
@@ -85,13 +81,11 @@ const ShareDependenciesSection: FC<Props> = ({
         isLoading={isFirstLoad}
         labels={labels.included}
         density={PublishDependenciesDensity.Compact}
-        isListScrollable
       />
       <PublishDependenciesList
         dependencies={notShared}
         labels={labels.notShared}
         density={PublishDependenciesDensity.Compact}
-        isListScrollable
       />
     </>
   );

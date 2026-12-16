@@ -89,11 +89,11 @@ Notes on the matrix:
 
 - If the application cannot be read, the link is created with the application alone and both lists are empty.
 - If only its type schema cannot be fetched, the prompts attached as `dial-prompt` skills and the icon, which come from the application body, are still granted.
-- In both cases the failure is logged as a warning without a token, and the popover shows "We couldn't check what this application depends on. Some items may not be shared." instead of the two lists.
+- In both cases the failure is logged as a warning without a token, and the popover shows "We couldn't check what this application depends on. Some items may not be shared." above the lists, which still show what the answer reports as granted and skipped.
 
 Reading a conversation stays **fail-closed**: a failed or empty read fails link creation through the usual DIAL Core error mapping and DIAL Core is not asked to share. The hidden-model check runs first (`403` with `code: conversationModelHidden`).
 
-The popover (`SharePopover`'s `dependenciesSlot`, filled by `SharePopoverContainer` for ids starting with `applications/` and by `ShareConversationPopoverContainer` for conversations) shows "Included in the link" and "Not shared" under the expiry note, one loading skeleton until the first answer arrives, and keeps the lists on screen while a new access level loads. Both lists use the compact density of `PublishDependenciesList`, and only their rows scroll inside the popover: the headings and descriptions stay in place, and the block never overflows sideways.
+The popover (`SharePopover`'s `dependenciesSlot`, filled by `SharePopoverContainer` for ids starting with `applications/` and by `ShareConversationPopoverContainer` for conversations) shows "Included in the link" and "Not shared" under the expiry note, one loading skeleton until the first answer arrives, and keeps the lists on screen while a new access level loads. Both lists use the compact density of `PublishDependenciesList`, which does not scroll by itself. The slot container (`max-h-[40vh]`, children `shrink-0`) is the only scroller, so headings and rows scroll together and nothing overlaps; it never overflows sideways. While its content is taller than the cap it is a keyboard-focusable `region` named "What the link includes" (`share.dependenciesRegionLabel`), so arrow keys scroll it and the popover's Tab trap includes it; while the content fits it is not a tab stop.
 
 ## What DIAL Core checks
 

@@ -47,6 +47,8 @@ export interface SharePopoverLabels {
   loadingLabel?: string;
   /** Error message shown when share-link creation fails. */
   errorTitle?: string;
+  /** Accessible name of the dependency slot's scroll region, set only while its content is taller than the space the popover gives it, so a keyboard user can focus and scroll it. Defaults to `"What the link includes"`. */
+  dependenciesRegionLabel?: string;
 }
 
 /** CSS custom-property overrides for `SharePopover` and its descendants (`AccessControl`, `LinkView`). */
