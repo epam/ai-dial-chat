@@ -39,6 +39,10 @@ const delayed = (response: FakeResponse): Promise<FakeResponse> =>
 
 /* Every ADAS answer arrives after ADAS_DELAY_MS: schema, then the queries. */
 const slowAdas = (recorded: RecordedRequest): Promise<FakeResponse> => {
+  /* No hourly rollup for the caller: the history reads dial_usage_log. */
+  if (recorded.path === '/v1/queries/entities/schema/user_usage_hourly') {
+    return delayed({ status: 404 });
+  }
   if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
     return delayed({ status: 200, body: { fields: [{ name: 'deployment' }] } });
   }
@@ -164,6 +168,46 @@ describe('UserUsageHistoryController request timing (integration)', () => {
     expect(phases.chat.sum).toBeCloseTo(
       phases.total.sum - phases.analytics.sum,
       10,
+    );
+  });
+
+  it('records the rollup reads as analytics steps when the caller can read the rollup', async () => {
+    analytics.setHandler((recorded) =>
+      recorded.path === '/v1/queries/entities/schema/user_usage_hourly'
+        ? delayed({
+            status: 200,
+            body: {
+              fields: [
+                'user_hash',
+                'hour',
+                'root_deployment',
+                'deployment',
+                'spend',
+                'requests',
+              ].map((name) => ({ name })),
+            },
+          })
+        : slowAdas(recorded),
+    );
+    const before = await getPhases();
+    const sentBefore = analytics.requests.length;
+
+    const response = await request(app.getHttpServer())
+      .get(`${HISTORY_PATH}?period=today`)
+      .expect(200);
+
+    expect(response.body).toMatchObject({ available: true });
+    const sent = analytics.requests.slice(sentBefore);
+    expect(sent.map((recorded) => recorded.path)).toEqual([
+      '/v1/queries/entities/schema/user_usage_hourly',
+      '/v1/queries/execute',
+      '/v1/queries/execute',
+    ]);
+    const after = await getPhases();
+    expect(after.analytics.count - before.analytics.count).toBe(1);
+    expect(after.core.sum - before.core.sum).toBe(0);
+    expect(after.analytics.sum - before.analytics.sum).toBeGreaterThanOrEqual(
+      (2 * ADAS_DELAY_MS - 10) / 1000,
     );
   });
 });

@@ -339,6 +339,46 @@ _Source: [`auth-diagrams/08-toolset-signin-interrupt.mmd`](./auth-diagrams/08-to
 - **Toolsets** — a `toolset/signin` event, handled by `apps/chat-api/src/toolsets/` (`POST /api/v1/toolsets/{name}/login|logout`). These authentication endpoints accept both bucket-qualified toolset references and bucketless platform deployment IDs, including applications configured as toolsets. The BFF derives the upstream `url` from the route parameter and percent-decodes it for Core's credential API without adding a bucket or resource prefix to platform IDs.
 - **Application external services** — an `external-service/signin` event (`params.url` identifying an `applications/{bucket}/{app}/external_services/{serviceId}` resource), handled by `apps/chat-api/src/external-services/` (`GET /api/v1/external-services/{appId}/{serviceId}`, `POST .../signin`, `POST .../signout`), proxying DIAL Core's `GET /v1/applications/{appId}/external-services/{id}` and `POST /v1/ops/external-service/signin|signout`.
 
+The client channel also recognizes `resource/consent` questions. Its parser keeps
+the original RPC id and takes the asking application from everything before the
+last slash. The provider immediately reports `denied` if that identity differs
+from `params.application` or if the host disabled the live-interaction overlay.
+Decline answers only the current questions: a new valid event with a different
+RPC id can show the dialog immediately, with no refusal cooldown. Replayed ids
+remain deduplicated on the current channel. Failed automatic denials are swallowed
+without retry. Other valid questions become consent rows
+in the shared interrupt dialog and pin the channel until answered.
+The headless `useResourceConsentInterrupt` independently denies foreign targets
+before grouping or loading, using the same self-consent policy as the provider.
+It groups valid questions by application, using the row id as the single identity
+for status reads and grants, loads
+status through the BFF consent adapter, grants before reporting success, and
+offers report-only retry for network/server failures and HTTP `408`/`429`.
+Questions arriving during a denial report or its retry wait stay undecided;
+after those declined reports finish, they appear as a fresh consent row with
+reloaded access details. Retry reports only the ids declined by that decision.
+Other consent report `4xx`
+releases the provider's event and is rethrown for an expiry announcement;
+sign-in report failures retain their existing pending behavior.
+
+The consent hook suppresses resolved duplicates only while the request remains
+pending. After that event leaves the pending list, a later completion can reuse
+the same RPC id on the same channel and gets a fresh consent row. A late report
+acknowledgement for an already-removed request does not retain its id.
+
+The app-edge consent hook binds the BFF read and grant operations; the catalog
+receives only resolved names, icon URLs, origins, rights and translated labels.
+A consent row keeps its identity and Decline action real while access details
+load behind an independently timed kit skeleton. Separate always-mounted live
+regions announce consent outcomes and sign-in/loading progress, so unrelated
+sign-in changes do not repeat the last consent outcome.
+One consent has a Decline/Allow footer; mixed
+lists use a request-count title and independent actions. Explicit Decline and
+"Skip the rest" report denied for their current questions. Failed grants also
+report denied. Pending reports can only
+retry the existing decision, never grant twice or switch an allowed decision
+to a refusal.
+
 Application external-service metadata supports `DIAL_NATIVE`, but its per-service
 `signin`/`signout` endpoints do not. For this type, Chat opens the existing
 `offline-credentials` OAuth flow, reserves the popup synchronously before fetching

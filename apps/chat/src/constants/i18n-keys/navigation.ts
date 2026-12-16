@@ -9,4 +9,5 @@ export enum NavigationI18nKeys {
   CollapseSidebar = 'navigation.collapseSidebar',
   ExpandSidebar = 'navigation.expandSidebar',
   ResetTour = 'navigation.resetTour',
+  Appearance = 'navigation.appearance',
 }

@@ -43,6 +43,7 @@ export const Catalog: FC<CatalogProps> = ({
   renderToolbar,
   renderCard,
   cardHeight,
+  renderFavoriteCard,
   onToggleFavorite,
   isFavoriteVisible,
   columnVisibility,
@@ -362,7 +363,9 @@ export const Catalog: FC<CatalogProps> = ({
                 headingRowClassName,
             )}
           >
-            {!hidePageTitle && (
+            {/* An empty title renders no heading: an empty <h1> is announced
+                as a nameless heading. Create keeps the row's end on its own. */}
+            {!hidePageTitle && pageTitle !== '' && (
               <h1
                 className={mergeClasses(
                   typography?.pageHeadingFontClassName ?? 'dial-display2-text',
@@ -377,7 +380,7 @@ export const Catalog: FC<CatalogProps> = ({
                 className={
                   isFloatingCreateVisible
                     ? 'absolute inset-e-4 bottom-4 z-10'
-                    : undefined
+                    : 'ms-auto'
                 }
               >
                 <CreateButton
@@ -453,6 +456,7 @@ export const Catalog: FC<CatalogProps> = ({
                         detailsTexts?.removeFromFavoritesAriaLabel
                       }
                       isPaginationHidden={isFavoritesPaginationHidden}
+                      renderFavoriteCard={renderFavoriteCard}
                     />
                   </div>
                 )}

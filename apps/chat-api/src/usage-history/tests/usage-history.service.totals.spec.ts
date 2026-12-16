@@ -21,12 +21,12 @@ import {
   OWN_ROWS,
   pricedRow,
   queryKind,
+  REACHED_DEPLOYMENT,
   rows,
   SCHEMA_WITH_BUDGET,
   SCHEMA_WITH_CLIENT,
   SCHEMA_WITHOUT_CLIENT,
   TOKEN,
-  unpricedAdas,
   withTokenColumns,
 } from './usage-history-service.fixtures';
 
@@ -82,59 +82,40 @@ describe('UsageHistoryService', () => {
     vi.restoreAllMocks();
   });
 
-  describe('priced rows', () => {
-    const ZERO_MONTH = {
-      available: true,
-      period: {
-        name: 'month',
-        from: '2026-11-01T00:00:00.000Z',
-        to: '2026-11-03T10:00:00.000Z',
-      },
-      currency: 'USD',
-      totals: { spend: 0, requests: 0 },
-      daily: ['2026-11-01', '2026-11-02', '2026-11-03'].map((date) => ({
-        date,
-        spend: 0,
-        requests: 0,
-        byModel: {},
-        byClient: {},
-      })),
-      byModel: [],
-      byClient: [],
-    };
-
-    it('counts no request, day, group or latest request for root spans that all failed', async () => {
-      analytics.setHandler(unpricedAdas(SCHEMA_WITH_CLIENT, 'total_price'));
-
-      const body = await history();
-
-      expect(body).toEqual(ZERO_MONTH);
-      expect('latestRequestAt' in body).toBe(false);
-      expect(executed(analytics).sort()).toEqual(
-        ['clients', 'daily', 'ranking'].sort(),
+  describe('counted rows', () => {
+    it('asks for every root span that reached a deployment, with a price test only in the token totals', async () => {
+      analytics.setHandler(
+        adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
       );
-      for (const filter of executedFilters(analytics)) {
-        expect(filter).toContain(pricedRow('total_price'));
+
+      await history();
+
+      for (const request of analytics.requests.filter(
+        ({ path }) => path === '/v1/queries/execute',
+      )) {
+        const body = JSON.stringify(request.body);
+        const isTokens = queryKind(request.body) === 'tokens';
+        expect(body.includes(REACHED_DEPLOYMENT)).toBe(!isTokens);
+        expect(body.includes(pricedRow('deployment_price'))).toBe(isTokens);
+        expect(body).not.toContain(pricedRow('total_price'));
       }
     });
 
-    it('counts no request for paid budget rows without a price', async () => {
+    it('asks for every paid row of a budget, with a price test only in the token totals', async () => {
       analytics.setHandler(
-        unpricedAdas(SCHEMA_WITH_BUDGET, 'deployment_price'),
+        adas({ schema: withTokenColumns(SCHEMA_WITH_BUDGET) }),
       );
 
-      const body = await service.getUsageHistory(
-        TOKEN,
-        UsageHistoryPeriod.Month,
-        BUDGET,
-      );
+      await service.getUsageHistory(TOKEN, UsageHistoryPeriod.Month, BUDGET);
 
-      expect(body).toEqual({
-        ...ZERO_MONTH,
-        budget: { ...BUDGET, breakdown: 'model' },
-      });
+      const priced = analytics.requests
+        .filter((request) => request.path === '/v1/queries/execute')
+        .filter((request) =>
+          JSON.stringify(request.body).includes(pricedRow('deployment_price')),
+        )
+        .map((request) => queryKind(request.body));
+      expect(priced).toEqual(['tokens']);
       for (const filter of executedFilters(analytics)) {
-        expect(filter).toContain(pricedRow('deployment_price'));
         expect(filter).toContain('"value":"paid"');
       }
     });
@@ -195,17 +176,18 @@ describe('UsageHistoryService', () => {
       expect(tokenWarnings()).toEqual([]);
     });
 
-    it('makes exactly seven calls in three steps for a whole history', async () => {
+    it('makes exactly eight calls in four steps for a whole history on the log path', async () => {
       analytics.setHandler(
         adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
       );
 
       await history();
 
-      expect(analytics.requests).toHaveLength(7);
-      expect(analytics.requests[0].path).toBe(
+      expect(analytics.requests).toHaveLength(8);
+      expect(analytics.requests.slice(0, 2).map((r) => r.path)).toEqual([
+        '/v1/queries/entities/schema/user_usage_hourly',
         '/v1/queries/entities/schema/dial_usage_log',
-      );
+      ]);
       const order = executed(analytics);
       expect(order.indexOf('dailyModels')).toBeGreaterThan(
         Math.max(order.indexOf('daily'), order.indexOf('ranking')),
@@ -264,7 +246,7 @@ describe('UsageHistoryService', () => {
       expect(body.available).toBe(true);
       expect('tokens' in body).toBe(false);
       expect(executed(analytics)).not.toContain('tokens');
-      expect(analytics.requests).toHaveLength(6);
+      expect(analytics.requests).toHaveLength(7);
       expect(tokenWarnings()).toHaveLength(1);
       expect(tokenWarnings()[0]).toContain('cache_creation_tokens');
       expect(tokenWarnings()[0]).toContain('(month)');

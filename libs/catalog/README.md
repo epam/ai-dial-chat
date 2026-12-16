@@ -234,6 +234,11 @@ confirmation step and calls them only once the user confirms:
 />
 ```
 
+An empty `titles.pageTitle` renders no heading at all, so a host that wants
+the Create button alone on the title row passes `titles={{ pageTitle: '' }}`
+and gets no empty `<h1>`; Create stays at the row's inline end.
+`hidePageTitle` drops the whole title row instead.
+
 #### Read-only mode
 
 `isReadonly` turns the whole catalog into a pure browsing surface. It is a
@@ -433,6 +438,21 @@ const renderToolbar = ({
 />;
 ```
 
+#### The grid card's favorite star
+
+An unstarred grid card hides its outline star until the card is hovered or
+keyboard focus is inside it; a mouse click does not reveal it. Devices without
+hover have no way to reveal it, so the star stays hidden there unless the host
+shows it at rest through `--cat-card-empty-star-opacity` (default `0`):
+
+```css
+@media (hover: none) {
+  .dial-catalog-card {
+    --cat-card-empty-star-opacity: 1;
+  }
+}
+```
+
 #### Replacing the Browse cards
 
 The cards of the Browse grid are built in. A host that needs a different card
@@ -440,6 +460,15 @@ design passes `renderCard`, which draws each card in its place, together with
 `cardHeight`. It is called for every visible cell with the item, the search
 `query`, `isSelected`, `isReadonly`, the `activeTab` and an `onClick` that opens
 the item as the built-in card does (absent when the grid has no click handler).
+
+It also receives the favorite state the built-in card's star uses, so a custom
+card can draw its own star without a second favorites lookup:
+
+- `isStarred` is the item's `isStarred`;
+- `isFavoriteVisible` is `false` when the catalog is read-only or
+  `isFavoriteVisible(item)` returns `false`;
+- `onToggleFavorite(isStarred)` reports the new state to the catalog's
+  `onToggleFavorite(id, isStarred)`; it is absent when the star is not visible.
 
 The grid keeps owning the cell, its size and the virtualization, so:
 
@@ -464,6 +493,59 @@ const renderCard = ({ item, onClick }: CatalogCardRenderProps) => (
   favorites={favoriteItems}
   renderCard={renderCard}
   cardHeight={180}
+/>;
+```
+
+#### Drawing the favorite cards
+
+The Favorites strip draws each favorite with the built-in `FavoriteCard`
+(logo, entity type, name, version, last used and star). A host whose design
+differs passes `renderFavoriteCard` (on `Catalog`, which forwards it, or on
+`Favorites` directly). It is called for every favorite the strip renders with
+`{ item, isSelected, isStarred, isLeaving, isFavoriteVisible, onToggleFavorite, onClick }`:
+
+- `onClick` opens the item as the built-in card does; it is absent when the
+  strip has no click handler and while the card is leaving;
+- `onToggleFavorite(isStarred)` stars or unstars the item. `false` plays the
+  strip's fade-out first (`isLeaving` turns `true`, `isStarred` `false`) and
+  reports `onToggleFavorite(item.id, false)` to the host once it ends; `true`
+  reports at once. It is absent when `isFavoriteVisible` is `false`;
+- the strip keeps owning each card's cell: `data-card-id`, the public
+  `dial-catalog-favorite-card` class, keys, the page fade-in, the mobile row
+  snap and the fade-out. Draw only the card inside it, including its own
+  accessible name, keyboard activation, focus ring and selected look;
+- the strip sizes itself from its cards, so there is no height to set; the
+  loading skeleton keeps the built-in rows;
+- keep `renderFavoriteCard` stable (`useCallback`).
+
+Without `renderFavoriteCard` the built-in favorite cards render and nothing
+changes. `renderCard` does not affect the strip, and this slot does not affect
+the Browse grid.
+
+```tsx
+import {
+  Catalog,
+  type CatalogFavoriteCardRenderProps,
+} from '@epam/ai-dial-catalog';
+
+const renderFavoriteCard = ({
+  item,
+  isStarred,
+  onToggleFavorite,
+  onClick,
+}: CatalogFavoriteCardRenderProps) => (
+  <MyFavoriteCard
+    item={item}
+    isStarred={isStarred}
+    onToggleFavorite={onToggleFavorite}
+    onClick={onClick}
+  />
+);
+
+<Catalog
+  items={items}
+  favorites={favoriteItems}
+  renderFavoriteCard={renderFavoriteCard}
 />;
 ```
 
@@ -1249,6 +1331,18 @@ import type { CatalogItem } from '@epam/ai-dial-catalog';
 
 See `DetailsPanelProps` (and its `texts` / `styles` overrides) in the Types
 section below; a skills-scoped wrapper lives in `@epam/ai-dial-skills`.
+
+The panel's inline padding — header, tabs, tab content, the credentials block,
+the credentials management view and an `ApplicationCredentials` section drawn
+through `renderCredentials` (its skeleton included) — reads `--cat-details-padding-inline`
+(default `1.5rem`). Set it on the panel's public class to change every edge at
+once:
+
+```css
+.dial-catalog-details-panel {
+  --cat-details-padding-inline: 1rem;
+}
+```
 
 #### The Manage menu, and the last action standing
 
@@ -2429,15 +2523,24 @@ A host embedding this package cannot style it through its CSS-module locals —
 they are hashed at build time — nor through DOM order or ARIA attributes, which
 are structure and accessibility contracts rather than styling ones. A card's
 `aria-label` is the item's own name, so it was never usable as a selector
-either. Five elements carry a stable public class:
+either. Ten elements carry a stable public class:
 
-| Key            | Class                        | Element                                                              |
-| -------------- | ---------------------------- | -------------------------------------------------------------------- |
-| `root`         | `dial-catalog-root`          | The catalog's `section` root, which carries the themed CSS variables |
-| `toolbar`      | `dial-catalog-toolbar`       | The toolbar above the results: title row, search, sort, view toggle  |
-| `card`         | `dial-catalog-card`          | One grid card, in every state — featured and selected are additive   |
-| `favoriteCard` | `dial-catalog-favorite-card` | One favorites card                                                   |
-| `listView`     | `dial-catalog-list-view`     | The list view's root: the grid card, or its empty state              |
+| Key                    | Class                                 | Element                                                              |
+| ---------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| `root`                 | `dial-catalog-root`                   | The catalog's `section` root, which carries the themed CSS variables |
+| `toolbar`              | `dial-catalog-toolbar`                | The toolbar above the results: title row, search, sort, view toggle  |
+| `card`                 | `dial-catalog-card`                   | One grid card, in every state — featured and selected are additive   |
+| `favorites`            | `dial-catalog-favorites`              | The Favorites strip's `section`, and its loading skeleton            |
+| `favoriteCard`         | `dial-catalog-favorite-card`          | One favorites card, built-in or drawn by `renderFavoriteCard`        |
+| `listView`             | `dial-catalog-list-view`              | The list view's root: the grid card, or its empty state              |
+| `detailsPanel`         | `dial-catalog-details-panel`          | The details side drawer                                              |
+| `detailsManageTrigger` | `dial-catalog-details-manage-trigger` | The details header's Manage button                                   |
+| `createMenu`           | `dial-catalog-create-menu`            | The mobile Create sheet's `role="menu"` list                         |
+| `createMenuSearch`     | `dial-catalog-create-menu-search`     | The mobile Create sheet's search row                                 |
+
+The Create sheet's menu now has a class, so a host selector such as
+`[role="menu"]:not([class])` stops matching it; select
+`.dial-catalog-create-menu` instead.
 
 ```tsx
 import { CATALOG_CLASS } from '@epam/ai-dial-catalog';
@@ -2566,8 +2669,64 @@ Its keyboard and Browse behavior is exercised by the packed scheduler consumer.
 
 `SigninInterruptDialog` is the non-dismissible popup a host shows while a running
 application or toolset waits for the user to sign in mid-flow. It has no close
-icon and ignores Escape and outside clicks; declining is the way out. An empty
-`rows` list renders nothing.
+icon and ignores Escape and outside clicks; declining is the way out. The popup
+closes when both `rows` and `consentRows` are empty; its hidden announcement
+region stays mounted so the final decision is still announced.
+
+`ResourceConsentOrigin` is exported for host-resolved consent presentation:
+`Own` (`'own'`), `Published` (`'published'`), `Administrators`
+(`'administrators'`) and `Shared` (`'shared'`). The host supplies the origin;
+the catalog never looks up the current user or the application's bucket.
+
+**Resource consent.** `consentRows` defaults to `[]`. Each exported
+`SigninConsentRow` model holds `id`, `displayName`, optional `iconUrl`, the full
+`applicationId`, `origin`, `isReadOnly`, `hasAdminRights`, `isLoading`, optional
+`loadErrorMessage`, `isProcessing`, `isReportRetry` and optional `errorMessage`.
+The internal memoized row receives only resolved values and callbacks; it never
+fetches data. One consent alone uses `consentTitle(name)` and Decline/Allow in the
+footer. Mixed lists and multiple consents use `multipleRequestsTitle(total)`
+and list consents after sign-ins. Sign-in-only titles and actions are unchanged.
+
+Bind `onAllowConsent`, `onRefuseConsent`, `onRetryConsentLoad` and
+`onRetryConsentReport` to the host's headless actions. Load errors retry only
+the access read; confirmation errors retry only the already-made decision.
+Allow is disabled until details load; Decline stays usable while they load.
+Processing disables both actions. A report retry cannot reverse the decision.
+"Skip the rest" calls `onDeclineAll`; the host denies both request kinds without
+remembering consent refusals. It is disabled while a consent is processing or
+awaiting a report retry, so it cannot reverse an in-flight grant.
+
+Only access details load behind a two-line kit skeleton, independently timed
+with `useSkeletonTiming` and crossfaded into content. Name, avatar, full id,
+origin and Decline remain real. The dialog's always-mounted `LiveRegion` sits
+outside the popup and announces timed loading, errors and the host's
+`statusMessage`, including after the last row closes. Actions stack on phones
+and use an inline row from 768px; identity and actions follow document direction.
+
+Consent labels and their English defaults are:
+
+| Label                          | Default                                                         |
+| ------------------------------ | --------------------------------------------------------------- |
+| `consentTitle(name)`           | `{{name}} wants access to your data`                            |
+| `multipleRequestsTitle(count)` | `{{count}} requests need your answer`                           |
+| `accessAll`                    | Access to all your data in DIAL with your rights                |
+| `accessReadOnly`               | Read only                                                       |
+| `accessAdminRights`            | Including administrator rights                                  |
+| `originOwn`                    | Your application                                                |
+| `originPublished`              | Published application                                           |
+| `originAdmin`                  | From administrators                                             |
+| `originShared`                 | Shared application                                              |
+| `allow`, `refuse`              | Allow, Decline                                                  |
+| `loadingLabel(name)`           | `Loading access details for {{name}}`                           |
+| `loadFailed`                   | Could not load access details. Try again.                       |
+| `reportFailed`                 | Could not confirm your answer. Try again.                       |
+| `grantFailed(name)`            | `Could not allow access for {{name}}. The request was refused.` |
+| `statusAllowed(name)`          | `Access allowed for {{name}}.`                                  |
+| `statusRefused(name)`          | `Access refused for {{name}}.`                                  |
+| `statusExpired(name)`          | `The request from {{name}} expired.`                            |
+
+Retry reuses `labels.retry`. Outcome label functions let hosts build
+`statusMessage` from their consent announcements.
 
 **One request.** With a single row, no `resolvedRows` and no `run`, the dialog
 is tailored to the row's `authenticationType` (`ToolsetAuthenticationType`):
@@ -2737,7 +2896,9 @@ back to generic text without it; each label defaults to its English text.
 (`--bg-layer-base`), `successText` (`--text-success`), `waitingBackground`
 (`--bg-layer-sunken`), `progressTrackBackground` (`--stroke-tertiary`) and
 `progressBarBackground` (`--text-success`) as `--cat-signin-*` custom properties
-inside the popup.
+inside the popup. `consentAccessText` sets the access text through
+`--cat-signin-consent-access-text`, defaulting to `--text-primary`. Consent rows
+reuse the existing card, identity, hint and error color channels.
 Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 (`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`),
 `hintClassName` (`'dial-small-text'`, also used for the version),
@@ -2745,6 +2906,9 @@ Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 heading), `waitingTitleClassName` (`'dial-body-semi-text'`, the waiting panel
 heading), `privacyClassName` (`'dial-tiny-text'`, the privacy note) and
 `progressClassName` (`'dial-tiny-text'`, the done count of the list).
+`consentAccessClassName` defaults to `'dial-small-text'`;
+`consentAvatarClassName` and `consentActionClassName` default to
+`'dial-small-semi-text'` for avatar initials and actions respectively.
 
 ## Responsive menus and details
 

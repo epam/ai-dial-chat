@@ -261,6 +261,7 @@ export * from './usage/has-configured-cost-limits';
 export * from './usage/map-usage-data-to-dashboard';
 export * from './usage/map-user-usage-to-model-limits';
 export * from './usage/usage-banner-source';
+export * from './usage/usage-limit-kind';
 export * from './usage/usage-period';
 export * from './usage/usage-reset-time';
 export * from './usage/usage-gauge';
@@ -324,6 +325,10 @@ export * from './conversation/conversation-list';
 export * from './skill-editor/useSkillFilePreviewSyncController';
 
 export * from './external-services/useExternalServiceLogin';
+export * from './resource-consent/origin';
+export * from './resource-consent/models';
+export * from './resource-consent/types';
+export * from './resource-consent/useResourceConsentInterrupt/useResourceConsentInterrupt';
 export * from './signin-interrupt/models';
 export * from './signin-interrupt/signin-row-info';
 export * from './signin-interrupt/types';

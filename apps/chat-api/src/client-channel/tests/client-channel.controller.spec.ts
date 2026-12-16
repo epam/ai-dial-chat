@@ -290,6 +290,34 @@ describe('ClientChannelController (integration)', () => {
       expect(service.report).not.toHaveBeenCalled();
     });
 
+    it('accepts a long resource/consent event id and forwards it', async () => {
+      // A Cyrillic application name: six percent-encoded characters per letter.
+      const appId = `applications/bucket/${'%D0%BF'.repeat(55)}__1.0`;
+      const id = `${appId}/31f3420e-ddda-4048-94aa-72c50849aa28`;
+      expect(id.length).toBeGreaterThan(256);
+
+      await request(app.getHttpServer())
+        .post('/api/v1/client-channel/report')
+        .set('X-DIAL-CLIENT-CHANNEL-ID', 'channel-1')
+        .send({ id, result: 'denied' })
+        .expect(200);
+
+      expect(service.report).toHaveBeenCalledWith(
+        TEST_USER.at,
+        'channel-1',
+        expect.objectContaining({ id, result: 'denied' }),
+      );
+    });
+
+    it('returns 400 when the event id is longer than 1024 characters', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/client-channel/report')
+        .set('X-DIAL-CLIENT-CHANNEL-ID', 'channel-1')
+        .send({ id: 'a'.repeat(1025), result: 'denied' })
+        .expect(400);
+      expect(service.report).not.toHaveBeenCalled();
+    });
+
     it('returns 400 when result is not success/denied', async () => {
       await request(app.getHttpServer())
         .post('/api/v1/client-channel/report')

@@ -93,17 +93,18 @@ The banner reads the raw `DeploymentLimitsResponseDto` through
 `useDeploymentUsageLimits` rather than the dial's mapped rows, because those
 drop everything below a fixed 75%. Among the capped day/week/month token and
 cost stats (minute stats excluded, as in the dial) it picks the highest
-used/total ratio; a tie goes to the longer period, then to the token stat. It
+used/total ratio; a tie goes to the longer period, then to the token stat. The
+sentence names the kind of the winning stat (token, cost or package limit). It
 renders `UsageLimitBannerView` from `@epam/ai-dial-conversation-input`, a
 presentational kit `Notification` section message. The lib view receives the
 severity, the translated sentences and a close handler, while the data,
 threshold, wording and dismissal stay in the app:
 
 - **Warning** — the worst stat is at or above
-  `config.usageLimitsWarningThresholdPercent` and below 100%: "Daily limit 80%
+  `config.usageLimitsWarningThresholdPercent` and below 100%: "Daily token limit 80%
   used. Resets at 3:00 AM GMT+3."
 - **Reached** — the worst stat is at or above 100%, error variant: "Monthly
-  limit reached. Resets on Nov 1."
+  cost limit reached. Resets on Nov 1."
 - Nothing otherwise, before the first response, without a deployment, or after
   a failed first fetch. A failed refresh keeps the last value.
 
@@ -116,10 +117,11 @@ dial.
 
 The threshold comes from `USAGE_LIMITS_WARNING_THRESHOLD_PERCENT` (integer
 1–99, default 75) and governs the banner only — the dial keeps its fixed 75%.
-Closing the banner records the key `${deploymentId}:${period}:${severity}` in
-an in-memory store shared by both composers (`useUsageLimitBannerDismissal`). It
-stays hidden while that key holds, and reappears when the deployment, the
-triggering period, or the severity changes. A reload clears every dismissal;
+Closing the banner records the key `${deploymentId}:${kind}:${period}:${severity}`
+(kind is `token`, `cost` or `package`) in an in-memory store shared by both
+composers (`useUsageLimitBannerDismissal`). It stays hidden while that key
+holds, and reappears when the deployment, the kind, the triggering period, or
+the severity changes. A reload clears every dismissal;
 nothing is persisted.
 
 ### FR-2 — Message Feed (`@epam/ai-dial-conversation-messages`)

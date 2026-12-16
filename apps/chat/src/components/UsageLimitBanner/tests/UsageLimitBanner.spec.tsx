@@ -184,9 +184,31 @@ describe('UsageLimitBanner', () => {
 
     const banner = screen.getByRole('status');
     expect(banner.textContent).toMatch(
-      /^Daily limit 80% used\. Resets at 12:00\sAM GMT(\+0)?\./,
+      /^Daily token limit 80% used\. Resets at 12:00\sAM GMT(\+0)?\./,
     );
-    expect(screen.getByText('Daily limit 80% used.')).toBeTruthy();
+    expect(screen.getByText('Daily token limit 80% used.')).toBeTruthy();
+  });
+
+  it('names a cost limit as a cost limit, not a token limit', async () => {
+    setLimits({
+      dayCostStats: { used: 88, total: 100, resetsAt: DAY_RESET },
+    });
+    await renderBanner(DEPLOYMENT_ID);
+
+    expect(screen.getByText('Daily cost limit 88% used.')).toBeTruthy();
+    expect(screen.queryByText(/token limit/)).toBeNull();
+  });
+
+  it('tells a reached token limit from a cost warning of the same period', async () => {
+    setLimits({
+      ...dayAt(100),
+      dayCostStats: { used: 88, total: 100, resetsAt: DAY_RESET },
+    });
+    await renderBanner(DEPLOYMENT_ID);
+
+    expect(screen.getByText('Daily token limit reached.')).toBeTruthy();
+    expect(screen.queryByText(/cost limit/)).toBeNull();
+    expect(screen.queryByText(/^Daily limit/)).toBeNull();
   });
 
   it('wraps the reset sentence in a <time> carrying the original instant and a spoken form', async () => {
@@ -205,7 +227,7 @@ describe('UsageLimitBanner', () => {
     });
     await renderBanner(DEPLOYMENT_ID);
 
-    expect(screen.getByText('Monthly limit reached.')).toBeTruthy();
+    expect(screen.getByText('Monthly cost limit reached.')).toBeTruthy();
     expect(screen.getByText('Resets on Nov 1.')).toBeTruthy();
   });
 
@@ -215,7 +237,7 @@ describe('UsageLimitBanner', () => {
     expect(vi.mocked(UsageLimitBannerView)).toHaveBeenLastCalledWith(
       expect.objectContaining({
         severity: UsageLimitBannerSeverity.Reached,
-        limitText: 'Daily limit reached.',
+        limitText: 'Daily token limit reached.',
         onClose: expect.any(Function),
       }),
       undefined,
@@ -226,7 +248,7 @@ describe('UsageLimitBanner', () => {
     expect(vi.mocked(UsageLimitBannerView)).toHaveBeenLastCalledWith(
       expect.objectContaining({
         severity: UsageLimitBannerSeverity.Warning,
-        limitText: 'Daily limit 80% used.',
+        limitText: 'Daily token limit 80% used.',
       }),
       undefined,
     );
@@ -398,7 +420,7 @@ describe('UsageLimitBanner', () => {
       budgetsState.selectedBudget = 'ORG/personal';
       await renderBanner(DEPLOYMENT_ID);
 
-      expect(screen.getByText('Monthly limit 90% used.')).toBeTruthy();
+      expect(screen.getByText('Monthly package limit 90% used.')).toBeTruthy();
       expect(screen.getByText('Resets on Nov 1.')).toBeTruthy();
     });
 
@@ -411,7 +433,7 @@ describe('UsageLimitBanner', () => {
 
       await remountBanner(rerender, 'claude');
 
-      expect(screen.getByText('Monthly limit 97% used.')).toBeTruthy();
+      expect(screen.getByText('Monthly package limit 97% used.')).toBeTruthy();
     });
 
     it('adds no package row in shadow mode', async () => {
@@ -443,7 +465,7 @@ describe('UsageLimitBanner', () => {
 
     setLimits(dayAt(92));
     await remountBanner(rerender, DEPLOYMENT_ID);
-    expect(screen.getByText('Daily limit 92% used.')).toBeTruthy();
+    expect(screen.getByText('Daily token limit 92% used.')).toBeTruthy();
   });
 
   it('renders nothing while the first fetch is pending', async () => {
@@ -468,7 +490,7 @@ describe('UsageLimitBanner', () => {
     await renderBanner(DEPLOYMENT_ID);
 
     expect(screen.getByRole('status').textContent).toBe(
-      'Daily limit 80% used.',
+      'Daily token limit 80% used.',
     );
   });
 
@@ -487,7 +509,24 @@ describe('UsageLimitBanner', () => {
 
       setLimits(dayAt(100));
       await remountBanner(rerender, DEPLOYMENT_ID);
-      expect(screen.getByText('Daily limit reached.')).toBeTruthy();
+      expect(screen.getByText('Daily token limit reached.')).toBeTruthy();
+    });
+
+    it('shows a cost warning after a token warning of the same period was dismissed', async () => {
+      const user = userEvent.setup({ delay: null });
+      setLimits(dayAt(95));
+      const { rerender } = await renderBanner(DEPLOYMENT_ID);
+
+      await user.click(screen.getByRole('button'));
+      expect(screen.getByRole('status').textContent).toBe('');
+
+      setLimits({
+        ...dayAt(10),
+        dayCostStats: { used: 90, total: 100, resetsAt: DAY_RESET },
+      });
+      await remountBanner(rerender, DEPLOYMENT_ID);
+
+      expect(screen.getByText('Daily cost limit 90% used.')).toBeTruthy();
     });
 
     it('reappears for another deployment', async () => {
@@ -500,7 +539,7 @@ describe('UsageLimitBanner', () => {
 
       rerender(<UsageLimitBanner deploymentId="claude" />);
       await settle();
-      expect(screen.getByText('Daily limit 80% used.')).toBeTruthy();
+      expect(screen.getByText('Daily token limit 80% used.')).toBeTruthy();
     });
 
     it('survives a remount, as when moving from the new-chat screen to a conversation', async () => {
@@ -556,7 +595,7 @@ describe('UsageLimitBanner', () => {
     await settle();
 
     const banner = screen.getByRole('status');
-    const sentence = screen.getByText('Daily limit 80% used.');
+    const sentence = screen.getByText('Daily token limit 80% used.');
     const time = screen.getByText(/^Resets at/);
     expect(
       sentence.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING,

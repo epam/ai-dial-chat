@@ -1328,7 +1328,7 @@ const { isDestinationUsable, getDisabledReason } = buildFolderGuards({
 
 ### useUsageLimitBanner
 
-Everything the composer usage-limit banner needs except its rendering: fetches the selected deployment's own usage and the caller's account usage, refreshes both once after each generation ends, picks the day/week/month token limit (from the deployment) or cost budget (from the account) closest to its cap, translates the limit and reset sentences, and tracks tab-lifetime dismissal. Spread the returned `banner` onto `UsageLimitBannerView` from `@epam/ai-dial-conversation-input`. Available from the root and from `@epam/ai-dial-chat-hooks/usage-limits`; needs the optional `@epam/ai-dial-conversation-input` peer (it supplies the `UsageLimitBannerSeverity` enum at runtime).
+Everything the composer usage-limit banner needs except its rendering: fetches the selected deployment's own usage and the caller's account usage, refreshes both once after each generation ends, picks the day/week/month token limit (from the deployment), cost limit (from the account) or package window closest to its cap, translates the limit and reset sentences (the limit sentence names which of the three it is), and tracks tab-lifetime dismissal. Spread the returned `banner` onto `UsageLimitBannerView` from `@epam/ai-dial-conversation-input`. Available from the root and from `@epam/ai-dial-chat-hooks/usage-limits`; needs the optional `@epam/ai-dial-conversation-input` peer (it supplies the `UsageLimitBannerSeverity` enum at runtime).
 
 ```tsx
 import { useUsageLimitBanner } from '@epam/ai-dial-chat-hooks/usage-limits';
@@ -1370,11 +1370,11 @@ const UsageBanner = ({ deploymentId, isGenerating }) => {
 
 **Returns** (`UseUsageLimitBannerResult`): `banner` — `severity`, `limitText`, `reset`, `onClose`, `closeAriaLabel`, or `undefined` when nothing should render (no deployment, below the threshold, or dismissed).
 
-**Packages.** With `packageBanner`, in an effective `Enforce` (resolved once with `resolveSpendingLimitsMode` from the account usage) the picked package's `day` and `month` windows join the candidate rows; for a package with `slices` only the slice whose id equals `deploymentId` counts, and an agent or a model with no slice adds nothing. An equal ratio goes to the longer period, then to the token row, then to the package row, then to the account row. A package row's dismissal key ends in `:package`. Independently of the mode, when `budgetMandatory` is set, `budgets` is not empty and `selectedBudget` names none of them, the banner shows `USAGE_BANNER_I18N_KEYS.selectPackage` with the `Reached` severity and no reset sentence; it outranks every row and is dismissed under the single key `select-package`, whatever the deployment. It renders only while a deployment is selected, and DIAL Core's own error text never reaches it.
+**Packages.** With `packageBanner`, in an effective `Enforce` (resolved once with `resolveSpendingLimitsMode` from the account usage) the picked package's `day` and `month` windows join the candidate rows; for a package with `slices` only the slice whose id equals `deploymentId` counts, and an agent or a model with no slice adds nothing. An equal ratio goes to the longer period, then to the token row, then to the package row, then to the account row. A package row has kind `UsageLimitKind.Package`; package rows exist only for the `day` and `month` periods, so the `UsageBannerSource` of a package row types its `period` as `Day` or `Month`, and no package week sentence exists. Independently of the mode, when `budgetMandatory` is set, `budgets` is not empty and `selectedBudget` names none of them, the banner shows `USAGE_BANNER_I18N_KEYS.selectPackage` with the `Reached` severity and no reset sentence; it outranks every row and is dismissed under the single key `select-package`, whatever the deployment. It renders only while a deployment is selected, and DIAL Core's own error text never reaches it.
 
-`USAGE_BANNER_I18N_KEYS` and `USAGE_RESET_I18N_KEYS` list the default key paths passed to `t` (include them in your translation bundle); the sentences receive `{ percent }`, `{ time }` and `{ date }`. Dismissals are keyed `${deploymentId}:${period}:${severity}`, so a banner returns when usage escalates from warning to reached, and are held in a module-scoped, in-memory store shared by every consumer of the same package copy.
+`USAGE_BANNER_I18N_KEYS` and `USAGE_RESET_I18N_KEYS` list the default key paths passed to `t` (include them in your translation bundle); the sentences receive `{ percent }`, `{ time }` and `{ date }`. The limit sentence is chosen by the kind of the winning row, its severity and its period, so there are 16 keys, `warning<Kind><Period>` and `reached<Kind><Period>` with kind `Token` or `Cost` and period `Day`, `Week` or `Month`, or kind `Package` and period `Day` or `Month` (for example `warningCostDay`, whose default text is "Daily cost limit {{percent}}% used."). Dismissals are keyed `${deploymentId}:${kind}:${period}:${severity}`, so a banner returns when usage escalates from warning to reached, and a banner dismissed for one kind returns when another kind becomes the source row (the store checks only the winning row's key, so while a closed token warning still wins, a lower cost warning stays hidden), and are held in a module-scoped, in-memory store shared by every consumer of the same package copy.
 
-The pieces are exported separately for hosts that render their own banner or a usage dial: `useDeploymentUsageLimits(deploymentId, api)` (see below), `useRefreshUsageAfterGeneration({ isGenerationInProgress, isLoading, refresh })`, `useUsageLimitBannerDismissal()` (plus `resetUsageLimitBannerDismissals()` for test isolation), `selectUsageBannerSource(sources, thresholdPercent, packageRows?)`, `isCappedStat(total)`, `UsagePeriod`, `formatUsageResetTime(resetsAt, locale, t)`, `formatUsageResetShort(resetsAt, period, locale, t)` and `formatUsageResetDate(date, locale, now?)`, the short date of the latter (for example `Dec 1`, with the year only when it is not the current one) that the Settings package cards reuse. The first two formatters return `undefined` on an absent, unparseable or `Intl`-less value, so a missing reset time never hides the limit itself.
+The pieces are exported separately for hosts that render their own banner or a usage dial: `useDeploymentUsageLimits(deploymentId, api)` (see below), `useRefreshUsageAfterGeneration({ isGenerationInProgress, isLoading, refresh })`, `useUsageLimitBannerDismissal()` (plus `resetUsageLimitBannerDismissals()` for test isolation), `selectUsageBannerSource(sources, thresholdPercent, packageRows?)` (its result carries the winning row's `kind`, a `UsageLimitKind`), `isCappedStat(total)`, `UsagePeriod`, `UsageLimitKind` (`Token`, `Cost`, `Package`), `formatUsageResetTime(resetsAt, locale, t)`, `formatUsageResetShort(resetsAt, period, locale, t)` and `formatUsageResetDate(date, locale, now?)`, the short date of the latter (for example `Dec 1`, with the year only when it is not the current one) that the Settings package cards reuse. The first two formatters return `undefined` on an absent, unparseable or `Intl`-less value, so a missing reset time never hides the limit itself.
 
 ### useDeploymentUsageLimits
 
@@ -4255,9 +4255,31 @@ parseExternalServiceUrl('applications/bucket/app/external_services/jira');
 // { appId: 'applications/bucket/app', serviceName: 'jira' }
 ```
 
-### Client-channel sign-in events
+### Client-channel interaction events
 
 DIAL Core asks the user to sign in mid-completion through client-channel RPC requests on the `subscribe` SSE stream. `ClientChannelRpcRequest` is that request's shape, and `TOOLSET_SIGNIN_METHOD` (`'toolset/signin'`) and `EXTERNAL_SERVICE_SIGNIN_METHOD` (`'external-service/signin'`) are the two method names a host answers. `PendingSigninEvent` — a union of `PendingToolsetSigninEvent` and `PendingExternalServiceSigninEvent`, told apart by `PendingSigninEventKind` — is a request the host has queued while it waits for the user to sign in or decline. Available from the root and `./utils`.
+
+`RESOURCE_CONSENT_METHOD` (`'resource/consent'`) identifies a question about the
+user's DIAL resources. `parseResourceConsentEvent` validates a
+`ClientChannelRpcRequest` and returns `PendingResourceConsentEvent` or `null`.
+It preserves the RPC `id`, takes `askingAppId` from everything before its last
+slash, and takes `application` from the non-empty `params.application` string.
+`PendingClientChannelEvent` is the union of that question and `PendingSigninEvent`;
+`isResourceConsentEvent` narrows it. Filter consent questions out before passing
+the pending list to `useSigninInterrupt`. These exports are available through
+`./utils`. Refusal applies only to the current questions; the host can deliver
+a new question immediately, without a cooldown.
+
+`shouldAutoDenyResourceConsent(event)` enforces exact equality between the target
+`application` and `askingAppId`. `isResourceConsentReportExpired(status)` identifies
+terminal report `4xx` statuses, excluding retryable `408` and `429`. The provider
+and headless hook share these helpers through `./utils`.
+
+`resolveConsentApplicationOrigin(applicationId, userBucket)` is available through
+`./external-services`. It returns the catalog's `ResourceConsentOrigin`: `Own`
+for the user's bucket, `Published` for `public`, `Administrators` for an id
+without `applications/`, and `Shared` for another or unknown bucket. No request
+or user lookup runs inside this pure resolver.
 
 ```ts
 import {
@@ -4293,6 +4315,49 @@ const toPendingEvent = (
     : undefined;
 };
 ```
+
+### useResourceConsentInterrupt
+
+Available from `@epam/ai-dial-chat-hooks/external-services`, this headless hook
+groups `PendingResourceConsentEvent` questions by asking application and merges
+their correlation ids into `ResourceConsentInterruptRow.eventIds`. It loads each
+row's `ResourceConsentStatus` once through an injected, cancellable `getConsent`
+callback. `access` comes from the star entry, or defaults to read/write.
+
+The hook also enforces self-consent before loading or grouping: foreign targets
+are reported denied without a row or grant. Valid rows use `id`
+as the single canonical application identity for status reads and grants.
+
+`UseResourceConsentInterruptOptions` takes `pendingEvents`, `channelId`,
+`getConsent`, `grantConsent`, `reportEvent` and an
+optional `getApplicationName` for announcements. It configures no API client and
+owns no persistent storage. A channel replacement cancels reads and isolates
+late actions from the replacement's questions.
+
+`UseResourceConsentInterruptResult` exposes memoized `rows`, `announcement` and
+stable `allow`, `refuse`, `retryLoad`, `retryReport`, `declineAll` actions. Allow
+grants first, then reports success; grant failure reports denied. Refuse reports
+denied for the current questions without suppressing later requests. Questions
+arriving while denial is reporting or awaiting Retry remain undecided in a
+separate queue. Once the declined reports finish, the queued questions form a
+fresh row with reloaded access details and enabled Allow/Decline actions. Retry
+never applies the earlier denial to those queued ids. Skip-all
+denies idle rows. Report `4xx`, except `408` and `429`, resolves the
+row as expired; network, timeout, rate-limit and server failures retain only
+outstanding ids for a report-only retry that
+never repeats the grant. The host report callback must also release its pending
+event on terminal `4xx`, excluding `408` and `429`.
+
+Resolved ids suppress duplicate delivery only while the corresponding request
+remains in `pendingEvents`. Once it leaves, a later question may reuse the same
+id on the same channel and receives a fresh row and status read. A report that
+finishes after its request leaves does not retain the id.
+
+Rows expose `id`, `access`, `isAdminConsented`, `isLoading`, `loadError`,
+`isProcessing`, `isReportRetry`, and `error` alongside their ids. Load/report
+errors use `ResourceConsentRowError`. `ResourceConsentAnnouncement` carries a
+name and `ResourceConsentAnnouncementKind` (`Allowed`, `Refused`, `Expired`,
+`GrantFailed`) for the host to translate.
 
 ### ExternalServiceAuthType / ExternalServiceAuthStatus / ExternalServiceCredentialsLevel
 
