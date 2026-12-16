@@ -57,14 +57,23 @@ const WINDOW_AND_ROOT = [
   },
 ];
 
-/* The priced-row conjunct: the summed price column is not null. */
+/* The priced-row conjunct: the price column is not null. */
 const pricedRow = (column: string) => ({
   op: 'ne',
   args: [field(column), { type: 'value', value_type: 'null', value: null }],
 });
 
-/* The user-scope filter of Q1-Q6: the window, own rows, root span, a price. */
-const USER_FILTER = [...WINDOW_AND_ROOT, pricedRow('total_price')];
+/* The row names the deployment it reached. */
+const REACHED_DEPLOYMENT = {
+  op: 'ne',
+  args: [
+    field('deployment'),
+    { type: 'value', value_type: 'string', value: '' },
+  ],
+};
+
+/* The user-scope filter of Q1-Q6 and Q8: root spans that reached a deployment. */
+const USER_FILTER = [...WINDOW_AND_ROOT, REACHED_DEPLOYMENT];
 
 const DAY = {
   expr: {
@@ -160,15 +169,13 @@ const budgetEquals = (name: string, value: string) => ({
   args: [field(name), { type: 'value', value_type: 'string', value }],
 });
 
-const BUDGET_SCOPE = [
+/* The budget-scope filter of Q1-Q6 and Q8: every row the budget paid for. */
+const BUDGET_FILTER = [
   ...WINDOW_AND_ROOT.slice(0, 3),
   budgetEquals('budget_cost_object', 'engineering'),
   budgetEquals('budget_policy', 'policies/company/pro'),
   budgetEquals('budget_outcome', 'paid'),
 ];
-
-/* The budget-scope filter of Q1-Q6: the budget scope, then a price. */
-const BUDGET_FILTER = [...BUDGET_SCOPE, pricedRow('deployment_price')];
 
 const PAID_SPEND = {
   expr: {
@@ -460,7 +467,6 @@ describe('usage history queries', () => {
           budgetEquals('budget_cost_object', 'engineering'),
           budgetEquals('budget_policy', 'policies/company/pro'),
           budgetEquals('budget_outcome', 'paid'),
-          pricedRow('deployment_price'),
         ],
       },
       select: [
@@ -750,8 +756,8 @@ describe('usage history queries', () => {
     });
   });
 
-  describe('priced rows', () => {
-    /* Every Q1-Q6 document of a scope, with the price column it sums. */
+  describe('counted rows', () => {
+    /* Every Q1-Q6 and Q8 document a scope sends. */
     const countedDocuments = (budget?: UsageBudget) => [
       ...ALL_QUERIES(MONTH, budget),
       ...(budget && budget.breakdown !== UsageHistoryBudgetBreakdown.Model
@@ -762,41 +768,39 @@ describe('usage history queries', () => {
         : []),
     ];
 
-    const nullComparisons = (args: { op: string }[], op: string) =>
-      args.filter(
-        (arg) =>
-          arg.op === op && JSON.stringify(arg).includes('"value_type":"null"'),
-      );
-
     it.each([
-      ['the user scope', undefined, 'total_price', 4],
-      ['a budget in model mode', BUDGET, 'deployment_price', 6],
-      ['a budget in root mode', ROOT_BUDGET, 'deployment_price', 6],
-      [
-        'a budget in root_nested mode',
-        ROOT_NESTED_BUDGET,
-        'deployment_price',
-        6,
-      ],
-    ] as const)(
-      'counts only rows with a price in every document of %s, after the scope and before any extra',
-      (_label, budget, column, index) => {
-        const documents = countedDocuments(budget);
-        expect(documents.length).toBeGreaterThanOrEqual(4);
-
-        for (const query of documents) {
+      ['a budget in model mode', BUDGET],
+      ['a budget in root mode', ROOT_BUDGET],
+      ['a budget in root_nested mode', ROOT_NESTED_BUDGET],
+    ])(
+      'counts every row %s paid for, with no test of a price',
+      (_label, budget) => {
+        for (const query of countedDocuments(budget)) {
           const { args } = query.filter;
-          expect(nullComparisons(args, 'ne')).toEqual([pricedRow(column)]);
-          expect(args[index]).toEqual(pricedRow(column));
-          expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
+          expect(args.slice(0, BUDGET_FILTER.length)).toEqual(BUDGET_FILTER);
+          expect(args.length).toBeLessThanOrEqual(BUDGET_FILTER.length + 1);
+          expect(args.filter((arg) => arg.op === 'ne')).toEqual([]);
           expect(JSON.stringify(query.select)).toContain(
-            `"name":"sum","args":[{"type":"field","name":"${column}"}]`,
+            '"name":"sum","args":[{"type":"field","name":"deployment_price"}]',
           );
         }
       },
     );
 
-    it('puts the in list and the root-null comparison after the priced-row conjunct', () => {
+    it('counts every root span that reached a deployment in the user scope, with no test of a price', () => {
+      for (const query of countedDocuments()) {
+        const { args } = query.filter;
+        expect(args.slice(0, USER_FILTER.length)).toEqual(USER_FILTER);
+        expect(args.filter((arg) => arg.op === 'ne')).toEqual([
+          REACHED_DEPLOYMENT,
+        ]);
+        expect(JSON.stringify(query.select)).toContain(
+          '"name":"sum","args":[{"type":"field","name":"total_price"}]',
+        );
+      }
+    });
+
+    it('puts the in list and the root-null comparison last', () => {
       const extras = [
         buildDailyTopModelsQuery(MONTH, ['gpt-4o'], undefined, LOG_SOURCE),
         buildDailyTopModelsQuery(MONTH, ['pro-tier'], ROOT_BUDGET, LOG_SOURCE),
@@ -806,12 +810,21 @@ describe('usage history queries', () => {
         buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, BUDGET, LOG_SOURCE),
       ];
 
-      for (const query of extras) {
-        const { args } = query.filter;
-        const priced = args.findIndex((arg) => arg.op === 'ne');
-        expect(priced).toBe(args.length - 2);
-        expect(['in', 'eq']).toContain(args.at(-1)?.op);
-      }
+      expect(extras.map((query) => query.filter.args.at(-1)?.op)).toEqual([
+        'in',
+        'in',
+        'eq',
+        'in',
+        'in',
+        'in',
+      ]);
+      expect(extras[2].filter.args.at(-1)).toEqual({
+        op: 'eq',
+        args: [
+          field('root_deployment'),
+          { type: 'value', value_type: 'null', value: null },
+        ],
+      });
     });
 
     it.each([
@@ -826,7 +839,7 @@ describe('usage history queries', () => {
           LOG_SOURCE,
         ).filter;
 
-        expect(nullComparisons(args, 'ne')).toEqual([
+        expect(args.filter((arg) => arg.op === 'ne')).toEqual([
           pricedRow('deployment_price'),
         ]);
         expect(args.at(-1)).toEqual(pricedRow('deployment_price'));
@@ -900,7 +913,10 @@ describe('buildTokenTotalsQuery', () => {
     expect(buildTokenTotalsQuery(MONTH, BUDGET, LOG_SOURCE)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
-      filter: { op: 'and', args: BUDGET_FILTER },
+      filter: {
+        op: 'and',
+        args: [...BUDGET_FILTER, pricedRow('deployment_price')],
+      },
       select: TOKEN_SELECT,
       group_by: [],
       sort: [],
@@ -1044,7 +1060,6 @@ describe('buildPaidSpendTotalsQuery', () => {
             { type: 'value', value_type: 'string', value: 'paid' },
           ],
         },
-        pricedRow('deployment_price'),
       ],
     },
     select: [
@@ -1077,12 +1092,12 @@ describe('buildPaidSpendTotalsQuery', () => {
     );
   });
 
-  it('counts only paid rows with a price, right after the paid outcome', () => {
+  it('counts every paid row, with no test of a price', () => {
     const { args } = buildPaidSpendTotalsQuery(current, LOG_SOURCE).filter;
 
     expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
-    expect(args[4]).toEqual(pricedRow('deployment_price'));
-    expect(args).toHaveLength(5);
+    expect(args[3]).toEqual(budgetEquals('budget_outcome', 'paid'));
+    expect(args).toHaveLength(4);
   });
 
   it('sends the documented example document', () => {
@@ -1130,13 +1145,6 @@ describe('buildPaidSpendTotalsQuery', () => {
             args: [
               { type: 'field', name: 'budget_outcome' },
               { type: 'value', value_type: 'string', value: 'paid' },
-            ],
-          },
-          {
-            op: 'ne',
-            args: [
-              { type: 'field', name: 'deployment_price' },
-              { type: 'value', value_type: 'null', value: null },
             ],
           },
         ],

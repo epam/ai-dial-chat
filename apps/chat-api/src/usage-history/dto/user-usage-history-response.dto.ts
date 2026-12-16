@@ -11,11 +11,10 @@ const SPEND_DESCRIPTION =
   'budget paid for.';
 
 const REQUESTS_SCOPE =
-  'Without `budget`, priced user requests (root spans with a price); with `budget`, priced model ' +
-  'calls the budget paid for. Failed and refused calls, and calls to a model without pricing, ' +
-  'carry no price and are not counted. Read from the hourly rollup, requests without `budget` ' +
-  'include those without a price, and with `budget` a paid call without a price is counted only ' +
-  'when it shares its hour, root, deployment and client with a priced one.';
+  'Failed requests count. Without `budget`, every user request that reached a deployment counts ' +
+  'once (root spans only), one that spending limits refused and an MCP or feature call included; ' +
+  'with `budget`, every model call the budget paid for, so a refused call does not count. A request ' +
+  'without a price (a failed one, or a call to a model without pricing) adds no spend.';
 
 export class UsageHistoryBudgetDto {
   @ApiProperty({
@@ -154,7 +153,8 @@ export class UsageHistoryDailyEntryDto {
     description:
       "That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by " +
       'the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first ' +
-      '10 names other than `other`, plus `other` for the rest of the spend of that date, the ' +
+      '10 names other than `other` (fewer when a client without spend would take the place of a paid ' +
+      '`other`), plus `other` for the rest of the spend of that date, the ' +
       "enrichment's own `other` label included. Keys with no spend and no requests on that date are " +
       'omitted, so a date without usage has an empty object.',
     example: { chat: 0.9, claudecode: 0.1 },
@@ -296,8 +296,8 @@ export class UserUsageHistoryResponseDto {
     format: 'date-time',
     description:
       'Present only when `available` is `true` and the window has a counted row: the `request_time` ' +
-      'of the latest row that `totals` counts, in the same scope (without `budget` the latest priced ' +
-      'root span, with `budget` the latest priced model call that budget paid for), ISO-8601 UTC with ' +
+      'of the latest row that `totals` counts, in the same scope (without `budget` the latest user ' +
+      'request, with `budget` the latest model call that budget paid for), failed or not, ISO-8601 UTC with ' +
       'milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL ' +
       'Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so ' +
       'calls newer than this may exist and appear on a later request. Absent when no row is counted, ' +
