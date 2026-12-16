@@ -14,6 +14,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { queryBusyRegion } from '../../../../../../tools/testing/skeleton.mjs';
 import en from '../../../i18n/locales/en.json';
 import { shareApi } from '../../../server-api/api-client';
 import SharePopoverContainer from '../SharePopoverContainer';
@@ -106,9 +107,12 @@ describe('SharePopoverContainer with the real popover and dependency lists', () 
 
     expect(screen.getByText(INCLUDED_DESCRIPTION)).toBeTruthy();
     expect(screen.getByText('Search')).toBeTruthy();
-    expect(
-      screen.getByRole('region', { name: 'Included in the link' }),
-    ).toBeTruthy();
+    /* The link itself is loading and draws its own busy region; the dependency block must not. */
+    const included = screen.getByRole('region', {
+      name: 'Included in the link',
+    });
+    expect(queryBusyRegion(included)).toBeNull();
+    expect(screen.queryByText('Checking what is included…')).toBeNull();
   });
 
   it('drops the old lists and their description when the access change fails', async () => {

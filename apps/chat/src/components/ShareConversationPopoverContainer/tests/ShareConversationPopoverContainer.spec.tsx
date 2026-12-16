@@ -2,11 +2,13 @@ import { ShareDependencyErrorCode } from '@epam/ai-dial-chat-api-client';
 import * as chatHooksModuleSharing from '@epam/ai-dial-chat-hooks/sharing';
 import { PublishDependencyType } from '@epam/ai-dial-publish-panel';
 import { ShareLinkAccess, type SharePopoverProps } from '@epam/ai-dial-share';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   advanceSkeletonTime,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
   getStatusRegions,
   queryBusyRegion,
 } from '../../../../../../tools/testing/skeleton.mjs';
@@ -373,6 +375,158 @@ describe('ShareConversationPopoverContainer', () => {
         );
       const lastOptions = () =>
         vi.mocked(chatHooksModuleSharing.useShareLink).mock.calls.at(-1)?.[3];
+
+      describe('the loading skeleton of a change of the checkbox', () => {
+        const withFileOnly = filesOnly;
+        const renderToggling = () => {
+          vi.useFakeTimers();
+          mockUseShareLink({ dependencies: withToolset });
+          const view = renderContainer();
+          fireEvent.click(screen.getByRole('checkbox'));
+          mockUseShareLink({ isLoading: true, dependencies: withToolset });
+          view.rerender(
+            <ShareConversationPopoverContainer
+              conversationPath="path-20"
+              onClose={vi.fn()}
+            />,
+          );
+          return view;
+        };
+        const settleToFiles = ({
+          rerender,
+        }: ReturnType<typeof renderToggling>) => {
+          mockUseShareLink({ dependencies: withFileOnly });
+          rerender(
+            <ShareConversationPopoverContainer
+              conversationPath="path-20"
+              onClose={vi.fn()}
+            />,
+          );
+        };
+
+        it('replaces the old lists with the skeleton, announces it once, and shows the new lists after the minimum time', () => {
+          vi.useFakeTimers();
+          expectDrawnSkeletonLifecycle({
+            renderLoading: renderToggling,
+            settle: settleToFiles,
+            loadingLabel: ShareI18nKeys.DependenciesLoading,
+            querySettled: () => screen.queryByText('report.pdf'),
+          });
+
+          expect(screen.queryByText('Search')).toBeNull();
+        });
+
+        it('announces the loading text once, in the list status region that was mounted before', () => {
+          renderToggling();
+          advanceSkeletonTime(10_000);
+
+          expect(
+            getStatusRegions().filter(
+              (region) =>
+                region.textContent === ShareI18nKeys.DependenciesLoading,
+            ),
+          ).toHaveLength(1);
+        });
+
+        it('hides the old lists even before the skeleton is drawn', () => {
+          renderToggling();
+
+          expect(screen.queryByText('Search')).toBeNull();
+        });
+
+        it('draws no skeleton for an answer that arrives within the show delay', () => {
+          vi.useFakeTimers();
+          expectFastLoadWithoutSkeleton({
+            renderLoading: renderToggling,
+            settle: settleToFiles,
+            loadingLabel: ShareI18nKeys.DependenciesLoading,
+            querySettled: () => screen.queryByText('report.pdf'),
+          });
+        });
+
+        it('keeps the checkbox mounted, enabled and offered while the skeleton shows', () => {
+          renderToggling();
+          advanceSkeletonTime(10_000);
+
+          const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
+          expect(checkbox.disabled).toBe(false);
+          expect(checkbox.checked).toBe(false);
+          expect(queryBusyRegion()).toBeTruthy();
+        });
+
+        it('keeps the checkbox offered after the answer without agents, though the lists it came from are hidden meanwhile', () => {
+          const view = renderToggling();
+          settleToFiles(view);
+          advanceSkeletonTime(10_000);
+
+          expect(screen.getByRole('checkbox')).toBeTruthy();
+          expect(screen.queryByText('Search')).toBeNull();
+        });
+
+        it('leaves no skeleton behind when the request fails, and shows the error path as the hook reports it', () => {
+          const view = renderToggling();
+          advanceSkeletonTime(10_000);
+          expect(queryBusyRegion()).toBeTruthy();
+
+          mockUseShareLink({
+            error: new Error('network down'),
+            dependencies: undefined,
+          });
+          view.rerender(
+            <ShareConversationPopoverContainer
+              conversationPath="path-20"
+              onClose={vi.fn()}
+            />,
+          );
+          advanceSkeletonTime(10_000);
+
+          expect(queryBusyRegion()).toBeNull();
+          expect(screen.queryByText('Search')).toBeNull();
+          expect(screen.getByRole('checkbox')).toBeTruthy();
+        });
+
+        it('shows the lists of a later answer after a failed request, without a skeleton', () => {
+          const view = renderToggling();
+          mockUseShareLink({
+            error: new Error('network down'),
+            dependencies: undefined,
+          });
+          view.rerender(
+            <ShareConversationPopoverContainer
+              conversationPath="path-20"
+              onClose={vi.fn()}
+            />,
+          );
+          mockUseShareLink({ dependencies: withToolset });
+          view.rerender(
+            <ShareConversationPopoverContainer
+              conversationPath="path-20"
+              onClose={vi.fn()}
+            />,
+          );
+          advanceSkeletonTime(10_000);
+
+          expect(queryBusyRegion()).toBeNull();
+          expect(screen.getByText('Search')).toBeTruthy();
+        });
+
+        it('draws no skeleton for a loading state the checkbox did not start', () => {
+          vi.useFakeTimers();
+          mockUseShareLink({ dependencies: withToolset });
+          const view = renderContainer();
+          mockUseShareLink({ isLoading: true, dependencies: withToolset });
+          view.rerender(
+            <ShareConversationPopoverContainer
+              conversationPath="path-20"
+              onClose={vi.fn()}
+            />,
+          );
+          advanceSkeletonTime(10_000);
+
+          expect(queryBusyRegion()).toBeNull();
+          expect(screen.getByText('Search')).toBeTruthy();
+        });
+      });
 
       it('shows no checkbox before the first answer or for an answer with files only', () => {
         mockUseShareLink({ isLoading: true });

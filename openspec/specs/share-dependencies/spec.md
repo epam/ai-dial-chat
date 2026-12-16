@@ -446,7 +446,7 @@ The reason is DIAL Core's per-resource accepted-user cap (default 10 for an appl
 
 `useShareLink` (`@epam/ai-dial-chat-hooks`) SHALL accept `includeDependencies` among its `options` (default `true`) and SHALL send `includeDependencies: false` to the share operation only while it is `false`. A change of the option SHALL request a new link with the access levels last asked for and SHALL keep the previous `dependencies` on screen while it loads, as a change of access does; a rerender with the same value SHALL NOT request again. The app wrapper `useShareLink(itemId, options?)` SHALL pass it through.
 
-`ShareConversationPopoverContainer` SHALL render a kit `Checkbox` (2.0) at the top of the dependency slot, checked by default, with the label `share.includeDependenciesLabel` ("Also share the agents and other items this conversation uses") and the caption `share.includeDependenciesHint` ("Turn this off to share only the conversation and its files. Agents and their items may limit how many people can open the link."), which the checkbox uses as its description. It SHALL be shown only once an answer has listed at least one application, toolset or skill in `shared`, and from then on for as long as the popover is mounted, so that the answer without them does not remove the control that asked for it. Its state SHALL be local to the popover (it starts checked on every open and for another conversation). While the new request runs the previous lists stay on screen. The application popover SHALL NOT show it. The control is a native checkbox input, so it is reachable and operable by keyboard and has an accessible name and description.
+`ShareConversationPopoverContainer` SHALL render a kit `Checkbox` (2.0) at the top of the dependency slot, checked by default, with the label `share.includeDependenciesLabel` ("Also share the agents and other items this conversation uses") and the caption `share.includeDependenciesHint` ("Turn this off to share only the conversation and its files. Agents and their items may limit how many people can open the link."), which the checkbox uses as its description. It SHALL be shown only once an answer has listed at least one application, toolset or skill in `shared`, and from then on for as long as the popover is mounted, so that the answer without them does not remove the control that asked for it. Its state SHALL be local to the popover (it starts checked on every open and for another conversation). While the new request runs the lists give way to the loading skeleton (see the skeleton requirement), although the hook itself keeps its previous `dependencies` until the answer. The application popover SHALL NOT show it. The control is a native checkbox input, so it is reachable and operable by keyboard and has an accessible name and description.
 
 #### Scenario: Hidden until there is something to leave out
 
@@ -570,7 +570,9 @@ For an application, when link creation fails with `shareDependencyNotFound`, `sh
 
 While the first link is created and no answer has arrived yet, the host SHALL show, for an application or a conversation, one `PublishDependenciesList` skeleton in the slot in place of the sections (what the answer holds is not known yet, and a container holds one shimmer), timed by the kit's `useSkeletonTiming` inside the list, announced through the list's own always-mounted status region with `share.dependenciesLoading` ("Checking what is included…"), and nothing else in the popover's status region SHALL repeat it. While loading, the sections' empty state and the incomplete notice SHALL NOT be shown; they appear only after loading ends. No skeleton appears for other kinds of items. A change of the section's count SHALL be announced through `share.dependenciesIncludedAnnouncement_one` / `_other` ("{{count}} item is included in the link" / "{{count}} items are included in the link") and `share.dependenciesNotSharedAnnouncement_one` / `_other` ("{{count}} item cannot be shared" / "{{count}} items cannot be shared").
 
-When the sharer changes the access level and a new link is created, the lists SHALL stay on screen and no skeleton SHALL be drawn until the new answer arrives, because the dependencies do not depend on the access level; the skeleton is for the first load only.
+When the sharer changes the access level and a new link is created, the lists SHALL stay on screen and no skeleton SHALL be drawn until the new answer arrives, because the dependencies do not depend on the access level.
+
+The one other case is the conversation popover's checkbox (`share.includeDependenciesLabel`): the dependencies do change with it, so the lists it would leave stale SHALL NOT stay on screen. While the request that a change of the checkbox started is in flight, the conversation popover container SHALL pass the section no dependencies, so the same skeleton as the first load is drawn, timed by `useSkeletonTiming` (a fast answer draws none, a slow one draws it and keeps it for the kit's minimum time), announced once through the list's status region, with the incomplete notice and the empty state hidden. The request is tracked from the change until the first settled render after it started, so it ends with the answer or with an error and no skeleton outlives it. The checkbox stays mounted, enabled and focused, and its being offered SHALL NOT depend on the hidden lists. After a failed request the container shows what the hook reports for the failure (the error text and no lists, as for any failed request). The application popover is not affected.
 
 #### Scenario: Skeleton while the link is created
 
@@ -586,7 +588,23 @@ When the sharer changes the access level and a new link is created, the lists SH
 
 - **GIVEN** a loaded popover for an application with an included toolset
 - **WHEN** the sharer selects "Can edit" and the new link is being created
-- **THEN** the "Included in the link" section stays on screen
+- **THEN** the "Included in the link" section stays on screen and no skeleton is drawn
+
+#### Scenario: Toggling the checkbox draws the skeleton
+
+- **GIVEN** a loaded conversation popover whose lists show an agent
+- **WHEN** the sharer unchecks "Also share the agents and other items this conversation uses" and the new link takes longer than the skeleton delay
+- **THEN** the old lists are gone, one dependency skeleton is drawn and announced once, the checkbox stays enabled, and the new lists show after the answer once the skeleton's minimum time has passed
+
+#### Scenario: A fast answer to the checkbox draws no skeleton
+
+- **WHEN** the answer arrives within the skeleton delay
+- **THEN** no skeleton is drawn and the new lists show
+
+#### Scenario: A failed request after the checkbox leaves no skeleton
+
+- **WHEN** the request started by the checkbox fails
+- **THEN** no skeleton is shown, the checkbox is still offered, and the error is shown as for any failed request
 
 ### Requirement: The dependency sections are direction-, keyboard- and phone-safe
 

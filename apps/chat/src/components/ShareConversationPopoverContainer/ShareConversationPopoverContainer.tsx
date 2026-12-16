@@ -35,6 +35,13 @@ const OPTIONAL_DEPENDENCY_TYPES = new Set<PublishDependencyType>([
   PublishDependencyType.Skill,
 ]);
 
+/** Progress of the request a change of the dependencies checkbox starts. */
+enum ToggleRequest {
+  Idle = 'idle',
+  Changed = 'changed',
+  Loading = 'loading',
+}
+
 /**
  * Wires `useShareLink` to the host-agnostic `SharePopover` for a conversation.
  * Conversations are always shared view-only — unlike catalog entities, there
@@ -44,6 +51,9 @@ const OPTIONAL_DEPENDENCY_TYPES = new Set<PublishDependencyType>([
  * toolset or skill, the slot offers a checkbox that leaves them out (the files
  * stay); it stays offered for the rest of the popover's life, because the
  * answer without them would otherwise remove the control that asked for it.
+ * While the request that a change of that checkbox started is in flight the
+ * lists are replaced by the loading skeleton, so the old agents do not stay on
+ * screen after the sharer switched them off.
  */
 const ShareConversationPopoverContainer: FC<Props> = ({
   conversationPath,
@@ -52,26 +62,42 @@ const ShareConversationPopoverContainer: FC<Props> = ({
   const { t } = useTranslation();
   const [includeDependencies, setIncludeDependencies] = useState(true);
   const [isOptionOffered, setIsOptionOffered] = useState(false);
+  const [toggleRequest, setToggleRequest] = useState(ToggleRequest.Idle);
   const [optionPath, setOptionPath] = useState(conversationPath);
   if (optionPath !== conversationPath) {
     setOptionPath(conversationPath);
     setIncludeDependencies(true);
     setIsOptionOffered(false);
+    setToggleRequest(ToggleRequest.Idle);
   }
   const { data, isLoading, error, dependencies } = useShareLink(
     conversationPath,
     { includeDependencies },
   );
+  /*
+   * A change of the checkbox is a request that starts one render after the
+   * change (the hook asks from an effect), so the request is tracked in two
+   * steps: changed, then seen loading. It ends with the first settled render
+   * after that, whether the answer or an error settled it, so no skeleton can
+   * outlive its request.
+   */
+  if (toggleRequest === ToggleRequest.Changed && isLoading) {
+    setToggleRequest(ToggleRequest.Loading);
+  } else if (toggleRequest === ToggleRequest.Loading && !isLoading) {
+    setToggleRequest(ToggleRequest.Idle);
+  }
+  const isToggleLoading = toggleRequest === ToggleRequest.Loading && isLoading;
+  const shownDependencies = isToggleLoading ? undefined : dependencies;
   const hasOptionalDependencies =
     dependencies?.shared.some(({ type }) =>
       OPTIONAL_DEPENDENCY_TYPES.has(type),
     ) ?? false;
   if (hasOptionalDependencies && !isOptionOffered) setIsOptionOffered(true);
 
-  const handleIncludeChange = useCallback(
-    (value: boolean) => setIncludeDependencies(value),
-    [],
-  );
+  const handleIncludeChange = useCallback((value: boolean) => {
+    setIncludeDependencies(value);
+    setToggleRequest(ToggleRequest.Changed);
+  }, []);
   const includeLabel = t(ShareI18nKeys.IncludeDependenciesLabel);
   const includeHint = t(ShareI18nKeys.IncludeDependenciesHint);
 
@@ -89,7 +115,7 @@ const ShareConversationPopoverContainer: FC<Props> = ({
           </div>
         )}
         <ShareDependenciesSection
-          dependencies={dependencies}
+          dependencies={shownDependencies}
           isLoading={isLoading}
           entityKey={PublishI18nKeys.DependenciesEntityConversation}
         />
@@ -101,7 +127,7 @@ const ShareConversationPopoverContainer: FC<Props> = ({
       includeHint,
       includeDependencies,
       handleIncludeChange,
-      dependencies,
+      shownDependencies,
       isLoading,
     ],
   );
