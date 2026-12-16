@@ -727,7 +727,8 @@ when a generation starts; and, because Core resource subscriptions inside a
 project are unavailable, polls the watch stream every five seconds and re-reads
 the conversation up to five times, two seconds apart, for the title its first
 reply produces. The host supplies `stream` (`completionsBasePath`, `getCsrfToken`,
-`setCsrfToken`), `routes` and `notFoundMessageKey`.
+`setCsrfToken`, and optionally `getBudget` and `csrfRecovery` — see
+`createChatStreamApi`), `routes` and `notFoundMessageKey`.
 
 ```ts
 import { createProjectConversationDataSource } from '@epam/ai-dial-chat-hooks/project';
@@ -740,6 +741,7 @@ const source = createProjectConversationDataSource({
     completionsBasePath: `/api/projects/${encodeURIComponent(projectId)}/conversations`,
     getCsrfToken,
     setCsrfToken,
+    csrfRecovery, // replays a completion once after a stale CSRF token
   },
   routes: { getConversationRoute, getExitRoute: () => projectRoute },
   viewedWriter,
@@ -3998,6 +4000,8 @@ const { streamCompletion, stopCompletion } = createChatStreamApi({
 ```
 
 `getBudget?: () => string | null` is read when each request starts; a non-null value is sent as the `X-DIAL-BUDGET` request header on `POST .../completions` (the chat-api BFF validates it and forwards it to DIAL Core), and `null` or an absent resolver omits the header. `stopCompletion` never sends it. For project conversations, `createProjectConversationDataSource` accepts `getBudget` in its `stream` option.
+
+`csrfRecovery?: ChatStreamCsrfRecovery` makes `streamCompletion` and `stopCompletion` survive a stale CSRF token (a session recreated by a re-login or another tab). It takes the same four callbacks as `createUnauthorizedMiddleware` — `refreshCsrfToken`, `isInvalidCsrfErrorBody`, `notifyUnauthorized`, `createUnauthorizedError`. When the endpoint answers `403` with a body `isInvalidCsrfErrorBody` accepts, the transport refreshes the token (reusing one a concurrent request already rotated) and replays the request once; an `'unauthorized'` refresh, or a replay that is still rejected (invalid-CSRF `403` or `401`), calls `notifyUnauthorized` and reports the error from `createUnauthorizedError` through `onError` (a stop request rejects with it); a `'failed'` refresh leaves the generic transport error. Without it that `403` is a generic transport error. `createProjectConversationDataSource` accepts it in its `stream` option.
 
 `getLanguage`, like `getTimezone`, is resolved per request; a non-empty value is sent as the `X-Lang` request header on `POST .../completions` (validated by the chat-api BFF and forwarded to DIAL Core for language-sensitive tools), and an absent value omits the header.
 
