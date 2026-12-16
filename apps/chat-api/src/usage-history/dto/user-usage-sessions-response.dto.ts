@@ -11,13 +11,13 @@ import { USAGE_DATE_PATTERN } from '../usage-period';
 const COUNTED_ROWS =
   "Counted rows are the caller's priced model calls of the window (a `deployment_price`, as DIAL " +
   'Core writes it for a call that cost something) at every depth of the call chain, with a session ' +
-  'id from the `usage_client_identity` enrichment of DIAL Analytics; with `budget`, only the calls ' +
+  'id from the `usage_client_identity` enrichment of DIAL Analytics; narrowed to a budget, only the calls ' +
   'that budget paid for. Application, router, MCP and route rows, failed and refused calls, and ' +
   'calls to a model without pricing carry no price and are not counted.';
 
 const SPEND_DESCRIPTION =
   'Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 ' +
-  'decimal places (half away from zero). Without `budget` it can differ from the usage history, ' +
+  'decimal places (half away from zero). Without a budget it can differ from the usage history, ' +
   "which sums root spans' chain-inclusive `total_price`.";
 
 const REQUESTS_DESCRIPTION =
@@ -69,17 +69,28 @@ export class UsageSessionsWindowDto {
 }
 
 export class UsageSessionsBudgetDto {
-  @ApiProperty({
-    description: 'Cost object of the budget the sessions are narrowed to.',
+  @ApiPropertyOptional({
+    description:
+      'Instance id of the budget the sessions are narrowed to. Sent exactly when the request named ' +
+      '`budget`, without `costObject` and `policy`.',
+    example: 'engineering/alice',
+  })
+  budget?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Cost object of the budget the sessions are narrowed to. Always sent when the request named ' +
+      '`costObject` and `policy`, never when it named `budget`.',
     example: 'engineering',
   })
-  costObject!: string;
+  costObject?: string;
 
-  @ApiProperty({
-    description: 'Policy of the budget the sessions are narrowed to.',
+  @ApiPropertyOptional({
+    description:
+      'Policy of the budget the sessions are narrowed to. Sent exactly when `costObject` is.',
     example: 'policies/company/pro',
   })
-  policy!: string;
+  policy?: string;
 }
 
 export class UsageSessionsTotalsDto {
@@ -270,7 +281,7 @@ export class UsageSessionEntryDto {
       "session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, " +
       'whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) ' +
       'are not counted, and neither is a call whose request DIAL Analytics could not read the ' +
-      'method from. MCP calls carry no budget, so with `budget` this is not narrowed: a session ' +
+      'method from. MCP calls carry no budget, so this is never narrowed to one: a session ' +
       "can show tool calls that no budget paid for. Present on every session only when the caller's " +
       'DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count ' +
       'was read; absent otherwise, not zero-filled.',
@@ -303,8 +314,9 @@ export class UserUsageSessionsResponseDto {
       'log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network ' +
       "error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL " +
       'Analytics schema of the usage log does not list the session columns (the recommended ' +
-      "catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: " +
-      '`costObject` and `policy` were given, but that schema has no budget columns.',
+      "catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a " +
+      'budget was requested, but that schema does not list its columns. The `budget` parameter also needs ' +
+      '`budget_assignment`, so `costObject` with `policy` can still be available when it is not.',
   })
   reason?: UsageSessionsUnavailableReason;
 

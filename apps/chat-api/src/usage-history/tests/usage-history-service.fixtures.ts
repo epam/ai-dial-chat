@@ -85,6 +85,25 @@ export const BUDGET = {
   policy: 'policies/company/pro',
 };
 
+/* The instance id of an assignment, as `budget` of `GET /user/budgets`. */
+export const BUDGET_INSTANCE = { budget: 'engineering/alice' };
+
+/* The usage log of a caller who may read the assignment too. */
+export const SCHEMA_WITH_ASSIGNMENT: FakeResponse = {
+  status: 200,
+  body: {
+    entity: 'dial_usage_log',
+    fields: [
+      { name: 'deployment' },
+      { name: 'usage_client_identity.client_type' },
+      { name: 'budget_cost_object' },
+      { name: 'budget_policy' },
+      { name: 'budget_outcome' },
+      { name: 'budget_assignment' },
+    ],
+  },
+};
+
 export const SCHEMA_WITH_ROOT: FakeResponse = {
   status: 200,
   body: {
@@ -414,7 +433,11 @@ export const HOURLY_SCHEMA_PATH =
   '/v1/queries/entities/schema/user_usage_hourly';
 export const LOG_SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
 
-/* Every column of the hourly rollup a history or totals request can read. */
+/*
+ * Every column of the hourly rollup a history or totals request can read,
+ * `budget_assignment` included, which today's rollup lacks
+ * (ai-dial-analytics#133).
+ */
 export const HOURLY_COLUMNS: readonly string[] = [
   'user_hash',
   'hour',
@@ -424,6 +447,7 @@ export const HOURLY_COLUMNS: readonly string[] = [
   'budget_cost_object',
   'budget_policy',
   'budget_outcome',
+  'budget_assignment',
   'spend',
   'requests',
   'calls',
@@ -561,6 +585,8 @@ export interface UsageCall {
   client?: string;
   kind?: string;
   budget?: { costObject: string; policy: string };
+  /** The assignment that granted the budget; absent for a self-applying policy. */
+  assignment?: string;
   outcome?: 'paid' | 'exhausted' | 'no_budget';
   /** The call's own price. */
   price?: number;
@@ -581,6 +607,7 @@ const toLogRow = (call: UsageCall): UsageRow => ({
   budget_cost_object: call.budget?.costObject ?? null,
   budget_policy: call.budget?.policy ?? null,
   budget_outcome: call.outcome ?? null,
+  budget_assignment: call.assignment ?? null,
   deployment_price: call.price ?? null,
   total_price: call.totalPrice ?? call.price ?? null,
   prompt_tokens: call.promptTokens ?? null,
@@ -615,6 +642,7 @@ const toHourlyRows = (calls: readonly UsageCall[]): UsageRow[] => {
       budget_cost_object: log.budget_cost_object ?? '',
       budget_policy: log.budget_policy ?? '',
       budget_outcome: log.budget_outcome ?? '',
+      budget_assignment: log.budget_assignment ?? '',
     };
     const id = JSON.stringify(key);
     const group = groups.get(id) ?? { key, calls: [] };
