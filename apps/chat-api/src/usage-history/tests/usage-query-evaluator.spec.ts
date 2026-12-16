@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  UsageColumn,
+  UsageComparison,
+  UsageExpr,
+  UsageQuery,
+} from '../queries/usage-history.queries';
+import { evaluateUsageQuery, type UsageRow } from './usage-query-evaluator';
+
+const CALLER = 'caller-hash';
+
+const field = (name: string): UsageExpr => ({ type: 'field', name });
+const text = (value: string): UsageExpr => ({
+  type: 'value',
+  value_type: 'string',
+  value,
+});
+const NULL_LITERAL: UsageExpr = {
+  type: 'value',
+  value_type: 'null',
+  value: null,
+};
+const fn = (name: string, ...args: UsageExpr[]): UsageExpr => ({
+  type: 'fn',
+  name,
+  args,
+});
+const COUNT: UsageColumn = { expr: fn('count'), as: 'n' };
+
+const run = (
+  rows: readonly UsageRow[],
+  {
+    filter = [],
+    select = [COUNT],
+    groupBy = [],
+  }: {
+    filter?: UsageComparison[];
+    select?: UsageColumn[];
+    groupBy?: string[];
+  },
+) =>
+  evaluateUsageQuery(
+    {
+      entity: 'rows',
+      mode: 'aggregate',
+      filter: { op: 'and', args: filter },
+      select,
+      group_by: groupBy,
+      sort: [],
+      page: { type: 'offset', offset: 0, limit: 10 },
+    } as UsageQuery,
+    rows,
+    CALLER,
+  );
+
+describe('evaluateUsageQuery', () => {
+  const ROWS: UsageRow[] = [
+    { name: 'a', price: 1.5 },
+    { name: '', price: null },
+    { name: null, price: 2 },
+  ];
+
+  it.each<[string, UsageComparison, number]>([
+    [
+      'eq a null literal as IS NULL',
+      { op: 'eq', args: [field('price'), NULL_LITERAL] },
+      1,
+    ],
+    [
+      'ne a null literal as IS NOT NULL',
+      { op: 'ne', args: [field('price'), NULL_LITERAL] },
+      2,
+    ],
+    [
+      'ne a text as false for NULL',
+      { op: 'ne', args: [field('name'), text('')] },
+      1,
+    ],
+    [
+      'eq a text as false for NULL',
+      { op: 'eq', args: [field('name'), text('')] },
+      1,
+    ],
+    [
+      'in as false for NULL',
+      {
+        op: 'in',
+        args: [field('name'), { type: 'array', items: [text('a'), text('b')] }],
+      },
+      1,
+    ],
+  ])('reads %s', (_label, comparison, count) => {
+    expect(run(ROWS, { filter: [comparison] })).toEqual([{ n: count }]);
+  });
+
+  it('skips NULL in sum and max, and gives NULL when no value is left', () => {
+    const select: UsageColumn[] = [
+      { expr: fn('to_string', fn('sum', field('price'))), as: 'sum' },
+      { expr: fn('max', field('price')), as: 'max' },
+    ];
+
+    expect(run(ROWS, { select })).toEqual([{ sum: '3.5', max: 2 }]);
+    expect(run([ROWS[1]], { select })).toEqual([{ sum: null, max: null }]);
+  });
+
+  it('answers one row for a global aggregate over no row, and none for a grouped one', () => {
+    expect(run([], {})).toEqual([{ n: 0 }]);
+    expect(
+      run([], {
+        select: [{ expr: field('name'), as: 'name' }, COUNT],
+        groupBy: ['name'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('groups by the UTC day of a timestamp and keeps NULL as its own group', () => {
+    const select: UsageColumn[] = [
+      {
+        expr: fn('to_string', fn('date_trunc', text('day'), field('at'))),
+        as: 'day',
+      },
+      { expr: field('name'), as: 'name' },
+      COUNT,
+    ];
+    const at = (time: string) => new Date(`2026-11-02T${time}Z`);
+
+    expect(
+      run(
+        [
+          { at: at('01:00:00'), name: 'a' },
+          { at: at('23:00:00'), name: 'a' },
+          { at: at('12:00:00'), name: null },
+        ],
+        { select, groupBy: ['day', 'name'] },
+      ),
+    ).toEqual([
+      { day: '2026-11-02 00:00:00.000', name: 'a', n: 2 },
+      { day: '2026-11-02 00:00:00.000', name: null, n: 1 },
+    ]);
+  });
+
+  it('resolves the caller value and compares it with the rows', () => {
+    const own: UsageComparison = {
+      op: 'eq',
+      args: [field('who'), { type: 'param', name: 'caller.user_hash' }],
+    };
+
+    expect(
+      run([{ who: CALLER }, { who: 'someone-else' }, { who: null }], {
+        filter: [own],
+      }),
+    ).toEqual([{ n: 1 }]);
+  });
+
+  it.each<[string, Parameters<typeof run>[1]]>([
+    [
+      'operator',
+      { filter: [{ op: 'gt' as 'ge', args: [field('price'), text('1')] }] },
+    ],
+    ['function', { select: [{ expr: fn('lower', field('name')), as: 'x' }] }],
+    ['column', { select: [{ expr: fn('sum', field('missing')), as: 'x' }] }],
+    [
+      'distinct count',
+      {
+        select: [
+          {
+            expr: {
+              type: 'fn',
+              name: 'count',
+              distinct: true,
+              args: [field('name')],
+            },
+            as: 'x',
+          },
+        ],
+      },
+    ],
+  ])('throws on an unknown %s', (_label, parts) => {
+    expect(() => run(ROWS, parts)).toThrow();
+  });
+});

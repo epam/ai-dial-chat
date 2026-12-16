@@ -12,7 +12,7 @@ sub-pages, and the RTL/i18n contract for the shell. Usage is not a Settings tab;
 ### Requirement: Settings entry point
 The system SHALL provide a "Settings" item, marked with the `IconSettings` icon from
 `@tabler/icons-react`, inside the existing `UserMenu` dropdown
-(`libs/navigation-panel/src/components/UserMenu/UserMenu.tsx`, driven by the host's `onSettings`
+(the kit `UserMenu`, driven by the Settings row `useAccountMenu` builds
 and `labels.settings` props from `apps/chat/src/components/Navigation/SidebarNavigation.tsx`). Selecting
 it SHALL open the Settings dialog (`SettingsModal`, lazily loaded) over the current page without
 changing the route. The dialog lists the configured Settings tabs from `useSettingsTabConfig`:
