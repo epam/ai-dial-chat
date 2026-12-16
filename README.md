@@ -142,8 +142,8 @@ For the production CSP browser check, run
 
 ## Prerequisites
 
-- **Node.js**: 24 or higher (production images build on `node:24.24.0-alpine3.24`)
-- **npm**: 11 or higher (bundled with Node 24)
+- **Node.js**: 24 or higher (production images build on `node:24.24.0-alpine3.24`); `.nvmrc` pins the major for `nvm use`
+- **npm**: 11 or higher (bundled with Node 24). Both minimums are also in the root `package.json` `engines`, so npm warns on an older runtime
 - **Git**: Latest version
 
 ## Quick Start
