@@ -81,32 +81,15 @@ cross-origin requests from the Storybook origin.
 
 ## Writing stories
 
-The conventions (location, titles and IDs, layout and viewport, states,
-fixtures, isolation, verification) live in one place, the
+The obligation is [`.claude/rules/storybook-stories.md`](../../.claude/rules/storybook-stories.md):
+every exported lib component ships a story in the same change. The recipes
+(location, titles and IDs, layout and viewport, states, fixtures, isolation,
+first story in a lib, `TS6307`, verification) are in the
 [`storybook-stories` skill](../../.claude/skills/storybook-stories/SKILL.md).
-In short:
-
-- A story sits next to its component as
-  `libs/<lib>/src/**/<Component>.stories.tsx`; story-only helpers and
-  fixtures go in `src/stories/`.
-- Leave `title` out: the path under the library's `src` gives the title, and
-  the library prefix (`Chat Shared`, ...) is added for you.
-- A story passes data and callbacks as props or local mocks and is linted
-  under its library's boundary tag, like the library's own code.
-- **Stories are not shipped only if the library excludes them.** Today only
-  `libs/attachment-canvas` and `libs/celebrations` do. The first story in any
-  other library adds `src/stories/**` and `**/*.stories.*` to that library's
-  `tsconfig.lib.json` `exclude` and to the `ignoredFiles` of its
-  `@nx/dependency-checks` lint rule.
-
-### Type-checking a new library's stories
-
-`tsconfig.storybook.json` lists each library's `tsconfig.lib.json` under
-`references`, so a story can import a library's source without that file
-being re-checked here. When a story imports a library that is not listed,
-`tsc` reports `TS6307`; add the library's `tsconfig.lib.json` to
-`references` (and to `nx.implicitDependencies` in this app's `package.json`
-so `nx affected` rebuilds Storybook when the library changes).
+In short: a story sits next to its component as
+`libs/<lib>/src/**/<Component>.stories.tsx`, leaves `title` out (the path
+under the library's `src` gives it, and the library prefix is added for you),
+and passes data and callbacks as props or local mocks.
 
 ## How it is wired
 
