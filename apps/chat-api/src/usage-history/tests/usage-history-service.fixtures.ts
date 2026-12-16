@@ -459,3 +459,140 @@ export const executedFilters = (server: FakeAnalyticsServer): string[] =>
     .map((request) =>
       JSON.stringify((request.body as { filter: unknown }).filter),
     );
+
+/* The rollup schema read: `404` (no rollup for the caller) unless a test lists it. */
+export const HOURLY_SCHEMA_PATH =
+  '/v1/queries/entities/schema/user_usage_hourly';
+export const LOG_SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+
+/* Every column of the hourly rollup a history or totals request can read. */
+export const HOURLY_COLUMNS: readonly string[] = [
+  'user_hash',
+  'hour',
+  'root_deployment',
+  'deployment',
+  'client_type',
+  'budget_cost_object',
+  'budget_policy',
+  'budget_outcome',
+  'spend',
+  'requests',
+  'calls',
+  'prompt_tokens',
+  'cached_prompt_tokens',
+  'cache_creation_tokens',
+];
+
+/* The caller's schema of the rollup, without the named columns. */
+export const hourlySchemaWithout = (...hidden: string[]): FakeResponse => ({
+  status: 200,
+  body: {
+    fields: HOURLY_COLUMNS.filter((name) => !hidden.includes(name)).map(
+      (name) => ({ name }),
+    ),
+  },
+});
+
+/*
+ * Rollup rows of a month: two days without a request time, ranked by root,
+ * with an empty root for the rows without one and the rollup's own client
+ * types and token sums.
+ */
+export const HOURLY_QUERIES: Record<QueryKind, FakeResponse> = {
+  daily: rows(
+    {
+      usage_day: '2026-11-02 00:00:00',
+      usage_spend: '1.5',
+      usage_requests: 30,
+    },
+    {
+      usage_day: '2026-11-03 00:00:00',
+      usage_spend: '0.25',
+      usage_requests: 12,
+    },
+  ),
+  ranking: rows(
+    {
+      root_deployment: 'my-app',
+      usage_spend: '1.5',
+      usage_spend_rank: 1.5,
+      usage_requests: 20,
+    },
+    {
+      root_deployment: '',
+      usage_spend: '0.25',
+      usage_spend_rank: 0.25,
+      usage_requests: 22,
+    },
+  ),
+  dailyModels: rows({
+    usage_day: '2026-11-02 00:00:00',
+    root_deployment: 'my-app',
+    usage_spend: '1.5',
+    usage_requests: 20,
+  }),
+  unattributed: rows(
+    {
+      usage_day: '2026-11-02 00:00:00',
+      usage_spend: null,
+      usage_requests: 10,
+    },
+    {
+      usage_day: '2026-11-03 00:00:00',
+      usage_spend: '0.25',
+      usage_requests: 12,
+    },
+  ),
+  servedBy: rows(),
+  tokens: rows({
+    usage_prompt_tokens: 7000,
+    usage_cached_tokens: 5500,
+    usage_cache_creation_tokens: 600,
+  }),
+  clients: rows({
+    usage_client: 'chat',
+    usage_spend: '1.75',
+    usage_spend_rank: 1.75,
+    usage_requests: 42,
+  }),
+  dailyClients: rows(
+    {
+      usage_day: '2026-11-02 00:00:00',
+      usage_client: 'chat',
+      usage_spend: '1.5',
+      usage_requests: 30,
+    },
+    {
+      usage_day: '2026-11-03 00:00:00',
+      usage_client: 'chat',
+      usage_spend: '0.25',
+      usage_requests: 12,
+    },
+  ),
+};
+
+export interface HourlyAdasScript {
+  hourlySchema?: FakeResponse;
+  queries?: Partial<Record<QueryKind, FakeResponse>>;
+}
+
+/* ADAS with the hourly rollup for the caller; a log schema read answers 500. */
+export const hourlyAdas =
+  ({
+    hourlySchema = hourlySchemaWithout(),
+    queries = {},
+  }: HourlyAdasScript = {}): ((request: RecordedRequest) => FakeResponse) =>
+  (request: RecordedRequest): FakeResponse => {
+    if (request.path === HOURLY_SCHEMA_PATH) return hourlySchema;
+    if (request.path === '/v1/queries/execute') {
+      const kind = queryKind(request.body);
+      return queries[kind] ?? HOURLY_QUERIES[kind];
+    }
+    return { status: 500 };
+  };
+
+/* The entity of every query sent, in order. */
+export const executedEntities = (server: FakeAnalyticsServer): string[] =>
+  server.requests
+    .filter((request) => request.path === '/v1/queries/execute')
+    .map((request) => String((request.body as { entity: unknown }).entity));

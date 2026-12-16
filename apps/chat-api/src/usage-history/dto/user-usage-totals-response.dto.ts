@@ -5,7 +5,9 @@ import { UsageHistoryUnavailableReason } from '../types/usage-history-unavailabl
 const COUNTED =
   'Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, ' +
   'whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written ' +
-  'before DIAL Core logged the charged budget are not counted.';
+  'before DIAL Core logged the charged budget are not counted. Read from the hourly rollup, a paid ' +
+  'call without a price is counted only when it shares its hour, root, deployment, client and ' +
+  'budget with a priced one.';
 
 /** One window of `GET /user/usage/totals`. */
 export class UsageTotalsWindowDto {
@@ -19,7 +21,8 @@ export class UsageTotalsWindowDto {
     description:
       'Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. ' +
       '`previous`: its start plus the time elapsed in `current`, or the start of `current` when ' +
-      'the previous period is shorter.',
+      'the previous period is shorter. Read from the hourly rollup, the window counts its last UTC ' +
+      'hour whole, so `previous` can include up to an hour of usage after its `to`.',
     example: '2026-10-20T14:05:09.120Z',
   })
   to!: string;

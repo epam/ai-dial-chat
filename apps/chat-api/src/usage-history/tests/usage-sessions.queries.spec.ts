@@ -17,6 +17,7 @@ import {
   OWN_ROWS_PREDICATE,
   type UsageBudget,
   type UsageQuery,
+  LOG_SOURCE,
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
@@ -575,13 +576,13 @@ describe('usage sessions queries', () => {
     const { current } = resolveUsageComparison(UsageHistoryPeriod.Month, NOW);
     for (const budget of [undefined, BUDGET]) {
       const documents = [
-        buildDailyTotalsQuery(MONTH, budget),
-        buildModelRankingQuery(MONTH, budget),
-        buildDailyTopModelsQuery(MONTH, ['gpt-4o'], budget),
-        buildClientSplitQuery(MONTH, budget),
-        buildDailyClientSplitQuery(MONTH, ['chat'], budget),
-        buildTokenTotalsQuery(MONTH, budget),
-        buildPaidSpendTotalsQuery(current),
+        buildDailyTotalsQuery(MONTH, budget, LOG_SOURCE),
+        buildModelRankingQuery(MONTH, budget, LOG_SOURCE),
+        buildDailyTopModelsQuery(MONTH, ['gpt-4o'], budget, LOG_SOURCE),
+        buildClientSplitQuery(MONTH, budget, LOG_SOURCE),
+        buildDailyClientSplitQuery(MONTH, ['chat'], budget, LOG_SOURCE),
+        buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE),
+        buildPaidSpendTotalsQuery(current, LOG_SOURCE),
       ];
       for (const document of documents) {
         expect(JSON.stringify(document)).not.toContain('distinct');

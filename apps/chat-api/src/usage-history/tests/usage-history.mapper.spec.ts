@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { UsageBudget } from '../queries/usage-history.queries';
+import {
+  HOURLY_SOURCE,
+  type UsageBudget,
+  type UsageSource,
+  LOG_SOURCE,
+} from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import {
@@ -146,6 +151,7 @@ const clientBreakdownOf = (
 const build = ({
   window = WEEK,
   budget,
+  source = LOG_SOURCE,
   daily = [] as Rows,
   models = [] as Rows,
   dailyModels,
@@ -157,6 +163,7 @@ const build = ({
 }: {
   window?: UsageWindow;
   budget?: UsageBudget;
+  source?: UsageSource;
   daily?: Rows;
   models?: Rows;
   dailyModels?: Rows;
@@ -170,8 +177,9 @@ const build = ({
     period: UsageHistoryPeriod.Week,
     window,
     budget,
+    source,
     dailyTotals: { rows: daily },
-    ranked: rankDeployments({ rows: models }, budget),
+    ranked: rankDeployments({ rows: models }, budget, source),
     dailyTopModels:
       dailyModels === undefined ? undefined : { rows: dailyModels },
     dailyUnattributed:
@@ -316,7 +324,8 @@ describe('usage history mapper', () => {
           dailyTotals: { data: [] } as Parameters<
             typeof buildAvailableHistory
           >[0]['dailyTotals'],
-          ranked: rankDeployments({ rows: [] }),
+          ranked: rankDeployments({ rows: [] }, undefined, LOG_SOURCE),
+          source: LOG_SOURCE,
         }),
       ).toThrow(UsageHistoryMappingError);
     });
@@ -589,14 +598,18 @@ describe('usage history mapper', () => {
     });
 
     it('breaks spend ties by requests, then by name', () => {
-      const ranked = rankDeployments({
-        rows: [
-          modelRow('b', '1', 1),
-          modelRow('a', '1', 1),
-          modelRow('c', '1', 5),
-          modelRow('d', '2', 1),
-        ],
-      });
+      const ranked = rankDeployments(
+        {
+          rows: [
+            modelRow('b', '1', 1),
+            modelRow('a', '1', 1),
+            modelRow('c', '1', 5),
+            modelRow('d', '2', 1),
+          ],
+        },
+        undefined,
+        LOG_SOURCE,
+      );
 
       expect(ranked.named.map((entry) => entry.deployment)).toEqual([
         'd',
@@ -873,6 +886,93 @@ describe('usage history mapper', () => {
     });
   });
 
+  describe('rollup source', () => {
+    /* A rollup daily totals row: the rollup has no request times. */
+    const rollupDailyRow = (date: string, spend: string, requests: number) => ({
+      usage_day: `${date} 00:00:00`,
+      usage_spend: spend,
+      usage_requests: requests,
+    });
+
+    it('groups the whole history by root and lists its rows without a root as unattributed', () => {
+      const history = build({
+        source: HOURLY_SOURCE,
+        daily: [rollupDailyRow('2026-11-16', '3.5', 7)],
+        models: [rootRow('my-app', '3', 2), rootRow('', '0.5', 5)],
+        dailyModels: [dailyRootRow('2026-11-16', 'my-app', '3', 2)],
+        dailyUnattributed: [rollupDailyRow('2026-11-16', '0.5', 5)],
+      });
+
+      expect(history.byModel).toEqual([
+        { deployment: 'my-app', spend: 3, requests: 2 },
+        { deployment: 'unattributed', spend: 0.5, requests: 5 },
+      ]);
+      expect(history.daily?.[0].byModel).toEqual({
+        'my-app': 3,
+        unattributed: 0.5,
+      });
+    });
+
+    it('folds a real root named other into the remainder of the whole history', () => {
+      const history = build({
+        source: HOURLY_SOURCE,
+        daily: [rollupDailyRow('2026-11-16', '3', 2)],
+        models: [rootRow('other', '2', 1), rootRow('my-app', '1', 1)],
+        dailyModels: [dailyRootRow('2026-11-16', 'my-app', '1', 1)],
+      });
+
+      expect(history.byModel).toEqual([
+        { deployment: 'my-app', spend: 1, requests: 1 },
+        { deployment: 'other', spend: 2, requests: 1 },
+      ]);
+    });
+
+    it('asks for the rows without a root of the whole history only on the rollup', () => {
+      const models = { rows: [rootRow('my-app', '1', 1), rootRow('', '1', 1)] };
+
+      expect(
+        needsUnattributedQuery(
+          rankDeployments(models, undefined, HOURLY_SOURCE),
+          undefined,
+          HOURLY_SOURCE,
+        ),
+      ).toBe(true);
+      expect(
+        needsUnattributedQuery(
+          rankDeployments(
+            { rows: [modelRow('gpt-4o', '1', 1)] },
+            undefined,
+            LOG_SOURCE,
+          ),
+          undefined,
+          LOG_SOURCE,
+        ),
+      ).toBe(false);
+    });
+
+    it('refuses a null root on the rollup, which the per-day query without a root cannot match', () => {
+      expect(() =>
+        rankDeployments(
+          { rows: [rootRow(null, '1', 1)] },
+          undefined,
+          HOURLY_SOURCE,
+        ),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it('has no latest request on the rollup', () => {
+      const history = build({
+        source: HOURLY_SOURCE,
+        daily: [rollupDailyRow('2026-11-16', '1', 1)],
+        models: [rootRow('my-app', '1', 1)],
+        dailyModels: [dailyRootRow('2026-11-16', 'my-app', '1', 1)],
+      });
+
+      expect(history).not.toHaveProperty('latestRequestAt');
+      expect(history.totals).toEqual({ spend: 1, requests: 1 });
+    });
+  });
+
   describe('root breakdown', () => {
     const twelveRoots = Array.from({ length: 12 }, (_, index) =>
       rootRow(`root-${String(index).padStart(2, '0')}`, String(12 - index), 1),
@@ -1023,14 +1123,18 @@ describe('usage history mapper', () => {
         rows: [{ ...modelRow('x', '1', 1), deployment: null }],
       };
 
-      expect(() => rankDeployments(nullDeployment)).toThrow(
-        UsageHistoryMappingError,
-      );
-      expect(() => rankDeployments(nullDeployment, BUDGET)).toThrow(
+      expect(() =>
+        rankDeployments(nullDeployment, undefined, LOG_SOURCE),
+      ).toThrow(UsageHistoryMappingError);
+      expect(() => rankDeployments(nullDeployment, BUDGET, LOG_SOURCE)).toThrow(
         UsageHistoryMappingError,
       );
       expect(
-        rankDeployments({ rows: [rootRow(null, '1', 1)] }, ROOT_BUDGET),
+        rankDeployments(
+          { rows: [rootRow(null, '1', 1)] },
+          ROOT_BUDGET,
+          LOG_SOURCE,
+        ),
       ).toEqual({ named: [], hasUnrooted: true, isFullPage: false });
     });
 
@@ -1039,6 +1143,7 @@ describe('usage history mapper', () => {
         rankDeployments(
           { rows: [{ ...rootRow('x', '1', 1), root_deployment: cell }] },
           ROOT_BUDGET,
+          LOG_SOURCE,
         ),
       ).toThrow(UsageHistoryMappingError);
     });
@@ -1055,22 +1160,38 @@ describe('usage history mapper', () => {
     });
 
     it('asks for the rows without a root only when the ranking shows one or fills its page', () => {
-      const ranking = (rows: Rows) => rankDeployments({ rows }, ROOT_BUDGET);
+      const ranking = (rows: Rows) =>
+        rankDeployments({ rows }, ROOT_BUDGET, LOG_SOURCE);
       const fullPage = Array.from({ length: 1000 }, (_, index) =>
         rootRow(`root-${index}`, '1', 1),
       );
 
       expect(
-        needsUnattributedQuery(ranking([rootRow('a', '1', 1)]), ROOT_BUDGET),
+        needsUnattributedQuery(
+          ranking([rootRow('a', '1', 1)]),
+          ROOT_BUDGET,
+          LOG_SOURCE,
+        ),
       ).toBe(false);
       expect(
-        needsUnattributedQuery(ranking([rootRow(null, '1', 1)]), ROOT_BUDGET),
+        needsUnattributedQuery(
+          ranking([rootRow(null, '1', 1)]),
+          ROOT_BUDGET,
+          LOG_SOURCE,
+        ),
       ).toBe(true);
-      expect(needsUnattributedQuery(ranking(fullPage), ROOT_BUDGET)).toBe(true);
+      expect(
+        needsUnattributedQuery(ranking(fullPage), ROOT_BUDGET, LOG_SOURCE),
+      ).toBe(true);
       expect(
         needsUnattributedQuery(
-          rankDeployments({ rows: [modelRow('a', '1', 1)] }, BUDGET),
+          rankDeployments(
+            { rows: [modelRow('a', '1', 1)] },
+            BUDGET,
+            LOG_SOURCE,
+          ),
           BUDGET,
+          LOG_SOURCE,
         ),
       ).toBe(false);
     });
