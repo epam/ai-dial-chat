@@ -159,3 +159,11 @@ neither the spec nor a delta spec for that capability did, ranked by changed
 files. Broad directories (fewer than four literal segments), hub files cited by
 more than 20 specs, and `openspec/` references are ignored. In CI it annotates
 each spec and writes a step-summary table; it never fails the job.
+
+The script itself stays advisory, but its `--json` output feeds a blocking
+review gate: the Existing-spec conformance gate in `code-review-and-quality`
+(run by the `agents/code-review` PR agent and by `opsx:apply` before the last
+task closes) reads the requirements of each listed spec, plus specs found by
+grepping the changed names, and fails the review when the diff breaks one
+without a delta spec under `openspec/changes/<change>/specs/<capability>/`
+that modifies or removes it.
