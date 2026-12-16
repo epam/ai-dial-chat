@@ -148,8 +148,11 @@ describe('ShareDependenciesSection', () => {
     renderSection({ dependencies });
 
     expect(screen.queryByRole('region')).toBeNull();
-    expect(screen.queryByRole('status', { name: /./ })).toBeNull();
-    expect(screen.queryByText(/couldn't check/)).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(
+      getStatusRegions().filter((region) => region.textContent !== ''),
+    ).toEqual([]);
     expect(queryBusyRegion()).toBeNull();
   });
 
@@ -162,11 +165,9 @@ describe('ShareDependenciesSection', () => {
       }),
     });
 
-    expect(
-      screen.getByText(
-        "We couldn't check what this application depends on. Some items may not be shared.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByRole('note').textContent).toBe(
+      "We couldn't check what this application depends on. Some items may not be shared.",
+    );
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByText('Search')).toBeNull();
   });
@@ -177,11 +178,9 @@ describe('ShareDependenciesSection', () => {
       entityKey: PublishI18nKeys.DependenciesEntityConversation,
     });
 
-    expect(
-      screen.getByText(
-        "We couldn't check what this conversation depends on. Some items may not be shared.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByRole('note').textContent).toBe(
+      "We couldn't check what this conversation depends on. Some items may not be shared.",
+    );
   });
 
   it('describes view access for the included items', () => {
@@ -320,10 +319,58 @@ describe('ShareDependenciesSection', () => {
     it('keeps the incomplete notice outside every scrolling list', () => {
       renderSection({ dependencies: answer({ isComplete: false }) });
 
-      const notice = screen.getByText(/couldn't check/);
+      const notice = screen.getByRole('note');
       expect(screen.queryByRole('list')).toBeNull();
       // eslint-disable-next-line testing-library/no-node-access -- looking for a scrolling ancestor
       expect(notice.closest('.overflow-y-auto')).toBeNull();
+    });
+  });
+
+  describe('the incomplete notice announcement', () => {
+    const NOTICE =
+      "We couldn't check what this application depends on. Some items may not be shared.";
+
+    it('is spoken once, by a region that was mounted before the notice appeared', () => {
+      vi.useFakeTimers();
+      const { rerender } = renderSection({ dependencies: undefined });
+      const regions = getStatusRegions();
+      expect(regions.every((region) => region.textContent === '')).toBe(true);
+
+      rerender(section({ dependencies: answer({ isComplete: false }) }));
+
+      const announcing = regions.filter(
+        (region) => region.textContent === NOTICE,
+      );
+      expect(announcing).toHaveLength(1);
+      expect(getStatusRegions()).toContain(announcing[0]);
+    });
+
+    it('is drawn as static content that is not a live region itself', () => {
+      renderSection({ dependencies: answer({ isComplete: false }) });
+
+      const notice = screen.getByRole('note');
+      expect(notice.textContent).toBe(NOTICE);
+      expect(notice.getAttribute('aria-live')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(
+        getStatusRegions().filter((region) => region.textContent === NOTICE),
+      ).toHaveLength(1);
+    });
+
+    it('is cleared from the region, and removed from the page, once the dependencies are complete again', () => {
+      const { rerender } = renderSection({
+        dependencies: answer({ isComplete: false }),
+      });
+      const region = getStatusRegions().find(
+        (candidate) => candidate.textContent === NOTICE,
+      );
+      expect(region).toBeTruthy();
+
+      rerender(section({ dependencies: answer({ shared: [toolset] }) }));
+
+      expect(getStatusRegions()).toContain(region);
+      expect(region?.textContent).not.toBe(NOTICE);
+      expect(screen.queryByRole('note')).toBeNull();
     });
   });
 
@@ -385,7 +432,7 @@ describe('ShareDependenciesSection', () => {
             }),
           ),
         loadingLabel: LOADING_TEXT,
-        querySettled: () => screen.queryByText(/couldn't check/),
+        querySettled: () => screen.queryByRole('note'),
       });
     });
 
@@ -406,18 +453,22 @@ describe('ShareDependenciesSection', () => {
       });
     });
 
-    it('shows neither the empty state nor the notice while the first answer is awaited', () => {
+    it('shows only the skeleton while the first answer is awaited: no rows, no notice, no Not shared list', () => {
       vi.useFakeTimers();
       renderSection({ isLoading: true });
       act(() => {
         advanceSkeletonTime(SKELETON_MIN_DURATION_MS);
       });
 
-      expect(screen.queryByText(/couldn't check/)).toBeNull();
+      expect(queryBusyRegion()).toBeTruthy();
+      expect(screen.queryByRole('list')).toBeNull();
+      expect(screen.queryByRole('note')).toBeNull();
       expect(screen.queryByText('Not shared')).toBeNull();
       expect(
-        screen.getByRole('region', { name: 'Included in the link' }),
-      ).toBeTruthy();
+        getStatusRegions().filter((region) =>
+          region.textContent?.includes("couldn't check"),
+        ),
+      ).toEqual([]);
     });
 
     it('keeps the lists on screen and draws no skeleton while a later request loads', () => {

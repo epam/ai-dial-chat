@@ -52,6 +52,9 @@ const SharePopoverContainer: FC<Props> = ({
   const [selectedAccess, setSelectedAccess] =
     useState<ShareLinkAccess[]>(VIEW_ACCESS);
   const hasDependencies = hasShareDependencies(itemId);
+  /* A failed request leaves the previous link in place, and the popover falls back to its access, so the description does the same. */
+  const describedAccess =
+    error == null ? selectedAccess : (data?.access ?? VIEW_ACCESS);
 
   useEffect(() => {
     setSelectedAccess(VIEW_ACCESS);
@@ -71,11 +74,11 @@ const SharePopoverContainer: FC<Props> = ({
         <ShareDependenciesSection
           dependencies={dependencies}
           isLoading={isLoading}
-          access={selectedAccess}
+          access={describedAccess}
           entityKey={PublishI18nKeys.DependenciesEntityApplication}
         />
       ) : undefined,
-    [hasDependencies, dependencies, isLoading, selectedAccess],
+    [hasDependencies, dependencies, isLoading, describedAccess],
   );
 
   const expiryNote = useMemo(() => formatShareExpiryNote(data, t), [data, t]);

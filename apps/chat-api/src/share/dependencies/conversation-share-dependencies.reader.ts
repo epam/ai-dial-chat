@@ -15,6 +15,7 @@ import type { ResourceDependencyDto } from '../../publish/dto/resource-dependenc
 import {
   CONVERSATION_RESOURCE_PREFIX,
   collectConversationResourceUrls,
+  hasDotPathSegment,
 } from '../utils/share-resource.util';
 
 /** What a conversation refers to, as read before its share link is created. */
@@ -108,9 +109,13 @@ export class ConversationShareDependenciesReader {
     return {
       ownerBucket,
       attachmentFileUrls: collectConversationResourceUrls(result.data).filter(
-        (url) => isResourceInBucket(url, ownerBucket),
+        (url) =>
+          !hasDotPathSegment(url) && isResourceInBucket(url, ownerBucket),
       ),
-      dependencies: collectConversationDependencies(result.data, ownerBucket),
+      dependencies: collectConversationDependencies(
+        result.data,
+        ownerBucket,
+      ).filter(({ id }) => !hasDotPathSegment(id)),
     };
   }
 }

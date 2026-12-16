@@ -15,6 +15,7 @@ import {
   ShareNotSharedDependencyDto,
   ShareNotSharedReason,
 } from '../dto/share-dependencies.dto';
+import { hasDotPathSegment } from '../utils/share-resource.util';
 
 /** DIAL Core permission set of one resource of a share request. */
 export type ShareResourcePermissions =
@@ -80,9 +81,18 @@ interface PlannedEntry {
 
 const READ_ONLY: ShareResourcePermissions = ['READ'];
 
+/**
+ * The url of a resource as DIAL Core expects it in a share request: query, fragment and legacy prefix dropped, each segment percent-encoded once.
+ * @param resourceUrl - a resource url as stored, in any encoding
+ */
 const toRequestUrl = (resourceUrl: string): string =>
   encodeDialResourcePath(normalizeResourceUrl(resourceUrl));
 
+/**
+ * Whether two resource urls name the same resource, compared percent-decoded.
+ * @param first - a resource url in any encoding
+ * @param second - a resource url in any encoding
+ */
 const isSameResource = (first: string, second: string): boolean =>
   safeDecodeURIComponent(first) === safeDecodeURIComponent(second);
 
@@ -104,6 +114,7 @@ const dedupeEntries = (entries: PlannedEntry[]): PlannedEntry[] => {
 /**
  * Decides what a share link grants besides its item and what is reported as not shared.
  * Every url is encoded and deduplicated on the final urls, so DIAL Core never sees one resource twice.
+ * A url with a `.` or `..` segment is dropped wherever it comes from: it is not listed, not reported and not sent.
  * @param input - the item, its owner, its permissions and what it refers to
  */
 export const buildShareDependencyPlan = ({
@@ -119,21 +130,25 @@ export const buildShareDependencyPlan = ({
 }: ShareDependencyPlanInput): ShareDependencyPlan => {
   const dependencyPermissions =
     itemKind === ShareItemKind.Conversation ? READ_ONLY : permissions;
+  const isSafeUrl = (resourceUrl: string): boolean =>
+    !hasDotPathSegment(resourceUrl);
 
-  const attachmentEntries = attachmentFileUrls.flatMap((fileUrl) => {
-    const dependency = toResourceDependency(fileUrl);
-    return dependency == null
-      ? []
-      : [
-          {
-            url: toRequestUrl(fileUrl),
-            dependency,
-            isSent: true,
-            permissions,
-            isNested: false,
-          },
-        ];
-  });
+  const attachmentEntries = attachmentFileUrls
+    .filter(isSafeUrl)
+    .flatMap((fileUrl) => {
+      const dependency = toResourceDependency(fileUrl);
+      return dependency == null
+        ? []
+        : [
+            {
+              url: toRequestUrl(fileUrl),
+              dependency,
+              isSent: true,
+              permissions,
+              isNested: false,
+            },
+          ];
+    });
   const toDependencyEntry = (
     dependency: ResourceDependencyDto,
     isNested: boolean,
@@ -145,10 +160,12 @@ export const buildShareDependencyPlan = ({
     isNested,
   });
   const dependencyEntries = [
-    ...dependencies.map((dependency) => toDependencyEntry(dependency, false)),
-    ...nestedDependencies.map((dependency) =>
-      toDependencyEntry(dependency, true),
-    ),
+    ...dependencies
+      .filter(({ id }) => isSafeUrl(id))
+      .map((dependency) => toDependencyEntry(dependency, false)),
+    ...nestedDependencies
+      .filter(({ id }) => isSafeUrl(id))
+      .map((dependency) => toDependencyEntry(dependency, true)),
   ];
 
   const itemRequestUrl = toRequestUrl(itemUrl);
@@ -181,7 +198,7 @@ export const buildShareDependencyPlan = ({
     }
   }
 
-  for (const iconUrl of iconUrls) {
+  for (const iconUrl of iconUrls.filter(isSafeUrl)) {
     const iconRequestUrl = toRequestUrl(iconUrl);
     const isGrantedAlready = [
       itemRequestUrl,

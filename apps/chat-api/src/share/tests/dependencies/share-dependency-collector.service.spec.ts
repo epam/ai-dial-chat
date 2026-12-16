@@ -294,6 +294,30 @@ describe('ShareDependencyCollector', () => {
         expect(plan?.notShared).toHaveLength(1);
       });
 
+      it('does not read an agent whose url has a dot segment', async () => {
+        const { collector, applicationReader } = makeCollector(
+          {},
+          {
+            dependencies: dependenciesOf(
+              'applications/owner-bucket/../../x',
+              'applications/owner-bucket/%2e%2e/y',
+              AGENT,
+            ),
+          },
+        );
+
+        const plan = await collector.collect(CONTEXT, CONVERSATION_URL, [
+          'READ',
+        ]);
+
+        expect(applicationReader.read).toHaveBeenCalledOnce();
+        expect(applicationReader.read).toHaveBeenCalledWith(
+          AGENT_CONTEXT,
+          AGENT,
+        );
+        expect(plan?.resources.map(({ url }) => url)).toEqual([AGENT]);
+      });
+
       it('reads an application named in two encodings once, and the agents in parallel', async () => {
         const { collector, applicationReader } = makeCollector(
           {},

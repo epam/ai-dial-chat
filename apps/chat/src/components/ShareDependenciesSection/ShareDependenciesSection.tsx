@@ -6,6 +6,8 @@ import {
 } from '@epam/ai-dial-publish-panel';
 import type { ShareLinkAccess } from '@epam/ai-dial-share';
 import {
+  LiveRegion,
+  LiveRegionElement,
   Notification,
   NotificationType,
   NotificationVariant,
@@ -34,8 +36,9 @@ const NO_DEPENDENCIES: PublishDependency[] = [];
 
 /**
  * The dependency block of the share popover: compact "Included in the link" and "Not shared" lists whose rows scroll under a heading that stays, one skeleton for both
- * while the first answer is awaited, and a notice when the dependencies could not be fully read. Both lists stay
- * mounted so their announcement regions exist before their text changes.
+ * while the first answer is awaited, and a notice when the dependencies could not be fully read. The notice is announced
+ * through an always-mounted live region and drawn as static content. Both lists stay mounted so their announcement
+ * regions exist before their text changes.
  */
 const ShareDependenciesSection: FC<Props> = ({
   dependencies,
@@ -57,6 +60,11 @@ const ShareDependenciesSection: FC<Props> = ({
   const hasUnexpandedApplications =
     !isIncomplete && (dependencies?.hasUnexpandedApplications ?? false);
 
+  const isNoticeShown = isIncomplete && showContent;
+  const noticeText = t(ShareI18nKeys.DependenciesIncompleteNotice, {
+    entity: t(entityKey),
+  });
+
   const labels = useMemo(
     () =>
       getShareDependenciesLabels(
@@ -70,14 +78,16 @@ const ShareDependenciesSection: FC<Props> = ({
 
   return (
     <>
-      {isIncomplete && showContent && (
+      {/* Mounted with the section, before the notice exists, so the notice is announced once; the visible notice below is static content. */}
+      <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+        {isNoticeShown ? noticeText : ''}
+      </LiveRegion>
+      {isNoticeShown && (
         <Notification
           type={NotificationType.SectionMessage}
           variant={NotificationVariant.Warning}
-          role="status"
-          message={t(ShareI18nKeys.DependenciesIncompleteNotice, {
-            entity: t(entityKey),
-          })}
+          role="note"
+          message={noticeText}
         />
       )}
       <PublishDependenciesList

@@ -32,14 +32,19 @@ undefined, isLoading: boolean, error: Error | null, dependencies:
 ShareDependencies | undefined, dependencyError: ShareDependencyError |
 undefined, setAccess: (access: ShareLinkAccess[]) => void }`; a non-`Error`
 rejection is wrapped as `new Error('Failed to create share link')`.
-`dependencies` is `{ shared, notShared, isComplete }` with every entry mapped to
-the publish panel's dependency model by the existing `mapResourceDependencyDto`
-(the `notShared` entries drop their `reason`, which no current host shows), and
-is `undefined` when the response has no `dependencies`. `dependencyError` is
+`dependencies` is `{ shared, notShared, isComplete, hasUnexpandedApplications }`
+with every entry mapped to the publish panel's dependency model by the existing
+`mapResourceDependencyDto` (the `notShared` entries drop their `reason`, which
+no current host shows) and `hasUnexpandedApplications` read from the response as
+a boolean (`false` when the response omits it), and is `undefined` when the
+response has no `dependencies`. `dependencyError` is
 `{ code, resourceUrl? }` when the request failed with the `422` answer of
 `share-dependencies` and `undefined` otherwise. `ShareLinkData` is unchanged.
 A new `resolveDependencyIconUrl` function (a host's icon lookup changes identity when its lists refresh) SHALL change how `dependencies` is mapped and SHALL NOT start another request or create another link. Calling `setAccess` SHALL trigger a re-fetch, and `dependencies` SHALL keep its
-previous value until a new response replaces it. Responses from a stale
+previous value while the new request is in flight, until a new response
+replaces it; it SHALL be cleared when `itemId` changes and when a request
+fails, so that stale lists never sit beside an error, and a stale (superseded)
+failure SHALL NOT clear it. Responses from a stale
 (superseded) call SHALL be discarded and SHALL NOT overwrite
 `data`/`error`/`dependencies` from a more recent call.
 
@@ -61,6 +66,11 @@ previous value until a new response replaces it. Responses from a stale
 - **GIVEN** a resolved link
 - **WHEN** the host passes a new `resolveDependencyIconUrl` function
 - **THEN** the share-link operation is not called again and `dependencies` carries the new icon URLs
+
+#### Scenario: The unexpanded-applications flag is mapped
+
+- **WHEN** the operation resolves with `dependencies.hasUnexpandedApplications: true`
+- **THEN** `dependencies.hasUnexpandedApplications` is `true`, and it is `false` for a response that omits the field
 
 #### Scenario: A response without dependencies
 
@@ -84,6 +94,18 @@ previous value until a new response replaces it. Responses from a stale
 - **GIVEN** a resolved link with one shared dependency
 - **WHEN** `setAccess` is called and the new request is in flight
 - **THEN** `dependencies` still holds that dependency
+
+#### Scenario: A failed request clears the lists
+
+- **GIVEN** a resolved link with two shared dependencies
+- **WHEN** `setAccess` is called and the new request rejects (a network error, or the `422` answer)
+- **THEN** `error` is set, `dependencies` is `undefined`, `data` still holds the previous link, and a later successful request restores `dependencies`
+
+#### Scenario: A stale failure does not clear the lists
+
+- **GIVEN** a request that has been superseded by a newer successful one
+- **WHEN** the superseded request rejects late
+- **THEN** `error` stays `null` and `dependencies` keeps the newer answer
 
 #### Scenario: A prompt resource is requested the same way as any other
 

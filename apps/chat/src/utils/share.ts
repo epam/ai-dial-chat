@@ -1,6 +1,6 @@
 import { ShareDependencyErrorCode } from '@epam/ai-dial-chat-api-client';
 import type { ShareDependencyError } from '@epam/ai-dial-chat-hooks/sharing';
-import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks/utils';
+import { getResourceDisplayName } from '@epam/ai-dial-chat-hooks/utils';
 import {
   PublishDependenciesAppearance,
   type PublishDependenciesLabels,
@@ -101,17 +101,6 @@ export const getShareDependenciesLabels = (
 };
 
 /**
- * Display name of the resource a dependency error names: the last path segment of its url, decoded and without the `__version` suffix.
- * @param resourceUrl - DIAL Core resource url from the `422` answer
- */
-const getDependencyDisplayName = (resourceUrl: string): string => {
-  const lastSegment = resourceUrl.split('/').pop() ?? '';
-  const decoded = safeDecodeURIComponent(lastSegment);
-  const versionIndex = decoded.lastIndexOf('__');
-  return versionIndex > 0 ? decoded.slice(0, versionIndex) : decoded;
-};
-
-/**
  * Builds the sentence that replaces the share link when an application blocks it: a dependency application that is missing or refused, or a file of the shared application that is public or belongs to someone else.
  * @param t - translation function
  * @param entityKey - key of the lowercase noun naming what is being shared
@@ -134,7 +123,7 @@ export const getShareDependencyErrorText = (
   const name =
     dependencyError.resourceUrl == null
       ? ''
-      : getDependencyDisplayName(dependencyError.resourceUrl);
+      : getResourceDisplayName(dependencyError.resourceUrl);
   const isNotFound =
     dependencyError.code === ShareDependencyErrorCode.ShareDependencyNotFound;
 

@@ -349,6 +349,48 @@ describe('buildShareDependencyPlan', () => {
     });
   });
 
+  describe('a url with a dot segment', () => {
+    const traversal = [
+      'applications/owner-bucket/../../x',
+      'toolsets/owner-bucket/%2e%2e/%2e%2e/y',
+      'skills/owner-bucket/./docs',
+      'prompts/owner-bucket/..#fragment',
+    ];
+
+    it('is neither listed, reported nor sent, as a dependency', () => {
+      const result = plan({
+        dependencies: [
+          ...dependenciesOf(...traversal),
+          ...dependenciesOf('toolsets/owner-bucket/Search__1.0.0'),
+        ],
+      });
+
+      expect(result.resources.map(({ url }) => url)).toEqual([
+        'toolsets/owner-bucket/Search__1.0.0',
+      ]);
+      expect(result.shared.map(({ id }) => id)).toEqual([
+        'toolsets/owner-bucket/Search__1.0.0',
+      ]);
+      expect(result.notShared).toEqual([]);
+    });
+
+    it('is dropped as a second-level dependency, an attachment file and an icon', () => {
+      const result = plan({
+        itemKind: ShareItemKind.Conversation,
+        itemUrl: 'conversations/owner-bucket/Chat',
+        nestedDependencies: dependenciesOf(
+          'skills/owner-bucket/%2e%2e/%2e%2e/secret',
+        ),
+        attachmentFileUrls: ['files/owner-bucket/../other/report.pdf'],
+        iconUrls: ['files/owner-bucket/%2E%2E/icon.png'],
+      });
+
+      expect(result.resources).toEqual([]);
+      expect(result.shared).toEqual([]);
+      expect(result.notShared).toEqual([]);
+    });
+  });
+
   describe('icon', () => {
     it('is sent after the dependencies and is not listed', () => {
       const result = plan({

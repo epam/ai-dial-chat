@@ -6,15 +6,15 @@ Defines what a share link grants besides the shared application or conversation,
 
 ## ADDED Requirements
 
-### Requirement: A share link for an application or a conversation grants the item's first-level dependencies in the sharer's own bucket
+### Requirement: A share link for an application or a conversation grants the item's dependencies in the bucket that owns the item
 
-When a share link is created for an application (`applications/...`) or a conversation (`conversations/...`), the backend SHALL grant, in the same DIAL Core invitation as the item, every first-level dependency of the item that lives in the sharer's own bucket. Only first-level dependencies are considered, with one exception: for a **conversation**, the first-level dependencies of every dependency application in the sharer's own bucket SHALL be granted too, because a conversation that runs on an agent cannot be continued without the agent's own skills, toolsets and files. This is exactly one extra level: an application found at that level SHALL be listed and granted but SHALL NOT be read further. For an application share nothing changes: a dependency application's own references SHALL NOT be resolved or granted by the backend.
+When a share link is created for an application (`applications/...`) or a conversation (`conversations/...`), the backend SHALL grant, in the same DIAL Core invitation as the item, every first-level dependency of the item that lives in the bucket that owns the item (for a normal share, the sharer's own bucket; for an application, the bucket of its id, for a conversation its resolved bucket). Only first-level dependencies are considered, with one exception: for a **conversation**, the first-level dependencies of every dependency application in that bucket SHALL be granted too, because a conversation that runs on an agent cannot be continued without the agent's own skills, toolsets and files. This is exactly one extra level: an application found at that level SHALL be listed and granted but SHALL NOT be read further. For an application share nothing changes: a dependency application's own references SHALL NOT be resolved or granted by the backend.
 
 For an application the dependencies are the resources its type schema marks `dial:resource` (applications, toolsets, skills, prompts and files) or with its deprecated synonym `dial:file` (the knowledge-base files and folders of a Quick App 2.0, `contexts[].url`), together with the prompts attached as `dial-prompt` skills. Publishing keeps ignoring `dial:file`, because DIAL Core copies those files itself on publish; only sharing reads them, because DIAL Core treats `dial:file` as `dial:resource` and adds those files to an invitation. For a conversation they are the applications and toolsets it runs on (its model, its assistant model and its enabled add-ons), the skills its messages use, and its attachment files. Resources in the public bucket SHALL be neither listed nor sent to DIAL Core. The existing related resources of an application (its uploaded icon) and of a conversation (its attachment files in the conversation's own bucket) SHALL still be granted.
 
-The uploaded icon of every application the backend reads (the shared application, or the dependency applications of a conversation) SHALL be granted and not listed, with the permissions of the other added resources. An icon SHALL NOT be sent when it is also one of the files a read application's schema names, when it is already in the set, or when it is not in the sharer's bucket.
+The uploaded icon of every application the backend reads (the shared application, or the dependency applications of a conversation) SHALL be granted and not listed, with the permissions of the other added resources. An icon SHALL NOT be sent when it is also one of the files a read application's schema names (because DIAL Core adds those files itself and refuses a request that names one of them twice), when it is already in the set, or when it is not in the bucket that owns the item.
 
-The icon SHALL NOT be sent when it is also one of the files the application's schema names, because DIAL Core adds those files itself and refuses a request that names one of them twice.
+A reference whose url has a `.` or `..` path segment, written literally or percent-encoded (the decoded segments are compared, after any query or fragment is dropped), SHALL NOT be treated as a dependency: it SHALL be neither listed, nor read, nor sent to DIAL Core, because such a url could walk out of its bucket when it is fetched with the sharer's token. This holds for schema references, prompts, attachment files, icons and the dependency applications that are read.
 
 A dependency SHALL be granted once even when it is named several times, in the schema walk and in the prompt skills, or in different percent-encodings: every url sent to DIAL Core SHALL be in the encoding DIAL Core expects, and duplicates SHALL be removed from the final set of urls, because DIAL Core refuses a request that names one resource twice.
 
@@ -99,6 +99,12 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 - **WHEN** a share link is created
 - **THEN** that application is in `notShared` and the backend does not read it
 
+#### Scenario: A reference with a dot segment is dropped
+
+- **GIVEN** references with a dot segment: in an application's schema `applications/<sharer-bucket>/../../x` and `skills/<sharer-bucket>/%2e%2e/secret`, and in a conversation an attachment `files/<sharer-bucket>/../other/report.pdf`
+- **WHEN** a share link is created
+- **THEN** none of them is in `shared` or `notShared`, none is read with the sharer's token and none is in the DIAL Core request
+
 #### Scenario: Items without dependencies are unchanged
 
 - **WHEN** a share link is created for a toolset, a skill, a prompt or a project
@@ -106,7 +112,7 @@ The item SHALL stay the first resource of the request. Items of any other kind (
 
 ### Requirement: Dependencies the sharer cannot grant are reported as not shared and never block the link
 
-A first-level dependency that is not in the sharer's own bucket SHALL NOT be sent to DIAL Core, because DIAL Core refuses an invitation that mixes owners and the sharer cannot grant access to someone else's resource. It SHALL be reported in the answer's `notShared` list with the reason `notOwned`, and link creation SHALL continue.
+A dependency that is not in the bucket that owns the item (for a normal share, the sharer's own) SHALL NOT be sent to DIAL Core, because DIAL Core refuses an invitation that mixes owners and the sharer cannot grant access to someone else's resource. It SHALL be reported in the answer's `notShared` list with the reason `notOwned`, and link creation SHALL continue.
 
 #### Scenario: Skill in another user's bucket
 
@@ -172,7 +178,7 @@ Every resource the backend adds to the invitation besides the item itself (tools
 }
 ```
 
-Each dependency has the shape the publish dependency endpoints already use (`id`, `name`, optional `version`, `type` of `application`, `toolset`, `prompt`, `skill` or `file`, and `location`). `shared` holds every dependency of the item that is in the sharer's own bucket and covered by the invitation, including the files of an application that DIAL Core adds itself, and is ordered as the dependencies were found. The application icon is granted but is not a dependency and is not listed. `shared` and the DIAL Core request SHALL be produced from one set, so the list can never name a resource that was not granted; the files DIAL Core adds from the schema of a dependency application (second level) are the one exception, are granted and are not listed.
+Each dependency has the shape the publish dependency endpoints already use (`id`, `name`, optional `version`, `type` of `application`, `toolset`, `prompt`, `skill` or `file`, and `location`). `shared` holds every dependency of the item that is in the bucket that owns the item and covered by the invitation, including the files of an application that DIAL Core adds itself, and is ordered as the dependencies were found. The application icon is granted but is not a dependency and is not listed. `shared` and the DIAL Core request SHALL be produced from one set, so the list can never name a resource that was not granted; the files DIAL Core adds from the schema of an application the backend did not read (a dependency application of an application share, a nested application of a conversation share) are the one exception, are granted and are not listed.
 
 Generated-client impact: the operation id stays `createShareLink`; its response model gains `dependencies` and a `422` response model is added; the accept operation gains the optional `itemId` query parameter; frontend callers use the normal (non-`Raw`) generated methods.
 
@@ -203,7 +209,7 @@ Generated-client impact: the operation id stays `createShareLink`; its response 
 
 ### Requirement: The share link names the item it was created for
 
-The `url` of the answer SHALL carry the item's id in an `item` query parameter (percent-encoded), because the invitation holds several resources and DIAL Core does not keep their order. The invitation page SHALL pass that value to the accept request as the optional `itemId` query parameter (see the accept requirement of `conversation-share`). A link without `item`, created before this change, SHALL keep working: the item is then chosen by the kind priority defined in `conversation-share`.
+The `url` of the answer SHALL carry the item's id in an `item` query parameter (percent-encoded), because the invitation holds several resources and DIAL Core does not keep their order. The invitation page SHALL pass that value to the accept request as the optional `itemId` query parameter (see the accept requirement of `conversation-share`). The hint is only compared, decoded, with the resources of the peeked invitation: it SHALL NOT be validated as a resource id, build a path, be sent to DIAL Core or be logged, so a value that is malformed, hand-edited or names none of the invitation's resources SHALL be ignored and the item chosen by kind, and SHALL NOT fail the accept. Its length is capped at 2048 characters like the other share inputs, and an unknown query parameter is still rejected. A link without `item`, created before this change, SHALL keep working: the item is then chosen by the kind priority defined in `conversation-share`.
 
 #### Scenario: Link carries the item
 
@@ -215,6 +221,12 @@ The `url` of the answer SHALL carry the item's id in an `item` query parameter (
 - **GIVEN** an invitation that holds an application, its toolset and its agent
 - **WHEN** the recipient opens the link and the page accepts with `itemId` of the application
 - **THEN** the recipient is taken to the application, not to the toolset or the agent
+
+#### Scenario: A malformed hint is ignored
+
+- **GIVEN** an invitation that holds an application and its toolset
+- **WHEN** the accept request carries `itemId` `applications/b/../x`, or `not a resource id`
+- **THEN** the accept succeeds and the item is chosen by kind (the application)
 
 #### Scenario: Old link without a hint
 
@@ -257,7 +269,7 @@ Reading the application and its schema before sharing SHALL stay best-effort: if
 
 DIAL Core reads every application of an invitation request, including a dependency application. It answers a missing application or a missing schema file with `500` (not `404`), and refuses an application whose schema names a file that is public or in another bucket with `400` and the text `All files in the application <url> should belong to a requester`. The backend SHALL therefore handle dependency applications in two steps, the shared application itself in one, and SHALL NOT retry without any of them:
 
-- **Before calling DIAL Core**, it SHALL check that each dependency application in the sharer's own bucket exists, by reading it with the sharer's token. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
+- **Before calling DIAL Core**, it SHALL check that each dependency application in the bucket that owns the item exists, by reading it with the sharer's token. A `404` SHALL answer `422` with `{ "code": "shareDependencyNotFound", "resourceUrl": "<the application>" }`, create no link and not ask DIAL Core to share. Any other failure of that read SHALL be logged as a warning without a token and SHALL NOT block the link; DIAL Core's answer decides.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is one of the dependency applications of the request, it SHALL answer `422` with `{ "code": "shareDependencyRejected", "resourceUrl": "<that application>" }` and create no link.
 - **After DIAL Core answers `400`** with the text above, and the url in it (compared after percent-decoding) is the url of the **shared application itself**, it SHALL answer `422` with `{ "code": "shareApplicationFileRejected", "resourceUrl": "<the shared application>" }` and create no link. The body does not name the file, because DIAL Core's text does not.
 
@@ -307,7 +319,9 @@ When the answer's `hasUnexpandedApplications` is `true`, the "Included in the li
 
 The sections are shown for an item whose id starts with `applications/` or `conversations/` and for no other kind of item, including the other catalog items and projects that use the same popover container.
 
-`{{entity}}` is the existing noun keys `publish.dependenciesEntityApplication` and `publish.dependenciesEntityConversation`. When `isComplete` is `false` the host SHALL show, instead of the two sections, a kit `Notification` with `share.dependenciesIncompleteNotice` ("We couldn't check what this {{entity}} depends on. Some items may not be shared."). Row type labels reuse `publish.dependenciesType*`. A section is not rendered for an empty list, and an item with no dependencies shows nothing new. The Quick-App-only note `share.nestedItemsNote` SHALL no longer be passed by the app and its key SHALL be removed; `SharePopover` keeps its optional `nestedItemsNote` label for other hosts.
+`{{entity}}` is the existing noun keys `publish.dependenciesEntityApplication` and `publish.dependenciesEntityConversation`. When `isComplete` is `false` the host SHALL show, instead of the two sections, a kit `Notification` with `share.dependenciesIncompleteNotice` ("We couldn't check what this {{entity}} depends on. Some items may not be shared."). The text SHALL be announced once, by a visually hidden `LiveRegion` that stays mounted before the notice appears and carries the same text while it is shown; the visible `Notification` SHALL be static content (`role="note"`), not a second live region. Row type labels reuse `publish.dependenciesType*`. A section is not rendered for an empty list, and an item with no dependencies shows nothing new. The Quick-App-only note `share.nestedItemsNote` SHALL no longer be passed by the app and its key SHALL be removed; `SharePopover` keeps its optional `nestedItemsNote` label for other hosts.
+
+When a request fails (a network error or a `422`), the dependency lists SHALL NOT stay on screen beside the error text, and the "Included in the link" description SHALL follow the access of the link that is still in place, not the level the sharer picked. While a new access level is loading the lists stay and the description follows the picked level.
 
 The visual design is a first pass built from the publish panel's list and the kit's notification; it has no mockup yet.
 
@@ -322,6 +336,18 @@ The visual design is a first pass built from the publish panel's list and the ki
 - **GIVEN** a loaded popover for an application with an included toolset
 - **WHEN** the sharer selects "Can edit"
 - **THEN** the "Included in the link" description reads that people with the link can view and edit these items
+
+#### Scenario: A failed access change leaves no stale lists
+
+- **GIVEN** a loaded popover for an application with an included toolset
+- **WHEN** the sharer selects "Can edit" and the request fails
+- **THEN** the error text is shown, the trigger and the description are back at "Can view", and no dependency list is shown
+
+#### Scenario: The incomplete notice is announced once
+
+- **GIVEN** a popover whose dependency block has not answered yet
+- **WHEN** the answer arrives with `isComplete: false`
+- **THEN** the hidden live region, which was mounted before, holds the notice text and the visible notice is a static note
 
 #### Scenario: An application that was not expanded adds the nested note
 
@@ -419,6 +445,39 @@ The dependency sections SHALL use logical layout properties and mirror nothing b
 
 - **WHEN** the popover renders at a phone width with several dependencies
 - **THEN** the rows of each list scroll vertically inside the popover while its heading and description stay visible, and the page does not scroll horizontally
+
+### Requirement: The publish panel's dependency list offers a compact density and scrollable rows
+
+`PublishDependenciesList` (`libs/publish-panel`) SHALL accept two optional props, both additive: `density`, a value of the string enum `PublishDependenciesDensity` (`Default`, `Compact`; default `Default`), and `isListScrollable` (a boolean, default `false`). The enum SHALL be exported from the lib's index next to `PublishDependenciesAppearance`, no existing export SHALL be renamed, and with neither prop the list SHALL render exactly as before, so the publish panels are unchanged.
+
+In the `Compact` density the list SHALL draw, in both appearances: a 32 px icon (a 24 px file glyph); the heading in `dial-small-semi-text`; the name in `dial-small-semi-text` (`Published`) or `dial-tiny-semi-text` (`Warning`); the location and version in `dial-tiny-text`; and row padding of `py-1.5` (`Published`) or `py-1` (`Warning`). The skeleton rows SHALL follow the same icon size and padding. A typography class given as a prop (`headingClassName`, `nameClassName`, `metaClassName`, `captionClassName`, `typeClassName`) SHALL always win over the density, and the list SHALL hardcode no color.
+
+When `isListScrollable` is `true` the section SHALL get `min-h-0` and the list of rows `min-h-0 overflow-x-hidden overflow-y-auto`, while the heading and the description or notification stay outside the scrolling element. Without a parent that bounds the section's height the list simply grows.
+
+#### Scenario: Default density is unchanged
+
+- **WHEN** the list renders with neither `density` nor `isListScrollable`
+- **THEN** its typography classes, row padding and icon sizes (32 px for `Warning`, 40 px for `Published`) are the ones it had before, and neither the section nor the list carries `min-h-0` or an overflow class
+
+#### Scenario: Compact density in both appearances
+
+- **WHEN** the list renders with `density` `Compact`
+- **THEN** every icon is 32 px (a file glyph 24 px), the heading and names use the compact classes, the location uses `dial-tiny-text`, and the rows use `py-1.5` for `Published` and `py-1` for `Warning`
+
+#### Scenario: An explicit typography class wins
+
+- **WHEN** the list renders in `Compact` density with `nameClassName` set
+- **THEN** the names use the given class and not the compact default
+
+#### Scenario: The skeleton follows the compact geometry
+
+- **WHEN** the list is loading in `Compact` density
+- **THEN** the skeleton's icons are 32 px and its rows use the compact padding
+
+#### Scenario: Only the rows scroll
+
+- **WHEN** the list renders with `isListScrollable`
+- **THEN** the rows' list has the scrolling classes and the heading and the description are not inside it
 
 ### Requirement: The sharing matrix and the recipient's access are documented
 

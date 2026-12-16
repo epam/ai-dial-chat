@@ -303,7 +303,7 @@ whether you need to `npm install` it.
 | `./external-services`     | `@epam/ai-dial-chat-shared`                                                                                                                         | —                                                               |
 | `./scheduled-tasks`       | `@epam/ai-dial-scheduled-tasks`                                                                                                                     | —                                                               |
 | `./project`               | `@epam/ai-dial-projects`, `@epam/ai-dial-ui-kit`, `@epam/ai-dial-chat-shared`                                                                       | —                                                               |
-| `./sharing`               | `@epam/ai-dial-share`                                                                                                                               | —                                                               |
+| `./sharing`               | `@epam/ai-dial-share`                                                                                                                               | `@epam/ai-dial-publish-panel`                                   |
 | `./attachments`           | `@epam/ai-dial-quotations`, `@epam/ai-dial-attachment-input`, `@epam/ai-dial-attachment-canvas`, `@epam/ai-dial-chat-shared`                        | —                                                               |
 | `./utils`                 | —                                                                                                                                                   | `@epam/ai-dial-chat-shared`                                     |
 | `./usage`                 | `@epam/ai-dial-usage-dashboard`, `@epam/ai-dial-chat-shared`                                                                                        | —                                                               |
@@ -1963,10 +1963,10 @@ A new `resolveDependencyIconUrl` function (a host's lookup usually changes ident
 **Returns** (`UseShareLinkResult`): `{ data, isLoading, error, dependencies, dependencyError, setAccess }`:
 
 - `data` is `ShareLinkData | undefined`, and `setAccess` takes a `ShareLinkAccess[]` and triggers a re-fetch. The initial request, and the one after every `itemId` change, asks for `[ShareLinkAccess.View]`; `isLoading` is `true` while the latest request is in flight.
-- `dependencies` is `ShareDependencies | undefined`: `{ shared, notShared, isComplete, hasUnexpandedApplications }` (`hasUnexpandedApplications` is `true` when `shared` holds an application whose own dependencies were not read, and `false` when the backend does not say), each entry a `PublishDependency` (the `notShared` entries drop their `reason`). It is `undefined` when the response has no `dependencies` (any item other than an application or a conversation). It keeps its previous value while a new access level loads, and is cleared when `itemId` changes.
+- `dependencies` is `ShareDependencies | undefined`: `{ shared, notShared, isComplete, hasUnexpandedApplications }` (`hasUnexpandedApplications` is `true` when `shared` holds an application whose own dependencies were not read, and `false` when the backend does not say), each entry a `PublishDependency` (the `notShared` entries drop their `reason`). It is `undefined` when the response has no `dependencies` (any item other than an application or a conversation). It keeps its previous value while a new access level loads, and is cleared when `itemId` changes or when the request fails, so a failed request leaves no stale lists beside the error.
 - `dependencyError` is `ShareDependencyError | undefined`: `{ code, resourceUrl? }` when the request failed with the `422` answer that names an application that blocks the link (`code` is a `ShareDependencyErrorCode`: `shareDependencyNotFound` or `shareDependencyRejected` for a dependency application, `shareApplicationFileRejected` for the shared application itself, whose schema names a file that is public or belongs to someone else), and `undefined` for every other failure, which only sets `error`.
 
-The mapping lives in its own light module, so the `./sharing` entry point takes no runtime peer for it; `mapResourceDependencyDto` is still exported from `./catalog` as before.
+The mapping lives in its own light module, so the `./sharing` entry point takes no runtime peer for it, only the type of its result: `ShareDependencies` is built from `PublishDependency` of `@epam/ai-dial-publish-panel`, which is a type-only peer of `./sharing` (see the table above). `mapResourceDependencyDto` is still exported from `./catalog` as before.
 
 ### useToolsMenu
 
@@ -4206,18 +4206,20 @@ import { apSchedulerDayToJsDay } from '@epam/ai-dial-chat-hooks';
 apSchedulerDayToJsDay(0); // 1 (Monday -> JS Monday)
 ```
 
-### safeDecodeURI / safeDecodeURIComponent / stripSurroundingSlashes / stripTrailingSlashes
+### safeDecodeURI / safeDecodeURIComponent / getResourceDisplayName / stripSurroundingSlashes / stripTrailingSlashes
 
-`safeDecodeURI`/`safeDecodeURIComponent` decode a URI-encoded path segment, returning the original string unchanged if decoding fails; `stripSurroundingSlashes` strips leading and trailing slashes from a path segment, and `stripTrailingSlashes` strips trailing ones only.
+`safeDecodeURI`/`safeDecodeURIComponent` decode a URI-encoded path segment, returning the original string unchanged if decoding fails; `getResourceDisplayName` turns a DIAL Core resource url into a display name: the last path segment, without a trailing `__version`, percent-decoded (a name without a version is returned whole); `stripSurroundingSlashes` strips leading and trailing slashes from a path segment, and `stripTrailingSlashes` strips trailing ones only.
 
 ```ts
 import {
+  getResourceDisplayName,
   safeDecodeURI,
   stripSurroundingSlashes,
   stripTrailingSlashes,
 } from '@epam/ai-dial-chat-hooks';
 
 safeDecodeURI('My%20File.txt'); // 'My File.txt'
+getResourceDisplayName('applications/bucket/Team/My%20Agent__1.0.0'); // 'My Agent'
 stripSurroundingSlashes('/reports/'); // 'reports'
 stripTrailingSlashes('/reports//'); // '/reports'
 ```
@@ -4505,7 +4507,7 @@ selectToolsetAuthStatus(toolset.authSettings, credentialsLevel);
 
 ### getToolsetFallbackName
 
-`getToolsetFallbackName(toolsetId)` returns a display name for a toolset whose metadata has not loaded: the last path segment, without its `__version` suffix, percent-decoded (kept as is when it is not valid encoding). Available from the root and `./oauth`.
+`getToolsetFallbackName(toolsetId)` returns a display name for a toolset whose metadata has not loaded: the last path segment, without its `__version` suffix, percent-decoded (kept as is when it is not valid encoding); it is `getResourceDisplayName` for a toolset id. Available from the root and `./oauth`.
 
 ```ts
 import { getToolsetFallbackName } from '@epam/ai-dial-chat-hooks/oauth';

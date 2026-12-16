@@ -11,6 +11,7 @@ import type { DependencyResolverContext } from '../../publish/dependencies/depen
 import { toResourceDependency } from '../../publish/dependencies/publish-dependency.util';
 import type { ResourceDependencyDto } from '../../publish/dto/resource-dependency.dto';
 import {
+  hasDotPathSegment,
   collectApplicationIconResourceUrl,
   collectApplicationPromptResourceUrls,
 } from '../utils/share-resource.util';
@@ -105,8 +106,10 @@ export class ApplicationShareDependenciesReader {
     }
 
     return {
-      dependencies: [...promptDependencies, ...schemaDependencies],
-      ...(iconUrl != null && { iconUrl }),
+      dependencies: [...promptDependencies, ...schemaDependencies].filter(
+        ({ id }) => !hasDotPathSegment(id),
+      ),
+      ...(iconUrl != null && !hasDotPathSegment(iconUrl) && { iconUrl }),
       isComplete,
     };
   }

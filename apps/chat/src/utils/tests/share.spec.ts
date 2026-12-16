@@ -175,6 +175,24 @@ describe('share', () => {
       );
     });
 
+    it('names an application that has no version, without cutting its name', () => {
+      expect(
+        textFor(
+          ShareDependencyErrorCode.ShareDependencyNotFound,
+          'applications/bucket-1/Team/My%20Helper',
+        ),
+      ).toContain('My Helper, which this application uses');
+    });
+
+    it('names an application in a folder, dropping the folder and the version', () => {
+      expect(
+        textFor(
+          ShareDependencyErrorCode.ShareDependencyRejected,
+          'applications/bucket-1/Team/Helper__1.0.0',
+        ),
+      ).toContain("can't share Helper, which");
+    });
+
     it.each([
       [
         ShareDependencyErrorCode.ShareDependencyNotFound,

@@ -442,6 +442,49 @@ describe('SharePopoverContainer', () => {
       ).toBeTruthy();
     });
 
+    it('describes the access of the link that is still in place once a request has failed, not the one the sharer picked', () => {
+      mockUseShareLink({
+        data: {
+          url: 'https://example.com/catalog/shared/abc',
+          access: [ShareLinkAccess.View],
+        },
+        dependencies,
+      });
+      const { rerender } = renderContainer(APPLICATION_ID);
+      act(() => {
+        getLastProps().onAccessChange([
+          ShareLinkAccess.View,
+          ShareLinkAccess.Edit,
+        ]);
+      });
+      expect(
+        screen.getByText(ShareI18nKeys.DependenciesIncludedDescriptionEdit),
+      ).toBeTruthy();
+
+      mockUseShareLink({
+        data: {
+          url: 'https://example.com/catalog/shared/abc',
+          access: [ShareLinkAccess.View],
+        },
+        dependencies,
+        error: new Error('network down'),
+      });
+      rerender(
+        <SharePopoverContainer
+          itemId={APPLICATION_ID}
+          canEditAccess
+          onClose={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByText(ShareI18nKeys.DependenciesIncludedDescription),
+      ).toBeTruthy();
+      expect(
+        screen.queryByText(ShareI18nKeys.DependenciesIncludedDescriptionEdit),
+      ).toBeNull();
+    });
+
     it('sends the selected access to the share-link request', () => {
       const setAccess = vi.fn();
       mockUseShareLink({ dependencies, setAccess });

@@ -13,7 +13,10 @@ import {
 import { getResourceBucket } from '../../publish/publish-target.util';
 import { createShareDependencyException } from '../dto/share-dependency-error.dto';
 import { ShareDependencyErrorCode } from '../types/share-dependency-error-code.enum';
-import { CONVERSATION_RESOURCE_PREFIX } from '../utils/share-resource.util';
+import {
+  CONVERSATION_RESOURCE_PREFIX,
+  hasDotPathSegment,
+} from '../utils/share-resource.util';
 import { ApplicationShareDependenciesReader } from './application-share-dependencies.reader';
 import { ConversationShareDependenciesReader } from './conversation-share-dependencies.reader';
 import { DependencyApplicationExistenceCheck } from './dependency-application-existence.check';
@@ -26,7 +29,7 @@ import {
 
 /** The sharer's credentials and session bucket. */
 export interface ShareDependencyCollectorContext extends DependencyResolverContext {
-  /** The sharer's own bucket. */
+  /** The sharer's own bucket, in which the hidden-model check resolves the conversation's model. */
   bucket: string;
 }
 
@@ -49,7 +52,7 @@ export class ShareDependencyCollector {
    * @param itemUrl - DIAL Core resource url of the shared item
    * @param permissions - permissions the link grants on the item
    * @returns the plan, or `undefined` when the item's kind has no dependencies in the sharing model
-   * @throws {UnprocessableEntityException} `code: shareDependencyNotFound` when a dependency application in the sharer's bucket no longer exists
+   * @throws {UnprocessableEntityException} `code: shareDependencyNotFound` when a dependency application in the bucket that owns the item no longer exists
    * @throws {ForbiddenException} `code: conversationModelHidden` when the conversation's model is hidden
    * @throws {BadGatewayException} When the read of a conversation fails, so no incomplete set is ever shared
    */
@@ -79,6 +82,13 @@ export class ShareDependencyCollector {
     return plan;
   }
 
+  /**
+   * Reads the item's dependencies with the reader of its kind and turns them into a plan.
+   * @param context - the sharer's credentials and session bucket
+   * @param itemUrl - DIAL Core resource url of the shared item
+   * @param permissions - permissions the link grants on the item
+   * @returns the plan, or `undefined` when the item's kind has no dependencies in the sharing model
+   */
   private async buildPlan(
     context: ShareDependencyCollectorContext,
     itemUrl: string,
@@ -126,7 +136,7 @@ export class ShareDependencyCollector {
   }
 
   /**
-   * Reads, one level and in parallel, what each dependency application of a conversation in the sharer's own bucket refers to:
+   * Reads, one level and in parallel, what each dependency application of a conversation in the bucket that owns it (for a normal share, the sharer's own) refers to:
    * a conversation that runs on an agent is unusable for the recipient without the agent's own skills, toolsets and files.
    * The applications found this way are listed but not read further.
    * @param context - the sharer's credentials
@@ -142,6 +152,7 @@ export class ShareDependencyCollector {
     for (const { id, type } of dependencies) {
       if (
         type === ResourceDependencyType.Application &&
+        !hasDotPathSegment(id) &&
         isResourceInBucket(id, ownerBucket)
       ) {
         const key = safeDecodeURIComponent(normalizeResourceUrl(id));

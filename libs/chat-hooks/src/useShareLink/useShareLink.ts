@@ -59,7 +59,7 @@ export interface UseShareLinkResult {
   isLoading: boolean;
   /** Set when the share link could not be created. */
   error: Error | null;
-  /** What the link grants besides the item; kept while a new access level loads, and `undefined` until a response that carries it arrives. */
+  /** What the link grants besides the item; kept while a new access level loads, cleared when the request fails or `itemId` changes, and `undefined` until a response that carries it arrives. */
   dependencies: ShareDependencies | undefined;
   /** Set when the request failed with the `422` answer that names a dependency application. */
   dependencyError: ShareDependencyError | undefined;
@@ -155,6 +155,7 @@ export const useShareLink = (
       } catch (err) {
         const parsedDependencyError = await parseShareDependencyError(err);
         if (requestIdRef.current === requestId) {
+          setRawDependencies(undefined);
           setDependencyError(parsedDependencyError);
           setError(
             err instanceof Error

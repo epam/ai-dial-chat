@@ -145,8 +145,30 @@ describe('AcceptInvitationQueryDto', () => {
     'applications/bucket-1/a?b',
     'applications/bucket-1/a#b',
     'applications/bucket-1/a%zzb',
-  ])('rejects the itemId %j', async (itemId) => {
-    expect(await validateQuery({ itemId })).toHaveLength(1);
+    'not a resource id at all',
+  ])(
+    'lets the malformed hint %j through, because it is only compared and never used',
+    async (itemId) => {
+      expect(await validateQuery({ itemId })).toHaveLength(0);
+    },
+  );
+
+  it('rejects a hint that is not a string', async () => {
+    expect(await validateQuery({ itemId: ['a', 'b'] })).toHaveLength(1);
+    expect(await validateQuery({ itemId: 42 })).toHaveLength(1);
+  });
+
+  it('rejects a hint longer than 2048 characters and accepts one of exactly 2048', async () => {
+    const prefix = 'applications/bucket-1/';
+
+    expect(
+      await validateQuery({ itemId: `${prefix}${'a'.repeat(2048)}` }),
+    ).toHaveLength(1);
+    expect(
+      await validateQuery({
+        itemId: `${prefix}${'a'.repeat(2048 - prefix.length)}`,
+      }),
+    ).toHaveLength(0);
   });
 
   it('rejects an unknown query field', async () => {

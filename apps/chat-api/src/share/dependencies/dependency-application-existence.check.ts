@@ -7,6 +7,7 @@ import {
   ResourceDependencyDto,
   ResourceDependencyType,
 } from '../../publish/dto/resource-dependency.dto';
+import { hasDotPathSegment } from '../utils/share-resource.util';
 
 /**
  * Checks, before DIAL Core is asked to share, that the dependency applications of an item still exist.
@@ -23,7 +24,7 @@ export class DependencyApplicationExistenceCheck {
   /**
    * Reads each application among `dependencies` with the sharer's token. Any failure other than `404` is logged and does not block.
    * @param accessToken - the sharer's bearer token
-   * @param dependencies - dependencies in the sharer's own bucket that the link grants
+   * @param dependencies - dependencies in the bucket that owns the item that the link grants
    * @returns the resource url of the first application DIAL Core does not have, or `undefined` when none is missing
    */
   async findMissingApplication(
@@ -39,10 +40,16 @@ export class DependencyApplicationExistenceCheck {
     return applications.find((_, index) => isMissingByUrl[index])?.id;
   }
 
+  /**
+   * Whether DIAL Core answers `404` for the application. An application url with a dot segment is never fetched.
+   * @param accessToken - the sharer's bearer token
+   * @param applicationUrl - `applications/{bucket}/{path}` of a dependency application
+   */
   private async isMissing(
     accessToken: string,
     applicationUrl: string,
   ): Promise<boolean> {
+    if (hasDotPathSegment(applicationUrl)) return false;
     try {
       const resource = parseDialApplicationResource(applicationUrl);
       if (resource == null) return false;

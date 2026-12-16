@@ -6,9 +6,11 @@ import {
   deriveInvitationExpiry,
   getInvitationRoutePath,
   getSharedConversationTitle,
+  hasDotPathSegment,
   isAcceptedUsersLimitError,
   isAlreadyOwnedError,
   resolveResourceKind,
+  selectSharedResource,
   toPublicItemId,
   toShareResourceUrl,
 } from '../share-resource.util';
@@ -515,5 +517,142 @@ describe('deriveInvitationExpiry', () => {
         T,
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('selectSharedResource', () => {
+  const urls = (...values: string[]) => values.map((url) => ({ url }));
+
+  it('returns undefined for an empty invitation', () => {
+    expect(selectSharedResource([])).toBeUndefined();
+    expect(selectSharedResource([], 'applications/b/a')).toBeUndefined();
+  });
+
+  it('skips a resource without a url', () => {
+    expect(selectSharedResource([{}, ...urls('files/b/a.png')])).toEqual({
+      url: 'files/b/a.png',
+    });
+    expect(selectSharedResource([{}])).toBeUndefined();
+  });
+
+  it('prefers the resource the hint names, compared percent-decoded', () => {
+    const resources = urls(
+      'toolsets/b/Search__1.0',
+      'applications/b/My%20App__1.0',
+    );
+
+    expect(selectSharedResource(resources, 'toolsets/b/Search__1.0')).toBe(
+      resources[0],
+    );
+    expect(selectSharedResource(resources, 'applications/b/My App__1.0')).toBe(
+      resources[1],
+    );
+  });
+
+  it.each([
+    'applications/b/../x',
+    'applications/b/a%zzb',
+    'not a resource id at all',
+    '',
+  ])('ignores the malformed hint %j and chooses by kind', (hint) => {
+    const resources = urls('files/b/a.png', 'applications/b/App__1.0');
+
+    expect(selectSharedResource(resources, hint)).toBe(resources[1]);
+  });
+
+  it('falls back to the kind priority when the hint names nothing', () => {
+    const resources = urls(
+      'files/b/a.png',
+      'toolsets/b/Search__1.0',
+      'applications/b/App__1.0',
+    );
+
+    expect(selectSharedResource(resources, 'applications/b/Other__1.0')).toBe(
+      resources[2],
+    );
+    expect(selectSharedResource(resources)).toBe(resources[2]);
+  });
+
+  it.each([
+    [
+      'conversation over project',
+      ['projects/b/Q4', 'conversations/b/Chat'],
+      'conversations/b/Chat',
+    ],
+    [
+      'project over application',
+      ['applications/b/App__1.0', 'projects/b/Q4'],
+      'projects/b/Q4',
+    ],
+    [
+      'application over skill',
+      ['skills/b/Docs', 'applications/b/App__1.0'],
+      'applications/b/App__1.0',
+    ],
+    [
+      'skill over toolset',
+      ['toolsets/b/Search__1.0', 'skills/b/Docs'],
+      'skills/b/Docs',
+    ],
+    [
+      'toolset over prompt',
+      ['prompts/b/Greeting', 'toolsets/b/Search__1.0'],
+      'toolsets/b/Search__1.0',
+    ],
+    [
+      'prompt over an unknown kind',
+      ['gpt-4o', 'prompts/b/Greeting'],
+      'prompts/b/Greeting',
+    ],
+    ['an unknown kind over a file', ['files/b/a.png', 'gpt-4o'], 'gpt-4o'],
+  ])('picks %s', (_name, values, expected) => {
+    expect(selectSharedResource(urls(...values))?.url).toBe(expected);
+  });
+
+  it('keeps the first of several resources of one kind', () => {
+    expect(
+      selectSharedResource(
+        urls('applications/b/First__1.0', 'applications/b/Second__1.0'),
+      )?.url,
+    ).toBe('applications/b/First__1.0');
+  });
+
+  it('keeps the other fields of the chosen resource', () => {
+    const chosen = { url: 'applications/b/App__1.0', permissions: ['READ'] };
+
+    expect(selectSharedResource([{ url: 'files/b/a.png' }, chosen])).toBe(
+      chosen,
+    );
+  });
+});
+
+describe('hasDotPathSegment', () => {
+  it.each([
+    'applications/b/..',
+    'applications/b/../../x',
+    'applications/b/./x',
+    'applications/b/%2e%2e/x',
+    'applications/b/%2E%2E/x',
+    'applications/b/%2e/x',
+    'applications/b/..%2Fother',
+    'applications/b/a%2F..%2Fb',
+    'applications/b/..#fragment',
+    'applications/b/..?query=1',
+    'metadata/files/b/../x',
+  ])('finds a dot segment in %s', (url) => {
+    expect(hasDotPathSegment(url)).toBe(true);
+  });
+
+  it.each([
+    'applications/b/app__1.0.0',
+    'applications/b/a..b',
+    'applications/b/.hidden',
+    'applications/b/...',
+    'applications/b/My%20App__1.0',
+    'files/b/Docs/',
+    'files/b/a%2Fb.pdf',
+    'files/b/report.pdf#page=2',
+  ])('finds none in %s', (url) => {
+    expect(hasDotPathSegment(url)).toBe(false);
   });
 });

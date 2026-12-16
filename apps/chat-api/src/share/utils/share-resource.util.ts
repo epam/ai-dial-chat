@@ -1,12 +1,17 @@
 import type { components } from '@epam/ai-dial-typescript-sdk';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
+import {
+  decodeSegment,
+  isDotSegment,
+} from '../../common/validators/dial-core-rules';
 import { collectConversationAttachmentUrls } from '../../conversations/utils/conversation-attachments.util';
 import {
   getConversationTitleFromName,
   isApplicationDeploymentPath,
 } from '../../conversations/utils/conversation.utils';
 import { isPromptResourceUrl } from '../../prompts/utils/prompt-mapper.util';
+import { normalizeResourceUrl } from '../../publish/dependencies/publish-dependency.util';
 
 type ResourceKind = components['schemas']['ResourceTypes'];
 
@@ -132,6 +137,11 @@ const SHARED_RESOURCE_PRIORITY = [
   'prompts/',
 ];
 
+/**
+ * The position of a resource in the order the recipient is taken to: lower first, an unknown kind after the known
+ * ones and before files.
+ * @param resourceUrl - a resource url of an invitation
+ */
 const getSharedResourceRank = (resourceUrl: string): number => {
   if (resourceUrl.startsWith(FILE_RESOURCE_PREFIX)) {
     return SHARED_RESOURCE_PRIORITY.length + 1;
@@ -223,6 +233,17 @@ export const getSharedConversationTitle = (
   ).trim();
   return title || undefined;
 };
+
+/**
+ * Whether a stored resource url has a `.` or `..` path segment, written literally or percent-encoded, after its
+ * `?query` and `#fragment` are dropped. Such a url can walk out of its bucket when it is fetched or sent, so
+ * sharing never treats it as a dependency: it is not listed, not read and not sent.
+ * @param resourceUrl - a DIAL Core resource url as stored in an entity or a conversation
+ */
+export const hasDotPathSegment = (resourceUrl: string): boolean =>
+  normalizeResourceUrl(resourceUrl)
+    .split('/')
+    .some((segment) => decodeSegment(segment).split('/').some(isDotSegment));
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;

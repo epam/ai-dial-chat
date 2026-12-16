@@ -220,6 +220,31 @@ describe('ApplicationShareDependenciesReader', () => {
     ]);
   });
 
+  it('drops a dependency, a prompt and an icon whose url has a dot segment', async () => {
+    const { reader, withApplication } = makeReader();
+    withApplication(
+      quickApp(
+        {
+          skills: [
+            { type: 'dial-skill', skill_id: 'skills/owner-bucket/../../x' },
+            { type: 'dial-skill', skill_id: 'skills/owner-bucket/%2e%2e/y#f' },
+            { type: 'dial-skill', skill_id: 'skills/owner-bucket/Docs' },
+            { type: 'dial-prompt', url: 'prompts/owner-bucket/./z' },
+          ],
+          data_files: ['files/owner-bucket/../../etc/passwd'],
+        },
+        { iconUrl: 'files/owner-bucket/%2e%2e/icon.png' },
+      ),
+    );
+
+    const result = await reader.read(CONTEXT, APP_URL);
+
+    expect(result.dependencies.map(({ id }) => id)).toEqual([
+      'skills/owner-bucket/Docs',
+    ]);
+    expect(result).not.toHaveProperty('iconUrl');
+  });
+
   it('keeps a dependency in another bucket and leaves out a public one', async () => {
     const { reader, withApplication } = makeReader();
     withApplication(

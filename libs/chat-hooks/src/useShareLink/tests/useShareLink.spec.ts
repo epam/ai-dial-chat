@@ -335,6 +335,79 @@ describe('useShareLink', () => {
       expect(result.current.dependencies?.notShared).toEqual([]);
     });
 
+    it('clears the lists when a request fails, keeps the previous link, and a successful retry restores them', async () => {
+      createShareLink.mockResolvedValueOnce(response(answer));
+      const { result } = renderLink();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.dependencies?.shared).toHaveLength(2);
+
+      createShareLink.mockRejectedValueOnce(new Error('network down'));
+      act(() => {
+        result.current.setAccess([ShareLinkAccess.View, ShareLinkAccess.Edit]);
+      });
+      await waitFor(() => expect(result.current.error).not.toBeNull());
+
+      expect(result.current.dependencies).toBeUndefined();
+      expect(result.current.data?.url).toContain('/catalog/shared/abc');
+
+      createShareLink.mockResolvedValueOnce(response(answer));
+      act(() => {
+        result.current.setAccess([ShareLinkAccess.View, ShareLinkAccess.Edit]);
+      });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      expect(result.current.error).toBeNull();
+      expect(result.current.dependencies?.shared).toHaveLength(2);
+    });
+
+    it('clears the lists when the failure is the 422 that names a dependency application', async () => {
+      createShareLink.mockResolvedValueOnce(response(answer));
+      const { result } = renderLink();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      createShareLink.mockRejectedValueOnce(
+        new ResponseError(
+          new Response(JSON.stringify({ code: 'shareDependencyNotFound' }), {
+            status: 422,
+          }),
+        ),
+      );
+      act(() => {
+        result.current.setAccess([ShareLinkAccess.View, ShareLinkAccess.Edit]);
+      });
+      await waitFor(() => expect(result.current.dependencyError).toBeDefined());
+
+      expect(result.current.dependencies).toBeUndefined();
+    });
+
+    it('does not let a stale failure clear the lists of a newer successful request', async () => {
+      createShareLink.mockResolvedValueOnce(response(answer));
+      const { result } = renderLink();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      let rejectStale: (reason: Error) => void = () => undefined;
+      createShareLink.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          rejectStale = reject;
+        }),
+      );
+      createShareLink.mockResolvedValueOnce(response(answer));
+      act(() => {
+        result.current.setAccess([ShareLinkAccess.View, ShareLinkAccess.Edit]);
+      });
+      act(() => {
+        result.current.setAccess([ShareLinkAccess.View]);
+      });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await act(async () => {
+        rejectStale(new Error('late failure'));
+      });
+
+      expect(result.current.error).toBeNull();
+      expect(result.current.dependencies?.shared).toHaveLength(2);
+    });
+
     it('discards the dependencies of a stale response', async () => {
       createShareLink.mockResolvedValueOnce(response(answer));
       const { result } = renderLink();

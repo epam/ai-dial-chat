@@ -294,10 +294,49 @@ describe('ShareController (integration)', () => {
       );
     });
 
-    it('returns 400 for an itemId with a traversal segment', async () => {
+    it('returns 400 for an itemId longer than 2048 characters', async () => {
       await request(app.getHttpServer())
         .get('/api/v1/share/invitations/abc123')
-        .query({ itemId: 'applications/owner-bucket/../other/app' })
+        .query({ itemId: `applications/owner-bucket/${'a'.repeat(2048)}` })
+        .expect(400);
+      expect(service.acceptInvitation).not.toHaveBeenCalled();
+    });
+
+    it('accepts an itemId of exactly 2048 characters', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/share/invitations/abc123')
+        .query({
+          itemId: `applications/owner-bucket/${'a'.repeat(2048 - 'applications/owner-bucket/'.length)}`,
+        })
+        .expect(200);
+    });
+
+    it.each([
+      'applications/owner-bucket/../other/app',
+      'applications/owner-bucket/a%zzb',
+      'not a resource id at all',
+    ])(
+      'lets the malformed hint %j through for the service to ignore instead of failing the accept',
+      async (itemId) => {
+        await request(app.getHttpServer())
+          .get('/api/v1/share/invitations/abc123')
+          .query({ itemId })
+          .expect(200);
+
+        expect(service.acceptInvitation).toHaveBeenCalledWith(
+          TEST_USER.at,
+          'abc123',
+          TEST_USER.sub,
+          TEST_USER.bucket,
+          itemId,
+        );
+      },
+    );
+
+    it('still rejects an unknown query parameter', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/share/invitations/abc123')
+        .query({ item: 'applications/owner-bucket/app' })
         .expect(400);
       expect(service.acceptInvitation).not.toHaveBeenCalled();
     });
