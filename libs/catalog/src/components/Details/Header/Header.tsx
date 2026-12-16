@@ -16,6 +16,7 @@ import {
   IconWorldShare,
 } from '@tabler/icons-react';
 import { FC, useCallback, useEffect, useState } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../../constants/catalog-layout';
 import type { HeaderProps } from '../../../models/details-header';
 import { CatalogLimitStatus } from '../../../models/item-details-data';
 import { resolveHeaderActionVisibility } from '../../../utils/details-header-actions';
@@ -327,7 +328,12 @@ export const Header: FC<HeaderProps> = ({
     (manageItems.length > 0 && !isUnpublishPending);
 
   return (
-    <div className="flex flex-col gap-3 px-6 py-4">
+    <div
+      className={mergeClasses(
+        'flex flex-col gap-3 py-4',
+        DETAILS_PADDING_INLINE_CLASS,
+      )}
+    >
       {renderDetailsIdentity != null ? (
         renderDetailsIdentity({ item, statusBadge, footer: folderPath })
       ) : (

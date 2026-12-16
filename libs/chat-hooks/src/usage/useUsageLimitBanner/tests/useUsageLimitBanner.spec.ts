@@ -56,7 +56,7 @@ describe('useUsageLimitBanner', () => {
 
     expect(result.current.banner).toMatchObject({
       severity: UsageLimitBannerSeverity.Warning,
-      limitText: 'conversationInput.usageBanner.warningDay:{"percent":80}',
+      limitText: 'conversationInput.usageBanner.warningTokenDay:{"percent":80}',
       closeAriaLabel: 'conversationInput.usageBanner.closeLabel',
       reset: { isoValue: '2026-10-14T00:00:00Z' },
     });
@@ -84,7 +84,7 @@ describe('useUsageLimitBanner', () => {
 
     expect(result.current.banner).toMatchObject({
       severity: UsageLimitBannerSeverity.Warning,
-      limitText: 'conversationInput.usageBanner.warningDay:{"percent":90}',
+      limitText: 'conversationInput.usageBanner.warningCostDay:{"percent":90}',
     });
   });
 
@@ -139,6 +139,81 @@ describe('useUsageLimitBanner', () => {
     expect(getAccountUsage).toHaveBeenCalledTimes(2);
   });
 
+  describe('limit kind', () => {
+    it.each([
+      {
+        label: 'a token row',
+        deployment: { weekTokenStats: { used: 100, total: 100 } },
+        account: {},
+        expected: 'reachedTokenWeek:{"percent":100}',
+      },
+      {
+        label: 'an account cost row',
+        deployment: {},
+        account: { dayCostStats: { used: 88, total: 100 } },
+        expected: 'warningCostDay:{"percent":88}',
+      },
+      {
+        label: 'a reached account cost row',
+        deployment: {},
+        account: { monthCostStats: { used: 100, total: 100 } },
+        expected: 'reachedCostMonth:{"percent":100}',
+      },
+    ])(
+      'names the kind of $label',
+      async ({ deployment, account, expected }) => {
+        const { result } = setup({
+          getDeploymentUsage: vi.fn().mockResolvedValue(deployment),
+          getAccountUsage: vi.fn().mockResolvedValue(account),
+        });
+
+        await waitFor(() => expect(result.current.banner).toBeDefined());
+
+        expect(result.current.banner?.limitText).toBe(
+          `conversationInput.usageBanner.${expected}`,
+        );
+      },
+    );
+
+    it('keeps an account cost warning visible after the same-period token warning was dismissed', async () => {
+      const getDeploymentUsage = vi
+        .fn()
+        .mockResolvedValueOnce({ dayTokenStats: { used: 95, total: 100 } })
+        .mockResolvedValue({ dayTokenStats: { used: 10, total: 100 } });
+      const getAccountUsage = vi
+        .fn()
+        .mockResolvedValue({ dayCostStats: { used: 90, total: 100 } });
+      const { result, rerender } = renderHook(
+        ({ busy }: { busy: boolean }) =>
+          useUsageLimitBanner({
+            deploymentId: 'gpt-4o',
+            isGenerationInProgress: busy,
+            getDeploymentUsage,
+            getAccountUsage,
+            warningThresholdPercent: 75,
+            activeLocale: 'en',
+            t,
+          }),
+        { initialProps: { busy: true } },
+      );
+      await waitFor(() =>
+        expect(result.current.banner?.limitText).toBe(
+          'conversationInput.usageBanner.warningTokenDay:{"percent":95}',
+        ),
+      );
+      act(() => result.current.banner?.onClose?.());
+      expect(result.current.banner).toBeUndefined();
+
+      rerender({ busy: false });
+
+      await waitFor(() =>
+        expect(result.current.banner?.limitText).toBe(
+          'conversationInput.usageBanner.warningCostDay:{"percent":90}',
+        ),
+      );
+    });
+  });
+
   describe('spending limits mode', () => {
     const comfortableDeployment = {
       monthTokenStats: { used: 10, total: 100 },
@@ -178,7 +253,8 @@ describe('useUsageLimitBanner', () => {
 
       expect(result.current.banner).toMatchObject({
         severity: UsageLimitBannerSeverity.Reached,
-        limitText: 'conversationInput.usageBanner.reachedMonth:{"percent":100}',
+        limitText:
+          'conversationInput.usageBanner.reachedTokenMonth:{"percent":100}',
       });
     });
 
@@ -196,7 +272,7 @@ describe('useUsageLimitBanner', () => {
         expect(result.current.banner).toMatchObject({
           severity: UsageLimitBannerSeverity.Warning,
           limitText:
-            'conversationInput.usageBanner.warningMonth:{"percent":95}',
+            'conversationInput.usageBanner.warningCostMonth:{"percent":95}',
         });
       },
     );
@@ -295,7 +371,8 @@ describe('useUsageLimitBanner', () => {
 
       expect(result.current.banner).toMatchObject({
         severity: UsageLimitBannerSeverity.Warning,
-        limitText: 'conversationInput.usageBanner.warningMonth:{"percent":90}',
+        limitText:
+          'conversationInput.usageBanner.warningPackageMonth:{"percent":90}',
       });
     });
 
@@ -311,7 +388,8 @@ describe('useUsageLimitBanner', () => {
 
       expect(result.current.banner).toMatchObject({
         severity: UsageLimitBannerSeverity.Reached,
-        limitText: 'conversationInput.usageBanner.reachedDay:{"percent":100}',
+        limitText:
+          'conversationInput.usageBanner.reachedPackageDay:{"percent":100}',
         reset: { isoValue: '2026-11-26T00:00:00Z' },
       });
     });
@@ -331,7 +409,7 @@ describe('useUsageLimitBanner', () => {
 
       await waitFor(() => expect(result.current.banner).toBeDefined());
       expect(result.current.banner?.limitText).toBe(
-        'conversationInput.usageBanner.warningMonth:{"percent":97}',
+        'conversationInput.usageBanner.warningPackageMonth:{"percent":97}',
       );
     });
 
@@ -408,7 +486,7 @@ describe('useUsageLimitBanner', () => {
 
       await waitFor(() => expect(result.current.banner).toBeDefined());
       expect(result.current.banner?.limitText).toBe(
-        'conversationInput.usageBanner.warningMonth:{"percent":95}',
+        'conversationInput.usageBanner.warningPackageMonth:{"percent":95}',
       );
     });
 

@@ -34,11 +34,13 @@ import type { UsageInterval } from '../usage-period';
  * openspec/changes/archive/2026-12-04-count-history-tokens-of-priced-model-rows/design.md, D1, D2).
  * Q8 splits the top ten client types of Q4 per day, over Q4's rows
  * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D1).
- * Every document but S4 counts only rows with a price: the column it sums (for
- * Q7 `deployment_price`) is compared `ne` with a null literal (`IS NOT NULL`),
- * so a failed or refused call, which DIAL Core logs without a price
- * (ai-dial-core#2320), counts in no figure
- * (openspec/changes/archive/2026-12-03-count-priced-usage-requests/design.md, D1).
+ * A failed call is still a request, so a budget's documents and the totals
+ * count every row the budget paid for, with or without a price; DIAL Core logs
+ * a failed or refused call without one (ai-dial-core#2320), and a refused call
+ * has another outcome. Only Q7 and the sessions documents S1-S3 and S5 test a
+ * price, compared `ne` with a null literal (`IS NOT NULL`). The whole history
+ * counts every root call that reached a deployment, whatever its kind
+ * (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D1-D3).
  * S5 reads the first and last request of each session per day, one range of whole days at a time
  * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D4).
  * The sessions route sends S1-S3: the caller's sessions of the window (grouped
@@ -49,8 +51,8 @@ import type { UsageInterval } from '../usage-period';
  * (openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md, D2).
  * The history and totals documents also read the per-user hourly rollup when
  * the caller's schema lists it: the same documents through HOURLY_SOURCE, with
- * the window on `hour`, `spend` in every scope, and the priced-row conjunct on
- * `spend` in every document but the whole history's Q1-Q6 and Q8
+ * the window on `hour`, `spend` in every scope, and Q7's priced-row conjunct on
+ * `spend`
  * (openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md, D2-D6).
  */
 
@@ -424,7 +426,7 @@ const equals = (name: string, value: string): UsageComparison => ({
   args: [field(name), stringValue(value)],
 });
 
-/* A text column the rollup fills with '' where the log has no value. */
+/* A text column that holds '' where the row has no value; `ne ''` also drops NULL. */
 const isNotEmpty = (name: string): UsageComparison => ({
   op: 'ne',
   args: [field(name), stringValue('')],
@@ -432,10 +434,10 @@ const isNotEmpty = (name: string): UsageComparison => ({
 
 /*
  * User scope counts each request once, on its root span. Budget scope counts
- * the model rows the budget paid for, wherever they sit in the chain. Both
- * count only rows with a price (countedScope); Q7 and the sessions documents
- * take the budget conjuncts alone and test the model price at any depth
- * (pricedModelScope).
+ * the model rows the budget paid for, wherever they sit in the chain, failed
+ * ones included (countedScope): DIAL Core sets `paid` at the budget check,
+ * before the upstream call, and a refused call has another outcome. Q7 and the
+ * sessions documents add a test of the model price (pricedModelScope).
  */
 const budgetPredicates = (budget: UsageBudgetRequest): UsageComparison[] => [
   equals(BUDGET_COST_OBJECT_FIELD, budget.costObject),
@@ -455,16 +457,15 @@ export interface UsageSource {
   /** The timestamp field the window bounds compare. */
   timeField: string;
   /**
-   * The money column summed over a budget's paid rows. Those rows and the
-   * token totals' rows count only where it is not null, the priced-row
-   * conjunct (D3).
+   * The money column summed over a budget's paid rows. Only the token totals
+   * test it for null, the priced-row conjunct (pricedModelScope).
    */
   paidSpendField: string;
   /** The request count of a budget's paid rows. */
   paidRequests: UsageExpr;
   /**
-   * The whole history's conjuncts after the own rows: on the log, priced root
-   * spans only; on the rollup, rows that name a deployment.
+   * The whole history's conjuncts after the own rows: rows that name a
+   * deployment, on the log root spans only.
    */
   userScope: readonly UsageComparison[];
   /** The money column the whole history sums. */
@@ -489,7 +490,13 @@ export const LOG_SOURCE: UsageSource = {
   timeField: 'request_time',
   paidSpendField: DEPLOYMENT_PRICE_FIELD,
   paidRequests: fn('count'),
-  userScope: [ROOT_SPAN_PREDICATE, isNotNull('total_price')],
+  /*
+   * The rollup's rule, so both sources count the same requests, failed ones
+   * included (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D2). A
+   * request that reached no deployment holds '' there, a name the ranking
+   * could not list.
+   */
+  userScope: [ROOT_SPAN_PREDICATE, isNotEmpty(DEPLOYMENT_FIELD)],
   /* A root span's `total_price` includes the calls it made. */
   userSpendField: 'total_price',
   userRequests: fn('count'),
@@ -510,10 +517,9 @@ export const HOURLY_SOURCE: UsageSource = {
   paidSpendField: SPEND_FIELD,
   paidRequests: fn('sum', field(HOURLY_PAID_CALLS_FIELD)),
   /*
-   * No priced-row conjunct: an application's own row has no `spend` but
-   * carries the request, so the conjunct would drop the request. A request
-   * that reached no deployment has neither a price nor a `deployment`, and the
-   * log never counts it.
+   * An application's own row has no `spend` but carries the request, so no
+   * price is tested. A request that reached no deployment has no `deployment`
+   * and is not counted, as on the log.
    */
   userScope: [isNotEmpty(DEPLOYMENT_FIELD)],
   /* The chain's `deployment_price`: `total_price` is often empty on a root. */
@@ -567,19 +573,15 @@ const priceField = (
 ): FieldExpr => field(budget ? source.paidSpendField : source.userSpendField);
 
 /*
- * The rows Q1-Q6 and Q8 count: the scope, then a price on the column they sum.
- * A failed or refused call has none, nor has a call to a model without
- * pricing. A rollup row has one when any of its calls has, so an unpriced call
- * that shares a row with a priced one still counts. The whole history on the
- * rollup tests `deployment` instead of a price (HOURLY_SOURCE).
+ * The rows Q1-Q6 and Q8 count. A call without a price (one that failed, or a
+ * call to a model without pricing) counts as a request; `sum` skips its NULL,
+ * so it adds no spend.
  */
 const countedScope = (
   budget: UsageBudget | undefined,
   source: UsageSource,
 ): UsageComparison[] =>
-  budget
-    ? [...budgetPredicates(budget), isNotNull(source.paidSpendField)]
-    : [...source.userScope];
+  budget ? budgetPredicates(budget) : [...source.userScope];
 
 /* The rows without a root: `IS NULL` on the log, `= ''` on the rollup. */
 const noRootComparison = (source: UsageSource): UsageComparison =>
@@ -891,16 +893,14 @@ export const buildServedByQuery = (
 };
 
 /*
- * The totals scope: every priced model row a budget paid for, whatever its
- * cost object and policy. Core charges each call to one budget, and
- * application and router rows carry no outcome, so every paid call counts
- * once. Core sets `paid` at the budget check, before the upstream call, so a
- * call that fails after it keeps the outcome but has no price: the price test
- * leaves it out.
+ * The totals scope: every model row a budget paid for, whatever its cost
+ * object and policy. Core charges each call to one budget, and application and
+ * router rows carry no outcome, so every paid call counts once. Core sets
+ * `paid` at the budget check, before the upstream call, so a call that fails
+ * after it counts too, without spend.
  */
-const paidScope = (source: UsageSource): UsageComparison[] => [
+const PAID_SCOPE: readonly UsageComparison[] = [
   equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
-  isNotNull(source.paidSpendField),
 ];
 
 /*
@@ -914,10 +914,9 @@ export const TOTALS_FIELDS = [
 ] as const;
 
 /**
- * T1: spend and requests of every priced call any budget paid for in the
- * window, as one global aggregate row (no `group_by`: ADAS then answers one
- * row even when no row matches). On the rollup it sums `spend` and `calls`
- * over the paid rows with a `spend`.
+ * T1: spend and requests of every call any budget paid for in the window, as
+ * one global aggregate row (no `group_by`: ADAS then answers one row even when
+ * no row matches). On the rollup it sums `spend` and `calls` over the paid rows.
  */
 export const buildPaidSpendTotalsQuery = (
   window: UsageInterval,
@@ -925,7 +924,7 @@ export const buildPaidSpendTotalsQuery = (
 ): UsageQuery => ({
   entity: source.entity,
   mode: 'aggregate',
-  filter: sourceWindowFilter(source, window, paidScope(source)),
+  filter: sourceWindowFilter(source, window, PAID_SCOPE),
   select: [
     spendSelect(field(source.paidSpendField)),
     { expr: source.paidRequests, as: REQUESTS_ALIAS },

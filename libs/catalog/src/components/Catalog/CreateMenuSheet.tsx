@@ -14,6 +14,7 @@ import {
 import { IconChevronRight } from '@tabler/icons-react';
 import type { FC, MouseEvent } from 'react';
 import { useState } from 'react';
+import { CATALOG_CLASS } from '../../constants/public-class-names';
 import type { CatalogCreateSearch } from '../../models/catalog-props';
 import type { CreateMenuColors } from '../../models/catalog-styles';
 import { highlightDropdownLabels } from '../../utils/create-menu';
@@ -105,7 +106,12 @@ export const CreateMenuSheet: FC<CreateMenuSheetProps> = ({
       onClose={handleClose}
     >
       {search && !parent && (
-        <div className="px-2 pt-2 pb-1">
+        <div
+          className={mergeClasses(
+            'px-2 pt-2 pb-1',
+            CATALOG_CLASS.createMenuSearch,
+          )}
+        >
           <Search
             value={search.value}
             placeholder={searchPlaceholder}
@@ -120,6 +126,7 @@ export const CreateMenuSheet: FC<CreateMenuSheetProps> = ({
         <div
           role="menu"
           aria-label={parent ? undefined : title}
+          className={CATALOG_CLASS.createMenu}
           style={cssVars}
         >
           {items.map((item) => {

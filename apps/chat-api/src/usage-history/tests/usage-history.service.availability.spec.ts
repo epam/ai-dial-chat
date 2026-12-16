@@ -21,6 +21,7 @@ import {
   pricedRow,
   type QueryKind,
   queryKind,
+  REACHED_DEPLOYMENT,
   rows,
   SCHEMA_WITH_CLIENT,
   SCHEMA_WITHOUT_CLIENT,
@@ -181,7 +182,8 @@ describe('UsageHistoryService', () => {
         expect(filter).toContain(
           '{"op":"eq","args":[{"type":"field","name":"parent_deployment"},{"type":"value","value_type":"null","value":null}]}',
         );
-        expect(filter).toContain(pricedRow('total_price'));
+        expect(filter).toContain(REACHED_DEPLOYMENT);
+        expect(filter).not.toContain(pricedRow('total_price'));
         expect(filter).toContain(
           `"value":"${Date.parse('2026-11-01T00:00:00.000Z')}"`,
         );
@@ -335,7 +337,8 @@ describe('UsageHistoryService', () => {
       expect(logs[3]).toHaveBeenCalledWith(
         'Usage history (month) unavailable: DIAL Analytics was unreachable',
       );
-      expect(logged()).not.toContain('503');
+      /* Whole number only: the refused URL's ephemeral port may contain 503 (45503). */
+      expect(logged()).not.toMatch(/\b503\b/);
       expect(logged()).not.toContain('Exception');
     });
 

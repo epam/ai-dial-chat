@@ -250,7 +250,7 @@ For a usage-limit notice, pass a [`UsageLimitBannerView`](#usagelimitbannerview)
 ```tsx
 <ConversationInput
   onSend={handleSend}
-  aboveInputSlot={<p role="status">Daily limit 80% used.</p>}
+  aboveInputSlot={<p role="status">Daily token limit 80% used.</p>}
 />
 ```
 
@@ -289,7 +289,7 @@ import {
     isBannerVisible ? (
       <UsageLimitBannerView
         severity={UsageLimitBannerSeverity.Warning}
-        limitText="Daily limit 80% used."
+        limitText="Daily token limit 80% used."
         reset={{
           isoValue: '2026-10-14T00:00:00Z',
           label: 'Resets at 3:00 AM GMT+3.',

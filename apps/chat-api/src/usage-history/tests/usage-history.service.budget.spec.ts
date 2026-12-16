@@ -124,7 +124,7 @@ describe('UsageHistoryService', () => {
         expect(filter).toContain(
           '{"op":"eq","args":[{"type":"field","name":"budget_outcome"},{"type":"value","value_type":"string","value":"paid"}]}',
         );
-        expect(filter).toContain(pricedRow('deployment_price'));
+        expect(filter).not.toContain(pricedRow('deployment_price'));
         expect(filter).not.toContain('parent_deployment');
         expect(filter).toContain(OWN_ROWS);
       }

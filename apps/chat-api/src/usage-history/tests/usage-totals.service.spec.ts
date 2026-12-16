@@ -26,11 +26,11 @@ const OWN_ROWS =
 const PAID =
   '{"op":"eq","args":[{"type":"field","name":"budget_outcome"},{"type":"value","value_type":"string","value":"paid"}]}';
 
-/* The priced-row conjunct: a paid row counts only with a `deployment_price`. */
+/* The priced-row conjunct, which no totals document carries. */
 const PRICED =
   '{"op":"ne","args":[{"type":"field","name":"deployment_price"},{"type":"value","value_type":"null","value":null}]}';
 
-/* The same conjunct on the rollup: a paid row counts only with a `spend`. */
+/* The same conjunct on the rollup. */
 const HAS_SPEND =
   '{"op":"ne","args":[{"type":"field","name":"spend"},{"type":"value","value_type":"null","value":null}]}';
 
@@ -258,8 +258,6 @@ describe('UsageTotalsService', () => {
       for (const filter of filters) {
         expect(filter).toContain(OWN_ROWS);
         expect(filter).toContain(PAID);
-        expect(filter).toContain(PRICED);
-        expect(filter.indexOf(PRICED)).toBeGreaterThan(filter.indexOf(PAID));
         expect(filter).not.toContain('budget_cost_object');
         expect(filter).not.toContain('parent_deployment');
       }
@@ -268,36 +266,22 @@ describe('UsageTotalsService', () => {
       );
     });
 
-    it('counts only the priced paid rows of both windows', async () => {
-      /*
-       * Each window holds one priced paid call and paid calls that failed
-       * after the budget check, which keep `paid` but have no price: ADAS
-       * leaves the failed ones out only under the priced-row conjunct.
-       */
-      const held: Record<Window, { priced: FakeResponse; all: FakeResponse }> =
-        {
-          current: {
-            priced: totalsRow('0.100000000000', 1),
-            all: totalsRow('0.100000000000', 2),
-          },
-          previous: {
-            priced: totalsRow('0.200000000000', 1),
-            all: totalsRow('0.200000000000', 4),
-          },
-        };
-      analytics.setHandler(
-        withoutRollup((request) => {
-          if (request.path === SCHEMA_PATH) return SCHEMA_WITH_BUDGETS;
-          const rowsOf = held[windowOf(request.body)];
-          return JSON.stringify(request.body).includes(PRICED)
-            ? rowsOf.priced
-            : rowsOf.all;
-        }),
-      );
+    it('asks for every paid row of both windows, with no test of a price', async () => {
+      await totals();
+
+      expect(executed(analytics)).toHaveLength(2);
+      for (const request of executed(analytics)) {
+        expect(JSON.stringify(request.body)).toContain(PAID);
+        expect(JSON.stringify(request.body)).not.toContain(PRICED);
+      }
+    });
+
+    it('reads a window whose paid calls all failed as requests without spend', async () => {
+      analytics.setHandler(adas({ queries: { previous: totalsRow(null, 4) } }));
 
       await expect(totals()).resolves.toMatchObject({
-        current: { spend: 0.1, requests: 1 },
-        previous: { spend: 0.2, requests: 1 },
+        available: true,
+        previous: { spend: 0, requests: 4 },
       });
     });
 
@@ -357,7 +341,8 @@ describe('UsageTotalsService', () => {
       expect(logs.error).toHaveBeenCalledWith(
         'Usage totals (month) unavailable: DIAL Analytics was unreachable',
       );
-      expect(logged()).not.toContain('503');
+      /* Whole number only: the refused URL's ephemeral port may contain 503 (45503). */
+      expect(logged()).not.toMatch(/\b503\b/);
       expect(logged()).not.toContain('Exception');
     });
 
@@ -563,7 +548,7 @@ describe('UsageTotalsService', () => {
       );
     });
 
-    it('sums spend and calls over the paid rollup rows, with the own-rows predicate and rows with spend only', async () => {
+    it('sums spend and calls over the paid rollup rows, with the own-rows predicate and no test of spend', async () => {
       analytics.setHandler(adas({ hourlySchema: HOURLY_SCHEMA }));
 
       await totals();
@@ -573,7 +558,7 @@ describe('UsageTotalsService', () => {
         expect(body).toContain(OWN_ROWS);
         expect(body).toContain(PAID);
         expect(body).not.toContain(PRICED);
-        expect(body).toContain(HAS_SPEND);
+        expect(body).not.toContain(HAS_SPEND);
         expect(body).toContain(
           '{"expr":{"type":"fn","name":"sum","args":[{"type":"field","name":"calls"}]},"as":"usage_requests"}',
         );
