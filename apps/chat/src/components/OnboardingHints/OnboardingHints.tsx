@@ -187,8 +187,8 @@ const OnboardingHints: FC = () => {
     chats: t(ConversationPanelI18nKeys.ChatsAndTasks),
     chatsSearch: t(ConversationPanelI18nKeys.SearchOpen),
     chatsFilter: t(ConversationPanelI18nKeys.FilterGroupAriaLabel),
-    /* The trigger reads "Signed in as <email>"; keep the fixed part. */
-    signedInAs: t(AuthI18nKeys.SignedInAs, { email: '' }).trim(),
+    /* The trigger reads "Account menu, <name>"; keep the fixed part. */
+    accountMenu: t(AuthI18nKeys.AccountMenuTrigger, { name: '' }).trim(),
     usage: t(BasicI18nKeys.Usage),
     projectsCreate: t(ProjectsI18nKeys.PageNewProject),
     projectsSearch: t(ProjectsI18nKeys.SearchAriaLabel),

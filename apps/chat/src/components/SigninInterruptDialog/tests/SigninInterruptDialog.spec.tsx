@@ -7,13 +7,24 @@ import { PendingSigninEventKind } from '@epam/ai-dial-chat-hooks/utils';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToolsetSigninI18nKeys } from '../../../constants/translation-keys';
-import { useFeatureFlag } from '../../../context/AppConfigContext';
+import {
+  ResourceConsentI18nKeys,
+  ToolsetSigninI18nKeys,
+} from '../../../constants/translation-keys';
+import {
+  useAppConfig,
+  useFeatureFlag,
+} from '../../../context/AppConfigContext';
+import { useUser } from '../../../context/auth/UserContext';
 import { useClientChannel } from '../../../context/ClientChannelContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useExternalServiceLogin } from '../../../hooks/externalServices/useExternalServiceLogin';
 import { useToolsetLogin } from '../../../hooks/toolsets/useToolsetLogin';
 import { useUiFeature } from '../../../hooks/useUiFeature';
+import {
+  getResourceConsent,
+  grantResourceConsent,
+} from '../../../server-api/consent';
 import { getExternalService } from '../../../server-api/external-services';
 import { getToolset } from '../../../server-api/toolsets';
 import SigninInterruptDialog from '../SigninInterruptDialog';
@@ -29,6 +40,11 @@ vi.mock('../../../context/DeploymentsContext', () => ({
   useDeployments: vi.fn(),
 }));
 vi.mock('../../../hooks/useUiFeature');
+vi.mock('../../../context/auth/UserContext', () => ({ useUser: vi.fn() }));
+vi.mock('../../../server-api/consent', () => ({
+  getResourceConsent: vi.fn(),
+  grantResourceConsent: vi.fn(),
+}));
 vi.mock('../../../hooks/toolsets/useToolsetLogin', async (importOriginal) => {
   const actual =
     await importOriginal<
@@ -117,9 +133,18 @@ describe('SigninInterruptDialog', () => {
     mockUseFeatureFlag.mockReturnValue(true);
     mockUseUiFeature.mockReturnValue(true);
     mockUseExternalServiceLogin.mockReturnValue({ login: vi.fn() });
+    vi.mocked(useAppConfig).mockReturnValue({ config: {} } as never);
+    vi.mocked(useUser).mockReturnValue({
+      user: { bucket: 'b', isAdmin: false },
+    } as never);
+    vi.mocked(getResourceConsent).mockResolvedValue({
+      accepted: false,
+      resourceConsentStatus: { adminConsented: false, entries: [] },
+    });
+    vi.mocked(grantResourceConsent).mockResolvedValue(undefined);
   });
 
-  it('renders nothing when there are no pending events', () => {
+  it('keeps an empty announcement region without opening a dialog when there are no pending events', () => {
     mockUseClientChannel.mockReturnValue({
       channelId: 'channel-1',
       pendingEvents: [],
@@ -127,6 +152,7 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
+      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(makeDeploymentsValue() as never);
     mockUseToolsetLogin.mockReturnValue({
@@ -134,8 +160,214 @@ describe('SigninInterruptDialog', () => {
       createBatchSession: vi.fn(),
     });
 
-    const { container } = render(<SigninInterruptDialog />);
-    expect(container.innerHTML).toBe('');
+    render(<SigninInterruptDialog />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getAllByRole('status').every((region) => !region.textContent),
+    ).toBe(true);
+  });
+
+  it('never treats a resource-consent question as a sign-in request', async () => {
+    mockUseClientChannel.mockReturnValue({
+      channelId: 'channel-1',
+      pendingEvents: [
+        {
+          kind: PendingSigninEventKind.ResourceConsent,
+          id: 'applications/b/app/question',
+          askingAppId: 'applications/b/app',
+          application: 'applications/b/app',
+        },
+      ],
+      reportEvent: vi.fn(),
+      ensureConnected: vi.fn(),
+      waitForChannel: vi.fn().mockResolvedValue('channel-1'),
+      notifyGenerationSettled: vi.fn(),
+      rememberConsentRefusal: vi.fn(),
+    });
+    mockUseDeployments.mockReturnValue(makeDeploymentsValue() as never);
+    mockUseToolsetLogin.mockReturnValue({
+      login: vi.fn(),
+      createBatchSession: vi.fn(),
+    });
+    render(<SigninInterruptDialog />);
+    expect(screen.getByRole('group', { name: 'app' })).toBeTruthy();
+    expect(screen.getByText('applications/b/app')).toBeTruthy();
+    expect(screen.getByText(ResourceConsentI18nKeys.OriginOwn)).toBeTruthy();
+    expect(mockGetToolset).not.toHaveBeenCalled();
+    expect(mockGetExternalService).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('button', { name: ResourceConsentI18nKeys.Allow })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    );
+  });
+
+  const renderConsent = (mixed = false) => {
+    const reportEvent = vi.fn().mockResolvedValue(undefined);
+    const rememberConsentRefusal = vi.fn();
+    mockUseClientChannel.mockReturnValue({
+      channelId: 'channel-1',
+      pendingEvents: [
+        ...(mixed ? [toolsetEvent('signin', apiKeyToolset.id)] : []),
+        {
+          kind: PendingSigninEventKind.ResourceConsent,
+          id: 'applications/b/app/question',
+          askingAppId: 'applications/b/app',
+          application: 'applications/b/app',
+        },
+      ],
+      reportEvent,
+      rememberConsentRefusal,
+      ensureConnected: vi.fn(),
+      waitForChannel: vi.fn(),
+      notifyGenerationSettled: vi.fn(),
+    });
+    mockUseDeployments.mockReturnValue({
+      ...makeDeploymentsValue([apiKeyToolset]),
+      items: [
+        {
+          id: 'applications/b/app',
+          displayName: 'Research assistant',
+          iconUrl: 'research.svg',
+        },
+      ],
+    } as never);
+    mockUseToolsetLogin.mockReturnValue({
+      login: vi.fn(),
+      createBatchSession: vi.fn(),
+    });
+    const view = render(<SigninInterruptDialog />);
+    return { ...view, reportEvent, rememberConsentRefusal };
+  };
+
+  it('grants consent before reporting success for the application', async () => {
+    const { reportEvent } = renderConsent();
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('button', { name: ResourceConsentI18nKeys.Allow })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: ResourceConsentI18nKeys.Allow }),
+    );
+    await waitFor(() =>
+      expect(reportEvent).toHaveBeenCalledWith(
+        'applications/b/app/question',
+        'success',
+        'channel-1',
+      ),
+    );
+    expect(vi.mocked(grantResourceConsent)).toHaveBeenCalledWith(
+      'applications/b/app',
+      ['read', 'write'],
+    );
+    expect(
+      vi.mocked(grantResourceConsent).mock.invocationCallOrder[0],
+    ).toBeLessThan(reportEvent.mock.invocationCallOrder[0]);
+    expect(
+      screen.queryByRole('group', { name: 'Research assistant' }),
+    ).toBeNull();
+    expect(
+      screen
+        .getAllByRole('status')
+        .some(
+          (region) =>
+            region.textContent === ResourceConsentI18nKeys.StatusAllowed,
+        ),
+    ).toBe(true);
+  });
+
+  it('does not re-announce the last consent outcome when a toolset resolves', async () => {
+    const { reportEvent } = renderConsent(true);
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('button', { name: ResourceConsentI18nKeys.Allow })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: ResourceConsentI18nKeys.Allow }),
+    );
+    await waitFor(() =>
+      expect(reportEvent).toHaveBeenCalledWith(
+        'applications/b/app/question',
+        'success',
+        'channel-1',
+      ),
+    );
+    const consentRegion = screen
+      .getAllByRole('status')
+      .find(
+        (region) =>
+          region.textContent === ResourceConsentI18nKeys.StatusAllowed,
+      );
+    expect(consentRegion).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: ToolsetSigninI18nKeys.Skip }),
+    );
+    await waitFor(() =>
+      expect(reportEvent).toHaveBeenCalledWith('signin', 'denied', 'channel-1'),
+    );
+    expect(screen.getAllByRole('status')).toContain(consentRegion);
+    expect(consentRegion?.textContent).toBe(
+      ResourceConsentI18nKeys.StatusAllowed,
+    );
+  });
+
+  it('remembers an explicit refusal before reporting denied', async () => {
+    const { reportEvent, rememberConsentRefusal } = renderConsent();
+    fireEvent.click(
+      screen.getByRole('button', { name: ResourceConsentI18nKeys.Refuse }),
+    );
+    await waitFor(() =>
+      expect(reportEvent).toHaveBeenCalledWith(
+        'applications/b/app/question',
+        'denied',
+        'channel-1',
+      ),
+    );
+    expect(rememberConsentRefusal).toHaveBeenCalledWith('applications/b/app');
+    expect(rememberConsentRefusal.mock.invocationCallOrder[0]).toBeLessThan(
+      reportEvent.mock.invocationCallOrder[0],
+    );
+    expect(grantResourceConsent).not.toHaveBeenCalled();
+    expect(
+      screen
+        .getAllByRole('status')
+        .some(
+          (region) =>
+            region.textContent === ResourceConsentI18nKeys.StatusRefused,
+        ),
+    ).toBe(true);
+  });
+
+  it('shows mixed requests and denies both without remembering a refusal', async () => {
+    const { reportEvent, rememberConsentRefusal } = renderConsent(true);
+    expect(
+      screen.getByRole('dialog', {
+        name: ResourceConsentI18nKeys.MultipleRequestsTitle,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('group', { name: 'Research assistant' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'My Toolset' })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: ToolsetSigninI18nKeys.SkipRest }),
+    );
+    await waitFor(() => expect(reportEvent).toHaveBeenCalledTimes(2));
+    expect(reportEvent).toHaveBeenCalledWith(
+      'applications/b/app/question',
+      'denied',
+      'channel-1',
+    );
+    expect(reportEvent).toHaveBeenCalledWith('signin', 'denied', 'channel-1');
+    expect(rememberConsentRefusal).not.toHaveBeenCalled();
   });
 
   it('renders the toolset display name and version when known', () => {
@@ -146,6 +378,7 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
+      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
@@ -174,6 +407,7 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
+      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
@@ -228,6 +462,7 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
+      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
@@ -276,6 +511,7 @@ describe('SigninInterruptDialog', () => {
       ensureConnected: vi.fn(),
       waitForChannel: vi.fn().mockResolvedValue('channel-1'),
       notifyGenerationSettled: vi.fn(),
+      rememberConsentRefusal: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([notionToolset]) as never,
@@ -319,6 +555,7 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
+        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
       mockUseToolsetLogin.mockReturnValue({
@@ -341,6 +578,7 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
+        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
       mockUseToolsetLogin.mockReturnValue({
@@ -368,6 +606,7 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
+        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
       mockUseToolsetLogin.mockReturnValue({
@@ -438,6 +677,7 @@ describe('SigninInterruptDialog', () => {
           ensureConnected: vi.fn(),
           waitForChannel: vi.fn().mockResolvedValue('channel-1'),
           notifyGenerationSettled: vi.fn(),
+          rememberConsentRefusal: vi.fn(),
         });
         mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
         mockUseToolsetLogin.mockReturnValue({
@@ -475,6 +715,7 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
+        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
       mockUseToolsetLogin.mockReturnValue({
@@ -507,6 +748,7 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
+        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(
         makeDeploymentsValue([apiKeyToolset]) as never,
@@ -585,6 +827,7 @@ describe('SigninInterruptDialog', () => {
         ensureConnected: vi.fn(),
         waitForChannel: vi.fn().mockResolvedValue('channel-1'),
         notifyGenerationSettled: vi.fn(),
+        rememberConsentRefusal: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(
         makeDeploymentsValue([JIRA, DOCS, apiKeyToolset]) as never,

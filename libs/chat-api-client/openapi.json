@@ -3609,6 +3609,133 @@
         "tags": ["client-channel"]
       }
     },
+    "/api/v1/consent/{appId}": {
+      "get": {
+        "description": "Proxies DIAL Core's `GET /v1/consent/{id}` with the user's token and returns the deployment consent flag and the resource-consent status. Not cached: the user can change a consent from another tab at once.",
+        "operationId": "getResourceConsent",
+        "parameters": [
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "description": "Id of the application whose consent is read or written. Slash-separated paths must be percent-encoded in the URL (%2F).",
+            "schema": {
+              "maxLength": 1024,
+              "example": "applications%2Fpublic%2Fpg%2Ftest%2Froman%2Fscheduling-assistant__1.0.0",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The consent document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceConsentDocumentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid application identifier"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "liveChatInteraction is disabled, or DIAL Core refuses the user"
+          },
+          "404": {
+            "description": "Application not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core failed or returned no document"
+          },
+          "503": {
+            "description": "DIAL Core unavailable"
+          }
+        },
+        "summary": "Read the user's resource-consent status of an application",
+        "tags": ["consent"]
+      },
+      "post": {
+        "description": "Records the user's consent to the application's star (`*`) with the given rights, through DIAL Core's `POST /v1/consent/{id}` with the user's token. Only the star is posted.",
+        "operationId": "grantResourceConsent",
+        "parameters": [
+          {
+            "name": "appId",
+            "required": true,
+            "in": "path",
+            "description": "Id of the application whose consent is read or written. Slash-separated paths must be percent-encoded in the URL (%2F).",
+            "schema": {
+              "maxLength": 1024,
+              "example": "applications%2Fpublic%2Fpg%2Ftest%2Froman%2Fscheduling-assistant__1.0.0",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantResourceConsentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Consent recorded"
+          },
+          "400": {
+            "description": "Invalid application identifier or body, or DIAL Core rejected the rights"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "liveChatInteraction is disabled, CSRF check failed, or DIAL Core refuses the consent"
+          },
+          "404": {
+            "description": "Application not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core failed"
+          },
+          "503": {
+            "description": "DIAL Core unavailable"
+          }
+        },
+        "summary": "Consent to an application's star",
+        "tags": ["consent"]
+      }
+    },
     "/api/v1/external-services/{appId}": {
       "get": {
         "description": "Reads the accessible application through DIAL Core, including inline services. Returns only public OAuth configuration and credential statuses; never secrets. Not cached so login/logout changes are immediately visible.",
@@ -16634,12 +16761,12 @@
         "properties": {
           "spend": {
             "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
             "example": 1.234568
           },
           "requests": {
             "type": "number",
-            "description": "Number in the window. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.",
+            "description": "Number in the window. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
             "example": 42
           }
         },
@@ -16679,12 +16806,12 @@
           },
           "spend": {
             "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
             "example": 1
           },
           "requests": {
             "type": "number",
-            "description": "Number on that date. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.",
+            "description": "Number on that date. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
             "example": 30
           },
           "byModel": {
@@ -16703,7 +16830,7 @@
             "additionalProperties": {
               "type": "number"
             },
-            "description": "That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other`, plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
+            "description": "That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other` (fewer when a client without spend would take the place of a paid `other`), plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
             "example": {
               "chat": 0.9,
               "claudecode": 0.1
@@ -16722,7 +16849,7 @@
           },
           "spend": {
             "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
             "example": 0.8
           },
           "requests": {
@@ -16738,17 +16865,17 @@
         "properties": {
           "deployment": {
             "type": "string",
-            "description": "Without `budget`: the root deployment the user called. With `budget` and `breakdown` `model`: the model the budget paid for. With `breakdown` `root` or `root_nested`: the deployment or route the user called (DIAL Core's `root_deployment`). Reserved names: `other` holds the remainder beyond the top 10 by spend; `unattributed` (budget with a root breakdown only, always last) holds the paid calls whose rows carry no root, for example rows written before DIAL Core recorded it. In a root breakdown a real root named `other` or `unattributed` is never listed by name: it is counted in `other`, so both names always mean the remainder and the calls without a root.",
+            "description": "Without `budget`: the root deployment the user called. With `budget` and `breakdown` `model`: the model the budget paid for. With `breakdown` `root` or `root_nested`: the deployment or route the user called (DIAL Core's `root_deployment`). Reserved names: `other` holds the remainder beyond the top 10 by spend; `unattributed` (a budget with a root breakdown, or the whole history read from the hourly rollup; always last) holds the calls whose rows carry no root, for example rows written before DIAL Core recorded it. In a root breakdown, and in the whole history read from the hourly rollup, a real root named `other` or `unattributed` is never listed by name: it is counted in `other`, so both names always mean the remainder and the calls without a root.",
             "example": "gpt-4o"
           },
           "spend": {
             "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
             "example": 1.134568
           },
           "requests": {
             "type": "number",
-            "description": "Number for this entry. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.",
+            "description": "Number for this entry. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.",
             "example": 39
           },
           "servedBy": {
@@ -16771,12 +16898,12 @@
           },
           "spend": {
             "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
             "example": 1
           },
           "requests": {
             "type": "number",
-            "description": "Number from this client. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.",
+            "description": "Number from this client. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
             "example": 35
           }
         },
@@ -16787,7 +16914,7 @@
         "properties": {
           "available": {
             "type": "boolean",
-            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` and every `daily[].byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row, `tokens` when the token totals were read). `false`: only `reason` is present.",
+            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` and every `daily[].byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row and the history is read from the usage log, `tokens` when the token totals were read). `false`: only `reason` is present.",
             "example": true
           },
           "reason": {
@@ -16817,7 +16944,7 @@
           "latestRequestAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest priced root span, with `budget` the latest priced model call that budget paid for), ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted.",
+            "description": "Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest user request, with `budget` the latest model call that budget paid for), failed or not, ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted, and when the history is read from the hourly rollup, which keeps no request times.",
             "example": "2026-11-18T13:52:17.204Z"
           },
           "currency": {
@@ -16849,7 +16976,7 @@
             }
           },
           "byModel": {
-            "description": "Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment (`breakdown` `model`), or the deployments or routes the user called (`root`, `root_nested`), then `other`, then `unattributed` for paid calls without a root.",
+            "description": "Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage, then, when the history is read from the hourly rollup, `unattributed` for calls without a root. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment (`breakdown` `model`), or the deployments or routes the user called (`root`, `root_nested`), then `other`, then `unattributed` for paid calls without a root.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UsageHistoryModelEntryDto"
@@ -16875,17 +17002,17 @@
           },
           "to": {
             "type": "string",
-            "description": "Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. `previous`: its start plus the time elapsed in `current`, or the start of `current` when the previous period is shorter.",
+            "description": "Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. `previous`: its start plus the time elapsed in `current`, or the start of `current` when the previous period is shorter. Read from the hourly rollup, the window counts its last UTC hour whole, so `previous` can include up to an hour of usage after its `to`.",
             "example": "2026-10-20T14:05:09.120Z"
           },
           "spend": {
             "type": "number",
-            "description": "Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
+            "description": "Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
             "example": 318
           },
           "requests": {
             "type": "number",
-            "description": "Number of model calls budgets paid for in the window. Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
+            "description": "Number of model calls budgets paid for in the window. Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
             "example": 412
           }
         },
@@ -19057,7 +19184,8 @@
           "id": {
             "type": "string",
             "description": "The `id` of the RPC request being answered.",
-            "example": "a1b2c3d4-e5f6-4789-a012-3456789abcde"
+            "example": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
+            "maxLength": 1024
           },
           "result": {
             "type": "string",
@@ -19066,6 +19194,102 @@
           }
         },
         "required": ["id", "result"]
+      },
+      "ResourceAccess": {
+        "type": "string",
+        "enum": ["read", "write"],
+        "description": "Rights the application declares for this entry."
+      },
+      "ResourceConsentEntryDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The entry: `*` for the star, otherwise a declared resource or folder URL.",
+            "example": "*"
+          },
+          "access": {
+            "type": "array",
+            "description": "Rights the application declares for this entry.",
+            "example": ["read", "write"],
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccess"
+            }
+          },
+          "consented": {
+            "type": "array",
+            "description": "Rights the calling user has consented to.",
+            "example": ["read"],
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccess"
+            }
+          },
+          "covered": {
+            "type": "array",
+            "description": "Rights the application actually gets: the administrator's approval or the user's consent, within the declared ones.",
+            "example": ["read"],
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccess"
+            }
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether the application declares the entry `required`.",
+            "example": false
+          }
+        },
+        "required": ["url", "access", "consented", "covered"]
+      },
+      "ResourceConsentStatusDto": {
+        "type": "object",
+        "properties": {
+          "adminConsented": {
+            "type": "boolean",
+            "description": "Whether an administrator approved the application's resource dependencies.",
+            "example": false
+          },
+          "entries": {
+            "description": "One entry per declared resource dependency, and one for a consented star the list does not declare.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceConsentEntryDto"
+            }
+          }
+        },
+        "required": ["adminConsented", "entries"]
+      },
+      "ResourceConsentDocumentDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Whether the deployment consent (`features.consentRequired`) is accepted or not required.",
+            "example": true
+          },
+          "resourceConsentStatus": {
+            "description": "The calling user's resource-consent status for the application.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ResourceConsentStatusDto"
+              }
+            ]
+          }
+        },
+        "required": ["accepted", "resourceConsentStatus"]
+      },
+      "GrantResourceConsentDto": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "array",
+            "description": "Rights to consent to on the application's star (`*`): everything the user can reach, with the user's rights, limited to these.",
+            "example": ["read", "write"],
+            "items": {
+              "$ref": "#/components/schemas/ResourceAccess"
+            }
+          }
+        },
+        "required": ["access"]
       },
       "ApplicationExternalServiceDto": {
         "type": "object",

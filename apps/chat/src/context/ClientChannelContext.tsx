@@ -1,11 +1,20 @@
 import {
   ClientChannelRpcRequest,
+  CONSENT_REFUSAL_MEMORY_MS,
   EXTERNAL_SERVICE_SIGNIN_METHOD,
+  getApiErrorDetails,
+  isResourceConsentEvent,
+  isResourceConsentReportExpired,
   parseExternalServiceUrl,
-  PendingSigninEvent,
+  parseResourceConsentEvent,
+  PendingClientChannelEvent,
+  PendingResourceConsentEvent,
   PendingSigninEventKind,
+  RESOURCE_CONSENT_METHOD,
+  shouldAutoDenyResourceConsent,
   TOOLSET_SIGNIN_METHOD,
 } from '@epam/ai-dial-chat-hooks/utils';
+import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   createContext,
   type FC,
@@ -20,6 +29,7 @@ import {
 } from 'react';
 import { useLocation, useMatch } from 'react-router';
 import { isConversationPagePath } from '../constants/routes';
+import { useUiFeature } from '../hooks/useUiFeature';
 import { ApiRequestError } from '../server-api/base';
 import {
   ClientChannelReportResult,
@@ -48,10 +58,12 @@ const IDLE_DISCONNECT_DELAY_MS = 1000;
 interface ClientChannelContextValue {
   /** Current DIAL Core client-channel id, or `null` while disconnected/connecting. */
   channelId: string | null;
-  /** Pending `toolset/signin` events awaiting a login/decline resolution, keyed by RPC event id. */
-  pendingEvents: PendingSigninEvent[];
+  /** Pending sign-in and resource-consent interactions, keyed by RPC event id. */
+  pendingEvents: PendingClientChannelEvent[];
+  /** Remembers a refused application's consent questions for ten minutes in this tab. */
+  rememberConsentRefusal: (askingAppId: string) => void;
   /**
-   * Reports `{ id: eventId, result }` back to DIAL Core and removes the event from `pendingEvents` on success. Throws (and leaves the event pending) on failure.
+   * Reports `{ id: eventId, result }` back to DIAL Core and removes the event on success. Consent-only terminal 4xx failures (except 408/429) also remove the expired event, then rethrow; all other failures leave it pending.
    * With `channelId`, reports only on that channel: it throws without a request when the current channel is another one, and removes nothing when the channel changed while the report was in flight.
    */
   reportEvent: (
@@ -75,10 +87,16 @@ interface Props {
   children: ReactNode;
 }
 
-const parseSigninEvent = (payload: string): PendingSigninEvent | null => {
+const parseClientChannelEvent = (
+  payload: string,
+): PendingClientChannelEvent | null => {
   try {
     const parsed = JSON.parse(payload) as ClientChannelRpcRequest;
     if (typeof parsed.id !== 'string') return null;
+
+    if (parsed.method === RESOURCE_CONSENT_METHOD) {
+      return parseResourceConsentEvent(parsed);
+    }
 
     if (parsed.method === TOOLSET_SIGNIN_METHOD) {
       const toolsetId = parsed.params?.toolsetId;
@@ -113,6 +131,18 @@ const parseSigninEvent = (payload: string): PendingSigninEvent | null => {
 
 export const ClientChannelProvider: FC<Props> = ({ children }) => {
   const isEnabled = useFeatureFlag('liveChatInteraction');
+  const isConsentUiEnabled = useUiFeature(OverlayFeature.LiveChatInteraction);
+  const isConsentUiEnabledRef = useRef(isConsentUiEnabled);
+  useLayoutEffect(() => {
+    isConsentUiEnabledRef.current = isConsentUiEnabled;
+  });
+  const consentRefusalsRef = useRef(new Map<string, number>());
+  const rememberConsentRefusal = useCallback((askingAppId: string) => {
+    consentRefusalsRef.current.set(
+      askingAppId,
+      Date.now() + CONSENT_REFUSAL_MEMORY_MS,
+    );
+  }, []);
   const { hasActiveGeneration } = useGeneration();
   /*
    * `toolset/signin` and `external_service/signin` events can only ever be
@@ -133,7 +163,9 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
   const isActive = isEnabled && isStreamingCapablePage;
 
   const [channelId, setChannelId] = useState<string | null>(null);
-  const [pendingEvents, setPendingEvents] = useState<PendingSigninEvent[]>([]);
+  const [pendingEvents, setPendingEvents] = useState<
+    PendingClientChannelEvent[]
+  >([]);
 
   const isActiveRef = useRef(isActive);
   // Sync before effects fire so callbacks always see the latest value — see client-channel-protocol spec.
@@ -142,7 +174,7 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
   });
 
   const channelIdRef = useRef<string | null>(null);
-  const eventsMapRef = useRef(new Map<string, PendingSigninEvent>());
+  const eventsMapRef = useRef(new Map<string, PendingClientChannelEvent>());
   const resolvedIdsRef = useRef(new Set<string>());
   const abortControllerRef = useRef<AbortController | null>(null);
   const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -178,18 +210,21 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     setPendingEvents(Array.from(eventsMapRef.current.values()));
   }, []);
 
+  const hasHandledEvent = useCallback(
+    (eventId: string) =>
+      eventsMapRef.current.has(eventId) || resolvedIdsRef.current.has(eventId),
+    [],
+  );
+
   const addEvent = useCallback(
-    (event: PendingSigninEvent) => {
-      if (
-        eventsMapRef.current.has(event.id) ||
-        resolvedIdsRef.current.has(event.id)
-      ) {
+    (event: PendingClientChannelEvent) => {
+      if (hasHandledEvent(event.id)) {
         return;
       }
       eventsMapRef.current.set(event.id, event);
       syncPendingEvents();
     },
-    [syncPendingEvents],
+    [hasHandledEvent, syncPendingEvents],
   );
 
   const removeEvent = useCallback(
@@ -267,6 +302,39 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     if (!done) demandRef.current.delete(value);
   }, []);
 
+  const handleConsentEvent = useCallback(
+    (event: PendingResourceConsentEvent) => {
+      if (hasHandledEvent(event.id)) return;
+      const now = Date.now();
+      for (const [application, expiresAt] of consentRefusalsRef.current) {
+        if (expiresAt <= now) consentRefusalsRef.current.delete(application);
+      }
+      if (
+        !shouldAutoDenyResourceConsent(event) &&
+        !consentRefusalsRef.current.has(event.askingAppId) &&
+        isConsentUiEnabledRef.current
+      ) {
+        addEvent(event);
+        return;
+      }
+      const currentChannelId = channelIdRef.current;
+      if (!currentChannelId) return;
+      resolvedIdsRef.current.add(event.id);
+      const denyEvent = async () => {
+        try {
+          await reportClientChannel(currentChannelId, {
+            id: event.id,
+            result: ClientChannelReportResult.Denied,
+          });
+        } catch {
+          return;
+        }
+      };
+      void denyEvent();
+    },
+    [addEvent, hasHandledEvent],
+  );
+
   const readStream = useCallback(
     async (body: ReadableStream<Uint8Array>, signal: AbortSignal) => {
       const reader = body.getReader();
@@ -286,15 +354,20 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith(':')) continue;
             if (!trimmed.startsWith('data:')) continue;
-            const event = parseSigninEvent(trimmed.slice(5).trim());
-            if (event) addEvent(event);
+            const event = parseClientChannelEvent(trimmed.slice(5).trim());
+            if (!event) continue;
+            if (isResourceConsentEvent(event)) {
+              handleConsentEvent(event);
+            } else {
+              addEvent(event);
+            }
           }
         }
       } finally {
         reader.releaseLock();
       }
     },
-    [addEvent],
+    [addEvent, handleConsentEvent],
   );
 
   const connectRef = useRef<() => Promise<void>>(async () => undefined);
@@ -582,7 +655,19 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
       if (channelId != null && channelId !== currentChannelId) {
         throw new Error('The event belongs to a replaced client channel');
       }
-      await reportClientChannel(currentChannelId, { id: eventId, result });
+      let reportError: unknown;
+      let hasReportError = false;
+      try {
+        await reportClientChannel(currentChannelId, { id: eventId, result });
+      } catch (error) {
+        const event = eventsMapRef.current.get(eventId);
+        if (!event || !isResourceConsentEvent(event)) throw error;
+        const { status } = await getApiErrorDetails(error);
+        if (!isResourceConsentReportExpired(status)) throw error;
+        if (channelIdRef.current !== currentChannelId) throw error;
+        reportError = error;
+        hasReportError = true;
+      }
       /*
        * An event id can reappear on a replacement channel, so a report that
        * outlived its channel must not resolve the new channel's event.
@@ -591,7 +676,10 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
       resolvedIdsRef.current.add(eventId);
       removeEvent(eventId);
 
-      if (hasPendingEvents()) return;
+      if (hasPendingEvents()) {
+        if (hasReportError) throw reportError;
+        return;
+      }
       /*
        * Last event resolved — resume the lifecycle that was held off while the
        * dialog was open: tear down at once if the route no longer wants a
@@ -602,6 +690,7 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
       } else if (!hasActiveGeneration() && !hasDemand()) {
         scheduleIdleDisconnect();
       }
+      if (hasReportError) throw reportError;
     },
     [
       disconnect,
@@ -617,6 +706,7 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     () => ({
       channelId,
       pendingEvents,
+      rememberConsentRefusal,
       reportEvent,
       ensureConnected,
       waitForChannel,
@@ -625,6 +715,7 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     [
       channelId,
       pendingEvents,
+      rememberConsentRefusal,
       reportEvent,
       ensureConnected,
       waitForChannel,

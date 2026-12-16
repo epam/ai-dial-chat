@@ -324,6 +324,10 @@ export * from './conversation/conversation-list';
 export * from './skill-editor/useSkillFilePreviewSyncController';
 
 export * from './external-services/useExternalServiceLogin';
+export * from './resource-consent/origin';
+export * from './resource-consent/models';
+export * from './resource-consent/types';
+export * from './resource-consent/useResourceConsentInterrupt/useResourceConsentInterrupt';
 export * from './signin-interrupt/models';
 export * from './signin-interrupt/signin-row-info';
 export * from './signin-interrupt/types';

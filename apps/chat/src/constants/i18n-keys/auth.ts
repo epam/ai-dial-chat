@@ -1,5 +1,5 @@
 export enum AuthI18nKeys {
-  SignedInAs = 'auth.signedInAs',
+  AccountMenuTrigger = 'auth.accountMenuTrigger',
   Loading = 'auth.loading',
   LoginTitle = 'auth.loginTitle',
   LoginDescription = 'auth.loginDescription',

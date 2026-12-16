@@ -21,6 +21,7 @@ import {
   pricedRow,
   type QueryKind,
   queryKind,
+  REACHED_DEPLOYMENT,
   rows,
   SCHEMA_WITH_CLIENT,
   SCHEMA_WITHOUT_CLIENT,
@@ -167,7 +168,8 @@ describe('UsageHistoryService', () => {
     it('sends the session token on every call and queries only root spans of the window', async () => {
       await history();
 
-      expect(analytics.requests).toHaveLength(6);
+      /* The rollup schema read (404 here), then the log path. */
+      expect(analytics.requests).toHaveLength(7);
       for (const request of analytics.requests) {
         expect(request.headers.authorization).toBe(`Bearer ${TOKEN}`);
       }
@@ -180,7 +182,8 @@ describe('UsageHistoryService', () => {
         expect(filter).toContain(
           '{"op":"eq","args":[{"type":"field","name":"parent_deployment"},{"type":"value","value_type":"null","value":null}]}',
         );
-        expect(filter).toContain(pricedRow('total_price'));
+        expect(filter).toContain(REACHED_DEPLOYMENT);
+        expect(filter).not.toContain(pricedRow('total_price'));
         expect(filter).toContain(
           `"value":"${Date.parse('2026-11-01T00:00:00.000Z')}"`,
         );
@@ -189,7 +192,7 @@ describe('UsageHistoryService', () => {
       }
       expect(
         new Set(analytics.requests.map((r) => `${r.method} ${r.path}`)).size,
-      ).toBe(2);
+      ).toBe(3);
     });
 
     it('asks the per-day query only for the ranked deployments', async () => {

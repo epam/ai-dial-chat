@@ -16,6 +16,7 @@ import {
   OWN_ROWS_PREDICATE,
   TOKEN_FIELDS,
   type UsageBudget,
+  LOG_SOURCE,
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
@@ -56,14 +57,23 @@ const WINDOW_AND_ROOT = [
   },
 ];
 
-/* The priced-row conjunct: the summed price column is not null. */
+/* The priced-row conjunct: the price column is not null. */
 const pricedRow = (column: string) => ({
   op: 'ne',
   args: [field(column), { type: 'value', value_type: 'null', value: null }],
 });
 
-/* The user-scope filter of Q1-Q6: the window, own rows, root span, a price. */
-const USER_FILTER = [...WINDOW_AND_ROOT, pricedRow('total_price')];
+/* The row names the deployment it reached. */
+const REACHED_DEPLOYMENT = {
+  op: 'ne',
+  args: [
+    field('deployment'),
+    { type: 'value', value_type: 'string', value: '' },
+  ],
+};
+
+/* The user-scope filter of Q1-Q6 and Q8: root spans that reached a deployment. */
+const USER_FILTER = [...WINDOW_AND_ROOT, REACHED_DEPLOYMENT];
 
 const DAY = {
   expr: {
@@ -139,15 +149,17 @@ const GOLDEN = JSON.parse(
 ) as Record<'user' | 'model', Record<string, string>>;
 
 const goldenDocuments = (budget?: UsageBudget) => ({
-  dailyTotals: JSON.stringify(buildDailyTotalsQuery(MONTH, budget)),
-  modelRanking: JSON.stringify(buildModelRankingQuery(MONTH, budget)),
-  dailyTopModels: JSON.stringify(
-    buildDailyTopModelsQuery(MONTH, ['gpt-4o', "o'brien"], budget),
+  dailyTotals: JSON.stringify(buildDailyTotalsQuery(MONTH, budget, LOG_SOURCE)),
+  modelRanking: JSON.stringify(
+    buildModelRankingQuery(MONTH, budget, LOG_SOURCE),
   ),
-  clientSplit: JSON.stringify(buildClientSplitQuery(MONTH, budget)),
-  tokenTotals: JSON.stringify(buildTokenTotalsQuery(MONTH, budget)),
+  dailyTopModels: JSON.stringify(
+    buildDailyTopModelsQuery(MONTH, ['gpt-4o', "o'brien"], budget, LOG_SOURCE),
+  ),
+  clientSplit: JSON.stringify(buildClientSplitQuery(MONTH, budget, LOG_SOURCE)),
+  tokenTotals: JSON.stringify(buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE)),
   dailyClientSplit: JSON.stringify(
-    buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget),
+    buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget, LOG_SOURCE),
   ),
 });
 
@@ -157,15 +169,13 @@ const budgetEquals = (name: string, value: string) => ({
   args: [field(name), { type: 'value', value_type: 'string', value }],
 });
 
-const BUDGET_SCOPE = [
+/* The budget-scope filter of Q1-Q6 and Q8: every row the budget paid for. */
+const BUDGET_FILTER = [
   ...WINDOW_AND_ROOT.slice(0, 3),
   budgetEquals('budget_cost_object', 'engineering'),
   budgetEquals('budget_policy', 'policies/company/pro'),
   budgetEquals('budget_outcome', 'paid'),
 ];
-
-/* The budget-scope filter of Q1-Q6: the budget scope, then a price. */
-const BUDGET_FILTER = [...BUDGET_SCOPE, pricedRow('deployment_price')];
 
 const PAID_SPEND = {
   expr: {
@@ -182,11 +192,11 @@ const PAID_SPEND_RANK = {
 };
 
 const ALL_QUERIES = (window = MONTH, budget?: UsageBudget) => [
-  buildDailyTotalsQuery(window, budget),
-  buildModelRankingQuery(window, budget),
-  buildDailyTopModelsQuery(window, ['gpt-4o'], budget),
-  buildClientSplitQuery(window, budget),
-  buildDailyClientSplitQuery(window, TOP_CLIENTS, budget),
+  buildDailyTotalsQuery(window, budget, LOG_SOURCE),
+  buildModelRankingQuery(window, budget, LOG_SOURCE),
+  buildDailyTopModelsQuery(window, ['gpt-4o'], budget, LOG_SOURCE),
+  buildClientSplitQuery(window, budget, LOG_SOURCE),
+  buildDailyClientSplitQuery(window, TOP_CLIENTS, budget, LOG_SOURCE),
 ];
 
 /* Every `eq`/`ne` that compares `user_hash` with anything, at any depth. */
@@ -210,7 +220,7 @@ const userHashComparisons = (node: unknown): unknown[] => {
 
 describe('usage history queries', () => {
   it('builds the daily totals query', () => {
-    expect(buildDailyTotalsQuery(MONTH)).toEqual({
+    expect(buildDailyTotalsQuery(MONTH, undefined, LOG_SOURCE)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: { op: 'and', args: USER_FILTER },
@@ -222,7 +232,7 @@ describe('usage history queries', () => {
   });
 
   it('builds the model ranking query, sorted by numeric spend', () => {
-    expect(buildModelRankingQuery(MONTH)).toEqual({
+    expect(buildModelRankingQuery(MONTH, undefined, LOG_SOURCE)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: { op: 'and', args: USER_FILTER },
@@ -243,7 +253,14 @@ describe('usage history queries', () => {
   });
 
   it('builds the per-day top models query with the ranked names as string literals', () => {
-    expect(buildDailyTopModelsQuery(MONTH, ['gpt-4o', "o'brien"])).toEqual({
+    expect(
+      buildDailyTopModelsQuery(
+        MONTH,
+        ['gpt-4o', "o'brien"],
+        undefined,
+        LOG_SOURCE,
+      ),
+    ).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: {
@@ -281,7 +298,7 @@ describe('usage history queries', () => {
   });
 
   it('builds the client split query over the enrichment field', () => {
-    expect(buildClientSplitQuery(MONTH)).toEqual({
+    expect(buildClientSplitQuery(MONTH, undefined, LOG_SOURCE)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: { op: 'and', args: USER_FILTER },
@@ -307,7 +324,9 @@ describe('usage history queries', () => {
       value,
     });
 
-    expect(buildDailyClientSplitQuery(MONTH, TOP_CLIENTS)).toEqual({
+    expect(
+      buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, undefined, LOG_SOURCE),
+    ).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: {
@@ -353,9 +372,9 @@ describe('usage history queries', () => {
     (count) => {
       const clients = Array.from({ length: count }, (_, index) => `c-${index}`);
 
-      expect(() => buildDailyClientSplitQuery(MONTH, clients)).toThrow(
-        /1 to 10 client types/,
-      );
+      expect(() =>
+        buildDailyClientSplitQuery(MONTH, clients, undefined, LOG_SOURCE),
+      ).toThrow(/1 to 10 client types/);
     },
   );
 
@@ -364,16 +383,20 @@ describe('usage history queries', () => {
       'unknown',
       ...Array.from({ length: 9 }, (_, index) => `c-${index}`),
     ];
-    const [, list] = buildDailyClientSplitQuery(MONTH, clients).filter.args.at(
-      -1,
-    )!.args as [unknown, { items: { value: string }[] }];
+    const [, list] = buildDailyClientSplitQuery(
+      MONTH,
+      clients,
+      undefined,
+      LOG_SOURCE,
+    ).filter.args.at(-1)!.args as [unknown, { items: { value: string }[] }];
 
     expect(list.items.map((item) => item.value)).toEqual([
       '',
       ...clients.slice(1),
     ]);
     expect(list.items.length * 31).toBeLessThanOrEqual(
-      buildDailyClientSplitQuery(MONTH, clients).page.limit,
+      buildDailyClientSplitQuery(MONTH, clients, undefined, LOG_SOURCE).page
+        .limit,
     );
   });
 
@@ -408,7 +431,7 @@ describe('usage history queries', () => {
   );
 
   it('filters the client split on the usage log field, not the enrichment', () => {
-    const { filter } = buildClientSplitQuery(MONTH);
+    const { filter } = buildClientSplitQuery(MONTH, undefined, LOG_SOURCE);
 
     expect(filter.args).toContainEqual({
       op: 'eq',
@@ -434,7 +457,7 @@ describe('usage history queries', () => {
       args: [field(name), { type: 'value', value_type: 'string', value }],
     });
 
-    expect(buildDailyTotalsQuery(MONTH, BUDGET)).toEqual({
+    expect(buildDailyTotalsQuery(MONTH, BUDGET, LOG_SOURCE)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: {
@@ -444,7 +467,6 @@ describe('usage history queries', () => {
           budgetEquals('budget_cost_object', 'engineering'),
           budgetEquals('budget_policy', 'policies/company/pro'),
           budgetEquals('budget_outcome', 'paid'),
-          pricedRow('deployment_price'),
         ],
       },
       select: [
@@ -485,12 +507,14 @@ describe('usage history queries', () => {
     ])(
       'sends the per-day client split of %s exactly as in model mode',
       (_label, budget) => {
-        expect(buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget)).toEqual(
-          buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, BUDGET),
+        expect(
+          buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget, LOG_SOURCE),
+        ).toEqual(
+          buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, BUDGET, LOG_SOURCE),
         );
         expect(
           JSON.stringify(
-            buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget),
+            buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget, LOG_SOURCE),
           ),
         ).not.toContain('root_deployment');
       },
@@ -502,17 +526,17 @@ describe('usage history queries', () => {
     ])(
       'selects the latest request in the daily totals of %s, as in model mode',
       (_label, budget) => {
-        expect(buildDailyTotalsQuery(MONTH, budget)).toEqual(
-          buildDailyTotalsQuery(MONTH, BUDGET),
+        expect(buildDailyTotalsQuery(MONTH, budget, LOG_SOURCE)).toEqual(
+          buildDailyTotalsQuery(MONTH, BUDGET, LOG_SOURCE),
         );
-        expect(buildDailyTotalsQuery(MONTH, budget).select.at(-1)).toEqual(
-          LATEST_REQUEST,
-        );
+        expect(
+          buildDailyTotalsQuery(MONTH, budget, LOG_SOURCE).select.at(-1),
+        ).toEqual(LATEST_REQUEST);
       },
     );
 
     it('ranks a root breakdown by root_deployment over the paid rows', () => {
-      expect(buildModelRankingQuery(MONTH, ROOT_BUDGET)).toEqual({
+      expect(buildModelRankingQuery(MONTH, ROOT_BUDGET, LOG_SOURCE)).toEqual({
         entity: 'dial_usage_log',
         mode: 'aggregate',
         filter: { op: 'and', args: BUDGET_FILTER },
@@ -534,7 +558,12 @@ describe('usage history queries', () => {
 
     it('splits the ranked roots per day by root_deployment', () => {
       expect(
-        buildDailyTopModelsQuery(MONTH, ['pro-tier', 'my-app'], ROOT_BUDGET),
+        buildDailyTopModelsQuery(
+          MONTH,
+          ['pro-tier', 'my-app'],
+          ROOT_BUDGET,
+          LOG_SOURCE,
+        ),
       ).toEqual({
         entity: 'dial_usage_log',
         mode: 'aggregate',
@@ -573,7 +602,7 @@ describe('usage history queries', () => {
     });
 
     it('reads the rows without a root per day with a null comparison and no name', () => {
-      const query = buildDailyUnattributedQuery(MONTH, ROOT_BUDGET);
+      const query = buildDailyUnattributedQuery(MONTH, ROOT_BUDGET, LOG_SOURCE);
 
       expect(query).toEqual({
         entity: 'dial_usage_log',
@@ -605,9 +634,9 @@ describe('usage history queries', () => {
       ['the user scope', undefined],
       ['a budget in model mode', BUDGET],
     ])('refuses the per-day query without a root for %s', (_label, budget) => {
-      expect(() => buildDailyUnattributedQuery(MONTH, budget)).toThrow(
-        /root breakdown/,
-      );
+      expect(() =>
+        buildDailyUnattributedQuery(MONTH, budget, LOG_SOURCE),
+      ).toThrow(/root breakdown/);
     });
 
     it('names root_deployment only in the documents of a root breakdown', () => {
@@ -617,11 +646,13 @@ describe('usage history queries', () => {
         );
       }
       for (const budget of [ROOT_BUDGET, ROOT_NESTED_BUDGET]) {
-        expect(JSON.stringify(buildModelRankingQuery(MONTH, budget))).toContain(
-          'root_deployment',
-        );
         expect(
-          JSON.stringify(buildDailyTopModelsQuery(MONTH, ['a'], budget)),
+          JSON.stringify(buildModelRankingQuery(MONTH, budget, LOG_SOURCE)),
+        ).toContain('root_deployment');
+        expect(
+          JSON.stringify(
+            buildDailyTopModelsQuery(MONTH, ['a'], budget, LOG_SOURCE),
+          ),
         ).toContain('root_deployment');
       }
     });
@@ -629,18 +660,27 @@ describe('usage history queries', () => {
     it.each([ROOT_BUDGET, ROOT_NESTED_BUDGET])(
       'keeps the daily totals and client split identical in every budget mode',
       (budget) => {
-        expect(JSON.stringify(buildDailyTotalsQuery(MONTH, budget))).toBe(
-          JSON.stringify(buildDailyTotalsQuery(MONTH, BUDGET)),
+        expect(
+          JSON.stringify(buildDailyTotalsQuery(MONTH, budget, LOG_SOURCE)),
+        ).toBe(
+          JSON.stringify(buildDailyTotalsQuery(MONTH, BUDGET, LOG_SOURCE)),
         );
-        expect(JSON.stringify(buildClientSplitQuery(MONTH, budget))).toBe(
-          JSON.stringify(buildClientSplitQuery(MONTH, BUDGET)),
+        expect(
+          JSON.stringify(buildClientSplitQuery(MONTH, budget, LOG_SOURCE)),
+        ).toBe(
+          JSON.stringify(buildClientSplitQuery(MONTH, BUDGET, LOG_SOURCE)),
         );
       },
     );
 
     it('reads the models behind the ranked roots, sorted by numeric spend', () => {
       expect(
-        buildServedByQuery(MONTH, ['pro-tier', 'my-app'], ROOT_NESTED_BUDGET),
+        buildServedByQuery(
+          MONTH,
+          ['pro-tier', 'my-app'],
+          ROOT_NESTED_BUDGET,
+          LOG_SOURCE,
+        ),
       ).toEqual({
         entity: 'dial_usage_log',
         mode: 'aggregate',
@@ -685,7 +725,7 @@ describe('usage history queries', () => {
       const roots = Array.from({ length: count }, (_, index) => `r-${index}`);
 
       expect(() =>
-        buildServedByQuery(MONTH, roots, ROOT_NESTED_BUDGET),
+        buildServedByQuery(MONTH, roots, ROOT_NESTED_BUDGET, LOG_SOURCE),
       ).toThrow(/1 to 10 roots/);
     });
 
@@ -694,16 +734,16 @@ describe('usage history queries', () => {
       ['a budget in model mode', BUDGET],
       ['a budget in root mode', ROOT_BUDGET],
     ])('refuses a served-by query for %s', (_label, budget) => {
-      expect(() => buildServedByQuery(MONTH, ['a'], budget)).toThrow(
-        /root_nested/,
-      );
+      expect(() =>
+        buildServedByQuery(MONTH, ['a'], budget, LOG_SOURCE),
+      ).toThrow(/root_nested/);
     });
 
     it('confines every root-breakdown document to the caller own rows with no user literal', () => {
       const documents = [
         ...ALL_QUERIES(MONTH, ROOT_BUDGET),
-        buildDailyUnattributedQuery(MONTH, ROOT_BUDGET),
-        buildServedByQuery(MONTH, ['pro-tier'], ROOT_NESTED_BUDGET),
+        buildDailyUnattributedQuery(MONTH, ROOT_BUDGET, LOG_SOURCE),
+        buildServedByQuery(MONTH, ['pro-tier'], ROOT_NESTED_BUDGET, LOG_SOURCE),
       ];
 
       for (const query of documents) {
@@ -716,68 +756,75 @@ describe('usage history queries', () => {
     });
   });
 
-  describe('priced rows', () => {
-    /* Every Q1-Q6 document of a scope, with the price column it sums. */
+  describe('counted rows', () => {
+    /* Every Q1-Q6 and Q8 document a scope sends. */
     const countedDocuments = (budget?: UsageBudget) => [
       ...ALL_QUERIES(MONTH, budget),
       ...(budget && budget.breakdown !== UsageHistoryBudgetBreakdown.Model
-        ? [buildDailyUnattributedQuery(MONTH, budget)]
+        ? [buildDailyUnattributedQuery(MONTH, budget, LOG_SOURCE)]
         : []),
       ...(budget?.breakdown === UsageHistoryBudgetBreakdown.RootNested
-        ? [buildServedByQuery(MONTH, ['pro-tier'], budget)]
+        ? [buildServedByQuery(MONTH, ['pro-tier'], budget, LOG_SOURCE)]
         : []),
     ];
 
-    const nullComparisons = (args: { op: string }[], op: string) =>
-      args.filter(
-        (arg) =>
-          arg.op === op && JSON.stringify(arg).includes('"value_type":"null"'),
-      );
-
     it.each([
-      ['the user scope', undefined, 'total_price', 4],
-      ['a budget in model mode', BUDGET, 'deployment_price', 6],
-      ['a budget in root mode', ROOT_BUDGET, 'deployment_price', 6],
-      [
-        'a budget in root_nested mode',
-        ROOT_NESTED_BUDGET,
-        'deployment_price',
-        6,
-      ],
-    ] as const)(
-      'counts only rows with a price in every document of %s, after the scope and before any extra',
-      (_label, budget, column, index) => {
-        const documents = countedDocuments(budget);
-        expect(documents.length).toBeGreaterThanOrEqual(4);
-
-        for (const query of documents) {
+      ['a budget in model mode', BUDGET],
+      ['a budget in root mode', ROOT_BUDGET],
+      ['a budget in root_nested mode', ROOT_NESTED_BUDGET],
+    ])(
+      'counts every row %s paid for, with no test of a price',
+      (_label, budget) => {
+        for (const query of countedDocuments(budget)) {
           const { args } = query.filter;
-          expect(nullComparisons(args, 'ne')).toEqual([pricedRow(column)]);
-          expect(args[index]).toEqual(pricedRow(column));
-          expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
+          expect(args.slice(0, BUDGET_FILTER.length)).toEqual(BUDGET_FILTER);
+          expect(args.length).toBeLessThanOrEqual(BUDGET_FILTER.length + 1);
+          expect(args.filter((arg) => arg.op === 'ne')).toEqual([]);
           expect(JSON.stringify(query.select)).toContain(
-            `"name":"sum","args":[{"type":"field","name":"${column}"}]`,
+            '"name":"sum","args":[{"type":"field","name":"deployment_price"}]',
           );
         }
       },
     );
 
-    it('puts the in list and the root-null comparison after the priced-row conjunct', () => {
+    it('counts every root span that reached a deployment in the user scope, with no test of a price', () => {
+      for (const query of countedDocuments()) {
+        const { args } = query.filter;
+        expect(args.slice(0, USER_FILTER.length)).toEqual(USER_FILTER);
+        expect(args.filter((arg) => arg.op === 'ne')).toEqual([
+          REACHED_DEPLOYMENT,
+        ]);
+        expect(JSON.stringify(query.select)).toContain(
+          '"name":"sum","args":[{"type":"field","name":"total_price"}]',
+        );
+      }
+    });
+
+    it('puts the in list and the root-null comparison last', () => {
       const extras = [
-        buildDailyTopModelsQuery(MONTH, ['gpt-4o']),
-        buildDailyTopModelsQuery(MONTH, ['pro-tier'], ROOT_BUDGET),
-        buildDailyUnattributedQuery(MONTH, ROOT_BUDGET),
-        buildServedByQuery(MONTH, ['pro-tier'], ROOT_NESTED_BUDGET),
-        buildDailyClientSplitQuery(MONTH, TOP_CLIENTS),
-        buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, BUDGET),
+        buildDailyTopModelsQuery(MONTH, ['gpt-4o'], undefined, LOG_SOURCE),
+        buildDailyTopModelsQuery(MONTH, ['pro-tier'], ROOT_BUDGET, LOG_SOURCE),
+        buildDailyUnattributedQuery(MONTH, ROOT_BUDGET, LOG_SOURCE),
+        buildServedByQuery(MONTH, ['pro-tier'], ROOT_NESTED_BUDGET, LOG_SOURCE),
+        buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, undefined, LOG_SOURCE),
+        buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, BUDGET, LOG_SOURCE),
       ];
 
-      for (const query of extras) {
-        const { args } = query.filter;
-        const priced = args.findIndex((arg) => arg.op === 'ne');
-        expect(priced).toBe(args.length - 2);
-        expect(['in', 'eq']).toContain(args.at(-1)?.op);
-      }
+      expect(extras.map((query) => query.filter.args.at(-1)?.op)).toEqual([
+        'in',
+        'in',
+        'eq',
+        'in',
+        'in',
+        'in',
+      ]);
+      expect(extras[2].filter.args.at(-1)).toEqual({
+        op: 'eq',
+        args: [
+          field('root_deployment'),
+          { type: 'value', value_type: 'null', value: null },
+        ],
+      });
     });
 
     it.each([
@@ -786,9 +833,13 @@ describe('usage history queries', () => {
     ])(
       'counts the token totals of %s only over rows with a model price, tested last',
       (_label, budget) => {
-        const { args } = buildTokenTotalsQuery(MONTH, budget).filter;
+        const { args } = buildTokenTotalsQuery(
+          MONTH,
+          budget,
+          LOG_SOURCE,
+        ).filter;
 
-        expect(nullComparisons(args, 'ne')).toEqual([
+        expect(args.filter((arg) => arg.op === 'ne')).toEqual([
           pricedRow('deployment_price'),
         ]);
         expect(args.at(-1)).toEqual(pricedRow('deployment_price'));
@@ -802,9 +853,9 @@ describe('usage history queries', () => {
     (count) => {
       const names = Array.from({ length: count }, (_, index) => `m-${index}`);
 
-      expect(() => buildDailyTopModelsQuery(MONTH, names)).toThrow(
-        /1 to 10 deployments/,
-      );
+      expect(() =>
+        buildDailyTopModelsQuery(MONTH, names, undefined, LOG_SOURCE),
+      ).toThrow(/1 to 10 deployments/);
     },
   );
 });
@@ -844,7 +895,7 @@ describe('buildTokenTotalsQuery', () => {
   ];
 
   it('sums the tokens of the caller priced model rows at any depth, embeddings as zero', () => {
-    expect(buildTokenTotalsQuery(MONTH)).toEqual({
+    expect(buildTokenTotalsQuery(MONTH, undefined, LOG_SOURCE)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: {
@@ -859,10 +910,13 @@ describe('buildTokenTotalsQuery', () => {
   });
 
   it('narrows the token sums to the priced paid rows of a budget', () => {
-    expect(buildTokenTotalsQuery(MONTH, BUDGET)).toEqual({
+    expect(buildTokenTotalsQuery(MONTH, BUDGET, LOG_SOURCE)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
-      filter: { op: 'and', args: BUDGET_FILTER },
+      filter: {
+        op: 'and',
+        args: [...BUDGET_FILTER, pricedRow('deployment_price')],
+      },
       select: TOKEN_SELECT,
       group_by: [],
       sort: [],
@@ -872,7 +926,7 @@ describe('buildTokenTotalsQuery', () => {
 
   it('filters on no event kind and has no root-span predicate', () => {
     for (const budget of [undefined, BUDGET]) {
-      const { args } = buildTokenTotalsQuery(MONTH, budget).filter;
+      const { args } = buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE).filter;
 
       expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
       expect(JSON.stringify(args)).not.toMatch(/event_kind|llm_call/);
@@ -901,13 +955,15 @@ describe('buildTokenTotalsQuery', () => {
     ]);
 
     for (const budget of [undefined, BUDGET]) {
-      const names = fieldNames(buildTokenTotalsQuery(MONTH, budget));
+      const names = fieldNames(
+        buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE),
+      );
 
       expect(names.length).toBeGreaterThan(0);
       expect(names.filter((name) => !checked.has(name))).toEqual([]);
     }
     expect(
-      fieldNames(buildTokenTotalsQuery(MONTH)).filter(
+      fieldNames(buildTokenTotalsQuery(MONTH, undefined, LOG_SOURCE)).filter(
         (name) => !['request_time', 'user_hash'].includes(name),
       ),
     ).toEqual(expect.arrayContaining([...TOKEN_FIELDS]));
@@ -915,7 +971,7 @@ describe('buildTokenTotalsQuery', () => {
 
   it('filters the rows the sessions totals count', () => {
     for (const budget of [undefined, BUDGET]) {
-      expect(buildTokenTotalsQuery(MONTH, budget).filter).toEqual(
+      expect(buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE).filter).toEqual(
         buildSessionTotalsQuery(MONTH, budget).filter,
       );
     }
@@ -923,19 +979,19 @@ describe('buildTokenTotalsQuery', () => {
 
   it('sends the same document in every breakdown mode', () => {
     for (const budget of [ROOT_BUDGET, ROOT_NESTED_BUDGET]) {
-      expect(buildTokenTotalsQuery(MONTH, budget)).toEqual(
-        buildTokenTotalsQuery(MONTH, BUDGET),
+      expect(buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE)).toEqual(
+        buildTokenTotalsQuery(MONTH, BUDGET, LOG_SOURCE),
       );
     }
     expect(
-      JSON.stringify(buildTokenTotalsQuery(MONTH, ROOT_BUDGET)),
+      JSON.stringify(buildTokenTotalsQuery(MONTH, ROOT_BUDGET, LOG_SOURCE)),
     ).not.toContain('root_deployment');
   });
 
   it('differs between periods only in the timestamp literals', () => {
     const today = resolveUsageWindow(UsageHistoryPeriod.Today, NOW);
     const masked = (budget?: UsageBudget) => (window: typeof MONTH) =>
-      JSON.stringify(buildTokenTotalsQuery(window, budget)).replace(
+      JSON.stringify(buildTokenTotalsQuery(window, budget, LOG_SOURCE)).replace(
         /"value_type":"timestamp","value":"\d+"/g,
         'TIMESTAMP',
       );
@@ -947,7 +1003,7 @@ describe('buildTokenTotalsQuery', () => {
 
   it('holds no user identifier as a literal', () => {
     for (const budget of [undefined, BUDGET]) {
-      const query = buildTokenTotalsQuery(MONTH, budget);
+      const query = buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE);
 
       expect(userHashComparisons(query)).toEqual([OWN_ROWS_PREDICATE]);
       expect(JSON.stringify(query)).not.toMatch(/@|user_ref|sub"/);
@@ -1004,7 +1060,6 @@ describe('buildPaidSpendTotalsQuery', () => {
             { type: 'value', value_type: 'string', value: 'paid' },
           ],
         },
-        pricedRow('deployment_price'),
       ],
     },
     select: [
@@ -1026,28 +1081,30 @@ describe('buildPaidSpendTotalsQuery', () => {
   });
 
   it('sums the deployment price of every budget-paid row of the current window', () => {
-    expect(buildPaidSpendTotalsQuery(current)).toEqual(
+    expect(buildPaidSpendTotalsQuery(current, LOG_SOURCE)).toEqual(
       totalsDocument('2026-10-01T00:00:00.000Z', '2026-10-20T14:05:09.120Z'),
     );
   });
 
   it('sends the same document for the previous window with only its bounds changed', () => {
-    expect(buildPaidSpendTotalsQuery(previous)).toEqual(
+    expect(buildPaidSpendTotalsQuery(previous, LOG_SOURCE)).toEqual(
       totalsDocument('2026-09-01T00:00:00.000Z', '2026-09-20T14:05:09.120Z'),
     );
   });
 
-  it('counts only paid rows with a price, right after the paid outcome', () => {
-    const { args } = buildPaidSpendTotalsQuery(current).filter;
+  it('counts every paid row, with no test of a price', () => {
+    const { args } = buildPaidSpendTotalsQuery(current, LOG_SOURCE).filter;
 
     expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
-    expect(args[4]).toEqual(pricedRow('deployment_price'));
-    expect(args).toHaveLength(5);
+    expect(args[3]).toEqual(budgetEquals('budget_outcome', 'paid'));
+    expect(args).toHaveLength(4);
   });
 
   it('sends the documented example document', () => {
     expect(
-      JSON.parse(JSON.stringify(buildPaidSpendTotalsQuery(current))),
+      JSON.parse(
+        JSON.stringify(buildPaidSpendTotalsQuery(current, LOG_SOURCE)),
+      ),
     ).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
@@ -1090,13 +1147,6 @@ describe('buildPaidSpendTotalsQuery', () => {
               { type: 'value', value_type: 'string', value: 'paid' },
             ],
           },
-          {
-            op: 'ne',
-            args: [
-              { type: 'field', name: 'deployment_price' },
-              { type: 'value', value_type: 'null', value: null },
-            ],
-          },
         ],
       },
       select: [
@@ -1123,13 +1173,13 @@ describe('buildPaidSpendTotalsQuery', () => {
   });
 
   it('sends the literals of the documented example window', () => {
-    const text = JSON.stringify(buildPaidSpendTotalsQuery(current));
+    const text = JSON.stringify(buildPaidSpendTotalsQuery(current, LOG_SOURCE));
     expect(text).toContain('"value":"1790812800000"');
     expect(text).toContain('"value":"1792505109120"');
   });
 
   it('names no cost object, policy or root span, and keeps the own-rows predicate', () => {
-    const query = buildPaidSpendTotalsQuery(current);
+    const query = buildPaidSpendTotalsQuery(current, LOG_SOURCE);
     const text = JSON.stringify(query);
     expect(query.filter.args).toContainEqual(OWN_ROWS_PREDICATE);
     expect(text).not.toContain('budget_cost_object');
@@ -1142,8 +1192,8 @@ describe('buildPaidSpendTotalsQuery', () => {
   it('differs between the two windows only in the timestamp literals', () => {
     const strip = (value: unknown): string =>
       JSON.stringify(value).replace(/"value":"\d+"/g, '"value":"<ts>"');
-    expect(strip(buildPaidSpendTotalsQuery(previous))).toBe(
-      strip(buildPaidSpendTotalsQuery(current)),
+    expect(strip(buildPaidSpendTotalsQuery(previous, LOG_SOURCE))).toBe(
+      strip(buildPaidSpendTotalsQuery(current, LOG_SOURCE)),
     );
   });
 });

@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
 import {
   type FakeAnalyticsServer,
+  type FakeHandler,
   type FakeResponse,
   type RecordedRequest,
   startFakeAnalytics,
@@ -37,6 +38,7 @@ class RejectingSessionGuard implements CanActivate {
 }
 
 const HISTORY_PATH = '/api/v1/user/usage/history';
+const HOURLY_SCHEMA_PATH = '/v1/queries/entities/schema/user_usage_hourly';
 
 /*
  * ConfigService reads process.env before its constructor config, so the
@@ -164,6 +166,17 @@ describe('UserUsageHistoryController (integration)', () => {
   describe('with DIAL Analytics configured', () => {
     const ok = (body: unknown): FakeResponse => ({ status: 200, body });
 
+    /*
+     * A caller ADAS has no hourly rollup for: the rollup schema read answers
+     * 404 and the history reads dial_usage_log, which these cases describe.
+     */
+    const setLogHandler = (handler: FakeHandler): void =>
+      analytics.setHandler((recorded) =>
+        recorded.path === HOURLY_SCHEMA_PATH
+          ? { status: 404 }
+          : handler(recorded),
+      );
+
     /* A minimal caller with one request today on gpt-4o. */
     const adas =
       (overrides: Partial<Record<'execute', FakeResponse>> = {}) =>
@@ -207,7 +220,7 @@ describe('UserUsageHistoryController (integration)', () => {
     });
 
     it('forwards the session token as a bearer and returns the available history', async () => {
-      analytics.setHandler(adas());
+      setLogHandler(adas());
 
       const response = await request(app?.getHttpServer())
         .get(`${HISTORY_PATH}?period=today`)
@@ -232,7 +245,7 @@ describe('UserUsageHistoryController (integration)', () => {
     it('returns each day split by client type when the client-identity enrichment is exposed', async () => {
       const today = new Date().toISOString().slice(0, 10);
       const usage = { usage_spend: '0.25', usage_requests: 2 };
-      analytics.setHandler((recorded) => {
+      setLogHandler((recorded) => {
         if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
           return ok({
             fields: [
@@ -311,7 +324,7 @@ describe('UserUsageHistoryController (integration)', () => {
     });
 
     it('confines every query to the caller own rows without a permissions pre-check', async () => {
-      analytics.setHandler(adas());
+      setLogHandler(adas());
 
       const response = await request(app?.getHttpServer())
         .get(`${HISTORY_PATH}?period=today`)
@@ -373,7 +386,7 @@ describe('UserUsageHistoryController (integration)', () => {
       );
 
     it('returns the token totals and the latest counted request', async () => {
-      analytics.setHandler(
+      setLogHandler(
         adasWithTokens(
           ok({
             rows: [
@@ -409,8 +422,71 @@ describe('UserUsageHistoryController (integration)', () => {
       expect(filter).not.toContain('parent_deployment');
     });
 
+    it('returns the history from the hourly rollup, without latestRequestAt, when the caller can read it', async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const usage = { usage_spend: '0.25', usage_requests: 2 };
+      analytics.setHandler((recorded) => {
+        if (recorded.path === HOURLY_SCHEMA_PATH) {
+          return ok({
+            fields: [
+              'user_hash',
+              'hour',
+              'root_deployment',
+              'deployment',
+              'spend',
+              'requests',
+            ].map((name) => ({ name })),
+          });
+        }
+        const groupBy = (recorded.body as { group_by: string[] }).group_by;
+        if (groupBy.join() === 'root_deployment') {
+          return ok({ rows: [{ root_deployment: 'my-app', ...usage }] });
+        }
+        return ok({
+          rows: [
+            {
+              usage_day: `${today} 00:00:00`,
+              ...(groupBy.length === 2 ? { root_deployment: 'my-app' } : {}),
+              ...usage,
+            },
+          ],
+        });
+      });
+
+      const response = await request(app?.getHttpServer())
+        .get(`${HISTORY_PATH}?period=today`)
+        .expect(200);
+
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.body).toEqual({
+        available: true,
+        period: expect.objectContaining({ name: 'today' }),
+        currency: 'USD',
+        totals: { spend: 0.25, requests: 2 },
+        daily: [
+          {
+            date: today,
+            spend: 0.25,
+            requests: 2,
+            byModel: { 'my-app': 0.25 },
+          },
+        ],
+        byModel: [{ deployment: 'my-app', spend: 0.25, requests: 2 }],
+      });
+      const queries = analytics.requests.slice(1);
+      expect(queries).toHaveLength(3);
+      for (const recorded of queries) {
+        expect((recorded.body as { entity: string }).entity).toBe(
+          'user_usage_hourly',
+        );
+        expect(JSON.stringify(recorded.body)).toContain(
+          '"name":"caller.user_hash"',
+        );
+      }
+    });
+
     it('omits tokens and sends no token query when the schema hides the token columns', async () => {
-      analytics.setHandler(adas());
+      setLogHandler(adas());
 
       const response = await request(app?.getHttpServer())
         .get(`${HISTORY_PATH}?period=today`)
@@ -427,7 +503,7 @@ describe('UserUsageHistoryController (integration)', () => {
     });
 
     it('keeps the history available without tokens when the token query fails', async () => {
-      analytics.setHandler(adasWithTokens({ status: 503 }));
+      setLogHandler(adasWithTokens({ status: 503 }));
 
       const response = await request(app?.getHttpServer())
         .get(`${HISTORY_PATH}?period=today`)
@@ -443,7 +519,7 @@ describe('UserUsageHistoryController (integration)', () => {
 
     it('narrows the queries to the requested budget and echoes it', async () => {
       const base = adas();
-      analytics.setHandler((recorded) =>
+      setLogHandler((recorded) =>
         recorded.path === '/v1/queries/entities/schema/dial_usage_log'
           ? ok({
               fields: [
@@ -479,7 +555,7 @@ describe('UserUsageHistoryController (integration)', () => {
     });
 
     it('answers budget_unsupported when ADAS has no budget columns', async () => {
-      analytics.setHandler(adas());
+      setLogHandler(adas());
 
       const response = await request(app?.getHttpServer())
         .get(`${HISTORY_PATH}?period=month&costObject=eng&policy=p`)
@@ -503,7 +579,7 @@ describe('UserUsageHistoryController (integration)', () => {
       ['ADAS 503', { execute: { status: 503 } }, 'unavailable'],
       ['an ADAS timeout', { execute: { hang: true } }, 'unavailable'],
     ])('answers 200 with reason %s → %s', async (_label, overrides, reason) => {
-      analytics.setHandler(adas(overrides));
+      setLogHandler(adas(overrides));
 
       const response = await request(app?.getHttpServer())
         .get(`${HISTORY_PATH}?period=today`)
@@ -523,7 +599,7 @@ describe('UserUsageHistoryController (integration)', () => {
         usage_spend_rank: Number(spend),
         usage_requests: requests,
       });
-      analytics.setHandler((recorded) => {
+      setLogHandler((recorded) => {
         if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
           return ok({
             fields: [
@@ -661,7 +737,7 @@ describe('UserUsageHistoryController (integration)', () => {
     });
 
     it('never logs the session token', async () => {
-      analytics.setHandler(adas({ execute: { status: 403 } }));
+      setLogHandler(adas({ execute: { status: 403 } }));
 
       await request(app?.getHttpServer())
         .get(`${HISTORY_PATH}?period=week`)
