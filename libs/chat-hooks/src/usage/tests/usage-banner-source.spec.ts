@@ -3,6 +3,7 @@ import { UsageLimitBannerSeverity } from '@epam/ai-dial-conversation-input';
 import { describe, expect, it } from 'vitest';
 import type { PackageBannerRow } from '../../budgets/select-package-banner-rows';
 import { isCappedStat, selectUsageBannerSource } from '../usage-banner-source';
+import { UsageLimitKind } from '../usage-limit-kind';
 import { UsagePeriod } from '../usage-period';
 import type {
   AccountUsage,
@@ -66,6 +67,7 @@ describe('selectUsageBannerSource', () => {
       severity: UsageLimitBannerSeverity.Warning,
       usedPercent: 80,
       resetsAt: RESETS_AT,
+      kind: UsageLimitKind.Token,
     });
   });
 
@@ -100,6 +102,7 @@ describe('selectUsageBannerSource', () => {
       period: UsagePeriod.Week,
       severity: UsageLimitBannerSeverity.Reached,
       usedPercent: 100,
+      kind: UsageLimitKind.Cost,
     });
   });
 
@@ -123,8 +126,14 @@ describe('selectUsageBannerSource', () => {
           dayTokenStats: { used: 90, total: 100, resetsAt: 'token' },
         },
         75,
-      )?.resetsAt,
-    ).toBe('token');
+      ),
+    ).toMatchObject({ resetsAt: 'token', kind: UsageLimitKind.Token });
+  });
+
+  it('reports a cost row as the cost kind', () => {
+    expect(
+      select({ dayCostStats: { used: 88, total: 100 } }, 75),
+    ).toMatchObject({ kind: UsageLimitKind.Cost, usedPercent: 88 });
   });
 
   it('clamps an overshoot to 100% and reports it as reached', () => {
@@ -209,6 +218,7 @@ describe('selectUsageBannerSource', () => {
         period: UsagePeriod.Day,
         severity: UsageLimitBannerSeverity.Warning,
         usedPercent: 90,
+        kind: UsageLimitKind.Cost,
       });
     });
 
@@ -224,6 +234,7 @@ describe('selectUsageBannerSource', () => {
       ).toMatchObject({
         period: UsagePeriod.Month,
         severity: UsageLimitBannerSeverity.Reached,
+        kind: UsageLimitKind.Token,
       });
     });
   });
@@ -242,13 +253,13 @@ describe('selectUsageBannerSource', () => {
       stat: { used, total, resetsAt: RESETS_AT },
     });
 
-    it('reports a package month row and marks it as a package', () => {
+    it('reports a package month row as the package kind', () => {
       expect(selectUsageBannerSource(noSources, 75, [monthRow(90)])).toEqual({
         period: UsagePeriod.Month,
         severity: UsageLimitBannerSeverity.Warning,
         usedPercent: 90,
         resetsAt: RESETS_AT,
-        isPackage: true,
+        kind: UsageLimitKind.Package,
       });
     });
 
@@ -258,11 +269,11 @@ describe('selectUsageBannerSource', () => {
       ).toMatchObject({
         period: UsagePeriod.Day,
         severity: UsageLimitBannerSeverity.Reached,
-        isPackage: true,
+        kind: UsageLimitKind.Package,
       });
     });
 
-    it('leaves a token source unmarked', () => {
+    it('reports a token source as the token kind', () => {
       const source = selectUsageBannerSource(
         {
           deployment: { dayTokenStats: { used: 90, total: 100 } },
@@ -272,7 +283,7 @@ describe('selectUsageBannerSource', () => {
         [dayRow(10)],
       );
 
-      expect(source?.isPackage).toBeUndefined();
+      expect(source?.kind).toBe(UsageLimitKind.Token);
     });
 
     it('gives an equal ratio to the token row over the package row', () => {
@@ -285,7 +296,7 @@ describe('selectUsageBannerSource', () => {
         [monthRow(90)],
       );
 
-      expect(source?.isPackage).toBeUndefined();
+      expect(source?.kind).toBe(UsageLimitKind.Token);
     });
 
     it('gives an equal ratio to the package row over the account row', () => {
@@ -298,7 +309,7 @@ describe('selectUsageBannerSource', () => {
         [monthRow(90)],
       );
 
-      expect(source?.isPackage).toBe(true);
+      expect(source?.kind).toBe(UsageLimitKind.Package);
     });
 
     it('gives an equal ratio to the longer period over a package day row', () => {
@@ -317,7 +328,7 @@ describe('selectUsageBannerSource', () => {
           75,
           [monthRow(95)],
         ),
-      ).toMatchObject({ usedPercent: 95, isPackage: true });
+      ).toMatchObject({ usedPercent: 95, kind: UsageLimitKind.Package });
     });
 
     it('ignores an unlimited package row', () => {

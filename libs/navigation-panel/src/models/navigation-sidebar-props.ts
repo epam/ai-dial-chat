@@ -90,7 +90,7 @@ export interface NavigationSidebarProps {
   renderLink?: NavigationSidebarLinkRenderer;
   /** Content between the items and the footer — typically the conversation list. It stays mounted but inert and hidden while collapsed. */
   children?: ReactNode;
-  /** Pinned to the footer's inline start while expanded and below the actions while collapsed — typically `UserMenu`. */
+  /** Pinned to the footer's inline start while expanded and below the actions while collapsed — typically the host's user menu. */
   userMenu?: ReactNode;
   /** Pinned to the footer's inline end while expanded and above the user menu while collapsed. */
   footerActions?: ReactNode;

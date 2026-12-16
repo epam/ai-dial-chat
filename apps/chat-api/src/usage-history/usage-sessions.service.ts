@@ -9,6 +9,7 @@ import {
   buildSessionTotalsQuery,
   SESSION_DAY_BOUNDS_LIMIT,
   SESSION_DAY_BOUNDS_MAX_RANGES,
+  USAGE_LOG_ENTITY,
   type UsageBudgetRequest,
   type UsageQuery,
 } from './queries/usage-history.queries';
@@ -120,7 +121,9 @@ export class UsageSessionsService {
       );
     } catch (error) {
       return unavailable(
-        toSessionsReason(reportSchemaFailure(this.logger, subject, error)),
+        toSessionsReason(
+          reportSchemaFailure(this.logger, subject, USAGE_LOG_ENTITY, error),
+        ),
       );
     }
     if (discovery.missingSessionColumns.length > 0) {
@@ -174,7 +177,13 @@ export class UsageSessionsService {
     } catch (error) {
       return unavailable(
         toSessionsReason(
-          reportQueryFailure(this.logger, subject, error, false),
+          reportQueryFailure(
+            this.logger,
+            subject,
+            USAGE_LOG_ENTITY,
+            error,
+            false,
+          ),
         ),
       );
     }
@@ -205,7 +214,15 @@ export class UsageSessionsService {
     } catch (error) {
       /* S1-S3 have run the own-rows filter, so a 400 here is not `forbidden`. */
       return unavailable(
-        toSessionsReason(reportQueryFailure(this.logger, subject, error, true)),
+        toSessionsReason(
+          reportQueryFailure(
+            this.logger,
+            subject,
+            USAGE_LOG_ENTITY,
+            error,
+            true,
+          ),
+        ),
       );
     }
     return buildAvailableSessions({

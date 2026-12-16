@@ -205,8 +205,8 @@ const KEY_EXPECTATIONS: Readonly<
     },
   },
   'analytics.timeoutMs': {
-    [EnvCaseName.Absent]: { provider: undefined, effective: 10000 },
-    [EnvCaseName.TypedDefault]: { provider: 10000, effective: 10000 },
+    [EnvCaseName.Absent]: { provider: undefined, effective: 25000 },
+    [EnvCaseName.TypedDefault]: { provider: 25000, effective: 25000 },
     [EnvCaseName.NonDefault]: { provider: 5000, effective: 5000 },
     [EnvCaseName.Empty]: {
       bootError:
@@ -290,6 +290,15 @@ const KEY_EXPECTATIONS: Readonly<
     [EnvCaseName.NonDefault]: {
       provider: ['https://documents.example.com'],
       effective: ['https://documents.example.com'],
+    },
+    [EnvCaseName.Empty]: { provider: [], effective: [] },
+  },
+  'markdown.allowedImageOrigins': {
+    [EnvCaseName.Absent]: { provider: undefined, effective: [] },
+    [EnvCaseName.TypedDefault]: { provider: [], effective: [] },
+    [EnvCaseName.NonDefault]: {
+      provider: ['https://img.example.com'],
+      effective: ['https://img.example.com'],
     },
     [EnvCaseName.Empty]: { provider: [], effective: [] },
   },

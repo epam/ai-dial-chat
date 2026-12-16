@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import type { CatalogFavoriteCardRenderProps } from './card-props';
 import { CatalogItem } from './catalog-item';
 
 /** Typography class overrides for `CatalogFavorites`. */
@@ -76,4 +78,13 @@ export interface FavoritesProps {
   credentialsBadgeLoggedOutLabel?: string;
   /** Drops the pager: the desktop grid shows every favorite at once, and the mobile row is only swiped. Default: `false`. */
   isPaginationHidden?: boolean;
+  /**
+   * Draws each favorite in place of the built-in `FavoriteCard`, so a host can
+   * give the strip its own card design. The strip keeps owning each card's
+   * cell (`data-card-id`, the public `dial-catalog-favorite-card` class, keys,
+   * page fade-in, row snap and the fade-out after an unstar); the host draws
+   * what is inside it. Keep this function stable (memoized). When omitted, the
+   * built-in cards render and nothing changes.
+   */
+  renderFavoriteCard?: (props: CatalogFavoriteCardRenderProps) => ReactNode;
 }

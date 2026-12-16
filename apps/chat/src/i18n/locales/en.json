@@ -67,6 +67,7 @@
     "thinking": "Thinking",
     "scrollableTable": "Scrollable table",
     "scrollableFormula": "Scrollable formula",
+    "blockedExternalImage": "External image blocked",
     "scrollableCode": "Scrollable code",
     "markdownTableTitle": "Table",
     "showMoreUserMessage": "Show full user message",
@@ -95,7 +96,8 @@
     "sidebar": "Sidebar",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",
-    "resetTour": "Reset tour progress"
+    "resetTour": "Reset tour progress",
+    "appearance": "Appearance"
   },
   "favorites": {
     "title": "Your Favorites",
@@ -776,7 +778,7 @@
     "errorUnknown": "Import failed. Please try again."
   },
   "auth": {
-    "signedInAs": "Signed in as {{email}}",
+    "accountMenuTrigger": "Account menu, {{name}}",
     "loading": "Checking your session…",
     "loginTitle": "Welcome to DIAL Chat",
     "loginDescription": "Sign in with:",
@@ -1744,6 +1746,26 @@
       "logout": "Successfully logged out."
     }
   },
+  "resourceConsent": {
+    "title": "{{name}} wants access to your data",
+    "multipleRequestsTitle": "{{count}} requests need your answer",
+    "accessAll": "Access to all your data in DIAL with your rights",
+    "accessReadOnly": "Read only",
+    "accessAdminRights": "Including administrator rights",
+    "originOwn": "Your application",
+    "originPublished": "Published application",
+    "originAdmin": "From administrators",
+    "originShared": "Shared application",
+    "allow": "Allow",
+    "refuse": "Decline",
+    "loading": "Loading access details for {{name}}",
+    "loadFailed": "Could not load access details. Try again.",
+    "grantFailed": "Could not allow access for {{name}}. The request was refused.",
+    "reportFailed": "Could not confirm your answer. Try again.",
+    "statusAllowed": "Access allowed for {{name}}.",
+    "statusRefused": "Access refused for {{name}}.",
+    "statusExpired": "The request from {{name}} expired."
+  },
   "toolsetSignin": {
     "apiKeyLabel": "API key",
     "apiKeyPlaceholder": "Enter API key",
@@ -1841,12 +1863,22 @@
       "fullUsageLink": "See all usage"
     },
     "usageBanner": {
-      "warningDay": "Daily limit {{percent}}% used.",
-      "warningWeek": "Weekly limit {{percent}}% used.",
-      "warningMonth": "Monthly limit {{percent}}% used.",
-      "reachedDay": "Daily limit reached.",
-      "reachedWeek": "Weekly limit reached.",
-      "reachedMonth": "Monthly limit reached.",
+      "warningTokenDay": "Daily token limit {{percent}}% used.",
+      "warningTokenWeek": "Weekly token limit {{percent}}% used.",
+      "warningTokenMonth": "Monthly token limit {{percent}}% used.",
+      "warningCostDay": "Daily cost limit {{percent}}% used.",
+      "warningCostWeek": "Weekly cost limit {{percent}}% used.",
+      "warningCostMonth": "Monthly cost limit {{percent}}% used.",
+      "warningPackageDay": "Daily package limit {{percent}}% used.",
+      "warningPackageMonth": "Monthly package limit {{percent}}% used.",
+      "reachedTokenDay": "Daily token limit reached.",
+      "reachedTokenWeek": "Weekly token limit reached.",
+      "reachedTokenMonth": "Monthly token limit reached.",
+      "reachedCostDay": "Daily cost limit reached.",
+      "reachedCostWeek": "Weekly cost limit reached.",
+      "reachedCostMonth": "Monthly cost limit reached.",
+      "reachedPackageDay": "Daily package limit reached.",
+      "reachedPackageMonth": "Monthly package limit reached.",
       "resetsAtTime": "Resets at {{time}}.",
       "resetsOnDate": "Resets on {{date}}.",
       "closeLabel": "Close usage notice",

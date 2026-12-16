@@ -298,7 +298,7 @@ ai-dial-chat/
 
 - Nx 24.1
 - ESLint 9.39
-- Prettier 3.9
+- Prettier 3.10
 - Vitest 4.1
 - Storybook 10.6 (one shared Storybook for the UI libraries, `apps/storybook`, port 6010)
 - Knip 6.44 (dead-code analysis, not run in CI)

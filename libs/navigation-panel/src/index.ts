@@ -1,6 +1,5 @@
 export { NavigationPanel } from './components/NavigationPanel/NavigationPanel';
 export { NavigationSidebar } from './components/NavigationSidebar/NavigationSidebar';
-export { UserMenu } from './components/UserMenu/UserMenu';
 export { NavigationSheet } from './components/NavigationSheet/NavigationSheet';
 export { NavigableBottomSheet } from './components/NavigationSheet/NavigableBottomSheet';
 export { NavigationMenuPage } from './components/NavigationSheet/NavigationMenuPage';
@@ -48,13 +47,6 @@ export type {
   NavigationSheetTypography,
 } from './models/navigation-sheet-props';
 export type { SheetNavigation, SheetPage } from './models/sheet-navigation';
-export type {
-  UserMenuColors,
-  UserMenuLabels,
-  UserMenuProps,
-  UserMenuStyles,
-  UserMenuTypography,
-} from './models/user-menu-props';
 export type { NavigationUserProfile } from './models/user-profile';
 export type { AvatarInitialsProps } from './components/common/AvatarInitials';
 export type { UserAvatarProps } from './components/common/UserAvatar';
@@ -64,5 +56,4 @@ export type { OptionListPageProps } from './components/NavigationSheet/OptionLis
 export type { ProfilePageProps } from './components/NavigationSheet/ProfilePage';
 export type { SheetRowProps } from './components/NavigationSheet/SheetRow';
 export { NavigationSidebarVariant } from './types/navigation-sidebar-variant';
-export { UserMenuTriggerVariant } from './types/user-menu-trigger-variant';
 export { NAVIGATION_PANEL_CLASS } from './constants/public-class-names';

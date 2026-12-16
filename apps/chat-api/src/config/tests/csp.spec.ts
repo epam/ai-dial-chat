@@ -115,6 +115,41 @@ describe('Helmet security headers', () => {
     );
   });
 
+  it('keeps img-src unchanged when no markdown image origins are configured', async () => {
+    app = await createTestApp([]);
+    const response = await request(app.getHttpServer())
+      .get('/ping')
+      .expect(200);
+
+    expect(response.headers['content-security-policy'].split(';')).toContain(
+      "img-src 'self' data: blob: https:",
+    );
+  });
+
+  it('appends markdown image origins to img-src only', async () => {
+    const origins = ['https://img.example.com', 'https://*.cdn.example.org'];
+    app = await createTestApp([], true, { allowedImageOrigins: origins });
+    const response = await request(app.getHttpServer())
+      .get('/ping')
+      .expect(200);
+    const directives: string[] =
+      response.headers['content-security-policy'].split(';');
+
+    expect(directives).toContain(
+      `img-src 'self' data: blob: https: ${origins.join(' ')}`,
+    );
+    for (const name of [
+      'connect-src',
+      'script-src',
+      'frame-src',
+      'frame-ancestors',
+    ]) {
+      expect(
+        directives.find((directive) => directive.startsWith(`${name} `)),
+      ).not.toContain('img.example.com');
+    }
+  });
+
   it('allows OOXML WebAssembly parsers without enabling JavaScript eval', async () => {
     app = await createTestApp([], true, { allowWasm: true });
     const response = await request(app.getHttpServer())

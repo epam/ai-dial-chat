@@ -155,6 +155,9 @@ markdown-only host. There is nothing left to avoid by doing so: the markdown sta
 as dependencies of this package, and the root entry no longer reaches the grid either, so
 a root import of the same names installs and bundles the same thing. The root entry
 continues to re-export these names, so existing root imports do not need to change.
+`MarkdownImagePolicyProvider`, `useMarkdownImagePolicy` and the policy types are
+exported from both entries and share one context, so a provider imported from either
+reaches every `MarkdownRenderer`.
 
 ```tsx
 import {
@@ -408,6 +411,18 @@ must explicitly override `components.cit` to turn it into interactive UI.
 Pass `urlTransform` to rewrite `href`/`src` values (for example mapping DIAL
 `files/{bucket}/{path}` ids to host download URLs) before they are rendered;
 the result still goes through react-markdown's protocol allowlist.
+An image is then fetched only when the nearest `MarkdownImagePolicyProvider`
+allows its final URL, or, with no provider, when that URL is same-origin with
+the page (see
+[Markdown image policy](#markdownimagepolicyprovider-and-usemarkdownimagepolicy));
+any other `http(s)` image, from markdown or raw HTML, renders as an inline
+placeholder with its alt text and makes no request. An image whose `src` is
+empty or could never be fetched (`![x]()`, a stripped `data:` URL) is not
+reported as blocked: it renders as an `img` without `src`. `srcset` is always
+stripped.
+`colors.blockedImageText` recolors the placeholder (`--cm-blocked-image-text`,
+default `--text-primary`) and `classNames.blockedImage` sets its typography
+(default `'dial-tiny-text'`).
 Raw HTML in `content` is parsed into elements (then sanitized) by default; set
 `isRawHtmlEnabled={false}` to show it as the literal characters instead, for
 text a person typed, such as a question about `<div>`. `rehypePlugins` adds
@@ -1525,6 +1540,51 @@ const useLeaveGuard = (isDirty: boolean) => {
 </UnsavedChangesProvider>;
 ```
 
+### MarkdownImagePolicyProvider and useMarkdownImagePolicy
+
+Decides which images `MarkdownRenderer` may fetch. Every parsed `http(s)`
+image URL reaches the policy, same-origin ones included. Without a provider
+same-origin images render and every cross-origin image is blocked.
+
+- `MarkdownImagePolicyProvider` takes `policy` (`MarkdownImagePolicy`):
+  `isImageAllowed(url: URL, context: MarkdownImageUrlContext) => boolean`,
+  where `context.isSameOrigin` says whether `url` has the page's origin, and
+  optional `labels` (`MarkdownImagePolicyLabels`) with `blockedImage`
+  (default `'External image blocked'`). Memoize `policy` in the host.
+- `useMarkdownImagePolicy()` returns the nearest policy, or the same-origin-only
+  default outside a provider; it does not throw.
+
+Same-origin is not the same as first-party. If your origin serves routes that
+forward their path or query to someone else (a proxy to an application route or
+an MCP server, say), mount a provider that allows only your own image endpoints
+for same-origin URLs; the lib knows none of your routes. Likewise, only allow
+cross-origin origins you control: one that echoes its URL to a third party,
+such as an open image resizer, lets the image URL carry conversation text there
+again.
+
+```tsx
+import {
+  MarkdownImagePolicyProvider,
+  type MarkdownImagePolicy,
+} from '@epam/ai-dial-chat-shared';
+import { useMemo } from 'react';
+
+const policy = useMemo<MarkdownImagePolicy>(
+  () => ({
+    isImageAllowed: (url, { isSameOrigin }) =>
+      isSameOrigin
+        ? url.pathname.startsWith('/files/')
+        : url.origin === 'https://img.example.com',
+    labels: { blockedImage: t('chat.blockedExternalImage') },
+  }),
+  [t],
+);
+
+<MarkdownImagePolicyProvider policy={policy}>
+  <App />
+</MarkdownImagePolicyProvider>;
+```
+
 ## Utilities
 
 ```tsx
@@ -1779,7 +1839,7 @@ import type { FileManagerController } from '@epam/ai-dial-chat-shared';
 
 ### DialFileManagerShellLabels
 
-Pre-translated strings the shell renders as-is. The Copy/Move panel reads the required `getCopyDestinationTitle`, `getMoveDestinationTitle`, `copyDestinationHeading`, `moveDestinationHeading`, `copyDestinationButton`, `moveDestinationButton`, `addFolderLabel`, `moveSourceDisabledTooltip` and `movedIntoItselfTooltip`, plus the optional `destinationPanelTexts` (`FileManagerDestinationPanelTexts`): Cancel and close, folder search and its empty state, the add sibling/child and cancel-creation actions, the four folder-name errors, the hidden-name notice, Retry, and `createFolderFailedMessage`, announced when creating a folder fails. A field left unset keeps the file manager package's English default. The shell never calls `useTranslation` — every host passes these via its own i18n. `treeHeaderByTab` and `emptyStateByTab` are keyed by every `DialFileManagerTabs` member, `all` included. The optional `searchPlaceholderByTab` sets the search field placeholder for the browsed folder's source tab (`sectionTab ?? activeTab`); a tab without an entry keeps the file manager's default. The optional `filesLoadingLabel`, `foldersLoadingLabel` and `metadataLoadingLabel` are what assistive technology hears while the file grid, the folder tree and the Info popup show their loading skeletons; the shell passes them to the file manager's `filesLoadingLabel`, `treeOptions.loadingLabel` and `fileMetadataPopupOptions.loadingLabel`, and unset ones keep its English defaults (`'Loading files'`, `'Loading folders'`, `'Loading file information'`).
+Pre-translated strings the shell renders as-is. The Copy/Move panel reads the required `getCopyDestinationTitle`, `getMoveDestinationTitle`, `copyDestinationHeading`, `moveDestinationHeading`, `copyDestinationButton`, `moveDestinationButton`, `addFolderLabel`, `moveSourceDisabledTooltip` and `movedIntoItselfTooltip`, plus the optional `destinationPanelTexts` (`FileManagerDestinationPanelTexts`): Cancel and close, folder search and its empty state, the add sibling/child and cancel-creation actions, the four folder-name errors, `sameAsParentTooltip` (the reason a Copy or Move destination is disabled when its name equals the name of a copied or moved folder; English default `A folder cannot have the same name as its parent folder.`), the hidden-name notice, Retry, and `createFolderFailedMessage`, announced when creating a folder fails. A field left unset keeps the file manager package's English default. The shell never calls `useTranslation` — every host passes these via its own i18n. `treeHeaderByTab` and `emptyStateByTab` are keyed by every `DialFileManagerTabs` member, `all` included. The optional `searchPlaceholderByTab` sets the search field placeholder for the browsed folder's source tab (`sectionTab ?? activeTab`); a tab without an entry keeps the file manager's default. The optional `filesLoadingLabel`, `foldersLoadingLabel` and `metadataLoadingLabel` are what assistive technology hears while the file grid, the folder tree and the Info popup show their loading skeletons; the shell passes them to the file manager's `filesLoadingLabel`, `treeOptions.loadingLabel` and `fileMetadataPopupOptions.loadingLabel`, and unset ones keep its English defaults (`'Loading files'`, `'Loading folders'`, `'Loading file information'`).
 
 ```ts
 import type { DialFileManagerShellLabels } from '@epam/ai-dial-chat-shared';
@@ -1908,6 +1968,18 @@ getParentFolderPath('/My files/reports/'); // '/My files/'
 getParentFolderPath('report.pdf'); // ''
 ```
 
+### isSameAsParentFolderName
+
+Returns `true` when `parentName` is set and equals `name` after trimming `name` and ignoring case, so a folder would repeat its parent's name. Without a `parentName` (the listing root has none) it returns `false`. The create-folder and rename checks, the Copy/Move destination panel and the copy/move guard in `@epam/ai-dial-chat-hooks` all use it.
+
+```ts
+import { isSameAsParentFolderName } from '@epam/ai-dial-chat-shared';
+
+isSameAsParentFolderName('Reports', 'reports'); // true
+isSameAsParentFolderName(' reports ', 'reports'); // true
+isSameAsParentFolderName('reports'); // false
+```
+
 ### useGridEditingScroll
 
 Hook that keeps a cell's inline editor visible when the cell becomes partially obscured during an inline rename. Intended for hosts that embed `DialFileManagerShell` and need editing-scroll behaviour. Also re-exported from `@epam/ai-dial-chat-hooks` for backward compatibility.
@@ -2005,6 +2077,7 @@ elements therefore carry a stable public class.
 | `table`           | `dial-chat-shared-table`             | The bordered container of a Markdown table                    |
 | `tableScroll`     | `dial-chat-shared-table-scroll`      | The scrolling box around a table, which owns its overflow     |
 | `mathBlock`       | `dial-chat-shared-math-block`        | The scrolling box around a display-math block                 |
+| `blockedImage`    | `dial-chat-shared-blocked-image`     | The inline placeholder shown instead of a blocked image       |
 
 ```tsx
 import { CHAT_SHARED_CLASS } from '@epam/ai-dial-chat-shared';

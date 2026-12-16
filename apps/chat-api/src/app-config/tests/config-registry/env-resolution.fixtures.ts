@@ -301,7 +301,7 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
   {
     key: 'analytics.timeoutMs',
     variable: 'ANALYTICS_TIMEOUT_MS',
-    typedDefault: '10000',
+    typedDefault: '25000',
     nonDefault: '5000',
   },
   {
@@ -364,6 +364,12 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
     variable: 'ALLOWED_CONNECT_ORIGINS',
     typedDefault: '',
     nonDefault: 'https://documents.example.com',
+  },
+  {
+    key: 'markdown.allowedImageOrigins',
+    variable: 'MARKDOWN_IMAGE_ALLOWED_ORIGINS',
+    typedDefault: '',
+    nonDefault: 'https://img.example.com',
   },
   {
     key: 'overlay.allowedOrigins',

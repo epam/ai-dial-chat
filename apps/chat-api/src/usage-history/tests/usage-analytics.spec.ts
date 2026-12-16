@@ -8,21 +8,33 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
 import { DialAnalyticsFailure } from '../../dial/dial-analytics-failure';
 import { DialAnalyticsFailureReason } from '../../dial/types/dial-analytics-failure-reason';
+import {
+  HOURLY_TOTALS_FIELDS,
+  hourlyHistoryFields,
+  type UsageBudget,
+} from '../queries/usage-history.queries';
+import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryUnavailableReason } from '../types/usage-history-unavailable-reason';
 import {
+  ANALYTICS_REQUEST_CONCURRENCY,
+  createAnalyticsCallLimiter,
+  discoverHourlySchema,
   discoverSessionSchema,
   discoverUsageSchema,
-  FORBIDDEN_HINT,
+  forbiddenHint,
   missingTotalsColumns,
   OWN_ROWS_HINT,
+  readHourlySchema,
   reportQueryFailure,
   reportSchemaFailure,
 } from '../usage-analytics';
 import { UsageHistoryMappingError } from '../usage-history.mapper';
 
 const SUBJECT = 'Usage totals (month)';
+const ENTITY = 'user_usage_hourly';
 const TOKEN = 'secret-access-token';
 
 /* An exception as the DIAL Analytics result helpers throw it. */
@@ -58,20 +70,21 @@ describe('usage analytics', () => {
       ['a refused read', new ForbiddenException()],
       ['a table the caller has no grant on (404)', new NotFoundException()],
     ])('answers forbidden at warn with the grant hint for %s', (_, failure) => {
-      expect(reportSchemaFailure(logger, SUBJECT, failure)).toBe(
+      expect(reportSchemaFailure(logger, SUBJECT, ENTITY, failure)).toBe(
         UsageHistoryUnavailableReason.Forbidden,
       );
       expect(warn).toHaveBeenCalledOnce();
       expect(error).not.toHaveBeenCalled();
       expect(logged()).toContain(SUBJECT);
-      expect(logged()).toContain(FORBIDDEN_HINT);
+      expect(logged()).toContain(forbiddenHint(ENTITY));
+      expect(logged()).toContain('read grant on user_usage_hourly');
     });
 
     it.each([
       ['a rejected read', new BadRequestException()],
       ['a gateway error', new BadGatewayException()],
     ])('answers unavailable at error for %s', (_, failure) => {
-      expect(reportSchemaFailure(logger, SUBJECT, failure)).toBe(
+      expect(reportSchemaFailure(logger, SUBJECT, ENTITY, failure)).toBe(
         UsageHistoryUnavailableReason.Unavailable,
       );
       expect(error).toHaveBeenCalledOnce();
@@ -85,16 +98,23 @@ describe('usage analytics', () => {
       ['a refused read', new ForbiddenException()],
       ['an unreadable table', new NotFoundException()],
     ])('answers forbidden at warn for %s', (_, failure) => {
-      expect(reportQueryFailure(logger, SUBJECT, failure, true)).toBe(
+      expect(reportQueryFailure(logger, SUBJECT, ENTITY, failure, true)).toBe(
         UsageHistoryUnavailableReason.Forbidden,
       );
       expect(warn).toHaveBeenCalledOnce();
+      expect(logged()).toContain('read grant on user_usage_hourly');
       expect(error).not.toHaveBeenCalled();
     });
 
     it('answers forbidden with the own-rows hint for a 400 before ADAS accepted the filter', () => {
       expect(
-        reportQueryFailure(logger, SUBJECT, new BadRequestException(), false),
+        reportQueryFailure(
+          logger,
+          SUBJECT,
+          ENTITY,
+          new BadRequestException(),
+          false,
+        ),
       ).toBe(UsageHistoryUnavailableReason.Forbidden);
       expect(warn).toHaveBeenCalledOnce();
       expect(logged()).toContain(OWN_ROWS_HINT);
@@ -115,9 +135,9 @@ describe('usage analytics', () => {
         false,
       ],
     ])('answers unavailable at error for %s', (_, failure, accepted) => {
-      expect(reportQueryFailure(logger, SUBJECT, failure, accepted)).toBe(
-        UsageHistoryUnavailableReason.Unavailable,
-      );
+      expect(
+        reportQueryFailure(logger, SUBJECT, ENTITY, failure, accepted),
+      ).toBe(UsageHistoryUnavailableReason.Unavailable);
       expect(error).toHaveBeenCalledOnce();
       expect(warn).not.toHaveBeenCalled();
       expect(logged()).toContain(SUBJECT);
@@ -127,12 +147,14 @@ describe('usage analytics', () => {
       reportQueryFailure(
         logger,
         SUBJECT,
+        ENTITY,
         new BadGatewayException(`upstream echoed ${TOKEN}`),
         false,
       );
       reportQueryFailure(
         logger,
         SUBJECT,
+        ENTITY,
         new UsageHistoryMappingError(`row value ${TOKEN}`),
         false,
       );
@@ -161,6 +183,7 @@ describe('usage analytics', () => {
       reportQueryFailure(
         logger,
         SUBJECT,
+        ENTITY,
         fromAnalytics(
           new ServiceUnavailableException(
             'DIAL Analytics is currently unavailable',
@@ -179,6 +202,7 @@ describe('usage analytics', () => {
       reportSchemaFailure(
         logger,
         SUBJECT,
+        ENTITY,
         fromAnalytics(
           new BadGatewayException(),
           DialAnalyticsFailure.answered(503),
@@ -194,6 +218,7 @@ describe('usage analytics', () => {
       reportSchemaFailure(
         logger,
         SUBJECT,
+        ENTITY,
         fromAnalytics(
           new ForbiddenException(),
           DialAnalyticsFailure.answered(403),
@@ -210,6 +235,7 @@ describe('usage analytics', () => {
       reportQueryFailure(
         logger,
         SUBJECT,
+        ENTITY,
         fromAnalytics(
           new BadRequestException(),
           DialAnalyticsFailure.answered(400),
@@ -226,6 +252,7 @@ describe('usage analytics', () => {
       reportQueryFailure(
         logger,
         SUBJECT,
+        ENTITY,
         new UsageHistoryMappingError('A spend cell is not a decimal number'),
         false,
       );
@@ -445,6 +472,248 @@ describe('usage analytics', () => {
         missingTokenColumns: [...TOKEN_COLUMNS, 'event_kind'],
         missingMcpColumns: ['event_kind', 'mcp_method'],
       });
+    });
+  });
+
+  describe('discoverHourlySchema', () => {
+    const schemaOf = (names: readonly string[]) =>
+      ({ fields: names.map((name) => ({ name })) }) as never;
+    const budgetOf = (breakdown: UsageHistoryBudgetBreakdown): UsageBudget => ({
+      costObject: 'engineering',
+      policy: 'policies/company/pro',
+      breakdown,
+    });
+    const EVERY_COLUMN = [
+      'user_hash',
+      'hour',
+      'root_deployment',
+      'deployment',
+      'client_type',
+      'budget_cost_object',
+      'budget_policy',
+      'budget_outcome',
+      'spend',
+      'requests',
+      'calls',
+      'prompt_tokens',
+      'cached_prompt_tokens',
+      'cache_creation_tokens',
+    ];
+
+    it('requires the root, the deployment, spend and top-level requests for the whole history', () => {
+      expect(hourlyHistoryFields()).toEqual([
+        'user_hash',
+        'hour',
+        'root_deployment',
+        'deployment',
+        'spend',
+        'requests',
+      ]);
+    });
+
+    it.each([
+      [UsageHistoryBudgetBreakdown.Model, ['deployment']],
+      [UsageHistoryBudgetBreakdown.Root, ['root_deployment']],
+      [
+        UsageHistoryBudgetBreakdown.RootNested,
+        ['root_deployment', 'deployment'],
+      ],
+    ])(
+      'requires the budget columns, spend, calls and the %s group of a budget history',
+      (breakdown, groups) => {
+        expect(hourlyHistoryFields(budgetOf(breakdown))).toEqual([
+          'user_hash',
+          'hour',
+          'budget_cost_object',
+          'budget_policy',
+          'budget_outcome',
+          'spend',
+          'calls',
+          ...groups,
+        ]);
+      },
+    );
+
+    it('requires the outcome, spend and calls for the totals, not the budget policy', () => {
+      expect(HOURLY_TOTALS_FIELDS).toEqual([
+        'user_hash',
+        'hour',
+        'budget_outcome',
+        'spend',
+        'calls',
+      ]);
+    });
+
+    it('reports nothing missing and every optional column when the schema lists them all', () => {
+      expect(
+        discoverHourlySchema(schemaOf(EVERY_COLUMN), hourlyHistoryFields()),
+      ).toEqual({
+        missingRequired: [],
+        clientColumn: true,
+        missingTokenColumns: [],
+      });
+    });
+
+    it('names the required columns an allowlist hides, in their order', () => {
+      expect(
+        discoverHourlySchema(
+          schemaOf(
+            EVERY_COLUMN.filter(
+              (name) => name !== 'budget_policy' && name !== 'calls',
+            ),
+          ),
+          hourlyHistoryFields(budgetOf(UsageHistoryBudgetBreakdown.Model)),
+        ).missingRequired,
+      ).toEqual(['budget_policy', 'calls']);
+    });
+
+    it('reports the optional client and token columns apart from the required ones', () => {
+      expect(
+        discoverHourlySchema(
+          schemaOf(
+            EVERY_COLUMN.filter(
+              (name) =>
+                name !== 'client_type' && name !== 'cache_creation_tokens',
+            ),
+          ),
+          HOURLY_TOTALS_FIELDS,
+        ),
+      ).toEqual({
+        missingRequired: [],
+        clientColumn: false,
+        missingTokenColumns: ['cache_creation_tokens'],
+      });
+    });
+
+    it('reads a schema without a field list as listing nothing', () => {
+      expect(discoverHourlySchema({} as never, HOURLY_TOTALS_FIELDS)).toEqual({
+        missingRequired: [...HOURLY_TOTALS_FIELDS],
+        clientColumn: false,
+        missingTokenColumns: [
+          'prompt_tokens',
+          'cached_prompt_tokens',
+          'cache_creation_tokens',
+        ],
+      });
+    });
+  });
+
+  describe('readHourlySchema', () => {
+    const analyticsAnswering = (
+      status: number,
+      data?: unknown,
+    ): {
+      analytics: DialAnalyticsClientService;
+      getEntitySchema: ReturnType<typeof vi.fn>;
+    } => {
+      const getEntitySchema = vi.fn().mockResolvedValue({
+        data,
+        response: { ok: status < 400, status },
+      });
+      return {
+        analytics: {
+          client: { getEntitySchema },
+        } as unknown as DialAnalyticsClientService,
+        getEntitySchema,
+      };
+    };
+
+    it('reads the schema of user_usage_hourly with the caller token, expecting a 404', async () => {
+      const schema = { entity: 'user_usage_hourly', fields: [] };
+      const { analytics, getEntitySchema } = analyticsAnswering(200, schema);
+      await expect(readHourlySchema(analytics, TOKEN)).resolves.toEqual(schema);
+      expect(getEntitySchema).toHaveBeenCalledWith('user_usage_hourly', {
+        headers: {
+          Authorization: `Bearer ${TOKEN}`,
+          'X-Chat-Expected-Status': '404',
+        },
+      });
+    });
+
+    it('throws NotFoundException when ADAS has no such entity for the caller', async () => {
+      await expect(
+        readHourlySchema(analyticsAnswering(404).analytics, TOKEN),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('createAnalyticsCallLimiter', () => {
+    /* A call that resolves or rejects only when the test says so. */
+    const deferred = <T>() => {
+      let resolve!: (value: T) => void;
+      let reject!: (error: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    };
+
+    it('keeps four calls in flight per request', () => {
+      expect(ANALYTICS_REQUEST_CONCURRENCY).toBe(4);
+    });
+
+    it('starts a fifth call only after one of four finishes', async () => {
+      const limiter = createAnalyticsCallLimiter(4);
+      const calls = Array.from({ length: 5 }, () => deferred<string>());
+      const started: number[] = [];
+      const results = calls.map((call, index) =>
+        limiter.run(() => {
+          started.push(index);
+          return call.promise;
+        }),
+      );
+      await flush();
+      expect(started).toEqual([0, 1, 2, 3]);
+
+      calls[2].resolve('third');
+      await flush();
+      expect(started).toEqual([0, 1, 2, 3, 4]);
+      await expect(results[2]).resolves.toBe('third');
+    });
+
+    it('starts waiting calls in the order they were made', async () => {
+      const limiter = createAnalyticsCallLimiter(1);
+      const first = deferred<void>();
+      const started: string[] = [];
+      void limiter.run(() => {
+        started.push('first');
+        return first.promise;
+      });
+      const later = ['second', 'third', 'fourth'].map((name) =>
+        limiter.run(async () => {
+          started.push(name);
+        }),
+      );
+      first.resolve();
+      await Promise.all(later);
+      expect(started).toEqual(['first', 'second', 'third', 'fourth']);
+    });
+
+    it('frees the slot of a call that fails', async () => {
+      const limiter = createAnalyticsCallLimiter(1);
+      const failure = new Error('boom');
+      const failed = limiter.run(() => Promise.reject(failure));
+      const next = limiter.run(() => Promise.resolve('next'));
+      await expect(failed).rejects.toBe(failure);
+      await expect(next).resolves.toBe('next');
+    });
+
+    it('does not share slots between two limiters', async () => {
+      const first = createAnalyticsCallLimiter(1);
+      const second = createAnalyticsCallLimiter(1);
+      const held = deferred<void>();
+      void first.run(() => held.promise);
+      let started = false;
+      const other = second.run(async () => {
+        started = true;
+      });
+      await other;
+      expect(started).toBe(true);
+      held.resolve();
     });
   });
 });

@@ -542,7 +542,7 @@ const NewConversationComposer: FC<Props> = ({
             src={currentThemeWelcomeIconUrl}
             onError={handleWelcomeIconError}
             alt=""
-            className="mb-4 size-16 shrink-0 object-contain"
+            className="h-24 w-36 shrink-0 object-contain"
           />
         )}
         {agentDescription && (
