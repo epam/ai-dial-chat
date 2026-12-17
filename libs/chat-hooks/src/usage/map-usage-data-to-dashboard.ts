@@ -1,6 +1,7 @@
 import type {
-  BudgetStatsDto,
   LimitStatsDto,
+  UserBudgetDto,
+  UserBudgetWindowsDto,
   UserLimitStatsResponseDto,
 } from '@epam/ai-dial-chat-api-client';
 import { formatCost } from '@epam/ai-dial-chat-shared';
@@ -196,88 +197,110 @@ export const BUDGET_DATA_I18N_KEYS = {
 /** Resolves a deployment id to its display name, or `undefined` when the host does not know it. */
 export type ResolveModelName = (deploymentId: string) => string | undefined;
 
-/* DIAL Core's `object` value for a budget that covers every deployment. */
-const ALL_MODELS_OBJECT = '*';
+/* DIAL Core's `packages` entry of a budget that covers every deployment. */
+const ALL_MODELS_PACKAGE = '*';
 
-const getBudgetTitle = (budget: BudgetStatsDto): string =>
-  budget.displayName?.trim() ? budget.displayName : budget.policy;
+/* Separates the budget id from the slice value in a slice item's key. */
+const SLICE_KEY_SEPARATOR = '\u0000';
+
+const getBudgetTitle = (budget: UserBudgetDto): string =>
+  budget.displayName?.trim() ? budget.displayName : budget.budget;
 
 const getBudgetCoverage = (
-  object: BudgetStatsDto['object'],
+  packages: UserBudgetDto['packages'],
   t: Translate,
   resolveModelName: ResolveModelName,
 ): string | undefined => {
-  if (object === ALL_MODELS_OBJECT) {
-    return t(BUDGET_DATA_I18N_KEYS.allModels);
-  }
-  if (!Array.isArray(object) || object.length === 0) {
+  if (!Array.isArray(packages) || packages.length === 0) {
     return undefined;
   }
-  const models = object.map((id) => resolveModelName(id) ?? id).join(', ');
-  return t(BUDGET_DATA_I18N_KEYS.coveredModels, { models });
+  if (packages.length === 1 && packages[0] === ALL_MODELS_PACKAGE) {
+    return t(BUDGET_DATA_I18N_KEYS.allModels);
+  }
+  const models = packages.map((term) => resolveModelName(term) ?? term);
+  return t(BUDGET_DATA_I18N_KEYS.coveredModels, { models: models.join(', ') });
 };
 
+const mapWindowsToCards = (
+  windows: UserBudgetWindowsDto | undefined,
+  t: Translate,
+  formatResetTime: FormatResetTime,
+): UsageLimitCardData[] =>
+  [
+    {
+      stats: windows?.day,
+      titleKey: USAGE_DATA_I18N_KEYS.todayTitle,
+      periodDescriptionKey: USAGE_DATA_I18N_KEYS.todayPeriodDescription,
+    },
+    {
+      stats: windows?.month,
+      titleKey: USAGE_DATA_I18N_KEYS.thisMonthTitle,
+      periodDescriptionKey: USAGE_DATA_I18N_KEYS.thisMonthPeriodDescription,
+    },
+  ].flatMap(({ stats, titleKey, periodDescriptionKey }) =>
+    isUsableStats(stats)
+      ? [
+          mapStatsToCardData(
+            stats,
+            t(titleKey),
+            t(periodDescriptionKey),
+            t,
+            formatResetTime(stats.resetsAt),
+          ),
+        ]
+      : [],
+  );
+
 /**
- * Maps the budgets charged for the caller's model calls — the `budgets`
- * entries whose `costObject` equals the response's `costObject` — into
- * `SpendingBudgetsSection`'s `budgets` prop, in response order, each with a
- * Today card and a This month card. Returns `[]` when the response carries no
- * `costObject` or no `budgets`.
+ * Maps the budgets of a `GET /user/budgets` response that are charged for the
+ * caller's model calls (those whose `costObject` equals `source.costObject`)
+ * into `SpendingBudgetsSection`'s `budgets` prop, in response order, each with
+ * a Today card and a This month card. A budget with `windows` gives one item
+ * keyed by `budget`; a budget with `slices` gives one item per slice, in slice
+ * order, keyed by `budget` and `slice`. The title is the `displayName`, else
+ * the `budget` id. Coverage comes from `packages`: `["*"]` reads as all models,
+ * another list names its models in its own order, and none gives no line.
+ * Returns `[]` when `source` carries no `costObject` or no `budgets` array.
+ * @param source - the budgets and the charged cost object
+ * @param t - translate function
+ * @param formatResetTime - formats a window's `resetsAt` for display
+ * @param resolveModelName - resolves a deployment id to its display name
  */
 export const mapBudgetsToDashboard = (
-  usage: Pick<UserLimitStatsResponseDto, 'budgets' | 'costObject'> | undefined,
+  source: { budgets: UserBudgetDto[]; costObject?: string } | undefined,
   t: Translate,
   formatResetTime: FormatResetTime,
   resolveModelName: ResolveModelName,
 ): SpendingBudgetData[] => {
-  const costObject = usage?.costObject;
-  if (!costObject || !Array.isArray(usage?.budgets)) {
+  const costObject = source?.costObject;
+  if (!costObject || !Array.isArray(source?.budgets)) {
     return [];
   }
 
-  /* A cost object can list the same policy twice; the occurrence keeps each key unique and stable. */
-  const occurrences = new Map<string, number>();
-
-  return usage.budgets
+  return source.budgets
     .filter((budget) => budget.costObject === costObject)
-    .map((budget) => {
-      const occurrence = occurrences.get(budget.policy) ?? 0;
-      occurrences.set(budget.policy, occurrence + 1);
+    .flatMap((budget): SpendingBudgetData[] => {
+      const title = getBudgetTitle(budget);
       const coverageLabel = getBudgetCoverage(
-        budget.object,
+        budget.packages,
         t,
         resolveModelName,
       );
-      const periods = [
-        {
-          stats: budget.day,
-          titleKey: USAGE_DATA_I18N_KEYS.todayTitle,
-          periodDescriptionKey: USAGE_DATA_I18N_KEYS.todayPeriodDescription,
-        },
-        {
-          stats: budget.month,
-          titleKey: USAGE_DATA_I18N_KEYS.thisMonthTitle,
-          periodDescriptionKey: USAGE_DATA_I18N_KEYS.thisMonthPeriodDescription,
-        },
-      ];
-
-      return {
-        id: `${costObject}\u0000${budget.policy}\u0000${occurrence}`,
-        title: getBudgetTitle(budget),
+      const item = (id: string, windows: UserBudgetWindowsDto | undefined) => ({
+        id,
+        title,
         ...(coverageLabel == null ? {} : { coverageLabel }),
-        cards: periods.flatMap(({ stats, titleKey, periodDescriptionKey }) =>
-          isUsableStats(stats)
-            ? [
-                mapStatsToCardData(
-                  stats,
-                  t(titleKey),
-                  t(periodDescriptionKey),
-                  t,
-                  formatResetTime(stats.resetsAt),
-                ),
-              ]
-            : [],
-        ),
-      };
+        cards: mapWindowsToCards(windows, t, formatResetTime),
+      });
+
+      if (budget.slices != null) {
+        return budget.slices.map((slice) =>
+          item(
+            `${budget.budget}${SLICE_KEY_SEPARATOR}${slice.slice}`,
+            slice.windows,
+          ),
+        );
+      }
+      return [item(budget.budget, budget.windows)];
     });
 };
