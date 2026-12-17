@@ -199,39 +199,20 @@
     "yaml": "^2.9.1"
   },
   "overrides": {
-    "@epam/ai-dial-react-pdf-highlighter": {
-      "@epam/ai-dial-ui-kit": "$@epam/ai-dial-ui-kit"
-    },
     "@openapitools/openapi-generator-cli": {
       "@nestjs/common": "^12.7.2",
       "@nestjs/core": "^12.7.2"
     },
-    "express": "$express",
     "js-yaml": "^4.1.1 || ^5.4.1",
     "katex": "^0.19.1",
-    "brace-expansion@^5.0.0": "^5.0.12",
     "glob@^10.0.0": "^14.0.6",
     "glob@^13.0.0": "^14.0.6",
-    "postcss-selector-parser": "^7.1.6",
     "smol-toml": "^1.9.0",
     "shell-quote": "1.11.0",
-    "axios": "1.20.0",
-    "basic-ftp": "6.2.6",
-    "dompurify": "3.5.1",
     "domutils": "^4.1.0",
-    "follow-redirects": "1.16.2",
-    "hono": "^4.13.23",
     "css-what": "^8.1.0",
-    "multer": "2.5.0",
-    "pdfjs-dist": "$pdfjs-dist",
     "@mcp-ui/client": {
       "zod": "^4.6.6"
-    },
-    "archiver-utils": {
-      "glob": "^14.0.6"
-    },
-    "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.10"
     },
     "test-exclude": {
       "minimatch": "^11.0.10"
