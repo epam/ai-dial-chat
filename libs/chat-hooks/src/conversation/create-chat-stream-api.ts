@@ -5,6 +5,10 @@ import type {
 } from '@epam/ai-dial-chat-shared';
 import { BUDGET_HEADER } from '../api-transport/create-budget-header-middleware';
 import type { CreateUnauthorizedMiddlewareDeps } from '../api-transport/create-unauthorized-middleware';
+import {
+  readResponseBody,
+  replayWithFreshCsrfToken,
+} from '../api-transport/csrf-replay';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -177,8 +181,8 @@ export interface CreateChatStreamApiDeps {
   /** Resolves the picked package id, attached as `X-DIAL-BUDGET` when non-null. Read when each request starts. */
   getBudget?: () => string | null;
   /**
-   * Replays a request once with a fresh token when the backend answers `403` with an invalid-CSRF
-   * body. Without it that `403` is reported as a plain transport failure.
+   * Signs the user out on a `401` and replays a request once with a fresh token when the backend
+   * answers `403` with an invalid-CSRF body. Without it both answers are reported as plain transport failures.
    */
   csrfRecovery?: ChatStreamCsrfRecovery;
   /** `fetch` implementation to issue requests through. Defaults to the global `fetch`. */
@@ -292,14 +296,6 @@ const isUnauthorizedError = (err: unknown): boolean =>
   err != null &&
   (err as { status?: unknown }).status === 401;
 
-const readResponseBody = async (response: Response): Promise<string> => {
-  try {
-    return await response.clone().text();
-  } catch {
-    return '';
-  }
-};
-
 const parseSSELine = (
   line: string,
   onChunk: (chunk: StreamChunk) => void,
@@ -376,52 +372,60 @@ export const createChatStreamApi = (
     if (rotatedCsrf) deps.setCsrfToken(rotatedCsrf);
   };
 
+  /* Signs the user out through the host and reports the error it builds, as the generated-client middleware does. */
+  const rejectAsUnauthorized = (
+    recovery: ChatStreamCsrfRecovery,
+    url: string,
+  ): never => {
+    recovery.notifyUnauthorized(url);
+    throw recovery.createUnauthorizedError(url);
+  };
+
   /*
-   * Sends a request and, when the backend rejects its CSRF token (a session recreated in another
-   * tab or after a re-login), refreshes the token and replays the request exactly once. The guard
-   * rejects before anything is persisted or generated, so the replay is safe. `buildInit` runs
-   * again for the replay so it reads the fresh token. Returns the last attempt's response, with
-   * any rotated token already captured.
+   * Sends a request and, with `csrfRecovery` supplied, signs the user out on a `401` and, when the
+   * backend rejects its CSRF token (a session recreated in another tab or after a re-login),
+   * refreshes the token and replays the request exactly once. The guard rejects before anything is
+   * persisted or generated, so the replay is safe. `buildInit` receives the token to send, so the
+   * replay carries the refreshed one. Returns the last attempt's response, with any rotated token
+   * already captured.
    */
   const fetchWithCsrfRecovery = async (
     url: string,
-    buildInit: () => RequestInit,
+    buildInit: (token: string | null) => RequestInit,
   ): Promise<Response> => {
     const recovery = deps.csrfRecovery;
     const sentToken = deps.getCsrfToken();
-    const response = await doFetch(url, buildInit());
+    const response = await doFetch(url, buildInit(sentToken));
     captureRotatedCsrfToken(response);
 
-    if (recovery == null || response.status !== 403) return response;
+    if (recovery == null) return response;
+    if (response.status === 401) return rejectAsUnauthorized(recovery, url);
+    if (response.status !== 403) return response;
     if (!recovery.isInvalidCsrfErrorBody(await readResponseBody(response))) {
       return response;
     }
 
-    const currentToken = deps.getCsrfToken();
-    /* When a concurrent request already refreshed the token, reuse it instead of refreshing again. */
-    if (currentToken == null || currentToken === sentToken) {
-      const refreshed = await recovery.refreshCsrfToken();
-      if (refreshed.status === 'unauthorized') {
-        recovery.notifyUnauthorized(url);
-        throw recovery.createUnauthorizedError(url);
-      }
-      if (refreshed.status !== 'ok') return response;
-      /* Stored here too, so a host whose `refreshCsrfToken` does not keep the token still gets the replay sent with it. */
-      deps.setCsrfToken(refreshed.token);
-    }
+    const replay = await replayWithFreshCsrfToken(
+      { ...recovery, getCsrfToken: deps.getCsrfToken },
+      {
+        url,
+        sentToken,
+        send: async (token) => {
+          const retryResponse = await doFetch(url, buildInit(token));
+          captureRotatedCsrfToken(retryResponse);
+          return retryResponse;
+        },
+      },
+    );
+    if (replay.status !== 'replayed') return response;
 
-    const retryResponse = await doFetch(url, buildInit());
-    captureRotatedCsrfToken(retryResponse);
-
-    /* A refreshed token that is still rejected means the session is unusable: sign out, as the generated-client middleware does. */
+    /* A refreshed token that is still rejected means the session is unusable. */
+    const { response: retryResponse } = replay;
     const isStillRejected =
       retryResponse.status === 401 ||
       (retryResponse.status === 403 &&
         recovery.isInvalidCsrfErrorBody(await readResponseBody(retryResponse)));
-    if (isStillRejected) {
-      recovery.notifyUnauthorized(url);
-      throw recovery.createUnauthorizedError(url);
-    }
+    if (isStillRejected) return rejectAsUnauthorized(recovery, url);
     return retryResponse;
   };
 
@@ -432,14 +436,12 @@ export const createChatStreamApi = (
   }): Promise<void> => {
     const response = await fetchWithCsrfRecovery(
       `${completionsBasePath}/completions/stop`,
-      () => ({
+      (token) => ({
         method: 'POST',
         credentials: 'include',
         headers: {
           ...JSON_HEADERS,
-          ...(deps.getCsrfToken() != null
-            ? { 'X-CSRF-Token': deps.getCsrfToken() as string }
-            : {}),
+          ...(token != null ? { 'X-CSRF-Token': token } : {}),
         },
         body: JSON.stringify(dto),
       }),
@@ -471,15 +473,13 @@ export const createChatStreamApi = (
         const budget = deps.getBudget?.() ?? null;
         response = await fetchWithCsrfRecovery(
           `${completionsBasePath}/completions`,
-          () => ({
+          (token) => ({
             method: 'POST',
             credentials: 'include',
             signal,
             headers: {
               ...JSON_HEADERS,
-              ...(deps.getCsrfToken() != null
-                ? { 'X-CSRF-Token': deps.getCsrfToken() as string }
-                : {}),
+              ...(token != null ? { 'X-CSRF-Token': token } : {}),
               ...(timezone ? { 'X-Timezone': timezone } : {}),
               ...(language ? { 'X-Lang': language } : {}),
               ...(budget === null ? {} : { [BUDGET_HEADER]: budget }),
@@ -497,7 +497,7 @@ export const createChatStreamApi = (
           }),
         );
       } catch (err) {
-        if (isAbortError(err)) return;
+        if (signal?.aborted || isAbortError(err)) return;
         if (isUnauthorizedError(err)) {
           onError(err as Error);
           return;
@@ -505,6 +505,9 @@ export const createChatStreamApi = (
         onError(new StreamInterruptedError(err));
         return;
       }
+
+      /* An abort that landed while the `403` body was read or the token refreshed stays silent. */
+      if (signal?.aborted) return;
 
       if (!response.ok) {
         if (response.status === GENERATION_CONFLICT_STATUS) {

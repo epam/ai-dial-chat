@@ -36,7 +36,7 @@ The provider supplies it at `AppRoot` level, so `/conversations/*` and `/` behav
 
 **Project value.** `createProjectConversationDataSource({ projectId, canEdit })` (`apps/chat/src/hooks/projects/project-conversation-data-source.ts`, which binds the shared factory of the same name in `@epam/ai-dial-chat-hooks/project` to the app's project requests, CSRF store, routes and viewed-mark queue) uses:
 
-- `createChatStreamApi({ completionsBasePath: '/api/v1/projects/{encodeURIComponent(projectId)}/conversations' })`, plus `getProjectConversation` for the transport;
+- `createChatStreamApi({ completionsBasePath: '/api/v1/projects/{encodeURIComponent(projectId)}/conversations', csrfRecovery: chatStreamCsrfRecovery })`, plus `getProjectConversation` for the transport;
 - `server-api/project-conversations.api.ts` for get, save and delete;
 - `watchTitle`: re-reads the conversation after the first reply completes, up to 5 times with the backoff `refreshConversations` uses, and reports a changed `name`;
 - `getConversationRoute = getProjectConversationRoute`;

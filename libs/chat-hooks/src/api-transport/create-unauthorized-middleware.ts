@@ -1,4 +1,5 @@
 import type { Middleware } from '@epam/ai-dial-chat-api-client';
+import { readResponseBody, replayWithFreshCsrfToken } from './csrf-replay';
 
 type MiddlewarePostContext = Parameters<NonNullable<Middleware['post']>>[0];
 
@@ -33,14 +34,6 @@ export interface CreateUnauthorizedMiddlewareDeps {
   createUnauthorizedError: (url: string) => UnauthorizedErrorLike;
 }
 
-const readResponseBody = async (response: Response): Promise<string> => {
-  try {
-    return await response.clone().text();
-  } catch {
-    return '';
-  }
-};
-
 /*
  * The runtime threads the exact `init` object built in the CSRF middleware's
  * `pre` hook through to `post`, so the token actually sent can be read back
@@ -74,24 +67,16 @@ export const createUnauthorizedMiddleware = (
   const retryWithFreshCsrf = async (
     context: MiddlewarePostContext,
   ): Promise<Response> => {
-    const dispatchToken = getDispatchCsrfToken(context.init);
-    const currentToken = deps.getCsrfToken();
-
-    if (currentToken !== null && currentToken !== dispatchToken) {
-      // A concurrent request already refreshed the token; reuse it.
-      return fetchWithCsrfToken(context, currentToken);
-    }
-
-    const refreshed = await deps.refreshCsrfToken();
-    if (refreshed.status === 'unauthorized') {
-      deps.notifyUnauthorized(context.url);
-      throw deps.createUnauthorizedError(context.url);
-    }
-    if (refreshed.status !== 'ok') {
+    const replay = await replayWithFreshCsrfToken(deps, {
+      url: context.url,
+      sentToken: getDispatchCsrfToken(context.init),
+      send: (token) => fetchWithCsrfToken(context, token),
+    });
+    if (replay.status !== 'replayed') {
       throw new Error(`CSRF refresh failed for ${context.url}`);
     }
 
-    return fetchWithCsrfToken(context, refreshed.token);
+    return replay.response;
   };
 
   const handleRetryResponse = async (
