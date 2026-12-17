@@ -37,6 +37,7 @@ Submission goes through the shared `useCreateProject(client)` hook (`libs/chat-h
 - The hook calls `createProject(values, files, signal)` in `apps/chat/src/server-api/projects.api.ts`, which calls `projectsApi.createProject({ name, instructions, fileNames: JSON.stringify(names), files })` on the generated `ProjectsApi`. The form has no description field, so no `description` is sent and the BFF stores an empty one.
 - The request is aborted on unmount.
 - Before submitting, the page trims leading and trailing whitespace from `name`. Instructions are sent unchanged.
+- A failure is normalised with `getApiErrorDetails` from `@epam/ai-dial-chat-hooks` into `ProjectSubmitFailure` `{ status, code, field, requestId }`. `ApiErrorDetails` SHALL expose the error body's `field` when it is a non-empty string, and `undefined` otherwise.
 
 The page maps outcomes as follows:
 
@@ -46,10 +47,24 @@ The page maps outcomes as follows:
   3. `navigate(getProjectViewRoute(response.id))`, so the user lands on the new project's view page (`project-view-ui`).
 - **`409 name-taken`:** `errors.name` is set to `projects.create.errors.nameTaken`. The form keeps every value and file, and focus moves to Name.
 - **`400 invalid-name`:** `errors.name` is set to the matching client message.
-- **`400`/`413` with a file code** (`unsupported-file-type`, `file-too-large`, `capacity-exceeded`, `invalid-file-name`, `duplicate-file-name`): `errors.context` is set to `projects.create.errors.filesRejected`. `too-many-files` maps to `projects.create.errors.tooManyFiles`.
+- **`400`/`413` with a file code** (`unsupported-file-type`, `file-too-large`, `capacity-exceeded`, `invalid-file-name`, `duplicate-file-name`): the page sets `errors.context`. `too-many-files` maps to `projects.create.errors.tooManyFiles`.
 
-  The client pre-check (`checkContextFiles`) already names each rejected file, so the server path is a fallback, and it does not name a file. The codes are read with `getApiErrorDetails` from `@epam/ai-dial-chat-hooks`, which exposes `code` but not `field`.
+  `getProjectFormError(code, { field, allowedExtensions })` (`libs/chat-hooks/src/project/project-form-errors.ts`) SHALL return `fileName` and `fileRejection: ContextFileRejection` (from `@epam/ai-dial-projects`) when all of the following hold:
+  - `code` is `unsupported-file-type`, `file-too-large`, `invalid-file-name` or `duplicate-file-name`;
+  - `field` is a non-empty string other than `'name'`.
+
+  The code maps to a rejection as follows:
+  - `unsupported-file-type` maps to `InvalidContent` when the extension of `field` is in `allowedExtensions`, because the BFF then rejected the content. Otherwise it maps to `UnsupportedType`.
+  - `file-too-large` maps to `TooLarge`.
+  - `invalid-file-name` maps to `InvalidName`.
+  - `duplicate-file-name` maps to `Duplicate`.
+
+  With a `fileName`, the page sets `errors.context` to `labels.fileRejections[fileRejection](fileName)`, the same per-file message the client pre-check shows, and sets `errors.contextFileName` to `fileName`. Without one (`capacity-exceeded`, or a response with no `field`), `errors.context` is set to `projects.create.errors.filesRejected` and `errors.contextFileName` stays unset.
+
+  The client pre-check (`checkContextFiles` and `findInvalidContentFiles`) already rejects these files before submit, so the server path is a fallback.
 - **Any other failure** (`403`, `502`, `503`, network): `showErrorNotification` with `projects.create.toast.error`. The form keeps its state.
+
+`useProjectDraft` SHALL clear `errors.context` and `errors.contextFileName` together whenever the context files change.
 
 #### Scenario: Successful create
 
@@ -66,6 +81,21 @@ The page maps outcomes as follows:
 - **WHEN** `createProject` rejects with `503`
 - **THEN** an error toast is shown, and every value and file is unchanged
 
+#### Scenario: A server file rejection names the file
+
+- **WHEN** `createProject` rejects with `400`, `code: 'unsupported-file-type'` and `field: 'bad.pdf'`, and `pdf` is an allowed extension
+- **THEN** the drop zone error is "bad.pdf: the file content doesn't match its format", `errors.contextFileName` is `bad.pdf`, and no toast is shown
+
+#### Scenario: A server file rejection without a file name stays generic
+
+- **WHEN** `createProject` rejects with `413` and `code: 'capacity-exceeded'`, with no `field`
+- **THEN** the drop zone error is "Some files were rejected. Remove them and try again", and `errors.contextFileName` is unset
+
+#### Scenario: Removing a file clears the server file error
+
+- **WHEN** a server rejection set `errors.context` and `errors.contextFileName` to `bad.pdf`, and the user removes the `bad.pdf` card
+- **THEN** both errors are cleared, and no card is in the error state
+
 ### Requirement: ProjectCreateForm is a host-agnostic presentational component
 
 `libs/projects` SHALL export `ProjectCreateForm`, together with:
@@ -75,6 +105,7 @@ The page maps outcomes as follows:
 - the `ProjectContextFile` and `StoredProjectContextFile` types;
 - the `ProjectNameError` and `ContextFileRejection` string enums;
 - the pure helpers `validateProjectName`, `checkContextFiles`, `getContextFilesSize`, `isStoredContextFile` and `filterContextFileItems`, with their `ContextFileLimits`, `ContextFileCheck` and `RejectedContextFile` types;
+- the async helper `findInvalidContentFiles`;
 - the `PROJECT_NAME_MAX_BYTES` constant.
 
 **The context-file type.** `ProjectContextFile` is `Attachment | StoredProjectContextFile`, where `StoredProjectContextFile` extends `DisplayAttachment` (`@epam/ai-dial-chat-shared`) with `size: number` and `isStored: true`.
@@ -95,7 +126,7 @@ Its props:
 | Prop | Type |
 | --- | --- |
 | `values` | `ProjectCreateFormValues` |
-| `errors` | `ProjectCreateFormErrors` (`{ name?: string; context?: string }`) |
+| `errors` | `ProjectCreateFormErrors` (`{ name?: string; context?: string; contextFileName?: string }`) |
 | `onFieldChange` | `<K extends keyof ProjectCreateFormValues>(field: K, value: ProjectCreateFormValues[K]) => void` |
 | `contextFiles` | `ProjectContextFile[]` |
 | `onContextFilesChange` | `(files: ProjectContextFile[]) => void` |
@@ -112,6 +143,8 @@ Its props:
 | `labels` | `ProjectCreateFormLabels`, including the optional `nameReadOnlyHint` |
 | `markdownEditorTheme` | optional `EditorThemes` |
 | `styles` | optional `ProjectCreateFormStyles`, applied via `buildCssVars` |
+
+`errors.contextFileName` is the name of the context file that `errors.context` is about. It is read only together with a non-empty `errors.context`; see "Added files show as removable cards".
 
 Every declared prop SHALL be read. The same component serves the edit page (`project-edit-ui`). The host changes only the strings it already owns (`labels.title`, `labels.createLabel`, `labels.submittingLabel`, `labels.creatingStatus`, and `labels.nameReadOnlyHint` when it locks the name), passes stored files, and sets `isNameReadOnly` on every edit page.
 
@@ -277,7 +310,19 @@ The Context section SHALL render:
 
 The Context header carries only the `labels.contextLabel` heading: there is no Add menu and no capacity meter.
 
-Files from every source go through `checkContextFiles(incoming, contextFiles, { allowedExtensions, maxFiles, maxFileBytes, maxTotalBytes })`. The helper returns `{ accepted: Attachment[]; rejected: { name: string; reason: ContextFileRejection }[] }`. The members of `ContextFileRejection` are `TooManyFiles = 'too-many-files'`, `UnsupportedType = 'unsupported-type'`, `TooLarge = 'too-large'`, `CapacityExceeded = 'capacity-exceeded'`, `Duplicate = 'duplicate'` and `InvalidName = 'invalid-name'`. The helper rejects:
+Files from every source go through two checks, in this order:
+
+1. **`findInvalidContentFiles(incoming)`** (`libs/projects/src/utils/context-files.ts`). It resolves to the incoming files whose first bytes do not match their extension. It reads at most the first 8 KiB of each file with `File.slice`, never the whole file, and applies the rules `ProjectsCreateService` applies in `apps/chat-api/src/projects/create/projects-create.service.ts`:
+   - `.pdf`: the first five bytes are `%PDF-`;
+   - `.xlsx`: the first four bytes are `50 4B 03 04`;
+   - `.csv`: the first 8 KiB contain no NUL byte, so an empty CSV passes.
+
+   The extension is compared case-insensitively. Any other extension passes, and a file that cannot be read is reported as invalid. Each returned file is rejected with `ContextFileRejection.InvalidContent` and is not passed to the next check.
+2. **`checkContextFiles(remaining, contextFiles, { allowedExtensions, maxFiles, maxFileBytes, maxTotalBytes })`**, run against the context files current when the content check resolves, not those at the time of the drop. The helper stays synchronous and returns `{ accepted: Attachment[]; rejected: { name: string; reason: ContextFileRejection }[] }`.
+
+The members of `ContextFileRejection` are `TooManyFiles = 'too-many-files'`, `UnsupportedType = 'unsupported-type'`, `TooLarge = 'too-large'`, `CapacityExceeded = 'capacity-exceeded'`, `Duplicate = 'duplicate'`, `InvalidName = 'invalid-name'` and `InvalidContent = 'invalid-content'`.
+
+`checkContextFiles` rejects:
 
 - an extension that is not in `allowedExtensions`;
 - a file over `maxFileBytes`;
@@ -286,7 +331,11 @@ Files from every source go through `checkContextFiles(incoming, contextFiles, { 
 - a name already present in `contextFiles` or earlier in the same batch;
 - a name that fails `validateProjectName`.
 
-Accepted files are appended through `onContextFilesChange`. Each rejection, `labels.fileRejections[reason](name)`, is shown as the kit `FileDropzone` `errorText`, one rejection per line, followed by a non-empty `errors.context`. The kit draws it in the error color under the area, gives the area an error border, and links it to the file input with `aria-describedby` and `aria-invalid`. Rejections are replaced by the next add and cleared by a remove; there is no toast.
+Accepted files are appended through `onContextFilesChange`. Each rejection, `labels.fileRejections[reason](name)`, is shown as the kit `FileDropzone` `errorText`, one rejection per line in the order the files were dropped, followed by a non-empty `errors.context`. The kit draws it in the error color under the area, gives the area an error border, and links it to the file input with `aria-describedby` and `aria-invalid`. Rejections are replaced by the next add and cleared by a remove; there is no toast.
+
+`labels.fileRejections` keeps `TooManyFiles` optional and adds an optional `InvalidContent` entry. A missing `InvalidContent` entry falls back to the English default `` `${name}: the file content doesn't match its format` ``. The app fills it with `projects.create.errors.invalidContent`.
+
+The form SHALL drop a content-check result that resolves after it unmounts.
 
 `useProjectFileManagerPicker` (`apps/chat/src/hooks/projects/useProjectFileManagerPicker.ts`) is the app-level adapter over the shared `useSkillFileSystemPicker<File>` from `@epam/ai-dial-chat-hooks/skill-editor`:
 
@@ -294,6 +343,8 @@ Accepted files are appended through `onContextFilesChange`. Each rejection, `lab
 - The picker checks the configured count including retained and staged files, and compares known selection sizes with the remaining byte budget before downloading. An over-budget selection stays open so the user can adjust it. Parallel downloads enforce the per-file and remaining total limits on actual bytes, including files with missing or stale metadata.
 - It downloads each picked file, which copies it into the project; the download receives the picker's abort signal, so a cancelled pick aborts its requests.
 - It resolves the files as `File[]`, in selection order, folders ignored. A download failure shows `projects.create.toast.fileManagerError` and resolves `undefined`; closing the modal or leaving the page while a pick is pending resolves it as cancelled.
+
+Picked files go through the same two checks as files from the device.
 
 #### Scenario: Add from device
 
@@ -315,6 +366,26 @@ Accepted files are appended through `onContextFilesChange`. Each rejection, `lab
 - **WHEN** files totalling 9.5 MB are added and the user adds a further 0.8 MB file with a 10 MB total limit
 - **THEN** that file is rejected with the capacity message, and the existing files stay
 
+#### Scenario: A file whose content does not match its extension is rejected on the client
+
+- **WHEN** the user drops a valid `ok.csv` and `bad.pdf`, a text file whose content is `this is not a pdf`
+- **THEN** only `ok.csv` gets a card, and "bad.pdf: the file content doesn't match its format" is shown as the drop zone error and announced
+
+#### Scenario: Valid files and an empty CSV pass the content check
+
+- **WHEN** the user drops a file `report.PDF` starting with `%PDF-1.7`, an `.xlsx` workbook, and a 0-byte `empty.csv`
+- **THEN** all three get cards
+
+#### Scenario: A binary file named .csv is rejected on the client
+
+- **WHEN** the user drops `data.csv` whose first 8 KiB contain a NUL byte
+- **THEN** it is not added, and it is rejected with `ContextFileRejection.InvalidContent`
+
+#### Scenario: A content rejection does not use up capacity
+
+- **WHEN** 9.5 MB of files are added, the limit is 10 MB, and the user drops a 0.4 MB invalid `bad.pdf` followed by a 0.4 MB valid `ok.pdf`
+- **THEN** `bad.pdf` is rejected with the content message, and `ok.pdf` is added
+
 #### Scenario: Keyboard upload
 
 - **WHEN** a keyboard user tabs to the drop zone's file input and activates it
@@ -330,6 +401,17 @@ Each context file, stored or new, SHALL render as an `AttachmentCard` from `@epa
 
 Cards wrap in a flex-wrap list (`<ul>` with one `<li>` each). Removing a card calls `onContextFilesChange` without that file. The form SHALL render no capacity meter; `maxTotalBytes` is still enforced by `checkContextFiles`.
 
+**The rejected card.** The form marks one card as rejected when both of these hold:
+
+- `errors.context` is non-empty;
+- `errors.contextFileName` names a newly added (non-stored) context file.
+
+That card renders in the `AttachmentCard` error state: `attachment.status` is `RequestStatus.Error`, and `labels.genericErrorLabel` is `errors.context`. The form passes no `onRetry`, so the card has no retry button. Its remove button stays, and removing the card clears the error through `onContextFilesChange`. If no card matches, no card is marked, and the drop zone still shows `errors.context`.
+
+`AttachmentCardLabels` (`libs/attachment-input/src/models/attachment-card.ts`) SHALL declare `genericErrorLabel?: string`, the error title of a card in the error state when `errorReason` is absent, defaulting to `'Upload failed'`. The file tile already reads this field.
+
+The error state draws an error border on the card, which is direction-agnostic, so there is no RTL impact.
+
 **Layout and type (design).** The form column is at most 1048px wide (`max-w-262`) with `24px 32px` padding and `20px` between fields. Field labels are `dial-tiny-semi-text` (12/16 semibold, `--text-secondary`) with `8px` to their control; the instructions editor is 176px high. The Context section uses `8px` gaps, and the file list has `12px` top padding (20px below the drop zone).
 
 #### Scenario: No capacity meter
@@ -341,6 +423,16 @@ Cards wrap in a flex-wrap list (`<ul>` with one `<li>` each). Removing a card ca
 
 - **WHEN** the only file's remove button ("Remove tickets.csv") is activated
 - **THEN** the card is gone, and `onContextFilesChange` received `[]`
+
+#### Scenario: The rejected file's card is marked
+
+- **WHEN** `errors.context` is "bad.pdf: the file content doesn't match its format" and `errors.contextFileName` is `bad.pdf`, with new files `ok.csv` and `bad.pdf`
+- **THEN** only the `bad.pdf` card is in the error state with that text as its error title, and its "Remove bad.pdf" button is available
+
+#### Scenario: An unknown file name marks no card
+
+- **WHEN** `errors.contextFileName` is `gone.pdf` and no context file has that name
+- **THEN** no card is in the error state, and the drop zone shows `errors.context`
 
 ### Requirement: Form status is announced
 
@@ -390,6 +482,7 @@ Every user-visible string SHALL be resolved in `ProjectCreatePage` with `useTran
 - `projects.create.errors.capacityExceeded` (interpolates `{{name}}`)
 - `projects.create.errors.duplicate` (interpolates `{{name}}`)
 - `projects.create.errors.invalidFileName` (interpolates `{{name}}`)
+- `projects.create.errors.invalidContent` (interpolates `{{name}}`; "{{name}}: the file content doesn't match its format")
 - `projects.create.errors.tooManyFiles`
 - `projects.create.errors.filesRejected`
 - `projects.create.toast.success` (interpolates `{{name}}`)
