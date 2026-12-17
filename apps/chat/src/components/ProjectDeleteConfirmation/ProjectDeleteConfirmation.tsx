@@ -5,6 +5,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import {
   ButtonsI18nKeys,
   CatalogI18nKeys,
+  ProjectsI18nKeys,
 } from '../../constants/translation-keys';
 import { useDeleteConfirmationLabels } from '../../hooks/useDeleteConfirmationLabels';
 
@@ -16,6 +17,8 @@ interface Props {
   isOpen: boolean;
   /** Name of the project being deleted. */
   projectName: string;
+  /** Number of chats in the project, all deleted with it; `0` leaves the chats line out. */
+  conversationCount: number;
   /** Whether the delete is in flight. */
   isDeleting: boolean;
   /** Called when the user confirms the delete. */
@@ -24,10 +27,11 @@ interface Props {
   onClose: () => void;
 }
 
-/** The delete confirmation of a project, in the same side panel the catalog shows, with the same copy on the project view page and in the sidebar. */
+/** The delete confirmation of a project, in the same side panel the catalog shows, with the same copy on the project view page and in the sidebar. It names the chats deleted with the project. */
 const ProjectDeleteConfirmation: FC<Props> = ({
   isOpen,
   projectName,
+  conversationCount,
   isDeleting,
   onConfirm,
   onClose,
@@ -40,10 +44,18 @@ const ProjectDeleteConfirmation: FC<Props> = ({
   );
   const consequences = useMemo(
     () => [
+      /* The chats live inside the project's folder, so the delete removes them too. */
+      ...(conversationCount > 0
+        ? [
+            t(ProjectsI18nKeys.ActionsDeleteChatsConsequence, {
+              count: conversationCount,
+            }),
+          ]
+        : []),
       t(CatalogI18nKeys.DetailsDeleteConsequenceSharedConfigurations),
       t(CatalogI18nKeys.DetailsDeleteConsequenceUsersLoseAccess),
     ],
-    [t],
+    [conversationCount, t],
   );
 
   return (

@@ -94,6 +94,7 @@ export enum ProjectsI18nKeys {
   ChatNotFound = 'projects.chat.notFound',
   PublishChatsWarning = 'projects.publish.chatsWarning',
   ActionsDeleteError = 'projects.actions.deleteError',
+  ActionsDeleteChatsConsequence = 'projects.actions.deleteChatsConsequence',
   ActionsDownloadError = 'projects.actions.downloadError',
   ActionsPinError = 'projects.actions.pinError',
   ActionsUnpinError = 'projects.actions.unpinError',
