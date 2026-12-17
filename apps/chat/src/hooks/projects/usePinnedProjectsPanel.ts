@@ -329,7 +329,11 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
           label: t(ButtonsI18nKeys.Delete),
           icon: renderMenuIcon(IconTrashX, { isDanger: true }),
           className: 'text-error',
-          onClick: () => openAction(PinnedProjectActionKind.Delete, group.id),
+          onClick: () => {
+            openAction(PinnedProjectActionKind.Delete, group.id);
+            /* A chat created or deleted since the last watch event leaves the count stale, so the confirmation re-reads the project. */
+            refresh(group.id);
+          },
         },
         [PinnedProjectMenuAction.RemoveFromMyList]: {
           key: PinnedProjectMenuAction.RemoveFromMyList,
@@ -349,7 +353,15 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
           .map((action) => items[action])
       );
     },
-    [handleUnpin, onOpenRoute, openAction, projectsById, canRevokeAccess, t],
+    [
+      handleUnpin,
+      onOpenRoute,
+      openAction,
+      projectsById,
+      canRevokeAccess,
+      refresh,
+      t,
+    ],
   );
 
   const pinnedProjects = useMemo<PinnedProjects | undefined>(
