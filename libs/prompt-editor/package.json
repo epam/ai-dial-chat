@@ -25,7 +25,7 @@
   "dependencies": {
     "@tabler/icons-react": "^3.50.0",
     "@uiw/react-markdown-preview": "^5.2.1",
-    "@uiw/react-md-editor": "^4.2.2",
+    "@uiw/react-md-editor": "^4.2.7",
     "@epam/ai-dial-builder-form": "*"
   },
   "peerDependencies": {
