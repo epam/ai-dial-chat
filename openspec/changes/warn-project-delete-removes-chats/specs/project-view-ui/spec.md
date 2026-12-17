@@ -20,6 +20,7 @@
   - `catalog.details.delete.consequenceSharedConfigurations` and `catalog.details.delete.consequenceUsersLoseAccess`;
   - the final "Cannot be undone" bullet.
 - `ProjectDeleteConfirmation` takes a required `conversationCount: number`. Both callers pass the loaded `ProjectDetailsDto.conversationCount`: the view page, and `PinnedProjectActionOverlays` (`apps/chat/src/components/PinnedProjectActionOverlays/PinnedProjectActionOverlays.tsx`) for the sidebar's Delete.
+- The count changes only on load or a watch event, the watch may be unavailable, and `contentVersion` excludes conversations, so a `409` cannot catch a stale count. Opening Delete therefore re-reads the project silently, without the loading state: the view page calls `useProject().refresh()` and leaves the page when it answers not found or access lost, as a watch event does; the sidebar calls `usePinnedProjectChats().refresh(projectId)` from `apps/chat/src/hooks/projects/usePinnedProjectsPanel.ts`. The drawer opens at once and updates its chats bullet when the re-read answers.
 - Confirming calls `deleteProject(id, contentVersion)`, and the drawer shows `isLoading` while the request runs.
 - **Success:** `notifyOperationSuccess(NotifiableEntity.Project, EntityOperation.Deleted, { name })`, then `replacePinnedProjectId(id, null)` (the BFF already removed the pin), then `navigate(ROUTES.Projects, { replace: true })`, so Back does not reopen the deleted project.
 - **`409 project-changed`:** close the drawer, show `showErrorNotification` with `projects.errors.changedElsewhere`, and call `retry()`.
@@ -84,6 +85,12 @@ Every key SHALL exist in every locale file.
 
 - **WHEN** the user chooses Delete on a project with `conversationCount: 2`, from the view page or from the project's ⋮ menu in the sidebar
 - **THEN** the first bullet is `projects.actions.deleteChatsConsequence` with `count: 2` ("All 2 chats in this project will be deleted"), followed by the bullets of a project without chats
+
+#### Scenario: Delete confirmation counts the chats changed since load
+
+- **WHEN** the project watch is unavailable, and a chat was created in a project loaded with `conversationCount: 0`, or the only chat of a project loaded with `conversationCount: 1` was deleted
+- **AND** the user chooses Delete, from the view page or from the project's ⋮ menu in the sidebar
+- **THEN** the project is re-read, and the drawer shows the chats bullet with `count: 1` in the first case and no chats bullet in the second
 
 #### Scenario: Delete on a changed project
 

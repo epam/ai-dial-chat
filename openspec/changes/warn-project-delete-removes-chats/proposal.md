@@ -13,8 +13,9 @@ and the user learns that the chats are gone only after confirming (epam/ai-dial-
   consequence bullet says how many are deleted with it: "The 1 chat in this project will be deleted" or
   "All N chats in this project will be deleted". A project without chats shows the same bullets as before.
 - Both callers pass `ProjectDetailsDto.conversationCount`, which they already hold: `ProjectViewPage`, and
-  `PinnedProjectActionOverlays` for the sidebar's Delete. The sidebar keeps pinned project details current
-  through the project watch, and the view page reads them on mount and on watch events.
+  `PinnedProjectActionOverlays` for the sidebar's Delete. The count changes only on load or a watch event,
+  and the watch may be unavailable, so opening Delete silently re-reads the project: `refresh()` on the view
+  page, `refresh(projectId)` in `usePinnedProjectsPanel` for the sidebar.
 - New `en.json` keys `projects.actions.deleteChatsConsequence_one` / `_other` with the `ProjectsI18nKeys`
   member `ActionsDeleteChatsConsequence`.
 
@@ -31,5 +32,7 @@ The other bullets and the confirm flow are unchanged. The BFF and the libs are n
 - `apps/chat/src/components/ProjectDeleteConfirmation/ProjectDeleteConfirmation.tsx`
 - `apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`
 - `apps/chat/src/components/PinnedProjectActionOverlays/PinnedProjectActionOverlays.tsx`
+- `apps/chat/src/hooks/projects/usePinnedProjectsPanel.ts`
 - `apps/chat/src/constants/i18n-keys/projects.ts`, `apps/chat/src/i18n/locales/en.json`
-- Tests: `ProjectViewPage.spec.tsx`, `PinnedProjectActionOverlays.spec.tsx`
+- Tests: `ProjectDeleteConfirmation.spec.tsx`, `ProjectViewPage.spec.tsx`, `PinnedProjectActionOverlays.spec.tsx`,
+  `usePinnedProjectsPanel.spec.ts`

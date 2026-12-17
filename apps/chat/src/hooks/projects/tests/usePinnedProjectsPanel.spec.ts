@@ -635,6 +635,25 @@ describe('usePinnedProjectsPanel', () => {
         isOpen: false,
       });
     });
+
+    it('re-reads the project when Delete opens, so its confirmation counts a chat created since load', async () => {
+      mocks.client.getProject.mockResolvedValueOnce(
+        details({ conversationCount: 0 }),
+      );
+      const { result } = renderPanel();
+      const items = await actionsOf(result);
+      expect(mocks.client.getProject).toHaveBeenCalledTimes(1);
+      mocks.client.getProject.mockResolvedValue(
+        details({ conversationCount: 1 }),
+      );
+
+      clickItem(items, 'delete');
+
+      await waitFor(() =>
+        expect(result.current.actionOverlay.project?.conversationCount).toBe(1),
+      );
+      expect(mocks.client.getProject).toHaveBeenCalledTimes(2);
+    });
   });
   describe('collapsed projects', () => {
     const CHAT_ROUTE = '/projects/chat/bucket/support/conversations/c1';
