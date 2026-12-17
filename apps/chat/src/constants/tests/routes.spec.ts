@@ -1,3 +1,4 @@
+import { splitProjectConversationId } from '@epam/ai-dial-chat-hooks/project';
 import { describe, expect, it } from 'vitest';
 import { ROUTES } from '../../types/routes';
 import { SettingsTabs } from '../../types/settings-tabs';
@@ -236,6 +237,27 @@ describe('parseProjectRouteParams', () => {
 });
 
 describe('getProjectConversationRoute', () => {
+  it('keeps the app route and configured project client aligned', () => {
+    const id =
+      'projects/a1b2c3/marketing/Q4 launch/.conversations/gpt-4o__Summary__1b2c';
+
+    expect(splitProjectConversationId(id)).toEqual({
+      projectId: 'projects/a1b2c3/marketing/Q4 launch',
+      conversationName: 'gpt-4o__Summary__1b2c',
+    });
+    const [, , , bucket, ...rest] = getProjectConversationRoute(id).split('/');
+    const parsed = parseProjectConversationRouteParams({
+      bucket: decodeURIComponent(bucket),
+      '*': rest.map(decodeURIComponent).join('/'),
+    });
+
+    expect(parsed?.conversationId).toBe(id);
+    expect(splitProjectConversationId(parsed?.conversationId ?? '')).toEqual({
+      projectId: parsed?.projectId,
+      conversationName: 'gpt-4o__Summary__1b2c',
+    });
+  });
+
   it('builds the project chat route, re-encoding every segment', () => {
     expect(
       getProjectConversationRoute(

@@ -439,7 +439,7 @@ It submits through `publishCatalogEntity({ entityType: CatalogPublishEntityType.
 
 The reusable standalone panel SHALL retain its contract, but DIAL Chat's project page and pinned-project sidebar SHALL NOT offer Publish until supported. Eligible existing public copies continue to offer Unpublish through the project page's menu (see `project-unpublish-flow`).
 
-**Chats warning.** DIAL Core publishes a project as a whole, `conversations/` included. When `conversationCount > 0`, the container renders a kit `Notification` with the warning variant through `StandalonePublishPanel`'s `renderSummary`, after the resource title, so `libs/publish-panel` is not changed.
+**Chats warning.** DIAL Core publishes a project as a whole, `.conversations/` included. When `conversationCount > 0`, the container renders a kit `Notification` with the warning variant through `StandalonePublishPanel`'s `renderSummary`, after the resource title, so `libs/publish-panel` is not changed.
 
 - Its text is `projects.publish.chatsWarning`, pluralised by `count`: "The {{count}} chats in this project are published with it."
 - The warning does not block submission: publishing stays the user's choice.

@@ -1,6 +1,6 @@
 ## Context
 
-See proposal.md for the clean-switch decision and scope. The backend's project folder constant supplies Core listing, locator construction, archive classification and re-upload paths. Frontend route helpers and the reusable project-request adapter each recognise the same terminal folder independently.
+See proposal.md for the clean-switch decision and scope. The backend's project folder constant supplies Core listing, locator construction, archive classification and re-upload paths. Frontend route helpers and the reusable project-request adapter use one shared terminal-folder constant.
 
 The existing project file SDK already takes a relative file path, so no new Core endpoint is needed. BFF endpoints are named for the business resource, not the storage folder.
 
@@ -16,7 +16,7 @@ The existing project file SDK already takes a relative file path, so no new Core
 
 Set `PROJECT_CONVERSATIONS_FOLDER` to `.conversations` in `apps/chat-api/src/projects/utils/project-conversation-id.util.ts`. Retain existing locator validation and the flat-folder rule. All existing consumers continue using this constant: listing, Core reads/writes, deletes, snapshot classification and rebuilding project archives.
 
-The backend parser rejects the former terminal folder. A dotted folder is a convention, not an access-control mechanism; existing Core permissions remain authoritative. A dual-folder mode would add branching without a supported production-data requirement.
+The backend parser rejects the former terminal folder. A dotted folder is a convention, not an access-control mechanism; existing Core permissions remain authoritative. Project chats using `conversations/` already shipped in 1.3.x and 1.4.x behind `PROJECTS_ENABLED`. A dual-folder mode would preserve those chats in the UI, but the user explicitly selected the breaking clean switch instead. The rollout must disclose that old chats remain in Core but are no longer listed, counted or accessible through project-chat operations and old links.
 
 ### 2. Change locators, not business endpoint names
 
@@ -30,7 +30,7 @@ The upstream metadata list changes to `/v2/metadata/projects/{bucket}/{projectPa
 
 Update `apps/chat/src/constants/routes.ts` and its tests to recognise the terminal `.conversations` segment. Keep the route base `/projects/chat/:bucket/*` and segment-wise URL encoding. Earlier project-path segments must remain unchanged, even when named `conversations` or `.conversations`. Update the corresponding route comment in `apps/chat/src/types/routes.ts`.
 
-Update `CONVERSATIONS_SEGMENT` and `splitProjectConversationId` in `libs/chat-hooks/src/project/projects-api-client.ts`, plus project data-source and hook fixtures. No new dependency or shared helper is needed; changing established constants is smaller than introducing a cross-app abstraction.
+`PROJECT_CONVERSATIONS_SEGMENT` in `libs/chat-hooks/src/project/project-conversation.ts`, exported through `@epam/ai-dial-chat-hooks/utils`, is the single frontend folder segment used by both the app's route helpers and `splitProjectConversationId` in `libs/chat-hooks/src/project/projects-api-client.ts`. Keep this dependency-free constant separate from request code so the app's existing utils import does not bring project clients into its route module. A regression test passes one ID through the library splitter, route builder and route parser. No new package dependency or host-owned route knowledge enters the library.
 
 The library keeps its existing narrow generated-client-operation role. Hosts still own client construction, routes, stream base path, CSRF, i18n and viewed-mark callbacks through `apps/chat/src/hooks/projects/project-conversation-data-source.ts`. No host integration moves into the library.
 
@@ -56,12 +56,12 @@ Follow `apps/chat-api/AGENTS.md` for backend verification and `.claude/rules/lib
 
 ## Risks / Trade-offs
 
-- Old development chats and old links become inaccessible as project chats → explicitly approved clean switch; no destructive cleanup.
+- Existing chats from released 1.3.x and 1.4.x deployments with `PROJECTS_ENABLED` on, and their old links, become inaccessible as project chats → explicitly approved compatibility break, disclosed in rollout documentation; no destructive cleanup.
 - A partial rename breaks parsing, streaming or atomic saves → coordinated backend, route and adapter fixtures with integration tests.
 - A blanket text replacement changes BFF routes or arbitrary folder names → classify each occurrence and add tests preserving earlier project-path segments.
 - Dot-prefixed paths might be omitted by a Core deployment's archive/list policy → verify the SDK path and archive behavior in tests; before relying on deployment behavior, perform a manual development smoke test against that Core instance. No live upstream calls are made by unit tests.
-- Reverting code does not migrate newly created hidden-folder chats → document rollback as another development-only convention switch.
+- Reverting code does not migrate newly created hidden-folder chats → code rollback alone does not restore access to both folders.
 
 ## Migration Plan
 
-No migration is performed. Deploy the matching BFF and frontend/library changes together in development. New chats use `.conversations/`; old files remain stored but unsupported as project chats. Rollback restores the old code convention without moving or deleting either folder.
+No migration is performed. Deploy the matching BFF and frontend/library changes together. New chats use `.conversations/`; old files remain stored but unsupported as project chats, including chats created by released versions. Stored IDs and viewed-state keys are not rewritten. Rollback restores the old code convention without moving or deleting either folder.

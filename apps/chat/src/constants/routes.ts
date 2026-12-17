@@ -1,4 +1,7 @@
-import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks/utils';
+import {
+  PROJECT_CONVERSATIONS_SEGMENT,
+  safeDecodeURIComponent,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { ROUTES } from '../types/routes';
 import type { SettingsTabs } from '../types/settings-tabs';
 
@@ -90,7 +93,6 @@ export const getProjectEditRoute = (id: string): string =>
   buildProjectRoute(PROJECT_EDIT_ROUTE_BASE, id);
 
 const PROJECT_CHAT_ROUTE_BASE = `${ROUTES.Projects}/chat`;
-const PROJECT_CONVERSATIONS_SEGMENT = '.conversations';
 
 /**
  * URL of a conversation stored inside a project, from its id

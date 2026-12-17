@@ -1,6 +1,6 @@
 ## Why
 
-Project chats currently live in the visible `conversations/` folder. Use `.conversations/` instead so the project's internal chat files have the requested hidden-folder convention. The application is not in production, and the user explicitly approved a clean switch without migration or backward compatibility.
+Project chats currently live in the visible `conversations/` folder. Use `.conversations/` instead so the project's internal chat files have the requested hidden-folder convention. Project chats already shipped in 1.3.0 and subsequent 1.3.x and 1.4.x releases behind `PROJECTS_ENABLED`; the clean switch is an explicitly approved compatibility break, not a consequence of the feature being unreleased. No migration or backward compatibility is included.
 
 ## What Changes
 
@@ -45,13 +45,16 @@ None.
 - `navigation-routing`: project-chat route helpers use hidden-folder IDs.
 - `project-conversations-ui`: project data-source and navigation examples use hidden-folder IDs while UI behavior stays unchanged.
 - `reusable-project-controllers`: project-request adapters and data sources recognise hidden-folder conversation IDs.
+- `project-view-ui`: the standalone publish-panel requirement names the hidden chat folder included in the project.
 
 ## Impact
 
 Backend project/conversation services, `apps/chat/src/constants/routes.ts`, `apps/chat/src/types/routes.ts`, and headless project helpers in `libs/chat-hooks` are in scope. No UI component or library manifest change is required. `chat-hooks` retains its existing narrow generated-client-operation exception: hosts still supply configured clients, route builders, CSRF accessors and callbacks; no host-owned integration moves into a library.
 
-Core uses the existing project-file endpoints, with `.conversations/` in the file path. Swagger descriptions/examples change, so the OpenAPI client must be regenerated rather than hand-edited. No new API version or frontend API singleton is introduced: BFF routes and DTO structures are unchanged, and application/library callers move together under the explicitly approved pre-production compatibility break.
+Core uses the existing project-file endpoints, with `.conversations/` in the file path. Swagger descriptions/examples change, so the OpenAPI client must be regenerated rather than hand-edited. No new API version or frontend API singleton is introduced: BFF routes and DTO structures are unchanged, and application/library callers must be upgraded together under the explicitly approved compatibility break.
 
-Alternatives considered: keep `conversations/` (does not meet the request); dual-folder compatibility or migration (unneeded and explicitly excluded by the user). The clean switch is the smallest coordinated change.
+Deployments that enabled `PROJECTS_ENABLED` in 1.3.x or 1.4.x can already hold chats under `conversations/`. After this upgrade those chats disappear from project-chat lists and `conversationCount`, and their old links no longer open. Chat cannot read, edit, delete individually or mark those legacy chats viewed. The existing file paths, stored IDs and viewed-state keys are not rewritten or aliased. The files remain readable through Core and in the project ZIP download; whole-project saves preserve them as other content, and deleting the whole project still deletes its files. The rollout description must disclose this impact rather than claim there is no released data to consider.
 
-Rollback restores the old code convention but does not move hidden-folder data back. Existing development chats may be inaccessible after either switch; no production rollout or data migration is included. i18n, RTL, accessibility and responsive rendering are unchanged.
+Alternatives considered: keep `conversations/` (does not meet the request); dual-folder compatibility or migration (would preserve existing chats in the UI, but explicitly excluded by the user). The clean switch is the selected coordinated breaking change.
+
+Rollback restores the old code convention but does not move hidden-folder data back. Existing chats may be inaccessible after either switch; operators must not treat code rollback as a data migration. i18n, RTL, accessibility and responsive rendering are unchanged.
