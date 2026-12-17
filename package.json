@@ -138,7 +138,7 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.40.0",
     "unplugin-swc": "^1.5.9",
-    "vite": "^8.3.5",
+    "vite": "^8.4.4",
     "vite-plugin-dts": "~5.1.2",
     "vite-plugin-svgr": "^5.2.0",
     "vitest": "~4.1.12",
