@@ -270,11 +270,6 @@ const App: FC = () => {
       maxWidth: canvasMaxWidth,
     });
 
-  /* Full width is a desktop mode: below it the canvas falls back to its phone
-     or tablet layout, so the page beside it must show again. */
-  const isCanvasFullWidth =
-    isCanvasOpen && isCanvasFullWidthRequested && !isMobile;
-
   useEffect(() => {
     clearAttachmentCache();
   }, [pathname]);
@@ -282,6 +277,18 @@ const App: FC = () => {
   const matchRoot = useMatch(ROUTES.Root);
   /* A top-level or a project chat; the sidebar highlight below stays `/conversations/` only. */
   const isConversationRoute = !!matchRoot || isConversationPagePath(pathname);
+  /* An overlay host can turn the attachments manager off at runtime, which
+     unmounts the canvas on a conversation route. */
+  const isCanvasRendered =
+    isCanvasMounted &&
+    (isFileManagerRoute ||
+      isProjectPageRoute ||
+      (isConversationRoute && isAttachmentsManagerEnabled));
+  /* Full width is a desktop mode: below it the canvas falls back to its phone
+     or tablet layout, so the page beside it must show again. Without a
+     rendered canvas there is no Exit button, so the page must show too. */
+  const isCanvasFullWidth =
+    isCanvasRendered && isCanvasOpen && isCanvasFullWidthRequested && !isMobile;
   const activeConversationId = useMemo(() => {
     const prefix = `${ROUTES.Conversations}/`;
     if (!pathname.startsWith(prefix)) return;
@@ -673,113 +680,104 @@ const App: FC = () => {
             </Suspense>
           )}
         </ActiveScheduledTaskProvider>
-        {isCanvasMounted &&
-          (isFileManagerRoute ||
-            isProjectPageRoute ||
-            (isConversationRoute && isAttachmentsManagerEnabled)) && (
-            <Suspense fallback={null}>
-              <McpAppCanvasContainer
-                loadPdf={loadPdf}
-                onVisualizerSendMessage={handleCanvasVisualizerSendMessage}
-                labels={{
-                  ariaLabel: t(AttachmentCanvasI18nKeys.AriaLabel),
-                  closeLabel: t(AttachmentCanvasI18nKeys.CloseLabel),
-                  fullWidthLabel: t(AttachmentCanvasI18nKeys.FullWidthLabel),
-                  exitFullWidthLabel: t(
-                    AttachmentCanvasI18nKeys.ExitFullWidthLabel,
-                  ),
-                  resizeLabel: t(SidebarI18nKeys.ResizePanel),
-                  visualizerErrorLabel: t(
-                    AttachmentCanvasI18nKeys.VisualizerLoadErrorLabel,
-                  ),
-                  downloadLabel: t(AttachmentCanvasI18nKeys.DownloadLabel),
-                  unsupportedLabel: t(
-                    AttachmentCanvasI18nKeys.UnsupportedLabel,
-                  ),
-                  loadErrorLabel: t(AttachmentCanvasI18nKeys.LoadErrorLabel),
-                  loadErrorRetryLabel: t(ButtonsI18nKeys.Retry),
-                  forbiddenErrorLabel: t(
-                    AttachmentCanvasI18nKeys.ForbiddenErrorLabel,
-                  ),
-                  copyTextLabel: t(ButtonsI18nKeys.CopyText),
-                  copiedTextLabel: t(ButtonsI18nKeys.Copied),
-                  copyMarkdownLabel: t(ButtonsI18nKeys.CopyAsMarkdown),
-                  copiedMarkdownLabel: t(ButtonsI18nKeys.Copied),
-                  copyJsonLabel: t(ButtonsI18nKeys.CopyAsJson),
-                  copiedJsonLabel: t(ButtonsI18nKeys.Copied),
-                  htmlFrameBlockedLabel: t(
-                    AttachmentCanvasI18nKeys.HtmlFrameBlocked,
-                  ),
-                  htmlOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
-                  htmlViewSourceLabel: t(
-                    AttachmentCanvasI18nKeys.HtmlViewSource,
-                  ),
-                  htmlViewRenderedLabel: t(
-                    AttachmentCanvasI18nKeys.HtmlViewRendered,
-                  ),
-                  pdfThumbnailsLabel: t(
-                    AttachmentCanvasI18nKeys.PdfThumbnailsLabel,
-                  ),
-                  pdfShowThumbnailsLabel: t(
-                    AttachmentCanvasI18nKeys.PdfShowThumbnailsLabel,
-                  ),
-                  pdfHideThumbnailsLabel: t(
-                    AttachmentCanvasI18nKeys.PdfHideThumbnailsLabel,
-                  ),
-                  pdfPageNumberLabel: t(
-                    AttachmentCanvasI18nKeys.PdfPageNumberLabel,
-                  ),
-                  mcpAppReloadLabel: t(ButtonsI18nKeys.Reload),
-                  pdfContentLoadingLabel: t(
-                    AttachmentCanvasI18nKeys.PdfContentLoadingLabel,
-                  ),
-                  pdfContentErrorLabel: t(
-                    AttachmentCanvasI18nKeys.PdfContentErrorLabel,
-                  ),
-                  pdfContentRetryLabel: t(ButtonsI18nKeys.Retry),
-                  xlsxFormulaLabel: t(
-                    AttachmentCanvasI18nKeys.XlsxFormulaLabel,
-                  ),
-                  codeContentLoadingLabel: t(
-                    AttachmentCanvasI18nKeys.CodeContentLoadingLabel,
-                  ),
-                  codeContentErrorLabel: t(
-                    AttachmentCanvasI18nKeys.CodeContentErrorLabel,
-                  ),
-                  codeContentRetryLabel: t(ButtonsI18nKeys.Retry),
-                  tableCopyLabel: t(ButtonsI18nKeys.Copy),
-                  tableCopiedLabel: t(ButtonsI18nKeys.Copied),
-                  tableDownloadCsvLabel: t(ButtonsI18nKeys.DownloadAsCsv),
-                  codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),
-                  codeBlockCopiedLabel: t(ButtonsI18nKeys.Copied),
-                  codeBlockDownloadLabel: t(ButtonsI18nKeys.Download),
-                  tableScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableTable),
-                  mathScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableFormula),
-                  ooxmlHighlightsLabel: t(
-                    AttachmentCanvasI18nKeys.OoxmlHighlightsLabel,
-                  ),
-                  ooxmlHighlightNavigatedLabel: t(
-                    AttachmentCanvasI18nKeys.OoxmlHighlightNavigatedLabel,
-                  ),
-                  loadingLabel: t(AttachmentCanvasI18nKeys.PreviewLoadingLabel),
-                }}
-                /* The project pages have no sources panel for the toggle to drive. */
-                leftActions={
-                  isMobile && !isProjectPageRoute ? (
-                    <SourcesSidebarToggle />
-                  ) : undefined
-                }
-                isMobile={isMobile}
-                isBoundedOverlay={isTablet}
-                defaultWidth={canvasDefaultWidth}
-                minWidth={canvasMinWidth}
-                maxWidth={canvasMaxWidth}
-                isFullWidthToggleEnabled
-                codeBlockTheme={codeBlockTheme}
-                configurePdfWorker={configurePdfWorker}
-              />
-            </Suspense>
-          )}
+        {isCanvasRendered && (
+          <Suspense fallback={null}>
+            <McpAppCanvasContainer
+              loadPdf={loadPdf}
+              onVisualizerSendMessage={handleCanvasVisualizerSendMessage}
+              labels={{
+                ariaLabel: t(AttachmentCanvasI18nKeys.AriaLabel),
+                closeLabel: t(AttachmentCanvasI18nKeys.CloseLabel),
+                fullWidthLabel: t(AttachmentCanvasI18nKeys.FullWidthLabel),
+                exitFullWidthLabel: t(
+                  AttachmentCanvasI18nKeys.ExitFullWidthLabel,
+                ),
+                resizeLabel: t(SidebarI18nKeys.ResizePanel),
+                visualizerErrorLabel: t(
+                  AttachmentCanvasI18nKeys.VisualizerLoadErrorLabel,
+                ),
+                downloadLabel: t(AttachmentCanvasI18nKeys.DownloadLabel),
+                unsupportedLabel: t(AttachmentCanvasI18nKeys.UnsupportedLabel),
+                loadErrorLabel: t(AttachmentCanvasI18nKeys.LoadErrorLabel),
+                loadErrorRetryLabel: t(ButtonsI18nKeys.Retry),
+                forbiddenErrorLabel: t(
+                  AttachmentCanvasI18nKeys.ForbiddenErrorLabel,
+                ),
+                copyTextLabel: t(ButtonsI18nKeys.CopyText),
+                copiedTextLabel: t(ButtonsI18nKeys.Copied),
+                copyMarkdownLabel: t(ButtonsI18nKeys.CopyAsMarkdown),
+                copiedMarkdownLabel: t(ButtonsI18nKeys.Copied),
+                copyJsonLabel: t(ButtonsI18nKeys.CopyAsJson),
+                copiedJsonLabel: t(ButtonsI18nKeys.Copied),
+                htmlFrameBlockedLabel: t(
+                  AttachmentCanvasI18nKeys.HtmlFrameBlocked,
+                ),
+                htmlOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
+                htmlViewSourceLabel: t(AttachmentCanvasI18nKeys.HtmlViewSource),
+                htmlViewRenderedLabel: t(
+                  AttachmentCanvasI18nKeys.HtmlViewRendered,
+                ),
+                pdfThumbnailsLabel: t(
+                  AttachmentCanvasI18nKeys.PdfThumbnailsLabel,
+                ),
+                pdfShowThumbnailsLabel: t(
+                  AttachmentCanvasI18nKeys.PdfShowThumbnailsLabel,
+                ),
+                pdfHideThumbnailsLabel: t(
+                  AttachmentCanvasI18nKeys.PdfHideThumbnailsLabel,
+                ),
+                pdfPageNumberLabel: t(
+                  AttachmentCanvasI18nKeys.PdfPageNumberLabel,
+                ),
+                mcpAppReloadLabel: t(ButtonsI18nKeys.Reload),
+                pdfContentLoadingLabel: t(
+                  AttachmentCanvasI18nKeys.PdfContentLoadingLabel,
+                ),
+                pdfContentErrorLabel: t(
+                  AttachmentCanvasI18nKeys.PdfContentErrorLabel,
+                ),
+                pdfContentRetryLabel: t(ButtonsI18nKeys.Retry),
+                xlsxFormulaLabel: t(AttachmentCanvasI18nKeys.XlsxFormulaLabel),
+                codeContentLoadingLabel: t(
+                  AttachmentCanvasI18nKeys.CodeContentLoadingLabel,
+                ),
+                codeContentErrorLabel: t(
+                  AttachmentCanvasI18nKeys.CodeContentErrorLabel,
+                ),
+                codeContentRetryLabel: t(ButtonsI18nKeys.Retry),
+                tableCopyLabel: t(ButtonsI18nKeys.Copy),
+                tableCopiedLabel: t(ButtonsI18nKeys.Copied),
+                tableDownloadCsvLabel: t(ButtonsI18nKeys.DownloadAsCsv),
+                codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),
+                codeBlockCopiedLabel: t(ButtonsI18nKeys.Copied),
+                codeBlockDownloadLabel: t(ButtonsI18nKeys.Download),
+                tableScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableTable),
+                mathScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableFormula),
+                ooxmlHighlightsLabel: t(
+                  AttachmentCanvasI18nKeys.OoxmlHighlightsLabel,
+                ),
+                ooxmlHighlightNavigatedLabel: t(
+                  AttachmentCanvasI18nKeys.OoxmlHighlightNavigatedLabel,
+                ),
+                loadingLabel: t(AttachmentCanvasI18nKeys.PreviewLoadingLabel),
+              }}
+              /* The project pages have no sources panel for the toggle to drive. */
+              leftActions={
+                isMobile && !isProjectPageRoute ? (
+                  <SourcesSidebarToggle />
+                ) : undefined
+              }
+              isMobile={isMobile}
+              isBoundedOverlay={isTablet}
+              defaultWidth={canvasDefaultWidth}
+              minWidth={canvasMinWidth}
+              maxWidth={canvasMaxWidth}
+              isFullWidthToggleEnabled
+              codeBlockTheme={codeBlockTheme}
+              configurePdfWorker={configurePdfWorker}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );

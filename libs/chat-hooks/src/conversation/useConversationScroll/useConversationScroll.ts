@@ -363,6 +363,13 @@ export const useConversationScroll = <T>({
     if (!content) return;
     const observer = new ResizeObserver(() => {
       /*
+       * A hidden scroller (`display: none` on an ancestor, e.g. the page behind
+       * a full-width canvas) reports zero-size boxes, which would read as
+       * "at the bottom" and scroll there once it shows again. Keep the state
+       * from before it was hidden instead.
+       */
+      if (containerRef.current?.clientHeight === 0) return;
+      /*
        * Follows a still-at-bottom viewport down when content grows, or the
        * viewport shrinks, outside an active turn (e.g. an MCP app preview
        * finishing its async load/resize) — see `openspec/changes/archive/2026-09-30-mcp-apps-support/design.md` D25. Skipped while the spacer owns

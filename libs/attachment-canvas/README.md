@@ -176,7 +176,7 @@ Pass `onToggleFullWidth` to show a full-width toggle as the last header action, 
   labels={{ ariaLabel: 'Attachment preview' }}
   isFullWidth={isFullWidth}
   onToggleFullWidth={() => setIsFullWidth((value) => !value)}
-/>;
+/>
 ```
 
 ### AttachmentCanvasBody

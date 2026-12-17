@@ -162,7 +162,7 @@ are introduced.
 Turning resizing off must not remount the canvas body, so the switch happens in
 the kit, not by dropping the wrapper:
 
-- **`@epam/ai-dial-ui-kit`** (separate repo, `c:\projects\ai-dial-ui-kit`):
+- **`@epam/ai-dial-ui-kit`** (separate repo, `epam/ai-dial-ui-kit`):
   `ResizableContainer` gets `disabled?: boolean` — the same `Resizable` stays
   mounted with its handles off and a controlled `100%` width, ignoring
   `minWidth`/`maxWidth`/`width`; re-enabling restores the previous width.
