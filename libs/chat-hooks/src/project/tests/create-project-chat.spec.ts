@@ -12,7 +12,7 @@ import {
 
 const PROJECT_ID = 'projects/a1b2c3/q4';
 const CREATED = {
-  id: `${PROJECT_ID}/conversations/gpt-4o__Draft__1`,
+  id: `${PROJECT_ID}/.conversations/gpt-4o__Draft__1`,
   name: 'gpt-4o__Draft__1',
 } as ConversationResponseDto;
 const REQUEST = {

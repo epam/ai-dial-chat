@@ -5,7 +5,7 @@ import {
   toConversationRequestPath,
 } from '../utils/conversation.utils';
 
-const LOCATOR = 'projects/z9y8x7/research/conversations/gpt-4o__Hi__1';
+const LOCATOR = 'projects/z9y8x7/research/.conversations/gpt-4o__Hi__1';
 
 describe('qualifySessionConversationPath', () => {
   it.each([
@@ -24,9 +24,9 @@ describe('qualifySessionConversationPath', () => {
     [
       'still prefixes a path that only looks like a project folder',
       {
-        path: 'projects/a/b/conversations/x/y',
+        path: 'projects/a/b/.conversations/x/y',
         bucket: 'b1',
-        expected: 'b1/projects/a/b/conversations/x/y',
+        expected: 'b1/projects/a/b/.conversations/x/y',
       },
     ],
   ])('%s', (_name, { path, bucket, expected }) => {

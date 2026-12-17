@@ -110,7 +110,7 @@ export const runConditionalUpdate = async (
 
 /**
  * Reads and writes conversations in DIAL Core. A project conversation
- * locator (`projects/{bucket}/{path}/conversations/{name}`) is routed to
+ * locator (`projects/{bucket}/{path}/.conversations/{name}`) is routed to
  * {@link ProjectConversationStore} at the top of every method, with the
  * `bucket` argument ignored: the locator names its own bucket, which for a
  * shared or organization project is not the session bucket.

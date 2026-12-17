@@ -8247,13 +8247,13 @@ export interface ProjectContextFileDto {
  */
 export interface ProjectConversationItemDto {
   /**
-   * Locator of the conversation, `projects/{bucket}/{projectPath}/conversations/{name}`; it is the conversation id.
+   * Locator of the conversation, `projects/{bucket}/{projectPath}/.conversations/{name}`; it is the conversation id.
    * @type {string}
    * @memberof ProjectConversationItemDto
    */
   id: string;
   /**
-   * File name under the project `conversations/` folder.
+   * File name under the project `.conversations/` folder.
    * @type {string}
    * @memberof ProjectConversationItemDto
    */
@@ -8309,7 +8309,7 @@ export interface ProjectConversationListResponseDto {
  */
 export interface ProjectConversationTitlesBodyDto {
   /**
-   * File names under the project `conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.
+   * File names under the project `.conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.
    * @type {Array<string>}
    * @memberof ProjectConversationTitlesBodyDto
    */

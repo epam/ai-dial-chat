@@ -25,7 +25,7 @@ describe('SourcesSidebarToggle', () => {
 
   it.each([
     '/conversations/a1b2c3/x',
-    '/projects/chat/a1b2c3/q4/conversations/x',
+    '/projects/chat/a1b2c3/q4/.conversations/x',
   ])('renders on the conversation page %s', (path) => {
     renderAt(path);
 
