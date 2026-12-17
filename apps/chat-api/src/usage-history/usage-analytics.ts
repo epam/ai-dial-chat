@@ -17,11 +17,13 @@ import {
   readDialAnalyticsData,
 } from '../dial/dial-analytics-result';
 import {
-  BUDGET_FIELDS,
+  BUDGET_ASSIGNMENT_FIELD,
+  budgetFields,
   CLIENT_TYPE_FIELD,
   HOURLY_CLIENT_TYPE_FIELD,
   HOURLY_SOURCE,
   HOURLY_TOKEN_FIELDS,
+  isBudgetInstance,
   LOG_SOURCE,
   ROOT_DEPLOYMENT_FIELD,
   SESSION_FIELDS,
@@ -32,6 +34,7 @@ import {
   toStructuredQuery,
   USAGE_HOURLY_ENTITY,
   USAGE_LOG_ENTITY,
+  type UsageBudgetRequest,
   type UsageQuery,
   type UsageSource,
 } from './queries/usage-history.queries';
@@ -62,14 +65,20 @@ export const OWN_ROWS_HINT =
   'without the filter';
 
 /*
- * Appended to the `budget_unsupported` warn of the routes that filter on
- * `budget_policy`, which ADAS marks sensitive (Postgres V59): a caller without
- * the clearance does not see it.
+ * Appended to the `budget_unsupported` warn of a budget named by cost object
+ * and policy: its filter reads `budget_policy`, which ADAS marks sensitive
+ * (Postgres V59), so a caller without the clearance does not see it.
  */
-export const BUDGET_COLUMNS_HINT =
+const BUDGET_COLUMNS_HINT =
   'ADAS 0.23.3 or later stores them, and `budget_policy` is sensitive: the `*` grant on ' +
   'dial_usage_log needs the `sensitive` clearance, with a `columns` allowlist that keeps it to ' +
   "`budget_policy` (see the chat-api README, 'Columns each feature reads')";
+
+/* The same for a budget named by its instance id, which also reads `budget_assignment`. */
+const BUDGET_INSTANCE_HINT =
+  '`budget_assignment` and `budget_policy` are sensitive: the `*` grant on dial_usage_log needs ' +
+  'the `sensitive` clearance and both in its `columns` allowlist, once SYNC_SENSITIVE_COLUMNS is ' +
+  "known to write them (see the chat-api README, 'Columns each feature reads')";
 
 /**
  * What happened to a DIAL Analytics call, for a log line: the raw ADAS status
@@ -87,14 +96,14 @@ export const isRefusal = (error: unknown): boolean =>
   error instanceof UnauthorizedException || error instanceof ForbiddenException;
 
 /**
- * Outcome of schema discovery: whether the client-identity field, the budget
- * columns and the root column are visible, and which of the columns the token
- * totals read are not (empty when all are); `error` is set when the schema
- * read failed.
+ * Outcome of schema discovery: whether the client-identity field and the root
+ * column are visible, and which of the columns the requested budget and the
+ * token totals read are not (empty when all are, or without a budget);
+ * `error` is set when the schema read failed.
  */
 export interface SchemaDiscovery {
   exposed: boolean;
-  budgetColumns: boolean;
+  missingBudgetColumns: string[];
   rootColumn: boolean;
   missingTokenColumns: string[];
   error?: unknown;
@@ -120,14 +129,37 @@ const missingFrom = (
   fields: readonly string[],
 ): string[] => fields.filter((name) => !names.has(name));
 
-/** Which optional usage-log columns the caller's schema lists. */
+/* The columns of the requested budget `names` does not list; none without a budget. */
+const missingBudgetFrom = (
+  names: ReadonlySet<string>,
+  budget: UsageBudgetRequest | undefined,
+): string[] => (budget ? missingFrom(names, budgetFields(budget)) : []);
+
+/**
+ * Why the caller's schema of the usage log cannot answer for `budget`, as the
+ * rest of a `budget_unsupported` log line. It names columns and the grant,
+ * never the requested budget.
+ * @param missing the budget's columns the schema does not list.
+ */
+export const describeMissingBudgetColumns = (
+  budget: UsageBudgetRequest,
+  missing: readonly string[],
+): string =>
+  isBudgetInstance(budget)
+    ? "the caller's DIAL Analytics schema of dial_usage_log does not list " +
+      `${missing.join(', ')}; ${BUDGET_INSTANCE_HINT}`
+    : "the caller's DIAL Analytics schema of dial_usage_log has no budget columns " +
+      `(ai-dial-analytics V18, ai-dial-core#2308); ${BUDGET_COLUMNS_HINT}`;
+
+/** Which columns of the request the caller's schema of the usage log lists. */
 export const discoverUsageSchema = (
   schema: QueryEntitySchemaDto,
+  budget?: UsageBudgetRequest,
 ): SchemaDiscovery => {
   const names = schemaFieldNames(schema);
   return {
     exposed: names.has(CLIENT_TYPE_FIELD),
-    budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
+    missingBudgetColumns: missingBudgetFrom(names, budget),
     rootColumn: names.has(ROOT_DEPLOYMENT_FIELD),
     missingTokenColumns: missingFrom(names, TOKEN_FIELDS),
   };
@@ -135,13 +167,13 @@ export const discoverUsageSchema = (
 
 /**
  * What the sessions route needs from the caller's schema of the usage log:
- * the session columns it cannot answer without, the budget columns, and the
+ * the session columns it cannot answer without, the requested budget's, and the
  * columns of the optional per-session token sums and MCP count. Lists are
  * empty when every column is listed.
  */
 export interface SessionSchemaDiscovery {
   missingSessionColumns: string[];
-  budgetColumns: boolean;
+  missingBudgetColumns: string[];
   missingTokenColumns: string[];
   missingMcpColumns: string[];
 }
@@ -153,11 +185,12 @@ export interface SessionSchemaDiscovery {
  */
 export const discoverSessionSchema = (
   schema: QueryEntitySchemaDto,
+  budget?: UsageBudgetRequest,
 ): SessionSchemaDiscovery => {
   const names = schemaFieldNames(schema);
   return {
     missingSessionColumns: missingFrom(names, SESSION_FIELDS),
-    budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
+    missingBudgetColumns: missingBudgetFrom(names, budget),
     missingTokenColumns: missingFrom(names, SESSION_TOKEN_FIELDS),
     missingMcpColumns: missingFrom(names, SESSION_MCP_FIELDS),
   };
@@ -241,6 +274,31 @@ export const readHourlySchema = (
 ): Promise<QueryEntitySchemaDto> =>
   readEntitySchema(analytics, accessToken, USAGE_HOURLY_ENTITY, '404');
 
+/*
+ * What to do about required columns the rollup's schema hides. The assignment
+ * is apart: hours written before the rollup had it hold none, so granting it
+ * before they are rebuilt would drop calls from a history without an error.
+ */
+const hourlyGrantHint = (missing: readonly string[]): string => {
+  const others = missing.filter((name) => name !== BUDGET_ASSIGNMENT_FIELD);
+  return [
+    ...(others.length > 0
+      ? [
+          `grant ${others.length === missing.length ? 'them' : others.join(', ')} on ` +
+            `${USAGE_HOURLY_ENTITY} as on ${USAGE_LOG_ENTITY} ` +
+            "(see the chat-api README, 'Columns each feature reads')",
+        ]
+      : []),
+    ...(others.length < missing.length
+      ? [
+          `grant ${BUDGET_ASSIGNMENT_FIELD} on ${USAGE_HOURLY_ENTITY} only once the table has it ` +
+            '(ai-dial-analytics#133) and its past hours are rebuilt ' +
+            "(see the chat-api README, 'ADAS prerequisites', 11)",
+        ]
+      : []),
+  ].join('; ');
+};
+
 /** The source one request reads, and the rollup's optional columns when it reads the rollup. */
 export interface UsageSourceChoice {
   source: UsageSource;
@@ -252,7 +310,8 @@ export interface UsageSourceChoice {
  * Chooses the source of one history or totals request from the caller's
  * schema of the hourly rollup: the rollup when it lists every `required`
  * column; `dial_usage_log` when ADAS has no such entity for the caller (`404`)
- * or a required column is hidden (one `warn` naming them). Any other failed
+ * or a required column is hidden (one `warn` naming them, or `debug` when it is
+ * only `budget_assignment`). Any other failed
  * schema read is rethrown, for the caller to map with reportSchemaFailure: a
  * refusal is `forbidden`, anything else `unavailable`, and the heavy log scan
  * is never the answer to a failing ADAS. Logs the choice at `debug`. See
@@ -279,11 +338,14 @@ export const chooseUsageSource = async (
   }
   const hourly = discoverHourlySchema(schema, required);
   if (hourly.missingRequired.length > 0) {
-    logger.warn(
+    /* No grant adds the assignment before the rollup has it, so alone it is no warning. */
+    const isActionable = hourly.missingRequired.some(
+      (name) => name !== BUDGET_ASSIGNMENT_FIELD,
+    );
+    logger[isActionable ? 'warn' : 'debug'](
       `${subject} reads ${USAGE_LOG_ENTITY}: the caller's DIAL Analytics schema of ` +
         `${USAGE_HOURLY_ENTITY} does not list ${hourly.missingRequired.join(', ')}; ` +
-        `grant them on ${USAGE_HOURLY_ENTITY} as on ${USAGE_LOG_ENTITY} ` +
-        "(see the chat-api README, 'Columns each feature reads')",
+        hourlyGrantHint(hourly.missingRequired),
     );
     return { source: LOG_SOURCE };
   }

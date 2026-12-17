@@ -11,6 +11,7 @@ import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { GetUserUsageSessionsQueryDto } from './dto/get-user-usage-sessions-query.dto';
 import { UserUsageSessionsResponseDto } from './dto/user-usage-sessions-response.dto';
+import { toBudgetRequest } from './queries/usage-history.queries';
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import { UsageSessionsService } from './usage-sessions.service';
 
@@ -57,7 +58,9 @@ export class UserUsageSessionsController {
       'so its figures differ from the usage history, which counts root spans. At most the 100 ' +
       'latest sessions are listed, and `truncated` says whether more exist. With `costObject` and ' +
       '`policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model ' +
-      "calls that budget paid for. The BFF forwards the caller's session access token to ADAS, " +
+      'calls that budget paid for; with `budget` instead (the instance id of a `budgets` entry of ' +
+      '`GET /user/budgets`), whatever policy it had at the time. ' +
+      "The BFF forwards the caller's session access token to ADAS, " +
       "and every query keeps only the caller's own rows (`user_hash = caller.user_hash`). Without " +
       'the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS ' +
       'cannot answer, the response is still `200`, with `available: false` and a `reason`. Not ' +
@@ -74,8 +77,8 @@ export class UserUsageSessionsController {
     description:
       'Neither or both of `period` and `date`; a repeated or unknown `period`; a repeated, ' +
       'malformed, impossible, future `date` or one before the first day of the previous UTC ' +
-      'month; only one of `costObject` and `policy`, an empty or over-long one; or an unexpected ' +
-      'query parameter',
+      'month; only one of `costObject` and `policy`, `budget` with either of them, an empty or ' +
+      'over-long one; or an unexpected query parameter',
   })
   @ApiResponse({
     status: 401,
@@ -86,16 +89,11 @@ export class UserUsageSessionsController {
     @Query() query: GetUserUsageSessionsQueryDto,
   ): Promise<UserUsageSessionsResponseDto> {
     const { at } = req.user as SessionUser;
-    const { period, date, costObject, policy } = query;
-    /* The DTO validates both budget parameters as soon as either is present. */
-    const budget =
-      costObject !== undefined && policy !== undefined
-        ? { costObject, policy }
-        : undefined;
+    const { period, date } = query;
     return this.usageSessionsService.getUsageSessions(
       at,
       toSpan(period, date),
-      budget,
+      toBudgetRequest(query),
     );
   }
 }

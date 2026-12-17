@@ -86,6 +86,7 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
       'date',
       'costObject',
       'policy',
+      'budget',
     ]);
     expect(parameters[0]).toMatchObject({ in: 'query', required: false });
     expect(refOf(parameters[0].schema)).toBe(
@@ -104,6 +105,17 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
         maxLength: 1024,
       });
     }
+  });
+
+  it('echoes the budget as UsageSessionsBudgetDto with every field optional, as the request named it', () => {
+    const budget = schemas['UsageSessionsBudgetDto'];
+
+    expect(budget.required).toBeUndefined();
+    expect(Object.keys(budget.properties ?? {}).sort()).toEqual([
+      'budget',
+      'costObject',
+      'policy',
+    ]);
   });
 
   it('returns UserUsageSessionsResponseDto with available as the only required field', () => {

@@ -1,3 +1,4 @@
+import { SIDEBAR_CLASS } from '@epam/ai-dial-sidebar';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -75,6 +76,33 @@ describe('AttachmentCanvas', () => {
   it('shows the file name as the panel title', () => {
     render(<AttachmentCanvas {...defaultProps} />);
     expect(screen.getByText('notes.txt')).toBeDefined();
+  });
+
+  it.each([false, true])(
+    'renders the header without a divider when isMobile is %s',
+    (isMobile) => {
+      render(<AttachmentCanvas {...defaultProps} isMobile={isMobile} />);
+      const header = closestWithClass(
+        screen.getByRole('button', { name: /close/i }),
+        SIDEBAR_CLASS.header,
+      );
+      expect(header).not.toBeNull();
+      expect(header?.classList.contains('border-b')).toBe(false);
+    },
+  );
+
+  it('preserves a host-supplied header border', () => {
+    render(
+      <AttachmentCanvas
+        {...defaultProps}
+        styles={{ panelStyles: { headerClassName: 'border-b' } }}
+      />,
+    );
+    const header = closestWithClass(
+      screen.getByRole('button', { name: /close/i }),
+      SIDEBAR_CLASS.header,
+    );
+    expect(header?.classList.contains('border-b')).toBe(true);
   });
 
   it('renders plain text content', () => {

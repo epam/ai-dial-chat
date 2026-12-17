@@ -343,6 +343,32 @@ describe('ProjectView', () => {
     expect(onTogglePin).not.toHaveBeenCalled();
   });
 
+  it('places Share beside Pin in the desktop header', async () => {
+    const { onShare } = renderView();
+    const pin = screen.getByRole('button', { name: 'Pin' });
+    const share = screen.getByRole('button', { name: 'Share' });
+
+    expect(share.className).toBe(pin.className);
+    await userEvent.click(share);
+    expect(onShare).toHaveBeenCalledOnce();
+  });
+
+  it('offers Publish from the desktop more-actions menu', async () => {
+    const { onPublish } = renderView();
+    const [desktopTrigger] = screen.getAllByRole('button', {
+      name: 'More actions',
+    });
+
+    await userEvent.click(desktopTrigger);
+    await userEvent.click(
+      within(await screen.findByRole('menu')).getByRole('menuitem', {
+        name: 'Publish',
+      }),
+    );
+
+    expect(onPublish).toHaveBeenCalledOnce();
+  });
+
   it('leads the mobile more-actions menu with Publish and Edit', async () => {
     renderView();
 
@@ -369,13 +395,22 @@ describe('ProjectView', () => {
     ]);
   });
 
-  it('offers Unpublish in place of Publish when onUnpublish is supplied', async () => {
+  it('offers Unpublish in place of Publish in the desktop more-actions menu', async () => {
     const onUnpublish = vi.fn();
     const onPublish = vi.fn();
     renderView({ onPublish, onUnpublish });
 
-    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
+    const [desktopTrigger] = screen.getAllByRole('button', {
+      name: 'More actions',
+    });
+    await userEvent.click(desktopTrigger);
+    const menu = await screen.findByRole('menu');
+    expect(
+      within(menu).queryByRole('menuitem', { name: 'Publish' }),
+    ).toBeNull();
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: 'Unpublish' }),
+    );
     expect(onUnpublish).toHaveBeenCalledOnce();
     expect(onPublish).not.toHaveBeenCalled();
   });
@@ -404,13 +439,19 @@ describe('ProjectView', () => {
     expect(onUnpublish).toHaveBeenCalledOnce();
   });
 
-  it('uses the host Unpublish label when one is supplied', () => {
+  it('uses the host Unpublish label when one is supplied', async () => {
     renderView({
       onUnpublish: vi.fn(),
       labels: { ...labels, unpublishLabel: 'Retirer' },
     });
 
-    expect(screen.getByRole('button', { name: 'Retirer' })).toBeTruthy();
+    const [desktopTrigger] = screen.getAllByRole('button', {
+      name: 'More actions',
+    });
+    await userEvent.click(desktopTrigger);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Retirer' }),
+    ).toBeTruthy();
   });
 
   it('renders no Unpublish control without onUnpublish', async () => {
@@ -489,15 +530,21 @@ describe('ProjectView', () => {
     expect(onBack).not.toHaveBeenCalled();
   });
 
-  it('offers Share, Download and Delete in the more-actions menu', async () => {
-    const { onDownload } = renderView();
+  it('keeps Share in the header and offers Publish, Download and Delete in the desktop menu', async () => {
+    const { onDownload, onShare } = renderView();
+    const share = screen.getByRole('button', { name: 'Share' });
+    await userEvent.click(share);
+    expect(onShare).toHaveBeenCalledOnce();
 
     await userEvent.click(
       screen.getAllByRole('button', { name: 'More actions' })[0],
     );
     const menu = await screen.findByRole('menu');
 
-    expect(within(menu).getByRole('menuitem', { name: 'Share' })).toBeTruthy();
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Publish' }),
+    ).toBeTruthy();
+    expect(within(menu).queryByRole('menuitem', { name: 'Share' })).toBeNull();
     expect(within(menu).getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
     await userEvent.click(
       within(menu).getByRole('menuitem', { name: 'Download' }),

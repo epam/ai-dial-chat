@@ -127,6 +127,18 @@ describe('UserUsageHistoryController (integration)', () => {
         `?period=today&costObject=eng&policy=${'p'.repeat(1025)}`,
       ],
       ['a repeated policy', '?period=today&costObject=eng&policy=a&policy=b'],
+      ['an empty budget', '?period=today&budget='],
+      ['an over-long budget', `?period=today&budget=${'b'.repeat(1025)}`],
+      ['a repeated budget', '?period=today&budget=eng%2Fa&budget=eng%2Fb'],
+      [
+        'a budget with a cost object',
+        '?period=today&budget=eng%2Fa&costObject=eng',
+      ],
+      ['a budget with a policy', '?period=today&budget=eng%2Fa&policy=p'],
+      [
+        'a budget with a cost object and a policy',
+        '?period=today&budget=eng%2Fa&costObject=eng&policy=p',
+      ],
     ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
       await request(app?.getHttpServer())
         .get(`${HISTORY_PATH}${query}`)
@@ -551,6 +563,47 @@ describe('UserUsageHistoryController (integration)', () => {
         expect(JSON.stringify(recorded.body)).toContain(
           '"value":"policies/company/pro"',
         );
+      }
+    });
+
+    it('narrows the queries to the requested budget instance and echoes it', async () => {
+      const base = adas();
+      setLogHandler((recorded) =>
+        recorded.path === '/v1/queries/entities/schema/dial_usage_log'
+          ? ok({
+              fields: [
+                { name: 'deployment' },
+                { name: 'budget_assignment' },
+                { name: 'budget_policy' },
+                { name: 'budget_outcome' },
+              ],
+            })
+          : base(recorded),
+      );
+
+      const response = await request(app?.getHttpServer())
+        .get(`${HISTORY_PATH}?period=today&budget=engineering%2Falice`)
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        available: true,
+        totals: { spend: 0.25, requests: 2 },
+      });
+      expect(response.body.budget).toEqual({
+        budget: 'engineering/alice',
+        breakdown: 'model',
+      });
+      const executed = analytics.requests.filter(
+        (recorded) => recorded.path === '/v1/queries/execute',
+      );
+      expect(executed.length).toBeGreaterThan(0);
+      for (const recorded of executed) {
+        const literals = JSON.stringify(recorded.body).split(
+          '{"type":"value","value_type":"string","value":"engineering/alice"}',
+        );
+        /* The assignment and the self-applying policy, and nowhere else. */
+        expect(literals).toHaveLength(3);
+        expect(literals.join('')).not.toContain('engineering/alice');
       }
     });
 

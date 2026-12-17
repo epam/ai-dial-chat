@@ -17,8 +17,8 @@ import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import { UsageSessionsUnavailableReason } from './types/usage-sessions-unavailable-reason';
 import {
-  BUDGET_COLUMNS_HINT,
   describeAnalyticsOutcome,
+  describeMissingBudgetColumns,
   discoverSessionSchema,
   readUsageSchema,
   reportQueryFailure,
@@ -118,6 +118,7 @@ export class UsageSessionsService {
     try {
       discovery = discoverSessionSchema(
         await readUsageSchema(this.analytics, accessToken),
+        budget,
       );
     } catch (error) {
       return unavailable(
@@ -135,11 +136,10 @@ export class UsageSessionsService {
       );
       return unavailable(UsageSessionsUnavailableReason.SessionsUnsupported);
     }
-    if (budget && !discovery.budgetColumns) {
+    if (budget && discovery.missingBudgetColumns.length > 0) {
       this.logger.warn(
-        `${subject} for a budget unsupported: the caller's DIAL Analytics schema of ` +
-          'dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308); ' +
-          BUDGET_COLUMNS_HINT,
+        `${subject} for a budget unsupported: ` +
+          describeMissingBudgetColumns(budget, discovery.missingBudgetColumns),
       );
       return unavailable(UsageSessionsUnavailableReason.BudgetUnsupported);
     }
