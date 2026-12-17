@@ -305,7 +305,6 @@ const CatalogView: FC<Props> = ({
   }, [isPromptsEnabled, promptsError, showErrorNotification, t]);
 
   const {
-    quickAppDeploymentIds,
     catalogItems,
     visibleCatalogItems,
     reconciledFilterTopics,
@@ -532,7 +531,6 @@ const CatalogView: FC<Props> = ({
           <SharePopoverContainer
             itemId={item.id}
             canEditAccess={canEditShareAccess(item.type)}
-            isQuickApp={quickAppDeploymentIds.has(item.id)}
             onClose={onClose}
           />
         )}

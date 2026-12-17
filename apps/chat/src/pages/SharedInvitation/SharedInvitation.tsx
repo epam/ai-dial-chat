@@ -1,7 +1,7 @@
 import { type AcceptShareInvitationErrorLabels } from '@epam/ai-dial-chat-hooks/sharing';
 import { FC, memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import RouteFallback from '../../components/RouteFallback/RouteFallback';
 import { ShareI18nKeys } from '../../constants/translation-keys';
 import { useDeployments } from '../../context/DeploymentsContext';
@@ -11,6 +11,7 @@ import { useSkills } from '../../context/SkillsContext';
 import { useAcceptShareInvitation } from '../../hooks/sharing/useAcceptShareInvitation';
 import { CatalogQuery } from '../../types/catalog';
 import { ROUTES } from '../../types/routes';
+import { SharedInvitationQuery } from '../../types/share';
 
 interface Props {
   /** Builds the route to navigate to once the invitation is accepted, from the shared resource's itemId. */
@@ -52,6 +53,8 @@ const SharedInvitationPage: FC<Props> = ({
    */
   const { refetchPrompts } = usePrompts();
   const { invitationId } = useParams<{ invitationId: string }>();
+  const [searchParams] = useSearchParams();
+  const itemId = searchParams.get(SharedInvitationQuery.Item) || undefined;
 
   /*
    * The catalog's details panel only opens for `itemId` if it can find a
@@ -84,6 +87,7 @@ const SharedInvitationPage: FC<Props> = ({
 
   useAcceptShareInvitation({
     invitationId,
+    itemId,
     refreshLists: shouldRefreshCatalog ? refreshCatalog : undefined,
     onSharedItem: mergeSharedItem,
     onSharedSkill: mergeSharedSkill,

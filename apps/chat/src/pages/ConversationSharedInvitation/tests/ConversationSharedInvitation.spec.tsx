@@ -7,10 +7,12 @@ import ConversationSharedInvitationPage from '../ConversationSharedInvitation';
 
 const mockNavigate = vi.fn();
 let mockInvitationId: string | undefined = 'abc123';
+let mockSearch = '';
 
 vi.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
   useParams: () => ({ invitationId: mockInvitationId }),
+  useSearchParams: () => [new URLSearchParams(mockSearch)],
 }));
 
 vi.mock('react-i18next', () => ({
@@ -72,6 +74,7 @@ describe('ConversationSharedInvitationPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockInvitationId = 'abc123';
+    mockSearch = '';
   });
 
   it('accepts the invitation and redirects into the conversation route', async () => {
@@ -85,6 +88,22 @@ describe('ConversationSharedInvitationPage', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         '/conversations/bucket/my-chat.json',
         { replace: true },
+      ),
+    );
+  });
+
+  it('sends the item of the link as the itemId hint', async () => {
+    mockSearch = `item=${encodeURIComponent('conversations/bucket/my-chat.json')}`;
+    vi.mocked(acceptInvitation).mockResolvedValue({
+      itemId: 'conversations/bucket/my-chat.json',
+    });
+
+    render(<ConversationSharedInvitationPage />);
+
+    await waitFor(() =>
+      expect(acceptInvitation).toHaveBeenCalledWith(
+        'abc123',
+        'conversations/bucket/my-chat.json',
       ),
     );
   });

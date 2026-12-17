@@ -303,7 +303,7 @@ whether you need to `npm install` it.
 | `./external-services`     | `@epam/ai-dial-chat-shared`                                                                                                                         | —                                                               |
 | `./scheduled-tasks`       | `@epam/ai-dial-scheduled-tasks`                                                                                                                     | —                                                               |
 | `./project`               | `@epam/ai-dial-projects`, `@epam/ai-dial-ui-kit`, `@epam/ai-dial-chat-shared`                                                                       | —                                                               |
-| `./sharing`               | `@epam/ai-dial-share`                                                                                                                               | —                                                               |
+| `./sharing`               | `@epam/ai-dial-share`                                                                                                                               | `@epam/ai-dial-publish-panel`                                   |
 | `./attachments`           | `@epam/ai-dial-quotations`, `@epam/ai-dial-attachment-input`, `@epam/ai-dial-attachment-canvas`, `@epam/ai-dial-chat-shared`                        | —                                                               |
 | `./utils`                 | —                                                                                                                                                   | `@epam/ai-dial-chat-shared`                                     |
 | `./usage`                 | `@epam/ai-dial-usage-dashboard`, `@epam/ai-dial-chat-shared`                                                                                        | —                                                               |
@@ -1918,11 +1918,11 @@ or a failed request is ignored. Once a new version is reported, all checks stop.
 
 ### useShareLink
 
-Resolves and manages share-link data for a DIAL Core resource: loading/error state, a stale-response guard, and re-fetch when the requested access levels change. Accepts an already-configured `ShareApi` instance from `@epam/ai-dial-chat-api-client` — the hook owns only the request lifecycle, not the client's base URL, auth, or CSRF setup.
+Resolves and manages share-link data for a DIAL Core resource: loading/error state, a stale-response guard, and re-fetch when the requested access levels change. Accepts an already-configured `ShareApi` instance from `@epam/ai-dial-chat-api-client` — the hook owns only the request lifecycle, not the client's base URL, auth, or CSRF setup. For an application or a conversation the answer also lists what the link grants besides the item, mapped here to the publish panel's dependency model. Available from the root and from `@epam/ai-dial-chat-hooks/sharing`.
 
 ```tsx
 import type { ShareApi } from '@epam/ai-dial-chat-api-client';
-import { useShareLink } from '@epam/ai-dial-chat-hooks';
+import { useShareLink } from '@epam/ai-dial-chat-hooks/sharing';
 import { ShareLinkAccess } from '@epam/ai-dial-share';
 
 const ShareLinkPanel = ({
@@ -1932,12 +1932,19 @@ const ShareLinkPanel = ({
   shareApi: ShareApi;
   itemId: string;
 }) => {
-  const { data, isLoading, error, setAccess } = useShareLink(shareApi, itemId);
+  const { data, isLoading, error, dependencies, dependencyError, setAccess } =
+    useShareLink(shareApi, itemId, undefined, {
+      resolveDependencyIconUrl: () => undefined,
+    });
 
   return (
     <div>
       {isLoading && <span>Creating link...</span>}
       {data && <input readOnly value={data.url} />}
+      {dependencies?.shared.map((dependency) => (
+        <span key={dependency.id}>{dependency.name}</span>
+      ))}
+      {dependencyError && <span>{dependencyError.code}</span>}
       <button onClick={() => setAccess([ShareLinkAccess.Edit])}>
         Allow editing
       </button>
@@ -1948,15 +1955,24 @@ const ShareLinkPanel = ({
 
 #### API
 
-**Parameters**: `useShareLink(shareApi, itemId, origin?)`
+**Parameters**: `useShareLink(shareApi, itemId, origin?, options?)`
 
-| Name       | Type                                | Description                                                                                                                                               |
-| ---------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shareApi` | `Pick<ShareApi, 'createShareLink'>` | Already-configured generated-client instance.                                                                                                             |
-| `itemId`   | `string`                            | Identifier of the resource being shared, sent as `createShareLinkDto.itemId`.                                                                             |
-| `origin`   | `string`                            | Origin the returned link is re-anchored to (the response URL keeps its path, query and hash but takes this origin). Defaults to `window.location.origin`. |
+| Name       | Type                                | Description                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shareApi` | `Pick<ShareApi, 'createShareLink'>` | Already-configured generated-client instance.                                                                                                                                                                                                                                                                                                                                                                     |
+| `itemId`   | `string`                            | Identifier of the resource being shared, sent as `createShareLinkDto.itemId`.                                                                                                                                                                                                                                                                                                                                     |
+| `origin`   | `string`                            | Origin the returned link is re-anchored to (the response URL keeps its path, query and hash but takes this origin). Defaults to `window.location.origin`.                                                                                                                                                                                                                                                         |
+| `options`  | `UseShareLinkOptions`               | Optional host inputs. `resolveDependencyIconUrl(dto: ResourceDependencyDto) => string \| undefined` gives a dependency a displayable icon URL; omit it when the host shows no icons. `includeDependencies` (default `true`) leaves a conversation's agents, toolsets and skills out of the link when `false`; a change requests a new link with the access last asked for and keeps the previous lists meanwhile. |
 
-**Returns** (`UseShareLinkResult`): `{ data, isLoading, error, setAccess }` — `data` is `ShareLinkData | undefined`, `setAccess` takes a `ShareLinkAccess[]` and triggers a re-fetch. The initial request, and the one after every `itemId` change, asks for `[ShareLinkAccess.View]`; `isLoading` is `true` while the latest request is in flight.
+A new `resolveDependencyIconUrl` function (a host's lookup usually changes identity whenever its lists refresh) only re-maps `dependencies`; it never starts another request and never creates another link.
+
+**Returns** (`UseShareLinkResult`): `{ data, isLoading, error, dependencies, dependencyError, setAccess }`:
+
+- `data` is `ShareLinkData | undefined`, and `setAccess` takes a `ShareLinkAccess[]` and triggers a re-fetch. The initial request, and the one after every `itemId` change, asks for `[ShareLinkAccess.View]`; `isLoading` is `true` while the latest request is in flight.
+- `dependencies` is `ShareDependencies | undefined`: `{ shared, notShared, isComplete, hasUnexpandedApplications }` (`hasUnexpandedApplications` is `true` when `shared` holds an application whose own dependencies were not read, and `false` when the backend does not say), each entry a `PublishDependency` (the `notShared` entries drop their `reason`). It is `undefined` when the response has no `dependencies` (any item other than an application or a conversation). It keeps its previous value while a new access level loads, and is cleared when `itemId` changes or when the request fails, so a failed request leaves no stale lists beside the error.
+- `dependencyError` is `ShareDependencyError | undefined`: `{ code, resourceUrl? }` when the request failed with the `422` answer that names an application that blocks the link (`code` is a `ShareDependencyErrorCode`: `shareDependencyNotFound` or `shareDependencyRejected` for a dependency application, `shareApplicationFileRejected` for the shared application itself, whose schema names a file that is public or belongs to someone else), and `undefined` for every other failure, which only sets `error`.
+
+The mapping lives in its own light module, so the `./sharing` entry point takes no runtime peer for it, only the type of its result: `ShareDependencies` is built from `PublishDependency` of `@epam/ai-dial-publish-panel`, which is a type-only peer of `./sharing` (see the table above). `mapResourceDependencyDto` is still exported from `./catalog` as before.
 
 ### useToolsMenu
 
@@ -2054,7 +2070,9 @@ import { useAcceptShareInvitation } from '@epam/ai-dial-chat-hooks/sharing';
 
 useAcceptShareInvitation({
   invitationId,
-  acceptInvitation: (id) => shareApi.acceptInvitation({ invitationId: id }),
+  itemId,
+  acceptInvitation: (id, hintedItemId) =>
+    shareApi.acceptInvitation({ invitationId: id, itemId: hintedItemId }),
   refreshLists: () => Promise.all([refetchDeployments(), refetchSkills()]),
   onSharedItem: mergeSharedItem,
   onSharedSkill: mergeSharedSkill,
@@ -2069,16 +2087,17 @@ useAcceptShareInvitation({
 
 **Parameters** (`UseAcceptShareInvitationOptions`):
 
-| Name               | Type                                                             | Description                                                                                 |
-| ------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `invitationId`     | `string \| undefined`                                            | Invitation id from the link; nothing is accepted while it is `undefined`.                   |
-| `acceptInvitation` | `(invitationId: string) => Promise<AcceptInvitationResponseDto>` | Already-configured accept call.                                                             |
-| `refreshLists`     | `(response) => Promise<unknown>`                                 | Optional. Refreshes the host's lists before the summaries are merged; skipped when omitted. |
-| `onSharedItem`     | `(item: DeploymentItemDto \| DialToolsetDto) => void`            | Optional. Receives `sharedDeployment ?? sharedToolset` when the backend resolved one.       |
-| `onSharedSkill`    | `(skill: SkillMetadataItemDto) => void`                          | Optional. Receives `sharedSkill` when the backend resolved one.                             |
-| `onAccepted`       | `(response: AcceptInvitationResponseDto) => void`                | Called last on success.                                                                     |
-| `onError`          | `(error: AcceptShareInvitationError) => void`                    | Called with the classified failure.                                                         |
-| `labels`           | `Partial<AcceptShareInvitationErrorLabels>`                      | Optional. Failure sentences; defaults to `DEFAULT_ACCEPT_SHARE_INVITATION_ERROR_LABELS`.    |
+| Name               | Type                                                                              | Description                                                                                                                                                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invitationId`     | `string \| undefined`                                                             | Invitation id from the link; nothing is accepted while it is `undefined`.                                                                                                                                                                                        |
+| `itemId`           | `string \| undefined`                                                             | Optional. The `item` query of the opened link: the item the link was created for, sent with the accept request so an invitation that holds several resources (an application and its dependencies) lands on that item. A link without one is accepted as before. |
+| `acceptInvitation` | `(invitationId: string, itemId?: string) => Promise<AcceptInvitationResponseDto>` | Already-configured accept call; receives the link's `itemId` hint when there is one.                                                                                                                                                                             |
+| `refreshLists`     | `(response) => Promise<unknown>`                                                  | Optional. Refreshes the host's lists before the summaries are merged; skipped when omitted.                                                                                                                                                                      |
+| `onSharedItem`     | `(item: DeploymentItemDto \| DialToolsetDto) => void`                             | Optional. Receives `sharedDeployment ?? sharedToolset` when the backend resolved one.                                                                                                                                                                            |
+| `onSharedSkill`    | `(skill: SkillMetadataItemDto) => void`                                           | Optional. Receives `sharedSkill` when the backend resolved one.                                                                                                                                                                                                  |
+| `onAccepted`       | `(response: AcceptInvitationResponseDto) => void`                                 | Called last on success.                                                                                                                                                                                                                                          |
+| `onError`          | `(error: AcceptShareInvitationError) => void`                                     | Called with the classified failure.                                                                                                                                                                                                                              |
+| `labels`           | `Partial<AcceptShareInvitationErrorLabels>`                                       | Optional. Failure sentences; defaults to `DEFAULT_ACCEPT_SHARE_INVITATION_ERROR_LABELS`.                                                                                                                                                                         |
 
 **Returns**: nothing.
 
@@ -4193,18 +4212,20 @@ import { apSchedulerDayToJsDay } from '@epam/ai-dial-chat-hooks';
 apSchedulerDayToJsDay(0); // 1 (Monday -> JS Monday)
 ```
 
-### safeDecodeURI / safeDecodeURIComponent / stripSurroundingSlashes / stripTrailingSlashes
+### safeDecodeURI / safeDecodeURIComponent / getResourceDisplayName / stripSurroundingSlashes / stripTrailingSlashes
 
-`safeDecodeURI`/`safeDecodeURIComponent` decode a URI-encoded path segment, returning the original string unchanged if decoding fails; `stripSurroundingSlashes` strips leading and trailing slashes from a path segment, and `stripTrailingSlashes` strips trailing ones only.
+`safeDecodeURI`/`safeDecodeURIComponent` decode a URI-encoded path segment, returning the original string unchanged if decoding fails; `getResourceDisplayName` turns a DIAL Core resource url into a display name: the last path segment, without a trailing `__version`, percent-decoded (a name without a version is returned whole); `stripSurroundingSlashes` strips leading and trailing slashes from a path segment, and `stripTrailingSlashes` strips trailing ones only.
 
 ```ts
 import {
+  getResourceDisplayName,
   safeDecodeURI,
   stripSurroundingSlashes,
   stripTrailingSlashes,
 } from '@epam/ai-dial-chat-hooks';
 
 safeDecodeURI('My%20File.txt'); // 'My File.txt'
+getResourceDisplayName('applications/bucket/Team/My%20Agent__1.0.0'); // 'My Agent'
 stripSurroundingSlashes('/reports/'); // 'reports'
 stripTrailingSlashes('/reports//'); // '/reports'
 ```
@@ -4557,7 +4578,7 @@ selectToolsetAuthStatus(toolset.authSettings, credentialsLevel);
 
 ### getToolsetFallbackName
 
-`getToolsetFallbackName(toolsetId)` returns a display name for a toolset whose metadata has not loaded: the last path segment, without its `__version` suffix, percent-decoded (kept as is when it is not valid encoding). Available from the root and `./oauth`.
+`getToolsetFallbackName(toolsetId)` returns a display name for a toolset whose metadata has not loaded: the last path segment, without its `__version` suffix, percent-decoded (kept as is when it is not valid encoding); it is `getResourceDisplayName` for a toolset id. Available from the root and `./oauth`.
 
 ```ts
 import { getToolsetFallbackName } from '@epam/ai-dial-chat-hooks/oauth';

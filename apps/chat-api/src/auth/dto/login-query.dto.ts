@@ -1,5 +1,11 @@
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 
+/**
+ * Longest `callbackUrl` the login endpoint accepts. Anything that becomes a callback url, such as a share link a signed-out recipient opens,
+ * must stay within it or login answers 400.
+ */
+export const MAX_CALLBACK_URL_LENGTH = 2048;
+
 export class LoginQueryDto {
   /*
    * Application URL to return to after successful authentication.
@@ -7,6 +13,6 @@ export class LoginQueryDto {
    */
   @IsOptional()
   @IsString()
-  @MaxLength(2048)
+  @MaxLength(MAX_CALLBACK_URL_LENGTH)
   callbackUrl?: string;
 }
