@@ -1456,8 +1456,7 @@ describe('UsageTab', () => {
         render(<UsageTab />);
         budgetsContext.settle({ hasLoaded: false, loadError: failure });
 
-        /* A reset reload starts: the provider clears the error. */
-        budgetsContext.settle({ hasLoaded: false, costObject: 'ORG' });
+        /* A reset reload is in flight: the provider keeps the error until it settles. */
         advancePastSkeletonDelay();
 
         expect(budgetsRegion()).toBeNull();
@@ -1482,22 +1481,130 @@ describe('UsageTab', () => {
         expect(showNotification).toHaveBeenCalledOnce();
       });
 
-      it('shows a single notification when the usage read and the budgets read both fail', () => {
-        configureMode(SpendingLimitsMode.Enforce);
-        mockUseUsageData.mockReturnValue({
-          usage: undefined,
-          isLoading: false,
-          usageError: new Error('usage down'),
+      /*
+       * Tracks the toasts on screen the way the real stack does: a show adds an
+       * entry, a dismiss removes it, so "one notification" means one entry.
+       */
+      const trackNotifications = () => {
+        let visible: string[] = [];
+        showNotification.mockImplementation((options: { id?: string }) => {
+          const id = options.id ?? `generated-${visible.length}`;
+          visible = [...visible, id];
+          return id;
         });
+        mockUseNotification.mockReturnValue(
+          createNotificationContextValue(showNotification, {
+            dismissNotification: (id: string) => {
+              visible = visible.filter((entry) => entry !== id);
+            },
+          }),
+        );
+        return {
+          visible: () => visible,
+          closeAll: () => {
+            visible = [];
+          },
+        };
+      };
+
+      const usageOk = {
+        usage: { deployments: {}, ...legacyStats, costObject: 'ORG' },
+        isLoading: false,
+        usageError: undefined,
+      };
+
+      it('shows no notification for a failed budgets read when the effective mode is off', () => {
+        configureMode(SpendingLimitsMode.Off);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
         const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
         render(<UsageTab />);
 
         budgetsContext.settle({ hasLoaded: false, loadError: failure });
 
-        expect(showNotification).toHaveBeenCalledOnce();
-        expect(showNotification).toHaveBeenCalledWith(
-          expect.objectContaining({ message: UsageI18nKeys.FullLoadError }),
+        expect(showNotification).not.toHaveBeenCalled();
+        expect(budgetsRegion()).toBeNull();
+        expect(cardGroupSpy).toHaveBeenCalled();
+        expect(screen.getAllByText(UsageI18nKeys.TodayTitle)).not.toHaveLength(
+          0,
         );
+      });
+
+      it('shows no notification when Core reports no cost object, so the mode falls back to off', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats });
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(showNotification).not.toHaveBeenCalled();
+      });
+
+      it('waits for the usage load to settle before notifying about a budgets failure that landed first', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        const notifications = trackNotifications();
+        const usageData = mockLoadingUsageData();
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+        expect(showNotification).not.toHaveBeenCalled();
+
+        usageData.settle(usageOk);
+
+        expect(notifications.visible()).toHaveLength(1);
+        expect(budgetsRegion()).toBeNull();
+      });
+
+      it('keeps one notification on screen when the budgets read fails before the usage read does', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        const notifications = trackNotifications();
+        const usageData = mockLoadingUsageData();
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        usageData.settle(usageOk);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+        expect(notifications.visible()).toHaveLength(1);
+
+        usageData.settle({ ...usageOk, usageError: new Error('usage down') });
+
+        expect(notifications.visible()).toHaveLength(1);
+      });
+
+      it('keeps one notification on screen when the usage read fails before the budgets read does', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        const notifications = trackNotifications();
+        const usageData = mockLoadingUsageData();
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        usageData.settle({ ...usageOk, usageError: new Error('usage down') });
+        expect(notifications.visible()).toHaveLength(1);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(notifications.visible()).toHaveLength(1);
+      });
+
+      it('notifies about a budgets failure after the usage read recovered from its own failure', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        const notifications = trackNotifications();
+        const usageData = mockLoadingUsageData();
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        usageData.settle({
+          usage: undefined,
+          isLoading: false,
+          usageError: new Error('usage down'),
+        });
+        expect(notifications.visible()).toHaveLength(1);
+        notifications.closeAll();
+
+        usageData.settle(usageOk);
+        expect(notifications.visible()).toHaveLength(0);
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(notifications.visible()).toHaveLength(1);
       });
 
       it('does not replay an error from before the page opened', () => {
@@ -1580,6 +1687,44 @@ describe('UsageTab', () => {
 
         act(() => {
           vi.advanceTimersByTime(Date.parse(budgetReset) - NOW + 10_000);
+        });
+
+        expect(tokens()).toEqual([0, 1]);
+        expect(reloadBudgets).toHaveBeenCalledTimes(2);
+      });
+
+      it('still re-fetches once when a budgets response lands inside the settle window of an elapsed boundary', () => {
+        configureMode(SpendingLimitsMode.Shadow);
+        const budgetReset = '2026-09-15T22:00:00Z';
+        withUsage({
+          deployments: {},
+          dayCostStats: {
+            used: 1,
+            total: 10,
+            resetsAt: '2026-09-16T00:00:00Z',
+          },
+          costObject: 'ORG',
+        });
+        const budgetsContext = mockBudgetsContextState({
+          budgets: [budgetWithResets(budgetReset)],
+          costObject: 'ORG',
+        });
+        render(<UsageTab />);
+        const tokens = () => [
+          ...new Set(mockUseUsageData.mock.calls.map((call) => call[2])),
+        ];
+
+        act(() => {
+          vi.advanceTimersByTime(Date.parse(budgetReset) - NOW + 2_000);
+        });
+        expect(tokens()).toEqual([0]);
+
+        budgetsContext.settle({
+          budgets: [budgetWithResets('2026-09-16T22:00:00Z')],
+          costObject: 'ORG',
+        });
+        act(() => {
+          vi.advanceTimersByTime(4_000);
         });
 
         expect(tokens()).toEqual([0, 1]);

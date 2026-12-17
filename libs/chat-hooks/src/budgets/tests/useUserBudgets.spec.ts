@@ -131,10 +131,11 @@ describe('useUserBudgets', () => {
       expect(result.current.selectedBudget).toBe('PRJ/team-a');
     });
 
-    it('clears the error when a new read starts and when it succeeds', async () => {
-      getUserBudgets.mockRejectedValueOnce(new Error('503'));
+    it('keeps the error while the next read is in flight and clears it when that read succeeds', async () => {
+      const failure = new Error('503');
+      getUserBudgets.mockRejectedValueOnce(failure);
       const { result } = render();
-      await waitFor(() => expect(result.current.loadError).toBeDefined());
+      await waitFor(() => expect(result.current.loadError).toBe(failure));
 
       let resolveRead: (value: UserBudgetsResponseDto) => void = () =>
         undefined;
@@ -144,12 +145,26 @@ describe('useUserBudgets', () => {
       act(() => result.current.reload());
 
       await waitFor(() => expect(result.current.isLoading).toBe(true));
-      expect(result.current.loadError).toBeUndefined();
+      expect(result.current.loadError).toBe(failure);
 
       await act(async () => resolveRead(response('PRJ/team-a')));
 
       await waitFor(() => expect(result.current.hasLoaded).toBe(true));
       expect(result.current.loadError).toBeUndefined();
+    });
+
+    it('replaces the error with a new one when the next read fails too', async () => {
+      const first = new Error('503');
+      const second = new Error('502');
+      getUserBudgets.mockRejectedValueOnce(first);
+      const { result } = render();
+      await waitFor(() => expect(result.current.loadError).toBe(first));
+
+      getUserBudgets.mockRejectedValueOnce(second);
+      act(() => result.current.reload());
+
+      await waitFor(() => expect(result.current.loadError).toBe(second));
+      expect(result.current.hasLoaded).toBe(false);
     });
 
     it('forwards the costObject of the response', async () => {

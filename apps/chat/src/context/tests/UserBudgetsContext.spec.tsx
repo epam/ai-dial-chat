@@ -85,6 +85,31 @@ describe('UserBudgetsContext', () => {
     expect(getSelectedBudget()).toBeNull();
   });
 
+  it('keeps the startup error while the next read is in flight and clears it once that read succeeds', async () => {
+    const failure = new Error('503');
+    vi.mocked(getUserBudgets).mockRejectedValueOnce(failure);
+    const { result } = renderContext();
+    await waitFor(() => expect(result.current.loadError).toBe(failure));
+
+    let resolveRead: (value: never) => void = () => undefined;
+    vi.mocked(getUserBudgets).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRead = resolve as (value: never) => void;
+        }),
+    );
+    act(() => result.current.reload());
+    await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+
+    expect(result.current.loadError).toBe(failure);
+    expect(result.current.hasLoaded).toBe(false);
+
+    await act(async () => resolveRead(response('PRJ/team-a') as never));
+
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    expect(result.current.loadError).toBeUndefined();
+  });
+
   it('clears the transport mirror when the pick is null', async () => {
     vi.mocked(getUserBudgets).mockResolvedValue(response(null) as never);
 

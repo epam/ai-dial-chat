@@ -21,7 +21,7 @@ app-level wrapper in `apps/chat/src/server-api/`. The response is held by one ap
 - `costObject` — the response's top-level `costObject` when DIAL Core sends it (epam/ai-dial-core#2523), and
   `undefined` otherwise;
 - `hasLoaded` — `true` once any read has succeeded;
-- `loadError` — the error of the latest read when it failed, cleared when a later read starts or succeeds.
+- `loadError` — the error of the latest settled read when it failed. It stays set while the next read is in flight, is cleared when a read succeeds, and is replaced by a new `Error` when a read fails.
 
 The context SHALL reload the list:
 
@@ -58,7 +58,7 @@ stays off. `hasLoaded` and `loadError` change nothing for the Package tab, the u
 #### Scenario: Failed reload keeps the list
 
 - **WHEN** a read has succeeded with two packages and a later reload answers `502`
-- **THEN** `budgets` still holds the two packages, `hasLoaded` stays `true` and `loadError` is set until the next read starts
+- **THEN** `budgets` still holds the two packages, `hasLoaded` stays `true` and `loadError` stays set until a later read succeeds
 
 #### Scenario: Cost object forwarded
 

@@ -294,9 +294,16 @@ section is rendered.
 When no budgets read has succeeded and the latest one failed, the page SHALL show the existing
 error notification `usage.fullLoadError` and SHALL render no budgets section, in `shadow` and in
 `enforce`; it SHALL NOT render `usage.budgets.enforceEmpty`, because the list is unknown, not empty.
-The notification is shown only for a budgets read that started while the page is open. A failed
-budgets read SHALL NOT hide or delay the aggregate cards or the model limits table. When an earlier
-read succeeded, a failed reload keeps the last listed budgets and shows the same notification.
+The notification is shown only for a budgets read that failed while the page is open, only once the
+initial usage fetch has settled, and only when the effective mode is `shadow` or `enforce`: in `off`
+no budgets are shown, so a failed budgets read (for example a DIAL Core that has no budgets route)
+raises no notification. The usage and budgets load errors share one fixed notification id, so a
+failure of both shows a single notification, and a later failure replaces it instead of stacking
+another. A failed budgets read SHALL NOT hide or delay the aggregate cards or the model limits table.
+While no read has succeeded and the latest one failed, a reload that is in flight (on opening the
+page or at a window reset) neither draws the skeleton nor shows the section; the section stays hidden
+until a read succeeds. When an earlier read succeeded, a failed reload keeps the last listed budgets
+and shows the same notification.
 
 While the initial usage fetch is in flight the effective mode is not yet known, so the page SHALL
 lay out its cost sections by the operator-configured `spendingLimitsMode`: when it is `shadow` or
@@ -331,6 +338,21 @@ accepted. Timing and anatomy follow `openspec/specs/loading-skeletons/spec.md`.
 
 - **WHEN** the effective mode is `enforce`, the usage fetch succeeded, and the page's budgets read fails before any read has succeeded
 - **THEN** the page shows the `usage.fullLoadError` notification, renders no budgets section and no `usage.budgets.enforceEmpty` text, and renders the model limits table
+
+#### Scenario: Failed budgets read in off mode
+
+- **WHEN** the effective mode is `off` and the page's budgets read fails
+- **THEN** no notification is shown and the page renders as in `off` mode
+
+#### Scenario: Budgets and usage reads both fail
+
+- **WHEN** the usage fetch and the budgets read both fail, in either order
+- **THEN** one `usage.fullLoadError` notification is on screen
+
+#### Scenario: Reload after a failed first read
+
+- **WHEN** no budgets read has succeeded, the latest one failed, and a reload is in flight
+- **THEN** no budgets skeleton and no budgets section is rendered until a read succeeds, and then the budgets are listed
 
 #### Scenario: Failed budgets reload keeps the list
 
@@ -431,6 +453,11 @@ SHALL also ask the user-budgets context to reload once, as the usage is re-fetch
 
 - **WHEN** an aggregate card's reset elapses in `shadow`
 - **THEN** both the usage and the budgets are read again
+
+#### Scenario: Budgets arrive inside the settle window
+
+- **WHEN** a window boundary has elapsed and the refresh has not yet fired, and a budgets response lands before the settle time ends
+- **THEN** the refresh still fires once, at the end of the settle time
 
 #### Scenario: Page open reloads the budgets
 

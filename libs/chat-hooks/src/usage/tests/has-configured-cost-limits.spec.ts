@@ -35,14 +35,17 @@ const budget = (overrides: Partial<UserBudgetDto>): UserBudgetDto => ({
 
 describe('hasConfiguredCostLimits', () => {
   it('reports no limits when every cost stat is unlimited', () => {
-    expect(hasConfiguredCostLimits(unlimitedUsage())).toBe(false);
+    expect(hasConfiguredCostLimits(unlimitedUsage(), undefined)).toBe(false);
   });
 
   it.each(['dayCostStats', 'weekCostStats', 'monthCostStats'] as const)(
     'reports a limit when only %s is finite',
     (field) => {
       expect(
-        hasConfiguredCostLimits({ ...unlimitedUsage(), [field]: stats(50) }),
+        hasConfiguredCostLimits(
+          { ...unlimitedUsage(), [field]: stats(50) },
+          undefined,
+        ),
       ).toBe(true);
     },
   );
@@ -88,7 +91,7 @@ describe('hasConfiguredCostLimits', () => {
       ],
     } as UserLimitStatsResponseDto;
 
-    expect(hasConfiguredCostLimits(usage)).toBe(false);
+    expect(hasConfiguredCostLimits(usage, undefined)).toBe(false);
     expect(hasConfiguredCostLimits(usage, [])).toBe(false);
   });
 
@@ -101,39 +104,42 @@ describe('hasConfiguredCostLimits', () => {
   });
 
   it('reports no limits before a response arrives', () => {
-    expect(hasConfiguredCostLimits(undefined)).toBe(false);
+    expect(hasConfiguredCostLimits(undefined, undefined)).toBe(false);
   });
 
   it('reports no limits when the response carries no cost stats', () => {
-    expect(hasConfiguredCostLimits({})).toBe(false);
+    expect(hasConfiguredCostLimits({}, undefined)).toBe(false);
   });
 
   it('ignores a total that is not a finite number', () => {
     expect(
-      hasConfiguredCostLimits({
-        ...unlimitedUsage(),
-        dayCostStats: stats(Number.NaN),
-      }),
+      hasConfiguredCostLimits(
+        { ...unlimitedUsage(), dayCostStats: stats(Number.NaN) },
+        undefined,
+      ),
     ).toBe(false);
   });
 
   it('ignores the minute cost stat', () => {
     expect(
-      hasConfiguredCostLimits({
-        ...unlimitedUsage(),
-        minuteCostStats: stats(10),
-      }),
+      hasConfiguredCostLimits(
+        { ...unlimitedUsage(), minuteCostStats: stats(10) },
+        undefined,
+      ),
     ).toBe(false);
   });
 
   it('ignores per-deployment cost stats', () => {
     expect(
-      hasConfiguredCostLimits({
-        ...unlimitedUsage(),
-        deployments: {
-          gpt: { cost: { day: stats(5) } },
-        } as unknown as UserLimitStatsResponseDto['deployments'],
-      }),
+      hasConfiguredCostLimits(
+        {
+          ...unlimitedUsage(),
+          deployments: {
+            gpt: { cost: { day: stats(5) } },
+          } as unknown as UserLimitStatsResponseDto['deployments'],
+        },
+        undefined,
+      ),
     ).toBe(false);
   });
 });

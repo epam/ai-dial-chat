@@ -35,8 +35,8 @@ export interface UseUserBudgetsResult {
   /** `true` once any read has succeeded, and stays `true` when a later read fails. */
   hasLoaded: boolean;
   /**
-   * The error of the latest read, or `undefined`. It is cleared when a read starts and when one succeeds,
-   * so it reflects only a read that began after the consumer last looked.
+   * The error of the latest settled read, or `undefined`. It stays set while the next read is in flight,
+   * is cleared when a read succeeds, and is replaced by a new `Error` when a read fails.
    */
   loadError: Error | undefined;
   /** `true` while a read is in flight, the first one included. */
@@ -84,7 +84,6 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
     hasUncoveredReportRef.current = false;
     const load = async () => {
       setIsLoading(true);
-      setLoadError(undefined);
       try {
         const response = await apiRef.current.getUserBudgets();
         if (!cancelled) {

@@ -24,11 +24,11 @@ const getBudgetWindowStats = (budget: UserBudgetDto) =>
  * or month window of `budgets` (its own or any slice's), carry a finite limit;
  * `false` for no response or only unlimited stats. `usage.budgets` is not read.
  * @param usage - the user usage or limits response
- * @param budgets - the `budgets` of `GET /user/budgets`
+ * @param budgets - the `budgets` of `GET /user/budgets`, or `undefined` while they are not loaded; required so a call that still passes only `usage` fails to compile
  */
 export const hasConfiguredCostLimits = (
   usage: UserLimitStatsResponseDto | undefined,
-  budgets?: UserBudgetDto[],
+  budgets: UserBudgetDto[] | undefined,
 ): boolean => {
   const overallStats =
     usage == null

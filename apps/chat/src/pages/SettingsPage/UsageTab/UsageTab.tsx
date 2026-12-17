@@ -52,13 +52,16 @@ const RESET_SETTLE_MS = 5_000;
  */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
+/* Both load errors share it, so a second failure replaces the first toast instead of stacking one. */
+const LOAD_ERROR_NOTIFICATION_ID = 'usage-load-error';
+
 /** The Usage page: period cost-limit cards, the caller's spending budgets and the model limits table. */
 const UsageTab: FC = () => {
   const { t } = useTranslation() as {
     t: (s: string, params?: Record<string, unknown>) => string;
   };
   const { language: activeLocale } = useLanguage();
-  const { showErrorNotification } = useNotification();
+  const { showErrorNotification, dismissNotification } = useNotification();
   const [refreshToken, setRefreshToken] = useState(0);
   const {
     usage,
@@ -126,65 +129,62 @@ const UsageTab: FC = () => {
     reloadBudgets();
   }, [reloadBudgets]);
 
+  /*
+   * Armed boundary: the timer fires `requestRefresh` shortly after it. It is
+   * kept across re-arms until the refresh fires, so a response that changes the
+   * boundaries inside the settle window cannot drop an elapsed one.
+   */
+  const armedBoundaryRef = useRef<number | undefined>(undefined);
+
   const requestRefresh = useCallback(() => {
+    armedBoundaryRef.current = undefined;
     setRefreshToken((token) => token + 1);
     reloadBudgets();
   }, [reloadBudgets]);
 
+  const notifyLoadError = useCallback(() => {
+    dismissNotification(LOAD_ERROR_NOTIFICATION_ID);
+    showErrorNotification({
+      id: LOAD_ERROR_NOTIFICATION_ID,
+      message: t(UsageI18nKeys.FullLoadError),
+    });
+  }, [dismissNotification, showErrorNotification, t]);
+
   useEffect(() => {
     if (usageError == null) return;
 
-    showErrorNotification({ message: t(UsageI18nKeys.FullLoadError) });
-  }, [usageError, showErrorNotification, t]);
+    notifyLoadError();
+  }, [usageError, notifyLoadError]);
 
   /*
-   * The provider keeps a failure from its startup read until the next read
-   * starts, and the open-time reload above starts one. That error is not this
-   * page's, so it is ignored by identity: a read that fails while the page is
-   * open yields a new `Error`.
+   * The provider keeps a failure from its startup read until a read settles,
+   * and the open-time reload above starts one. That error is not this page's,
+   * so it is ignored by identity: a read that fails while the page is open
+   * yields a new `Error`.
    */
   const [staleBudgetsLoadError] = useState(budgetsLoadError);
   const activeBudgetsLoadError =
     budgetsLoadError === staleBudgetsLoadError ? undefined : budgetsLoadError;
 
   /*
-   * Read from the effect below, not listed in its deps: a usage error that
-   * clears later must not make an older budgets error notify again, and when
-   * both reads fail the usage notification is the only one.
+   * Budgets are shown only in shadow and enforce, and the mode is unknown until
+   * usage settles. In off a failed read (a DIAL Core without the budgets route)
+   * is not worth a toast on every visit.
    */
-  const usageErrorRef = useRef(usageError);
+  const canNotifyBudgetsError =
+    !isUsageInitialLoading && effectiveMode !== SpendingLimitsMode.Off;
   useEffect(() => {
-    usageErrorRef.current = usageError;
-  }, [usageError]);
+    if (activeBudgetsLoadError == null || !canNotifyBudgetsError) return;
 
-  useEffect(() => {
-    if (activeBudgetsLoadError == null || usageErrorRef.current != null) return;
+    notifyLoadError();
+  }, [activeBudgetsLoadError, canNotifyBudgetsError, notifyLoadError]);
 
-    showErrorNotification({ message: t(UsageI18nKeys.FullLoadError) });
-  }, [activeBudgetsLoadError, showErrorNotification, t]);
-
-  /*
-   * Set once the page has seen the first budgets read fail. A reload that
-   * follows (at a reset) clears `loadError` when it starts, and must not bring
-   * the skeleton back: the section stays hidden until a read succeeds.
-   */
-  const [hasFailedFirstBudgetsRead, setHasFailedFirstBudgetsRead] =
-    useState(false);
-  if (
-    !hasBudgetsLoaded &&
-    activeBudgetsLoadError != null &&
-    !hasFailedFirstBudgetsRead
-  ) {
-    setHasFailedFirstBudgetsRead(true);
-  }
-  const hasFirstBudgetsReadFailed =
-    hasFailedFirstBudgetsRead || activeBudgetsLoadError != null;
-
-  /* Only the first read draws the skeleton; a reload keeps the listed budgets on screen. */
+  /* Only the first read draws the skeleton; a reload keeps the listed budgets, or the hidden section, as they are. */
   const isBudgetsInitialLoading =
-    !hasBudgetsLoaded && !hasFirstBudgetsReadFailed;
+    !hasBudgetsLoaded && activeBudgetsLoadError == null;
   /* A failed first read leaves the list unknown, which is not the same as empty. */
-  const isBudgetsUnavailable = !hasBudgetsLoaded && hasFirstBudgetsReadFailed;
+  const isBudgetsUnavailable =
+    !hasBudgetsLoaded && activeBudgetsLoadError != null;
 
   const labels = useMemo(
     () => ({
@@ -264,20 +264,23 @@ const UsageTab: FC = () => {
   );
 
   /*
-   * The future boundary the timer is currently armed for, so a wake-up check
-   * can tell an elapsed boundary from one that was already past when the
-   * response arrived — the latter arms nothing and must not trigger a refresh.
-   */
-  const armedBoundaryRef = useRef<number | undefined>(undefined);
-
-  /*
    * Arms one timer for the earliest future boundary. On fire it bumps
    * `refreshToken`, which re-runs the hook's fetch — nothing here zeroes a
    * `used`, restores a `total`, or synthesizes any post-reset state. Figures
    * are only ever replaced by a resolved `getUserUsage()` response.
    */
   useEffect(() => {
-    const earliestResetMs = resetBoundariesMs.find((ms) => ms > Date.now());
+    const now = Date.now();
+    const armedMs = armedBoundaryRef.current;
+    /*
+     * An armed boundary that has elapsed but not fired keeps its timer. A
+     * boundary that was already past when a response arrived was never armed,
+     * so it arms nothing and must not trigger a refresh.
+     */
+    const earliestResetMs =
+      armedMs != null && armedMs <= now
+        ? armedMs
+        : resetBoundariesMs.find((ms) => ms > now);
     armedBoundaryRef.current = earliestResetMs;
 
     if (earliestResetMs == null) return;
@@ -316,7 +319,6 @@ const UsageTab: FC = () => {
 
       const boundary = armedBoundaryRef.current;
       if (boundary != null && Date.now() >= boundary) {
-        armedBoundaryRef.current = undefined;
         requestRefresh();
       }
     };

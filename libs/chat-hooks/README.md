@@ -1157,7 +1157,7 @@ const { usage, isLoading, usageError } = useUsageData(
 setRefreshToken((token) => token + 1);
 ```
 
-**Refresh semantics.** Changing `refreshToken` re-runs the fetch, subject to the same `enabled` gate and the same unmount cancellation. The hook owns no timer and reads no clock — the caller decides when to change the token, so a consumer that wants to refresh on a reset boundary schedules that itself. While a token-triggered re-fetch is in flight the previously resolved `usage` is retained rather than cleared, so the consumer can keep rendering the last known figures; `isLoading` still reflects the in-flight request, which lets a consumer distinguish the initial load (`isLoading && usage == null`) from a refresh and suppress a full-page spinner for the latter. If a refresh rejects, `usageError` is set and the last successful `usage` stays in place.
+**Refresh semantics.** Changing `refreshToken` re-runs the fetch, subject to the same `enabled` gate and the same unmount cancellation. The hook owns no timer and reads no clock — the caller decides when to change the token, so a consumer that wants to refresh on a reset boundary schedules that itself. While a token-triggered re-fetch is in flight the previously resolved `usage` is retained rather than cleared, so the consumer can keep rendering the last known figures; `isLoading` still reflects the in-flight request, which lets a consumer distinguish the initial load (`isLoading && usage == null`) from a refresh and suppress a full-page spinner for the latter. If a refresh rejects, `usageError` is set and the last successful `usage` stays in place; the next read that succeeds clears `usageError`, so it always describes the latest read.
 
 #### API
 
@@ -1175,7 +1175,7 @@ setRefreshToken((token) => token + 1);
 | ------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `usage`      | `UserLimitStatsResponseDto \| undefined` | The fetched stats, or `undefined` until the first response resolves. Retained across a `refreshToken`-triggered re-fetch. |
 | `isLoading`  | `boolean`                                | `true` while a fetch is in flight, including a refresh.                                                                   |
-| `usageError` | `Error \| undefined`                     | Set when the `getUserUsage` call rejects.                                                                                 |
+| `usageError` | `Error \| undefined`                     | Set when the latest `getUserUsage` call rejected; cleared when a later call succeeds.                                     |
 
 ### useOrgUnits
 
@@ -3162,11 +3162,11 @@ Four pure functions turning `useUsageData`'s already-fetched `UserLimitStatsResp
 
 The budgets of the Usage page now come from `GET /user/budgets` (`UserBudgetsResponseDto`), not from the `budgets` array of `GET /user/usage`, which DIAL Core removes (epam/ai-dial-core#2523). Three public signatures change. No compatibility wrapper is kept: a wrapper that still read `usage.budgets` would keep the dependency DIAL Core is removing.
 
-| Export                                                 | Before                                                                                       | After                                                                                                            |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `mapBudgetsToDashboard`                                | `(usage: Pick<UserLimitStatsResponseDto, 'budgets' \| 'costObject'>, t, formatResetTime, …)` | `(source: { budgets: UserBudgetDto[]; costObject?: string } \| undefined, t, formatResetTime, resolveModelName)` |
-| `hasConfiguredCostLimits`                              | `(usage)`; also read `usage.budgets`                                                         | `(usage, budgets?: UserBudgetDto[])`; reads `budgets`, never `usage.budgets`                                     |
-| `SpendingLimitsEvidence` / `resolveSpendingLimitsMode` | `{ costObject?, budgets? }`; `configured` needed a `budgets` array and a `costObject`        | `{ costObject?: string }`; `configured` needs only a non-blank `costObject`                                      |
+| Export                                                 | Before                                                                                       | After                                                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mapBudgetsToDashboard`                                | `(usage: Pick<UserLimitStatsResponseDto, 'budgets' \| 'costObject'>, t, formatResetTime, …)` | `(source: { budgets: UserBudgetDto[]; costObject?: string } \| undefined, t, formatResetTime, resolveModelName)`                                              |
+| `hasConfiguredCostLimits`                              | `(usage)`; also read `usage.budgets`                                                         | `(usage, budgets: UserBudgetDto[] \| undefined)`; reads `budgets`, never `usage.budgets`, and an unmigrated `hasConfiguredCostLimits(usage)` fails to compile |
+| `SpendingLimitsEvidence` / `resolveSpendingLimitsMode` | `{ costObject?, budgets? }`; `configured` needed a `budgets` array and a `costObject`        | `{ costObject?: string }`; `configured` needs only a non-blank `costObject`                                                                                   |
 
 `resolveChargedCostObject(budgetsCostObject, usageCostObject)` is new: it returns the first non-blank of the two, so a host can prefer the `costObject` of the budgets response and fall back to the usage response of a DIAL Core that does not send it yet.
 
@@ -3244,7 +3244,7 @@ Returns `true` when at least one overall cost limit is finite: the day, week or 
 import { hasConfiguredCostLimits } from '@epam/ai-dial-chat-hooks/usage';
 import { ModelLimitsColumn } from '@epam/ai-dial-usage-dashboard';
 
-const hasLimits = hasConfiguredCostLimits(usage, budgets);
+const hasLimits = hasConfiguredCostLimits(usage, budgets); // budgets: UserBudgetDto[] | undefined while loading
 const hiddenColumns = useMemo(
   () => (isLoading || hasLimits ? [] : [ModelLimitsColumn.Month]),
   [isLoading, hasLimits],
@@ -3365,7 +3365,7 @@ Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`
 - `budgetMandatory` is forwarded as received (`false` until the first load succeeds). The response's `autoBudgetSelection` is not returned: under `budgetMandatory` DIAL Core refuses a call that indicates no budget before it would pick one, so no consumer needs it.
 - `costObject` is the response's top-level `costObject`, the cost object the caller's model calls are charged to. It is `undefined` until a read succeeds and when DIAL Core omits it (spending limits off). See `resolveChargedCostObject`.
 - `hasLoaded` is `true` once any read has succeeded and stays `true` when a later read fails. Unlike `isLoading`, which is `true` on every read, it separates "not loaded yet" from "loaded and empty".
-- `loadError` is the `Error` of the latest read (a non-`Error` rejection is wrapped), or `undefined`. It is cleared when a read starts and when one succeeds. A failed first read leaves `hasLoaded` `false`, `budgets` empty and `loadError` set.
+- `loadError` is the `Error` of the latest read (a non-`Error` rejection is wrapped), or `undefined`. It stays set while the next read is in flight, is cleared when a read succeeds, and is replaced by a new `Error` when a read fails. A failed first read leaves `hasLoaded` `false`, `budgets` empty and `loadError` set.
 - A failed read keeps the last value, and a newer read supersedes an older one.
 - `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
 - `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
