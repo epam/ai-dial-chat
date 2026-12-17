@@ -43,6 +43,8 @@
 //  12. A document copied into itself — an unescaped "$`" in a replacement
 //      string repeated the start of `apps/chat-api/README.md` three times
 //      (#9548), and the copies then diverged under later edits.
+//  13. A doc missing from the `docs/README.md` index — an unindexed doc is
+//      one nobody finds, and the index (then a skill) fell behind unnoticed.
 //
 // Usage:
 //   node scripts/validate-docs.mjs          # validate everything
@@ -779,6 +781,38 @@ const checkSingleCopy = (src, file) => {
   }
 };
 
+/* ── 13. docs/README.md links every doc under docs/ ── */
+
+const DOCS_INDEX = 'docs/README.md';
+
+/*
+ * A doc counts as indexed when the index links the file itself or a folder
+ * that holds it (`auth/auth-diagrams/` covers that folder's README).
+ */
+const checkDocsIndex = () => {
+  if (!existsSync(DOCS_INDEX)) {
+    fail(DOCS_INDEX, 'missing — it is the index of every doc under docs/');
+    return;
+  }
+  const linked = [
+    ...readFileSync(DOCS_INDEX, 'utf8').matchAll(/\]\(([^)#\s]+)/g),
+  ]
+    .map(([, target]) => target)
+    .filter((target) => !/^[a-z]+:/i.test(target))
+    .map((target) =>
+      relative('.', resolve('docs', target)).split(/[\\/]/).join('/'),
+    );
+  for (const doc of listMarkdown('docs')) {
+    if (doc === DOCS_INDEX) continue;
+    const isLinked = linked.some(
+      (target) => doc === target || doc.startsWith(`${target}/`),
+    );
+    if (!isLinked) {
+      fail(doc, `not linked from ${DOCS_INDEX} — add a row for it`);
+    }
+  }
+};
+
 /* ── Run ── */
 
 const explicitFiles = process.argv.length > 2;
@@ -793,6 +827,7 @@ if (!explicitFiles) {
   checkConsistentExternalRanges();
   checkNoTestToolingInManifest();
   checkPeerMetaMatchesPeers();
+  checkDocsIndex();
 }
 
 for (const file of files) {
@@ -831,5 +866,5 @@ console.log(
   `Documentation validation passed (${files.length} markdown files).`,
 );
 console.log(
-  'Checks: README coverage and H1/package identity, lib package metadata, lib stylesheet exports, dependency/peer role consistency, unbounded version specs, one range per external package, no test tooling in a published manifest, peer metadata matching declared peers, README version citations, relative links, README imports vs public exports, public dial-* class names vs their README, one copy of every heading.',
+  'Checks: README coverage and H1/package identity, lib package metadata, lib stylesheet exports, dependency/peer role consistency, unbounded version specs, one range per external package, no test tooling in a published manifest, peer metadata matching declared peers, README version citations, relative links, README imports vs public exports, public dial-* class names vs their README, one copy of every heading, every doc in the docs/README.md index.',
 );
