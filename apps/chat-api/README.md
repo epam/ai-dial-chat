@@ -861,6 +861,9 @@ npm run start:api          # same as: npm exec nx serve chat-api
 npm run start:api:dev
 ```
 
+`webpack.hmr.config.js` rebuilds the ES module bundle `dist/app.mjs` on every change and restarts
+the process through the same launcher `dist/main.js` that production uses.
+
 **Start both the frontend and the API:**
 
 ```bash
@@ -874,7 +877,12 @@ npm run build && npm run build:api
 ```
 
 Output lands in `apps/chat-api/dist/` (and `apps/chat/dist/` for the frontend it
-serves); run it with `node apps/chat-api/dist/main.js`.
+serves); run it with `node apps/chat-api/dist/main.js`. `main.js` is a small CommonJS
+launcher (`apps/chat-api/launcher/main.js`) that registers the OpenTelemetry ESM loader hook and
+then imports the native ES module bundle `app.mjs`. `app.mjs` starts the OpenTelemetry SDK and
+only then loads the application chunk `bootstrap.mjs` (`src/bootstrap.ts`), so Nest, Express and
+the HTTP clients load after the SDK. Always start `main.js`: running `app.mjs` directly works,
+but outbound `http`/`https` calls are then no longer instrumented.
 
 The API will be available at:
 

@@ -282,7 +282,8 @@ DTOs live in `<domain>/dto/<action>.dto.ts`. Response DTOs that exist only to do
 proxied upstream shapes may live in `src/openapi/`. Do **not** inline anonymous types or
 use TypeScript interfaces in controllers — they break Swagger runtime metadata.
 
-Global `ValidationPipe` is already configured in `main.ts` with `whitelist`,
+Global `ValidationPipe` is already built by `createGlobalValidationPipe()`
+(`src/common/pipes/global-validation.pipe.ts`) and registered in `main.ts`, with `whitelist`,
 `forbidNonWhitelisted`, `transform`. Do not remove these flags; they are the reason
 unknown fields and wrong types are rejected automatically.
 
