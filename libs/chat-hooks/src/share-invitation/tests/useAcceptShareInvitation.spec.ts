@@ -11,7 +11,9 @@ import { useAcceptShareInvitation } from '../useAcceptShareInvitation/useAcceptS
 
 describe('useAcceptShareInvitation', () => {
   const acceptInvitation =
-    vi.fn<(id: string) => Promise<AcceptInvitationResponseDto>>();
+    vi.fn<
+      (id: string, itemId?: string) => Promise<AcceptInvitationResponseDto>
+    >();
   const refreshLists = vi.fn();
   const onSharedItem = vi.fn();
   const onSharedSkill = vi.fn();
@@ -48,11 +50,34 @@ describe('useAcceptShareInvitation', () => {
     renderAccept();
 
     await waitFor(() => expect(onAccepted).toHaveBeenCalledWith(response));
-    expect(acceptInvitation).toHaveBeenCalledWith('abc123');
+    expect(acceptInvitation).toHaveBeenCalledWith('abc123', undefined);
     expect(refreshLists).toHaveBeenCalledWith(response);
     expect(onSharedItem).not.toHaveBeenCalled();
     expect(onSharedSkill).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('sends the itemId hint of the link with the accept request', async () => {
+    acceptInvitation.mockResolvedValue({
+      itemId: 'applications/b/My%20App__1.0',
+    });
+
+    renderAccept({ itemId: 'applications/b/My%20App__1.0' });
+
+    await waitFor(() => expect(onAccepted).toHaveBeenCalledOnce());
+    expect(acceptInvitation).toHaveBeenCalledWith(
+      'abc123',
+      'applications/b/My%20App__1.0',
+    );
+  });
+
+  it('sends no hint for a link without one', async () => {
+    acceptInvitation.mockResolvedValue({ itemId: 'gpt-4o' });
+
+    renderAccept({ itemId: undefined });
+
+    await waitFor(() => expect(onAccepted).toHaveBeenCalledOnce());
+    expect(acceptInvitation).toHaveBeenCalledWith('abc123', undefined);
   });
 
   it('does nothing while the invitation id is missing', () => {

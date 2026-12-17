@@ -111,7 +111,7 @@ A new lib `libs/projects`, published as `@epam/ai-dial-projects`, SHALL export:
 - the `ProjectCreateForm` component and its types, enums and helpers, which are specified in `project-create-ui`;
 - the `ProjectView` component and its types, which are specified in `project-view-ui`.
 
-The manifest and README follow `.claude/rules/libs.md`. The lib SHALL NOT import:
+The manifest and README follow `.claude/rules/libs-manifest.md`. The lib SHALL NOT import:
 
 - `@epam/ai-dial-chat-api-client`, or any REST path;
 - feature flags, i18n, routing or app contexts.

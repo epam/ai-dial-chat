@@ -199,6 +199,59 @@ describe('ApplicationDependencyResolver', () => {
       );
     });
 
+    describe('knowledge-base files marked with the deprecated dial:file', () => {
+      const FILE_SCHEMA = {
+        properties: {
+          contexts: {
+            items: {
+              properties: { url: { 'dial:file': true, type: 'string' } },
+            },
+          },
+        },
+      };
+      const values = {
+        contexts: [
+          { type: 'file', url: 'files/bucket-1/uploads/docs/a%20b.pdf' },
+          { type: 'folder', url: 'files/bucket-1/uploads/docs/' },
+          { type: 'file', url: 'files/public/shared.pdf' },
+        ],
+      };
+
+      it('are left out by default, as publishing needs', async () => {
+        getApplicationSchema.mockResolvedValue(FILE_SCHEMA);
+
+        expect(
+          await resolver.resolveFromValues(CONTEXT, 'https://schema/q', values),
+        ).toEqual([]);
+      });
+
+      it('are listed as files and folders when sharing asks for them, public ones excluded', async () => {
+        getApplicationSchema.mockResolvedValue(FILE_SCHEMA);
+
+        const result = await resolver.resolveFromValues(
+          CONTEXT,
+          'https://schema/q',
+          values,
+          { includeDialFile: true },
+        );
+
+        expect(result).toEqual([
+          {
+            id: 'files/bucket-1/uploads/docs/a%20b.pdf',
+            name: 'a b.pdf',
+            type: ResourceDependencyType.File,
+            location: 'uploads/docs',
+          },
+          {
+            id: 'files/bucket-1/uploads/docs/',
+            name: 'docs',
+            type: ResourceDependencyType.File,
+            location: 'uploads',
+          },
+        ]);
+      });
+    });
+
     it('throws when the schema cannot be fetched', async () => {
       getApplicationSchema.mockRejectedValue(new Error('schema failed'));
 

@@ -25,6 +25,7 @@ import { PUBLISH_PANEL_CLASS } from '../../constants/public-class-names';
 import { DEFAULT_DEPENDENCIES_TITLE } from '../../constants/publish-dependencies';
 import {
   PublishDependenciesAppearance,
+  PublishDependenciesDensity,
   type PublishDependenciesLabels,
   type PublishDependenciesListProps,
 } from '../../models/publish-dependencies-list';
@@ -42,7 +43,7 @@ const DEFAULT_TYPE_LABELS: Record<PublishDependencyType, string> = {
   [PublishDependencyType.File]: 'File',
 };
 
-/** Edge of the square holding each row's icon in the `Warning` appearance, in px. */
+/** Edge of the square holding each row's icon in the `Warning` appearance and in the `Compact` density, in px. */
 const ICON_BOX_SIZE = 32;
 /** Edge of the file-type glyph inside that square, in px. */
 const FILE_GLYPH_SIZE = 24;
@@ -59,8 +60,10 @@ const PUBLISHED_FILE_GLYPH_SIZE = 32;
 const renderDependencyIcon = (
   dependency: PublishDependency,
   isPublished: boolean,
+  isCompact: boolean,
 ) => {
-  const boxSize = isPublished ? PUBLISHED_ICON_BOX_SIZE : ICON_BOX_SIZE;
+  const isLarge = isPublished && !isCompact;
+  const boxSize = isLarge ? PUBLISHED_ICON_BOX_SIZE : ICON_BOX_SIZE;
   return (
     <span aria-hidden="true" className="shrink-0">
       {dependency.type === PublishDependencyType.File ? (
@@ -70,7 +73,7 @@ const renderDependencyIcon = (
         >
           <FileIcon
             decorative
-            size={isPublished ? PUBLISHED_FILE_GLYPH_SIZE : FILE_GLYPH_SIZE}
+            size={isLarge ? PUBLISHED_FILE_GLYPH_SIZE : FILE_GLYPH_SIZE}
             name={dependency.name}
             type={dependency.isFolder ? DialItemType.Folder : DialItemType.File}
           />
@@ -85,6 +88,34 @@ const renderDependencyIcon = (
       )}
     </span>
   );
+};
+
+/**
+ * The default typography class of a dependency name: one step down in the `Compact` density.
+ * @param isPublished - whether the `Published` appearance is in use
+ * @param isCompact - whether the `Compact` density is in use
+ */
+const getDefaultNameClassName = (
+  isPublished: boolean,
+  isCompact: boolean,
+): string => {
+  if (isCompact) {
+    return isPublished ? 'dial-small-semi-text' : 'dial-tiny-semi-text';
+  }
+  return isPublished ? 'dial-body-semi-text' : 'dial-small-semi-text';
+};
+
+/**
+ * The vertical padding of one row and of its skeleton, tighter in the `Compact` density.
+ * @param isPublished - whether the `Published` appearance is in use
+ * @param isCompact - whether the `Compact` density is in use
+ */
+const getRowPaddingClassName = (
+  isPublished: boolean,
+  isCompact: boolean,
+): string => {
+  if (isCompact) return isPublished ? 'py-1.5' : 'py-1';
+  return isPublished ? 'py-3' : 'py-2';
 };
 
 /** Number of placeholder rows drawn while the dependencies load. */
@@ -108,12 +139,13 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
   dependencies,
   isLoading = false,
   labels = {},
-  headingClassName = 'dial-body-semi-text',
+  headingClassName,
   nameClassName,
-  metaClassName = 'dial-small-text',
+  metaClassName,
   captionClassName = 'dial-tiny-text',
   typeClassName = 'dial-tiny-lead-semi-text',
   styles: stylesProp = {},
+  density = PublishDependenciesDensity.Default,
 }) => {
   const headingId = useId();
   const {
@@ -125,9 +157,16 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
     loadingLabel = DEFAULT_LOADING_LABEL,
   }: PublishDependenciesLabels = labels;
   const isPublished = appearance === PublishDependenciesAppearance.Published;
+  const isCompact = density === PublishDependenciesDensity.Compact;
+  const resolvedHeadingClassName =
+    headingClassName ??
+    (isCompact ? 'dial-small-semi-text' : 'dial-body-semi-text');
+  const resolvedMetaClassName =
+    metaClassName ?? (isCompact ? 'dial-tiny-text' : 'dial-small-text');
   const resolvedNameClassName =
-    nameClassName ??
-    (isPublished ? 'dial-body-semi-text' : 'dial-small-semi-text');
+    nameClassName ?? getDefaultNameClassName(isPublished, isCompact);
+  const iconBoxSize =
+    isPublished && !isCompact ? PUBLISHED_ICON_BOX_SIZE : ICON_BOX_SIZE;
   const { colors } = stylesProp;
   const cssVars = {
     ...buildCssVars({
@@ -152,11 +191,12 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
       <li
         key={dependency.id}
         className={mergeClasses(
-          'flex items-center gap-3 py-2',
+          getRowPaddingClassName(false, isCompact),
+          'flex items-center gap-3',
           PUBLISH_PANEL_CLASS.dependenciesItem,
         )}
       >
-        {renderDependencyIcon(dependency, false)}
+        {renderDependencyIcon(dependency, false, isCompact)}
         <div className="flex min-w-0 flex-col">
           <span
             className={mergeClasses(
@@ -168,14 +208,22 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
             {dependency.name}
             {dependency.version != null && (
               <span
-                className={mergeClasses('ms-2', metaClassName, styles.meta)}
+                className={mergeClasses(
+                  'ms-2',
+                  resolvedMetaClassName,
+                  styles.meta,
+                )}
               >
                 {dependency.version}
               </span>
             )}
           </span>
           <span
-            className={mergeClasses('truncate', metaClassName, styles.meta)}
+            className={mergeClasses(
+              'truncate',
+              resolvedMetaClassName,
+              styles.meta,
+            )}
           >
             {dependency.location
               ? `${typeLabel} · ${dependency.location}`
@@ -193,12 +241,13 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
       <li
         key={dependency.id}
         className={mergeClasses(
-          'flex items-center gap-3 py-3',
+          getRowPaddingClassName(true, isCompact),
+          'flex items-center gap-3',
           styles.row,
           PUBLISH_PANEL_CLASS.dependenciesItem,
         )}
       >
-        {renderDependencyIcon(dependency, true)}
+        {renderDependencyIcon(dependency, true, isCompact)}
         <div className="flex min-w-0 flex-col">
           <span
             className={mergeClasses('truncate', typeClassName, styles.type)}
@@ -208,7 +257,7 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
               <span
                 className={mergeClasses(
                   'ms-1 normal-case',
-                  metaClassName,
+                  resolvedMetaClassName,
                   styles.meta,
                 )}
               >
@@ -226,7 +275,11 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
             {dependency.name}
             {dependency.version != null && (
               <span
-                className={mergeClasses('ms-2', metaClassName, styles.meta)}
+                className={mergeClasses(
+                  'ms-2',
+                  resolvedMetaClassName,
+                  styles.meta,
+                )}
               >
                 {dependency.version}
               </span>
@@ -238,7 +291,7 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
   };
 
   const renderPlaceholder = () => {
-    const boxSize = isPublished ? PUBLISHED_ICON_BOX_SIZE : ICON_BOX_SIZE;
+    const boxSize = iconBoxSize;
     return (
       <SkeletonShimmer
         className={mergeClasses(
@@ -259,7 +312,7 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
             key={index}
             className={mergeClasses(
               'flex items-center gap-3',
-              isPublished ? 'py-3' : 'py-2',
+              getRowPaddingClassName(isPublished, isCompact),
             )}
           >
             <Skeleton
@@ -311,7 +364,9 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
           )}
           style={cssVars}
         >
-          <h2 className={mergeClasses(headingClassName, styles.heading)}>
+          <h2
+            className={mergeClasses(resolvedHeadingClassName, styles.heading)}
+          >
             {title}
           </h2>
           {renderPlaceholder()}
@@ -329,7 +384,7 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
         >
           <h2
             id={headingId}
-            className={mergeClasses(headingClassName, styles.heading)}
+            className={mergeClasses(resolvedHeadingClassName, styles.heading)}
           >
             {title}
           </h2>

@@ -2,13 +2,11 @@ import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { buildIfMatchHeaders } from '../../common/utils/conditional-headers';
-import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
   redactStackForLog,
 } from '../../common/utils/log-safe';
-import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { DialClientService } from '../../dial/dial-client.service';
 import { ConversationResponseDto } from '../../openapi/openapi-response.dto';
 import { isProjectConversationLocator } from '../../projects/utils/project-conversation-id.util';
@@ -28,6 +26,7 @@ import {
   qualifySessionConversationPath,
   resolveConversationLocation,
   resolveListDisplayTitle,
+  toConversationRequestPath,
 } from '../utils/conversation.utils';
 import { ProjectConversationStore } from './project-conversation.store';
 
@@ -111,7 +110,7 @@ export const runConditionalUpdate = async (
 
 /**
  * Reads and writes conversations in DIAL Core. A project conversation
- * locator (`projects/{bucket}/{path}/conversations/{name}`) is routed to
+ * locator (`projects/{bucket}/{path}/.conversations/{name}`) is routed to
  * {@link ProjectConversationStore} at the top of every method, with the
  * `bucket` argument ignored: the locator names its own bucket, which for a
  * shared or organization project is not the session bucket.
@@ -175,8 +174,9 @@ export class ConversationPersistenceService implements ConversationPersistencePo
       );
       const subPathSegments = subPath.split('/');
       const filename = subPathSegments.pop() ?? subPath;
+      /* `subPath` is the plain path the front-end sent: no further decoding. */
       const pathTitle = getConversationTitleFromName(
-        safeDecodeURIComponent(filename),
+        filename,
         isApplicationDeploymentPath(subPathSegments.join('/')),
       );
       const resolvedName = resolveListDisplayTitle(
@@ -220,7 +220,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
       sessionBucket,
     );
 
-    const encodedPath = encodeDialResourcePath(subPath);
+    const encodedPath = toConversationRequestPath(subPath);
     const cacheRead = this.titleCache.reader(
       token,
       `conversations/${bucket}/${encodedPath}`,
@@ -285,7 +285,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
       const { data, error, response } =
         await this.dialClient.client.saveConversation(
           bucket,
-          encodeDialResourcePath(conversationPath),
+          toConversationRequestPath(conversationPath),
           {
             headers: getBearerAuthHeaders(token),
             body: bodyToSave as never,
@@ -305,7 +305,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
       const saved = { ...data, ...bodyToSave } as ConversationResponseDto;
       this.titleCache.set(
         token,
-        `conversations/${bucket}/${encodeDialResourcePath(conversationPath)}`,
+        `conversations/${bucket}/${toConversationRequestPath(conversationPath)}`,
         saved,
       );
       this.scheduleNaming(conversationPath, token, bucket, saved);
@@ -345,7 +345,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
       qualifySessionConversationPath(conversationPath, bucket),
       bucket,
     );
-    const encodedPath = encodeDialResourcePath(subPath);
+    const encodedPath = toConversationRequestPath(subPath);
     const resourceId = `conversations/${resolvedBucket}/${encodedPath}`;
     const cacheRead = this.titleCache.reader(token, resourceId);
     const { data, error, response } =
@@ -417,7 +417,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
     const { data, error, response } =
       await this.dialClient.client.saveConversation(
         resolvedBucket,
-        encodeDialResourcePath(subPath),
+        toConversationRequestPath(subPath),
         {
           headers: {
             ...getBearerAuthHeaders(token),
@@ -438,7 +438,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
     const saved = { ...data, ...conversation } as ConversationResponseDto;
     this.titleCache.set(
       token,
-      `conversations/${resolvedBucket}/${encodeDialResourcePath(subPath)}`,
+      `conversations/${resolvedBucket}/${toConversationRequestPath(subPath)}`,
       saved,
     );
     this.scheduleNaming(conversationPath, token, bucket, saved);

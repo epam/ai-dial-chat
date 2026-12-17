@@ -28,7 +28,7 @@ vi.mock('../../../server-api/projects.api', () => ({
   watchProjects: vi.fn(),
 }));
 
-const C = 'projects/b/q4/conversations/c1';
+const C = 'projects/b/q4/.conversations/c1';
 
 /* The writer's listener rules are covered by `createSerializedKeyedWriter`'s own suite. */
 describe('subscribeProjectConversationViewed', () => {

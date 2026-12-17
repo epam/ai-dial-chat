@@ -45,6 +45,27 @@ class MockResizeObserver implements ResizeObserver {
 
 global.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
 
+/* The kit `Tooltip` on the header icon buttons observes its trigger once it opens. */
+class MockIntersectionObserver {
+  observe() {
+    return undefined;
+  }
+
+  unobserve() {
+    return undefined;
+  }
+
+  disconnect() {
+    return undefined;
+  }
+}
+
+Object.defineProperty(window, 'IntersectionObserver', {
+  writable: true,
+  configurable: true,
+  value: MockIntersectionObserver,
+});
+
 const buildResizeObserverEntry = (
   target: Element,
   contentRect: Partial<DOMRectReadOnly> = {},

@@ -349,7 +349,7 @@ describe('ConversationPanelView draft markers', () => {
     );
     expect(screen.queryByText('(draft)')).toBeNull();
     expect(
-      window.sessionStorage.getItem('conversationDrafts:alice'),
+      window.sessionStorage.getItem('conversationDrafts:v2:alice'),
     ).toBeNull();
   });
 
@@ -438,7 +438,7 @@ describe('ConversationPanelView draft markers', () => {
           name: 'Project',
           conversations: [
             {
-              id: 'projects/bucket/project/conversations/chat',
+              id: 'projects/bucket/project/.conversations/chat',
               title: 'Project chat',
               href: '/projects/chat',
             },
@@ -466,7 +466,7 @@ describe('ConversationPanelView draft markers', () => {
 
   it('does not mark a chat in the pinned-project tree', () => {
     const projectChat: ConversationItem = {
-      id: 'projects/bucket/project/conversations/chat',
+      id: 'projects/bucket/project/.conversations/chat',
       title: 'Project chat',
       href: '/projects/chat',
     };

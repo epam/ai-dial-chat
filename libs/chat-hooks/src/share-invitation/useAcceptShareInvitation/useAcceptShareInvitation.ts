@@ -25,13 +25,14 @@ export const useAcceptShareInvitation = (
     const accept = async () => {
       const {
         acceptInvitation,
+        itemId,
         refreshLists,
         onSharedItem,
         onSharedSkill,
         onAccepted,
       } = optionsRef.current;
       try {
-        const response = await acceptInvitation(invitationId);
+        const response = await acceptInvitation(invitationId, itemId);
         /*
          * DIAL Core doesn't guarantee a bulk list refresh already reflects a
          * just-granted share, so the refresh can come back without the new

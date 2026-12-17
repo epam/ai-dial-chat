@@ -12,8 +12,8 @@ vi.mock('../../conversation/create-chat-stream-api', () => ({
 }));
 
 const PROJECT_ID = 'projects/a1b2c3/q4';
-const ID = `${PROJECT_ID}/conversations/gpt-4o__Hi__1`;
-const PATH = 'a1b2c3/q4/conversations/gpt-4o__Hi__1';
+const ID = `${PROJECT_ID}/.conversations/gpt-4o__Hi__1`;
+const PATH = 'a1b2c3/q4/.conversations/gpt-4o__Hi__1';
 const BASE_PATH = `/host/projects/${encodeURIComponent(PROJECT_ID)}/conversations`;
 
 const client = {
@@ -192,7 +192,7 @@ describe('createProjectConversationDataSource', () => {
       )
       .mockResolvedValue(undefined);
     const { listSync } = create();
-    const other = 'projects/a1b2c3/q4/conversations/gpt-4o__Other__2';
+    const other = 'projects/a1b2c3/q4/.conversations/gpt-4o__Other__2';
 
     const first = listSync.markViewed(other);
     const second = listSync.markViewed(ID);
@@ -201,6 +201,13 @@ describe('createProjectConversationDataSource', () => {
     await Promise.all([first, second]);
 
     expect(writeViewed.mock.calls).toEqual([[other]]);
+  });
+
+  it('ignores a viewed-write failure while keeping the hidden-folder id', async () => {
+    writeViewed.mockRejectedValueOnce(new Error('failed'));
+
+    await expect(create().listSync.markViewed(ID)).resolves.toBeUndefined();
+    expect(writeViewed).toHaveBeenCalledWith(ID);
   });
 
   it('re-reads the conversation until its title changes', async () => {

@@ -295,6 +295,32 @@ describe('ConversationPanelView', () => {
       });
     });
 
+    it('discarding the open conversation with a literal escape in its name navigates to root', async () => {
+      const listId = 'conversations/bucket/gpt-4__50%2525%20done%252FQ1__r1';
+      vi.mocked(useConversations).mockReturnValue({
+        ...baseContextValue,
+        conversations: [{ ...sharedConversation, id: listId }],
+        refreshConversations: vi.fn().mockResolvedValue(undefined),
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+      render(
+        <ConversationPanelView
+          {...defaultProps}
+          activeConversationId="conversations/bucket/gpt-4__50%2525%20done%252FQ1__r1"
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: UNSHARE_BUTTON }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: UNSHARE_BUTTON }),
+      );
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith('/');
+      });
+    });
+
     it('a refreshConversations rejection after a successful discard still shows success, not an error', async () => {
       const mockRefresh = vi
         .fn()

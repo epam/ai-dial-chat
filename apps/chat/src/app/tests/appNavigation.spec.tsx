@@ -278,7 +278,7 @@ describe('App — navigation', () => {
     expect(getSidebar().getAttribute('data-open')).toBe('true');
 
     act(() =>
-      mocks.openRoute?.('/projects/chat/bucket/support/conversations/c1'),
+      mocks.openRoute?.('/projects/chat/bucket/support/.conversations/c1'),
     );
 
     expect(getSidebar().getAttribute('data-open')).toBe('false');

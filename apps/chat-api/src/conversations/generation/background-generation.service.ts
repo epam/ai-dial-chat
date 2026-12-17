@@ -33,6 +33,7 @@ import {
   BackgroundWriteResult,
   findPendingBackgroundMessage,
   mergeClientMessages,
+  pickServerOwnedFields,
   updateConversationUnlessPending,
   updatePendingBackgroundMessage,
   type BackgroundWriteOutcome,
@@ -261,7 +262,7 @@ export class BackgroundGenerationService {
     this.generationService.beginFinalizing(lease);
     if (relayResult.outcome === 'rejected' || !responseId) {
       await this.writeTerminal(params, generationId, (stored) => ({
-        custom_content: stored.custom_content,
+        ...pickServerOwnedFields(stored),
         content: stored.content ?? '',
         backgroundGeneration: {
           ...(stored.backgroundGeneration as BackgroundGenerationDto),
@@ -474,9 +475,7 @@ export class BackgroundGenerationService {
           bucket: params.bucket,
           generationId: params.generationId,
           mutate: (stored) => ({
-            content: stored.content,
-            custom_content: stored.custom_content,
-            backgroundGeneration: stored.backgroundGeneration,
+            ...pickServerOwnedFields(stored),
             responseId,
           }),
         });
@@ -518,8 +517,8 @@ export class BackgroundGenerationService {
         context,
         generationId,
         (current) => ({
+          ...pickServerOwnedFields(current),
           content: current.content ?? '',
-          custom_content: current.custom_content,
           backgroundGeneration: {
             ...(current.backgroundGeneration as BackgroundGenerationDto),
             status: BackgroundGenerationStatus.Failed,
@@ -686,8 +685,8 @@ export class BackgroundGenerationService {
       context,
       generationId,
       (current) => ({
+        ...pickServerOwnedFields(current),
         content: shownContent || current.content || '',
-        custom_content: current.custom_content,
         responseId: current.responseId,
         backgroundGeneration: {
           ...(current.backgroundGeneration as BackgroundGenerationDto),
@@ -768,8 +767,8 @@ export class BackgroundGenerationService {
       params,
       params.generationId,
       (stored) => ({
+        ...pickServerOwnedFields(stored),
         content: stored.content ?? '',
-        custom_content: stored.custom_content,
         responseId: stored.responseId,
         backgroundGeneration: {
           ...(stored.backgroundGeneration as BackgroundGenerationDto),

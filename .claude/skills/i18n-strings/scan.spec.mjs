@@ -1,0 +1,226 @@
+/*
+ * Fixture tests for scan.mjs: every signal fires on its pattern and stays
+ * quiet on the translated or exempt variant.
+ * Run: node --test .claude/skills/i18n-strings/scan.spec.mjs
+ */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const scanner = join(dirname(fileURLToPath(import.meta.url)), 'scan.mjs');
+
+const FIXTURES = {
+  'libs/demo/package.json': JSON.stringify({ name: '@epam/demo' }),
+  'libs/demo/src/Panel.tsx': `export const Panel = ({ labels, count }) => (
+  <section className="flex gap-2" title={\`\${labels.title} \${count}\`}>
+    <h2>Share file</h2>
+    <button aria-label="Close panel" />
+    <button aria-label={labels?.close ?? 'Close'} />
+    <button>{'Save'}</button>
+    <p>
+      Nothing to show here
+    </p>
+  </section>
+);
+export const load = (): Promise<Result> => fetchResult();
+`,
+  'libs/demo/src/labels.ts': `export interface PanelLabels {
+  title?: string;
+  close?: string;
+  count?: number;
+  formatCount?: (count: number) => string;
+}
+`,
+  'libs/demo/src/i18n.ts': `import { useTranslation } from 'react-i18next';
+`,
+  'libs/demo/src/tests/Panel.spec.tsx': `it('renders', () => render(<h2>Spec only text</h2>));
+`,
+  'libs/demo/src/Panel.stories.tsx': `export const Story = () => <h2>Story only text</h2>;
+`,
+  'libs/unused/package.json': JSON.stringify({ name: '@epam/unused' }),
+  'libs/unused/src/labels.ts': `export interface UnusedLabels {
+  heading?: string;
+}
+`,
+  'libs/chat-api-client/package.json': JSON.stringify({
+    name: '@epam/ai-dial-chat-api-client',
+  }),
+  'libs/chat-api-client/src/Generated.tsx': `export const Generated = () => <h2>Generated text</h2>;
+`,
+  'apps/chat/src/App.tsx': `import { Panel } from '@epam/demo';
+export const App = () => (
+  <Panel labels={{ title: t(PanelI18nKeys.Title) }} />
+);
+export const raw = () => t('panel.raw');
+export const errors = {
+  blank: { message: 'Name must not be blank.' },
+  translated: { message: t(PanelI18nKeys.Blank) },
+  code: { message: 'ok' },
+};
+`,
+  'apps/chat/src/i18n/locales/en.json': JSON.stringify(
+    {
+      basic: { save: 'Save', cancel: 'Cancel' },
+      editor: {
+        save: 'Save',
+        items_one: '{{count}} item',
+        items_other: '{{count}} item',
+      },
+    },
+    null,
+    2,
+  ),
+};
+
+let root;
+
+const runScanIn = (cwd, ...args) =>
+  JSON.parse(
+    execFileSync(process.execPath, [scanner, '--json', ...args], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  );
+
+const runScan = (...args) => runScanIn(root, ...args);
+
+const details = (report, signal) =>
+  report.filter((f) => f.signal === signal).map((f) => f.detail);
+
+const git = (...args) =>
+  execFileSync(
+    'git',
+    ['-c', 'user.name=spec', '-c', 'user.email=spec@example.com', ...args],
+    { cwd: root, stdio: 'ignore' },
+  );
+
+describe('i18n-strings scan.mjs', () => {
+  before(() => {
+    root = mkdtempSync(join(tmpdir(), 'i18n-strings-scan-'));
+    for (const [path, content] of Object.entries(FIXTURES)) {
+      mkdirSync(join(root, dirname(path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
+  });
+
+  after(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('flags JSX text inline, as a string child and on its own line, but not a generic', () => {
+    assert.deepEqual(details(runScan('demo'), 'jsx-literal-text'), [
+      'Share file',
+      'Save',
+      'Nothing to show here',
+    ]);
+  });
+
+  it('flags a literal text attribute, but not a label prop, a template or a class list', () => {
+    assert.deepEqual(details(runScan('demo'), 'literal-text-attr'), [
+      'aria-label="Close panel"',
+    ]);
+  });
+
+  it('flags an i18n import in a lib', () => {
+    const hits = runScan('demo').filter((f) => f.signal === 'i18n-in-lib');
+    assert.deepEqual(
+      hits.map((f) => [f.file, f.line]),
+      [['libs/demo/src/i18n.ts', 1]],
+    );
+  });
+
+  it('flags text label fields the app never fills, only for libs the app imports', () => {
+    const report = runScan();
+    assert.deepEqual(details(report, 'label-not-translated'), [
+      'PanelLabels.close',
+      'PanelLabels.formatCount',
+    ]);
+    const close = report.find((f) => f.detail === 'PanelLabels.close');
+    assert.deepEqual([close.file, close.line], ['libs/demo/src/labels.ts', 3]);
+  });
+
+  it('flags a raw translation key and a literal text field in the app', () => {
+    const report = runScan('chat');
+    assert.equal(details(report, 'raw-translation-key').length, 1);
+    assert.match(
+      details(report, 'raw-translation-key')[0],
+      /^t\('panel\.raw'\)/,
+    );
+    assert.deepEqual(details(report, 'literal-text-field'), [
+      "message: 'Name must not be blank.'",
+    ]);
+  });
+
+  it('flags duplicate English values, but not the plural forms of one key', () => {
+    assert.deepEqual(details(runScan('chat'), 'duplicate-translation-value'), [
+      '"Save": basic.save, editor.save',
+    ]);
+  });
+
+  it('skips tests, stories and the generated API client', () => {
+    const files = runScan().map((f) => f.file);
+    assert.ok(!files.some((file) => file.includes('/tests/')));
+    assert.ok(!files.some((file) => file.endsWith('.stories.tsx')));
+    assert.ok(!files.some((file) => file.startsWith('libs/chat-api-client/')));
+  });
+
+  it('limits the scan to the named scopes, with `chat` meaning apps/chat', () => {
+    assert.deepEqual(
+      [...new Set(runScan('demo').map((f) => f.scope))],
+      ['demo'],
+    );
+    assert.deepEqual(
+      [...new Set(runScan('chat').map((f) => f.scope))],
+      ['apps/chat'],
+    );
+  });
+
+  it('with --base, reports only changed files and duplicates the branch added', () => {
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    try {
+      /* Committed on the branch: reached only through `${base}...HEAD`. */
+      writeFileSync(
+        join(root, 'libs/demo/src/Added.tsx'),
+        'export const Added = () => <h2>Added text</h2>;\n',
+      );
+      writeFileSync(
+        join(root, 'apps/chat/src/i18n/locales/en.json'),
+        JSON.stringify({
+          basic: { save: 'Save', cancel: 'Cancel' },
+          editor: { save: 'Save', dismiss: 'Cancel' },
+        }),
+      );
+      git('add', '.');
+      git('commit', '-q', '-m', 'branch');
+      /* Staged but not committed: reached only through the working-tree diff. */
+      writeFileSync(
+        join(root, 'libs/demo/src/Pending.tsx'),
+        'export const Pending = () => <h2>Pending text</h2>;\n',
+      );
+      git('add', '.');
+      const report = runScan('--base', 'HEAD~1');
+      assert.deepEqual(
+        report
+          .filter((f) => f.signal !== 'duplicate-translation-value')
+          .map((f) => [f.file, f.detail])
+          .sort(),
+        [
+          ['libs/demo/src/Added.tsx', 'Added text'],
+          ['libs/demo/src/Pending.tsx', 'Pending text'],
+        ],
+      );
+      assert.deepEqual(details(report, 'duplicate-translation-value'), [
+        '"Cancel": basic.cancel, editor.dismiss',
+      ]);
+    } finally {
+      rmSync(join(root, '.git'), { recursive: true, force: true });
+    }
+  });
+});

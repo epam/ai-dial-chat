@@ -9,7 +9,7 @@ Current state relevant to the restore:
 - **`onPublish` lost an argument.** `usePublishFlow`'s `onPublish` changed from `(item, folderPath, rules, author, publishCredentials)` to `(item, folderPath, author, publishCredentials)`, and every caller was updated.
 - **The removal's D2 is still right.** Omitting `rules` from `createPublication` leaves a folder's stored rules alone, and `rules: []` can wipe them. Today's flag-on deployments rely on that.
 
-Stakeholders: deployments without org units (they get rules back), org-unit deployments (must see no change), and external hosts of `@epam/ai-dial-catalog` / `@epam/ai-dial-publish-panel` such as `pg-chat` (must stay source-compatible).
+Stakeholders: deployments without org units (they get rules back), org-unit deployments (must see no change), and external hosts of `@epam/ai-dial-catalog` / `@epam/ai-dial-publish-panel` (must stay source-compatible).
 
 ## Goals / Non-Goals
 
@@ -56,7 +56,7 @@ The BFF forwards `rules` only when defined, unlike pre-#9975 `rules ?? []`. Cons
 | `catalog` `Catalog` | `onFetchExistingRules` (+ `ruleSourceOptions`) | no section, `onPublish(…, undefined)` |
 | `chat-hooks` `useResourceSavePanel` | `areAccessRulesEnabled: boolean` | no lookup, no `accessRules`, no `rules` in the request |
 
-`chat-hooks` gets a boolean instead of a callback because it already owns the lookup call through the injected generated client (`createPublishApi`, the allowed `chat-hooks` → client edge). All host knowledge stays in `apps/chat`: the REST path (in the generated client / `server-api/publish-rules.api.ts`), the source list (`AppConfigContext`), the flag, and the translations. `CatalogProps.hidePublishAccessRules` is not restored. Leaving out `onFetchExistingRules` is the same switch, and a host that wants the section hidden but rules still pre-filled and sent (the old `pg-chat` use) has no case once flag-on means "no rules at all".
+`chat-hooks` gets a boolean instead of a callback because it already owns the lookup call through the injected generated client (`createPublishApi`, the allowed `chat-hooks` → client edge). All host knowledge stays in `apps/chat`: the REST path (in the generated client / `server-api/publish-rules.api.ts`), the source list (`AppConfigContext`), the flag, and the translations. `CatalogProps.hidePublishAccessRules` is not restored. Leaving out `onFetchExistingRules` is the same switch, and a host that wants the section hidden but rules still pre-filled and sent (the old external-host use) has no case once flag-on means "no rules at all".
 
 ### D5 — Append `rules` as `onPublish`'s fifth argument
 

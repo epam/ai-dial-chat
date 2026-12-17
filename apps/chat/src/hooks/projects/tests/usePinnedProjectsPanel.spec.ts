@@ -32,8 +32,8 @@ vi.mock('../../../server-api/share.api', () => ({
 }));
 
 const P = 'projects/bucket/support';
-const C1 = `${P}/conversations/c1`;
-const C2 = `${P}/conversations/c2`;
+const C1 = `${P}/.conversations/c1`;
+const C2 = `${P}/.conversations/c2`;
 
 const mocks = vi.hoisted(() => ({
   isEnabled: true,
@@ -101,7 +101,7 @@ const details = (
 
 const listing = (count = 2) => ({
   items: Array.from({ length: count }, (_, index) => ({
-    id: `${P}/conversations/c${index + 1}`,
+    id: `${P}/.conversations/c${index + 1}`,
     name: `c${index + 1}`,
     title: `Chat ${index + 1}`,
     updatedAt: 100,
@@ -183,13 +183,13 @@ describe('usePinnedProjectsPanel', () => {
           {
             id: C1,
             title: 'Chat 1',
-            href: '/projects/chat/bucket/support/conversations/c1',
+            href: '/projects/chat/bucket/support/.conversations/c1',
             isUnread: true,
           },
           {
             id: C2,
             title: 'Chat 2',
-            href: '/projects/chat/bucket/support/conversations/c2',
+            href: '/projects/chat/bucket/support/.conversations/c2',
             isUnread: true,
           },
         ],
@@ -238,7 +238,7 @@ describe('usePinnedProjectsPanel', () => {
       act(() => pinned.onSelectConversation(C1, P));
 
       expect(onOpenRoute).toHaveBeenCalledWith(
-        '/projects/chat/bucket/support/conversations/c1',
+        '/projects/chat/bucket/support/.conversations/c1',
       );
       expect(
         result.current.pinnedProjects?.projects[0].conversations[0].isUnread,
@@ -264,7 +264,7 @@ describe('usePinnedProjectsPanel', () => {
 
     it('reports the open project chat as active and shows it read', async () => {
       const { result } = renderPanel(
-        '/projects/chat/bucket/support/conversations/c1',
+        '/projects/chat/bucket/support/.conversations/c1',
       );
       const [group] = (await loadedProjects(result)).projects;
 
@@ -411,7 +411,7 @@ describe('usePinnedProjectsPanel', () => {
       return pinned.getActions?.(pinned.projects[0]) ?? [];
     };
 
-    it('offers the owner Unpin, Edit, Publish, Share and Delete in that order', async () => {
+    it('offers owner actions without unsupported Publish in the sidebar', async () => {
       const { result } = renderPanel();
 
       expect((await actionsOf(result)).map((item) => item.key)).not.toContain(
@@ -430,7 +430,6 @@ describe('usePinnedProjectsPanel', () => {
       expect(items.map(({ key }) => key)).toEqual([
         'unpin',
         'edit',
-        'publish',
         'share',
         'revokeAccess',
         'delete',
@@ -438,11 +437,17 @@ describe('usePinnedProjectsPanel', () => {
       expect(items.map(({ label }) => label)).toEqual([
         'buttons.unpin',
         'buttons.edit',
-        'buttons.publish',
         'buttons.share',
         'buttons.revokeAccess',
         'buttons.delete',
       ]);
+    });
+
+    it('does not offer Publish or open its overlay while project publishing is unsupported', async () => {
+      const { result } = renderPanel();
+      const items = await actionsOf(result);
+      expect(items.some(({ key }) => key === 'publish')).toBe(false);
+      expect(result.current.actionOverlay.action).toBeNull();
     });
 
     it('hides revoke after access is revoked and after a zero-recipient lookup', async () => {
@@ -600,7 +605,6 @@ describe('usePinnedProjectsPanel', () => {
     });
 
     it.each([
-      ['publish', PinnedProjectActionKind.Publish],
       ['share', PinnedProjectActionKind.Share],
       ['revokeAccess', PinnedProjectActionKind.RevokeAccess],
       ['delete', PinnedProjectActionKind.Delete],
@@ -631,9 +635,28 @@ describe('usePinnedProjectsPanel', () => {
         isOpen: false,
       });
     });
+
+    it('re-reads the project when Delete opens, so its confirmation counts a chat created since load', async () => {
+      mocks.client.getProject.mockResolvedValueOnce(
+        details({ conversationCount: 0 }),
+      );
+      const { result } = renderPanel();
+      const items = await actionsOf(result);
+      expect(mocks.client.getProject).toHaveBeenCalledTimes(1);
+      mocks.client.getProject.mockResolvedValue(
+        details({ conversationCount: 1 }),
+      );
+
+      clickItem(items, 'delete');
+
+      await waitFor(() =>
+        expect(result.current.actionOverlay.project?.conversationCount).toBe(1),
+      );
+      expect(mocks.client.getProject).toHaveBeenCalledTimes(2);
+    });
   });
   describe('collapsed projects', () => {
-    const CHAT_ROUTE = '/projects/chat/bucket/support/conversations/c1';
+    const CHAT_ROUTE = '/projects/chat/bucket/support/.conversations/c1';
     const stored = () =>
       localStorage.getItem(StorageKey.CollapsedPinnedProjects);
     const expanded = async (result: {

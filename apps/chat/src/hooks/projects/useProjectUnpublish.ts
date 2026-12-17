@@ -46,9 +46,8 @@ const joinFolder = (folderPath: string[]): string => folderPath.join('/');
 /**
  * Owns the project view page's unpublish state: which folders the caller may
  * unpublish the project from, the confirmation dialog, and the request. The
- * page passes Publish or Unpublish to `ProjectView` only once
- * `isPublishStateResolved`, so the header never shows Publish and then swaps
- * it for Unpublish while the lookup runs.
+ * page passes Unpublish to `ProjectView` once the lookup resolves with a
+ * published folder. Project publishing is currently unavailable in DIAL Chat.
  */
 export const useProjectUnpublish = ({ project, isAdmin }: Params) => {
   const { t } = useTranslation();
@@ -63,8 +62,8 @@ export const useProjectUnpublish = ({ project, isAdmin }: Params) => {
   /*
    * Who may unpublish is decided in chat-hooks; this hook adds the dialog, the request and the toasts.
    * `isOwner` is always false: Unpublish belongs to the published copy only. An owner's personal
-   * project keeps offering Publish however many copies it has, because it can be published any
-   * number of times, to different folders or under different versions (#9800).
+   * project is not an unpublish target however many copies it has: publishing
+   * is repeatable to different folders or under different versions (#9800).
    */
   const target = useMemo(
     () =>

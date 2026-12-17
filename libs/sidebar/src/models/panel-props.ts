@@ -73,6 +73,13 @@ export interface SidebarPanelProps {
   /** Enables drag-to-resize on the panel edge opposite to `orientation`. Defaults to `false`. */
   resizable?: boolean;
   /**
+   * Turns drag-to-resize off for now while keeping the resizable wrapper
+   * mounted, so the panel content is not remounted when it flips. Use it for a
+   * temporary state such as a panel filling the row; it only matters with
+   * `resizable`. Defaults to `false`.
+   */
+  isResizeLocked?: boolean;
+  /**
    * Renders the panel as a drawer that keeps its full width in both states and
    * slides in and out of the `orientation` edge, instead of animating its
    * layout width. Set it when the host positions the panel over the content

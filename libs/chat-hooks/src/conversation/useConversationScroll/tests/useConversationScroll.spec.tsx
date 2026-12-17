@@ -438,6 +438,38 @@ describe('useConversationScroll', () => {
     });
   });
 
+  it('keeps the position when the scroller is hidden and shown again', () => {
+    const view = render(
+      <ScrollHarness
+        conversationId="conversation-a"
+        messages={makeMessages(6)}
+      />,
+    );
+    const scrollContainer = getScrollContainer(view.container);
+    // eslint-disable-next-line testing-library/no-node-access
+    const content = scrollContainer.firstElementChild as HTMLDivElement;
+    fireEvent.scroll(scrollContainer);
+    scrollContainer.scrollTop = 200;
+    fireEvent.scroll(scrollContainer);
+    scrollToMock.mockClear();
+
+    /* `display: none` on an ancestor: every box is zero-size. */
+    Object.defineProperty(scrollContainer, 'clientHeight', {
+      configurable: true,
+      value: 0,
+    });
+    setRect(scrollContainer, { top: 0, bottom: 0 });
+    setRect(content, { top: 0, bottom: 0 });
+    triggerResize();
+
+    configureContainer(scrollContainer);
+    configureContent(content, scrollContainer, 1_200);
+    triggerResize();
+
+    expect(scrollToMock).not.toHaveBeenCalled();
+    expect(scrollContainer.scrollTop).toBe(200);
+  });
+
   it('keeps reserved spacer after streaming stops while the reply is above the viewport bottom', () => {
     const { scrollContainer, spacer } = renderCompletedShortReply();
 

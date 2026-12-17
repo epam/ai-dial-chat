@@ -15,12 +15,14 @@ import {
   HOURLY_TOTALS_FIELDS,
   hourlyHistoryFields,
   type UsageBudget,
+  type UsageBudgetRequest,
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryUnavailableReason } from '../types/usage-history-unavailable-reason';
 import {
   ANALYTICS_REQUEST_CONCURRENCY,
   createAnalyticsCallLimiter,
+  describeMissingBudgetColumns,
   discoverHourlySchema,
   discoverSessionSchema,
   discoverUsageSchema,
@@ -275,7 +277,7 @@ describe('usage analytics', () => {
         } as never),
       ).toEqual({
         exposed: false,
-        budgetColumns: true,
+        missingBudgetColumns: [],
         rootColumn: false,
         missingTokenColumns: [
           'prompt_tokens',
@@ -331,7 +333,7 @@ describe('usage analytics', () => {
     it('reads a schema without a field list as listing nothing', () => {
       expect(discoverUsageSchema({} as never)).toEqual({
         exposed: false,
-        budgetColumns: false,
+        missingBudgetColumns: [],
         rootColumn: false,
         missingTokenColumns: [
           'prompt_tokens',
@@ -413,7 +415,7 @@ describe('usage analytics', () => {
         ),
       ).toEqual({
         missingSessionColumns: [],
-        budgetColumns: true,
+        missingBudgetColumns: [],
         missingTokenColumns: [],
         missingMcpColumns: [],
       });
@@ -430,12 +432,13 @@ describe('usage analytics', () => {
       },
     );
 
-    it('reports no budget columns when one of them is hidden', () => {
+    it('names the budget column an allowlist hides', () => {
       expect(
         discoverSessionSchema(
           schemaOf([...SESSION_COLUMNS, 'budget_cost_object', 'budget_policy']),
-        ).budgetColumns,
-      ).toBe(false);
+          { costObject: 'engineering', policy: 'policies/pro' },
+        ).missingBudgetColumns,
+      ).toEqual(['budget_outcome']);
     });
 
     it('names the token columns and event_kind a columns allowlist hides', () => {
@@ -468,10 +471,69 @@ describe('usage analytics', () => {
     it('reads a schema without a field list as listing nothing', () => {
       expect(discoverSessionSchema({} as never)).toEqual({
         missingSessionColumns: SESSION_COLUMNS,
-        budgetColumns: false,
+        missingBudgetColumns: [],
         missingTokenColumns: [...TOKEN_COLUMNS, 'event_kind'],
         missingMcpColumns: ['event_kind', 'mcp_method'],
       });
+    });
+  });
+
+  describe('the columns of a requested budget', () => {
+    const schemaOf = (...names: string[]) =>
+      ({ fields: names.map((name) => ({ name })) }) as never;
+    const BY_POLICY = { costObject: 'engineering', policy: 'policies/pro' };
+    const INSTANCE = { budget: 'engineering/alice' };
+
+    /* Both routes read their budget columns through their own discovery. */
+    it.each([
+      ['history', discoverUsageSchema],
+      ['sessions', discoverSessionSchema],
+    ] as const)(
+      'asks the %s schema only for the columns of the way the budget is named',
+      (_route, discover) => {
+        const withoutAssignment = schemaOf(
+          'budget_cost_object',
+          'budget_policy',
+          'budget_outcome',
+        );
+        const withoutCostObject = schemaOf(
+          'budget_assignment',
+          'budget_policy',
+          'budget_outcome',
+        );
+        const missing = (
+          schema: never,
+          budget?: UsageBudgetRequest,
+        ): string[] => discover(schema, budget).missingBudgetColumns;
+
+        expect(missing(withoutAssignment, BY_POLICY)).toEqual([]);
+        expect(missing(withoutAssignment, INSTANCE)).toEqual([
+          'budget_assignment',
+        ]);
+        expect(missing(withoutCostObject, BY_POLICY)).toEqual([
+          'budget_cost_object',
+        ]);
+        expect(missing(withoutCostObject, INSTANCE)).toEqual([]);
+        expect(missing(schemaOf())).toEqual([]);
+      },
+    );
+
+    it('names every hidden column of an instance and the grant, never the requested id', () => {
+      const line = describeMissingBudgetColumns(INSTANCE, [
+        'budget_assignment',
+        'budget_policy',
+      ]);
+
+      expect(line).toContain('does not list budget_assignment, budget_policy;');
+      expect(line).toContain('`*` grant on dial_usage_log');
+      expect(line).toContain('SYNC_SENSITIVE_COLUMNS');
+      expect(line).not.toContain(INSTANCE.budget);
+    });
+
+    it('keeps the line of a budget named by cost object and policy', () => {
+      expect(
+        describeMissingBudgetColumns(BY_POLICY, ['budget_policy']),
+      ).toContain('has no budget columns');
     });
   });
 
@@ -533,6 +595,24 @@ describe('usage analytics', () => {
         ]);
       },
     );
+
+    it('requires the assignment instead of the cost object for a budget instance', () => {
+      expect(
+        hourlyHistoryFields({
+          budget: 'engineering/alice',
+          breakdown: UsageHistoryBudgetBreakdown.Model,
+        }),
+      ).toEqual([
+        'user_hash',
+        'hour',
+        'budget_assignment',
+        'budget_policy',
+        'budget_outcome',
+        'spend',
+        'calls',
+        'deployment',
+      ]);
+    });
 
     it('requires the outcome, spend and calls for the totals, not the budget policy', () => {
       expect(HOURLY_TOTALS_FIELDS).toEqual([

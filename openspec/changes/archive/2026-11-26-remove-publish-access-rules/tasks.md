@@ -45,7 +45,7 @@ Slicing strategy: **risk-first, then outside-in vertical slices.** Slice 1 prove
 
 ## 5. Docs and specs
 
-- [x] 5.1 Update `libs/publish-panel/README.md` (drop the removed components/types/props, new `onPublish` signature, breaking-change note), `libs/catalog/README.md` (drop the three props; note for hosts such as `pg-chat` that set `hidePublishAccessRules`), `libs/chat-hooks/README.md` (Save panel no longer handles rules).
+- [x] 5.1 Update `libs/publish-panel/README.md` (drop the removed components/types/props, new `onPublish` signature, breaking-change note), `libs/catalog/README.md` (drop the three props; note for external hosts that set `hidePublishAccessRules`), `libs/chat-hooks/README.md` (Save panel no longer handles rules).
 - [x] 5.2 Update `docs/architecture.md` (the Save-panel paragraph "carrying the access rules edited under the folder tree", the `/api/v1/publish` row's "Publication rules", the direct-write paragraph's "hides the access rules") and the `PUBLICATION_FILTERS` row in `docs/legacy-chat-migration-guide.md` (no replacement — rules are managed in DIAL Core).
 - [x] 5.3 Run `npm run docs:install-matrix` only if a lib's dependencies changed; then `npm run validate:docs`.
 - [ ] 5.4 Run `npm run validate:specs` and `npm run spec:impact`; plan to delete `openspec/specs/publish-access-rules-editor/` and `openspec/specs/publish-rules-lookup-api/` at archive time.

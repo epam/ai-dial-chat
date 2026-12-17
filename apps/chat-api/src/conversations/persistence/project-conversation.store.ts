@@ -58,7 +58,7 @@ const requireLocator = (locator: string): ParsedProjectConversationLocator => {
 };
 
 /**
- * Persistence of conversations stored as `conversations/{name}` inside a
+ * Persistence of conversations stored as `.conversations/{name}` inside a
  * project (a DIAL Core complex resource). `ConversationPersistenceService`
  * routes every project locator here, so streaming, background generation and
  * naming work unforked.
@@ -78,7 +78,7 @@ export class ProjectConversationStore {
   /**
    * Reads the stored body with its content-hash version. Throws
    * `NotFoundException` when it does not exist.
-   * @param locator - `projects/{bucket}/{projectPath}/conversations/{name}`
+   * @param locator - `projects/{bucket}/{projectPath}/.conversations/{name}`
    * @param token - caller's bearer token
    */
   async getStoredConversation(

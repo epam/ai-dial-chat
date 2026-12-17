@@ -97,7 +97,7 @@ const LayoutWithHeaderSlot = () => {
 };
 
 const renderAt = (
-  path = '/projects/chat/a1b2c3/q4/conversations/x',
+  path = '/projects/chat/a1b2c3/q4/.conversations/x',
   state?: unknown,
   { inLayout = false }: { inLayout?: boolean } = {},
 ) => {
@@ -178,7 +178,7 @@ describe('ProjectChatPage', () => {
 
     expect(
       await screen.findByText(
-        'conversation projects/a1b2c3/q4/conversations/x read-only:false duplicate:false exit:/projects/view/a1b2c3/q4',
+        'conversation projects/a1b2c3/q4/.conversations/x read-only:false duplicate:false exit:/projects/view/a1b2c3/q4',
       ),
     ).toBeTruthy();
     expect(getProject).toHaveBeenCalledWith(
@@ -196,7 +196,7 @@ describe('ProjectChatPage', () => {
 
     expect(
       screen.getByText(
-        'conversation projects/a1b2c3/q4/conversations/x read-only:false duplicate:false exit:/projects/view/a1b2c3/q4',
+        'conversation projects/a1b2c3/q4/.conversations/x read-only:false duplicate:false exit:/projects/view/a1b2c3/q4',
       ),
     ).toBeTruthy();
   });
@@ -270,7 +270,7 @@ describe('ProjectChatPage', () => {
 
     expect(
       await screen.findByText(
-        'conversation projects/a1b2c3/q4/conversations/x read-only:false duplicate:false exit:/projects/view/a1b2c3/q4',
+        'conversation projects/a1b2c3/q4/.conversations/x read-only:false duplicate:false exit:/projects/view/a1b2c3/q4',
       ),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Q4 launch' })).toBeTruthy();
@@ -371,7 +371,7 @@ describe('ProjectChatPage', () => {
   it('opens a shared project conversation read-only', async () => {
     vi.mocked(getProject).mockResolvedValue(project(false, 'z9y8x7'));
 
-    renderAt('/projects/chat/z9y8x7/q4/conversations/x');
+    renderAt('/projects/chat/z9y8x7/q4/.conversations/x');
 
     expect(
       await screen.findByText(/read-only:true duplicate:false/),
@@ -381,7 +381,7 @@ describe('ProjectChatPage', () => {
   it('opens a shared project conversation writable for an editor', async () => {
     vi.mocked(getProject).mockResolvedValue(project(true, 'z9y8x7', false));
 
-    renderAt('/projects/chat/z9y8x7/q4/conversations/x');
+    renderAt('/projects/chat/z9y8x7/q4/.conversations/x');
 
     expect(
       await screen.findByText(/read-only:false duplicate:false/),

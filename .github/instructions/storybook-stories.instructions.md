@@ -1,0 +1,1 @@
+../../.claude/rules/storybook-stories.md

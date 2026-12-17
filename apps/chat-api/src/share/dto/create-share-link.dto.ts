@@ -1,9 +1,11 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayNotEmpty,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsNotEmpty,
+  IsOptional,
   IsString,
 } from 'class-validator';
 import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
@@ -40,4 +42,14 @@ export class CreateShareLinkDto {
   @ArrayNotEmpty()
   @IsEnum(ShareAccess, { each: true })
   access!: ShareAccess[];
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the link also grants what the shared item uses. Applies to conversations only and defaults to `true`; `false` shares the conversation and its attachment files without its agents, toolsets and skills, which DIAL Core counts accepted users against separately. Ignored for every other kind of item.',
+    default: true,
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  includeDependencies?: boolean;
 }

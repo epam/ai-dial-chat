@@ -40,4 +40,26 @@ describe('CreateShareLinkDto', () => {
     const errors = await validateDto({ itemId: 'gpt-4o', access: [] });
     expect(errors).toHaveLength(1);
   });
+
+  it.each([true, false, undefined])(
+    'accepts includeDependencies %s',
+    async (includeDependencies) => {
+      const errors = await validateDto({
+        itemId: 'conversations/owner-bucket/my-chat',
+        ...(includeDependencies !== undefined && { includeDependencies }),
+      });
+      expect(errors).toHaveLength(0);
+    },
+  );
+
+  it.each(['false', 'yes', 0])(
+    'rejects includeDependencies %j',
+    async (includeDependencies) => {
+      const errors = await validateDto({
+        itemId: 'conversations/owner-bucket/my-chat',
+        includeDependencies,
+      });
+      expect(errors).toHaveLength(1);
+    },
+  );
 });

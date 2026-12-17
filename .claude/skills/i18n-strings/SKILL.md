@@ -1,6 +1,6 @@
 ---
 name: i18n-strings
-description: Audit and fix untranslated user-visible text — titles, headings, button and menu labels, aria-label/title/placeholder/alt, empty states, errors, tooltips. In libs/* every string comes from a `*Labels` prop with an English default and the lib never imports i18n; in apps/chat every string is `t()` with a key from `translation-keys.ts`, and every lib `*Labels` field the app renders is filled with `t()`. Finds JSX text and literal text attributes in libs and the app, raw `t('…')` keys, i18n imports in libs, and lib label fields the app never passes. Use to check all libs and the app, one lib, or the current branch.
+description: Audit and fix user-visible text that skips translation — JSX text, aria-label/title/placeholder/alt, empty states, errors, tooltips. libs/* take it from a `*Labels` prop with an English default; apps/chat uses `t()` with an enum key and fills every lib label it renders. Use to check all libs and the app, one lib, or the current branch.
 ---
 
 # i18n strings
@@ -62,7 +62,9 @@ them through `t()`.
 | This branch | `node .claude/skills/i18n-strings/scan.mjs --base origin/development` (branch + uncommitted) |
 | Machine     | add `--json`                                                                                 |
 
-The scanner skips tests, stories and `chat-api-client`.
+The scanner skips tests, stories and `chat-api-client`. Its own tests run on
+every PR (`npm run i18n-strings:scan:test`, in the `Validate agent configuration`
+job); change `scan.spec.mjs` with the scanner.
 
 ## Signals
 
@@ -129,5 +131,6 @@ The scanner skips tests, stories and `chat-api-client`.
       one.
 
 5. **Verify.** Rerun the scanner on the touched scopes (expect the fixed hits
-   gone), then `npm exec nx run-many -- -t typecheck lint -p <@epam/pkg ...> @epam/chat`
-   and `npm run validate:docs`. Nx project names are the package names.
+   gone), then run the checks through the `lean-verification` skill
+   (`npm run verify:changed` typechecks, lints and tests the affected projects)
+   and `npm run validate:docs`.

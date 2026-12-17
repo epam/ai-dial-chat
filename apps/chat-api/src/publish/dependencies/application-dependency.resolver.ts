@@ -10,7 +10,10 @@ import type {
   DependencyResolverContext,
 } from './dependency-resolver';
 import { collectDependencies } from './publish-dependency.util';
-import { collectSchemaResources } from './schema-resource-collector.util';
+import {
+  collectSchemaResources,
+  type SchemaResourceOptions,
+} from './schema-resource-collector.util';
 
 /**
  * Resolves what an application refers to by reading the application's own
@@ -67,18 +70,22 @@ export class ApplicationDependencyResolver implements DependencyResolver {
    * @param context - the caller's credentials
    * @param schemaId - the application type schema the values belong to
    * @param properties - the application property values
+   * @param options - `includeDialFile` also lists the files and folders marked with the deprecated `dial:file`, which sharing grants and publishing leaves to DIAL Core
    * @throws {Error} When the schema cannot be fetched
    */
   async resolveFromValues(
     { accessToken, userSub }: DependencyResolverContext,
     schemaId: string,
     properties: Record<string, unknown>,
+    options?: SchemaResourceOptions,
   ): Promise<ResourceDependencyDto[]> {
     const schema = await this.applicationSchemasService.getApplicationSchema(
       userSub,
       accessToken,
       schemaId,
     );
-    return collectDependencies(collectSchemaResources(schema, properties));
+    return collectDependencies(
+      collectSchemaResources(schema, properties, options),
+    );
   }
 }
