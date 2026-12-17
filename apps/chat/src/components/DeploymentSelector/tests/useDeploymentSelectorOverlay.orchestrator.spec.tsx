@@ -2,6 +2,7 @@ import type { CatalogItem } from '@epam/ai-dial-catalog';
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import type { DeploymentConfigurationSchema } from '@epam/ai-dial-chat-shared';
 import { render, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useAppConfig as mockUseAppConfig,
@@ -104,7 +105,12 @@ const multiModelSchema: DeploymentConfigurationSchema = {
    this component and the overlay's props with it. */
 const Harness = (params?: UseDeploymentSelectorOverlayParams) => {
   const picker = useDeploymentSelectorOverlay(params);
-  return <>{picker.renderOverlay(vi.fn())}</>;
+  const { onOpenChange, renderOverlay } = picker;
+  useEffect(() => {
+    onOpenChange(true);
+  }, [onOpenChange]);
+
+  return <>{renderOverlay(vi.fn())}</>;
 };
 
 describe('useDeploymentSelectorOverlay — orchestrator model options', () => {

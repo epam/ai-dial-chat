@@ -1,5 +1,4 @@
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
-import { getQuickAppConversationStarters } from '@epam/ai-dial-chat-hooks/conversation';
 import type { OrchestratorModelOption } from '@epam/ai-dial-chat-shared';
 import { useMemo } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';

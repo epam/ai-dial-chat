@@ -268,7 +268,7 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
     useState<{
       deploymentId: string;
       schema: DeploymentConfigurationSchema;
-  } | null>(null);
+    } | null>(null);
   const [selectedDeploymentDetails, setSelectedDeploymentDetails] =
     useState<DeploymentDetailsDto | null>(null);
   const [isDeploymentDetailsLoading, setIsDeploymentDetailsLoading] =
