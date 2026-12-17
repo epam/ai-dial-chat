@@ -2,7 +2,7 @@
 paths:
   - 'apps/**/*.{ts,tsx,css,scss}'
   - 'libs/**/*.{ts,tsx,css,scss}'
-applyTo: '**'
+applyTo: 'apps/**/*.{ts,tsx,css,scss},libs/**/*.{ts,tsx,css,scss}'
 ---
 
 # RTL and Arabic language support
@@ -21,7 +21,6 @@ Use **logical** direction utilities everywhere text or element direction should 
 | `left-*` / `right-*`                     | `inset-s-*` / `inset-e-*`     |
 | `border-l-*` / `border-r-*`              | `border-s-*` / `border-e-*`   |
 | `rounded-l-*` / `rounded-r-*`            | `rounded-s-*` / `rounded-e-*` |
-| one-sided `inset-x-*`                    | `inset-inline-start/end-*`    |
 
 In `.scss` / `.css` use CSS logical properties: `margin-inline-start/end`, `padding-inline-start/end`, `inset-inline-start/end`, `inset-inline`, `border-inline-start/end`.
 

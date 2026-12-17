@@ -68,4 +68,5 @@ installed one.
   the kit's `SKELETON_DELAY_MS` and `SKELETON_MIN_DURATION_MS`. Assert roles and
   accessible names, not the kit's DOM or utility classes.
 - **Tracking.** A skeleton added to a surface on the spec's pending list
-  updates that surface's spec and takes the surface off that list.
+  updates that surface's spec and removes the surface from the pending list in
+  `openspec/specs/loading-skeletons/spec.md` in the same change.

@@ -10,7 +10,7 @@
 //
 //   1. README coverage/identity — a lib without a README, or whose H1 names a
 //      package it no longer is (`@epam/chat-api-client` after the rename).
-//   2. Package metadata — the `description` / `license` fields `.claude/rules/libs.md`
+//   2. Package metadata — the `description` / `license` fields `.claude/rules/libs-manifest.md`
 //      requires but nothing enforced.
 //   3. Unresolvable stylesheet exports — nine libs shipped
 //      `"./styles.css": "./dist/style.css"` while Vite emits `index.css`, and
@@ -144,7 +144,7 @@ const checkLibPackageMetadata = () => {
     if (!pkg?.name) continue;
 
     if (!pkg.description?.trim()) {
-      fail(path, 'missing "description" (see .claude/rules/libs.md)');
+      fail(path, 'missing "description" (see .claude/rules/libs-manifest.md)');
     } else if (pkg.description.trim() === pkg.name) {
       fail(
         path,
@@ -244,7 +244,7 @@ const checkLibStylesExport = () => {
     if (cssKeys.length === 0) {
       fail(
         path,
-        `emits a stylesheet but declares no "${STYLES_EXPORT_KEY}" export — hosts cannot import its CSS (see .claude/rules/libs.md)`,
+        `emits a stylesheet but declares no "${STYLES_EXPORT_KEY}" export — hosts cannot import its CSS (see .claude/rules/libs-manifest.md)`,
       );
       continue;
     }
@@ -312,7 +312,7 @@ const checkDependencyRoleConsistency = () => {
       `libs/*/package.json`,
       `"${name}" is a dependency of ${dependents.join(', ')} but a required peer of ${peers.join(', ')} — ` +
         'npm may then install two divergent copies and hosts need a "resolutions" pin. ' +
-        'Pick one role for the package (see .claude/rules/libs.md)',
+        'Pick one role for the package (see .claude/rules/libs-manifest.md)',
     );
   }
 };
@@ -352,7 +352,7 @@ const checkNoUnboundedVersions = () => {
         fail(
           path,
           `"${field}.${name}" is "${range}", which has no upper bound and so accepts the next breaking major — ` +
-            'declare the range this lib is actually built against (see .claude/rules/libs.md)',
+            'declare the range this lib is actually built against (see .claude/rules/libs-manifest.md)',
         );
       }
     }
@@ -410,7 +410,7 @@ const checkConsistentExternalRanges = () => {
       'libs/*/package.json',
       `"${name}" is declared at ${byRange.size} different ranges — ${spread}. ` +
         'A host installs one copy whatever the libs ask for, so pick the single ' +
-        'range every lib is built against (see .claude/rules/libs.md)',
+        'range every lib is built against (see .claude/rules/libs-manifest.md)',
     );
   }
 };
@@ -455,7 +455,7 @@ const checkNoTestToolingInManifest = () => {
           manifest,
           `"${field}" declares the test tool "${name}", which puts a runner on ` +
             'the install list of every consuming host — move it to "devDependencies" ' +
-            '(see .claude/rules/libs.md)',
+            '(see .claude/rules/libs-manifest.md)',
         );
       }
     }
@@ -489,7 +489,7 @@ const checkPeerMetaMatchesPeers = () => {
         manifest,
         `"peerDependenciesMeta.${name}" annotates a peer that "peerDependencies" ` +
           'does not declare, so npm ignores it and nothing installs the package. ' +
-          'Declare the peer or make it a dependency (see .claude/rules/libs.md)',
+          'Declare the peer or make it a dependency (see .claude/rules/libs-manifest.md)',
       );
     }
   }
@@ -532,7 +532,7 @@ const checkReadmeVersionCitations = (src, file, libDir) => {
         file,
         `line ${lineAt(src, match.index)}: cites "${name}" as ${match[1]}, but ` +
           `${libDir}/package.json declares ${range} — a README must quote the ` +
-          'manifest range verbatim (see .claude/rules/libs.md)',
+          'manifest range verbatim (see .claude/rules/libs-manifest.md)',
       );
     }
   }

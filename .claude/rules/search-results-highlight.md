@@ -2,6 +2,7 @@
 paths:
   - 'apps/**/*.tsx'
   - 'libs/**/*.tsx'
+applyTo: '{apps,libs}/**/*.tsx'
 ---
 
 # Search result highlighting

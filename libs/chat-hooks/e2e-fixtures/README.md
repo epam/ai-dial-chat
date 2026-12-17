@@ -197,7 +197,7 @@ fixture's closure: it calls `@epam/ai-dial-attachment-input`'s `isMimeTypeAllowe
 `@epam/ai-dial-skills`'s `SkillArchiveUploadDialog` and `@epam/ai-dial-prompts`'s
 `usePromptSelectorOverlay` have no fixture here — both packages declare workspace-sibling
 packages as ordinary `dependencies`, not `peerDependencies` (the shape the `SUBPATH_FIXTURES`
-entries here aren't built for; see `.claude/rules/libs.md`'s "a sibling lib is a dependency" section).
+entries here aren't built for; see `.claude/rules/libs-manifest.md`'s "a sibling lib is a dependency" section).
 [`tools/reusable-workflows-consumer-fixture`](../../../tools/reusable-workflows-consumer-fixture/README.md) covers them instead; it
 reuses this harness's `createFixtureDependencyResolver`/`createFixtureDir` to install their full
 dependency and peer closure. See [`docs/reusable-chat-workflows.md`](../../../docs/reusable-chat-workflows.md) for the full
