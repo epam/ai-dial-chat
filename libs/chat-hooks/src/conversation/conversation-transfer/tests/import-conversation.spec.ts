@@ -323,6 +323,59 @@ describe('rebaseConversationId', () => {
     );
   });
 
+  /*
+   * An exported id carries an application's deployment segment the way DIAL
+   * Core encodes it, and chat-api encodes the save path once without decoding
+   * first, so the import has to hand it over plain — or the stored name would
+   * literally contain `%20` (`My%2520App` on the wire).
+   */
+  it.each([
+    [
+      'decodes an encoded application deployment segment once',
+      {
+        id: 'old-bucket/applications/app-bucket/My%20App__1.0.0__what can you do?__550e8400-e29b-41d4-a716-446655440000',
+        folderId: 'old-bucket',
+        expectedSubPath:
+          /^applications\/app-bucket\/My App__1\.0\.0__Capabilities overview__[0-9a-f-]{36}$/,
+        expectedFolderId: 'new-bucket',
+      },
+    ],
+    [
+      'decodes a Cyrillic application name once',
+      {
+        id: 'old-bucket/applications/app-bucket/%D0%90%D0%B3%D0%B5%D0%BD%D1%82__1.0.0__hi__550e8400-e29b-41d4-a716-446655440000',
+        folderId: 'old-bucket',
+        expectedSubPath:
+          /^applications\/app-bucket\/Агент__1\.0\.0__Capabilities overview__[0-9a-f-]{36}$/,
+        expectedFolderId: 'new-bucket',
+      },
+    ],
+    [
+      'decodes an encoded folder segment once',
+      {
+        id: 'old-bucket/My%20Folder/gpt-4o__hi__550e8400-e29b-41d4-a716-446655440000',
+        folderId: 'old-bucket/My%20Folder',
+        expectedSubPath:
+          /^My Folder\/gpt-4o__Capabilities overview__[0-9a-f-]{36}$/,
+        expectedFolderId: 'new-bucket/My Folder',
+      },
+    ],
+  ])('%s', (_name, { id, folderId, expectedSubPath, expectedFolderId }) => {
+    const conversation = makeConversation({
+      id,
+      folderId,
+      name: 'Capabilities overview',
+    });
+    const { conversation: result, subPath } = rebaseConversationId(
+      conversation,
+      'new-bucket',
+    );
+
+    expect(subPath).toMatch(expectedSubPath);
+    expect(result.id).toBe(`new-bucket/${subPath}`);
+    expect(result.folderId).toBe(expectedFolderId);
+  });
+
   it.each([
     [
       'strips characters DIAL Core rejects from the name and stores the sanitized one',

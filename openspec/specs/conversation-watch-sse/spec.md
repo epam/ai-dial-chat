@@ -23,7 +23,7 @@ The backend SHALL expose a versioned endpoint:
 { "path": "deploymentId__ConvName" }
 ```
 
-`path` is the conversation sub-path (bucket-stripped), validated with `@IsString()`, `@MinLength(1)` and `@Matches(/^(?!.*\.\.)(?!.*\\)[\s\S]+$/)`, which rejects only `..` sequences and backslashes; single dots (for example a Quick App `__0.0.1__` version segment) are accepted.
+`path` is the plain conversation sub-path (bucket-stripped, decoded once, not percent-encoded), validated with `@IsString()`, `@MinLength(1)`, `@IsConversationPath()`, `@Matches(/^[^\\]*$/)` and `@IsNotProjectConversationLocator()`. `@IsConversationPath()` rejects a `/`-delimited segment that is `.` or `..` as written or after one decode, and nothing else: dots inside a name (for example a Quick App `__0.0.1__` version segment) and a literal `%2F..%2F` inside one name segment are accepted, because the backend encodes the path once and DIAL Core reads that segment as one name. The `@Matches` rejects backslashes.
 
 **SSE event format** (each event forwarded verbatim from DIAL Core):
 
@@ -34,7 +34,7 @@ data: {"url":"conversations/bucket/deploymentId__ConvName","action":"UPDATE","ti
 
 The backend SHALL:
 
-1. Build the DIAL Core resource URL as `conversations/{bucket}/{encodeDialResourcePath(subPath)}` via `buildConversationUrl`, where `bucket` and `subPath` come from `resolveConversationLocation(qualifySessionConversationPath(path, sessionBucket), sessionBucket)`.
+1. Build the DIAL Core resource URL as `conversations/{bucket}/{toConversationRequestPath(subPath)}` via `buildConversationUrl`, where `bucket` and `subPath` come from `resolveConversationLocation(qualifySessionConversationPath(path, sessionBucket), sessionBucket)`. `toConversationRequestPath` encodes the plain path once and never decodes it first, so a name that literally contains `%25` keeps it.
 2. Construct an `AbortController` and register `res.on('close', ...)` before calling `ConversationService.watchConversation` (before the first `await` of upstream setup), so a browser disconnect during that call aborts it immediately rather than being observed only after it resolves.
 3. Call `this.client.subscribeToResources({ body: { resources: [{ url }] }, headers: getBearerAuthHeaders(at), signal })`, passing the controller's `AbortSignal` through `ConversationService.watchConversation` and `ConversationStreamingService.watchConversation` to the DIAL Core SDK call.
 4. Set response headers: `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`, then flush.
@@ -57,7 +57,7 @@ No i18n keys, no RTL impact, no caching, no analytics events for this endpoint.
 
 #### Scenario: Invalid path is rejected
 
-- **WHEN** `POST /api/v1/conversations/watch` is sent with `path` containing `..` or an empty string
+- **WHEN** `POST /api/v1/conversations/watch` is sent with `path` that has a `..` segment (as written or after one decode, such as `%2e%2e`), a backslash, or is an empty string
 - **THEN** the response is `400 Bad Request`
 
 #### Scenario: Unauthenticated request is rejected

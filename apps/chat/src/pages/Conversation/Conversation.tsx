@@ -747,6 +747,7 @@ export const ConversationPage: FC<Props> = ({
                 isVoiceRecordingSupported={isVoiceRecordingSupported}
                 onTranscribeAudio={handleTranscribeAudio}
                 conversation={conversation}
+                draftConversationId={conversationId}
                 onConversationChange={handleConversationChange}
                 inputContent={
                   pendingInputContent.isPending ? pendingInputContent.value : ''

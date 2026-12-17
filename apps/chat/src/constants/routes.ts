@@ -5,6 +5,7 @@ import type { SettingsTabs } from '../types/settings-tabs';
 const CONVERSATION_ROUTE_PREFIX = `${ROUTES.Conversations}/`;
 const CONVERSATION_ROUTE_PREFIX_NO_LEADING_SLASH =
   CONVERSATION_ROUTE_PREFIX.slice(1);
+const PROJECT_ID_PREFIX = 'projects/';
 
 export const normalizeConversationId = (id: string): string => {
   if (id.startsWith(CONVERSATION_ROUTE_PREFIX)) {
@@ -21,6 +22,16 @@ export const normalizeConversationId = (id: string): string => {
 /** Rejects an empty, `.`, or `..` path segment — guards against traversal in a route-derived id. */
 export const isSafePathSegment = (segment: string): boolean =>
   segment !== '' && segment !== '.' && segment !== '..';
+
+/*
+ * Decoding a segment before encoding it keeps an already-encoded segment (a
+ * list or route id) as it is and encodes a plain one (the body id of a
+ * conversation chat-api just created), so either id form yields one result.
+ */
+const encodeConversationSegments = (segments: string[]): string =>
+  segments
+    .map((segment) => encodeURIComponent(safeDecodeURIComponent(segment)))
+    .join('/');
 
 /*
  * Some callers (e.g. the accept-invitation flow) build this route from a
@@ -42,10 +53,21 @@ export const getConversationRoute = (id: string): string => {
    * received). Decoding first (safely — a raw segment can contain a literal,
    * non-percent-encoding "%") before re-encoding avoids double-encoding it.
    */
-  const encoded = segments
-    .map((segment) => encodeURIComponent(safeDecodeURIComponent(segment)))
-    .join('/');
-  return `${ROUTES.Conversations}/${encoded}`;
+  return `${ROUTES.Conversations}/${encodeConversationSegments(segments)}`;
+};
+
+/**
+ * Turns any conversation id the app holds (a list id, a route id, or the id
+ * of a conversation chat-api just created) into the list's shape,
+ * `conversations/{bucket}/{path}` with every segment percent-encoded once, so
+ * the overlay reports one id form whichever of them it starts from. A project
+ * conversation id (`projects/…`) is returned unchanged.
+ */
+export const toListConversationId = (id: string): string => {
+  if (id.startsWith(PROJECT_ID_PREFIX)) return id;
+  return `${CONVERSATION_ROUTE_PREFIX_NO_LEADING_SLASH}${encodeConversationSegments(
+    normalizeConversationId(id).split('/'),
+  )}`;
 };
 
 /**
@@ -81,7 +103,6 @@ export const getScheduledTaskDetailRoute = (scheduleId: string): string =>
 export const getScheduledTaskEditRoute = (scheduleId: string): string =>
   `${getScheduledTaskDetailRoute(scheduleId)}/edit`;
 
-const PROJECT_ID_PREFIX = 'projects/';
 const PROJECT_VIEW_ROUTE_BASE = `${ROUTES.Projects}/view`;
 const PROJECT_EDIT_ROUTE_BASE = `${ROUTES.Projects}/edit`;
 

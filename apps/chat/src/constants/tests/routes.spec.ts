@@ -15,6 +15,7 @@ import {
   normalizeConversationId,
   parseProjectRouteParams,
   toConversationRequestId,
+  toListConversationId,
 } from '../routes';
 
 describe('normalizeConversationId', () => {
@@ -33,6 +34,41 @@ describe('normalizeConversationId', () => {
     ],
   ])('%s', (_name, { id, expected }) => {
     expect(normalizeConversationId(id)).toBe(expected);
+  });
+});
+
+describe('toListConversationId', () => {
+  it.each([
+    [
+      'encodes the plain title of a just-created conversation id',
+      {
+        id: 'bkt/gpt-4o__My chat__u',
+        expected: 'conversations/bkt/gpt-4o__My%20chat__u',
+      },
+    ],
+    [
+      'keeps an encoded route id as it is and adds the list prefix',
+      {
+        id: 'bkt/gpt-4o__My%20chat__u',
+        expected: 'conversations/bkt/gpt-4o__My%20chat__u',
+      },
+    ],
+    [
+      'keeps a list id with a literal escape as it is',
+      {
+        id: 'conversations/bkt/.scheduler/s1/gpt-4o__test%25251__r1',
+        expected: 'conversations/bkt/.scheduler/s1/gpt-4o__test%25251__r1',
+      },
+    ],
+    [
+      'returns a project conversation id unchanged',
+      {
+        id: 'projects/bkt/Q4 launch/conversations/gpt-4o__Hi__u',
+        expected: 'projects/bkt/Q4 launch/conversations/gpt-4o__Hi__u',
+      },
+    ],
+  ])('%s', (_name, { id, expected }) => {
+    expect(toListConversationId(id)).toBe(expected);
   });
 });
 

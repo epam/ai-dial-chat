@@ -43,7 +43,7 @@ A panel id (`toPanelConversationId` in `apps/chat/src/utils/conversation-id-matc
 - two panel ids SHALL be compared with `===`;
 - a row's route and its selection SHALL use the row's listed id (`toContextId` from `useConversationLookupMaps`), not its panel id: `ConversationPanelView` (`apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx`) maps the panel id back before calling `getConversationRoute` or `onSelectConversation`.
 
-The conversation-draft store (`apps/chat/src/hooks/conversation/useConversationDraftStore.ts`) SHALL key drafts by the panel id, so a draft written under the encoded route id is found under a list id and under a key stored before this change. The panel's draft marks SHALL read stored keys as panel ids, without decoding them again.
+The conversation-draft store (`apps/chat/src/hooks/conversation/useConversationDraftStore.ts`) SHALL key drafts by the panel id, so a draft written under the encoded route id is found under a list id and under a key stored before this change. The panel's draft marks SHALL read stored keys as panel ids, without decoding them again. `ConversationPage` SHALL pass its route id to `ConversationView` as `draftConversationId`, so the composer keys a draft by an encoded id; the conversation's body id is a fallback only, because a scheduler writes it as plain text and decoding it would alter a name that literally contains `%25` or `%2F`.
 
 #### Scenario: Opening from the list keeps the literal escape
 
@@ -123,7 +123,9 @@ The background-generation registry key SHALL be derived from the plain path, and
 
 chat-api code whose input is a DIAL Core url SHALL keep decoding it exactly once: listing, bulk deletion by ids, title projection (`parseConversationResourceId`) and share. Project conversations (`projects/...`) are out of scope and keep their current helpers.
 
-`ConversationPathDto.path` (`apps/chat-api/src/conversations/dto/conversation-path.dto.ts`) and the body `path` fields SHALL document the value as a plain path, not percent-encoded. No validation rule and no response shape changes.
+`ConversationPathDto.path` (`apps/chat-api/src/conversations/dto/conversation-path.dto.ts`) and the body `path` fields SHALL document the value as a plain path, not percent-encoded. No response shape changes.
+
+`isConversationPath` (`apps/chat-api/src/common/validators/conversation-path.validator.ts`, behind `@IsConversationPath()`) SHALL reject a `/`-delimited segment that is `.` or `..` as written or after one decode, and SHALL NOT split a decoded segment on `/` again. On a plain path `%2F` is part of a name: chat-api encodes it as `%252F`, so DIAL Core reads `src%2F..%2Flib` as one name segment, never as a traversal.
 
 #### Scenario: A literal escape is encoded, not decoded
 
@@ -134,6 +136,16 @@ chat-api code whose input is a DIAL Core url SHALL keep decoding it exactly once
 
 - **WHEN** `PUT /api/v1/conversations?path=gpt-4o__My chat__r2` is received
 - **THEN** DIAL Core is asked for `bkt/gpt-4o__My%20chat__r2`, as before this change
+
+#### Scenario: A name with an encoded slash and dots is accepted
+
+- **WHEN** a completion is sent with `path=gpt-4o__src%2F..%2Flib__r1`
+- **THEN** validation accepts it, and DIAL Core is asked for `gpt-4o__src%252F..%252Flib__r1`
+
+#### Scenario: A dot segment is rejected as written or after one decode
+
+- **WHEN** a completion is sent with `path=bucket/../secret` or `path=bucket/%2e/secret`
+- **THEN** the response is `400 Bad Request`
 
 #### Scenario: Duplicate reads the source as a plain path
 
@@ -186,6 +198,34 @@ The front-end SHALL match runs to listed conversations through `conversationIdsM
 - **GIVEN** a run with `conversation_id` `conversations/bkt/.scheduler/s1/gpt-4o__Report   Q4__r2`
 - **WHEN** the run history is shown
 - **THEN** the run matches the listed conversation `conversations/bkt/.scheduler/s1/gpt-4o__Report%20%20%20Q4__r2`
+
+### Requirement: Importing a conversation builds its new path from plain segments
+
+`rebaseConversationId` (`libs/chat-hooks/src/conversation/conversation-transfer/import-conversation.ts`), which builds the new id of an imported conversation, SHALL decode each folder segment and each deployment-id segment of the imported conversation's id exactly once before it builds the new conversation name and folder id. The new path is a plain path that chat-api encodes once, so an application whose exported id carries an encoded name (`My%20App`) SHALL NOT reach DIAL Core as `My%2520App`. The conversation title and the generated uuid are already plain and are not decoded.
+
+#### Scenario: An imported custom-app conversation keeps its plain application name
+
+- **WHEN** a conversation with id `old-bucket/applications/app-bucket/My%20App__1.0.0__what can you do?__<uuid>` is imported with the title `Capabilities overview`
+- **THEN** its new name is `applications/app-bucket/My App__1.0.0__Capabilities overview__<new uuid>`
+
+#### Scenario: An imported conversation in an encoded folder keeps its plain folder name
+
+- **WHEN** a conversation in the folder `My%20Folder` is imported into the bucket `new-bucket`
+- **THEN** its new path starts with `My Folder/` and its folder id is `new-bucket/My Folder`
+
+### Requirement: The overlay sends conversation ids in the listed form
+
+Every conversation id `apps/chat` sends to an overlay host SHALL have the form `getConversations` lists: `conversations/{bucket}/{path}`, each segment encoded once. The `selectConversation` and `createConversation` responses and the selected-conversation fallback in `OverlayContext` SHALL build it with `toListConversationId` (`apps/chat/src/constants/routes.ts`), which decodes each segment of a route or body id once and encodes it once with `encodeURIComponent`. A project id (`projects/...`) SHALL be sent unchanged. DIAL Core leaves some characters (`:`, `@`, `,`) unencoded that `encodeURIComponent` encodes, so the `@epam/ai-dial-chat-overlay` README SHALL tell hosts to treat ids as opaque and pass them back as received rather than compare them with `===`.
+
+#### Scenario: The active conversation is sent in the listed form
+
+- **WHEN** the open conversation's route id is `bkt/gpt-4o__My%20chat__u` and the host asks for the selected conversation before the list holds it
+- **THEN** the response id is `conversations/bkt/gpt-4o__My%20chat__u`
+
+#### Scenario: A created conversation is sent in the listed form
+
+- **WHEN** the host creates a conversation and chat-api returns the id `bkt/gpt-4o__New conversation__u`
+- **THEN** the `createConversation` response id is `conversations/bkt/gpt-4o__New%20conversation__u`
 
 ### Requirement: Conversation path handling adds no UI, strings, state or feature gate
 

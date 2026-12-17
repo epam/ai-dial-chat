@@ -769,7 +769,7 @@ describe('ConversationsContext', () => {
   });
 
   describe('ConversationsContext — draft eviction', () => {
-    const DRAFTS_KEY = 'conversationDrafts:user-1';
+    const DRAFTS_KEY = 'conversationDrafts:v2:user-1';
     const seedDrafts = (...ids: string[]) =>
       window.sessionStorage.setItem(
         DRAFTS_KEY,
