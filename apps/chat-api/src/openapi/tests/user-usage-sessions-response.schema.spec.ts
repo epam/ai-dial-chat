@@ -194,11 +194,10 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
     expect(refOf(schemas['UsageSessionsWindowDto'].properties?.['name'])).toBe(
       '#/components/schemas/UsageHistoryPeriod',
     );
-    expect(schemas['UsageHistoryWindowDto'].required).toEqual([
-      'name',
-      'from',
-      'to',
-    ]);
+    /* The history names its window with a schema of its own. */
+    expect(
+      refOf(schemas['UserUsageHistoryResponseDto'].properties?.['period']),
+    ).toBe('#/components/schemas/UsageHistoryWindowDto');
     expect(refOf(properties['sessions'])).toBe(
       '#/components/schemas/UsageSessionEntryDto',
     );

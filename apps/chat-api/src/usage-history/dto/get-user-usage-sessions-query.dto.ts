@@ -10,10 +10,7 @@ import {
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { BUDGET_KEY_MAX_LENGTH } from './get-user-usage-history-query.dto';
 import { IsNotCombinedWith } from './is-not-combined-with.validator';
-import {
-  IsUsageSessionsDate,
-  USAGE_DATE_PATTERN,
-} from './usage-sessions-date.validator';
+import { IsUsageDate, USAGE_DATE_PATTERN } from './usage-date.validator';
 
 /* `costObject` and `policy` are validated as soon as either is present, so one alone is a 400. */
 const hasBudget = (query: GetUserUsageSessionsQueryDto): boolean =>
@@ -57,7 +54,7 @@ export class GetUserUsageSessionsQueryDto {
   @ValidateIf((query: GetUserUsageSessionsQueryDto) => query.date !== undefined)
   @IsString()
   @Matches(USAGE_DATE_PATTERN, { message: 'date must be written YYYY-MM-DD' })
-  @IsUsageSessionsDate()
+  @IsUsageDate()
   @IsNotCombinedWith('period')
   date?: string;
 
