@@ -6,11 +6,12 @@
 
 - **Store.** `useConversationDraftStore` (`apps/chat/src/hooks/conversation/useConversationDraftStore.ts`) returns a `useMemo`-cached `createWebStorageConversationDraftStore` with these options:
   - `getStorage: () => window.sessionStorage`;
-  - `storageKey` set to `` `${StorageKey.ConversationDrafts}:${user.sub}` ``, using the new member `ConversationDrafts = 'conversationDrafts'` in `apps/chat/src/types/storage-key.ts`;
-  - `normalizeId: normalizeConversationId` from `apps/chat/src/constants/routes.ts`.
+  - `storageKey` set to `` `${StorageKey.ConversationDrafts}:v2:${user.sub}` ``, using the member `ConversationDrafts = 'conversationDrafts'` in `apps/chat/src/types/storage-key.ts`;
+  - `normalizeId: toPanelConversationId` from `apps/chat/src/utils/conversation-id-match.ts`, so route, list and DIAL Core id forms of one conversation share one entry.
   It returns `undefined` while there is no signed-in user, or while the `conversation-drafts` UI feature is off (see "Drafts are gated by the conversation-drafts UI feature" below).
-  It returns `undefined` while there is no signed-in user.
+- **Legacy key.** Drafts written before the `v2` key were stored under `` `${StorageKey.ConversationDrafts}:${user.sub}` `` and keyed with `normalizeConversationId`, which left an encoded application segment (`My%20App`) encoded. When the store is built, `useConversationDraftStore` moves each of them into the `v2` store, unless the `v2` store already holds a draft for that id, and then removes the old key, so a second run moves nothing.
 - **Composer.** `ConversationView` (`apps/chat/src/components/ConversationView/ConversationView.tsx`) wires the hook as follows:
+  - The draft is keyed by `draftConversationId ?? conversation.id`. `ConversationPage` passes `draftConversationId` as the route id (or the project id it was given), which is encoded like a list id. The conversation body id is a fallback only: a scheduler writes it as plain text, and decoding it would alter a name that literally contains `%25` or `%2F`.
   - `restoreDraft` calls `seedSkillMentions(text, skills)` from the main `useSkillSelectorOverlay` instance when the draft has skills and `selectedDeployment.features?.skillsSupported === true`. Otherwise it calls `seedComposerSeed(text)`.
   - `isRestoreReady` is false only while the stored draft has skills, `selectedDeployment` is unresolved, and the deployments are still loading. A deployment that is still missing once they have loaded gets the text restored only.
   - `shouldSkipRestore` is true for the conversation open at mount when `inputContentRevision` is non-zero at mount, and for no other id afterwards. That includes the same id reopened in the same view.
@@ -70,9 +71,19 @@
 - **WHEN** the user deletes all conversations and B fails to delete
 - **THEN** only B's draft remains
 - **WHEN** the user confirms logout
-- **THEN** the `conversationDrafts:<userSub>` key is removed
+- **THEN** the `conversationDrafts:v2:<userSub>` key is removed
 
 #### Scenario: New Chat screen is unaffected
 
 - **WHEN** the user types on the New Chat screen, opens A, and clicks "New Chat" again
 - **THEN** the New Chat input behaves as it does today, and no draft entry exists for it
+
+#### Scenario: Legacy drafts are moved to the v2 key
+
+- **WHEN** `conversationDrafts:alice` holds a draft for `bucket/applications/app/My%20App__1.0.0__Hi__r1` and alice opens the app
+- **THEN** `conversationDrafts:v2:alice` holds that draft under `bucket/applications/app/My App__1.0.0__Hi__r1`, and `conversationDrafts:alice` is removed
+
+#### Scenario: A scheduled conversation with a literal percent escape keeps one draft
+
+- **WHEN** a scheduled conversation's body id is `bucket/.scheduler/s1/gpt-4o__50%25 done%2FQ1__r1` and its route id is `bucket/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1`, and the user types into it
+- **THEN** the draft is stored under `bucket/.scheduler/s1/gpt-4o__50%25 done%2FQ1__r1`, the same key the sidebar reads for that row

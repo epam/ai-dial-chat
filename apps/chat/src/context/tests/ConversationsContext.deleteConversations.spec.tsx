@@ -4,10 +4,10 @@ import {
 } from '@epam/ai-dial-chat-api-client';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { normalizeConversationId } from '../../constants/routes';
 import * as conversationsApi from '../../server-api/conversations.api';
 import * as userConfigApi from '../../server-api/user-config.api';
 import { AuthStatus } from '../../types/auth-status';
+import { toPanelConversationId } from '../../utils/conversation-id-match';
 import {
   ConversationsProvider,
   useConversations,
@@ -194,8 +194,30 @@ describe('ConversationsContext — deleteConversations', () => {
     expect(result.current.conversations).toHaveLength(resourceIds.length);
   });
 
+  it('refreshes the list when the only request threw, because the outcome is unknown', async () => {
+    mockDeleteConversations.mockRejectedValue(new Error('timeout'));
+    const { result } = await renderProvider();
+    mockListConversations.mockResolvedValueOnce({
+      items: [toListItem(resourceIds[2])],
+    });
+
+    let failedCount = 0;
+    await act(async () => {
+      const deletion = await result.current.deleteConversations(
+        resourceIds.slice(0, 2),
+      );
+      failedCount = deletion.failed.length;
+    });
+
+    expect(failedCount).toBe(2);
+    expect(mockListConversations).toHaveBeenCalledTimes(2);
+    expect(result.current.conversations.map(({ id }) => id)).toEqual([
+      resourceIds[2],
+    ]);
+  });
+
   describe('drafts', () => {
-    const DRAFTS_KEY = 'conversationDrafts:user-1';
+    const DRAFTS_KEY = 'conversationDrafts:v2:user-1';
     const storedDraftIds = () =>
       Object.keys(
         JSON.parse(window.sessionStorage.getItem(DRAFTS_KEY) ?? '{"drafts":{}}')
@@ -210,7 +232,7 @@ describe('ConversationsContext — deleteConversations', () => {
           version: 1,
           drafts: Object.fromEntries(
             resourceIds.map((id) => [
-              normalizeConversationId(id),
+              toPanelConversationId(id),
               { text: id, skills: [], updatedAt: 1 },
             ]),
           ),
@@ -237,9 +259,7 @@ describe('ConversationsContext — deleteConversations', () => {
         await result.current.deleteConversations(resourceIds);
       });
 
-      expect(storedDraftIds()).toEqual([
-        normalizeConversationId(resourceIds[1]),
-      ]);
+      expect(storedDraftIds()).toEqual([toPanelConversationId(resourceIds[1])]);
     });
   });
 });

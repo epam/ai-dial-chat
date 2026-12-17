@@ -22,7 +22,7 @@ import {
 import { useConversations } from '../../context/ConversationsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { ROUTES } from '../../types/routes';
-import { conversationIdsMatch } from '../../utils/conversation-id-match';
+import { matchesPanelConversationId } from '../../utils/conversation-id-match';
 import { useDeleteConfirmationLabels } from '../useDeleteConfirmationLabels';
 
 /** What the bulk delete dialog was opened for. */
@@ -158,7 +158,7 @@ export const useConversationBulkActions = ({
           ids.some(
             (id) =>
               !failedIds.has(id) &&
-              conversationIdsMatch(id, panelActiveConversationId),
+              matchesPanelConversationId(id, panelActiveConversationId),
           );
         if (isOpenConversationGone) {
           navigate(ROUTES.Root);

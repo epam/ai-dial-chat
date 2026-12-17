@@ -86,6 +86,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
     onActionMenuOpen,
     onMoveConversation,
     onVisibleConversationIdsChange,
+    onMatchingConversationIdsChange,
     pinnedProjects,
     groupLimits,
     isSelectionMode = false,
@@ -355,6 +356,14 @@ export const ConversationList: FC<ConversationListProps> = memo(
         retainedId,
       ],
     );
+
+    const matchingIds = useMemo(
+      () => filteredItems.map((item) => item.id),
+      [filteredItems],
+    );
+    useEffect(() => {
+      onMatchingConversationIdsChange?.(matchingIds);
+    }, [matchingIds, onMatchingConversationIdsChange]);
 
     const visibleProjects = useMemo(
       () =>

@@ -86,7 +86,7 @@ On confirm the hook SHALL call `ConversationsContext.deleteConversations(ids)` a
 - **Partial failure** (`result.failed.length > 0`): close the dialog, show `showErrorNotification({ message: t(ConversationPanelI18nKeys.SelectionDeletePartialError, { count: result.failed.length }) })` ("{{count}} chat could not be deleted." / plural), and keep select mode on. The failed rows remain in the list and therefore stay selected.
 - **Success**: close the dialog and show `showSuccessNotification` with title `t(ConversationPanelI18nKeys.SelectionDeleteSuccessTitle)` ("Chats deleted") and message `t(ConversationPanelI18nKeys.SelectionDeleteSuccess, { count: deleted + alreadyAbsent })` ("{{count}} chat deleted." / plural). Leave select mode.
 
-In both the partial and success cases, if `panelActiveConversationId` matches (`conversationIdsMatch`) an id that was deleted or already absent, the app SHALL `navigate(ROUTES.Root)`.
+In both the partial and success cases, if `panelActiveConversationId` matches (`matchesPanelConversationId`, which decodes only the list-side id, never the panel id) an id that was deleted or already absent, the app SHALL `navigate(ROUTES.Root)`.
 
 #### Scenario: Confirm shows skipped rows
 

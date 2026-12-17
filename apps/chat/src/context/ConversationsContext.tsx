@@ -823,11 +823,14 @@ export const ConversationsProvider = ({
   const deleteConversations = useCallback(
     async (ids: string[]): Promise<ConversationDeletionResultDto> => {
       const results: ConversationDeletionResultDto[] = [];
+      let hasUnknownOutcome = false;
       /* One batch at a time keeps a bulk action from fanning out upstream. */
       for (const batch of toDeletionBatches(ids)) {
         try {
           results.push(await apiDeleteConversations(batch));
         } catch {
+          /* A request that threw may still have deleted: the outcome is unknown, not "nothing deleted". */
+          hasUnknownOutcome = true;
           results.push(toFailedDeletionResult(batch));
         }
       }
@@ -841,7 +844,8 @@ export const ConversationsProvider = ({
           .forEach((id) => draftStore.remove(id));
       }
 
-      if (!isTotalDeletionFailure(result)) {
+      /* Skip the refresh only when the server itself reported every id as failed. */
+      if (hasUnknownOutcome || !isTotalDeletionFailure(result)) {
         await refreshConversations();
       }
 

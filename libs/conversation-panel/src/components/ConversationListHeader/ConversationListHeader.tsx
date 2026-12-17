@@ -126,13 +126,25 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
       wasSearchOpenRef.current = isSearchOpen;
     }, [isSearchOpen]);
 
-    /* Entering select mode lands on Select all; leaving it returns to the title. */
+    /* Entering select mode lands on Select all; leaving it returns to the title, or to the search field while search is open. */
     useEffect(() => {
       if (isSelecting && !wasSelectingRef.current) {
-        /* The kit Checkbox exposes no ref to its input. */
-        selectAllRef.current?.querySelector('input')?.focus();
+        /*
+         * One frame later: a kit menu that started select mode hands focus back
+         * to its trigger as it closes, and select mode has just unmounted that
+         * trigger. Focusing now would be undone, leaving focus on <body>.
+         */
+        requestAnimationFrame(() => {
+          if (!wasSelectingRef.current) return;
+          /* The kit Checkbox exposes no ref to its input. */
+          selectAllRef.current?.querySelector('input')?.focus();
+        });
       } else if (!isSelecting && wasSelectingRef.current) {
-        (titleRef.current ?? searchToggleRef.current)?.focus();
+        (
+          titleRef.current ??
+          searchToggleRef.current ??
+          searchInputRef.current
+        )?.focus();
       }
       wasSelectingRef.current = isSelecting;
     }, [isSelecting]);

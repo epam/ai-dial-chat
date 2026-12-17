@@ -45,6 +45,8 @@ const rawItems: Record<string, Partial<ConversationListItemDto>> = {
   shared: { id: 'conversations/b/shared', sharedWithMe: true },
   published: { id: 'conversations/b/published', publishedWithMe: true },
   readonly: { id: 'conversations/b/readonly', isReadonly: true },
+  /* A name that literally contains `%2F`: the listed id encodes the percent sign. */
+  escaped: { id: 'conversations/b/a%252Fb' },
 };
 
 const panelItem = (id: string): ConversationItem => ({
@@ -302,6 +304,16 @@ describe('useConversationBulkActions', () => {
     it('goes to the root when the open conversation was deleted', async () => {
       const view = setup({ panelActiveConversationId: 'b/owned2' });
       openDeleteDialog(view, ['owned1', 'owned2']);
+
+      await act(() => view.result.current.bulkDelete.onConfirm());
+
+      expect(mocks.navigate).toHaveBeenCalledWith(ROUTES.Root);
+    });
+
+    it('goes to the root when the open conversation has a literal %2F in its name', async () => {
+      /* The panel id is already decoded once; decoding it again would read `%2F` as a slash. */
+      const view = setup({ panelActiveConversationId: 'b/a%2Fb' });
+      openDeleteDialog(view, ['escaped']);
 
       await act(() => view.result.current.bulkDelete.onConfirm());
 

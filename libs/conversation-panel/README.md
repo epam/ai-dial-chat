@@ -429,15 +429,19 @@ While the mode is on:
   host does that by setting `isSelectionMode` to `false`.
 
 New labels (all optional, with English defaults): `selectAllLabel`
-(`'Select all'`), `selectedCountLabel` (`(count) => \`${count} selected\``),
+(`'Select all'`), `selectedCountLabel` (a function of the count; default `'N selected'`),
 `exitSelectionLabel` (`'Cancel selection'`), `selectionActionsLabel`
 (`'Selection actions'`), `moreSelectionActionsLabel` (`'More actions'`) and
 `selectionActionUnavailableLabel` (`'Not available for the selected chats'`).
 `styles.list.colors.itemSelected` (`--cp-item-selected`, default
 `--bg-control-accent-alpha-active`) tints a selected row, and
-`styles.selectionBar.colors`sets the bar's`border` (`--cp-selection-bar-border`,
+`styles.selectionBar.colors` sets the bar's `border` (`--cp-selection-bar-border`,
 default `--stroke-tertiary`) and `background` (`--cp-selection-bar-bg`,
 default `transparent`).
+
+`ConversationList` reports the ids it shows under the current search, filters and
+`hiddenSources` through `onMatchingConversationIdsChange(ids)`. Select all covers exactly
+those rows.
 
 `ConversationList` renders select mode too, for a host that composes it without
 `ConversationListSection`. It takes `isSelectionMode`, `selectedIds` (a

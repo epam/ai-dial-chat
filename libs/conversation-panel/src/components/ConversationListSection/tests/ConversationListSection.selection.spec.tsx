@@ -1,5 +1,5 @@
 import { FilterTab } from '@epam/ai-dial-chat-shared';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ComponentType } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -313,6 +313,22 @@ describe('ConversationListSection — select mode', () => {
     expect(onModeChange).toHaveBeenCalledWith(false);
   });
 
+  it('does not pass Escape on to an enclosing drawer when it leaves select mode', async () => {
+    const onDrawerKeyDown = vi.fn();
+    const { actions } = makeActions();
+    render(
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+      <div onKeyDown={onDrawerKeyDown}>
+        <Harness selectionActions={actions} />
+      </div>,
+    );
+
+    checkboxOf(/Alpha plan/).focus();
+    await userEvent.keyboard('{Escape}');
+
+    expect(onDrawerKeyDown).not.toHaveBeenCalled();
+  });
+
   it('keeps select mode when Escape closes the search field', async () => {
     const onModeChange = vi.fn();
     renderSection({ onModeChange });
@@ -342,8 +358,10 @@ describe('ConversationListSection — select mode', () => {
       screen.getByRole('button', { name: 'Enter select mode' }),
     );
 
-    // eslint-disable-next-line testing-library/no-node-access
-    expect(document.activeElement).toBe(checkboxOf('Select all'));
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(document.activeElement).toBe(checkboxOf('Select all')),
+    );
   });
 
   it('mounts the count live region before select mode starts and fills the same node', async () => {

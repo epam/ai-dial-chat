@@ -16,11 +16,6 @@ import type { ConversationListSectionProps } from '../../models/conversation-lis
 import type { ConversationSelectionState } from '../../models/conversation-selection';
 import { ConversationTypeFilter } from '../../types/conversation-kind';
 import { ConversationRowVariant } from '../../types/conversation-row-variant';
-import {
-  matchesKind,
-  matchesSearch,
-  matchesTab,
-} from '../../utils/conversation-filter';
 import { formatSelectedCount } from '../../utils/conversation-selection';
 import { ConversationList } from '../ConversationList/ConversationList';
 import { ConversationListHeader } from '../ConversationListHeader/ConversationListHeader';
@@ -113,26 +108,9 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
     const { selectedIds, selectedItems, toggle, selectMany, deselectMany } =
       useConversationSelection({ conversations, isActive: isSelectionActive });
 
-    /* What Select all covers: the rows the list shows under the current search and filters, groups and limits aside. */
-    const matchingIds = useMemo(() => {
-      if (!isSelectionActive) return NO_IDS;
-      return conversations
-        .filter(
-          (item) =>
-            (item.source == null || !hiddenSources?.includes(item.source)) &&
-            matchesTab(item, activeFilter) &&
-            matchesKind(item, activeTypeFilter) &&
-            matchesSearch(item, searchQuery),
-        )
-        .map((item) => item.id);
-    }, [
-      isSelectionActive,
-      conversations,
-      hiddenSources,
-      activeFilter,
-      activeTypeFilter,
-      searchQuery,
-    ]);
+    /* What Select all covers: the rows the list itself shows under the current search and filters, groups and limits aside. */
+    const [listMatchingIds, setListMatchingIds] = useState<string[]>(NO_IDS);
+    const matchingIds = isSelectionActive ? listMatchingIds : NO_IDS;
 
     const selectionState = useMemo<ConversationSelectionState>(() => {
       const selectedMatching = matchingIds.filter((id) =>
@@ -180,6 +158,7 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
         ) {
           return;
         }
+        event.stopPropagation();
         onSelectionModeChange?.(false);
       },
       [isSelectionActive, isSearchOpen, onSelectionModeChange],
@@ -254,6 +233,7 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
             onActionMenuOpen={onActionMenuOpen}
             onMoveConversation={onMoveConversation}
             onVisibleConversationIdsChange={onVisibleConversationIdsChange}
+            onMatchingConversationIdsChange={setListMatchingIds}
             pinnedProjects={pinnedProjects}
             isSelectionMode={isSelectionActive}
             selectedIds={selectedIds}

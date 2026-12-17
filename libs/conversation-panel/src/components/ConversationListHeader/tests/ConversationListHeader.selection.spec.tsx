@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -142,7 +142,7 @@ describe('ConversationListHeader — select mode', () => {
     expect(screen.getByRole('button', { name: 'Leave picking' })).toBeTruthy();
   });
 
-  it('moves focus to Select all when select mode turns on', () => {
+  it('moves focus to Select all when select mode turns on', async () => {
     const { rerender } = render(
       <ConversationListHeader labels={labels} onToggleExpanded={vi.fn()} />,
     );
@@ -156,9 +156,55 @@ describe('ConversationListHeader — select mode', () => {
       />,
     );
 
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(document.activeElement).toBe(
+        screen.getByRole('checkbox', { name: 'Select all' }),
+      ),
+    );
+  });
+
+  it('keeps focus on Select all when a closing menu drops focus as the mode turns on', async () => {
+    const { rerender } = render(
+      <ConversationListHeader labels={labels} onToggleExpanded={vi.fn()} />,
+    );
+
+    rerender(
+      <ConversationListHeader
+        labels={labels}
+        onToggleExpanded={vi.fn()}
+        isSelectionMode
+        selectionState={idleState}
+      />,
+    );
+    /* What the kit menu does as it closes: its trigger is gone, so focus falls to <body>. */
+    // eslint-disable-next-line testing-library/no-node-access
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(document.activeElement).toBe(
+        screen.getByRole('checkbox', { name: 'Select all' }),
+      ),
+    );
+  });
+
+  it('returns focus to the search field when select mode turns off with search open', () => {
+    const { rerender } = renderHeader({ isSearchOpen: true });
+
+    rerender(
+      <ConversationListHeader
+        labels={labels}
+        onToggleExpanded={vi.fn()}
+        onSearchChange={vi.fn()}
+        onSearchOpenChange={vi.fn()}
+        isSearchOpen
+      />,
+    );
+
     // eslint-disable-next-line testing-library/no-node-access
     expect(document.activeElement).toBe(
-      screen.getByRole('checkbox', { name: 'Select all' }),
+      screen.getByRole('textbox', { name: /Search chats/ }),
     );
   });
 

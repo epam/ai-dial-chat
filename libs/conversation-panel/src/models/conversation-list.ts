@@ -191,6 +191,8 @@ export interface ConversationListProps {
    * referentially stable object: the list is memoized.
    */
   groupLimits?: Partial<Record<FilterTab, ConversationGroupLimit>>;
+  /** Called with the ids of every conversation the list shows under the current search, filters and hidden sources (groups, group limits and collapsing aside), including an open chat kept by `preserveActiveSearchResult`. Fires when that set changes. */
+  onMatchingConversationIdsChange?: (ids: string[]) => void;
   /** Turns each conversation row into a checkbox toggle and disables row menus, drag-and-drop and navigation. Defaults to `false`. */
   isSelectionMode?: boolean;
   /** Ids of the selected conversations; read only in select mode. Pass a referentially stable set: the list is memoized. */
