@@ -63,7 +63,7 @@ this order. Each step names where the code goes and what proves it.
    (`AGENTS.md` "Library isolation").
 4. **UI.** A lib receives resolved data and callbacks, never the client. Errors
    shown to the user are translated (`i18n-strings`); a view of server data
-   ships its loading skeleton (`loading-skeleton`).
+   ships its loading skeleton (`.claude/rules/loading-skeleton.md`).
 5. **Docs.** A new domain or controller base path updates `docs/architecture.md`
    and the domain table under "API Endpoints" in `apps/chat-api/README.md`. A new
    environment variable updates `apps/chat-api/README.md`,

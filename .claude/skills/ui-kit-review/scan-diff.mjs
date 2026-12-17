@@ -260,6 +260,15 @@ const LOADING_GATE_RE =
 /* `if (isLoading) { return … }` earlier in the same render gates what follows. */
 const LOADING_EARLY_RETURN_RE =
   /if\s*\([^)]*\b(?:is\w*(?:Loading|Fetching|Pending)\w*|showSkeleton|showPlaceholder)\b[^)]*\)\s*\{?\s*return\b/;
+/* Loading states that skip the skeleton (`.claude/rules/loading-skeleton.md`). */
+const LOADING_WORD_RE = /\bis\w*(?:Loading|Fetching|Pending)\w*\b|\bloading\b/;
+/* A timed skeleton within 60 lines usually belongs to the same surface. */
+const TIMED_SKELETON_RE = /\buseSkeletonTiming\b|\bSkeletonShimmer\b/;
+const NOTHING_WHILE_LOADING_RE =
+  /\bif\s*\(\s*(?:props\.)?is\w*Loading\w*\s*\)\s*\{?\s*return\s+null\b|\bis\w*Loading\w*\s*\?\s*null\b|!\s*(?:props\.)?is\w*Loading\w*\s*&&\s*[(<]/;
+const OVERLAY_RE =
+  /<(?:Dropdown|Popup|BottomSheet|Popover|Menu)\b|\brenderOverlay\b/;
+const SKELETON_SHORTCUT_RE = /\b(?:paragraph|showTitle|avatar|color)=/;
 
 /* Returns a reader for whole files at the revision the diff's `+` lines come
    from, so a check can read the unchanged lines around an added one at the
@@ -384,20 +393,63 @@ const scan = (diff, typography, readFileLines) => {
 
     if (isSpec) continue;
 
-    /* Unchanged lines count too: the gate may sit outside the hunk. The file
-       is read only for a line that names an empty state. */
-    if (lastGateHit !== `${path}:${line - 1}` && EMPTY_STATE_RE.test(text)) {
+    /* Unchanged lines count too: a gate or a timed skeleton may sit outside
+       the hunk. The file is read only for a line a loading check looks at. */
+    const fileWindow = (from, to) => {
       const fileLines = readFileLines(path);
-      const fileWindow = (from, to) =>
-        fileLines
-          ? fileLines.slice(Math.max(0, line - 1 + from), line + to).join('\n')
-          : nearby(from, to + 1);
-      const wholeFile = fileLines ? fileLines.join('\n') : nearby(-40, 40);
+      return fileLines
+        ? fileLines.slice(Math.max(0, line - 1 + from), line + to).join('\n')
+        : nearby(from, to + 1);
+    };
+    const wholeFile = () => readFileLines(path)?.join('\n') ?? nearby(-40, 40);
+    const isNearTimedSkeleton = () =>
+      TIMED_SKELETON_RE.test(fileWindow(-60, 60));
+
+    if (
+      /<Spinner\b/.test(text) &&
+      LOADING_WORD_RE.test(fileWindow(-8, 8)) &&
+      !isNearTimedSkeleton()
+    ) {
+      add(
+        'spinner-for-loading',
+        'Spinner beside loading state — a skeleton when it replaces server data; keep it for action progress (submit, upload, refresh button), a whole-route load or a viewer boot',
+        entry,
+      );
+    }
+
+    if (NOTHING_WHILE_LOADING_RE.test(text) && !isNearTimedSkeleton()) {
+      add(
+        'nothing-while-loading',
+        'renders nothing while loading — a content-sized container collapses, then jumps; draw a skeleton in the same slot unless something else holds the space',
+        entry,
+      );
+    }
+
+    if (/fallback=\{null\}/.test(text) && OVERLAY_RE.test(wholeFile())) {
+      add(
+        'null-fallback-in-overlay',
+        'Suspense fallback={null} in a file with a popup/dropdown — the open surface is 0 px high until the chunk loads; reuse the panel skeleton as the fallback',
+        entry,
+      );
+    }
+
+    if (
+      /<Skeleton\b/.test(text) &&
+      SKELETON_SHORTCUT_RE.test(jsxTagText(lines, index))
+    ) {
+      add(
+        'non-compliant-skeleton',
+        'Skeleton with paragraph/showTitle/avatar/color — rebuild from explicit bars under one SkeletonShimmer per the kit guide (getEntityDetails("skeleton"))',
+        entry,
+      );
+    }
+
+    if (lastGateHit !== `${path}:${line - 1}` && EMPTY_STATE_RE.test(text)) {
       if (
         LENGTH_ZERO_RE.test(fileWindow(-6, 6)) &&
         !LOADING_GATE_RE.test(fileWindow(-6, 6)) &&
         !LOADING_EARLY_RETURN_RE.test(fileWindow(-40, 0)) &&
-        LOADING_GATE_RE.test(wholeFile)
+        LOADING_GATE_RE.test(wholeFile())
       ) {
         /* A multi-line tag matches on consecutive lines; report it once. */
         lastGateHit = `${path}:${line}`;

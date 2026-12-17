@@ -59,7 +59,6 @@
     "validate:agent-docs": "node scripts/validate-agent-docs.mjs",
     "validate:agent-docs:test": "node --test scripts/validate-agent-docs.spec.mjs",
     "i18n-strings:scan:test": "node --test .claude/skills/i18n-strings/scan.spec.mjs",
-    "loading-skeleton:scan:test": "node --test .claude/skills/loading-skeleton/scan.spec.mjs",
     "ui-kit-review:scan:test": "node --test .claude/skills/ui-kit-review/scan-diff.spec.mjs",
     "validate:docs": "node scripts/validate-docs.mjs && node scripts/generate-install-matrix.mjs --check && node scripts/generate-onboarding-anchors.mjs --check",
     "validate:specs": "node scripts/validate-spec-references.mjs",
