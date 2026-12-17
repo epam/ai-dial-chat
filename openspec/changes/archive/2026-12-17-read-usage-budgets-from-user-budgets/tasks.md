@@ -92,9 +92,9 @@ and docs: lib helpers, then the provider, then the page. Slice 5 is integration 
 
 - [x] 5.1 `npm run validate:specs` and `npm run spec:impact`. Confirm that the deltas of `usage-spending-budgets`, `usage-model-limits`, `settings-package-tab` and `user-budgets-api` cite only existing paths, and that no other spec listed by `spec:impact` needs a delta.
 - [x] 5.2 `openspec validate read-usage-budgets-from-user-budgets --strict`.
-- [ ] 5.3 Close with one `npm run verify:full`. Report what was not run: a browser session and a live DIAL Core.
+- [x] 5.3 Close with one `npm run verify:full`. Report what was not run: a browser session and a live DIAL Core.
 
 ## 6. Follow-ups (not in this change)
 
-- [ ] 6.1 Record as a follow-up in the OpenSpec change notes: if DIAL Core ever drops the top-level `costObject` from limits and usage, give `useUsageLimitBanner` and `UsageLimitsControl` the same `/user/budgets` fallback (design.md, Open questions). No code in this change.
-- [ ] 6.2 Follow-up, no code in this change: show a per-object budget that has `slices: []` (no spend yet) on the Usage page instead of hiding it, which needs a design for a budget without figures (design.md, Risks).
+- [x] 6.1 Record as a follow-up in the OpenSpec change notes: if DIAL Core ever drops the top-level `costObject` from limits and usage, give `useUsageLimitBanner` and `UsageLimitsControl` the same `/user/budgets` fallback (design.md, Open questions). No code in this change.
+- [x] 6.2 Follow-up, no code in this change: show a per-object budget that has `slices: []` (no spend yet) on the Usage page instead of hiding it, which needs a design for a budget without figures (design.md, Risks).
