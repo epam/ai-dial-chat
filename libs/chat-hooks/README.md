@@ -1157,7 +1157,7 @@ const { usage, isLoading, usageError } = useUsageData(
 setRefreshToken((token) => token + 1);
 ```
 
-**Refresh semantics.** Changing `refreshToken` re-runs the fetch, subject to the same `enabled` gate and the same unmount cancellation. The hook owns no timer and reads no clock — the caller decides when to change the token, so a consumer that wants to refresh on a reset boundary schedules that itself. While a token-triggered re-fetch is in flight the previously resolved `usage` is retained rather than cleared, so the consumer can keep rendering the last known figures; `isLoading` still reflects the in-flight request, which lets a consumer distinguish the initial load (`isLoading && usage == null`) from a refresh and suppress a full-page spinner for the latter. If a refresh rejects, `usageError` is set and the last successful `usage` stays in place.
+**Refresh semantics.** Changing `refreshToken` re-runs the fetch, subject to the same `enabled` gate and the same unmount cancellation. The hook owns no timer and reads no clock — the caller decides when to change the token, so a consumer that wants to refresh on a reset boundary schedules that itself. While a token-triggered re-fetch is in flight the previously resolved `usage` is retained rather than cleared, so the consumer can keep rendering the last known figures; `isLoading` still reflects the in-flight request, which lets a consumer distinguish the initial load (`isLoading && usage == null`) from a refresh and suppress a full-page spinner for the latter. If a refresh rejects, `usageError` is set and the last successful `usage` stays in place; the next read that succeeds clears `usageError`, so it always describes the latest read.
 
 #### API
 
@@ -1175,7 +1175,7 @@ setRefreshToken((token) => token + 1);
 | ------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `usage`      | `UserLimitStatsResponseDto \| undefined` | The fetched stats, or `undefined` until the first response resolves. Retained across a `refreshToken`-triggered re-fetch. |
 | `isLoading`  | `boolean`                                | `true` while a fetch is in flight, including a refresh.                                                                   |
-| `usageError` | `Error \| undefined`                     | Set when the `getUserUsage` call rejects.                                                                                 |
+| `usageError` | `Error \| undefined`                     | Set when the latest `getUserUsage` call rejected; cleared when a later call succeeds.                                     |
 
 ### useOrgUnits
 
@@ -1381,7 +1381,7 @@ The pieces are exported separately for hosts that render their own banner or a u
 Fetches the two usage sources the banner and the usage dial are mapped from, each with a single scope, and returns them as a `UsageLimitsSources` pair:
 
 - `deployment`: the selected deployment's own usage (`GET /deployments/{id}/usage`). Only its token stats are read.
-- `account`: the caller's account budget and spend, an `AccountUsage` (the top level of `GET /user/usage`): its day/week/month cost stats, plus the `costObject` and `budgets` that `resolveSpendingLimitsMode` reads.
+- `account`: the caller's account budget and spend, an `AccountUsage` (the top level of `GET /user/usage`): its day/week/month cost stats, plus the `costObject` that `resolveSpendingLimitsMode` reads.
 
 A deployment-limits response (`GET /deployments/{id}/limits`) is deliberately not a source: for an application, its cost `used` adds the application's aggregated callee cost to the account spend that already contains it, so an agent's spend would be counted twice.
 
@@ -3142,7 +3142,45 @@ It is an optional peer in the package manifest, but must be installed when loadi
 either entry point; optional means hosts using other feature subpaths can omit it.
 The root retains its broader feature-peer requirements listed above.
 
-Four pure functions turning `useUsageData`'s already-fetched `UserLimitStatsResponseDto` into the normalized display models `@epam/ai-dial-usage-dashboard`'s `UsageLimitCardGroup`, `SpendingBudgetsSection` and `ModelLimitsSection` render. This is the narrow, explicitly justified DIAL-Core-response-adapter exception recorded in AGENTS.md §Library isolation: the adaptation is driven entirely by the generated response's own shape (the unlimited sentinel, status thresholds, field names), fully characterized by an existing test suite, and consumed identically by every DIAL-Core-backed chat application this library serves. Every user-visible string is produced by a caller-supplied `t` function matching i18next's `TFunction` signature, and every host-specific concern (icon-URL construction, locale resolution, date/time formatting) arrives as a caller-supplied callback — none of the four functions imports `react-i18next`, an app context, or `Intl`.
+Four pure functions turning `useUsageData`'s already-fetched `UserLimitStatsResponseDto` (and, for `mapBudgetsToDashboard`, the `budgets` of `GET /user/budgets`) into the normalized display models `@epam/ai-dial-usage-dashboard`'s `UsageLimitCardGroup`, `SpendingBudgetsSection` and `ModelLimitsSection` render. This is the narrow, explicitly justified DIAL-Core-response-adapter exception recorded in AGENTS.md §Library isolation: the adaptation is driven entirely by the generated response's own shape (the unlimited sentinel, status thresholds, field names), fully characterized by an existing test suite, and consumed identically by every DIAL-Core-backed chat application this library serves. Every user-visible string is produced by a caller-supplied `t` function matching i18next's `TFunction` signature, and every host-specific concern (icon-URL construction, locale resolution, date/time formatting) arrives as a caller-supplied callback — none of the four functions imports `react-i18next`, an app context, or `Intl`.
+
+### BREAKING — usage budgets read from `/user/budgets`
+
+The budgets of the Usage page now come from `GET /user/budgets` (`UserBudgetsResponseDto`), not from the `budgets` array of `GET /user/usage`, which DIAL Core removes (epam/ai-dial-core#2523). Three public signatures change. No compatibility wrapper is kept: a wrapper that still read `usage.budgets` would keep the dependency DIAL Core is removing.
+
+| Export                                                 | Before                                                                                       | After                                                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mapBudgetsToDashboard`                                | `(usage: Pick<UserLimitStatsResponseDto, 'budgets' \| 'costObject'>, t, formatResetTime, …)` | `(source: { budgets: UserBudgetDto[]; costObject?: string } \| undefined, t, formatResetTime, resolveModelName)`                                              |
+| `hasConfiguredCostLimits`                              | `(usage)`; also read `usage.budgets`                                                         | `(usage, budgets: UserBudgetDto[] \| undefined)`; reads `budgets`, never `usage.budgets`, and an unmigrated `hasConfiguredCostLimits(usage)` fails to compile |
+| `SpendingLimitsEvidence` / `resolveSpendingLimitsMode` | `{ costObject?, budgets? }`; `configured` needed a `budgets` array and a `costObject`        | `{ costObject?: string }`; `configured` needs only a non-blank `costObject`                                                                                   |
+
+`resolveChargedCostObject(budgetsCostObject, usageCostObject)` is new: it returns the first non-blank of the two, so a host can prefer the `costObject` of the budgets response and fall back to the usage response of a DIAL Core that does not send it yet.
+
+```tsx
+// Before
+const mode = resolveSpendingLimitsMode(configured, usage);
+const budgets = mapBudgetsToDashboard(
+  usage,
+  t,
+  formatResetTime,
+  resolveModelName,
+);
+
+// After: pass the `getUserBudgets` body and the resolved cost object
+const costObject = resolveChargedCostObject(
+  budgetsResponse?.costObject,
+  usage?.costObject,
+);
+const mode = resolveSpendingLimitsMode(configured, { costObject });
+const budgets = mapBudgetsToDashboard(
+  { budgets: budgetsResponse?.budgets ?? [], costObject },
+  t,
+  formatResetTime,
+  resolveModelName,
+);
+```
+
+A slice of a budget that has `slices` is now its own item, keyed by the budget id and the slice value, and coverage comes from the `packages` of a budget, not from `object`. Migration: type the budgets as `UserBudgetDto[]`, pass them in, and stop reading `usage.budgets`.
 
 ### mapUsageDataToDashboard
 
@@ -3186,13 +3224,13 @@ Keep `formatResetTime` referentially stable (for example with `useCallback`) —
 
 ### hasConfiguredCostLimits
 
-Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats, or a window of any budget. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when `usage` is `undefined`, so the host guards on its own loading flag. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
+Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats of `usage`, or the `day` or `month` window of any entry of `budgets` (the `budgets` of `GET /user/budgets`; its own `windows` and every slice's `windows`). `usage.budgets` is not read. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when there is neither `usage` nor `budgets`, so the host guards on its own loading flags. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
 
 ```tsx
 import { hasConfiguredCostLimits } from '@epam/ai-dial-chat-hooks/usage';
 import { ModelLimitsColumn } from '@epam/ai-dial-usage-dashboard';
 
-const hasLimits = hasConfiguredCostLimits(usage);
+const hasLimits = hasConfiguredCostLimits(usage, budgets); // budgets: UserBudgetDto[] | undefined while loading
 const hiddenColumns = useMemo(
   () => (isLoading || hasLimits ? [] : [ModelLimitsColumn.Month]),
   [isLoading, hasLimits],
@@ -3278,11 +3316,11 @@ const periodStatuses = mapOverallCostLimitsToPeriodStatuses(
 
 ### mapBudgetsToDashboard
 
-Maps the budgets charged for the caller's model calls — the `usage.budgets` entries whose `costObject` equals `usage.costObject` — into the `budgets` prop of `SpendingBudgetsSection`, in DIAL Core's order (the priority order in which a model call picks its payer). Each entry carries a Today card (`day`) and a This month card (`month`), built with exactly the same sentinel, status and reset rules as `mapUsageDataToDashboard`'s cards; DIAL Core budgets have no week window. Returns `[]` when the response carries no `costObject` or no `budgets`.
+Maps the budgets charged for the caller's model calls — the `budgets` entries of a `GET /user/budgets` response whose `costObject` equals the charged cost object — into the `budgets` prop of `SpendingBudgetsSection`, in DIAL Core's order (the priority order in which a model call picks its payer). Each item carries a Today card (`windows.day`) and a This month card (`windows.month`), built with exactly the same sentinel, status and reset rules as `mapUsageDataToDashboard`'s cards; DIAL Core budgets have no week window. Returns `[]` when `source` has no `costObject` or no `budgets` array.
 
-- `title` is a non-blank `displayName`, otherwise `policy`.
-- `coverageLabel` is `t(BUDGET_DATA_I18N_KEYS.allModels)` for `object: "*"`, `t(BUDGET_DATA_I18N_KEYS.coveredModels, { models })` for a list (each id through the host's `resolveModelName`, an unknown id kept as is), and absent when the budget reports no `object`.
-- `id` is stable and unique even when a cost object lists the same policy twice.
+- A budget with `windows` gives one item, with `id` the `budget` id. A budget with `slices` gives one item per slice, in slice order, with `id` made of the `budget` id and the `slice` value.
+- `title` is a non-blank `displayName`, otherwise the `budget` id.
+- `coverageLabel` is `t(BUDGET_DATA_I18N_KEYS.allModels)` for `packages` exactly `["*"]`, `t(BUDGET_DATA_I18N_KEYS.coveredModels, { models })` for another non-empty list (in the order of `packages`, each term through the host's `resolveModelName`, an unknown term or a `@package` term kept as is), and absent for an empty or missing `packages`.
 
 ```tsx
 import {
@@ -3291,13 +3329,16 @@ import {
 } from '@epam/ai-dial-chat-hooks/usage';
 import { SpendingBudgetsSection } from '@epam/ai-dial-usage-dashboard';
 
-const budgets = mapBudgetsToDashboard(usage, t, formatResetTime, (id) =>
-  modelNames.get(id),
+const budgets = mapBudgetsToDashboard(
+  { budgets: budgetsResponse.budgets, costObject },
+  t,
+  formatResetTime,
+  (id) => modelNames.get(id),
 );
 // <SpendingBudgetsSection budgets={budgets} labels={labels} cardLabels={cardLabels} />
 ```
 
-**Parameters**: `usage` (`Pick<UserLimitStatsResponseDto, 'budgets' | 'costObject'> | undefined`), `t`, `formatResetTime` (as for `mapUsageDataToDashboard`) and `resolveModelName` (`ResolveModelName`: `(deploymentId: string) => string | undefined`).
+**Parameters**: `source` (`{ budgets: UserBudgetDto[]; costObject?: string } | undefined`: the budgets of `GET /user/budgets` and the charged cost object, see `resolveChargedCostObject`), `t`, `formatResetTime` (as for `mapUsageDataToDashboard`) and `resolveModelName` (`ResolveModelName`: `(deploymentId: string) => string | undefined`).
 
 **Returns**: `SpendingBudgetData[]` — see `@epam/ai-dial-usage-dashboard`'s README for the shape.
 
@@ -3308,6 +3349,9 @@ Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`
 - `budgets` is DIAL Core's list in Core's order, empty until the first load succeeds.
 - `selectedBudget` is the response's `defaultBudget`, `null` when it is `null` or absent.
 - `budgetMandatory` is forwarded as received (`false` until the first load succeeds). The response's `autoBudgetSelection` is not returned: under `budgetMandatory` DIAL Core refuses a call that indicates no budget before it would pick one, so no consumer needs it.
+- `costObject` is the response's top-level `costObject`, the cost object the caller's model calls are charged to. It is `undefined` until a read succeeds and when DIAL Core omits it (spending limits off). See `resolveChargedCostObject`.
+- `hasLoaded` is `true` once any read has succeeded and stays `true` when a later read fails. Unlike `isLoading`, which is `true` on every read, it separates "not loaded yet" from "loaded and empty".
+- `loadError` is the `Error` of the latest read (a non-`Error` rejection is wrapped), or `undefined`. It stays set while the next read is in flight, is cleared when a read succeeds, and is replaced by a new `Error` when a read fails. A failed first read leaves `hasLoaded` `false`, `budgets` empty and `loadError` set.
 - A failed read keeps the last value, and a newer read supersedes an older one.
 - `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
 - `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
@@ -3320,7 +3364,15 @@ import {
   putUserDefaultBudget,
 } from './server-api/user-budgets.api';
 
-const { budgets, selectedBudget, saveDefaultBudget, reload } = useUserBudgets({
+const {
+  budgets,
+  selectedBudget,
+  costObject,
+  hasLoaded,
+  loadError,
+  saveDefaultBudget,
+  reload,
+} = useUserBudgets({
   getUserBudgets,
   putUserDefaultBudget,
 });
@@ -3357,7 +3409,8 @@ const projected = card.monthWindow
 DIAL Core does not report its `spendingLimits.mode` to the caller, so the host declares it (`SpendingLimitsMode`: `Off`, `Shadow`, `Enforce`) and these helpers decide what that means for one response. Available from the root and `./usage-limits` (they need only the generated client's types).
 
 - `parseSpendingLimitsMode(value)` returns the matching `SpendingLimitsMode`, or `Off` for anything else.
-- `resolveSpendingLimitsMode(configured, usage)` returns the effective mode: `configured` when `usage` carries a `budgets` array and a non-empty `costObject`, otherwise `Off` (DIAL Core with spending limits off, or older than epam/ai-dial-core#2284, still enforces the role cost limit).
+- `resolveSpendingLimitsMode(configured, usage)` returns the effective mode: `configured` when `usage` (a `SpendingLimitsEvidence`, `{ costObject?: string }`) carries a non-blank `costObject`, otherwise `Off` (DIAL Core with spending limits off, or older than epam/ai-dial-core#2284, still enforces the role cost limit).
+- `resolveChargedCostObject(budgetsCostObject, usageCostObject)` returns the first non-blank of the `costObject` of `GET /user/budgets` and the `costObject` of the usage or limits response, otherwise `undefined`. Pass the result to `resolveSpendingLimitsMode` (as `{ costObject }`) and to `mapBudgetsToDashboard`.
 - `omitAccountCostStats(usage)` returns a copy without the four top-level `*CostStats`, keeping every other field.
 - `withholdAccountCostInEnforce(usage, configured)` applies `omitAccountCostStats` only in an effective `Enforce`, and returns `usage` itself otherwise. In `Enforce`, DIAL Core limits model calls by budgets instead of the role cost limit, so pass its result to `mapOverallCostLimitsToPeriodStatuses` and `mapDeploymentLimitsToInput`; `useUsageLimitBanner` applies it through its `spendingLimitsMode` option.
 

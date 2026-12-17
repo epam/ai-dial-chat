@@ -17424,6 +17424,11 @@
             "type": "boolean",
             "description": "When true, DIAL Core refuses a call to a model that does not carry the `X-DIAL-BUDGET` header, with `400`. A default budget does not satisfy it."
           },
+          "costObject": {
+            "type": "string",
+            "example": "ORG",
+            "description": "The cost object the caller's model calls are charged to, with the same meaning as the top-level `costObject` of `GET /api/v1/user/limits`. Sent by DIAL Core from epam/ai-dial-core#2523 and omitted when spending limits are off. The BFF forwards it verbatim."
+          },
           "defaultBudget": {
             "type": "string",
             "nullable": true,

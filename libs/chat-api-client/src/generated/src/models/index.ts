@@ -12755,6 +12755,12 @@ export interface UserBudgetsResponseDto {
    */
   budgetMandatory: boolean;
   /**
+   * The cost object the caller's model calls are charged to, with the same meaning as the top-level `costObject` of `GET /api/v1/user/limits`. Sent by DIAL Core from epam/ai-dial-core#2523 and omitted when spending limits are off. The BFF forwards it verbatim.
+   * @type {string}
+   * @memberof UserBudgetsResponseDto
+   */
+  costObject?: string;
+  /**
    * The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default.
    * @type {string}
    * @memberof UserBudgetsResponseDto

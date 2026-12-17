@@ -4,16 +4,10 @@ import {
   SpendingLimitsMode,
   omitAccountCostStats,
   parseSpendingLimitsMode,
+  resolveChargedCostObject,
   resolveSpendingLimitsMode,
   withholdAccountCostInEnforce,
 } from '../spending-limits-mode';
-
-const budget = {
-  costObject: 'ORG',
-  policy: 'org-wide',
-  day: { total: 10, used: 1 },
-  month: { total: 100, used: 20 },
-};
 
 const usage: UserLimitStatsResponseDto = {
   deployments: {
@@ -27,7 +21,6 @@ const usage: UserLimitStatsResponseDto = {
   weekCostStats: { total: 50, used: 12 },
   monthCostStats: { total: 100, used: 95 },
   costObject: 'ORG',
-  budgets: [budget],
 };
 
 describe('parseSpendingLimitsMode', () => {
@@ -48,34 +41,27 @@ describe('parseSpendingLimitsMode', () => {
 });
 
 describe('resolveSpendingLimitsMode', () => {
-  it('returns the configured mode when Core reports budgets and a cost object', () => {
-    expect(resolveSpendingLimitsMode(SpendingLimitsMode.Enforce, usage)).toBe(
-      SpendingLimitsMode.Enforce,
-    );
+  it('returns the configured mode for a cost object without budgets', () => {
+    expect(
+      resolveSpendingLimitsMode(SpendingLimitsMode.Enforce, {
+        costObject: 'ORG',
+      }),
+    ).toBe(SpendingLimitsMode.Enforce);
     expect(resolveSpendingLimitsMode(SpendingLimitsMode.Shadow, usage)).toBe(
       SpendingLimitsMode.Shadow,
     );
   });
 
   it('returns off when Core reports no cost object (spending limits off)', () => {
-    expect(
-      resolveSpendingLimitsMode(SpendingLimitsMode.Enforce, { budgets: [] }),
-    ).toBe(SpendingLimitsMode.Off);
+    expect(resolveSpendingLimitsMode(SpendingLimitsMode.Enforce, {})).toBe(
+      SpendingLimitsMode.Off,
+    );
   });
 
   it('returns off when Core reports a blank cost object', () => {
     expect(
       resolveSpendingLimitsMode(SpendingLimitsMode.Enforce, {
-        budgets: [budget],
         costObject: '  ',
-      }),
-    ).toBe(SpendingLimitsMode.Off);
-  });
-
-  it('returns off for an older Core without budgets', () => {
-    expect(
-      resolveSpendingLimitsMode(SpendingLimitsMode.Shadow, {
-        costObject: 'ORG',
       }),
     ).toBe(SpendingLimitsMode.Off);
   });
@@ -93,6 +79,29 @@ describe('resolveSpendingLimitsMode', () => {
   });
 });
 
+describe('resolveChargedCostObject', () => {
+  it('prefers the budgets cost object', () => {
+    expect(resolveChargedCostObject('BUDGETS', 'USAGE')).toBe('BUDGETS');
+  });
+
+  it('falls back to the usage cost object', () => {
+    expect(resolveChargedCostObject(undefined, 'USAGE')).toBe('USAGE');
+  });
+
+  it.each([
+    ['', 'USAGE'],
+    ['  ', 'USAGE'],
+  ])('treats a blank budgets value %j as absent', (blank, expected) => {
+    expect(resolveChargedCostObject(blank, expected)).toBe(expected);
+  });
+
+  it('returns undefined when neither is usable', () => {
+    expect(resolveChargedCostObject(undefined, undefined)).toBeUndefined();
+    expect(resolveChargedCostObject('', ' ')).toBeUndefined();
+    expect(resolveChargedCostObject()).toBeUndefined();
+  });
+});
+
 describe('omitAccountCostStats', () => {
   it('drops the four role cost stats and keeps every other field', () => {
     const result = omitAccountCostStats(usage);
@@ -104,7 +113,6 @@ describe('omitAccountCostStats', () => {
     expect(result).toEqual({
       deployments: usage.deployments,
       costObject: 'ORG',
-      budgets: [budget],
     });
   });
 
@@ -136,7 +144,7 @@ describe('withholdAccountCostInEnforce', () => {
   );
 
   it('returns the same object when enforce is configured but Core has spending limits off', () => {
-    const legacy = { ...usage, costObject: undefined, budgets: [] };
+    const legacy = { ...usage, costObject: undefined };
 
     expect(
       withholdAccountCostInEnforce(legacy, SpendingLimitsMode.Enforce),
