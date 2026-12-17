@@ -1130,12 +1130,15 @@ resulting context set.
 
 ### Project conversations
 
-A project conversation is the file `conversations/{name}` inside the project,
+A project conversation is the file `.conversations/{name}` inside the project,
 with the body and the `{deploymentKey}__{title}__{uuid}` name of a top-level
 conversation (`deploymentKey` is the deployment id with `/`, `\` and `%` made
-`_`, so a custom application's id stays one file name); its id is `projects/{bucket}/{projectPath}/conversations/{name}`.
-All routes are gated by `features.projectsEnabled`; writes and completions are
-refused with `403` before any Core call outside the caller's own bucket.
+`_`, so a custom application's id stays one file name); its id is `projects/{bucket}/{projectPath}/.conversations/{name}`.
+All routes are gated by `features.projectsEnabled`. Conversation writes, title
+generation and completions require project ownership or shared `WRITE` access;
+view-only recipients and organization projects cannot perform these operations.
+Any reader may list/read chats, resolve listed titles and mark conversations
+viewed. DIAL Core authorizes reads with the caller's token.
 
 | Method and path                                              | Handler                         | What it does                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

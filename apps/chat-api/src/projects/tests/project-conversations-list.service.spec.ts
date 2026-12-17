@@ -83,7 +83,7 @@ describe('ProjectConversationsListService', () => {
     expect(result).toEqual({
       items: [
         {
-          id: `projects/a1b2c3/support-quality/conversations/${NEWER}`,
+          id: `projects/a1b2c3/support-quality/.conversations/${NEWER}`,
           name: NEWER,
           title: 'Body of Newer chat',
           author: 'Valery Tester',
@@ -96,7 +96,7 @@ describe('ProjectConversationsListService', () => {
     expect(client.listProjectFileMetadata).toHaveBeenCalledWith(
       'a1b2c3',
       'support-quality',
-      'conversations/',
+      '.conversations/',
       expect.objectContaining({
         params: { query: expect.objectContaining({ recursive: false }) },
       }),
@@ -120,6 +120,24 @@ describe('ProjectConversationsListService', () => {
       'gpt-4o__C__3',
       'gpt-4o__B__2',
       'gpt-4o__A__1',
+    ]);
+  });
+
+  it('lists only the hidden folder without looking up the former folder', async () => {
+    const { service, client } = makeService([listing([file(NEWER, 2)])]);
+
+    const { items } = await service.listProjectConversations(
+      PROJECT,
+      'token',
+      'a1b2c3',
+    );
+
+    expect(items[0].id).toBe(`${PROJECT.id}/.conversations/${NEWER}`);
+    expect(client.listProjectFileMetadata).toHaveBeenCalledOnce();
+    expect(client.listProjectFileMetadata.mock.calls[0].slice(0, 3)).toEqual([
+      PROJECT.bucket,
+      PROJECT.path,
+      '.conversations/',
     ]);
   });
 
@@ -259,7 +277,7 @@ describe('ProjectConversationsListService', () => {
     await service.listProjectConversations(PROJECT, 'token', 'a1b2c3');
     await service.listProjectConversations(PROJECT, 'token', 'a1b2c3');
     await service.evict(
-      `projects/a1b2c3/support-quality/conversations/${OLDER}`,
+      `projects/a1b2c3/support-quality/.conversations/${OLDER}`,
     );
     await service.listProjectConversations(PROJECT, 'token', 'a1b2c3');
 
@@ -495,7 +513,7 @@ describe('ProjectConversationsListService — published project', () => {
       { Renamed: 800, Answered: 500 },
     );
     await cache.set(
-      'projects:conversation-title:projects/public/handbook/conversations/gpt-4o__Renamed__1',
+      'projects:conversation-title:projects/public/handbook/.conversations/gpt-4o__Renamed__1',
       {
         updatedAt: 1000,
         title: 'Renamed',
@@ -521,7 +539,7 @@ describe('ProjectConversationsListService — published project', () => {
     ]);
     bodiesByTitle(store, { Chat: [10] });
     await cache.set(
-      'projects:conversation-title:projects/public/handbook/conversations/gpt-4o__Chat__1',
+      'projects:conversation-title:projects/public/handbook/.conversations/gpt-4o__Chat__1',
       { updatedAt: 1000, title: 'Chat', version: '"sha256:x"' },
     );
 
@@ -575,7 +593,7 @@ describe('ProjectConversationsListService — published project', () => {
 });
 
 describe('ProjectConversationsListService — unread', () => {
-  const LOCATOR = `projects/a1b2c3/support-quality/conversations/${NEWER}`;
+  const LOCATOR = `projects/a1b2c3/support-quality/.conversations/${NEWER}`;
 
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);

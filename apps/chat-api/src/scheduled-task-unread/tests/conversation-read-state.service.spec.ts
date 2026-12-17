@@ -409,14 +409,14 @@ describe('parseViewedConversations', () => {
         projectConversationIds: {
           'projects/a/p': ['not-a-map'],
           'projects/a/q': {
-            'projects/a/q/conversations/c': 'sha256:1',
-            'projects/a/q/conversations/d': 7,
+            'projects/a/q/.conversations/c': 'sha256:1',
+            'projects/a/q/.conversations/d': 7,
           },
-          'projects/a/r': { 'projects/a/r/conversations/e': null },
+          'projects/a/r': { 'projects/a/r/.conversations/e': null },
         },
       }).projectConversationIds,
     ).toEqual({
-      'projects/a/q': { 'projects/a/q/conversations/c': 'sha256:1' },
+      'projects/a/q': { 'projects/a/q/.conversations/c': 'sha256:1' },
     });
   });
 
@@ -430,7 +430,7 @@ describe('parseViewedConversations', () => {
 
 describe('ConversationReadStateService — project read state', () => {
   const PROJECT = 'projects/a1b2c3/q4';
-  const CHAT = `${PROJECT}/conversations/gpt__Summary__1`;
+  const CHAT = `${PROJECT}/.conversations/gpt__Summary__1`;
 
   beforeEach(() => {
     vi.spyOn(Date, 'now').mockReturnValue(NOW);
@@ -514,6 +514,33 @@ describe('ConversationReadStateService — project read state', () => {
     );
 
     expect(bucket.uploads).toEqual([]);
+  });
+
+  it('stores a hidden-folder mark without using the former key as an alias', async () => {
+    const former = `${PROJECT}/conversations/gpt__Summary__1`;
+    const bucket = makeBucket({
+      [VIEWED_PATH]: json({
+        version: 1,
+        conversationIds: ['conversations/b/regular'],
+        projectConversationIds: { [PROJECT]: { [former]: 'sha256:1' } },
+      }),
+    });
+
+    await makeService(bucket.dialClient).markProjectConversationViewed(
+      PROJECT,
+      CHAT,
+      'sha256:2',
+      't',
+      'b',
+    );
+
+    expect(stored(bucket)).toEqual({
+      version: 1,
+      conversationIds: ['conversations/b/regular'],
+      projectConversationIds: {
+        [PROJECT]: { [former]: 'sha256:1', [CHAT]: 'sha256:2' },
+      },
+    });
   });
 
   it('keeps the project state when a regular chat is marked viewed', async () => {
@@ -622,7 +649,7 @@ describe('ConversationReadStateService — project read state', () => {
         conversationIds: [],
         projectConversationIds: {
           [PROJECT]: { [CHAT]: 'sha256:1' },
-          [NEW]: { [`${NEW}/conversations/kept`]: 'sha256:5' },
+          [NEW]: { [`${NEW}/.conversations/kept`]: 'sha256:5' },
         },
       }),
     });
@@ -631,15 +658,15 @@ describe('ConversationReadStateService — project read state', () => {
 
     expect(stored(bucket).projectConversationIds).toEqual({
       [NEW]: {
-        [`${NEW}/conversations/kept`]: 'sha256:5',
-        [`${NEW}/conversations/gpt__Summary__1`]: 'sha256:1',
+        [`${NEW}/.conversations/kept`]: 'sha256:5',
+        [`${NEW}/.conversations/gpt__Summary__1`]: 'sha256:1',
       },
     });
   });
 });
 
 describe('isProjectConversationUnread', () => {
-  const CHAT = 'projects/a/p/conversations/c';
+  const CHAT = 'projects/a/p/.conversations/c';
   const state = {
     readBefore: 1000,
     versions: new Map([[CHAT, 'sha256:1']]),

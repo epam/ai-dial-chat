@@ -194,7 +194,7 @@ describe('project context file URLs', () => {
   });
 
   it.each([
-    ['a conversation id of the project', 'projects/b/p/conversations/c1'],
+    ['a conversation id of the project', 'projects/b/p/.conversations/c1'],
     ['a plain DIAL file id', 'files/bucket-1/docs/report.txt'],
     ['a locator with no file name', 'projects/b/p/files/context/'],
     ['a locator whose name has a path', 'projects/b/p/files/context/a/b.csv'],

@@ -629,7 +629,7 @@ describe('ConversationPersistenceService', () => {
   });
 
   describe('project conversation locators', () => {
-    const LOCATOR = 'projects/z9y8x7/research/conversations/gpt-4o__Hi__1';
+    const LOCATOR = 'projects/z9y8x7/research/.conversations/gpt-4o__Hi__1';
     const stored = { ...TEST_CONVERSATION, id: LOCATOR };
     let projectStore: Record<string, ReturnType<typeof vi.fn>>;
     let routed: ConversationPersistenceService;

@@ -98,7 +98,7 @@ vi.mock('../../../server-api/project-conversations.api', () => ({
 }));
 
 const PROJECT_ID = 'projects/a1b2c3/q4';
-const CHAT_ID = `${PROJECT_ID}/conversations/gpt-4o__Old__1`;
+const CHAT_ID = `${PROJECT_ID}/.conversations/gpt-4o__Old__1`;
 const showNotification = vi.fn();
 const restoreDefaultSelection = vi.fn();
 const onChatCreateStart = vi.fn();
@@ -179,7 +179,7 @@ describe('ProjectConversationsSection', () => {
 
       await waitFor(() =>
         expect(router.state.location.pathname).toBe(
-          '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Old__1',
+          '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Old__1',
         ),
       );
     } finally {
@@ -209,14 +209,14 @@ describe('ProjectConversationsSection', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Old__1',
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Old__1',
       ),
     );
     expect(markProjectConversationViewed).toHaveBeenCalledWith(CHAT_ID);
   });
 
   it('opens the new chat after the first message', async () => {
-    const created = { id: `${PROJECT_ID}/conversations/gpt-4o__Draft__2` };
+    const created = { id: `${PROJECT_ID}/.conversations/gpt-4o__Draft__2` };
     vi.mocked(createProjectConversation).mockResolvedValue(created as never);
     vi.mocked(saveProjectConversation).mockResolvedValue(created as never);
     const { router } = renderSection();
@@ -229,7 +229,7 @@ describe('ProjectConversationsSection', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Draft__2',
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Draft__2',
       ),
     );
     expect(createProjectConversation).toHaveBeenCalledWith(
@@ -252,7 +252,7 @@ describe('ProjectConversationsSection', () => {
   });
 
   it('tells the page a chat is being created before the first request goes out', async () => {
-    const created = { id: `${PROJECT_ID}/conversations/gpt-4o__Draft__2` };
+    const created = { id: `${PROJECT_ID}/.conversations/gpt-4o__Draft__2` };
     vi.mocked(createProjectConversation).mockImplementation(async () => {
       expect(onChatCreateStart).toHaveBeenCalledOnce();
       return created as never;
@@ -268,14 +268,14 @@ describe('ProjectConversationsSection', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Draft__2',
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Draft__2',
       ),
     );
     expect(createProjectConversation).toHaveBeenCalledOnce();
   });
 
   it('still opens the new chat when saving its settings fails, without an error toast', async () => {
-    const created = { id: `${PROJECT_ID}/conversations/gpt-4o__Draft__2` };
+    const created = { id: `${PROJECT_ID}/.conversations/gpt-4o__Draft__2` };
     vi.mocked(createProjectConversation).mockResolvedValue(created as never);
     vi.mocked(saveProjectConversation).mockRejectedValue(new Error('save'));
     const { router } = renderSection();
@@ -288,7 +288,7 @@ describe('ProjectConversationsSection', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Draft__2',
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Draft__2',
       ),
     );
     expect(showNotification).not.toHaveBeenCalled();

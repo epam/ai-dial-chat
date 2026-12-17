@@ -100,6 +100,7 @@ export * from './scheduled-task/useStartScheduledTask';
 export * from './scheduled-task/scheduled-task-trigger';
 export * from './scheduled-task/scheduled-task-next-occurrence';
 export * from './project/projects-api-client';
+export { PROJECT_CONVERSATIONS_SEGMENT } from './project/project-conversation';
 export * from './project/project-mapping';
 export * from './project/project-limits';
 export * from './project/project-form-errors';

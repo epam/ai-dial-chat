@@ -364,9 +364,9 @@ const pinnedProjects: PinnedProjects = {
       source: FilterTab.MyChats,
       conversations: [
         {
-          id: 'projects/bucket/support/conversations/c1',
+          id: 'projects/bucket/support/.conversations/c1',
           title: 'Billing reply',
-          href: '/projects/chat/bucket/support/conversations/c1',
+          href: '/projects/chat/bucket/support/.conversations/c1',
           isUnread: true,
         },
       ],

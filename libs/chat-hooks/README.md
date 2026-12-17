@@ -505,6 +505,17 @@ const ProjectsPage = () => {
 };
 ```
 
+Project chat IDs use `projects/{bucket}/{projectPath}/.conversations/{name}`.
+`PROJECT_CONVERSATIONS_SEGMENT` from `@epam/ai-dial-chat-hooks/utils` is the
+shared `.conversations` segment for host route helpers and the configured
+project client. The legacy root entry also exports it, preserving parity
+between the root barrel and scoped entry points; new host imports use `/utils`.
+`splitProjectConversationId` recognises only the terminal `.conversations`
+folder, keeping earlier project-path segments intact. There is no alias or
+migration for the former `conversations/` folder. Configured API operations
+keep their existing names and endpoint paths; the host still supplies clients,
+route builders and stream configuration.
+
 `useProjects` keeps the list current while it is mounted when the client
 offers `watchProjects` (`createProjectsApiClient` always does). After a
 successful load it watches the first 1000 listed ids:

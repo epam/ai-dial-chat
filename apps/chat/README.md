@@ -416,6 +416,20 @@ Route paths are declared once in the `ROUTES` enum
 | `/scheduled-tasks/:scheduleId/edit`   | Edit a scheduled task                          |
 | `/login`                              | Login entry point                              |
 
+Project chat IDs are `projects/{bucket}/{projectPath}/.conversations/{name}`.
+Build their links with `getProjectConversationRoute`; the resulting route is
+`/projects/chat/{bucket}/{projectPath}/.conversations/{name}` with each segment
+URL-encoded. Former `conversations/` project-chat links are not aliases. BFF
+endpoints remain under `/api/v1/projects/:id/conversations`.
+
+This is an intentional compatibility break for project chats created by the
+`conversations/` implementation shipped in 1.3.x and 1.4.x with
+`PROJECTS_ENABLED` on. After upgrading, those chats are not listed or counted,
+and their old links cannot be opened in Chat. Their files remain in Core and
+in the project's ZIP download, but cannot be opened or deleted individually
+through the project-chat UI. There is no automatic migration or legacy-folder
+fallback; the BFF, frontend and reusable hooks must be upgraded together.
+
 Pages are lazy-loaded behind `Suspense` and wrapped in a `RouteErrorBoundary`,
 so a failure in one route does not take the shell down.
 

@@ -693,12 +693,12 @@ describe('ConversationPanelView', () => {
     it('marks the open project chat as the active row', () => {
       pinnedPanel.hook.mockReturnValue({
         ...emptyPinnedPanel,
-        activeConversationId: 'projects/bucket/support/conversations/c1',
+        activeConversationId: 'projects/bucket/support/.conversations/c1',
       });
       renderSidebar({ activeConversationId: undefined });
 
       expect(sectionProps.current?.activeConversationId).toBe(
-        'projects/bucket/support/conversations/c1',
+        'projects/bucket/support/.conversations/c1',
       );
     });
 
