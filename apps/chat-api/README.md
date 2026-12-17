@@ -1786,10 +1786,11 @@ When it lists more, the keys are its first 10 names other than `other`, plus `ot
 place that label frees goes to the next client only when that one has spend, so fewer than 10 can be named. A
 key with no spend and no requests that day is omitted, so a day without usage reads `{}`, and the values add up to the
 day's `spend` up to rounding. `unknown` covers the rows without an enrichment value. ADAS's join gives such a row an
-empty client type, never NULL; a NULL value or a literal `unknown` label, which the recommended catalog never
-produces, would count in `other` per day while the top level counts it in `unknown`. A per-day query that fails leaves out `byClient` and every `daily[].byClient`
-together, with one `warn` line, and the history stays available; a malformed per-day row makes it `unavailable`, as
-any malformed row does. The response is
+empty client type, never NULL; on the usage log a NULL value or a literal `unknown` label, which the recommended catalog
+never produces, would count in `other` per day while the top level counts it in `unknown`. On the hourly rollup one query
+reads the client types of every day, and the window's are their sums, so both count it in `unknown`. A client query that fails leaves out `byClient` and every
+`daily[].byClient` together, with one `warn` line, and the history stays available; a malformed row makes it
+`unavailable`, as any malformed row does. The response is
 `Cache-Control: private, no-store` and is never cached by the BFF.
 
 **Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
@@ -1827,14 +1828,26 @@ application's own usage report is never added on top of its models', and on an i
 reads zero. A row whose provider reported no cache counters adds its `prompt` and nothing else, so the hit rate is a
 lower bound. `cacheCreation` is `0` for rows written by DIAL Core older than 0.47.
 
-The sums come from one more single-row query, sent with the client split once the schema read shows the five columns
-it names. Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
+The sums come from one more single-row query, sent beside the client query once the schema read shows the columns it
+names (five on the usage log, three on the hourly rollup). Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
 column is hidden from the caller, when the schema read or the query fails, or when its row is malformed.
 
-**ADAS work per request.** A history request makes no retries and at most seven ADAS calls (eight with
-`ANALYTICS_BUDGET_BREAKDOWN=root`, nine with `root_nested`), in at most three sequential steps:
+**ADAS work per request.** A history request makes no retries and keeps at most four ADAS calls in flight. On the hourly
+rollup it makes at most four calls (five with `ANALYTICS_BUDGET_BREAKDOWN=root_nested`) in two sequential steps:
 
-- the schema read;
+- the schema read of `user_usage_hourly`;
+- together, the rows by UTC day and group (the root, or the deployment for a budget in `model`), the rows by UTC day and
+  client type, the token totals and, in `root_nested`, the rows by root and deployment. The BFF adds up the daily totals,
+  the ranking, the top 10 per day, `other` and `unattributed` from these rows.
+
+Each of these row queries asks for at most 1000 rows, the most ADAS answers. When one comes back full, rows may be missing
+and none of them is used: the separate queries listed below for the usage log answer for that part, with one `log` line.
+That is at most twelve calls in four steps. On both sources `byClient` lists at most 100 client types.
+
+On the usage log a request makes, after the schema read of `user_usage_hourly`, at most seven calls (eight with `root`,
+nine with `root_nested`) in at most three further steps:
+
+- the schema read of `dial_usage_log`;
 - the daily totals, the ranking, the client split and the token totals;
 - the per-day split of the top 10, plus, in a root breakdown, the rows without a root and, in `root_nested`, the
   models behind each root; and, once the client split has answered, the per-day split of its top 10 client types
@@ -1884,15 +1897,16 @@ calls are grouped. The user's whole history ignores it, and every budget respons
 - `root`: they name the deployment or route the user called, DIAL Core's `root_deployment`, which every row of one
   request carries (epam/ai-dial-core#2419; the DIAL Analytics column comes from epam/ai-dial-analytics#107). Spend is
   still the sum of `deployment_price`, and `requests` counts the paid model calls under each root. `byModel` lists the
-  top 10 roots, then `other`, then one `unattributed` entry for the paid calls whose rows have no root, which a
-  separate per-day query reads. `unattributed` is never folded into a named root or into `other`. In this mode a real
+  top 10 roots, then `other`, then one `unattributed` entry for the paid calls whose rows have no root, which on
+  the usage log a separate per-day query reads. `unattributed` is never folded into a named root or into `other`. In this mode a real
   root named `other` or `unattributed` is never listed by name: it counts in `other`, which then exists, so both names
   always mean the remainder and the calls without a root.
 - `root_nested`: as `root`, and every named root also has `servedBy`: the models that served its paid calls, by spend
   descending, then requests descending, then name. `other` and `unattributed` have none, and `daily[].byModel` stays
   keyed by roots. Each `servedBy` spend is rounded on its own, so the exact sums equal the root's while the rounded
-  values may differ from it by up to 0.0000005 per entry. The served-by query runs after the ranking, so calls
-  ingested in between can make a `servedBy` sum slightly above its root. That query reads at most 1000 (root, model)
+  values may differ from it by up to 0.0000005 per entry. On the usage log the served-by query runs after the ranking, so
+  calls ingested in between can make a `servedBy` sum slightly above its root. On the hourly rollup both are read at the
+  same time, so a refresh in between can also leave it slightly below. The served-by query reads at most 1000 (root, model)
   pairs for the top roots. Only when it returns that many may the lowest-spend pairs be cut: a root whose listed models
   then sum below its own figures ends its `servedBy` with an `other` entry holding the difference, into which a real
   model named `other` is folded. Below the limit every model is listed and no `other` is added.
@@ -1937,8 +1951,8 @@ that enabled budget logging recently `previous` reads low. In `shadow` mode the 
 charged. Money is exact in transit and rounded once to 6 decimals per window.
 
 One call costs one schema read and then two single-row aggregate queries sent together (`POST /v1/queries/execute`,
-each with the own-rows filter), three ADAS requests in two steps, against up to six for one whole-history request and
-eight for a `root_nested` budget history. The response is `Cache-Control: private, no-store`. Its unavailable reasons
+each with the own-rows filter), three ADAS requests in two steps on the hourly rollup ("ADAS work per request" above has
+those of a history). The response is `Cache-Control: private, no-store`. Its unavailable reasons
 are those of the table above: `not_configured`, `budget_unsupported` when the caller's schema lacks `budget_outcome` or
 `deployment_price`, `forbidden` and `unavailable`. If either window fails, the whole answer is unavailable; it is never
 partial. The route reads no other budget column, so it does not need `budget_policy`, which ADAS marks sensitive: it
@@ -1986,7 +2000,8 @@ day bounds: the first and last request of every (date, session) pair, read one r
 The daily series plans the ranges: consecutive dates are packed while a range holds at most 999 pairs, from the first
 date with a session, at most five ranges, none without a session. Each range is read whole by its own date bounds,
 never by offset, so a pair ingested between two reads is never read twice or pushed out of a read. That is at most
-ten ADAS requests in three steps, each with the own-rows filter; an ordinary month of sessions needs one range. ADAS
+ten ADAS requests in three steps, at most four of them in flight at once, each with the own-rows filter; an ordinary
+month of sessions needs one range. ADAS
 cannot subtract timestamps, so the BFF adds up the spans. A date with 1000 or more sessions, a window that needs more
 than five ranges, a range that comes back full (rows ingested between the reads) or a failed read answers
 `unavailable` with one `error` line, never a partial `durationMs`. The figures lag real use by the ingest delay plus about a
