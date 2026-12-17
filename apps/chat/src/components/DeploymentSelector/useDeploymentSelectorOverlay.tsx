@@ -4,12 +4,10 @@ import {
   getOrchestratorModelOptions,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
-import type { OrchestratorModelOption } from '@epam/ai-dial-chat-shared';
 import {
   lazy,
   Suspense,
   useCallback,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -18,10 +16,10 @@ import { useTranslation } from 'react-i18next';
 import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useFavoriteApplications } from '../../context/FavoriteApplicationsContext';
+import { useDeploymentOrchestratorModelOptions } from '../../hooks/catalog/useDeploymentOrchestratorModelOptions/useDeploymentOrchestratorModelOptions';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeferredOverlayMount } from '../../hooks/useDeferredOverlayMount';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { getDeploymentConfiguration } from '../../server-api/deployments';
 import { mapDeploymentToCatalogItem } from '../../utils/map-deployment-to-catalog-item';
 import DeploymentSelectorSkeleton from './DeploymentSelectorSkeleton';
 
@@ -33,14 +31,6 @@ const CatalogModal = lazy(async () => {
   const module = await import('./CatalogModal');
   return { default: module.default };
 });
-
-/** A row's orchestrator model options, fetched when the selector opens. */
-interface OrchestratorModelEntry {
-  options: OrchestratorModelOption[];
-  defaultId?: string;
-}
-
-const EMPTY_ORCHESTRATOR_ENTRY: OrchestratorModelEntry = { options: [] };
 
 /** Parameters for {@link useDeploymentSelectorOverlay}. */
 export interface UseDeploymentSelectorOverlayParams {
@@ -105,35 +95,17 @@ export function useDeploymentSelectorOverlay(
     [isDefaultDeploymentPinned, items, appConfig.defaultDeploymentId],
   );
 
-  /* Fetch each visible favorite/pinned row's schema only while the selector is
-     open; the server-api helper reuses its 60-second configuration cache. */
-  const [orchestratorModelOptionsById, setOrchestratorModelOptionsById] =
-    useState<Record<string, OrchestratorModelEntry>>({});
-
-  useEffect(() => {
-    if (!isModelPickerOpen) return;
+  const orchestratorModelDeploymentIds = useMemo(() => {
     const candidateIds = new Set<string>(favoriteDeployments.map((d) => d.id));
     if (pinnedDeployment) candidateIds.add(pinnedDeployment.id);
+    return [...candidateIds];
+  }, [favoriteDeployments, pinnedDeployment]);
 
-    candidateIds.forEach((id) => {
-      getDeploymentConfiguration(id)
-        .then((schema) => {
-          setOrchestratorModelOptionsById((prev) => ({
-            ...prev,
-            [id]: {
-              options: getOrchestratorModelOptions(schema),
-              defaultId: getOrchestratorModelDefault(schema),
-            },
-          }));
-        })
-        .catch(() => {
-          setOrchestratorModelOptionsById((prev) => ({
-            ...prev,
-            [id]: EMPTY_ORCHESTRATOR_ENTRY,
-          }));
-        });
-    });
-  }, [favoriteDeployments, pinnedDeployment, isModelPickerOpen]);
+  /* The app hook keeps server requests outside this UI adapter. */
+  const orchestratorModelOptionsById = useDeploymentOrchestratorModelOptions(
+    orchestratorModelDeploymentIds,
+    isModelPickerOpen,
+  );
 
   const getOrchestratorModelFields = useCallback(
     (deploymentId: string) => {

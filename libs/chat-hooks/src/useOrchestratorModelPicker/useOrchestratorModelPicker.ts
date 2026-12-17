@@ -65,11 +65,8 @@ export interface UseOrchestratorModelPickerResult {
 export const useOrchestratorModelPicker = (
   params: UseOrchestratorModelPickerParams,
 ): UseOrchestratorModelPickerResult => {
-  const {
-    selectedItemId,
-    selectedDeploymentConfiguration,
-    initialSelection,
-  } = params;
+  const { selectedItemId, selectedDeploymentConfiguration, initialSelection } =
+    params;
 
   const orchestratorModelOptions = useMemo(
     () => getOrchestratorModelOptions(selectedDeploymentConfiguration),

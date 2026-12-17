@@ -24,9 +24,12 @@ describe('useOrchestratorModelSync', () => {
     act(() => result.current(ID, MESSAGES));
 
     expect(restoreOrchestratorModelSelection).toHaveBeenCalledOnce();
-    expect(restoreOrchestratorModelSelection).toHaveBeenCalledWith({
-      orchestrator_model: 'gpt-4o',
-    });
+    expect(restoreOrchestratorModelSelection).toHaveBeenCalledWith(
+      {
+        orchestrator_model: 'gpt-4o',
+      },
+      undefined,
+    );
   });
 
   it('restores again when a different conversation id loads', () => {
@@ -40,6 +43,7 @@ describe('useOrchestratorModelSync', () => {
 
     expect(restoreOrchestratorModelSelection).toHaveBeenCalledTimes(2);
     expect(restoreOrchestratorModelSelection).toHaveBeenLastCalledWith(
+      undefined,
       undefined,
     );
   });

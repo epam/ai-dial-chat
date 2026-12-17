@@ -100,9 +100,8 @@ export const ConversationPage: FC<Props> = ({
   const { state, pathname, search } = useLocation();
   const prefetchedConversation =
     (state as { conversation?: Conversation } | null)?.conversation ?? null;
-  const prefetchedDeploymentId = (
-    state as { deploymentId?: string } | null
-  )?.deploymentId;
+  const prefetchedDeploymentId = (state as { deploymentId?: string } | null)
+    ?.deploymentId;
   const prefetchedOrchestratorModelId = (
     state as { orchestratorModelId?: string } | null
   )?.orchestratorModelId;
