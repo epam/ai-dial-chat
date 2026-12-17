@@ -11,7 +11,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -35,7 +34,7 @@ const CatalogModal = lazy(async () => {
   return { default: module.default };
 });
 
-/** A row's orchestrator model options, fetched eagerly from its `/configuration` schema. */
+/** A row's orchestrator model options, fetched when the selector opens. */
 interface OrchestratorModelEntry {
   options: OrchestratorModelOption[];
   defaultId?: string;
@@ -66,8 +65,10 @@ export function useDeploymentSelectorOverlay(
   const { selectedOrchestratorModelId, onSelectOrchestratorModel } =
     params ?? {};
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  const [isModelPickerOpen, setIsModelPickerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const onOpenChange = useCallback((open: boolean) => {
+    setIsModelPickerOpen(open);
     if (!open) setSearchQuery('');
   }, []);
 
@@ -104,21 +105,17 @@ export function useDeploymentSelectorOverlay(
     [isDefaultDeploymentPinned, items, appConfig.defaultDeploymentId],
   );
 
-  /* Eagerly fetches each visible favorite/pinned row's own `/configuration`
-     schema (design.md D4), deduped per deployment id across re-renders. */
+  /* Fetch each visible favorite/pinned row's schema only while the selector is
+     open; the server-api helper reuses its 60-second configuration cache. */
   const [orchestratorModelOptionsById, setOrchestratorModelOptionsById] =
     useState<Record<string, OrchestratorModelEntry>>({});
-  const fetchedDeploymentIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    if (!isModelPickerOpen) return;
     const candidateIds = new Set<string>(favoriteDeployments.map((d) => d.id));
     if (pinnedDeployment) candidateIds.add(pinnedDeployment.id);
 
-    const idsToFetch = [...candidateIds].filter(
-      (id) => !fetchedDeploymentIdsRef.current.has(id),
-    );
-    idsToFetch.forEach((id) => {
-      fetchedDeploymentIdsRef.current.add(id);
+    candidateIds.forEach((id) => {
       getDeploymentConfiguration(id)
         .then((schema) => {
           setOrchestratorModelOptionsById((prev) => ({
@@ -136,7 +133,7 @@ export function useDeploymentSelectorOverlay(
           }));
         });
     });
-  }, [favoriteDeployments, pinnedDeployment]);
+  }, [favoriteDeployments, pinnedDeployment, isModelPickerOpen]);
 
   const getOrchestratorModelFields = useCallback(
     (deploymentId: string) => {

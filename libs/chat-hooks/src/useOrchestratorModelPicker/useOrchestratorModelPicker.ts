@@ -77,7 +77,7 @@ export const useOrchestratorModelPicker = (
    */
   const pendingSelectionRef = useRef<{
     itemId: string;
-    modelId: string;
+    modelId?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -94,12 +94,23 @@ export const useOrchestratorModelPicker = (
       return;
     }
 
+    if (pending.modelId == null) {
+      setSelection(undefined);
+      setSelectionItemId(selectedItemId);
+      pendingSelectionRef.current = null;
+      return;
+    }
+
     if (
       orchestratorModelOptions.some(
         (option) => option.const === pending.modelId,
       )
     ) {
       setSelection(pending.modelId);
+      setSelectionItemId(selectedItemId);
+      pendingSelectionRef.current = null;
+    } else if (orchestratorModelOptions.length > 0) {
+      setSelection(undefined);
       setSelectionItemId(selectedItemId);
       pendingSelectionRef.current = null;
     }
@@ -135,7 +146,17 @@ export const useOrchestratorModelPicker = (
     ) => {
       const restored = configurationValue?.[ORCHESTRATOR_MODEL_PROPERTY_KEY];
       const targetItemId = itemId ?? selectedItemId;
-      if (typeof restored !== 'string' || targetItemId == null) return;
+      if (targetItemId == null) return;
+      if (typeof restored !== 'string') {
+        if (targetItemId !== selectedItemId) {
+          pendingSelectionRef.current = { itemId: targetItemId };
+        } else {
+          pendingSelectionRef.current = null;
+          setSelection(undefined);
+          setSelectionItemId(selectedItemId);
+        }
+        return;
+      }
       if (targetItemId !== selectedItemId) {
         /* Conversation loading can restore the deployment and this pick in
          * one turn; React has not committed the new selectedItemId yet. */
@@ -159,6 +180,10 @@ export const useOrchestratorModelPicker = (
           itemId: targetItemId,
           modelId: restored,
         };
+      } else {
+        pendingSelectionRef.current = null;
+        setSelection(undefined);
+        setSelectionItemId(selectedItemId);
       }
     },
     [orchestratorModelOptions, selectedItemId],

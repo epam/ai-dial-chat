@@ -6,20 +6,36 @@ import {
   MessageRole,
   type RequestSkill,
 } from '@epam/ai-dial-chat-shared';
+import { ORCHESTRATOR_MODEL_PROPERTY_KEY } from '../orchestrator-model-option';
 
 /** Whether at least one tool toggle in `value` is active. */
 export const hasActiveToolConfig = (
   value: Record<string, unknown> | undefined,
 ): boolean => value != null && Object.keys(value).length > 0;
 
-/** Returns `customContent` with `configuration_value` set to the active tool toggles, or `customContent` unchanged when none is active. */
+/** Merges current tool values while retaining the orchestrator model stored on the target user message. */
 export const withToolConfiguration = (
   customContent: MessageCustomContent | undefined,
   toolConfigurationValue: Record<string, unknown> | undefined,
-): MessageCustomContent | undefined =>
-  hasActiveToolConfig(toolConfigurationValue)
-    ? { ...customContent, configuration_value: toolConfigurationValue }
-    : customContent;
+): MessageCustomContent | undefined => {
+  if (!hasActiveToolConfig(toolConfigurationValue)) return customContent;
+
+  const currentToolValues = { ...toolConfigurationValue };
+  delete currentToolValues[ORCHESTRATOR_MODEL_PROPERTY_KEY];
+  if (Object.keys(currentToolValues).length === 0) return customContent;
+
+  const storedOrchestratorModel =
+    customContent?.configuration_value?.[ORCHESTRATOR_MODEL_PROPERTY_KEY];
+  return {
+    ...customContent,
+    configuration_value: {
+      ...currentToolValues,
+      ...(typeof storedOrchestratorModel === 'string'
+        ? { [ORCHESTRATOR_MODEL_PROPERTY_KEY]: storedOrchestratorModel }
+        : {}),
+    },
+  };
+};
 
 /** Whether two `custom_content.skills` lists differ (compared by url, in order). */
 const isSkillsChanged = (

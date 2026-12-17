@@ -89,6 +89,11 @@ hooks exactly where they already wire up `useToolsMenu` (`ConversationRoute.tsx`
 `ProjectConversationsSection.tsx`) and already merge two configuration sources (tools + starter
 config) into one object.
 
+Conversation load restores a stored pick when it is valid for the resolved deployment; an absent
+or invalid stored value clears any previous local pick so the deployment schema default applies.
+New sends use the live pick. Regenerate and edit preserve the `orchestrator_model` value from their
+target user message while continuing to apply the current tool-toggle values.
+
 ### D3: Both surfaces anchor the submenu to the chevron via a nested kit `Dropdown`, not `renderSubMenu`
 
 `DropdownItem.renderSubMenu` is the kit's built-in submenu mechanism, but it makes the **whole row**
@@ -115,21 +120,22 @@ the chevron's `Dropdown` is nested inside the row list's own `Dropdown`) is vend
 behavior across two independently-rooted floating trees, not a contract this change owns beyond
 "closes gracefully, never strands focus on `<body>`" (`useModelSelector.spec.tsx`).
 
-### D4: Favorites-row options are fetched eagerly per visible row, reusing the existing cache
+### D4: Favorites-row options are fetched when the selector opens, reusing the existing cache
 
 The panel must decide *before* any hover whether to draw a chevron at all, so the chevron can't be
-the thing that triggers the fetch. **Decision:** `useDeploymentSelectorOverlay` fetches
-`getDeploymentConfiguration` for every row in the already-filtered favorites/pinned list the panel
-is about to render (not the full unfiltered favorites set, and not every catalog item), reusing the
-same `getDeploymentConfiguration` helper and its existing 60-second
+the thing that triggers the fetch. **Decision:** when the model selector opens,
+`useDeploymentSelectorOverlay` fetches `getDeploymentConfiguration` for every row in the
+already-filtered favorites/pinned list the panel renders (not the full unfiltered favorites set,
+and not every catalog item), reusing the same helper and its existing 60-second
 `deployments:configuration:<userSub>:<deploymentName>` server-side cache — so a model already
 selected, or hovered earlier in the same minute, costs nothing extra. **Alternatives considered:**
 (a) fetch only for the currently selected row (cheapest, but then only the active agent could ever
 show a chevron — contradicts the issue's own screenshot, which shows the affordance on a favorites
 row); (b) ask the backend for a bulk "which of these deployments are multi-model" endpoint
 (correct long-term shape, but a new backend contract is out of scope for this change and unblocked
-by nothing it currently needs). **Risk accepted:** a favorites list fans out to one request per row
-on every panel open; see Risks below.
+by nothing it currently needs). **Risk accepted:** opening a favorites list fans out to one request
+per visible row; repeat opens within 60 seconds reuse the existing cache. Closed selectors make no
+requests for favorite-row options.
 
 ### D5: Selection styling matches each surface's existing convention
 
@@ -142,7 +148,7 @@ exactly that style one level deeper.
 
 ## Risks / Trade-offs
 
-- **[Risk] Eager per-row configuration fetch (D4) fans out N requests when the panel opens, for a
+- **[Risk] Per-row configuration fetch (D4) fans out N requests when the panel opens, for a
   favorites list of N conversational items.** → Mitigation: bounded by favorites list size (a
   user-curated, typically small set), served by the existing 60s cache on repeat opens within that
   window, and issued only for rows the panel is about to render (post-filter), not the whole

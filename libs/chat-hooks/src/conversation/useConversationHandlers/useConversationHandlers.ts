@@ -71,7 +71,7 @@ export interface UseConversationHandlersParams {
   onConversationDeleted?: () => void;
   /** Called with batched filenames after a burst of network-error upload failures. */
   showNetworkError?: (filenames: string[]) => void;
-  /** Tool toggle and orchestrator-model configuration values merged into every outgoing completion request. */
+  /** Current tool toggles and orchestrator model for new completion requests. */
   toolConfigurationValue?: Record<string, unknown>;
 }
 

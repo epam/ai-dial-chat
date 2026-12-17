@@ -69,7 +69,9 @@ toggles. The pick SHALL be absent for a deployment that offers no options.
 The current pick SHALL be restored, at most once per loaded conversation id, from the
 `orchestrator_model` value stored in the `configuration_value` of the conversation's last user
 message — the same restore timing `chat-input-tools-menu` uses for tool toggles, so a model picked
-earlier is still shown as picked after navigating away and back.
+earlier is still shown as picked after navigating away and back. When that value is absent or
+invalid for the deployment, the current pick SHALL reset to the deployment's schema default (or be
+unset when the deployment has no options); it SHALL NOT retain a pick from another conversation.
 
 #### Scenario: Reopening a conversation shows its last picked model
 
@@ -83,11 +85,12 @@ earlier is still shown as picked after navigating away and back.
 
 ### Requirement: The pick is sent with every request and persisted like a tool toggle
 
-While the selected deployment offers orchestrator model options, every completion request SHALL
-include the current pick as `orchestrator_model` inside `custom_content.configuration_value`,
-merged with any tool/starter configuration already placed there. It SHALL be persisted on the user
-message and follow the same regenerate/edit contract `chat-input-tools-menu` already defines for
-tool values. A deployment with no orchestrator model options SHALL NOT carry the key at all.
+For a new message or starter submission, while the selected deployment offers orchestrator model
+options, the completion request SHALL include the current pick as `orchestrator_model` inside
+`custom_content.configuration_value`, merged with any tool/starter configuration already placed
+there. On regenerate or edit, the request SHALL use the `orchestrator_model` stored on the target
+user message immediately preceding the response (or being edited), while retaining the current
+tool-toggle behavior. A deployment with no orchestrator model options SHALL NOT carry the key.
 
 #### Scenario: Sending a message with a non-default pick
 
@@ -98,6 +101,11 @@ tool values. A deployment with no orchestrator model options SHALL NOT carry the
 
 - **WHEN** a conversation contains user messages with different `orchestrator_model` values and the user regenerates a response
 - **THEN** the completion uses the `orchestrator_model` stored on the user message immediately preceding that response
+
+#### Scenario: Edit reuses the edited message's pick
+
+- **WHEN** a user message stores an `orchestrator_model` value and the user edits that message
+- **THEN** the completion uses the value stored on that edited message, even if the current selector pick has changed
 
 #### Scenario: No options means no key
 
@@ -119,7 +127,7 @@ notification path as any other rejected request. This change does NOT add pick-s
 ### Requirement: Favorites-row options are fetched on demand, reusing the existing cache
 
 Deciding whether a non-selected deployment (a favorites-list row) offers orchestrator model
-options SHALL reuse the existing `getDeploymentConfiguration` call and its existing 60-second
+options SHALL happen when the model selector opens and reuse the existing `getDeploymentConfiguration` call and its existing 60-second
 `deployments:configuration:<userSub>:<deploymentName>` cache (`deployment-configuration`
 capability) — no new endpoint, request shape, or cache SHALL be introduced for this.
 
@@ -127,6 +135,11 @@ capability) — no new endpoint, request shape, or cache SHALL be introduced for
 
 - **WHEN** the selector panel opens with several favorited deployments
 - **THEN** each one's configuration is requested (or served from the existing cache) to determine whether it offers orchestrator model options
+
+#### Scenario: Closed selector does not fetch favorite configurations
+
+- **WHEN** the model selector has not been opened
+- **THEN** no configuration requests are made solely to discover favorite-row orchestrator model options
 
 #### Scenario: A favorite whose configuration fetch fails shows no picker affordance
 

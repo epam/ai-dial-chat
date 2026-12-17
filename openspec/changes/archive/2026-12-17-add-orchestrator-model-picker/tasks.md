@@ -149,7 +149,8 @@ before any new UI is built on top of it (pill, then each selector surface's subm
       from a configuration-schema lookup. Verify:
       `npm run test:file -- libs/chat-hooks/src/catalog/tests/map-deployment-to-catalog-item.spec.ts`
       and `apps/chat/src/utils/tests/map-deployment-to-catalog-item.spec.ts`.
-- [x] 6.3 In `apps/chat/src/components/DeploymentSelector/useDeploymentSelectorOverlay.tsx`, fetch
+- [x] 6.3 In `apps/chat/src/components/DeploymentSelector/useDeploymentSelectorOverlay.tsx`, when
+      the selector opens, fetch
       `getDeploymentConfiguration` (existing `apps/chat/src/server-api/deployments.ts` helper, no
       new endpoint) for every row about to be rendered (the filtered favorites/pinned set, per
       design.md D4), extract `orchestratorModelOptions` via `getOrchestratorModelOptions`, and pass
