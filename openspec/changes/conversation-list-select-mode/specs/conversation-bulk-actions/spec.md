@@ -38,23 +38,9 @@ It SHALL receive from `ConversationPanelView`:
 
 It reads `ConversationsContext`, `NotificationContext`, `useTranslation` and `useNavigate` itself. It SHALL import nothing from `libs/conversation-panel` beyond types and the `ConversationSelectionActionVariant` enum.
 
-**Default action list.** The default selection actions are **Export and Delete**, in that order. The app SHALL declare them once, as data: the enum in `apps/chat/src/types/conversation-bulk-action.ts` and the default list in `apps/chat/src/constants/conversation-bulk-actions.ts`:
+**Action list.** The selection actions are **Export and Delete**, in that order. `useConversationBulkActions` SHALL build them inline in its memoized `selectionActions`, as `[...(isConversationExportHidden ? [] : [exportAction]), deleteAction]` with the keys `'export'` and `'delete'`. It SHALL take no `actionKeys` parameter and the app SHALL declare no action enum or default-list constant: two fixed actions have no second user for a key list, and adding an action means adding one descriptor to that array. The extension point is the library's `selectionActions` prop, not a configuration knob in the host hook. `Export` is dropped under `isConversationExportHidden`. `libs/conversation-panel` SHALL have no default list: without `selectionActions` the section is not in select mode (see `conversation-list-selection-mode`), because the lib cannot know what an action does.
 
-```ts
-export enum ConversationBulkActionKey {
-  Export = 'export',
-  Delete = 'delete',
-}
-
-export const DEFAULT_CONVERSATION_BULK_ACTION_KEYS: readonly ConversationBulkActionKey[] = [
-  ConversationBulkActionKey.Export,
-  ConversationBulkActionKey.Delete,
-];
-```
-
-`useConversationBulkActions` SHALL accept an optional `actionKeys` parameter that defaults to `DEFAULT_CONVERSATION_BULK_ACTION_KEYS`. It builds one action per key, in the order given, so adding, removing or reordering the app's actions is an edit of that array (or of the argument `ConversationPanelView` passes) and touches no other code. A key whose action is unavailable in the current configuration is dropped from the result; today that is only `Export` under `isConversationExportHidden`. `libs/conversation-panel` SHALL have no default list: without `selectionActions` the section is not in select mode (see `conversation-list-selection-mode`), because the lib cannot know what an action does.
-
-The actions, in the default order:
+The actions, in order:
 
 1. **Export** (`key: 'export'`) — omitted when `isConversationExportHidden`.
    - Label `ConversationExportI18nKeys.ExportLabel` ("Export", the key the row menu already uses), icon `IconFileArrowRight`, variant `Default`.
@@ -67,15 +53,10 @@ The actions, in the default order:
 
 A scheduled-task row deletes or exports the conversation id the row carries, as its row menu does.
 
-#### Scenario: Default list is Export and Delete
+#### Scenario: The list is Export and Delete
 
-- **WHEN** `useConversationBulkActions` runs without an `actionKeys` argument and export is not hidden
+- **WHEN** `useConversationBulkActions` runs and export is not hidden
 - **THEN** `selectionActions` holds two actions, keyed `export` and `delete`, in that order
-
-#### Scenario: The list is changed by data only
-
-- **WHEN** the hook is called with `actionKeys` set to `[ConversationBulkActionKey.Delete]`
-- **THEN** `selectionActions` holds only the Delete action
 
 #### Scenario: Export is hidden by the overlay
 

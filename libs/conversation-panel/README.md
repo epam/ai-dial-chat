@@ -439,6 +439,12 @@ New labels (all optional, with English defaults): `selectAllLabel`
 default `--stroke-tertiary`) and `background` (`--cp-selection-bar-bg`,
 default `transparent`).
 
+`ConversationList` renders select mode too, for a host that composes it without
+`ConversationListSection`. It takes `isSelectionMode`, `selectedIds` (a
+`ReadonlySet<string>` of conversation ids) and `onToggleSelected(id)`, and the host
+keeps the selection itself. The header, the Select all control and the action bar
+belong to the section.
+
 ### Pinned projects
 
 `pinnedProjects` (on `ConversationList`, `ConversationListSection` and

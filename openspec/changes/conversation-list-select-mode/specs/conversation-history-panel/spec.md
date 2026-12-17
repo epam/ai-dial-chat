@@ -39,7 +39,7 @@ An `Indicator` row SHALL render:
 
 It SHALL still announce the visually hidden `unreadIndicatorLabel` when unread. Row and group-header heights SHALL follow the variant.
 
-In select mode (see `conversation-list-selection-mode`), an `Indicator` row of the main list shows the kit `CheckboxBox` in the 24px leading slot instead of the dot, and is a `role="checkbox"` button instead of a link. The semibold title and the visually hidden unread label stay, and the padding and heights below are unchanged.
+In select mode (see `conversation-list-selection-mode`), an `Indicator` row of the main list shows the kit `CheckboxBox` in the 24px leading slot instead of the dot, and is a `role="checkbox"` button instead of a link. The semibold title and the visually hidden unread label stay, and the padding and heights below are unchanged. The gap between the checkbox box and the title is 8px (`gap-2`) instead of the 2px of the dot rows, so the 24px box does not touch the title.
 
 Per the Figma frame "Chat - Project - See all" (`ao2NXcmfF23QrZigbiHC8M`, node `17:14375`), an `Indicator` row SHALL have 8px inline padding on both sides (`ps-2`, and `pe-2` when it has no actions). The 24px dot slot therefore sits under the 8px-padded group label, and the title starts 34px from the row's inline start. While the actions trigger is shown, the end padding stays the `pe-9` that makes room for the trigger. `Avatar` rows keep `ps-3` and their current end padding. The other spacing of the sidebar already matches the design and SHALL stay as it is:
 

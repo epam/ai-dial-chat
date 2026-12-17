@@ -91,6 +91,17 @@ describe('ConversationRow — select mode', () => {
     expect(screen.getByText('(draft)')).toBeTruthy();
   });
 
+  it.each([ConversationRowVariant.Indicator, ConversationRowVariant.Avatar])(
+    'spaces the checkbox from the title by 8px in the %s variant',
+    (variant) => {
+      renderRow({ variant });
+
+      const row = screen.getByRole('checkbox', { name: /Trip plan/ });
+      expect(row.className).toContain('gap-2');
+      expect(row.className).not.toContain('gap-0.5');
+    },
+  );
+
   it('marks the open conversation with aria-current on the row', () => {
     renderRow({ isActive: true });
 

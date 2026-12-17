@@ -96,6 +96,9 @@ describe('isConversationReadonly', () => {
   );
 
   it('treats absent flags as not read-only', () => {
-    expect(isConversationReadonly({})).toBe(false);
+    /* The DTO types the flags as required; a payload from an older backend may omit them. */
+    const itemWithoutFlags = {} as Parameters<typeof isConversationReadonly>[0];
+
+    expect(isConversationReadonly(itemWithoutFlags)).toBe(false);
   });
 });

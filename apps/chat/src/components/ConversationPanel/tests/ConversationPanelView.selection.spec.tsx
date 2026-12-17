@@ -1,5 +1,5 @@
-import type { ConversationSelectionAction } from '@epam/ai-dial-conversation-panel';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
+import type { ConversationSelectionAction } from '@epam/ai-dial-conversation-panel';
 import {
   act,
   fireEvent,
@@ -11,7 +11,6 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useConversations } from '../../../context/ConversationsContext';
 import { useUiFeature } from '../../../hooks/useUiFeature';
-import { ConversationBulkActionKey } from '../../../types/conversation-bulk-action';
 import ConversationPanelView from '../ConversationPanelView';
 import {
   baseContextValue,
@@ -148,7 +147,7 @@ const DELETE_LABEL = 'buttons.delete';
 const item = (id: string, title: string) => ({ id, title });
 const getActions = (): ConversationSelectionAction[] =>
   sectionProps.current?.selectionActions as ConversationSelectionAction[];
-const getAction = (key: ConversationBulkActionKey) => {
+const getAction = (key: string) => {
   const action = getActions().find((candidate) => candidate.key === key);
   if (!action) throw new Error(`No ${key} action`);
   return action;
@@ -221,10 +220,7 @@ describe('ConversationPanelView — select mode', () => {
     it('gets Export and Delete as its actions, in that order', () => {
       render(<ConversationPanelView {...defaultProps} />);
 
-      expect(getActions().map(({ key }) => key)).toEqual([
-        ConversationBulkActionKey.Export,
-        ConversationBulkActionKey.Delete,
-      ]);
+      expect(getActions().map(({ key }) => key)).toEqual(['export', 'delete']);
     });
 
     it('gets no Export action when conversation export is hidden', () => {
@@ -236,9 +232,7 @@ describe('ConversationPanelView — select mode', () => {
       );
       render(<ConversationPanelView {...defaultProps} />);
 
-      expect(getActions().map(({ key }) => key)).toEqual([
-        ConversationBulkActionKey.Delete,
-      ]);
+      expect(getActions().map(({ key }) => key)).toEqual(['delete']);
     });
 
     it('fills the select-mode labels from translation keys', () => {
@@ -280,7 +274,7 @@ describe('ConversationPanelView — select mode', () => {
       fireEvent.click(screen.getByRole('button', { name: SELECT_LABEL }));
 
       act(() => {
-        getAction(ConversationBulkActionKey.Export).onAction(
+        getAction('export').onAction(
           [item('conv1', 'Chat 1')],
           [item('conv1', 'Chat 1')],
         );
@@ -299,7 +293,7 @@ describe('ConversationPanelView — select mode', () => {
       openDropdown();
       fireEvent.click(screen.getByRole('button', { name: SELECT_LABEL }));
       act(() => {
-        getAction(ConversationBulkActionKey.Delete).onAction(
+        getAction('delete').onAction(
           [item('conv1', 'Chat 1')],
           [item('conv1', 'Chat 1'), item('conv2', 'Shared chat')],
         );

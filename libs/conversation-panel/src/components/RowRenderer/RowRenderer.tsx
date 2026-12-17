@@ -143,7 +143,7 @@ export const RowRenderer = ({
         role="listitem"
         aria-hidden="true"
         style={style}
-        className={mergeClasses('overflow-hidden', inertProps.className)}
+        className="overflow-hidden pt-0.5"
       >
         <SkeletonListRows
           rowCount={row.rowCount}

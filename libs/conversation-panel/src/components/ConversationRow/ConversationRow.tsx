@@ -291,8 +291,9 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
           label={rowLabel}
           textClassName="min-w-0 flex-1"
           className={mergeClasses(
-            'h-8 w-full justify-start py-2 after:pointer-events-none',
-            isIndicator ? 'gap-0.5 ps-2 pe-2' : 'gap-2 ps-3 pe-3',
+            /* The 2px gap of the Indicator variant is sized for the dot; a checkbox box needs 8px before the title. */
+            'h-8 w-full justify-start gap-2 py-2 after:pointer-events-none',
+            isIndicator ? 'ps-2 pe-2' : 'ps-3 pe-3',
             styles.item,
             isIndicator && styles.itemIndicator,
             isSelected && styles.itemSelected,

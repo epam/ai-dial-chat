@@ -35,6 +35,7 @@ import { CONVERSATION_PANEL_CLASS } from '../../constants/public-class-names';
 import type { ConversationListHeaderProps } from '../../models/conversation-list-header';
 import type { FilterLabels } from '../../models/panel-props';
 import { ConversationTypeFilter } from '../../types/conversation-kind';
+import { formatSelectedCount } from '../../utils/conversation-selection';
 import styles from './ConversationListHeader.module.scss';
 
 /* The kit's small icon button is larger than the design's 24px box (16px glyph). */
@@ -398,9 +399,10 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
 
     if (isSelecting) {
       const { selectedCount } = selectionState;
-      const countText = (
-        labels.selectedCountLabel ?? ((count: number) => `${count} selected`)
-      )(selectedCount);
+      const countText = formatSelectedCount(
+        labels.selectedCountLabel,
+        selectedCount,
+      );
       return (
         <div style={cssVars} className={getRootClassName()}>
           <div className="flex min-w-0 items-center gap-2">

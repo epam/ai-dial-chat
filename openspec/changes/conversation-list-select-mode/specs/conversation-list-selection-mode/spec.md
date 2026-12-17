@@ -143,9 +143,11 @@ New `ConversationListHeaderProps` fields carry this: `isSelectionMode?`, `select
 
 In select mode every conversation row of the main list (`VirtualRowKind.Item`) SHALL render as a full-width `<button type="button" role="checkbox" aria-checked={isSelected}>` instead of `RowLink`. The row keeps:
 
-- its height and padding;
+- its height and inline padding;
 - the title with search `Highlight`, the draft label, and the visually hidden unread label;
 - `aria-current="page"` on the open chat, moved to the `li`.
+
+The gap between the leading slot and the title SHALL be 8px (`gap-2`) for both row variants.
 
 The leading 24px slot SHALL render the kit `CheckboxBox` without `htmlFor` (decorative, hidden from assistive tech) with `isSelected`, replacing the unread/read indicator dot. The unread state stays announced through its visually hidden label and the semibold title. Activating the row (click, Space, Enter) SHALL toggle the row's id. It SHALL NOT call `onSelectConversation`, and middle-click SHALL NOT open a tab.
 

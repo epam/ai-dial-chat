@@ -144,7 +144,7 @@ Slices 5 and 6 depend only on slice 1's types and can run in parallel with slice
 ## 7. App: select mode, actions and dialog
 
 - [x] 7.1 i18n: add the `ConversationPanelI18nKeys.Selection*` members listed in the `conversation-bulk-actions` spec to `apps/chat/src/constants/i18n-keys/conversation-panel.ts`, and `SuccessSelected` (`_one` / `_other`) plus `WarningConversationsSkipped` ("{{names}} could not be exported and were skipped.") to the export key enum. Add the English text (with `_one` / `_other` plurals) to `apps/chat/src/i18n/locales/en.json` under `conversationPanel.selection` and `conversationExport`.
-- [x] 7.2 Create `apps/chat/src/constants/conversation-bulk-actions.ts` (`ConversationBulkActionKey` string enum, `DEFAULT_CONVERSATION_BULK_ACTION_KEYS = [Export, Delete]`), then `apps/chat/src/hooks/conversation-panel/useConversationBulkActions.tsx` taking an optional `actionKeys` (default that constant), with JSDoc explaining why it exists (spec `conversation-bulk-actions`, design D5/D6/D8):
+- [x] 7.2 Create `apps/chat/src/hooks/conversation-panel/useConversationBulkActions.tsx`, building the Export and Delete descriptors inline (no key enum, no `actionKeys` parameter), with JSDoc explaining why it exists (spec `conversation-bulk-actions`, design D5/D6/D8):
   - mode state;
   - memoized `selectionActions`: Export (omitted when hidden; `exportSelected`, then exit) and Delete (`isApplicable` from the raw item's readonly/shared/published flags);
   - the bulk delete dialog through `useAsyncConfirmDialog`;
@@ -172,10 +172,3 @@ Slices 5 and 6 depend only on slice 1's types and can run in parallel with slice
 - [x] 8.2 Existing-spec conformance: run `npm run spec:impact` and confirm that every listed spec is covered by this change's deltas (`conversation-panel-header-menu`, `conversation-export`, `bulk-conversation-deletion-api`, `conversation-panel-view-decomposition`, `conversation-history-panel`, `conversation-transfer-progress`, `conversation-panel-icon-loading-state`, `conversation-draft-persistence`) or is unaffected.
   - Result: `scripts/spec-impact.mjs` only reads commits, so it was run on a working-tree copy against `HEAD`: 70 changed files, 51 specs listed. Most share only a path (catalog, usage, auth, client channel). The ones that constrain changed behaviour were read and each got a delta: `conversation-transfer-progress` (weights table), `conversation-panel-icon-loading-state` (checkbox replaces the icon), `conversation-draft-persistence` (eviction point), `conversation-history-panel` and `conversation-export` (gating). `chat-hooks-conversation-transfer`, `conversations-context`, `loading-skeletons` and the share, unshare, unpublish and revoke specs name no member or behaviour that the change removes or narrows. Existing specs: 51 checked, no unresolved violation.
 - [ ] 8.3 Final verification: `npm run verify:full` once. Run `npm run build:quiet`, because the lib's public exports and styles change.
-
-## 9. Follow-ups (out of scope, record only)
-
-- [ ] 9.1 Follow-up: bulk export with attachments (a multi-conversation `.dial`), as a second export action.
-- [ ] 9.2 Follow-up: Shift+click range selection and touch long-press to enter select mode.
-- [ ] 9.3 Follow-up: further bulk actions (pin/unpin, move to project) as host-only descriptors.
-- [ ] 9.4 Follow-up: move export-all to `ExportFailurePolicy.SkipFailed` (needs a `conversation-export` delta, because its spec mandates abort on non-404 errors).

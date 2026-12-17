@@ -14,7 +14,6 @@ import { IconFileArrowRight, IconTrashX } from '@tabler/icons-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { DEFAULT_CONVERSATION_BULK_ACTION_KEYS } from '../../constants/conversation-bulk-actions';
 import {
   ButtonsI18nKeys,
   ConversationExportI18nKeys,
@@ -22,7 +21,6 @@ import {
 } from '../../constants/translation-keys';
 import { useConversations } from '../../context/ConversationsContext';
 import { useNotification } from '../../context/NotificationContext';
-import { ConversationBulkActionKey } from '../../types/conversation-bulk-action';
 import { ROUTES } from '../../types/routes';
 import { conversationIdsMatch } from '../../utils/conversation-id-match';
 import { useDeleteConfirmationLabels } from '../useDeleteConfirmationLabels';
@@ -38,8 +36,6 @@ interface PendingBulkDelete {
 }
 
 interface Params {
-  /** Select-mode actions to offer, in display order. Defaults to `DEFAULT_CONVERSATION_BULK_ACTION_KEYS`. */
-  actionKeys?: readonly ConversationBulkActionKey[];
   /** Panel id of the open conversation, to leave it when it is deleted. */
   panelActiveConversationId: string | undefined;
   /** Maps a panel id to the context id the API uses. */
@@ -56,13 +52,12 @@ interface Params {
 
 /**
  * Select mode of the conversation panel: whether it is on, the memoized list
- * of bulk actions it offers (Export and Delete by default) and the bulk delete
+ * of bulk actions it offers (Export and Delete) and the bulk delete
  * dialog behind Delete. It lives in the app because everything an action does
  * (the API, the confirmation, toasts, navigation) is host knowledge the panel
  * library must not have; the library only receives the resulting descriptors.
  */
 export const useConversationBulkActions = ({
-  actionKeys = DEFAULT_CONVERSATION_BULK_ACTION_KEYS,
   panelActiveConversationId,
   toContextId,
   getRawItem,
@@ -127,42 +122,27 @@ export const useConversationBulkActions = ({
       stroke: DIAL_KIT_ICON_STROKE,
       'aria-hidden': true,
     } as const;
-    const builders: Record<
-      ConversationBulkActionKey,
-      () => ConversationSelectionAction | undefined
-    > = {
-      [ConversationBulkActionKey.Export]: () =>
-        isConversationExportHidden
-          ? undefined
-          : {
-              key: ConversationBulkActionKey.Export,
-              label: t(ConversationExportI18nKeys.ExportLabel),
-              icon: <IconFileArrowRight {...iconProps} />,
-              onAction: handleExport,
-            },
-      [ConversationBulkActionKey.Delete]: () => ({
-        key: ConversationBulkActionKey.Delete,
-        label: t(ButtonsI18nKeys.Delete),
-        icon: <IconTrashX {...iconProps} />,
-        variant: ConversationSelectionActionVariant.Danger,
-        isApplicable: canDelete,
-        onAction: handleDelete,
-      }),
+    const exportAction: ConversationSelectionAction = {
+      key: 'export',
+      label: t(ConversationExportI18nKeys.ExportLabel),
+      icon: <IconFileArrowRight {...iconProps} />,
+      onAction: handleExport,
     };
-    return actionKeys.flatMap((key) => builders[key]() ?? []);
-  }, [
-    actionKeys,
-    isConversationExportHidden,
-    handleExport,
-    canDelete,
-    handleDelete,
-    t,
-  ]);
+    const deleteAction: ConversationSelectionAction = {
+      key: 'delete',
+      label: t(ButtonsI18nKeys.Delete),
+      icon: <IconTrashX {...iconProps} />,
+      variant: ConversationSelectionActionVariant.Danger,
+      isApplicable: canDelete,
+      onAction: handleDelete,
+    };
+    return [
+      ...(isConversationExportHidden ? [] : [exportAction]),
+      deleteAction,
+    ];
+  }, [isConversationExportHidden, handleExport, canDelete, handleDelete, t]);
 
-  const handleSelectionModeChange = useCallback(
-    (isOn: boolean) => setIsSelectionMode(isOn),
-    [],
-  );
+  const handleSelectionModeChange = setIsSelectionMode;
 
   const handleConfirmDelete = useCallback(async () => {
     await confirmDeleteDialog(

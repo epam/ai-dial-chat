@@ -302,6 +302,17 @@ describe('ConversationListSection — select mode', () => {
     );
   });
 
+  it('leaves select mode on Escape from an expanded group header', async () => {
+    const onModeChange = vi.fn();
+    renderSection({ onModeChange });
+
+    const groupHeader = screen.getAllByRole('button', { expanded: true })[0];
+    groupHeader.focus();
+    await userEvent.keyboard('{Escape}');
+
+    expect(onModeChange).toHaveBeenCalledWith(false);
+  });
+
   it('keeps select mode when Escape closes the search field', async () => {
     const onModeChange = vi.fn();
     renderSection({ onModeChange });

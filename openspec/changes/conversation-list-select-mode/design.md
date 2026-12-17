@@ -62,7 +62,7 @@ interface ConversationSelectionAction {
 
 - **Why descriptors:** the lib keeps control of layout (equal-width buttons, overflow beyond two), states (disabled with a tooltip) and a11y (visible label = name, 44px targets). The host keeps control of meaning. Adding "Pin" or "Move to project" later is a host-only change.
 - **Why `isApplicable`:** selections are often mixed (owned + shared). Filtering per action lets one selection drive actions with different eligibility. The action is disabled only when nothing applies, and the host can show "N will be kept" from the second `onAction` argument.
-- **Default list:** the app ships Export and Delete as `DEFAULT_CONVERSATION_BULK_ACTION_KEYS`; the lib ships no default, since it cannot know what an action does.
+- **The list:** `useConversationBulkActions` builds Export and Delete inline, with Export left out when the host hides export. There is no key enum or configurable key list in the app: two fixed actions do not need one, and a third is one more descriptor in that array. The lib ships no default, since it cannot know what an action does.
 - **Rejected — `renderActions(selected) => ReactNode`:** every host would re-implement the bar and its a11y, and the "list of actions as a prop, easily changed" requirement would turn into "re-write a component".
 - **Rejected — reusing `DropdownItem[]`:** it has no applicability or variant semantics for buttons, and invites submenus that don't fit a bar.
 
@@ -109,7 +109,7 @@ The search and filter icons stay, because users narrow the list before selecting
 
 **Rows.**
 
-- The 24px leading slot already holds the read/unread dot in `Indicator` rows. In select mode it holds the 20px `CheckboxBox` instead, so nothing shifts horizontally.
+- The 24px leading slot already holds the read/unread dot in `Indicator` rows. In select mode the same 24px slot holds the 20px `CheckboxBox` instead, so the slot, the row height and the inline padding do not change. The gap between the slot and the title is 8px (`gap-2`) in select mode, against 2px for the dot, so an `Indicator` row's title moves 6px toward the inline end when the mode turns on. That is deliberate: a 2px gap puts the checkbox against the title.
 - The whole row is a `<button role="checkbox" aria-checked>`. This is the kit's documented pattern for rows that "only look like a checkbox", with the whole row as the pointer target.
 - Unread stays visible through the semibold title, and stays audible through the existing visually hidden label.
 - The selected background uses a distinct accent-alpha step, so it differs from hover (`--cp-item-hover`) and from the open chat. The open chat's active tint is suppressed in select mode; `aria-current` is kept.
@@ -176,7 +176,7 @@ ConversationListSection ──onAction(applicable, selected)──▶ useConvers
   - the job settles `Warning` with the new `ConversationTransferWarningCode.ConversationSkipped` and the skipped titles, through the queue's existing `warnJob`. This is the same "delivered, but incomplete" status the ZIP export uses for skipped attachments.
 
   Only failures that would hit every remaining request, or leave nothing to deliver, stop the job: 401, cancellation, a failed file build, and all conversations skipped. The skipped chats are reported once at the end (one warning toast plus the row tooltip), never as a toast per chat.
-- **Export-all keeps `AbortOnError`.** Its spec mandates aborting on a non-404 error, and changing it is outside this change. Moving it to `SkipFailed` later is a one-argument change, recorded as follow-up 9.4.
+- **Export-all keeps `AbortOnError`.** Its spec mandates aborting on a non-404 error, and changing it is outside this change. Moving it to `SkipFailed` later is a one-argument change, but needs a `conversation-export` delta because that spec mandates the abort.
 - **No own-conversation filter.** Each selected row's menu offers Export, read-only ones included, and attachment stripping already protects against cross-bucket references.
 - **New enum members**, all string enums per `.claude/rules/all-ts.md`:
   - `ConversationTransferSubjectKind.Selected`, which changes `libs/chat-shared`;

@@ -9,7 +9,6 @@ import {
 } from '@epam/ai-dial-conversation-panel';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConversationBulkActionKey } from '../../../types/conversation-bulk-action';
 import { ROUTES } from '../../../types/routes';
 import { useConversationBulkActions } from '../useConversationBulkActions';
 
@@ -83,7 +82,7 @@ const setup = (
 
 const actionOf = (
   actions: ConversationSelectionAction[],
-  key: ConversationBulkActionKey,
+  key: string,
 ): ConversationSelectionAction => {
   const action = actions.find((candidate) => candidate.key === key);
   if (!action) throw new Error(`No ${key} action`);
@@ -103,8 +102,8 @@ describe('useConversationBulkActions', () => {
       const { result } = setup();
 
       expect(result.current.selectionActions.map(({ key }) => key)).toEqual([
-        ConversationBulkActionKey.Export,
-        ConversationBulkActionKey.Delete,
+        'export',
+        'delete',
       ]);
       expect(result.current.selectionActions.map(({ label }) => label)).toEqual(
         ['conversationExport.exportLabel', 'buttons.delete'],
@@ -114,33 +113,16 @@ describe('useConversationBulkActions', () => {
     it('styles Delete as the danger action', () => {
       const { result } = setup();
 
-      expect(
-        actionOf(
-          result.current.selectionActions,
-          ConversationBulkActionKey.Delete,
-        ).variant,
-      ).toBe(ConversationSelectionActionVariant.Danger);
+      expect(actionOf(result.current.selectionActions, 'delete').variant).toBe(
+        ConversationSelectionActionVariant.Danger,
+      );
     });
 
     it('drops Export when conversation export is hidden', () => {
       const { result } = setup({ isConversationExportHidden: true });
 
       expect(result.current.selectionActions.map(({ key }) => key)).toEqual([
-        ConversationBulkActionKey.Delete,
-      ]);
-    });
-
-    it('builds only the requested actions, in the requested order', () => {
-      const { result } = setup({
-        actionKeys: [
-          ConversationBulkActionKey.Delete,
-          ConversationBulkActionKey.Export,
-        ],
-      });
-
-      expect(result.current.selectionActions.map(({ key }) => key)).toEqual([
-        ConversationBulkActionKey.Delete,
-        ConversationBulkActionKey.Export,
+        'delete',
       ]);
     });
 
@@ -157,7 +139,7 @@ describe('useConversationBulkActions', () => {
       const { result } = setup();
       const { isApplicable } = actionOf(
         result.current.selectionActions,
-        ConversationBulkActionKey.Delete,
+        'delete',
       );
 
       expect(isApplicable?.(panelItem('owned1'))).toBe(true);
@@ -171,10 +153,7 @@ describe('useConversationBulkActions', () => {
       const { result } = setup();
 
       expect(
-        actionOf(
-          result.current.selectionActions,
-          ConversationBulkActionKey.Export,
-        ).isApplicable,
+        actionOf(result.current.selectionActions, 'export').isApplicable,
       ).toBeUndefined();
     });
   });
@@ -198,10 +177,7 @@ describe('useConversationBulkActions', () => {
       act(() => result.current.enterSelectionMode());
 
       act(() =>
-        actionOf(
-          result.current.selectionActions,
-          ConversationBulkActionKey.Export,
-        ).onAction(
+        actionOf(result.current.selectionActions, 'export').onAction(
           [panelItem('owned1'), panelItem('shared')],
           [panelItem('owned1'), panelItem('shared')],
         ),
@@ -218,10 +194,7 @@ describe('useConversationBulkActions', () => {
       const { result, exportSelected } = setup();
 
       act(() =>
-        actionOf(
-          result.current.selectionActions,
-          ConversationBulkActionKey.Export,
-        ).onAction(
+        actionOf(result.current.selectionActions, 'export').onAction(
           [panelItem('owned1'), panelItem('gone')],
           [panelItem('owned1'), panelItem('gone')],
         ),
@@ -240,10 +213,10 @@ describe('useConversationBulkActions', () => {
       selected: string[] = applicable,
     ) =>
       act(() =>
-        actionOf(
-          view.result.current.selectionActions,
-          ConversationBulkActionKey.Delete,
-        ).onAction(applicable.map(panelItem), selected.map(panelItem)),
+        actionOf(view.result.current.selectionActions, 'delete').onAction(
+          applicable.map(panelItem),
+          selected.map(panelItem),
+        ),
       );
 
     it('opens the confirmation with the count, the names and no skipped note', () => {
@@ -416,7 +389,8 @@ describe('useConversationBulkActions', () => {
     });
 
     it('does not close the dialog while the deletion runs', async () => {
-      let finish: (result: ConversationDeletionResultDto) => void = () => {};
+      let finish: (result: ConversationDeletionResultDto) => void = () =>
+        undefined;
       mocks.deleteConversations.mockReturnValue(
         new Promise((resolve) => {
           finish = resolve;

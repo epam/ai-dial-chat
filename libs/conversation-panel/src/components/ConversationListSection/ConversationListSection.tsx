@@ -21,6 +21,7 @@ import {
   matchesSearch,
   matchesTab,
 } from '../../utils/conversation-filter';
+import { formatSelectedCount } from '../../utils/conversation-selection';
 import { ConversationList } from '../ConversationList/ConversationList';
 import { ConversationListHeader } from '../ConversationListHeader/ConversationListHeader';
 import { SelectionActionBar } from '../SelectionActionBar/SelectionActionBar';
@@ -174,7 +175,7 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
           !isSelectionActive ||
           isSearchOpen ||
           (event.target as HTMLElement).closest(
-            '[role="menu"], [aria-expanded="true"]',
+            '[role="menu"], [aria-haspopup][aria-expanded="true"]',
           )
         ) {
           return;
@@ -185,9 +186,7 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
     );
 
     const selectedCountText = isSelectionActive
-      ? (labels.selectedCountLabel ?? ((count: number) => `${count} selected`))(
-          selectedItems.length,
-        )
+      ? formatSelectedCount(labels.selectedCountLabel, selectedItems.length)
       : '';
     /* Select mode shows every row: a collapsed list would hide what is being picked. */
     const isExpanded = isListExpanded || isSelectionActive;
