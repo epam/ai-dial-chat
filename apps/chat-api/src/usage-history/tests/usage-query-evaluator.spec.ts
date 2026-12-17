@@ -259,4 +259,17 @@ describe('evaluateUsageQuery', () => {
   ])('throws on an unknown %s', (_label, parts) => {
     expect(() => run(ROWS, parts)).toThrow();
   });
+
+  it('cuts the rows at the page limit', () => {
+    const rows = Array.from({ length: 12 }, (_value, index) => ({
+      name: `n${index}`,
+    }));
+
+    expect(
+      run(rows, {
+        select: [{ expr: field('name'), as: 'name' }, COUNT],
+        groupBy: ['name'],
+      }),
+    ).toHaveLength(10);
+  });
 });

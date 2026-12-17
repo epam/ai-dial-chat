@@ -184,7 +184,10 @@ const matches = (
   }
 };
 
-/** The rows a usage query answers over `rows`, for the caller with `callerHash`. */
+/**
+ * The rows a usage query answers over `rows`, for the caller with `callerHash`.
+ * They are cut at the page limit, as ADAS cuts them, but not sorted.
+ */
 export const evaluateUsageQuery = (
   query: UsageQuery,
   rows: readonly UsageRow[],
@@ -208,12 +211,14 @@ export const evaluateUsageQuery = (
   }
   /* A global aggregate answers one row even over no row. */
   if (keys.length === 0 && groups.size === 0) groups.set('', []);
-  return [...groups.values()].map((group) =>
-    Object.fromEntries(
-      query.select.map(({ expr, as }) => [
-        as,
-        overGroup(expr, group, callerHash),
-      ]),
-    ),
-  );
+  return [...groups.values()]
+    .slice(0, query.page.limit)
+    .map((group) =>
+      Object.fromEntries(
+        query.select.map(({ expr, as }) => [
+          as,
+          overGroup(expr, group, callerHash),
+        ]),
+      ),
+    );
 };

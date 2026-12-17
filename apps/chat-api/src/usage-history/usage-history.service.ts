@@ -28,7 +28,7 @@ import {
   type UsageSource,
 } from './queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from './types/usage-history-budget-breakdown';
-import type { UsageHistoryPeriod } from './types/usage-history-period';
+import type { UsageHistorySpan } from './types/usage-history-span';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
 import {
   type AnalyticsCallLimiter,
@@ -59,20 +59,31 @@ import {
   type UsageClientBreakdownSources,
   type UsageTokens,
 } from './usage-history.mapper';
-import { resolveUsageWindow, type UsageWindow } from './usage-period';
+import {
+  resolveUsageRangeWindow,
+  resolveUsageWindow,
+  type UsageWindow,
+} from './usage-period';
 
 const unavailable = (
   reason: UsageHistoryUnavailableReason,
 ): UserUsageHistoryResponseDto => ({ available: false, reason });
 
-/* The log prefix of one history request. */
-const subjectOf = (period: UsageHistoryPeriod): string =>
-  `Usage history (${period})`;
+/* The log prefix of one history request: its period, or its two dates. */
+const subjectOf = (span: UsageHistorySpan): string =>
+  `Usage history (${typeof span === 'string' ? span : `${span.from}..${span.to}`})`;
+
+/* The window a span names, as of `now`. */
+const resolveSpanWindow = (span: UsageHistorySpan, now: Date): UsageWindow =>
+  typeof span === 'string'
+    ? resolveUsageWindow(span, now)
+    : resolveUsageRangeWindow(span, now);
 
 /* One history request: what every ADAS call of it needs. */
 interface HistoryRequest {
   accessToken: string;
-  period: UsageHistoryPeriod;
+  /* The prefix of every log line of the request. */
+  subject: string;
   window: UsageWindow;
   budget: UsageBudget | undefined;
   source: UsageSource;
@@ -128,26 +139,26 @@ export class UsageHistoryService {
   }
 
   /**
+   * @param span the period or the range of dates whose rows every figure counts.
    * @param budgetRequest narrows every figure to the model calls this budget
    * paid for, grouped by the configured `ANALYTICS_BUDGET_BREAKDOWN`; without
    * it the history covers all of the caller's root requests.
    */
   async getUsageHistory(
     accessToken: string,
-    period: UsageHistoryPeriod,
+    span: UsageHistorySpan,
     budgetRequest?: UsageBudgetRequest,
   ): Promise<UserUsageHistoryResponseDto> {
     const budget: UsageBudget | undefined =
       budgetRequest === undefined
         ? undefined
         : { ...budgetRequest, breakdown: this.breakdown };
+    const subject = subjectOf(span);
     if (!this.analytics.isConfigured) {
-      this.logger.debug(
-        `Usage history (${period}) not configured: ANALYTICS_URL is unset`,
-      );
+      this.logger.debug(`${subject} not configured: ANALYTICS_URL is unset`);
       return unavailable(UsageHistoryUnavailableReason.NotConfigured);
     }
-    const window = resolveUsageWindow(period, new Date());
+    const window = resolveSpanWindow(span, new Date());
     const limiter = createAnalyticsCallLimiter(ANALYTICS_REQUEST_CONCURRENCY);
 
     /*
@@ -162,22 +173,17 @@ export class UsageHistoryService {
         accessToken,
         limiter,
         this.logger,
-        subjectOf(period),
+        subject,
         hourlyHistoryFields(budget),
       );
     } catch (error) {
       return unavailable(
-        reportSchemaFailure(
-          this.logger,
-          subjectOf(period),
-          USAGE_HOURLY_ENTITY,
-          error,
-        ),
+        reportSchemaFailure(this.logger, subject, USAGE_HOURLY_ENTITY, error),
       );
     }
     const request: HistoryRequest = {
       accessToken,
-      period,
+      subject,
       window,
       budget,
       source: choice.source,
@@ -209,7 +215,7 @@ export class UsageHistoryService {
         return unavailable(
           reportSchemaFailure(
             this.logger,
-            subjectOf(period),
+            subject,
             request.source.entity,
             error,
           ),
@@ -217,14 +223,14 @@ export class UsageHistoryService {
       }
       if (missingBudgetColumns.length > 0) {
         this.logger.warn(
-          `Usage history (${period}) for a budget unsupported: ` +
+          `${subject} for a budget unsupported: ` +
             describeMissingBudgetColumns(budget, missingBudgetColumns),
         );
         return unavailable(UsageHistoryUnavailableReason.BudgetUnsupported);
       }
       if (isRootBreakdown(budget, request.source) && !rootColumn) {
         this.logger.warn(
-          `Usage history (${period}) for a budget unavailable: ANALYTICS_BUDGET_BREAKDOWN=` +
+          `${subject} for a budget unavailable: ANALYTICS_BUDGET_BREAKDOWN=` +
             `${budget.breakdown} groups by ${ROOT_DEPLOYMENT_FIELD}, which the caller's DIAL ` +
             'Analytics schema of dial_usage_log does not list (ADAS 0.24, ai-dial-analytics#107)',
         );
@@ -288,7 +294,7 @@ export class UsageHistoryService {
         throw clientBreakdownSources;
       }
       return buildAvailableHistory({
-        period,
+        period: span,
         window,
         budget,
         source,
@@ -304,7 +310,7 @@ export class UsageHistoryService {
       return unavailable(
         reportQueryFailure(
           this.logger,
-          subjectOf(period),
+          subject,
           source.entity,
           error,
           hasAcceptedOwnRows,
@@ -362,11 +368,11 @@ export class UsageHistoryService {
   ): Promise<
     UsageClientBreakdownSources | UsageHistoryMappingError | undefined
   > {
-    const { period, window, budget, source } = request;
+    const { subject, window, budget, source } = request;
     const { exposed, error } = await discovery;
     if (error !== undefined) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, schema discovery failed: ${describeAnalyticsOutcome(error)}`,
+        `${subject}: client breakdown omitted, schema discovery failed: ${describeAnalyticsOutcome(error)}`,
       );
       return undefined;
     }
@@ -379,7 +385,7 @@ export class UsageHistoryService {
       );
     } catch (queryError) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, its query failed: ${describeAnalyticsOutcome(queryError)}`,
+        `${subject}: client breakdown omitted, its query failed: ${describeAnalyticsOutcome(queryError)}`,
       );
       return undefined;
     }
@@ -404,7 +410,7 @@ export class UsageHistoryService {
       };
     } catch (queryError) {
       this.logger.warn(
-        `Usage history (${period}): client breakdown omitted, its per-day query failed: ${describeAnalyticsOutcome(queryError)}`,
+        `${subject}: client breakdown omitted, its per-day query failed: ${describeAnalyticsOutcome(queryError)}`,
       );
       return undefined;
     }
@@ -421,17 +427,17 @@ export class UsageHistoryService {
     request: HistoryRequest,
     discovery: Promise<SchemaDiscovery>,
   ): Promise<UsageTokens | undefined> {
-    const { period, window, budget, source } = request;
+    const { subject, window, budget, source } = request;
     const { missingTokenColumns, error } = await discovery;
     if (error !== undefined) {
       this.logger.warn(
-        `Usage history (${period}): tokens omitted, schema discovery failed: ${describeAnalyticsOutcome(error)}`,
+        `${subject}: tokens omitted, schema discovery failed: ${describeAnalyticsOutcome(error)}`,
       );
       return undefined;
     }
     if (missingTokenColumns.length > 0) {
       this.logger.warn(
-        `Usage history (${period}): tokens omitted, the caller's DIAL Analytics schema of ` +
+        `${subject}: tokens omitted, the caller's DIAL Analytics schema of ` +
           `${source.entity} does not list ${missingTokenColumns.join(', ')}; add them to the ` +
           'columns allowlist of its `*` grant to read the token totals',
       );
@@ -449,7 +455,7 @@ export class UsageHistoryService {
         queryError instanceof UsageHistoryMappingError
           ? 'its response was malformed'
           : `its query failed: ${describeAnalyticsOutcome(queryError)}`;
-      this.logger.warn(`Usage history (${period}): tokens omitted, ${cause}`);
+      this.logger.warn(`${subject}: tokens omitted, ${cause}`);
       return undefined;
     }
   }

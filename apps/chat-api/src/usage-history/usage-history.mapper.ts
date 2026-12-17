@@ -28,7 +28,8 @@ import {
   type UsageBudget,
   type UsageSource,
 } from './queries/usage-history.queries';
-import type { UsageHistoryPeriod } from './types/usage-history-period';
+import type { UsageHistorySpan } from './types/usage-history-span';
+import { UsageHistoryWindowKind } from './types/usage-history-window-kind';
 import type { UsageWindow } from './usage-period';
 
 /** Name of the remainder entry beyond the top deployments. */
@@ -438,7 +439,8 @@ export interface UsageClientBreakdownSources {
 }
 
 export interface UsageHistorySources {
-  period: UsageHistoryPeriod;
+  /** The period or the range of dates the request named; `period` echoes it. */
+  period: UsageHistorySpan;
   window: UsageWindow;
   /** The budget every query was narrowed to; absent for the user's whole history. */
   budget?: UsageBudget;
@@ -832,7 +834,9 @@ export const buildAvailableHistory = (
   return {
     available: true,
     period: {
-      name: sources.period,
+      ...(typeof sources.period === 'string'
+        ? { name: sources.period }
+        : { kind: UsageHistoryWindowKind.Range }),
       from: sources.window.from.toISOString(),
       to: sources.window.to.toISOString(),
     },
