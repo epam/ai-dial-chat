@@ -8,8 +8,9 @@ import { shareApi } from './api-client';
 
 export const acceptInvitation = (
   invitationId: string,
+  itemId?: string,
 ): Promise<AcceptInvitationResponseDto> =>
-  shareApi.acceptInvitation({ invitationId });
+  shareApi.acceptInvitation({ invitationId, itemId });
 
 export const discardSharedCatalogItem = (
   itemId: string,

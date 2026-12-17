@@ -20,11 +20,13 @@ export class ShareService {
     accessToken: string,
     bucket: string,
     dto: CreateShareLinkDto,
+    userSub: string,
   ): Promise<ShareLinkResponseDto> {
     return this.shareInvitationService.createShareLink(
       accessToken,
       bucket,
       dto,
+      userSub,
     );
   }
 
@@ -33,12 +35,14 @@ export class ShareService {
     invitationId: string,
     userSub: string,
     bucket: string,
+    itemId?: string,
   ): Promise<AcceptInvitationResponseDto> {
     return this.shareInvitationService.acceptInvitation(
       accessToken,
       invitationId,
       userSub,
       bucket,
+      itemId,
     );
   }
 

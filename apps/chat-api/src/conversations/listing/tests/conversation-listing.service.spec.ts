@@ -2,6 +2,7 @@ import { BadGatewayException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { handleDialSdkError } from '../../../common/dial/dial-error.mapper';
 import type { DialClientService } from '../../../dial/dial-client.service';
+import { toConversationRequestPath } from '../../utils/conversation.utils';
 import { ConversationListingService } from '../conversation-listing.service';
 import { ConversationTitleCacheService } from '../conversation-title-cache.service';
 import { ConversationTitlesService } from '../conversation-titles.service';
@@ -950,6 +951,26 @@ describe('ConversationListingService', () => {
       expect(result.items[0].isUnread).toBe(false);
     });
 
+    it('keeps a viewed scheduler run with literal percent escapes read after the list reloads', async () => {
+      const listedUrl =
+        'conversations/test-bucket/.scheduler/sched_abc/gpt-4o__50%2525%20done%252FQ1__c7aeee4c-c01f-41f2-b0db-b8a1a39943f5';
+      mockMetadata([{ url: listedUrl, nodeType: 'FILE', updatedAt: 1000 }]);
+      mockUserConfigService.getPinnedIds.mockResolvedValue([]);
+      /* The id markConversationViewed stores: the plain path encoded once. */
+      mockScheduledTaskUnreadService.getViewedIds.mockResolvedValue([
+        `conversations/test-bucket/${toConversationRequestPath(
+          '.scheduler/sched_abc/gpt-4o__50%25 done%2FQ1__c7aeee4c-c01f-41f2-b0db-b8a1a39943f5',
+        )}`,
+      ]);
+
+      const result = await service.listConversations(
+        'test-token',
+        'test-bucket',
+      );
+
+      expect(result.items[0].isUnread).toBe(false);
+    });
+
     it('omits isUnread for a normal (non-scheduler) conversation', async () => {
       mockMetadata([
         {
@@ -1592,11 +1613,14 @@ describe('ConversationListingService', () => {
     });
   });
 
-  describe('encoded conversation resource paths — metadata', () => {
+  describe('plain conversation paths — metadata', () => {
+    /* The BFF receives a plain path; DIAL Core receives it encoded once. */
     const conversationPath =
-      'applications/catalog/Team%2FApp%20One__0.0.1__hello';
+      'applications/catalog/App One__0.0.1__50%25 done%2FQ1';
+    const coreConversationPath =
+      'applications/catalog/App%20One__0.0.1__50%2525%20done%252FQ1';
 
-    it('does not double-encode metadata paths', async () => {
+    it('encodes the plain metadata path once without decoding it first', async () => {
       const metadataSpy = vi
         .spyOn(mockDialClient.client, 'getConversationMetadata')
         .mockResolvedValue({ data: {} } as never);
@@ -1609,7 +1633,7 @@ describe('ConversationListingService', () => {
 
       expect(metadataSpy).toHaveBeenCalledWith(
         'test-bucket',
-        conversationPath,
+        coreConversationPath,
         expect.any(Object),
       );
     });

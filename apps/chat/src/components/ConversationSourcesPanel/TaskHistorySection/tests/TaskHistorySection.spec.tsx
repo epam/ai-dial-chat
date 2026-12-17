@@ -100,6 +100,35 @@ describe('TaskHistorySection', () => {
     expect(mockNavigate).toHaveBeenCalledOnce();
   });
 
+  it('opens a run conversation whose title holds literal percent escapes at its encoded route', async () => {
+    const user = userEvent.setup();
+    renderSection('s1', [
+      {
+        id: 'r1',
+        status: 'Error',
+        startTime: new Date().toISOString(),
+        errorText: 'connection timeout',
+        conversationId:
+          'conversations/bkt/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1',
+      },
+    ]);
+
+    await user.click(
+      screen.getByRole('button', {
+        name: /^scheduledTasks\.detail\.statusError /,
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: 'scheduledTasks.detail.historyOpenConversationLabel',
+      }),
+    );
+
+    expect(mockNavigate).toHaveBeenLastCalledWith(
+      '/conversations/bkt/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1',
+    );
+  });
+
   it('shows the unavailable message without a retry action when the task is unavailable', () => {
     render(
       <TaskHistorySection

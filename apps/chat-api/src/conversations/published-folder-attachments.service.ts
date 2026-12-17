@@ -3,7 +3,6 @@ import { Inject, Injectable, HttpException, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import { handleDialSdkError } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
-import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
 import { redactStackForLog } from '../common/utils/log-safe';
 import { PUBLIC_BUCKET } from '../constants/dial.constants';
 import { DialClientService } from '../dial/dial-client.service';
@@ -15,7 +14,10 @@ import {
   type ConversationAttachmentView,
   resolvePublishedAttachments,
 } from './utils/conversation-attachments.util';
-import { resolveConversationLocation } from './utils/conversation.utils';
+import {
+  resolveConversationLocation,
+  toConversationRequestPath,
+} from './utils/conversation.utils';
 
 const PUBLIC_FILES_PREFIX = `files/${PUBLIC_BUCKET}/`;
 
@@ -70,7 +72,7 @@ export class PublishedFolderAttachmentsService {
 
     return resolvePublishedAttachments(
       conversation,
-      `conversations/${PUBLIC_BUCKET}/${encodeDialResourcePath(subPath)}`,
+      `conversations/${PUBLIC_BUCKET}/${toConversationRequestPath(subPath)}`,
       (publishedUrl) => this.publishedCopyExists(publishedUrl, token),
     );
   }

@@ -34,7 +34,10 @@ import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useConversations } from '../../context/ConversationsContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
-import { useConversationDraftStore } from '../../hooks/conversation/useConversationDraftStore';
+import {
+  draftKeyToPanelConversationId,
+  useConversationDraftStore,
+} from '../../hooks/conversation/useConversationDraftStore';
 import { useConversationEditDialogs } from '../../hooks/conversation-panel/useConversationEditDialogs';
 import { useConversationRowActions } from '../../hooks/conversation-panel/useConversationRowActions';
 import { useConversationSharingDialogs } from '../../hooks/conversation-panel/useConversationSharingDialogs';
@@ -208,7 +211,24 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     [language],
   );
 
-  const resolveHref = useCallback((id: string) => getConversationRoute(id), []);
+  /*
+   * Rows carry panel ids, which are already decoded once. A route is built
+   * from the listed (encoded) id instead: building it from the panel id would
+   * decode a name that literally contains `%25` or `%2F` a second time, and
+   * the page would then request a different, missing conversation.
+   */
+  const toRouteConversationId = useCallback(
+    (panelId: string) => toContextId(panelId) ?? panelId,
+    [toContextId],
+  );
+  const resolveHref = useCallback(
+    (id: string) => getConversationRoute(toRouteConversationId(id)),
+    [toRouteConversationId],
+  );
+  const handleSelectConversation = useCallback(
+    (id: string) => onSelectConversation(toRouteConversationId(id)),
+    [onSelectConversation, toRouteConversationId],
+  );
 
   const resolveTaskPresentation = useCallback(
     (item: ConversationListItemDto) =>
@@ -261,7 +281,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   );
   const markedConversations = useMemo<ConversationItem[]>(() => {
     const marked = applyConversationDraftMarks(conversations, draftIds, {
-      toPanelConversationId,
+      toPanelConversationId: draftKeyToPanelConversationId,
       activeConversationId: panelActiveConversationId,
     });
     if (marked === conversations) return conversations;
@@ -440,7 +460,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       isTypeFilterHidden={!isScheduledTasksEnabled}
       labels={sectionLabels}
       headerActions={panelHeaderActions}
-      onSelectConversation={onSelectConversation}
+      onSelectConversation={handleSelectConversation}
       onFilterChange={handleActiveFilterChange}
       getActions={getActions}
       onActionMenuOpen={handleActionMenuOpen}

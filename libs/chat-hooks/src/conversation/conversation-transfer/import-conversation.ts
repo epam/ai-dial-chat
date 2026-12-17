@@ -13,6 +13,7 @@ import type {
   MessageAttachment,
   Stage,
 } from '@epam/ai-dial-chat-shared';
+import { safeDecodeURIComponent } from '../../shared/string-utils';
 import {
   collectAttachmentRefs,
   mapAnnotationPool,
@@ -134,6 +135,11 @@ const sanitizeImportedTitle = (name: string): string => {
  *
  * `title` falls back to the source filename's own title segment when the
  * conversation's `name` sanitizes to nothing.
+ *
+ * The exported filename carries an application's deployment segment as DIAL
+ * Core encodes it (`My%20App__1.0.0`), so the deployment parts are decoded
+ * once into the plain form the save path takes. The title is left as it is:
+ * a sanitized `title` can hold no `%`, and the fallback is plain text.
  */
 const buildImportedFileName = (
   oldFileName: string,
@@ -161,9 +167,11 @@ const buildImportedFileName = (
     .slice(deploymentParts.length, hasTrailingUuid ? -1 : undefined)
     .join(CONVERSATION_NAME_SEPARATOR);
 
-  return [...deploymentParts, title || oldTitle, generateUUID()].join(
-    CONVERSATION_NAME_SEPARATOR,
-  );
+  return [
+    ...deploymentParts.map(safeDecodeURIComponent),
+    title || oldTitle,
+    generateUUID(),
+  ].join(CONVERSATION_NAME_SEPARATOR);
 };
 
 export interface RebasedConversationId {
@@ -231,9 +239,16 @@ export const rebaseConversationId = (
   const oldFileName =
     pathSegmentsAfterFolder.at(-1) ?? idSegments.at(-1) ?? rawId;
 
+  /*
+   * The exported id keeps folder and deployment-prefix segments the way DIAL
+   * Core encodes them (`applications/{bucket}/…`), while the save path is
+   * plain: chat-api encodes it once without decoding first. Decoding them once
+   * here keeps a name like `My%20App` from being stored as `My%2520App`.
+   */
+  const plainFolderSegments = folderSegments.map(safeDecodeURIComponent);
   const pathSegmentsBeforeFileName = [
-    ...folderSegments,
-    ...deploymentPrefixSegments,
+    ...plainFolderSegments,
+    ...deploymentPrefixSegments.map(safeDecodeURIComponent),
   ];
   const importedTitle = sanitizeImportedTitle(conversation.name);
   const newFileName = buildImportedFileName(
@@ -242,8 +257,8 @@ export const rebaseConversationId = (
     pathSegmentsBeforeFileName[0] === APPLICATIONS_PATH_SEGMENT,
   );
   const subPath = [...pathSegmentsBeforeFileName, newFileName].join('/');
-  const newFolderId = folderSegments.length
-    ? `${bucket}/${folderSegments.join('/')}`
+  const newFolderId = plainFolderSegments.length
+    ? `${bucket}/${plainFolderSegments.join('/')}`
     : bucket;
 
   return {

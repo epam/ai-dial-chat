@@ -35,6 +35,21 @@ describe('getConversationPath', () => {
       'leaves a literal, non-percent-encoding "%" in message text unchanged when decoding fails',
       { id: 'bucket/gpt-4o__50% off__uuid', expected: 'gpt-4o__50% off__uuid' },
     ],
+    [
+      'decodes a list id with literal percent escapes exactly once',
+      {
+        id: 'bkt/gpt-4o__50%2525%20done%252FQ1__r1',
+        expected: 'gpt-4o__50%25 done%2FQ1__r1',
+      },
+    ],
+    [
+      'gives the same plain path for the encoded and the plain spelling of a name',
+      { id: 'bkt/gpt-4o__My%20chat__r2', expected: 'gpt-4o__My chat__r2' },
+    ],
+    [
+      'leaves a plain name with spaces unchanged',
+      { id: 'bkt/gpt-4o__My chat__r2', expected: 'gpt-4o__My chat__r2' },
+    ],
   ])('%s', (_name, { id, expected }) => {
     expect(getConversationPath(id)).toBe(expected);
   });

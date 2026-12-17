@@ -34,7 +34,7 @@ npm exec nx run @epam/chat-api:lint
 npm exec nx run @epam/chat-api:build
 ```
 
-The frontend auth integration is currently still specified under `openspec/changes/auth-frontend-integration/` and is not wired into `apps/chat` yet. For frontend-only smoke, verify that the app still builds and existing tests pass:
+The frontend side of auth (`UserContext`, `RequireAuth`, `pages/auth/Login.tsx`) is wired into `apps/chat`. For a frontend-only check, verify that the app still builds and existing tests pass:
 
 ```bash
 npm exec nx run @epam/chat:test

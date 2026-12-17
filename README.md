@@ -248,13 +248,15 @@ ai-dial-chat/
 │   │   ├── webpack.config.js    # Webpack configuration
 │   │   └── README.md            # Backend docs
 │   │
-│   └── chat-overlay-sandbox/    # Host page for testing the chat overlay
-│       ├── src/cases/           # One page per overlay integration case
-│       ├── vite.config.mts      # Vite configuration
-│       └── README.md            # Sandbox docs
+│   ├── chat-overlay-sandbox/    # Host page for testing the chat overlay
+│   │   ├── src/cases/           # One page per overlay integration case
+│   │   ├── vite.config.mts      # Vite configuration
+│   │   └── README.md            # Sandbox docs
+│   │
+│   └── mcp-app-sandbox/         # Separate-origin MCP Apps sandbox proxy (port 3100)
 │
-├── libs/                        # 29 @epam/* workspace libraries (see Libraries)
-├── docs/                        # Architecture, requirements, migration guides
+├── libs/                        # 32 @epam/* workspace libraries (see Libraries)
+├── docs/                        # Architecture, design docs, migration guides
 ├── openspec/                    # Spec-driven change workflow and config
 ├── tools/                       # OpenAPI, Postman, and publishing scripts
 ├── scripts/                     # Repository maintenance scripts
@@ -274,30 +276,30 @@ ai-dial-chat/
 
 **Frontend**
 
-- React 19.2
+- React 19
 - TypeScript 6.0
-- Vite 8.0
-- Tailwind CSS 4.3
-- React Router 8.3
-- i18next 26.2 / react-i18next 17
-- EPAM AI DIAL UI Kit 0.16 (dev prerelease)
+- Vite 8
+- Tailwind CSS 4
+- React Router 8
+- i18next 26 / react-i18next 17
+- EPAM AI DIAL UI Kit 0.17
 
 **Backend**
 
-- NestJS 12.6
+- NestJS 12
 - TypeScript 6.0
-- Swagger/OpenAPI 12.1
-- Express 5.2
+- Swagger/OpenAPI 12
+- Express 5
 - Webpack 5
 
 **Development Tools**
 
-- Nx 24.1
-- ESLint 9.39
-- Prettier 3.10
-- Vitest 4.1
-- Storybook 10.6 (`@epam/ai-dial-celebrations` only)
-- Knip 6.44 (dead-code analysis, not run in CI)
+- Nx 24
+- ESLint 9
+- Prettier 3
+- Vitest 4
+- Storybook 10 (`@epam/ai-dial-celebrations` only)
+- Knip 6 (dead-code analysis, not run in CI)
 
 ### Nx Commands
 
@@ -450,37 +452,40 @@ plus the Nx project graph. `apps/chat` consumes them as workspace packages —
 every `package.json` under `libs/` is still `private: true`, so nothing is
 published to npm today. Each library has its own README with its public API.
 
-| Package                               | Path                                                       | Purpose                                                                                                       |
-| ------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `@epam/ai-dial-chat-shared`           | [`libs/chat-shared`](libs/chat-shared)                     | Shared domain models, utilities, and UI primitives consumed by every lib                                      |
-| `@epam/ai-dial-chat-api-client`       | [`libs/chat-api-client`](libs/chat-api-client)             | Generated OpenAPI client for the chat API (consumed only by app adapters)                                     |
-| `@epam/ai-dial-chat-overlay`          | [`libs/chat-overlay`](libs/chat-overlay)                   | Embeddable `ChatOverlay` / `ChatOverlayManager` and the postMessage protocol                                  |
-| `@epam/ai-dial-catalog`               | [`libs/catalog`](libs/catalog)                             | Catalog for browsing models, applications, tools, prompts, and skills                                         |
-| `@epam/ai-dial-celebrations`          | [`libs/celebrations`](libs/celebrations)                   | Seasonal start-page celebrations with lazily loaded Halloween and New Year scenes hosts can switch on and off |
-| `@epam/ai-dial-conversation-input`    | [`libs/conversation-input`](libs/conversation-input)       | Message composer — model selection, attachments, voice input, edit mode                                       |
-| `@epam/ai-dial-conversation-messages` | [`libs/conversation-messages`](libs/conversation-messages) | Message bubbles with actions and source citations                                                             |
-| `@epam/ai-dial-conversation-panel`    | [`libs/conversation-panel`](libs/conversation-panel)       | Virtualized conversation-history sidebar with grouping, tabs, and search                                      |
-| `@epam/ai-dial-conversation-stages`   | [`libs/conversation-stages`](libs/conversation-stages)     | Agent processing stages shown during response streaming                                                       |
-| `@epam/ai-dial-sidebar`               | [`libs/sidebar`](libs/sidebar)                             | Resizable sidebar shell — header, search, empty state                                                         |
-| `@epam/ai-dial-source-panel`          | [`libs/source-panel`](libs/source-panel)                   | Conversation sources — uploaded files and generated citations                                                 |
-| `@epam/ai-dial-quotations`            | [`libs/quotations`](libs/quotations)                       | Citation and annotation components, hooks, and utilities                                                      |
-| `@epam/ai-dial-attachment-canvas`     | [`libs/attachment-canvas`](libs/attachment-canvas)         | Viewer for attachment content — images, PDFs, JSON, markdown, code, text                                      |
-| `@epam/ai-dial-attachment-input`      | [`libs/attachment-input`](libs/attachment-input)           | File input with upload validation, drag-and-drop, progress                                                    |
-| `@epam/ai-dial-mcp-apps`              | [`libs/mcp-apps`](libs/mcp-apps)                           | Host-agnostic MCP Apps message-matching/caching logic and inline preview                                      |
-| `@epam/ai-dial-onboarding-tour`       | [`libs/onboarding-tour`](libs/onboarding-tour)             | Onboarding hints as cards shown one after another                                                             |
-| `@epam/ai-dial-starter-buttons`       | [`libs/starter-buttons`](libs/starter-buttons)             | Starter prompts that overflow into a dropdown when space runs out                                             |
-| `@epam/ai-dial-share`                 | [`libs/share`](libs/share)                                 | Share popover UI and share-link types                                                                         |
-| `@epam/ai-dial-publish-panel`         | [`libs/publish-panel`](libs/publish-panel)                 | Publish-to-folder UI and state flow                                                                           |
-| `@epam/ai-dial-prompt-editor`         | [`libs/prompt-editor`](libs/prompt-editor)                 | Host-agnostic prompt authoring form with an inline folder picker                                              |
-| `@epam/ai-dial-prompts`               | [`libs/prompts`](libs/prompts)                             | Favorite-prompts panel and the prompt-parameters popup for the composer                                       |
-| `@epam/ai-dial-skill-editor`          | [`libs/skill-editor`](libs/skill-editor)                   | Skill authoring form with a file tree and conflict handling                                                   |
-| `@epam/ai-dial-builder-form`          | [`libs/builder-form`](libs/builder-form)                   | Builder/editor form shells, editor layout, and shared deployment-creation field set                           |
-| `@epam/ai-dial-scheduled-tasks`       | [`libs/scheduled-tasks`](libs/scheduled-tasks)             | Scheduled Tasks surfaces — cards, create form, detail view, run history                                       |
-| `@epam/ai-dial-projects`              | [`libs/projects`](libs/projects)                           | Projects page — search, sort and the card grid of available projects                                          |
-
-> `libs/ai-dial-kit/` is a leftover build-output directory from a removed
-> library — it has no `package.json`, no sources, and no importers. Do not add
-> to it.
+| Package                               | Path                                                       | Purpose                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `@epam/ai-dial-chat-shared`           | [`libs/chat-shared`](libs/chat-shared)                     | Shared domain models, utilities, and UI primitives consumed by every lib                                        |
+| `@epam/ai-dial-chat-hooks`            | [`libs/chat-hooks`](libs/chat-hooks)                       | Headless React hooks and DIAL Core adapters shared by chat hosts, including the MCP Apps and OAuth entry points |
+| `@epam/ai-dial-chat-api-client`       | [`libs/chat-api-client`](libs/chat-api-client)             | Generated OpenAPI client for the chat API (consumed only by app adapters)                                       |
+| `@epam/ai-dial-chat-overlay`          | [`libs/chat-overlay`](libs/chat-overlay)                   | Embeddable `ChatOverlay` / `ChatOverlayManager` and the postMessage protocol                                    |
+| `@epam/ai-dial-visualizer-connector`  | [`libs/visualizer-connector`](libs/visualizer-connector)   | Visualizer host/client connectors and the typed application-editor adapters                                     |
+| `@epam/ai-dial-catalog`               | [`libs/catalog`](libs/catalog)                             | Catalog for browsing models, applications, tools, prompts, and skills                                           |
+| `@epam/ai-dial-celebrations`          | [`libs/celebrations`](libs/celebrations)                   | Seasonal start-page celebrations with lazily loaded Halloween and New Year scenes hosts can switch on and off   |
+| `@epam/ai-dial-conversation-input`    | [`libs/conversation-input`](libs/conversation-input)       | Message composer — model selection, attachments, voice input, edit mode                                         |
+| `@epam/ai-dial-conversation-messages` | [`libs/conversation-messages`](libs/conversation-messages) | Message bubbles with actions and source citations                                                               |
+| `@epam/ai-dial-conversation-panel`    | [`libs/conversation-panel`](libs/conversation-panel)       | Virtualized conversation-history sidebar with grouping, tabs, and search                                        |
+| `@epam/ai-dial-conversation-stages`   | [`libs/conversation-stages`](libs/conversation-stages)     | Agent processing stages shown during response streaming                                                         |
+| `@epam/ai-dial-navigation-panel`      | [`libs/navigation-panel`](libs/navigation-panel)           | Primary navigation — icon rail, collapsible sidebar, user menu and mobile sheet                                 |
+| `@epam/ai-dial-sidebar`               | [`libs/sidebar`](libs/sidebar)                             | Resizable sidebar shell — header, search, empty state                                                           |
+| `@epam/ai-dial-source-panel`          | [`libs/source-panel`](libs/source-panel)                   | Conversation sources — uploaded files and generated citations                                                   |
+| `@epam/ai-dial-quotations`            | [`libs/quotations`](libs/quotations)                       | Citation and annotation components, hooks, and utilities                                                        |
+| `@epam/ai-dial-attachment-canvas`     | [`libs/attachment-canvas`](libs/attachment-canvas)         | Viewer for attachment content — images, PDFs, JSON, markdown, code, text                                        |
+| `@epam/ai-dial-attachment-input`      | [`libs/attachment-input`](libs/attachment-input)           | File input with upload validation, drag-and-drop, progress                                                      |
+| `@epam/ai-dial-mcp-apps`              | [`libs/mcp-apps`](libs/mcp-apps)                           | Host-agnostic MCP Apps message-matching/caching logic and inline preview                                        |
+| `@epam/ai-dial-onboarding-tour`       | [`libs/onboarding-tour`](libs/onboarding-tour)             | Onboarding hints as cards shown one after another                                                               |
+| `@epam/ai-dial-starter-buttons`       | [`libs/starter-buttons`](libs/starter-buttons)             | Starter prompts that overflow into a dropdown when space runs out                                               |
+| `@epam/ai-dial-share`                 | [`libs/share`](libs/share)                                 | Share popover UI and share-link types                                                                           |
+| `@epam/ai-dial-publish-panel`         | [`libs/publish-panel`](libs/publish-panel)                 | Publish-to-folder UI and state flow                                                                             |
+| `@epam/ai-dial-prompt-editor`         | [`libs/prompt-editor`](libs/prompt-editor)                 | Host-agnostic prompt authoring form with an inline folder picker                                                |
+| `@epam/ai-dial-prompts`               | [`libs/prompts`](libs/prompts)                             | Favorite-prompts panel and the prompt-parameters popup for the composer                                         |
+| `@epam/ai-dial-skill-editor`          | [`libs/skill-editor`](libs/skill-editor)                   | Skill authoring form with a file tree and conflict handling                                                     |
+| `@epam/ai-dial-skills`                | [`libs/skills`](libs/skills)                               | Skill selection for the composer — favorites, slash-command menu, skill chips and archive import dialog         |
+| `@epam/ai-dial-builder-form`          | [`libs/builder-form`](libs/builder-form)                   | Builder/editor form shells, editor layout, and shared deployment-creation field set                             |
+| `@epam/ai-dial-toolset-editor`        | [`libs/toolset-editor`](libs/toolset-editor)               | Host-agnostic toolset editor with validation and injected auth/persist callbacks                                |
+| `@epam/ai-dial-scheduled-tasks`       | [`libs/scheduled-tasks`](libs/scheduled-tasks)             | Scheduled Tasks surfaces — cards, create form, detail view, run history                                         |
+| `@epam/ai-dial-projects`              | [`libs/projects`](libs/projects)                           | Projects page — search, sort and the card grid of available projects                                            |
+| `@epam/ai-dial-settings-panel`        | [`libs/settings-panel`](libs/settings-panel)               | Settings area surfaces — the vertical tab rail and the Preferences field group                                  |
+| `@epam/ai-dial-usage-dashboard`       | [`libs/usage-dashboard`](libs/usage-dashboard)             | Usage page cost-limit cards and per-model limits table                                                          |
 
 ### Library isolation
 
@@ -498,7 +503,6 @@ the backend's OpenAPI document, and apps consume it through
 ### In this repository
 
 - [Architecture](docs/architecture.md) - The structural map: apps, libraries, backend domains, contexts, routes, and cross-cutting mechanisms
-- [Technical Requirements](docs/technical-requirements.md) - Product and technical requirements
 - [Chat App Documentation](apps/chat/README.md) - Frontend details
 - [Chat API Documentation](apps/chat-api/README.md) - Backend details
 - [Observability](docs/observability.md) - OpenTelemetry configuration, metric contracts, and importable Grafana dashboard examples

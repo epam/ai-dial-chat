@@ -40,7 +40,7 @@ import { MIN_CONTENT_AREA_WIDTH } from '../constants/layout';
 import {
   getConversationRoute,
   isConversationPagePath,
-  normalizeConversationId,
+  getRouteConversationId,
 } from '../constants/routes';
 import {
   AttachmentCanvasI18nKeys,
@@ -273,19 +273,11 @@ const App: FC = () => {
   const matchRoot = useMatch(ROUTES.Root);
   /* A top-level or a project chat; the sidebar highlight below stays `/conversations/` only. */
   const isConversationRoute = !!matchRoot || isConversationPagePath(pathname);
-  const activeConversationId = useMemo(() => {
-    const prefix = `${ROUTES.Conversations}/`;
-    if (!pathname.startsWith(prefix)) return;
-
-    const id = pathname.slice(prefix.length);
-    if (!id) return;
-
-    try {
-      return normalizeConversationId(decodeURIComponent(id));
-    } catch {
-      return normalizeConversationId(id);
-    }
-  }, [pathname]);
+  /* Encoded like the list ids `conversationIdsMatch` compares it with. */
+  const activeConversationId = useMemo(
+    () => getRouteConversationId(pathname) ?? undefined,
+    [pathname],
+  );
 
   const switchToMyChatsOnNavRef = useRef(false);
   const [panelRequestedFilter, setPanelRequestedFilter] = useState<

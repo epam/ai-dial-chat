@@ -730,6 +730,35 @@ describe('fromUpstreamRun', () => {
     expect(result.conversationId).toBeUndefined();
   });
 
+  it('keeps an empty conversation_id absent', () => {
+    const result = fromUpstreamRun({ ...baseUpstreamRun, conversation_id: '' });
+
+    expect(result.conversationId).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'literal percent escapes in the title as text',
+      'conversations/bkt/.scheduler/s1/gpt-4o__50%25 done%2FQ1__r1',
+      'conversations/bkt/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1',
+    ],
+    [
+      'spaces in the title',
+      'conversations/bkt/.scheduler/s1/gpt-4o__Report   Q4__r2',
+      'conversations/bkt/.scheduler/s1/gpt-4o__Report%20%20%20Q4__r2',
+    ],
+  ])(
+    'encodes each segment of a plain conversation_id once, keeping %s',
+    (_name, conversationId, expected) => {
+      const result = fromUpstreamRun({
+        ...baseUpstreamRun,
+        conversation_id: conversationId,
+      });
+
+      expect(result.conversationId).toBe(expected);
+    },
+  );
+
   it('projects only a string result stage', () => {
     const result = fromUpstreamRun({
       ...baseUpstreamRun,

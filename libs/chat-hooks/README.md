@@ -233,7 +233,7 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-share` \*
 - `@epam/ai-dial-skill-editor` \*
 - `@epam/ai-dial-source-panel` \*
-- `@epam/ai-dial-ui-kit` ^0.17.7
+- `@epam/ai-dial-ui-kit` ^0.17.10
 - `@epam/ai-dial-usage-dashboard` \*
 - `@modelcontextprotocol/sdk` ^1.32.2
 - `@epam/pdf-highlighter-kit` ^0.0.23
@@ -303,7 +303,7 @@ whether you need to `npm install` it.
 | `./external-services`     | `@epam/ai-dial-chat-shared`                                                                                                                         | —                                                               |
 | `./scheduled-tasks`       | `@epam/ai-dial-scheduled-tasks`                                                                                                                     | —                                                               |
 | `./project`               | `@epam/ai-dial-projects`, `@epam/ai-dial-ui-kit`, `@epam/ai-dial-chat-shared`                                                                       | —                                                               |
-| `./sharing`               | `@epam/ai-dial-share`                                                                                                                               | —                                                               |
+| `./sharing`               | `@epam/ai-dial-share`                                                                                                                               | `@epam/ai-dial-publish-panel`                                   |
 | `./attachments`           | `@epam/ai-dial-quotations`, `@epam/ai-dial-attachment-input`, `@epam/ai-dial-attachment-canvas`, `@epam/ai-dial-chat-shared`                        | —                                                               |
 | `./utils`                 | —                                                                                                                                                   | `@epam/ai-dial-chat-shared`                                     |
 | `./usage`                 | `@epam/ai-dial-usage-dashboard`, `@epam/ai-dial-chat-shared`                                                                                        | —                                                               |
@@ -1157,7 +1157,7 @@ const { usage, isLoading, usageError } = useUsageData(
 setRefreshToken((token) => token + 1);
 ```
 
-**Refresh semantics.** Changing `refreshToken` re-runs the fetch, subject to the same `enabled` gate and the same unmount cancellation. The hook owns no timer and reads no clock — the caller decides when to change the token, so a consumer that wants to refresh on a reset boundary schedules that itself. While a token-triggered re-fetch is in flight the previously resolved `usage` is retained rather than cleared, so the consumer can keep rendering the last known figures; `isLoading` still reflects the in-flight request, which lets a consumer distinguish the initial load (`isLoading && usage == null`) from a refresh and suppress a full-page spinner for the latter. If a refresh rejects, `usageError` is set and the last successful `usage` stays in place.
+**Refresh semantics.** Changing `refreshToken` re-runs the fetch, subject to the same `enabled` gate and the same unmount cancellation. The hook owns no timer and reads no clock — the caller decides when to change the token, so a consumer that wants to refresh on a reset boundary schedules that itself. While a token-triggered re-fetch is in flight the previously resolved `usage` is retained rather than cleared, so the consumer can keep rendering the last known figures; `isLoading` still reflects the in-flight request, which lets a consumer distinguish the initial load (`isLoading && usage == null`) from a refresh and suppress a full-page spinner for the latter. If a refresh rejects, `usageError` is set and the last successful `usage` stays in place; the next read that succeeds clears `usageError`, so it always describes the latest read.
 
 #### API
 
@@ -1175,7 +1175,7 @@ setRefreshToken((token) => token + 1);
 | ------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `usage`      | `UserLimitStatsResponseDto \| undefined` | The fetched stats, or `undefined` until the first response resolves. Retained across a `refreshToken`-triggered re-fetch. |
 | `isLoading`  | `boolean`                                | `true` while a fetch is in flight, including a refresh.                                                                   |
-| `usageError` | `Error \| undefined`                     | Set when the `getUserUsage` call rejects.                                                                                 |
+| `usageError` | `Error \| undefined`                     | Set when the latest `getUserUsage` call rejected; cleared when a later call succeeds.                                     |
 
 ### useOrgUnits
 
@@ -1381,7 +1381,7 @@ The pieces are exported separately for hosts that render their own banner or a u
 Fetches the two usage sources the banner and the usage dial are mapped from, each with a single scope, and returns them as a `UsageLimitsSources` pair:
 
 - `deployment`: the selected deployment's own usage (`GET /deployments/{id}/usage`). Only its token stats are read.
-- `account`: the caller's account budget and spend, an `AccountUsage` (the top level of `GET /user/usage`): its day/week/month cost stats, plus the `costObject` and `budgets` that `resolveSpendingLimitsMode` reads.
+- `account`: the caller's account budget and spend, an `AccountUsage` (the top level of `GET /user/usage`): its day/week/month cost stats, plus the `costObject` that `resolveSpendingLimitsMode` reads.
 
 A deployment-limits response (`GET /deployments/{id}/limits`) is deliberately not a source: for an application, its cost `used` adds the application's aggregated callee cost to the account spend that already contains it, so an agent's spend would be counted twice.
 
@@ -1918,11 +1918,11 @@ or a failed request is ignored. Once a new version is reported, all checks stop.
 
 ### useShareLink
 
-Resolves and manages share-link data for a DIAL Core resource: loading/error state, a stale-response guard, and re-fetch when the requested access levels change. Accepts an already-configured `ShareApi` instance from `@epam/ai-dial-chat-api-client` — the hook owns only the request lifecycle, not the client's base URL, auth, or CSRF setup.
+Resolves and manages share-link data for a DIAL Core resource: loading/error state, a stale-response guard, and re-fetch when the requested access levels change. Accepts an already-configured `ShareApi` instance from `@epam/ai-dial-chat-api-client` — the hook owns only the request lifecycle, not the client's base URL, auth, or CSRF setup. For an application or a conversation the answer also lists what the link grants besides the item, mapped here to the publish panel's dependency model. Available from the root and from `@epam/ai-dial-chat-hooks/sharing`.
 
 ```tsx
 import type { ShareApi } from '@epam/ai-dial-chat-api-client';
-import { useShareLink } from '@epam/ai-dial-chat-hooks';
+import { useShareLink } from '@epam/ai-dial-chat-hooks/sharing';
 import { ShareLinkAccess } from '@epam/ai-dial-share';
 
 const ShareLinkPanel = ({
@@ -1932,12 +1932,19 @@ const ShareLinkPanel = ({
   shareApi: ShareApi;
   itemId: string;
 }) => {
-  const { data, isLoading, error, setAccess } = useShareLink(shareApi, itemId);
+  const { data, isLoading, error, dependencies, dependencyError, setAccess } =
+    useShareLink(shareApi, itemId, undefined, {
+      resolveDependencyIconUrl: () => undefined,
+    });
 
   return (
     <div>
       {isLoading && <span>Creating link...</span>}
       {data && <input readOnly value={data.url} />}
+      {dependencies?.shared.map((dependency) => (
+        <span key={dependency.id}>{dependency.name}</span>
+      ))}
+      {dependencyError && <span>{dependencyError.code}</span>}
       <button onClick={() => setAccess([ShareLinkAccess.Edit])}>
         Allow editing
       </button>
@@ -1948,15 +1955,24 @@ const ShareLinkPanel = ({
 
 #### API
 
-**Parameters**: `useShareLink(shareApi, itemId, origin?)`
+**Parameters**: `useShareLink(shareApi, itemId, origin?, options?)`
 
-| Name       | Type                                | Description                                                                                                                                               |
-| ---------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shareApi` | `Pick<ShareApi, 'createShareLink'>` | Already-configured generated-client instance.                                                                                                             |
-| `itemId`   | `string`                            | Identifier of the resource being shared, sent as `createShareLinkDto.itemId`.                                                                             |
-| `origin`   | `string`                            | Origin the returned link is re-anchored to (the response URL keeps its path, query and hash but takes this origin). Defaults to `window.location.origin`. |
+| Name       | Type                                | Description                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shareApi` | `Pick<ShareApi, 'createShareLink'>` | Already-configured generated-client instance.                                                                                                                                                                                                                                                                                                                                                                     |
+| `itemId`   | `string`                            | Identifier of the resource being shared, sent as `createShareLinkDto.itemId`.                                                                                                                                                                                                                                                                                                                                     |
+| `origin`   | `string`                            | Origin the returned link is re-anchored to (the response URL keeps its path, query and hash but takes this origin). Defaults to `window.location.origin`.                                                                                                                                                                                                                                                         |
+| `options`  | `UseShareLinkOptions`               | Optional host inputs. `resolveDependencyIconUrl(dto: ResourceDependencyDto) => string \| undefined` gives a dependency a displayable icon URL; omit it when the host shows no icons. `includeDependencies` (default `true`) leaves a conversation's agents, toolsets and skills out of the link when `false`; a change requests a new link with the access last asked for and keeps the previous lists meanwhile. |
 
-**Returns** (`UseShareLinkResult`): `{ data, isLoading, error, setAccess }` — `data` is `ShareLinkData | undefined`, `setAccess` takes a `ShareLinkAccess[]` and triggers a re-fetch. The initial request, and the one after every `itemId` change, asks for `[ShareLinkAccess.View]`; `isLoading` is `true` while the latest request is in flight.
+A new `resolveDependencyIconUrl` function (a host's lookup usually changes identity whenever its lists refresh) only re-maps `dependencies`; it never starts another request and never creates another link.
+
+**Returns** (`UseShareLinkResult`): `{ data, isLoading, error, dependencies, dependencyError, setAccess }`:
+
+- `data` is `ShareLinkData | undefined`, and `setAccess` takes a `ShareLinkAccess[]` and triggers a re-fetch. The initial request, and the one after every `itemId` change, asks for `[ShareLinkAccess.View]`; `isLoading` is `true` while the latest request is in flight.
+- `dependencies` is `ShareDependencies | undefined`: `{ shared, notShared, isComplete, hasUnexpandedApplications }` (`hasUnexpandedApplications` is `true` when `shared` holds an application whose own dependencies were not read, and `false` when the backend does not say), each entry a `PublishDependency` (the `notShared` entries drop their `reason`). It is `undefined` when the response has no `dependencies` (any item other than an application or a conversation). It keeps its previous value while a new access level loads, and is cleared when `itemId` changes or when the request fails, so a failed request leaves no stale lists beside the error.
+- `dependencyError` is `ShareDependencyError | undefined`: `{ code, resourceUrl? }` when the request failed with the `422` answer that names an application that blocks the link (`code` is a `ShareDependencyErrorCode`: `shareDependencyNotFound` or `shareDependencyRejected` for a dependency application, `shareApplicationFileRejected` for the shared application itself, whose schema names a file that is public or belongs to someone else), and `undefined` for every other failure, which only sets `error`.
+
+The mapping lives in its own light module, so the `./sharing` entry point takes no runtime peer for it, only the type of its result: `ShareDependencies` is built from `PublishDependency` of `@epam/ai-dial-publish-panel`, which is a type-only peer of `./sharing` (see the table above). `mapResourceDependencyDto` is still exported from `./catalog` as before.
 
 ### useToolsMenu
 
@@ -2054,7 +2070,9 @@ import { useAcceptShareInvitation } from '@epam/ai-dial-chat-hooks/sharing';
 
 useAcceptShareInvitation({
   invitationId,
-  acceptInvitation: (id) => shareApi.acceptInvitation({ invitationId: id }),
+  itemId,
+  acceptInvitation: (id, hintedItemId) =>
+    shareApi.acceptInvitation({ invitationId: id, itemId: hintedItemId }),
   refreshLists: () => Promise.all([refetchDeployments(), refetchSkills()]),
   onSharedItem: mergeSharedItem,
   onSharedSkill: mergeSharedSkill,
@@ -2069,16 +2087,17 @@ useAcceptShareInvitation({
 
 **Parameters** (`UseAcceptShareInvitationOptions`):
 
-| Name               | Type                                                             | Description                                                                                 |
-| ------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `invitationId`     | `string \| undefined`                                            | Invitation id from the link; nothing is accepted while it is `undefined`.                   |
-| `acceptInvitation` | `(invitationId: string) => Promise<AcceptInvitationResponseDto>` | Already-configured accept call.                                                             |
-| `refreshLists`     | `(response) => Promise<unknown>`                                 | Optional. Refreshes the host's lists before the summaries are merged; skipped when omitted. |
-| `onSharedItem`     | `(item: DeploymentItemDto \| DialToolsetDto) => void`            | Optional. Receives `sharedDeployment ?? sharedToolset` when the backend resolved one.       |
-| `onSharedSkill`    | `(skill: SkillMetadataItemDto) => void`                          | Optional. Receives `sharedSkill` when the backend resolved one.                             |
-| `onAccepted`       | `(response: AcceptInvitationResponseDto) => void`                | Called last on success.                                                                     |
-| `onError`          | `(error: AcceptShareInvitationError) => void`                    | Called with the classified failure.                                                         |
-| `labels`           | `Partial<AcceptShareInvitationErrorLabels>`                      | Optional. Failure sentences; defaults to `DEFAULT_ACCEPT_SHARE_INVITATION_ERROR_LABELS`.    |
+| Name               | Type                                                                              | Description                                                                                                                                                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invitationId`     | `string \| undefined`                                                             | Invitation id from the link; nothing is accepted while it is `undefined`.                                                                                                                                                                                        |
+| `itemId`           | `string \| undefined`                                                             | Optional. The `item` query of the opened link: the item the link was created for, sent with the accept request so an invitation that holds several resources (an application and its dependencies) lands on that item. A link without one is accepted as before. |
+| `acceptInvitation` | `(invitationId: string, itemId?: string) => Promise<AcceptInvitationResponseDto>` | Already-configured accept call; receives the link's `itemId` hint when there is one.                                                                                                                                                                             |
+| `refreshLists`     | `(response) => Promise<unknown>`                                                  | Optional. Refreshes the host's lists before the summaries are merged; skipped when omitted.                                                                                                                                                                      |
+| `onSharedItem`     | `(item: DeploymentItemDto \| DialToolsetDto) => void`                             | Optional. Receives `sharedDeployment ?? sharedToolset` when the backend resolved one.                                                                                                                                                                            |
+| `onSharedSkill`    | `(skill: SkillMetadataItemDto) => void`                                           | Optional. Receives `sharedSkill` when the backend resolved one.                                                                                                                                                                                                  |
+| `onAccepted`       | `(response: AcceptInvitationResponseDto) => void`                                 | Called last on success.                                                                                                                                                                                                                                          |
+| `onError`          | `(error: AcceptShareInvitationError) => void`                                     | Called with the classified failure.                                                                                                                                                                                                                              |
+| `labels`           | `Partial<AcceptShareInvitationErrorLabels>`                                       | Optional. Failure sentences; defaults to `DEFAULT_ACCEPT_SHARE_INVITATION_ERROR_LABELS`.                                                                                                                                                                         |
 
 **Returns**: nothing.
 
@@ -2394,7 +2413,7 @@ When the transport reports a `StreamInterruptedError` — the connection was los
 
 **A lost generation after a reload.** When a page loads a conversation whose last message is the empty placeholder and `resumeIfAwaitingGeneration` finds nothing producing it (attach is unavailable and the stored copy is still the placeholder after the watch opens), the hook stops treating the chat as generating: `isStreaming` and `canStopStreaming` become `false`, so Regenerate, edit and sending work at once, and the message shows `generationInterruptedMessage` as its `streamErrorMessage`. This is display-only: the hook does not save the conversation. The watch keeps running up to its 5-minute bound, so an answer that is saved meanwhile replaces the message, and a generation the user starts on the path takes over. It does not apply while attach is serving a generation, to a pending background message, or when the page holds a partial answer to keep. Because the stored placeholder is unchanged, a reload runs the same check again. A generation running on another instance cannot be told apart from a lost one, so the text says the response may have been interrupted.
 
-Also exports the standalone `getConversationPath` (strips a conversation id's bucket segment and decodes it) and `isAwaitingGenerationResume` (the placeholder-detection predicate the hook is built on, which also returns `true` for a pending background message and for a live `foregroundGeneration` marker — another tab, device or participant generating the answer) for hosts that need the same checks outside the hook.
+Also exports the standalone `getConversationPath` (strips a conversation id's bucket segment and decodes the rest exactly once; pass an encoded id — a list, route or create id — never one that is already decoded, or a name that literally contains `%2F` changes) and `isAwaitingGenerationResume` (the placeholder-detection predicate the hook is built on, which also returns `true` for a pending background message and for a live `foregroundGeneration` marker — another tab, device or participant generating the answer) for hosts that need the same checks outside the hook.
 
 `generationPersistenceErrorMessage?: string` supplies a host-translated warning
 when the server reports a failed terminal save or a terminal reload still
@@ -3156,7 +3175,45 @@ It is an optional peer in the package manifest, but must be installed when loadi
 either entry point; optional means hosts using other feature subpaths can omit it.
 The root retains its broader feature-peer requirements listed above.
 
-Four pure functions turning `useUsageData`'s already-fetched `UserLimitStatsResponseDto` into the normalized display models `@epam/ai-dial-usage-dashboard`'s `UsageLimitCardGroup`, `SpendingBudgetsSection` and `ModelLimitsSection` render. This is the narrow, explicitly justified DIAL-Core-response-adapter exception recorded in AGENTS.md §Library isolation: the adaptation is driven entirely by the generated response's own shape (the unlimited sentinel, status thresholds, field names), fully characterized by an existing test suite, and consumed identically by every DIAL-Core-backed chat application this library serves. Every user-visible string is produced by a caller-supplied `t` function matching i18next's `TFunction` signature, and every host-specific concern (icon-URL construction, locale resolution, date/time formatting) arrives as a caller-supplied callback — none of the four functions imports `react-i18next`, an app context, or `Intl`.
+Four pure functions turning `useUsageData`'s already-fetched `UserLimitStatsResponseDto` (and, for `mapBudgetsToDashboard`, the `budgets` of `GET /user/budgets`) into the normalized display models `@epam/ai-dial-usage-dashboard`'s `UsageLimitCardGroup`, `SpendingBudgetsSection` and `ModelLimitsSection` render. This is the narrow, explicitly justified DIAL-Core-response-adapter exception recorded in AGENTS.md §Library isolation: the adaptation is driven entirely by the generated response's own shape (the unlimited sentinel, status thresholds, field names), fully characterized by an existing test suite, and consumed identically by every DIAL-Core-backed chat application this library serves. Every user-visible string is produced by a caller-supplied `t` function matching i18next's `TFunction` signature, and every host-specific concern (icon-URL construction, locale resolution, date/time formatting) arrives as a caller-supplied callback — none of the four functions imports `react-i18next`, an app context, or `Intl`.
+
+### BREAKING — usage budgets read from `/user/budgets`
+
+The budgets of the Usage page now come from `GET /user/budgets` (`UserBudgetsResponseDto`), not from the `budgets` array of `GET /user/usage`, which DIAL Core removes (epam/ai-dial-core#2523). Three public signatures change. No compatibility wrapper is kept: a wrapper that still read `usage.budgets` would keep the dependency DIAL Core is removing.
+
+| Export                                                 | Before                                                                                       | After                                                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mapBudgetsToDashboard`                                | `(usage: Pick<UserLimitStatsResponseDto, 'budgets' \| 'costObject'>, t, formatResetTime, …)` | `(source: { budgets: UserBudgetDto[]; costObject?: string } \| undefined, t, formatResetTime, resolveModelName)`                                              |
+| `hasConfiguredCostLimits`                              | `(usage)`; also read `usage.budgets`                                                         | `(usage, budgets: UserBudgetDto[] \| undefined)`; reads `budgets`, never `usage.budgets`, and an unmigrated `hasConfiguredCostLimits(usage)` fails to compile |
+| `SpendingLimitsEvidence` / `resolveSpendingLimitsMode` | `{ costObject?, budgets? }`; `configured` needed a `budgets` array and a `costObject`        | `{ costObject?: string }`; `configured` needs only a non-blank `costObject`                                                                                   |
+
+`resolveChargedCostObject(budgetsCostObject, usageCostObject)` is new: it returns the first non-blank of the two, so a host can prefer the `costObject` of the budgets response and fall back to the usage response of a DIAL Core that does not send it yet.
+
+```tsx
+// Before
+const mode = resolveSpendingLimitsMode(configured, usage);
+const budgets = mapBudgetsToDashboard(
+  usage,
+  t,
+  formatResetTime,
+  resolveModelName,
+);
+
+// After: pass the `getUserBudgets` body and the resolved cost object
+const costObject = resolveChargedCostObject(
+  budgetsResponse?.costObject,
+  usage?.costObject,
+);
+const mode = resolveSpendingLimitsMode(configured, { costObject });
+const budgets = mapBudgetsToDashboard(
+  { budgets: budgetsResponse?.budgets ?? [], costObject },
+  t,
+  formatResetTime,
+  resolveModelName,
+);
+```
+
+A slice of a budget that has `slices` is now its own item, keyed by the budget id and the slice value, and coverage comes from the `packages` of a budget, not from `object`. Migration: type the budgets as `UserBudgetDto[]`, pass them in, and stop reading `usage.budgets`.
 
 ### mapUsageDataToDashboard
 
@@ -3200,13 +3257,13 @@ Keep `formatResetTime` referentially stable (for example with `useCallback`) —
 
 ### hasConfiguredCostLimits
 
-Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats, or a window of any budget. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when `usage` is `undefined`, so the host guards on its own loading flag. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
+Returns `true` when at least one overall cost limit is finite: the day, week or month cost stats of `usage`, or the `day` or `month` window of any entry of `budgets` (the `budgets` of `GET /user/budgets`; its own `windows` and every slice's `windows`). `usage.budgets` is not read. A `total` at or above `2 ** 53` is the unlimited sentinel. It returns `false` when there is neither `usage` nor `budgets`, so the host guards on its own loading flags. Per-deployment cost stats (always the sentinel) and `minuteCostStats` are ignored. A host uses it to decide which columns `ModelLimitsSection` hides.
 
 ```tsx
 import { hasConfiguredCostLimits } from '@epam/ai-dial-chat-hooks/usage';
 import { ModelLimitsColumn } from '@epam/ai-dial-usage-dashboard';
 
-const hasLimits = hasConfiguredCostLimits(usage);
+const hasLimits = hasConfiguredCostLimits(usage, budgets); // budgets: UserBudgetDto[] | undefined while loading
 const hiddenColumns = useMemo(
   () => (isLoading || hasLimits ? [] : [ModelLimitsColumn.Month]),
   [isLoading, hasLimits],
@@ -3292,11 +3349,11 @@ const periodStatuses = mapOverallCostLimitsToPeriodStatuses(
 
 ### mapBudgetsToDashboard
 
-Maps the budgets charged for the caller's model calls — the `usage.budgets` entries whose `costObject` equals `usage.costObject` — into the `budgets` prop of `SpendingBudgetsSection`, in DIAL Core's order (the priority order in which a model call picks its payer). Each entry carries a Today card (`day`) and a This month card (`month`), built with exactly the same sentinel, status and reset rules as `mapUsageDataToDashboard`'s cards; DIAL Core budgets have no week window. Returns `[]` when the response carries no `costObject` or no `budgets`.
+Maps the budgets charged for the caller's model calls — the `budgets` entries of a `GET /user/budgets` response whose `costObject` equals the charged cost object — into the `budgets` prop of `SpendingBudgetsSection`, in DIAL Core's order (the priority order in which a model call picks its payer). Each item carries a Today card (`windows.day`) and a This month card (`windows.month`), built with exactly the same sentinel, status and reset rules as `mapUsageDataToDashboard`'s cards; DIAL Core budgets have no week window. Returns `[]` when `source` has no `costObject` or no `budgets` array.
 
-- `title` is a non-blank `displayName`, otherwise `policy`.
-- `coverageLabel` is `t(BUDGET_DATA_I18N_KEYS.allModels)` for `object: "*"`, `t(BUDGET_DATA_I18N_KEYS.coveredModels, { models })` for a list (each id through the host's `resolveModelName`, an unknown id kept as is), and absent when the budget reports no `object`.
-- `id` is stable and unique even when a cost object lists the same policy twice.
+- A budget with `windows` gives one item, with `id` the `budget` id. A budget with `slices` gives one item per slice, in slice order, with `id` made of the `budget` id and the `slice` value.
+- `title` is a non-blank `displayName`, otherwise the `budget` id.
+- `coverageLabel` is `t(BUDGET_DATA_I18N_KEYS.allModels)` for `packages` exactly `["*"]`, `t(BUDGET_DATA_I18N_KEYS.coveredModels, { models })` for another non-empty list (in the order of `packages`, each term through the host's `resolveModelName`, an unknown term or a `@package` term kept as is), and absent for an empty or missing `packages`.
 
 ```tsx
 import {
@@ -3305,13 +3362,16 @@ import {
 } from '@epam/ai-dial-chat-hooks/usage';
 import { SpendingBudgetsSection } from '@epam/ai-dial-usage-dashboard';
 
-const budgets = mapBudgetsToDashboard(usage, t, formatResetTime, (id) =>
-  modelNames.get(id),
+const budgets = mapBudgetsToDashboard(
+  { budgets: budgetsResponse.budgets, costObject },
+  t,
+  formatResetTime,
+  (id) => modelNames.get(id),
 );
 // <SpendingBudgetsSection budgets={budgets} labels={labels} cardLabels={cardLabels} />
 ```
 
-**Parameters**: `usage` (`Pick<UserLimitStatsResponseDto, 'budgets' | 'costObject'> | undefined`), `t`, `formatResetTime` (as for `mapUsageDataToDashboard`) and `resolveModelName` (`ResolveModelName`: `(deploymentId: string) => string | undefined`).
+**Parameters**: `source` (`{ budgets: UserBudgetDto[]; costObject?: string } | undefined`: the budgets of `GET /user/budgets` and the charged cost object, see `resolveChargedCostObject`), `t`, `formatResetTime` (as for `mapUsageDataToDashboard`) and `resolveModelName` (`ResolveModelName`: `(deploymentId: string) => string | undefined`).
 
 **Returns**: `SpendingBudgetData[]` — see `@epam/ai-dial-usage-dashboard`'s README for the shape.
 
@@ -3322,6 +3382,9 @@ Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`
 - `budgets` is DIAL Core's list in Core's order, empty until the first load succeeds.
 - `selectedBudget` is the response's `defaultBudget`, `null` when it is `null` or absent.
 - `budgetMandatory` is forwarded as received (`false` until the first load succeeds). The response's `autoBudgetSelection` is not returned: under `budgetMandatory` DIAL Core refuses a call that indicates no budget before it would pick one, so no consumer needs it.
+- `costObject` is the response's top-level `costObject`, the cost object the caller's model calls are charged to. It is `undefined` until a read succeeds and when DIAL Core omits it (spending limits off). See `resolveChargedCostObject`.
+- `hasLoaded` is `true` once any read has succeeded and stays `true` when a later read fails. Unlike `isLoading`, which is `true` on every read, it separates "not loaded yet" from "loaded and empty".
+- `loadError` is the `Error` of the latest read (a non-`Error` rejection is wrapped), or `undefined`. It stays set while the next read is in flight, is cleared when a read succeeds, and is replaced by a new `Error` when a read fails. A failed first read leaves `hasLoaded` `false`, `budgets` empty and `loadError` set.
 - A failed read keeps the last value, and a newer read supersedes an older one.
 - `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
 - `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
@@ -3334,7 +3397,15 @@ import {
   putUserDefaultBudget,
 } from './server-api/user-budgets.api';
 
-const { budgets, selectedBudget, saveDefaultBudget, reload } = useUserBudgets({
+const {
+  budgets,
+  selectedBudget,
+  costObject,
+  hasLoaded,
+  loadError,
+  saveDefaultBudget,
+  reload,
+} = useUserBudgets({
   getUserBudgets,
   putUserDefaultBudget,
 });
@@ -3371,7 +3442,8 @@ const projected = card.monthWindow
 DIAL Core does not report its `spendingLimits.mode` to the caller, so the host declares it (`SpendingLimitsMode`: `Off`, `Shadow`, `Enforce`) and these helpers decide what that means for one response. Available from the root and `./usage-limits` (they need only the generated client's types).
 
 - `parseSpendingLimitsMode(value)` returns the matching `SpendingLimitsMode`, or `Off` for anything else.
-- `resolveSpendingLimitsMode(configured, usage)` returns the effective mode: `configured` when `usage` carries a `budgets` array and a non-empty `costObject`, otherwise `Off` (DIAL Core with spending limits off, or older than epam/ai-dial-core#2284, still enforces the role cost limit).
+- `resolveSpendingLimitsMode(configured, usage)` returns the effective mode: `configured` when `usage` (a `SpendingLimitsEvidence`, `{ costObject?: string }`) carries a non-blank `costObject`, otherwise `Off` (DIAL Core with spending limits off, or older than epam/ai-dial-core#2284, still enforces the role cost limit).
+- `resolveChargedCostObject(budgetsCostObject, usageCostObject)` returns the first non-blank of the `costObject` of `GET /user/budgets` and the `costObject` of the usage or limits response, otherwise `undefined`. Pass the result to `resolveSpendingLimitsMode` (as `{ costObject }`) and to `mapBudgetsToDashboard`.
 - `omitAccountCostStats(usage)` returns a copy without the four top-level `*CostStats`, keeping every other field.
 - `withholdAccountCostInEnforce(usage, configured)` applies `omitAccountCostStats` only in an effective `Enforce`, and returns `usage` itself otherwise. In `Enforce`, DIAL Core limits model calls by budgets instead of the role cost limit, so pass its result to `mapOverallCostLimitsToPeriodStatuses` and `mapDeploymentLimitsToInput`; `useUsageLimitBanner` applies it through its `spendingLimitsMode` option.
 
@@ -4193,18 +4265,20 @@ import { apSchedulerDayToJsDay } from '@epam/ai-dial-chat-hooks';
 apSchedulerDayToJsDay(0); // 1 (Monday -> JS Monday)
 ```
 
-### safeDecodeURI / safeDecodeURIComponent / stripSurroundingSlashes / stripTrailingSlashes
+### safeDecodeURI / safeDecodeURIComponent / getResourceDisplayName / stripSurroundingSlashes / stripTrailingSlashes
 
-`safeDecodeURI`/`safeDecodeURIComponent` decode a URI-encoded path segment, returning the original string unchanged if decoding fails; `stripSurroundingSlashes` strips leading and trailing slashes from a path segment, and `stripTrailingSlashes` strips trailing ones only.
+`safeDecodeURI`/`safeDecodeURIComponent` decode a URI-encoded path segment, returning the original string unchanged if decoding fails; `getResourceDisplayName` turns a DIAL Core resource url into a display name: the last path segment, without a trailing `__version`, percent-decoded (a name without a version is returned whole); `stripSurroundingSlashes` strips leading and trailing slashes from a path segment, and `stripTrailingSlashes` strips trailing ones only.
 
 ```ts
 import {
+  getResourceDisplayName,
   safeDecodeURI,
   stripSurroundingSlashes,
   stripTrailingSlashes,
 } from '@epam/ai-dial-chat-hooks';
 
 safeDecodeURI('My%20File.txt'); // 'My File.txt'
+getResourceDisplayName('applications/bucket/Team/My%20Agent__1.0.0'); // 'My Agent'
 stripSurroundingSlashes('/reports/'); // 'reports'
 stripTrailingSlashes('/reports//'); // '/reports'
 ```
@@ -4557,7 +4631,7 @@ selectToolsetAuthStatus(toolset.authSettings, credentialsLevel);
 
 ### getToolsetFallbackName
 
-`getToolsetFallbackName(toolsetId)` returns a display name for a toolset whose metadata has not loaded: the last path segment, without its `__version` suffix, percent-decoded (kept as is when it is not valid encoding). Available from the root and `./oauth`.
+`getToolsetFallbackName(toolsetId)` returns a display name for a toolset whose metadata has not loaded: the last path segment, without its `__version` suffix, percent-decoded (kept as is when it is not valid encoding); it is `getResourceDisplayName` for a toolset id. Available from the root and `./oauth`.
 
 ```ts
 import { getToolsetFallbackName } from '@epam/ai-dial-chat-hooks/oauth';
@@ -7211,15 +7285,15 @@ const panelActiveConversationId = useActiveConversationSync({
 
 **Parameters** (`UseActiveConversationSyncParams`):
 
-| Name                     | Type                                         | Description                                                                                   |
-| ------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `activeConversationId`   | `string \| undefined`                        | The app's currently active conversation (context-space).                                      |
-| `items`                  | `ConversationListItemDto[]`                  | Raw DTOs from the API.                                                                        |
-| `refreshConversations`   | `() => Promise<void>`                        | Called when the active conversation is not found in `items`.                                  |
-| `markConversationViewed` | `(id: string) => Promise<void>`              | Called with the matching raw DTO id when the active conversation or matched identity changes. |
-| `conversationIdsMatch`   | `(a: string, b: string) => boolean`          | Equality predicate for context-space ids.                                                     |
-| `toPanelConversationId`  | `(id: string) => string`                     | Maps a DTO `id` to the panel-space identifier.                                                |
-| `shouldMarkViewed`       | `(item: ConversationListItemDto) => boolean` | Optional. Whether the matched active conversation is marked viewed; defaults to every one.    |
+| Name                     | Type                                         | Description                                                                                                                          |
+| ------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `activeConversationId`   | `string \| undefined`                        | The app's currently active conversation (context-space).                                                                             |
+| `items`                  | `ConversationListItemDto[]`                  | Raw DTOs from the API.                                                                                                               |
+| `refreshConversations`   | `() => Promise<void>`                        | Called when the active conversation is not found in `items`.                                                                         |
+| `markConversationViewed` | `(id: string) => Promise<void>`              | Called with the matching raw DTO id when the active conversation or matched identity changes.                                        |
+| `conversationIdsMatch`   | `(a: string, b: string) => boolean`          | Equality predicate for context-space ids: each DTO `id` is matched against `activeConversationId`, never against the panel-space id. |
+| `toPanelConversationId`  | `(id: string) => string`                     | Maps a DTO `id` to the panel-space identifier.                                                                                       |
+| `shouldMarkViewed`       | `(item: ConversationListItemDto) => boolean` | Optional. Whether the matched active conversation is marked viewed; defaults to every one.                                           |
 
 **Returns**: `string | undefined` — the panel-space id to highlight.
 

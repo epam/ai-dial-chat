@@ -1,6 +1,6 @@
 ## Why
 
-Every attachment in the chat is drawn by `AttachmentCard` as a 100 × 100 square tile (`libs/attachment-input/src/constants/attachment-group.ts:4`), and every list that holds those tiles fixes its own layout: a wrapping flex row or a 5-column grid in `AttachmentGroup` (`AttachmentGroup.tsx:153-156`), an auto-fill grid in `FilesSection`, a flex row in `ProjectOutputs`, `ProjectView` and `ProjectCreateForm`. A host that embeds these libs and has its own design for attachments (pg-chat wants a horizontal 58 px card with an icon, name and type line, actions that overlay the content on hover, and 2, 3 or 4 full-width columns depending on the screen) can only recolour the square tile through `styles.colors` and public class names. It cannot change the card's structure or the column layout of a list, and the libs do not know which host asks.
+Every attachment in the chat is drawn by `AttachmentCard` as a 100 × 100 square tile (`libs/attachment-input/src/constants/attachment-group.ts:4`), and every list that holds those tiles fixes its own layout: a wrapping flex row or a 5-column grid in `AttachmentGroup` (`AttachmentGroup.tsx:153-156`), an auto-fill grid in `FilesSection`, a flex row in `ProjectOutputs`, `ProjectView` and `ProjectCreateForm`. A host that embeds these libs and has its own design for attachments (for example, a horizontal 58 px card with an icon, name and type line, actions that overlay the content on hover, and 2, 3 or 4 full-width columns depending on the screen) can only recolour the square tile through `styles.colors` and public class names. It cannot change the card's structure or the column layout of a list, and the libs do not know which host asks.
 
 The shape of the card is a host decision, not a lib one, so it must be a seam in the lib rather than a second look shipped to every host.
 
@@ -22,7 +22,7 @@ Non-goals:
 - Any change to `apps/chat`; it keeps the square tile.
 - A column-count prop or a responsive grid in the libs; layout stays a class-name concern of the host.
 - Extracting the card's accessibility logic (overlay button, `aria-pressed`, live-region error) into a shared hook. A host's card owns its accessibility; revisit if hosts start duplicating it.
-- The pg-chat card and its layout constants (a host change, outside this repository).
+- The external host's card and its layout constants (a host change, outside this repository).
 
 ## Capabilities
 
@@ -68,6 +68,6 @@ Not breaking: all additions are optional props or a provider the host opts into.
 
 ## Assumptions
 
-- The first consumer is pg-chat, which already runs the change locally against built `dist` output of the four libs.
+- The first consumer is an external host, which already runs the change locally against built `dist` output of the four libs.
 - Only `AttachmentCard` is replaceable; the drag-and-drop overlay and tray container stay as they are.
 - The implementation exists on branch `feat/attachment-card-slot`; the tasks record it and what is left (release and host adoption).

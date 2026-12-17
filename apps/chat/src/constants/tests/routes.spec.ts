@@ -8,11 +8,14 @@ import {
   getProjectViewRoute,
   isConversationPagePath,
   parseProjectConversationRouteParams,
+  getRouteConversationId,
   getScheduledTaskDetailRoute,
   getScheduledTaskEditRoute,
   getSettingsTabRoute,
   normalizeConversationId,
   parseProjectRouteParams,
+  toConversationRequestId,
+  toListConversationId,
 } from '../routes';
 
 describe('normalizeConversationId', () => {
@@ -31,6 +34,41 @@ describe('normalizeConversationId', () => {
     ],
   ])('%s', (_name, { id, expected }) => {
     expect(normalizeConversationId(id)).toBe(expected);
+  });
+});
+
+describe('toListConversationId', () => {
+  it.each([
+    [
+      'encodes the plain title of a just-created conversation id',
+      {
+        id: 'bkt/gpt-4o__My chat__u',
+        expected: 'conversations/bkt/gpt-4o__My%20chat__u',
+      },
+    ],
+    [
+      'keeps an encoded route id as it is and adds the list prefix',
+      {
+        id: 'bkt/gpt-4o__My%20chat__u',
+        expected: 'conversations/bkt/gpt-4o__My%20chat__u',
+      },
+    ],
+    [
+      'keeps a list id with a literal escape as it is',
+      {
+        id: 'conversations/bkt/.scheduler/s1/gpt-4o__test%25251__r1',
+        expected: 'conversations/bkt/.scheduler/s1/gpt-4o__test%25251__r1',
+      },
+    ],
+    [
+      'returns a project conversation id unchanged',
+      {
+        id: 'projects/bkt/Q4 launch/conversations/gpt-4o__Hi__u',
+        expected: 'projects/bkt/Q4 launch/conversations/gpt-4o__Hi__u',
+      },
+    ],
+  ])('%s', (_name, { id, expected }) => {
+    expect(toListConversationId(id)).toBe(expected);
   });
 });
 
@@ -91,6 +129,70 @@ describe('getConversationRoute', () => {
     ],
   ])('%s', (_name, { id, expected }) => {
     expect(getConversationRoute(id)).toBe(expected);
+  });
+});
+
+/* A DIAL Core file name that literally contains percent escapes, and its list (encoded) id. */
+const LITERAL_ESCAPE_ID = 'bkt/gpt-4o__50%2525%20done%252FQ1__r1';
+const LITERAL_ESCAPE_PLAIN_ID = 'bkt/gpt-4o__50%25 done%2FQ1__r1';
+
+describe('getRouteConversationId', () => {
+  it('keeps a literal escape encoded instead of turning %2F into a separator', () => {
+    expect(getRouteConversationId(`/conversations/${LITERAL_ESCAPE_ID}`)).toBe(
+      LITERAL_ESCAPE_ID,
+    );
+  });
+
+  it('returns a name with spaces in its encoded form', () => {
+    expect(
+      getRouteConversationId('/conversations/bkt/gpt-4o__My%20chat__r2'),
+    ).toBe('bkt/gpt-4o__My%20chat__r2');
+  });
+
+  it('keeps an encoded quick-app deployment segment as it is', () => {
+    const id = 'bkt/applications/b/My%20App/My%20App__Hello__r3';
+    expect(getRouteConversationId(`/conversations/${id}`)).toBe(id);
+  });
+
+  it.each([
+    '/conversations/bkt/%2E%2E/x',
+    '/conversations/bkt//x',
+    '/conversations/./x',
+  ])('returns null for the traversal path %s', (pathname) => {
+    expect(getRouteConversationId(pathname)).toBeNull();
+  });
+
+  it.each(['/conversations/', '/', '/scheduled-tasks/s1'])(
+    'returns null for %s, which holds no conversation',
+    (pathname) => {
+      expect(getRouteConversationId(pathname)).toBeNull();
+    },
+  );
+
+  it('round-trips through getConversationRoute', () => {
+    const pathname = `/conversations/${LITERAL_ESCAPE_ID}`;
+    const id = getRouteConversationId(pathname);
+    expect(id && getConversationRoute(id)).toBe(pathname);
+  });
+});
+
+describe('toConversationRequestId', () => {
+  it('decodes each segment exactly once', () => {
+    expect(toConversationRequestId(LITERAL_ESCAPE_ID)).toBe(
+      LITERAL_ESCAPE_PLAIN_ID,
+    );
+  });
+
+  it('strips the conversations prefix and decodes a name with spaces', () => {
+    expect(
+      toConversationRequestId('conversations/bkt/gpt-4o__My%20chat__r2'),
+    ).toBe('bkt/gpt-4o__My chat__r2');
+  });
+
+  it('leaves an already plain id without escapes unchanged', () => {
+    expect(toConversationRequestId('bkt/gpt-4o__My chat__r2')).toBe(
+      'bkt/gpt-4o__My chat__r2',
+    );
   });
 });
 
