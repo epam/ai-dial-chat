@@ -12,4 +12,8 @@ export interface ProjectChatProjectSummary {
 export interface ProjectChatNavigationState {
   /** The project already loaded by the opening page, so the chat renders without waiting for the details. */
   project?: ProjectChatProjectSummary;
+  /** Deployment selected by the project composer that created the chat. */
+  deploymentId?: string;
+  /** Orchestrator model selected by the project composer that created the chat. */
+  orchestratorModelId?: string;
 }

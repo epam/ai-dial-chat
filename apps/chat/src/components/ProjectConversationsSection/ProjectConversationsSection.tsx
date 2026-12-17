@@ -250,7 +250,12 @@ const ProjectConversationsSection: FC<Props> = ({
           (saved) => {
             isCreated = true;
             navigate(getProjectConversationRoute(saved.id), {
-              state: { conversation: saved, project },
+              state: {
+                conversation: saved,
+                project,
+                deploymentId: selectedItemId,
+                orchestratorModelId: selectedOrchestratorModelId,
+              },
             });
           },
         );
@@ -282,6 +287,7 @@ const ProjectConversationsSection: FC<Props> = ({
       resetSkillMentions,
       seedSkillMentions,
       selectedItemId,
+      selectedOrchestratorModelId,
       selectedSkills,
       showErrorNotification,
       t,

@@ -106,6 +106,15 @@ export const ConversationPage: FC<Props> = ({
   const prefetchedOrchestratorModelId = (
     state as { orchestratorModelId?: string } | null
   )?.orchestratorModelId;
+  const initialOrchestratorModelSelection = useMemo(() => {
+    if (!prefetchedDeploymentId || !prefetchedOrchestratorModelId) {
+      return undefined;
+    }
+    return {
+      itemId: prefetchedDeploymentId,
+      modelId: prefetchedOrchestratorModelId,
+    };
+  }, [prefetchedDeploymentId, prefetchedOrchestratorModelId]);
   const [conversation, setConversation] = useState<Conversation | null>(
     prefetchedConversation,
   );
@@ -187,6 +196,7 @@ export const ConversationPage: FC<Props> = ({
   } = useOrchestratorModelPicker({
     selectedItemId: currentSelectedItemId,
     selectedDeploymentConfiguration,
+    initialSelection: initialOrchestratorModelSelection,
   });
   /*
    * `toolsMenuItems` is a new array on every render (the inline `toolIcon`

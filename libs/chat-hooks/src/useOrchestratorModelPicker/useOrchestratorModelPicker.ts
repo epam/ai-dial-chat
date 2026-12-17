@@ -9,12 +9,22 @@ import {
   ORCHESTRATOR_MODEL_PROPERTY_KEY,
 } from '../conversation/orchestrator-model-option';
 
+/** An orchestrator model pick handed off with a newly created conversation. */
+export interface InitialOrchestratorModelSelection {
+  /** Deployment the initial pick belongs to. */
+  itemId: string;
+  /** Orchestrator model id to use when the deployment exposes it. */
+  modelId: string;
+}
+
 /** Host-supplied inputs to {@link useOrchestratorModelPicker}. */
 export interface UseOrchestratorModelPickerParams {
   /** Id of the currently selected deployment, or `null` when none is selected. */
   selectedItemId: string | null;
   /** JSON-schema configuration for the selected deployment, or `null` when none. */
   selectedDeploymentConfiguration: DeploymentConfigurationSchema | null;
+  /** Initial pick handed off with a newly created conversation, when it targets the active deployment. */
+  initialSelection?: InitialOrchestratorModelSelection;
 }
 
 /** Result returned by {@link useOrchestratorModelPicker}. */
@@ -55,7 +65,11 @@ export interface UseOrchestratorModelPickerResult {
 export const useOrchestratorModelPicker = (
   params: UseOrchestratorModelPickerParams,
 ): UseOrchestratorModelPickerResult => {
-  const { selectedItemId, selectedDeploymentConfiguration } = params;
+  const {
+    selectedItemId,
+    selectedDeploymentConfiguration,
+    initialSelection,
+  } = params;
 
   const orchestratorModelOptions = useMemo(
     () => getOrchestratorModelOptions(selectedDeploymentConfiguration),
@@ -67,8 +81,18 @@ export const useOrchestratorModelPicker = (
     [selectedDeploymentConfiguration],
   );
 
-  const [selection, setSelection] = useState<string | undefined>();
+  const initialSelectionForActiveItem =
+    initialSelection?.itemId === selectedItemId ? initialSelection : undefined;
+  const initialSelectionIsValid = orchestratorModelOptions.some(
+    (option) => option.const === initialSelectionForActiveItem?.modelId,
+  );
+  const [selection, setSelection] = useState<string | undefined>(
+    initialSelectionIsValid
+      ? initialSelectionForActiveItem?.modelId
+      : undefined,
+  );
   const [selectionItemId, setSelectionItemId] = useState(selectedItemId);
+  const previousSelectedItemIdRef = useRef(selectedItemId);
 
   /*
    * Set by `presetOrchestratorModelSelection` for a pick made in the same
@@ -78,9 +102,11 @@ export const useOrchestratorModelPicker = (
   const pendingSelectionRef = useRef<{
     itemId: string;
     modelId?: string;
-  } | null>(null);
+  } | null>(initialSelectionForActiveItem ?? null);
 
   useEffect(() => {
+    if (previousSelectedItemIdRef.current === selectedItemId) return;
+    previousSelectedItemIdRef.current = selectedItemId;
     setSelection(undefined);
     setSelectionItemId(selectedItemId);
   }, [selectedItemId]);
