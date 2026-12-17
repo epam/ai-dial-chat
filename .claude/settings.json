@@ -31,16 +31,10 @@
       "Bash(npm run validate:specs:test *)",
       "Bash(npm run validate:agent-docs:test *)",
       "Bash(npm run test:file *)",
-      "Bash(npm run knip *)",
+      "Bash(npm run knip)",
       "Bash(npm exec nx show *)",
       "Bash(npm exec nx typecheck *)",
-      "Bash(npm exec nx lint *)",
       "Bash(git branch --show-current)",
-      "Bash(git show *)",
-      "Bash(git log *)",
-      "Bash(git diff *)",
-      "Bash(git status *)",
-      "Bash(git status)",
       "PowerShell(Select-String *)",
       "PowerShell(Select-Object *)",
       "PowerShell(Test-Path *)",
@@ -83,7 +77,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node scripts/session-context.mjs"
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/session-context.mjs\""
           }
         ]
       }

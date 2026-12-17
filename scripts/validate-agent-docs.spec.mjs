@@ -57,6 +57,27 @@ const FIXTURES = {
     '../../.claude/rules/sample.md\n',
   'valid/.github/instructions/sample.instructions.md':
     '../../.claude/rules/sample.md',
+  'valid/.claude/rules/sample.md': '# Rule\n',
+  // An exact target that is not there: a link to a local, git-excluded skill
+  // or rule resolves nowhere on a clean checkout.
+  'broken-missing/.agents/skills/ghost': '../../.claude/skills/ghost',
+  'broken-missing/.github/instructions/ghost.instructions.md':
+    '../../.claude/rules/ghost.md',
+  // A rule with `applyTo` and no `.github/instructions` link never reaches Copilot.
+  'broken-copilot/.claude/rules/unlinked.md':
+    "---\npaths:\n  - '**/*.ts'\napplyTo: '**/*.ts'\n---\n\n# Rule\n",
+  // Git-ignored paths never reach a clean checkout, so no link check applies:
+  // a private skill without its link, a private scoped rule without its link,
+  // and links whose targets are missing.
+  'ignored/.gitignore':
+    '/.claude/skills/local/\n/.claude/rules/local.md\n/.agents/skills/local\n/.github/instructions/local.instructions.md\n',
+  'ignored/.claude/skills/local/SKILL.md':
+    '---\nname: sample-local-skill\ndescription: Git-ignored skill fixture without its .agents link.\n---\n\nBody.\n',
+  'ignored/.claude/rules/local.md':
+    "---\npaths:\n  - '**/*.ts'\napplyTo: '**/*.ts'\n---\n\n# Rule\n",
+  'ignored/.agents/skills/local': '../../.claude/skills/missing',
+  'ignored/.github/instructions/local.instructions.md':
+    '../../.claude/rules/missing.md',
   'broken-link/.claude/skills/unlinked/SKILL.md':
     '---\nname: sample-unlinked-skill\ndescription: Skill fixture without its .agents link.\n---\n\nBody.\n',
   'broken/.claude/skills/dup-a/SKILL.md':
@@ -82,6 +103,8 @@ const FIXTURES = {
   // Same globs in a different order is still one scope.
   'valid/.claude/rules/scoped.md':
     "---\npaths:\n  - '**/*.tsx'\n  - '**/*.ts'\napplyTo: '**/*.ts,**/*.tsx'\n---\n\n# Rule\n",
+  'valid/.github/instructions/scoped.instructions.md':
+    '../../.claude/rules/scoped.md',
   // The link's content stands in for the symlink target (git on Windows
   // checks a symlink out as a text file like this one).
   'valid/.agents/skills/good': '../../.claude/skills/good',
@@ -180,6 +203,30 @@ test('rejects a link whose target is not exact', () => {
     'broken-target/.github/instructions/sample.instructions.md',
     /resolves nowhere on Linux/,
   );
+});
+
+test('rejects a link whose target is not in the repository', () => {
+  rejects('broken-missing/.agents/skills/ghost', /not in the repository/);
+  rejects(
+    'broken-missing/.github/instructions/ghost.instructions.md',
+    /not in the repository/,
+  );
+});
+
+test('rejects a rule with applyTo but no Copilot link', () =>
+  rejects(
+    'broken-copilot/.claude/rules/unlinked.md',
+    /no `\.github\/instructions\/unlinked\.instructions\.md` link/,
+  ));
+
+test('skips the link checks for git-ignored skills, rules and links', () => {
+  const result = run(
+    fixture('ignored/.claude/skills/local/SKILL.md'),
+    fixture('ignored/.claude/rules/local.md'),
+    fixture('ignored/.agents/skills/local'),
+    fixture('ignored/.github/instructions/local.instructions.md'),
+  );
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test('accepts an exact Copilot instruction link', () => {

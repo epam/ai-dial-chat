@@ -15,14 +15,18 @@ sign-in page. Node 24+ and an `npm install`ed checkout are assumed.
 secrets: check **presence** only, and name missing variables without values.
 
 ```sh
-test -f .env.local && grep -o '^[A-Z_]*=' .env.local | sort
+test -f .env.local && grep -oE '^[A-Z][A-Z0-9_]*=' .env.local | sort
 ```
 
 - No file → `cp apps/chat-api/.env.template .env.local` and ask the user to fill
   it. Never invent an identity-provider secret or a DIAL Core key.
 - Required: `AUTH_SESSION_SECRET` (`openssl rand -hex 32`),
-  `AUTH_CALLBACK_BASE_URL=http://localhost:5000`, `DIAL_CORE_URL`, and one
-  identity provider (`AUTH_<PROVIDER>_CLIENT_ID` + its secret and host).
+  `AUTH_CALLBACK_BASE_URL=http://localhost:5000`,
+  `CORS_ORIGIN=http://localhost:4207`, `DIAL_CORE_URL`, and one identity
+  provider (`AUTH_<PROVIDER>_CLIENT_ID` + its secret and host). Without
+  `CORS_ORIGIN` it falls back to `AUTH_CALLBACK_BASE_URL`, and the CSRF origin
+  check rejects every signed-in write from the `:4207` page with "Origin check
+  failed".
 - Plain-HTTP localhost needs `AUTH_COOKIE_SECURE=false`, or the session cookie
   is dropped and sign-in loops.
 - Every variable is explained in `apps/chat-api/README.md` and
