@@ -32,8 +32,8 @@ vi.mock('../../../server-api/share.api', () => ({
 }));
 
 const P = 'projects/bucket/support';
-const C1 = `${P}/conversations/c1`;
-const C2 = `${P}/conversations/c2`;
+const C1 = `${P}/.conversations/c1`;
+const C2 = `${P}/.conversations/c2`;
 
 const mocks = vi.hoisted(() => ({
   isEnabled: true,
@@ -101,7 +101,7 @@ const details = (
 
 const listing = (count = 2) => ({
   items: Array.from({ length: count }, (_, index) => ({
-    id: `${P}/conversations/c${index + 1}`,
+    id: `${P}/.conversations/c${index + 1}`,
     name: `c${index + 1}`,
     title: `Chat ${index + 1}`,
     updatedAt: 100,
@@ -183,13 +183,13 @@ describe('usePinnedProjectsPanel', () => {
           {
             id: C1,
             title: 'Chat 1',
-            href: '/projects/chat/bucket/support/conversations/c1',
+            href: '/projects/chat/bucket/support/.conversations/c1',
             isUnread: true,
           },
           {
             id: C2,
             title: 'Chat 2',
-            href: '/projects/chat/bucket/support/conversations/c2',
+            href: '/projects/chat/bucket/support/.conversations/c2',
             isUnread: true,
           },
         ],
@@ -238,7 +238,7 @@ describe('usePinnedProjectsPanel', () => {
       act(() => pinned.onSelectConversation(C1, P));
 
       expect(onOpenRoute).toHaveBeenCalledWith(
-        '/projects/chat/bucket/support/conversations/c1',
+        '/projects/chat/bucket/support/.conversations/c1',
       );
       expect(
         result.current.pinnedProjects?.projects[0].conversations[0].isUnread,
@@ -264,7 +264,7 @@ describe('usePinnedProjectsPanel', () => {
 
     it('reports the open project chat as active and shows it read', async () => {
       const { result } = renderPanel(
-        '/projects/chat/bucket/support/conversations/c1',
+        '/projects/chat/bucket/support/.conversations/c1',
       );
       const [group] = (await loadedProjects(result)).projects;
 
@@ -637,7 +637,7 @@ describe('usePinnedProjectsPanel', () => {
     });
   });
   describe('collapsed projects', () => {
-    const CHAT_ROUTE = '/projects/chat/bucket/support/conversations/c1';
+    const CHAT_ROUTE = '/projects/chat/bucket/support/.conversations/c1';
     const stored = () =>
       localStorage.getItem(StorageKey.CollapsedPinnedProjects);
     const expanded = async (result: {

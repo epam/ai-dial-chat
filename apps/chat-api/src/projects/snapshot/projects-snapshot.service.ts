@@ -56,11 +56,11 @@ export interface ProjectSnapshot {
   hasOversizedManifest: boolean;
   /** Direct children of `context/`, sorted by name. */
   contextFiles: ProjectSnapshotFile[];
-  /** Direct children of `conversations/` (project conversations), sorted by name; never inflated by a read. */
+  /** Direct children of `.conversations/` (project conversations), sorted by name; never inflated by a read. */
   conversationEntries: ProjectSnapshotFile[];
   /** Every path under `artifacts/`, nested ones included, sorted; agents write them, and a save keeps their bytes and path. */
   artifactEntries: string[];
-  /** Every other file path (nested `context/` and `conversations/` paths included); a save keeps its bytes and path. */
+  /** Every other file path (nested `context/` and `.conversations/` paths included); a save keeps its bytes and path. */
   otherEntries: string[];
   /** Inflates one entry by its archive path. */
   readEntry: (path: string) => Promise<Buffer>;

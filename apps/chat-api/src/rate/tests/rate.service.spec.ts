@@ -144,7 +144,7 @@ describe('RateService', () => {
       fetchSpy.mockResolvedValue({ ok: true } as Response);
       const service = makeService();
       const locator =
-        'projects/a1b2c3/support-quality/conversations/gpt-4o__Hi__1';
+        'projects/a1b2c3/support-quality/.conversations/gpt-4o__Hi__1';
 
       await service.rateMessage(
         { ...validDto, conversationId: locator },

@@ -89,9 +89,9 @@ Every Core call sends `getBearerAuthHeaders(accessToken)` and goes through `Dial
 - The entries are classified:
   - `PROJECT.md`;
   - `contextFiles`: direct children of `context/`, as `{ name, size }`;
-  - `conversationEntries`: direct children of `conversations/` (project conversations, see the `project-conversations-api` capability), as `{ name, size }`. They are never inflated by a read. Only the edit save (`PUT`) inflates them, to carry them into the new version;
+  - `conversationEntries`: direct children of `.conversations/` (project conversations, see the `project-conversations-api` capability), as `{ name, size }`. They are never inflated by a read. Only the edit save (`PUT`) inflates them, to carry them into the new version;
   - `artifactEntries`: every path under `artifacts/`, nested paths included, sorted. These are the files the agents of the project's chats write. They are never inflated by a read. Only the edit save (`PUT`) inflates them, to carry them into the new version;
-  - `otherEntries`: every other path, including nested paths under `context/` and `conversations/`.
+  - `otherEntries`: every other path, including nested paths under `context/` and `.conversations/`.
 - **`contentVersion`:** the snapshot SHALL compute a content version over every entry that is in neither `conversationEntries` nor `artifactEntries`. It is a SHA-256, hex-encoded and quoted like an entity tag (`"…"`), of the lines `{path}\t{crc32}\t{uncompressedSize}`, one per entry, sorted by path. The CRC-32 and size come from the ZIP central directory, so nothing is inflated. A conversation write or an artifact write therefore never changes `contentVersion`, while any write to `PROJECT.md`, `context/` or another path does.
 
 **Logging.** `log` and `warn` logs carry counts and byte totals only, never a file name, bucket or content. An unreadable archive is logged with the error's `name` only, because `yauzl`'s messages quote entry file names. At `debug` level (`LOG_LEVEL=debug`, off by default) the snapshot also logs what Core's archive held — the ETag, the archive size, whether `PROJECT.md` parsed, and every entry's path and size. `getProject` does not log Core's item metadata. File content and tokens are never logged at any level.
@@ -124,12 +124,12 @@ Every Core call sends `getBearerAuthHeaders(accessToken)` and goes through `Dial
 
 #### Scenario: Conversation entries are classified but not inflated
 
-- **WHEN** the archive contains `PROJECT.md`, `context/tickets.csv` and `conversations/gpt-4o__Q4 summary__1b2c.json` (40,000 bytes)
+- **WHEN** the archive contains `PROJECT.md`, `context/tickets.csv` and `.conversations/gpt-4o__Q4 summary__1b2c.json` (40,000 bytes)
 - **THEN** the conversation is in `conversationEntries` with size 40,000, it is not in `otherEntries`, and only `PROJECT.md` is inflated
 
 #### Scenario: A conversation write does not change contentVersion
 
-- **WHEN** two archives differ only in the bytes of `conversations/gpt-4o__Q4 summary__1b2c.json`
+- **WHEN** two archives differ only in the bytes of `.conversations/gpt-4o__Q4 summary__1b2c.json`
 - **THEN** both snapshots have the same `contentVersion` and different `etag`s
 
 #### Scenario: Artifact entries are classified but not inflated
@@ -146,6 +146,16 @@ Every Core call sends `getBearerAuthHeaders(accessToken)` and goes through `Dial
 
 - **WHEN** two archives differ only in the bytes of `context/tickets.csv`
 - **THEN** their `contentVersion`s differ
+
+#### Scenario: Former chat folder is ordinary preserved content
+
+- **WHEN** the project archive contains `conversations/old-chat` and `.conversations/new-chat`
+- **THEN** only `new-chat` is classified as a conversation, the former file is preserved as other content, and no migration or deletion occurs
+
+#### Scenario: Project save preserves hidden chats at their original paths
+
+- **WHEN** instructions or context files are edited in a project containing `.conversations/x`
+- **THEN** the atomic save retains that chat's bytes under `.conversations/x` and does not create a `conversations/x` copy
 
 ### Requirement: PROJECT.md is parsed tolerantly and the name always comes from the path
 
@@ -298,7 +308,7 @@ Status codes:
 
 #### Scenario: Conversations are counted, not returned
 
-- **WHEN** the project holds three files under `conversations/`
+- **WHEN** the project holds three files under `.conversations/`
 - **THEN** the response has `conversationCount: 3`, and no conversation name or content
 
 #### Scenario: View-only shared project is read-only
@@ -487,7 +497,7 @@ Every error code is a `ProjectCreateErrorCode` member. The enum gains `ProjectCh
 
 #### Scenario: A conversation write between read and write is retried
 
-- **WHEN** Core answers the first `uploadProjectFolder` call with `412`, and the re-read snapshot has the same `contentVersion` and newer bytes for `conversations/gpt-4o__Q4 summary__1b2c.json`
+- **WHEN** Core answers the first `uploadProjectFolder` call with `412`, and the re-read snapshot has the same `contentVersion` and newer bytes for `.conversations/gpt-4o__Q4 summary__1b2c.json`
 - **THEN** a second `uploadProjectFolder` call is made with the fresh ETag and the newer conversation bytes, and the response is `200`
 
 #### Scenario: An artifact written while editing does not fail the save
@@ -606,7 +616,7 @@ Every error code is a `ProjectCreateErrorCode` member. The enum gains `ProjectCh
    - `404` is `404`.
    - Other errors go through `handleDialSdkError` with context `projects.deleteProject`.
 
-Deleting a project deletes its `conversations/` and `artifacts/` with it. Neither is part of `contentVersion`, so an output an agent wrote after the caller read the project does not make the delete answer `409`: it is deleted with the project, as a conversation written meanwhile is. On success it calls `UserConfigService.removeProjectPin(id, …)` as a best effort, and answers `204`.
+Deleting a project deletes its `.conversations/` and `artifacts/` with it. Neither is part of `contentVersion`, so an output an agent wrote after the caller read the project does not make the delete answer `409`: it is deleted with the project, as a conversation written meanwhile is. On success it calls `UserConfigService.removeProjectPin(id, …)` as a best effort, and answers `204`.
 
 Example request:
 
@@ -732,9 +742,9 @@ Only the caller's own file is changed. A share recipient's entry under the old i
 
 #### Scenario: Rename re-keys the entry
 
-- **GIVEN** the owner's file maps `projects/a1b2c3/q4/conversations/c1` to `sha256:1` under `projects/a1b2c3/q4`
+- **GIVEN** the owner's file maps `projects/a1b2c3/q4/.conversations/c1` to `sha256:1` under `projects/a1b2c3/q4`
 - **WHEN** the owner renames the project to `q4-final`
-- **THEN** the file maps `projects/a1b2c3/q4-final/conversations/c1` to `sha256:1` under `projects/a1b2c3/q4-final`, and no `projects/a1b2c3/q4` key remains
+- **THEN** the file maps `projects/a1b2c3/q4-final/.conversations/c1` to `sha256:1` under `projects/a1b2c3/q4-final`, and no `projects/a1b2c3/q4` key remains
 
 #### Scenario: A read-state failure does not fail the delete
 

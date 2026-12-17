@@ -232,10 +232,10 @@ export interface ProjectsApiClient {
 }
 
 const PROJECTS_SEGMENT = 'projects';
-const CONVERSATIONS_SEGMENT = 'conversations';
+const CONVERSATIONS_SEGMENT = '.conversations';
 
 /**
- * Splits a project conversation id `projects/{bucket}/{projectPath…}/conversations/{name}`
+ * Splits a project conversation id `projects/{bucket}/{projectPath…}/.conversations/{name}`
  * into the project id and the conversation file name; `null` for any other id.
  */
 export const splitProjectConversationId = (

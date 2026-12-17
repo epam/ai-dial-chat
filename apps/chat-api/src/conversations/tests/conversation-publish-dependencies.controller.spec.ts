@@ -99,7 +99,7 @@ describe('ConversationPublishDependenciesController (integration)', () => {
   it('rejects a project conversation locator with 400', async () => {
     await request(app.getHttpServer())
       .get('/api/v1/conversations/publish-dependencies')
-      .query({ path: 'projects/bucket-1/p-1/conversations/c-1' })
+      .query({ path: 'projects/bucket-1/p-1/.conversations/c-1' })
       .expect(400);
   });
 });

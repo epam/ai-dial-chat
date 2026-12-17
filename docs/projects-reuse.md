@@ -46,6 +46,13 @@ so the host maps each to its own message.
 
 ## What stays in the host
 
+Project chat IDs use `projects/{bucket}/{projectPath}/.conversations/{name}`.
+The configured requests recognise only that terminal folder; the former
+`conversations/` folder is not an alias and is not migrated. The host keeps
+its existing stream base path and route builders. The project data source
+still polls for updates and marks viewed chats through the host's serialized
+writer; the folder convention does not change that behavior.
+
 DIAL Chat does not currently expose Publish in the project page or the pinned
 project sidebar menu. Both entry points omit it until project publishing is
 supported, and the page has no unreachable publish-panel state or import.

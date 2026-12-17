@@ -400,35 +400,41 @@ Route paths are declared once in the `ROUTES` enum
 `AppRoot.tsx`; build parameterized paths with the helpers in
 `src/constants/routes.ts` rather than by string concatenation.
 
-| Route                                 | Page                                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `/`                                   | Active conversation (or the new-chat composer)                                             |
-| `/conversations/:id`                  | A specific conversation                                                                    |
-| `/conversations/shared/:invitationId` | Accept a shared-conversation invitation                                                    |
-| `/catalog`                            | Entity catalog                                                                             |
-| `/catalog/shared/:invitationId`       | Accept a shared-entity invitation                                                          |
-| `/apps-editor`                        | Application editor                                                                         |
-| `/toolset-editor`                     | Toolset editor                                                                             |
-| `/toolset-editor/callback`            | Registered OAuth redirect for toolset IdPs                                                 |
-| `/custom-app-editor`                  | Custom application editor                                                                  |
-| `/prompt-editor`                      | Prompt editor                                                                              |
-| `/skill-editor`                       | Skill editor                                                                               |
-| `/auth/toolset-signin`                | Interactive toolset sign-in                                                                |
-| `/files`                              | DIAL file manager                                                                          |
-| `/settings`, `/settings/:tab`         | Settings page with its tab rail                                                            |
-| `/usage`                              | Usage page (limits and spend)                                                              |
-| `/projects`                           | Projects list (feature-gated)                                                              |
-| `/projects/new`                       | Create a project                                                                           |
-| `/projects/view/:bucket/*`            | Project view                                                                               |
-| `/projects/edit/:bucket/*`            | Edit a project                                                                             |
-| `/projects/chat/:bucket/*`            | A conversation inside a project                                                            |
-| `/projects/shared/:invitationId`      | Accept a shared-project invitation                                                         |
-| `/scheduled-tasks`                    | Scheduled tasks list (feature-gated)                                                       |
-| `/scheduled-tasks/new`                | Create a scheduled task                                                                    |
-| `/scheduled-tasks/:scheduleId`        | Scheduled task detail and run history                                                      |
-| `/scheduled-tasks/:scheduleId/edit`   | Edit a scheduled task                                                                      |
-| `/login`                              | Login entry point                                                                          |
-| `/overlay-close`                      | Closes the overlay's external sign-in window (declared in `AppRoot.tsx`, outside `ROUTES`) |
+| Route                                 | Page                                           |
+| ------------------------------------- | ---------------------------------------------- |
+| `/`                                   | Active conversation (or the new-chat composer) |
+| `/conversations/:id`                  | A specific conversation                        |
+| `/conversations/shared/:invitationId` | Accept a shared-conversation invitation        |
+| `/catalog`                            | Entity catalog                                 |
+| `/catalog/shared/:invitationId`       | Accept a shared-entity invitation              |
+| `/apps-editor`                        | Application editor                             |
+| `/toolset-editor`                     | Toolset editor                                 |
+| `/toolset-editor/callback`            | Registered OAuth redirect for toolset IdPs     |
+| `/custom-app-editor`                  | Custom application editor                      |
+| `/prompt-editor`                      | Prompt editor                                  |
+| `/skill-editor`                       | Skill editor                                   |
+| `/auth/toolset-signin`                | Interactive toolset sign-in                    |
+| `/files`                              | DIAL file manager                              |
+| `/settings`, `/settings/:tab`         | Settings page with its tab rail                |
+| `/usage`                              | Usage page (limits and spend)                  |
+| `/projects`                           | Projects list (feature-gated)                  |
+| `/projects/new`                       | Create a project                               |
+| `/projects/view/:bucket/*`            | Project view                                   |
+| `/projects/edit/:bucket/*`            | Edit a project                                 |
+| `/projects/chat/:bucket/*`            | A conversation inside a project                |
+| `/projects/shared/:invitationId`      | Accept a shared-project invitation             |
+
+Project chat IDs are `projects/{bucket}/{projectPath}/.conversations/{name}`.
+Build their links with `getProjectConversationRoute`; the resulting route is
+`/projects/chat/{bucket}/{projectPath}/.conversations/{name}` with each segment
+URL-encoded. Former `conversations/` project-chat links are not aliases. BFF
+endpoints remain under `/api/v1/projects/:id/conversations`.
+| `/scheduled-tasks` | Scheduled tasks list (feature-gated) |
+| `/scheduled-tasks/new` | Create a scheduled task |
+| `/scheduled-tasks/:scheduleId` | Scheduled task detail and run history |
+| `/scheduled-tasks/:scheduleId/edit` | Edit a scheduled task |
+| `/login` | Login entry point |
+| `/overlay-close` | Closes the overlay's external sign-in window (declared in `AppRoot.tsx`, outside `ROUTES`) |
 
 Pages are lazy-loaded behind `Suspense` and wrapped in a `RouteErrorBoundary`,
 so a failure in one route does not take the shell down.

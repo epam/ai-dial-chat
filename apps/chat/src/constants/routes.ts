@@ -90,11 +90,11 @@ export const getProjectEditRoute = (id: string): string =>
   buildProjectRoute(PROJECT_EDIT_ROUTE_BASE, id);
 
 const PROJECT_CHAT_ROUTE_BASE = `${ROUTES.Projects}/chat`;
-const PROJECT_CONVERSATIONS_SEGMENT = 'conversations';
+const PROJECT_CONVERSATIONS_SEGMENT = '.conversations';
 
 /**
  * URL of a conversation stored inside a project, from its id
- * `projects/{bucket}/{projectPath…}/conversations/{name}`, or `/projects`
+ * `projects/{bucket}/{projectPath…}/.conversations/{name}`, or `/projects`
  * when the id is not that shape or has an unsafe segment.
  */
 export const getProjectConversationRoute = (conversationId: string): string => {
@@ -111,9 +111,9 @@ export const getProjectConversationRoute = (conversationId: string): string => {
 /**
  * Rebuilds the project and conversation ids from the `ProjectChat` route
  * params (`:bucket` and the already-decoded splat). The splat's last segment
- * is the conversation name and the one before it must be `conversations`,
+ * is the conversation name and the one before it must be `.conversations`,
  * so a project folder named `conversations` stays unambiguous. `null` for an
- * empty or unsafe splat, or one without that `conversations` segment.
+ * empty or unsafe splat, or one without that `.conversations` segment.
  */
 export const parseProjectConversationRouteParams = (params: {
   bucket?: string;

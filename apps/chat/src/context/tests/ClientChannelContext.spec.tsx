@@ -510,7 +510,7 @@ describe('ClientChannelProvider', () => {
     mockSubscribe.mockResolvedValue({ body: stream, channelId: 'channel-1' });
 
     const { result } = renderHook(() => useClientChannel(), {
-      wrapper: makeWrapper('/projects/chat/a1b2c3/q4/conversations/x'),
+      wrapper: makeWrapper('/projects/chat/a1b2c3/q4/.conversations/x'),
     });
     createDemand(result.current);
 

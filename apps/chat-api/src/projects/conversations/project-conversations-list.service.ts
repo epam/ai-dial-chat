@@ -121,7 +121,7 @@ const mapWithConcurrency = async <T, R>(
 };
 
 /**
- * Lists the conversations stored in a project's flat `conversations/`
+ * Lists the conversations stored in a project's flat `.conversations/`
  * folder, newest first. Core cannot page this folder in display order, so
  * every listing reads the whole folder and returns all of it; the client
  * pages locally. Titles come from each body's `name`, because a renamed
@@ -201,7 +201,7 @@ export class ProjectConversationsListService {
    * Resolves the titles and read state of the named conversations, reading
    * their bodies when the title cache misses.
    * @param project - the project the conversations belong to
-   * @param names - file names under the project `conversations/` folder
+   * @param names - file names under the project `.conversations/` folder
    * @param accessToken - caller's bearer token; Core checks read access
    * @param sessionBucket - caller's own bucket, which holds their read state
    */
@@ -281,7 +281,7 @@ export class ProjectConversationsListService {
             },
           );
         if (isFailed(error, response)) {
-          /* A project without a `conversations/` folder has nothing to list. */
+          /* A project without a `.conversations/` folder has nothing to list. */
           if (response?.status === 404) return files;
           return handleDialSdkError(error, LIST_CONTEXT, this.logger, response);
         }

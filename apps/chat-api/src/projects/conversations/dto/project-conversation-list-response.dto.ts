@@ -11,15 +11,15 @@ import {
 export class ProjectConversationItemDto {
   @ApiProperty({
     description:
-      'Locator of the conversation, `projects/{bucket}/{projectPath}/conversations/{name}`; it is the conversation id.',
+      'Locator of the conversation, `projects/{bucket}/{projectPath}/.conversations/{name}`; it is the conversation id.',
     example:
-      'projects/a1b2c3/support-quality/conversations/gpt-4o__Weekly support health summary__7c1d',
+      'projects/a1b2c3/support-quality/.conversations/gpt-4o__Weekly support health summary__7c1d',
   })
   @IsString()
   id!: string;
 
   @ApiProperty({
-    description: 'File name under the project `conversations/` folder.',
+    description: 'File name under the project `.conversations/` folder.',
     example: 'gpt-4o__Weekly support health summary__7c1d',
   })
   @IsString()

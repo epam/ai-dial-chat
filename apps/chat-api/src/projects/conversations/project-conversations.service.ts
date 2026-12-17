@@ -119,7 +119,7 @@ export class ProjectConversationsService {
     this.logger.debug('Project conversation marked viewed');
   }
 
-  /** Creates `conversations/{deployment}__{title}__{uuid}` with `If-Match: *`; the trailing UUID makes a collision negligible. */
+  /** Creates `.conversations/{deployment}__{title}__{uuid}` with `If-Match: *`; the trailing UUID makes a collision negligible. */
   async createConversation(
     project: ParsedProjectId,
     dto: CreateConversationDto,
