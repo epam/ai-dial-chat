@@ -173,9 +173,10 @@ describe('ConversationShareDependenciesReader', () => {
     const result = await reader.read(CONTEXT, 'conversations/My%20Bucket/Chat');
 
     expect(result.ownerBucket).toBe('My%20Bucket');
+    // Attachment urls come back in DIAL Core's encoded form, whatever spelling the body used.
     expect(result.attachmentFileUrls).toEqual([
       'files/My%20Bucket/report.pdf',
-      'files/My Bucket/other.pdf',
+      'files/My%20Bucket/other.pdf',
     ]);
     expect(result.dependencies).toEqual([]);
   });

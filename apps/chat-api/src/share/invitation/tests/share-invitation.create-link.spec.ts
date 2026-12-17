@@ -384,10 +384,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'conversations/owner-bucket/my-chat.json',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'conversations/owner-bucket/my-chat.json',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
