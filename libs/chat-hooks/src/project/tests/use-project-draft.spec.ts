@@ -119,6 +119,25 @@ describe('useProjectDraft — create', () => {
       context: 'too many',
     });
   });
+
+  it('clears a context error and the file it names when the context files change', () => {
+    const { result } = renderDraft(create());
+    act(() =>
+      result.current.setErrors({
+        name: 'taken',
+        context: 'bad.pdf: broken',
+        contextFileName: 'bad.pdf',
+      }),
+    );
+
+    act(() => result.current.onContextFilesChange([]));
+
+    expect(result.current.errors).toEqual({
+      name: 'taken',
+      context: undefined,
+      contextFileName: undefined,
+    });
+  });
 });
 
 describe('useProjectDraft — edit', () => {

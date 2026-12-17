@@ -13,6 +13,8 @@ interface ApiErrorBody {
 export interface ApiErrorDetails {
   /** Stable domain error code supplied by the API, when present. */
   code?: string;
+  /** What the error is about (`field`), when the API names it: a form field, or a file name for a file rejection. */
+  field?: string;
   /** HTTP status code carried by the error, when available. */
   status?: number;
   /** Resolved human-readable error message, or `null` when none could be resolved. */
@@ -153,6 +155,7 @@ export const getApiErrorDetails = async (
   let bodyTraceId: string | undefined;
   let jsonBodyFailed = false;
   let code: string | undefined;
+  let field: string | undefined;
   let upstreamCode: string | undefined;
   let upstreamMessage: string | undefined;
 
@@ -164,6 +167,7 @@ export const getApiErrorDetails = async (
       message = resolveMessageFromBody(body);
       if (isRecord(body)) {
         code = typeof body.code === 'string' ? body.code : undefined;
+        field = typeof body.field === 'string' ? body.field : undefined;
         upstreamCode =
           typeof body.upstreamCode === 'string' ? body.upstreamCode : undefined;
         upstreamMessage =
@@ -199,6 +203,7 @@ export const getApiErrorDetails = async (
     message,
     traceId,
     ...(code ? { code } : {}),
+    ...(field ? { field } : {}),
     ...(upstreamCode ? { upstreamCode } : {}),
     ...(upstreamMessage ? { upstreamMessage } : {}),
   };

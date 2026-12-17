@@ -139,6 +139,63 @@ export const checkContextFiles = (
   return { accepted, rejected };
 };
 
+const CONTENT_SNIFF_BYTES = 8192;
+const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
+const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04]; // PK\x03\x04
+
+const startsWith = (bytes: Uint8Array, signature: number[]): boolean =>
+  bytes.length >= signature.length &&
+  signature.every((byte, index) => bytes[index] === byte);
+
+/*
+ * The content rules of the built-in context types — the same ones the BFF's
+ * `ProjectsCreateService` applies through `SIGNATURE_CHECKS` on create and
+ * save. The BFF cannot share code with this lib (module boundaries), so change
+ * both together. CSV has
+ * no magic number, so its check only rejects binary content (a NUL byte in the
+ * first 8 KiB). Any other extension passes.
+ */
+const CONTENT_CHECKS: Record<string, (bytes: Uint8Array) => boolean> = {
+  pdf: (bytes) => startsWith(bytes, PDF_SIGNATURE),
+  xlsx: (bytes) => startsWith(bytes, ZIP_SIGNATURE),
+  csv: (bytes) => !bytes.includes(0),
+};
+
+/* `Blob.arrayBuffer` is missing in some environments (older jsdom), so fall back to `FileReader`. */
+const readBytes = async (blob: Blob): Promise<Uint8Array> => {
+  if (typeof blob.arrayBuffer === 'function') {
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+};
+
+const hasValidContent = async (file: File): Promise<boolean> => {
+  const check = CONTENT_CHECKS[getFileExtension(file.name)];
+  if (!check) return true;
+  try {
+    return check(await readBytes(file.slice(0, CONTENT_SNIFF_BYTES)));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Resolves to the files, in input order, whose first bytes do not match their
+ * `.pdf`, `.xlsx` or `.csv` extension; a file that cannot be read counts as
+ * invalid, and every other extension passes.
+ */
+export const findInvalidContentFiles = async (
+  files: File[],
+): Promise<File[]> => {
+  const results = await Promise.all(files.map(hasValidContent));
+  return files.filter((_, index) => !results[index]);
+};
+
 /** Context files whose name contains the trimmed `query`, case-insensitively; every file for a blank query. */
 export const filterContextFileItems = <T extends { name: string }>(
   files: T[],

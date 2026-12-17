@@ -3,6 +3,7 @@ import {
   ProjectSource,
   ResponseError,
 } from '@epam/ai-dial-chat-api-client';
+import { ContextFileRejection } from '@epam/ai-dial-projects';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -240,6 +241,42 @@ describe('project hooks', () => {
         code: ProjectCreateErrorCode.NameTaken,
       });
       expect(result.current.isSubmitting).toBe(false);
+    });
+
+    it('passes on the file a create or save rejection names', async () => {
+      const fileRejection = rejection(400, {
+        code: ProjectCreateErrorCode.UnsupportedFileType,
+        field: 'bad.pdf',
+      });
+      client.createProject.mockRejectedValue(fileRejection);
+      client.updateProject.mockRejectedValue(fileRejection);
+      const { result: create } = renderHook(() => useCreateProject(client));
+      const { result: save } = renderHook(() => useSaveProject(client));
+
+      let created:
+        Awaited<ReturnType<typeof create.current.create>> | undefined;
+      let saved: Awaited<ReturnType<typeof save.current.save>> | undefined;
+      await act(async () => {
+        created = await create.current.create(
+          { name: 'q4', description: '', instructions: '' },
+          [],
+        );
+        saved = await save.current.save({
+          id: PROJECT_ID,
+          fields: { name: 'q4', description: '', instructions: '' },
+          newFiles: [],
+          removedFileNames: [],
+          contentVersion: '"cv1"',
+        });
+      });
+
+      const expected = {
+        status: 400,
+        code: ProjectCreateErrorCode.UnsupportedFileType,
+        field: 'bad.pdf',
+      };
+      expect(created).toMatchObject({ isCreated: false, ...expected });
+      expect(saved).toMatchObject({ isSaved: false, ...expected });
     });
 
     it('saves with the request and resolves the saved project', async () => {
@@ -829,6 +866,75 @@ describe('getProjectFormError', () => {
     expect(getProjectFormError(ProjectCreateErrorCode.FileTooLarge)).toEqual({
       field: ProjectFormErrorField.Context,
       reason: ProjectFormErrorReason.FilesRejected,
+    });
+  });
+
+  it.each([
+    [
+      ProjectCreateErrorCode.UnsupportedFileType,
+      'bad.pdf',
+      ContextFileRejection.InvalidContent,
+    ],
+    [
+      ProjectCreateErrorCode.UnsupportedFileType,
+      'notes.docx',
+      ContextFileRejection.UnsupportedType,
+    ],
+    [
+      ProjectCreateErrorCode.FileTooLarge,
+      'big.pdf',
+      ContextFileRejection.TooLarge,
+    ],
+    [
+      ProjectCreateErrorCode.InvalidFileName,
+      'a:b.csv',
+      ContextFileRejection.InvalidName,
+    ],
+    [
+      ProjectCreateErrorCode.DuplicateFileName,
+      'ok.csv',
+      ContextFileRejection.Duplicate,
+    ],
+  ])(
+    'names the file a %s rejection is about (%s)',
+    (code, field, fileRejection) => {
+      expect(
+        getProjectFormError(code, {
+          field,
+          allowedExtensions: ['csv', 'pdf', 'xlsx'],
+        }),
+      ).toEqual({
+        field: ProjectFormErrorField.Context,
+        reason: ProjectFormErrorReason.FilesRejected,
+        fileName: field,
+        fileRejection,
+      });
+    },
+  );
+
+  it('names no file when the rejection has none to name', () => {
+    const generic = {
+      field: ProjectFormErrorField.Context,
+      reason: ProjectFormErrorReason.FilesRejected,
+    };
+    expect(
+      getProjectFormError(ProjectCreateErrorCode.CapacityExceeded, {
+        field: 'big.pdf',
+      }),
+    ).toEqual(generic);
+    expect(
+      getProjectFormError(ProjectCreateErrorCode.UnsupportedFileType),
+    ).toEqual(generic);
+    expect(
+      getProjectFormError(ProjectCreateErrorCode.DuplicateFileName, {
+        field: 'name',
+      }),
+    ).toEqual(generic);
+    expect(
+      getProjectFormError(ProjectCreateErrorCode.NameTaken, { field: 'name' }),
+    ).toEqual({
+      field: ProjectFormErrorField.Name,
+      reason: ProjectFormErrorReason.NameTaken,
     });
   });
 

@@ -37,7 +37,10 @@ import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback
 import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { toEditorTheme } from '../../utils/color-scheme';
-import { mapProjectCreateError } from '../../utils/project-create-errors';
+import {
+  buildProjectFormErrors,
+  mapProjectCreateError,
+} from '../../utils/project-create-errors';
 import { toProjectContextFileAttachment } from '../../utils/project-file-preview';
 import NotFoundPage from '../NotFound/NotFound';
 
@@ -147,9 +150,17 @@ const ProjectCreatePage: FC = () => {
     }
     if (outcome.isAborted) return;
 
-    const fieldError = mapProjectCreateError(outcome.code);
+    const fieldError = mapProjectCreateError(outcome.code, {
+      field: outcome.field,
+      allowedExtensions,
+    });
     if (fieldError) {
-      setErrors((prev) => ({ ...prev, [fieldError.field]: t(fieldError.key) }));
+      const formErrors = buildProjectFormErrors(
+        fieldError,
+        labels.fileRejections,
+        (key) => t(key),
+      );
+      setErrors((prev) => ({ ...prev, ...formErrors }));
       return;
     }
     showErrorNotification({ message: t(ProjectsI18nKeys.CreateToastError) });
@@ -157,6 +168,8 @@ const ProjectCreatePage: FC = () => {
     values,
     newFiles,
     create,
+    allowedExtensions,
+    labels.fileRejections,
     setErrors,
     showSuccessNotification,
     showErrorNotification,

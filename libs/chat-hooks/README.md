@@ -678,6 +678,39 @@ const {
 } = useProjectDraft({ mode: ProjectDraftMode.Edit, project });
 ```
 
+`useCreateProject(client)` and `useSaveProject(client)` (root and `./project`)
+submit the form and resolve a failure as `{ isAborted, status, code, field,
+requestId }`, where `field` is the BFF's `field`: `'name'`, or the context file
+a file rejection is about. `getProjectFormError(code, { field,
+allowedExtensions })` maps a failure to the form `field` and `reason` it
+belongs to, or `null` for a toast. For `unsupported-file-type`,
+`file-too-large`, `invalid-file-name` and `duplicate-file-name` with a named
+file it also returns `fileName` and `fileRejection` (a `ContextFileRejection`
+from `@epam/ai-dial-projects`; an `unsupported-file-type` whose extension is in
+`allowedExtensions` is `InvalidContent`, since the BFF then rejected the
+content). The host formats the message, sets `errors.context` and
+`errors.contextFileName`, and the form marks that file's card.
+
+```ts
+import { getProjectFormError } from '@epam/ai-dial-chat-hooks/project';
+
+const outcome = await create(fields, files);
+if (!outcome.isCreated && !outcome.isAborted) {
+  const formError = getProjectFormError(outcome.code, {
+    field: outcome.field,
+    allowedExtensions,
+  });
+  if (formError?.fileName && formError.fileRejection) {
+    setErrors({
+      context: labels.fileRejections[formError.fileRejection]?.(
+        formError.fileName,
+      ),
+      contextFileName: formError.fileName,
+    });
+  }
+}
+```
+
 `createProjectChat(client, projectId, request, settings, onCreated)` (root and
 `./project`) creates a project chat from its first message (`request` is a
 `ConversationCreateRequest`: message, deployment, attachments, tool
@@ -4146,12 +4179,13 @@ Host-agnostic API error/trace-ID normalization. Works identically for a generate
 ```ts
 import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
 
-const { status, message, traceId, code, upstreamCode, upstreamMessage } =
+const { status, message, traceId, code, field, upstreamCode, upstreamMessage } =
   await getApiErrorDetails(error);
 ```
 
 Besides `status`, `message` and `traceId`, the result carries the body's `code`
-(a stable domain code), `upstreamCode` and `upstreamMessage` (the code and
+(a stable domain code), `field` (what the error is about: a form field, or a
+file name for a file rejection), `upstreamCode` and `upstreamMessage` (the code and
 reason of the service behind the API, when the API forwards them). Each is
 present only when the body holds it as a non-empty string. The library passes
 them through untouched — translating a code or deciding to display upstream

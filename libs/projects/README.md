@@ -158,7 +158,7 @@ Controlled New project form inside the builder-form shell: a header with a back 
 
 - **Name** is required. `validateProjectName` checks it after the field is first blurred; a host `errors.name` (for example a taken name) takes precedence, is announced as an alert, and moves focus back to the field when editable. The error is linked through `aria-describedby`. With `isNameReadOnly` (default `false`) the input gets the native `readOnly` and `disabled` attributes, so it cannot be edited and is skipped in the tab order. `onFieldChange('name', …)` is never called. `labels.nameReadOnlyHint` (default `"The project name can't be changed after creation"`) is the input's hover tooltip and renders under it as a `CaptionText` that the input's `aria-describedby` also names, keeping the explanation available on touch devices. The lib does not decide when to lock the name: the host sets the flag.
 - **Instructions** (the kit markdown editor) get a Refine with AI action when `onRefineInstructions` is supplied. The form has no description field.
-- **Context** files come from the kit `FileDropzone` (a click or a drop opens and takes the device picker) or a drag anywhere over the form. `labels.dropZoneLabel` places two link elements in its sentence: an underlined "from device" span — the whole zone opens the device picker — and, when `onPickFromFileManager` is supplied, a "file manager" button that opens the host's picker instead. `labels.dropZoneAriaLabel` names the zone's file input. `checkContextFiles` checks the optional `maxFiles` count, `maxFileBytes` and `maxTotalBytes`; each rejection, and a host `errors.context` after them, shows as the kit drop zone's `errorText` — one per line in the error color, with an error border, linked to the file input through `aria-describedby` / `aria-invalid` — and is announced. Each file renders as an `AttachmentCard` with a named remove button. When the host passes `onContextFileClick`, each card is also a button named `labels.openFileLabel(name)` (optional, defaulting to `Preview {name}`) that reports the card's `ProjectContextFile.id`, and the card whose id equals `selectedContextFileId` renders selected (`aria-pressed`); what a click opens, and where its bytes come from, is the host's decision, so the lib never loads a file. When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that reports the card's `ProjectContextFile.id`; the lib downloads nothing itself. The form shows no capacity meter.
+- **Context** files come from the kit `FileDropzone` (a click or a drop opens and takes the device picker) or a drag anywhere over the form. `labels.dropZoneLabel` places two link elements in its sentence: an underlined "from device" span — the whole zone opens the device picker — and, when `onPickFromFileManager` is supplied, a "file manager" button that opens the host's picker instead. `labels.dropZoneAriaLabel` names the zone's file input. Every added file first goes through `findInvalidContentFiles`, which rejects a `.pdf`, `.xlsx` or `.csv` file whose first bytes do not match its extension (`ContextFileRejection.InvalidContent`), then through `checkContextFiles`, which checks the optional `maxFiles` count, `maxFileBytes` and `maxTotalBytes`; each rejection, and a host `errors.context` after them, shows as the kit drop zone's `errorText` — one per line in the error color, with an error border, linked to the file input through `aria-describedby` / `aria-invalid` — and is announced. Each file renders as an `AttachmentCard` with a named remove button. While `errors.context` is set, the newly added (never a stored) file named by `errors.contextFileName` renders in the card's error state, with `errors.context` as its error title, so the user sees which file to remove. When the host passes `onContextFileClick`, each card is also a button named `labels.openFileLabel(name)` (optional, defaulting to `Preview {name}`) that reports the card's `ProjectContextFile.id`, and the card whose id equals `selectedContextFileId` renders selected (`aria-pressed`); what a click opens, and where its bytes come from, is the host's decision, so the lib never loads a file. When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that reports the card's `ProjectContextFile.id`; the lib downloads nothing itself. The form shows no capacity meter.
 - **Create** is disabled while the name is invalid, the host reports `errors.name` on an editable name (the host clears it when the name changes), a refinement is pending, or `isSubmitting` is true.
 
 The form shows no unsaved-changes dialog: leaving is the host's decision through `onBack` / `onCancel`.
@@ -232,6 +232,8 @@ import { cloneElement } from 'react';
         `${name}: not enough capacity left`,
       [ContextFileRejection.Duplicate]: (name) => `${name}: already added`,
       [ContextFileRejection.InvalidName]: (name) => `${name}: invalid name`,
+      [ContextFileRejection.InvalidContent]: (name) =>
+        `${name}: the file content doesn't match its format`,
     },
     filesAddedStatus: (count) => `${count} files added`,
     fileRemovedStatus: (name) => `${name} removed`,
@@ -540,6 +542,16 @@ const { accepted, rejected } = checkContextFiles(files, contextFiles, {
 });
 ```
 
+### findInvalidContentFiles
+
+Resolves to the incoming files, in input order, whose first bytes do not match their extension: a `.pdf` must start with `%PDF-`, an `.xlsx` with the ZIP header `PK\x03\x04`, and a `.csv` must have no NUL byte in its first 8 KiB (an empty CSV passes). It reads at most the first 8 KiB of each file. Any other extension passes, and a file that cannot be read counts as invalid. These are the rules the DIAL Chat BFF applies on create and save. `ProjectCreateForm` runs it before `checkContextFiles` and rejects each returned file with `ContextFileRejection.InvalidContent`.
+
+```ts
+import { findInvalidContentFiles } from '@epam/ai-dial-projects';
+
+const invalid = await findInvalidContentFiles(files);
+```
+
 ## Enums
 
 ### ProjectSource
@@ -556,7 +568,7 @@ Why a name was rejected: `Required` (`'required'`), `InvalidCharacters` (`'inval
 
 ### ContextFileRejection
 
-Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `UnsupportedType` (`'unsupported-type'`), `TooLarge` (`'too-large'`), `CapacityExceeded` (`'capacity-exceeded'`), `Duplicate` (`'duplicate'`), `InvalidName` (`'invalid-name'`).
+Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `UnsupportedType` (`'unsupported-type'`), `TooLarge` (`'too-large'`), `CapacityExceeded` (`'capacity-exceeded'`), `Duplicate` (`'duplicate'`), `InvalidName` (`'invalid-name'`), `InvalidContent` (`'invalid-content'`).
 
 ## Types
 
@@ -565,8 +577,8 @@ Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `Unsuppor
 - `ProjectsProps` — the props of `Projects`.
 - `ProjectsStyles`, `ProjectsColors`, `ProjectsTypography` — style overrides.
 - `ProjectCreateFormValues` — `{ name, instructions }`.
-- `ProjectCreateFormErrors` — `{ name?, context? }`, host-supplied errors.
-- `ProjectCreateFormLabels` — every string of the form, including the `nameErrors` and `fileRejections` maps.
+- `ProjectCreateFormErrors` — `{ name?, context?, contextFileName? }`, host-supplied errors; `contextFileName` names the file `context` is about.
+- `ProjectCreateFormLabels` — every string of the form, including the `nameErrors` and `fileRejections` maps; `fileRejections` may omit `TooManyFiles` (default `${name}: too many context files`) and `InvalidContent` (default `${name}: the file content doesn't match its format`).
 - `ProjectDropZoneLinks` — `{ fromDevice, fileManager? }`, the link elements `labels.dropZoneLabel` places in its sentence.
 - `ProjectCreateFormProps` — the props of `ProjectCreateForm`.
 - `ProjectCreateFormStyles`, `ProjectCreateFormColors`, `ProjectCreateFormTypography` — style overrides.
