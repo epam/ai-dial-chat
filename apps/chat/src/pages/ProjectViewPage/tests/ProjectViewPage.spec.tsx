@@ -877,7 +877,7 @@ describe('ProjectViewPage', () => {
     expect(deleteProject).toHaveBeenCalledWith(PROJECT_ID, '"cv1"');
   });
 
-  it('confirms the delete in a side panel with the catalog copy', async () => {
+  it('confirms the delete of a project without chats in a side panel with the catalog copy', async () => {
     renderAt();
     await screen.findByRole('heading', { level: 1, name: 'q4' });
 
@@ -894,6 +894,31 @@ describe('ProjectViewPage', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
+      CatalogI18nKeys.DetailsDeleteConsequenceSharedConfigurations,
+      CatalogI18nKeys.DetailsDeleteConsequenceUsersLoseAccess,
+      BasicI18nKeys.ConsequenceCannotBeUndone,
+    ]);
+  });
+
+  it('says first that the project chats are deleted with it', async () => {
+    vi.mocked(getProject).mockResolvedValue(details({ conversationCount: 2 }));
+    renderAt();
+    await screen.findByRole('heading', { level: 1, name: 'q4' });
+
+    const menu = await openMenu();
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: ButtonsI18nKeys.Delete }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: ButtonsI18nKeys.Delete,
+    });
+
+    expect(
+      within(drawer)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      ProjectsI18nKeys.ActionsDeleteChatsConsequence,
       CatalogI18nKeys.DetailsDeleteConsequenceSharedConfigurations,
       CatalogI18nKeys.DetailsDeleteConsequenceUsersLoseAccess,
       BasicI18nKeys.ConsequenceCannotBeUndone,
