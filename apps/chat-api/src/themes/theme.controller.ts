@@ -14,7 +14,7 @@ const SVG_MIME_TYPE = 'image/svg+xml';
  * Controller for theme-related endpoints.
  *
  * Provides access to theme configuration and icon resources from an external themes service.
- * Rate limiting: 100 requests per minute (global), with custom limits per endpoint.
+ * chat-api applies no rate limiting of its own to these endpoints.
  */
 @Public()
 @ApiTags('themes')

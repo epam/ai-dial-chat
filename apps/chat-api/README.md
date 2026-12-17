@@ -139,7 +139,6 @@ storage-failure case. See [architecture](../../docs/architecture.md#sse-streamin
 - 🗄️ In-memory caching (5-minute TTL)
 - 🔒 Security headers (helmet middleware)
 - 🗜️ Brotli/gzip for JSON responses of 1 KB and more; SSE streams, ranged responses, proxied files and static assets go out uncompressed
-- 🚦 Rate limiting (100 req/min default, per-endpoint overrides)
 - 📊 Request metrics logging
 - 🔭 OpenTelemetry traces, logs, and Prometheus-compatible metrics (opt-in, see [Observability](#observability))
 
@@ -2235,7 +2234,7 @@ apps/chat-api/src/
 ```
 
 Each domain folder follows the same NestJS layout: a thin controller carrying
-`@ApiTags` / `@ApiOperation` / `@ApiResponse` / `@Throttle`, a service holding the
+`@ApiTags` / `@ApiOperation` / `@ApiResponse`, a service holding the
 logic with `Logger` and `ConfigService` injected, DTO classes with
 `class-validator` and `@ApiProperty` metadata, and co-located `*.spec.ts` tests.
 
@@ -2252,7 +2251,7 @@ The API returns appropriate HTTP status codes:
 | `404`  | Resource Not Found                                                  |
 | `413`  | Payload Too Large (upload exceeds the configured byte limit)        |
 | `422`  | Unprocessable Entity (archive/skill upload fails entry limits)      |
-| `429`  | Too Many Requests (throttled)                                       |
+| `429`  | Too Many Requests (DIAL Core quota, or a full bounded local queue)  |
 | `502`  | Bad Gateway (external service error)                                |
 | `503`  | Service Unavailable (timeout, unreachable, or unconfigured feature) |
 
@@ -2430,7 +2429,7 @@ so the chat accepts it only from its own iframe's window and clamps it.
 - **Session Security**: Encrypted session cookie, `HttpOnly` + `Secure` + `SameSite=Lax`, `__Host-` prefixed when host-scoped, with CSRF protection on state-changing requests
 - **Security Headers**: Helmet middleware with CSP, HSTS, and other security headers; `script-src` permits WebAssembly compilation for the OOXML attachment viewer without permitting JavaScript `eval`, and both `frame-ancestors` and `frame-src` are driven by `ALLOWED_IFRAME_ORIGINS`. `Referrer-Policy` is set to `strict-origin-when-cross-origin` (Helmet's `no-referrer` default is overridden) so that origins the chat app embeds in an iframe — e.g. the MCP app sandbox — still receive a `Referer` header to validate against their own host allowlist. Local HTTP smoke mode (`AUTH_COOKIE_SECURE=false`) disables HSTS and CSP `upgrade-insecure-requests`
 - **CORS Configuration**: Restricted to configured origin with credentials support
-- **Rate Limiting**: Throttling to prevent abuse (100 req/min default, customizable per endpoint)
+- **Rate Limiting**: chat-api applies none of its own. DIAL Core's limits apply and surface as `429`; only a few bounded local queues, such as content sources, answer `429` themselves
 - **Secret Hygiene**: Tokens, refresh tokens, and cookie payloads are never logged
 
 ### Performance
@@ -2478,8 +2477,7 @@ classification, versioning and upload-verification rules.
 
 Tests are co-located as `*.spec.ts` next to the source — `@nestjs/testing` for
 units, `supertest` for e2e. A domain's tests cover the happy path, every thrown
-exception, validation rejections (including path traversal), and the rate-limit
-boundary.
+exception, and validation rejections (including path traversal).
 
 A test that depends on an environment variable stubs it with `vi.stubEnv` in a
 scoped `describe` whose `afterEach` calls `vi.unstubAllEnvs()`: NestJS
@@ -2695,7 +2693,7 @@ processors, no additional listening port, and no outbound network calls for tele
 - **Prometheus endpoint**: when the `prometheus` metrics exporter is selected, a dedicated,
   unauthenticated HTTP listener starts (default `127.0.0.1:9464`, path `/metrics`), entirely
   independent of the main application port — no new business-API route, no interaction with
-  `helmet`/CORS/rate limiting. The listener defaults to loopback-only since it has no
+  `helmet`/CORS. The listener defaults to loopback-only since it has no
   authentication of its own; a scrape agent running in the same pod/container (e.g. a sidecar)
   reaches it via `localhost`, not the pod's external IP. Set `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`
   only when the scraper genuinely runs outside the container's network namespace, and rely on a

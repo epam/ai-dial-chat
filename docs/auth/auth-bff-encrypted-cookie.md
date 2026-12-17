@@ -83,8 +83,8 @@ Each chunk uses the same `HttpOnly`, `Secure`, resolved `SameSite`, `Path=/`, an
 ### 3.4 Encryption Keys
 
 - Active key + 1–2 previous keys for rotation without forced logout.
-- 32-byte random secrets from env or KMS.
-- Recommended library: [`jose`](https://github.com/panva/jose) (`CompactEncrypt` / `compactDecrypt`) — standards-based, supports key rotation, no extra deps. Alternative: [`iron-session`](https://github.com/vvo/iron-session) ergonomic wrapper.
+- 32-byte random secrets from env — `AUTH_SESSION_SECRET` and `AUTH_SESSION_PREV_SECRET` (KMS integration is deferred; see §6).
+- Implemented with [`jose`](https://github.com/panva/jose) (`CompactEncrypt` / `compactDecrypt` in `apps/chat-api/src/auth/session/session.service.ts`).
 
 ---
 
@@ -294,7 +294,7 @@ As defense in depth for the residual window this can miss (the access token expi
 
 #### 5.2.2 Reused Verbatim by Other Domains — Custom Core API Bridge
 
-This flow is not auth-specific plumbing — every non-public route goes through the same global `SessionGuard`/`CsrfGuard` pair and the same `req.user.at` access token, regardless of domain. The disabled-by-default custom Core API bridge (`GET /api/v1/custom-api/:operationId`, `apps/chat-api/src/custom-api/`, see `apps/chat-api/README.md#custom-core-api-operations` and `openspec/changes/add-configured-core-api-operations/design.md`) is a concrete example: it introduces no new authentication mechanism, no browser-readable token endpoint, and no service/admin credential fallback. It calls Core with exactly the caller's own `req.user.at`, the same as any other authenticated BFF route, and a Core 401/403 is propagated as a sanitized error rather than retried with an elevated identity.
+This flow is not auth-specific plumbing — every non-public route goes through the same global `SessionGuard`/`CsrfGuard` pair and the same `req.user.at` access token, regardless of domain. The disabled-by-default custom Core API bridge (`GET /api/v1/custom-api/:operationId`, `apps/chat-api/src/custom-api/`, see `apps/chat-api/README.md#custom-core-api-operations` and `openspec/changes/archive/2026-10-02-add-configured-core-api-operations/design.md`) is a concrete example: it introduces no new authentication mechanism, no browser-readable token endpoint, and no service/admin credential fallback. It calls Core with exactly the caller's own `req.user.at`, the same as any other authenticated BFF route, and a Core 401/403 is propagated as a sanitized error rather than retried with an elevated identity.
 
 #### 5.2.3 Long-Running Generations and Access-Token Expiry
 
@@ -336,7 +336,7 @@ _Source: [`auth-diagrams/08-toolset-signin-interrupt.mmd`](./auth-diagrams/08-to
 
 **This is a separate flow from application OIDC login (5.1) and does not touch the session cookie.** The user is already authenticated to Chat; this flow lets DIAL Core ask that already-authenticated user to (re)supply credentials mid-completion, via a generic client-channel RPC mechanism, for either of two distinct resource kinds:
 
-- **Toolsets** — a `toolset/signin` event, handled by `apps/chat-api/src/toolsets/` (`POST /api/v1/toolsets/{name}/login|logout`). These authentication endpoints accept both bucket-qualified toolset references and bucketless platform deployment IDs, including applications configured as toolsets. The BFF derives the upstream `url` from the route parameter and percent-decodes it for Core's credential API without adding a bucket or resource prefix to platform IDs.
+- **Toolsets** — a `toolset/signin` event, handled by `apps/chat-api/src/toolsets/` (`POST /api/v1/toolsets/{toolsetName}/login|logout`). These authentication endpoints accept both bucket-qualified toolset references and bucketless platform deployment IDs, including applications configured as toolsets. The BFF derives the upstream `url` from the route parameter and percent-decodes it for Core's credential API without adding a bucket or resource prefix to platform IDs.
 - **Application external services** — an `external-service/signin` event (`params.url` identifying an `applications/{bucket}/{app}/external_services/{serviceId}` resource), handled by `apps/chat-api/src/external-services/` (`GET /api/v1/external-services/{appId}/{serviceId}`, `POST .../signin`, `POST .../signout`), proxying DIAL Core's `GET /v1/applications/{appId}/external-services/{id}` and `POST /v1/ops/external-service/signin|signout`.
 
 The client channel also recognizes `resource/consent` questions. Its parser keeps

@@ -7,7 +7,7 @@ See `proposal.md` for the motivation. What exists today, read from source:
 - **What publish carries along.** DIAL Core copies an application's `dial:file` files and relinks them (`ApplicationService.copyApplication`), and chat-api adds the application icon and the author's own conversation files to the same publication request (`PublishService.getApplicationIconUrl`, `ConversationPublishAttachmentsService.buildAddResources`). Core does not copy the prompts, skills, applications or toolsets an application references (`ApplicationSchemaService.getPrompts` / `getSkills` / `getDeployments` only feed access checks and share), and chat-api leaves a conversation's references to other users' files untouched.
 - **The schema is already annotated.** The quickapps application schema marks reference fields with `"dial:resource": true` and file fields with `"dial:file": true`; Core's `DialResourceKeyKeyword` and `DialFileKeyword` read the same markers. chat-api already fetches and caches schemas in `ApplicationSchemasService` (key `application-schemas:item:{userSub}:{schemaId}`, 60 s).
 - **Closest precedent for the shape of this feature:** publish history. A host function loads it, `mapPublishHistoryEntryDto` (`libs/chat-hooks/src/catalog/publish.ts`) maps it, `usePublishHistory` (`libs/chat-hooks/src/catalog/use-publish-history.ts`) holds the state for the app's containers, and `libs/catalog` reloads it inside `useDetailsPublish` through a `getPublishHistory` prop. Only `libs/toolset-editor` may import `@epam/ai-dial-chat-hooks` among feature libs, so `libs/catalog` takes a callback.
-- **Downstream.** `pg-ai-chat` is a Vite SPA with no backend of its own. It consumes the published packages and the generated client, with its own `server-api/publish.api.ts`. It reuses the panel and the hook; the endpoints are the shared contract.
+- **Downstream.** An external host is a Vite SPA with no backend of its own. It consumes the published packages and the generated client, with its own `server-api/publish.api.ts`. It reuses the panel and the hook; the endpoints are the shared contract.
 
 ## Goals / Non-Goals
 
@@ -78,7 +78,7 @@ No chat-api cache of the result (the schema fetch keeps its existing 60 s cache)
 
 ## Migration Plan
 
-No data migration. Ship backend and generated client first (inert), then the libs, then the hosts. `pg-ai-chat` adopts by wiring `getPublishDependencies` and the dependency labels after upgrading the packages. Rollback: remove the host wiring; the panel renders as before.
+No data migration. Ship backend and generated client first (inert), then the libs, then the hosts. An external host adopts by wiring `getPublishDependencies` and the dependency labels after upgrading the packages. Rollback: remove the host wiring; the panel renders as before.
 
 ## Open Questions
 
