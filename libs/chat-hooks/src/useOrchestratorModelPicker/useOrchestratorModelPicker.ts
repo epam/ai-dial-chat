@@ -31,6 +31,7 @@ export interface UseOrchestratorModelPickerResult {
   /** Restores the pick from a persisted configuration value record. */
   restoreOrchestratorModelSelection: (
     configurationValue: Record<string, unknown> | undefined,
+    itemId?: string,
   ) => void;
   /**
    * Presets the pick to apply once `selectedItemId` becomes `itemId` and
@@ -66,17 +67,8 @@ export const useOrchestratorModelPicker = (
     [selectedDeploymentConfiguration],
   );
 
-  const [selection, setSelection] = useState<string | undefined>(
-    defaultSelection,
-  );
-
-  /*
-   * As in `useToolsMenu`, the reset effect must key off the default's value,
-   * not the schema object's identity, so a host re-render with an
-   * equivalent-but-new schema object does not reset the pick.
-   */
-  const defaultSelectionRef = useRef(defaultSelection);
-  defaultSelectionRef.current = defaultSelection;
+  const [selection, setSelection] = useState<string | undefined>();
+  const [selectionItemId, setSelectionItemId] = useState(selectedItemId);
 
   /*
    * Set by `presetOrchestratorModelSelection` for a pick made in the same
@@ -89,56 +81,95 @@ export const useOrchestratorModelPicker = (
   } | null>(null);
 
   useEffect(() => {
+    setSelection(undefined);
+    setSelectionItemId(selectedItemId);
+  }, [selectedItemId]);
+
+  useEffect(() => {
     const pending = pendingSelectionRef.current;
-    if (pending && pending.itemId !== selectedItemId) {
+    if (!pending) return;
+
+    if (pending.itemId !== selectedItemId) {
       pendingSelectionRef.current = null;
-    } else if (
-      pending &&
+      return;
+    }
+
+    if (
       orchestratorModelOptions.some(
         (option) => option.const === pending.modelId,
       )
     ) {
       setSelection(pending.modelId);
+      setSelectionItemId(selectedItemId);
       pendingSelectionRef.current = null;
-      return;
     }
-    setSelection(defaultSelectionRef.current);
-  }, [selectedItemId, defaultSelection, orchestratorModelOptions]);
+  }, [selectedItemId, orchestratorModelOptions]);
 
   const onOrchestratorModelChange = useCallback(
     (modelId: string) => {
-      setSelection((prev) => {
-        const isValid = orchestratorModelOptions.some(
-          (option) => option.const === modelId,
-        );
-        return isValid ? modelId : prev;
-      });
+      const isValid = orchestratorModelOptions.some(
+        (option) => option.const === modelId,
+      );
+      if (!isValid) return;
+      setSelection(modelId);
+      setSelectionItemId(selectedItemId);
     },
-    [orchestratorModelOptions],
+    [orchestratorModelOptions, selectedItemId],
   );
 
   const presetOrchestratorModelSelection = useCallback(
     (itemId: string, modelId: string) => {
+      if (itemId === selectedItemId) {
+        onOrchestratorModelChange(modelId);
+        return;
+      }
       pendingSelectionRef.current = { itemId, modelId };
     },
-    [],
+    [onOrchestratorModelChange, selectedItemId],
   );
 
   const restoreOrchestratorModelSelection = useCallback(
-    (configurationValue: Record<string, unknown> | undefined) => {
+    (
+      configurationValue: Record<string, unknown> | undefined,
+      itemId = selectedItemId,
+    ) => {
       const restored = configurationValue?.[ORCHESTRATOR_MODEL_PROPERTY_KEY];
-      if (typeof restored !== 'string') return;
-      setSelection((prev) =>
+      const targetItemId = itemId ?? selectedItemId;
+      if (typeof restored !== 'string' || targetItemId == null) return;
+      if (targetItemId !== selectedItemId) {
+        /* Conversation loading can restore the deployment and this pick in
+         * one turn; React has not committed the new selectedItemId yet. */
+        pendingSelectionRef.current = {
+          itemId: targetItemId,
+          modelId: restored,
+        };
+        return;
+      }
+      if (
         orchestratorModelOptions.some((option) => option.const === restored)
-          ? restored
-          : prev,
-      );
+      ) {
+        pendingSelectionRef.current = null;
+        setSelection(restored);
+        setSelectionItemId(selectedItemId);
+      } else if (orchestratorModelOptions.length === 0) {
+        /* The conversation can load before its deployment schema. Keep the
+         * persisted pick until the options arrive, then the reset effect
+         * applies it instead of leaving the selector on the schema default. */
+        pendingSelectionRef.current = {
+          itemId: targetItemId,
+          modelId: restored,
+        };
+      }
     },
-    [orchestratorModelOptions],
+    [orchestratorModelOptions, selectedItemId],
   );
 
+  const currentSelection =
+    selectionItemId === selectedItemId
+      ? (selection ?? defaultSelection)
+      : defaultSelection;
   const selectedOrchestratorModelId =
-    orchestratorModelOptions.length === 0 ? undefined : selection;
+    orchestratorModelOptions.length === 0 ? undefined : currentSelection;
 
   const orchestratorModelConfigurationValue = useMemo(
     (): Record<'orchestrator_model', string> | undefined =>

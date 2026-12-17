@@ -192,6 +192,23 @@ describe('useOrchestratorModelPicker', () => {
       },
     };
 
+    it('applies the pick immediately when the preset targets the active deployment', () => {
+      const { result } = renderHook(() =>
+        useOrchestratorModelPicker(makeParams({})),
+      );
+
+      act(() => {
+        result.current.presetOrchestratorModelSelection(
+          'deploy-1',
+          'claude-sonnet-5-5',
+        );
+      });
+
+      expect(result.current.selectedOrchestratorModelId).toBe(
+        'claude-sonnet-5-5',
+      );
+    });
+
     it('applies the preset once selectedItemId switches to the preset deployment', () => {
       const initial = makeParams({ selectedItemId: 'deploy-1' });
       const { result, rerender } = renderHook(

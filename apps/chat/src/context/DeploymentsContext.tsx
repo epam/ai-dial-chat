@@ -256,8 +256,13 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
   const [selectedItemId, setSelectedItemIdState] = useState<string | null>(
     null,
   );
-  const [selectedDeploymentConfiguration, setSelectedDeploymentConfiguration] =
-    useState<DeploymentConfigurationSchema | null>(null);
+  const [
+    selectedDeploymentConfigurationState,
+    setSelectedDeploymentConfigurationState,
+  ] = useState<DeploymentConfigurationSchema | null>(null);
+  const [configurationDeploymentId, setConfigurationDeploymentId] = useState<
+    string | null
+  >(null);
   const [selectedDeploymentDetails, setSelectedDeploymentDetails] =
     useState<DeploymentDetailsDto | null>(null);
   const [isDeploymentDetailsLoading, setIsDeploymentDetailsLoading] =
@@ -593,7 +598,8 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (!resolvedSelectedDeploymentId) {
-      setSelectedDeploymentConfiguration(null);
+      setSelectedDeploymentConfigurationState(null);
+      setConfigurationDeploymentId(null);
       setSelectedDeploymentDetails(null);
       setIsDeploymentDetailsLoading(false);
       return;
@@ -610,11 +616,12 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
 
       if (signal.isCancelled) return;
 
-      setSelectedDeploymentConfiguration(
+      setSelectedDeploymentConfigurationState(
         configurationResult.status === 'fulfilled'
           ? configurationResult.value
           : null,
       );
+      setConfigurationDeploymentId(resolvedSelectedDeploymentId);
       setSelectedDeploymentDetails(
         detailsResult.status === 'fulfilled' ? detailsResult.value : null,
       );
@@ -671,6 +678,11 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
     );
     if (resolved != null) setSelectedItemIdState(resolved);
   }, []);
+
+  const selectedDeploymentConfiguration =
+    configurationDeploymentId === resolvedSelectedDeploymentId
+      ? selectedDeploymentConfigurationState
+      : null;
 
   const contextValue = useMemo(
     () => ({

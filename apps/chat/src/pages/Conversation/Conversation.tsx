@@ -100,6 +100,12 @@ export const ConversationPage: FC<Props> = ({
   const { state, pathname, search } = useLocation();
   const prefetchedConversation =
     (state as { conversation?: Conversation } | null)?.conversation ?? null;
+  const prefetchedDeploymentId = (
+    state as { deploymentId?: string } | null
+  )?.deploymentId;
+  const prefetchedOrchestratorModelId = (
+    state as { orchestratorModelId?: string } | null
+  )?.orchestratorModelId;
   const [conversation, setConversation] = useState<Conversation | null>(
     prefetchedConversation,
   );
@@ -450,6 +456,8 @@ export const ConversationPage: FC<Props> = ({
   useConversationLoader({
     conversationId,
     prefetchedConversation,
+    prefetchedDeploymentId,
+    prefetchedOrchestratorModelId,
     pathname,
     search,
     navigate,

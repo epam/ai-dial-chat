@@ -162,16 +162,18 @@ export const useModelSelector = ({
    * chip in one `SkeletonShimmer` while `isChipLoading`, which carries the wave;
    * `active={false}` keeps them static when the hook is used without it.
    *
-   * The icon sits inside the trigger button, whose own tooltip owns hover and
-   * focus, so a tooltip on the icon would never open. The unavailable notice
-   * travels to the button instead (`unavailableTooltip`). */
+   * A picked model adds a second text line to the trigger, so the agent icon
+   * grows to the combined height of both lines. The icon sits inside the
+   * trigger button, whose own tooltip owns hover and focus, so the unavailable
+   * notice travels to the button instead (`unavailableTooltip`). */
+  const selectorIconSize = 36;
   const selectorIcon: ReactNode = useMemo(
     () =>
       showPlaceholder ? (
         <Skeleton
           variant={SkeletonVariant.Circular}
-          width={DIAL_ICON_SIZE.LG}
-          height={DIAL_ICON_SIZE.LG}
+          width={selectorIconSize}
+          height={selectorIconSize}
           tone={SkeletonTone.Sunken}
           className={placeholderClassName}
           active={false}
@@ -182,10 +184,10 @@ export const useModelSelector = ({
           selectedItem?.iconUrl,
           selectedItem?.type,
           selectedItem?.displayName ?? selectedItem?.id ?? '',
-          DIAL_ICON_SIZE.LG,
+          selectorIconSize,
         )
       ),
-    [showPlaceholder, placeholderClassName, selectedItem],
+    [showPlaceholder, placeholderClassName, selectedItem, selectorIconSize],
   );
 
   /* Holds the chip's name slot while the deployments load, so the chip keeps a

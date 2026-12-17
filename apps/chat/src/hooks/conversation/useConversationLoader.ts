@@ -39,6 +39,10 @@ interface Params {
   conversationId: string | undefined;
   /** Router `state.conversation`: the snapshot of a conversation this page just created. */
   prefetchedConversation: Conversation | null;
+  /** Deployment selected in the composer that created this conversation. */
+  prefetchedDeploymentId?: string;
+  /** The orchestrator model selected in the composer that created this conversation. */
+  prefetchedOrchestratorModelId?: string;
   pathname: string;
   search: string;
   navigate: NavigateFunction;
@@ -62,6 +66,8 @@ interface Params {
   restoreOrchestratorModelForLoadedConversation: (
     id: string,
     messages: Message[],
+    deploymentId?: string,
+    orchestratorModelId?: string,
   ) => void;
   setConversation: Dispatch<SetStateAction<Conversation | null>>;
   setIsFetching: Dispatch<SetStateAction<boolean>>;
@@ -80,6 +86,8 @@ interface Params {
 export const useConversationLoader = ({
   conversationId,
   prefetchedConversation,
+  prefetchedDeploymentId,
+  prefetchedOrchestratorModelId,
   pathname,
   search,
   navigate,
@@ -148,7 +156,10 @@ export const useConversationLoader = ({
          */
         const lastDeploymentId = getLastDeploymentId(result.messages);
         const modelToSelect =
-          lastDeploymentId ?? (result.assistantModelId || result.model.id);
+          prefetchedDeploymentId ??
+          lastDeploymentId ??
+          result.assistantModelId ??
+          result.model.id;
         if (modelToSelect) {
           restoreSelectedItemId(modelToSelect);
         }
@@ -175,7 +186,12 @@ export const useConversationLoader = ({
         }
 
         restoreToolsForLoadedConversation(id, result.messages);
-        restoreOrchestratorModelForLoadedConversation(id, result.messages);
+        restoreOrchestratorModelForLoadedConversation(
+          id,
+          result.messages,
+          modelToSelect,
+          prefetchedOrchestratorModelId,
+        );
 
         const lastMsg = result.messages[result.messages.length - 1];
 
@@ -212,7 +228,7 @@ export const useConversationLoader = ({
               id,
               lastMsg.content,
               withPlaceholder.messages.length - 1,
-              lastDeploymentId ?? result.model.id,
+              modelToSelect,
               lastMsg.custom_content,
               generateUUID(),
               CompletionMode.ContinueLastUser,
@@ -277,6 +293,8 @@ export const useConversationLoader = ({
       restoreSelectedItemId,
       restoreToolsForLoadedConversation,
       restoreOrchestratorModelForLoadedConversation,
+      prefetchedDeploymentId,
+      prefetchedOrchestratorModelId,
       startStream,
       resumeIfAwaitingGeneration,
       restoreBufferedGeneration,

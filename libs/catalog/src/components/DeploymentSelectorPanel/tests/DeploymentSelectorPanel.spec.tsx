@@ -884,6 +884,12 @@ describe('DeploymentSelectorPanel — "Use with" orchestrator model submenu', ()
 
     expect(await screen.findByText('Model A')).toBeTruthy();
     expect(screen.getByText('Model B')).toBeTruthy();
+    expect(screen.getByText('Use with')).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('menu')
+        .some((menu) => menu.className.includes('w-80')),
+    ).toBe(true);
   });
 
   it('marks the current pick and picking another option calls onSelectOrchestratorModel without closing the panel', async () => {

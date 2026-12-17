@@ -1,5 +1,7 @@
 import {
+  getLastDeploymentId,
   getLatestOrchestratorModelSelection,
+  ORCHESTRATOR_MODEL_PROPERTY_KEY,
   type UseOrchestratorModelPickerResult,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import type { Message } from '@epam/ai-dial-chat-shared';
@@ -17,15 +19,32 @@ interface Params {
  */
 export const useOrchestratorModelSync = ({
   restoreOrchestratorModelSelection,
-}: Params): ((id: string, messages: Message[]) => void) => {
+}: Params): ((
+  id: string,
+  messages: Message[],
+  deploymentId?: string,
+  orchestratorModelId?: string,
+) => void) => {
   const restoredIdRef = useRef<string | null>(null);
 
   return useCallback(
-    (id: string, messages: Message[]) => {
+    (
+      id: string,
+      messages: Message[],
+      deploymentId?: string,
+      orchestratorModelId?: string,
+    ) => {
       if (restoredIdRef.current === id) return;
       restoredIdRef.current = id;
+      const configurationValue = getLatestOrchestratorModelSelection(messages);
       restoreOrchestratorModelSelection(
-        getLatestOrchestratorModelSelection(messages),
+        orchestratorModelId
+          ? {
+              ...configurationValue,
+              [ORCHESTRATOR_MODEL_PROPERTY_KEY]: orchestratorModelId,
+            }
+          : configurationValue,
+        deploymentId ?? getLastDeploymentId(messages) ?? undefined,
       );
     },
     [restoreOrchestratorModelSelection],

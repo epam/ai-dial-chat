@@ -214,6 +214,11 @@ describe('ModelSelectorControl — desktop modelPickerOverlay', () => {
       );
 
       expect(screen.getByText('Claude Sonnet')).toBeTruthy();
+      expect(
+        screen
+          .getByRole('button', { name: /Select model/ })
+          .innerHTML,
+      ).toContain('width: 36px; height: 36px;');
 
       await user.hover(screen.getByRole('button', { name: /Select model/ }));
       act(() => {

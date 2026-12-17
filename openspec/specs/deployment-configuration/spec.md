@@ -71,11 +71,15 @@ Cache: results SHALL be cached in-memory for 60 seconds, keyed as `deployments:c
   - `title: string` — display label for the button
   - `'dial:widgetOptions': StarterWidgetOptions` — DIAL-specific widget options
 
+- **`OrchestratorModelOption`** — one entry in an `orchestrator_model` property's `oneOf` array:
+  - `const: string` — the deployment id to send back as the pick
+  - `title: string` — display label for the model
+
 - **`DeploymentConfigurationSchemaProperty`** — a single property within a deployment configuration JSON Schema:
   - `default?: unknown`
   - `description?: string`
   - `'dial:widget'?: string`
-  - `oneOf?: StarterOption[] | unknown[]`
+  - `oneOf?: StarterOption[] | OrchestratorModelOption[] | unknown[]`
   - `[key: string]: unknown` index signature
 
 - **`DeploymentConfigurationSchema`** — the JSON Schema object returned by the configuration endpoint:
@@ -86,12 +90,17 @@ Cache: results SHALL be cached in-memory for 60 seconds, keyed as `deployments:c
   - `isChatMessageInputDisabled?: boolean` — mapped by the backend from `dial:chatMessageInputDisabled`
   - `[key: string]: unknown` index signature
 
-All four interfaces SHALL be re-exported from `libs/chat-shared/src/index.ts`.
+All five interfaces SHALL be re-exported from `libs/chat-shared/src/index.ts`.
 
 #### Scenario: StarterOption shape matches DIAL Core API response
 
 - **WHEN** DIAL Core returns a starter `oneOf` entry such as `{ const: 1, title: "WEO US GDP projection", "dial:widgetOptions": { populateText: "What is...", submit: true, confirmationMessage: null } }`
 - **THEN** it is assignable to `StarterOption` without casting
+
+#### Scenario: OrchestratorModelOption shape matches DIAL Core API response
+
+- **WHEN** DIAL Core returns an `orchestrator_model` `oneOf` entry such as `{ const: "claude-sonnet-5-5", title: "Claude Sonnet" }`
+- **THEN** it is assignable to `OrchestratorModelOption` without casting
 
 ---
 
@@ -242,6 +251,7 @@ The `openapi.json` source SHALL include a `GET /api/v1/deployments/{deployment}/
 The system SHALL expose the deployment configuration schema (`DeploymentConfigurationSchema`) to frontend consumers for:
 1. Extracting starter options from `properties.*.oneOf` arrays (existing behavior).
 2. Extracting tool toggle metadata from every boolean property of the schema.
+3. Extracting the orchestrator model options a deployment offers from its `properties.orchestrator_model.oneOf` array, when present (see the `orchestrator-model-selection` capability).
 
 The `DeploymentsContext` SHALL continue to expose `selectedDeploymentConfiguration: DeploymentConfigurationSchema | null` unchanged. Downstream consumers (hooks, components) are responsible for interpreting specific schema properties.
 
@@ -260,3 +270,18 @@ The `DeploymentsContext` SHALL continue to expose `selectedDeploymentConfigurati
 #### Scenario: Schema with both starters and tools
 - **WHEN** the schema contains both a starter property (with `oneOf`) and a boolean tool property
 - **THEN** both starter buttons and the Tools menu item render independently without interference
+
+#### Scenario: Orchestrator model extraction from the reserved property name
+
+- **WHEN** the deployment configuration schema contains `properties.orchestrator_model` with a `oneOf` array of two or more `{const, title}` entries
+- **THEN** the orchestrator model picker extracts those entries as the deployment's offered models, as defined by the `orchestrator-model-selection` capability
+
+#### Scenario: Non-reserved oneOf properties ignored by the orchestrator model picker
+
+- **WHEN** the deployment configuration schema contains an `oneOf` property that is neither `starter`/`button` nor `orchestrator_model`
+- **THEN** that property is NOT treated as orchestrator model options
+
+#### Scenario: Schema with starters, tools, and orchestrator models
+
+- **WHEN** the schema contains a starter property (with `oneOf`), a boolean tool property, and an `orchestrator_model` property
+- **THEN** starter buttons, the Tools menu item, and the orchestrator model picker all render independently without interference

@@ -279,6 +279,8 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
               item={{ type: EntityType.Model, name: option.title }}
               showType={false}
               showVersion={false}
+              nameClassName={itemNameClassName}
+              iconSize={DIAL_ICON_SIZE.MD}
             />
           }
           onClick={() => handlePickOrchestratorModel(item.id, option.const)}
@@ -473,10 +475,26 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
                       />
                       <Dropdown
                         trigger={[DropdownTrigger.Hover, DropdownTrigger.Click]}
+                        placement="right-start"
                         overlayAriaLabel={useWithLabel}
                         renderOverlay={() => (
-                          <div role="menu" aria-label={useWithLabel}>
-                            {renderOrchestratorModelOptions(item)}
+                          <div
+                            role="menu"
+                            aria-label={useWithLabel}
+                            className="w-80 max-w-[calc(100vw-2rem)]"
+                          >
+                            <p
+                              className={mergeClasses(
+                                sectionHeadingClassName,
+                                'px-3 pt-2 pb-2 uppercase',
+                                styles.sectionHeading,
+                              )}
+                            >
+                              {useWithLabel}
+                            </p>
+                            <div className="flex flex-col gap-1 px-1 pb-1">
+                              {renderOrchestratorModelOptions(item)}
+                            </div>
                           </div>
                         )}
                       >

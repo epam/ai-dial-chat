@@ -120,7 +120,7 @@ export const ModelSelectorControl: FC<Props> = ({
 
   const caretIcon = (
     <IconChevronDown
-      size={DIAL_ICON_SIZE.SM}
+      size={DIAL_ICON_SIZE.MD}
       className={mergeClasses(
         styles.modelSelectorCaret,
         CONVERSATION_INPUT_CLASS.modelSelectorCaret,

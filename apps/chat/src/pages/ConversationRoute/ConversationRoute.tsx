@@ -485,13 +485,21 @@ const ConversationRoute: FC = () => {
          * would let the user retry and create a duplicate conversation.
          */
         navigate(getConversationRoute(conversation.id), {
-          state: { conversation: savedConversation },
+          state: {
+            conversation: savedConversation,
+            deploymentId: selectedItemId,
+            orchestratorModelId: selectedOrchestratorModelId,
+          },
         });
         throw err;
       }
 
       navigate(getConversationRoute(conversation.id), {
-        state: { conversation: savedConversation },
+        state: {
+          conversation: savedConversation,
+          deploymentId: selectedItemId,
+          orchestratorModelId: selectedOrchestratorModelId,
+        },
       });
     },
     [
@@ -500,6 +508,7 @@ const ConversationRoute: FC = () => {
       customViewer,
       toolConfigurationValue,
       orchestratorModelConfigurationValue,
+      selectedOrchestratorModelId,
       isIsolatedView,
       isolatedModelId,
       selectedSkills,
