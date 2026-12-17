@@ -98,7 +98,8 @@ A lib's first story may also need, in the same change: the `@nx/dependency-check
 `ignoredFiles` for story-only packages (as `libs/celebrations/eslint.config.mjs`),
 and, when a story imports a lib `apps/storybook/tsconfig.storybook.json` does not
 reference (`TS6307`), that lib's `tsconfig.lib.json` in `references` plus its
-project name in `nx.implicitDependencies` of `apps/storybook/package.json`.
+project name in `nx.implicitDependencies` of `apps/storybook/package.json`
+(`npm run lib:stories-excluded:test` fails naming a lib missing from either).
 Restart Storybook: a lib's first story is found only at startup.
 
 ## 4. Check and verify

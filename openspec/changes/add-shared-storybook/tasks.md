@@ -106,8 +106,8 @@ extensionless; string enums over literal unions; `/* */` for multi-line comments
 
 ## 3. Slice 3: CI and the coverage check
 
-- [ ] 3.1 `.github/workflows/pr.yml`: replace the commented `build_celebrations_storybook` block and its
-      comment with a `build_storybook` job (design D9) running
+- [x] 3.1 `.github/workflows/pr.yml`: replace the commented `build_storybook` block and its
+      comment with a `build_storybook` job (design D9), gated by a new `storybook` output of the `changes` job, running
       `npm exec nx run @epam/ai-dial-chat-storybook:build-storybook`; no artifact upload. Confirm the Nx cache key changes
       when a lib source, a story or `tools/tailwind/theme.css` changes (`inputs`, design D8).
 - [ ] 3.2 `scripts/validate-story-coverage.mjs` (design D10) using the TypeScript API to list component

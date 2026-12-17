@@ -17,11 +17,11 @@
     ".storybook/**/*.tsx",
     "../../libs/*/src/**/*.stories.ts",
     "../../libs/*/src/**/*.stories.tsx",
-    "../../libs/*/src/**/stories/**/*.ts",
-    "../../libs/*/src/**/stories/**/*.tsx",
-    "../../libs/*/src/**/stories/**/*.json",
-    "../../libs/*/src/**/test-utils/**/*.ts",
-    "../../libs/*/src/**/test-utils/**/*.tsx"
+    "../../libs/*/src/stories/**/*.ts",
+    "../../libs/*/src/stories/**/*.tsx",
+    "../../libs/*/src/stories/**/*.json",
+    "../../libs/*/src/test-utils/**/*.ts",
+    "../../libs/*/src/test-utils/**/*.tsx"
   ],
   "exclude": [
     ".storybook/tests/**",

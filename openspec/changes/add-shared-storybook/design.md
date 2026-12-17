@@ -240,9 +240,9 @@ workspace Vitest 4.
   rule is "story-only code lives in `*.stories.tsx` or `src/stories/`".
 - **Type-check.** Stories need `@storybook/react-vite` types and `moduleResolution: bundler` with the
   `@epam/source` condition. `apps/storybook/tsconfig.storybook.json` includes `.storybook/**`,
-  `../../libs/*/src/**/*.stories.{ts,tsx}`, `../../libs/*/src/**/stories/**` and `../../libs/*/src/**/test-utils/**`, and lists each
+  `../../libs/*/src/**/*.stories.{ts,tsx}`, `../../libs/*/src/stories/**` and `../../libs/*/src/test-utils/**` (the same top-level folder the ship guard excludes, so a fixture is never story code to one config and lib source to the other), and lists each
   lib's `tsconfig.lib.json` under `references` (the project is composite, so a story importing a lib source file otherwise fails with
-  TS6307; the README tells authors to add the reference for a new lib). The `@nx/js/typescript`
+  TS6307; `tools/lib-stories-excluded.spec.mjs` fails for a lib with components that is missing from the references or from `nx.implicitDependencies`). The `@nx/js/typescript`
   plugin infers a `typecheck` target from `apps/storybook/tsconfig.json`; the PR's
   `run-many -t typecheck --all` then covers every story, and the "disabled typecheck targets" guard
   (`typecheck-targets.spec.mjs`) must still pass. It replaces
@@ -260,7 +260,7 @@ workspace Vitest 4.
 
 ### D9. CI: one `build_storybook` job
 
-`pr.yml` gets a `build_storybook` job (`needs: changes`, `if: !cancelled() && needs.changes.outputs.code != 'false'`,
+`pr.yml` gets a `build_storybook` job (`needs: changes`, `if: !cancelled() && needs.changes.outputs.storybook != 'false'`,
 same checkout/setup/`npm ci` steps as the `typecheck` job) running
 `npm exec nx run @epam/ai-dial-chat-storybook:build-storybook`. This replaces the commented `build_celebrations_storybook`
 block. The reason the old job was shelved was that it cost a runner and mostly failed on celebrations-only
@@ -268,8 +268,9 @@ causes; with 28 libs a lib change is far more likely to break a story than befor
 only thing that catches Storybook-specific failures (bad import, CSS, Vite error) the TypeScript check cannot.
 Nx caching keeps unchanged PRs cheap. No artifact upload and no deployment.
 
-Open choice, defaulted: run on every code PR (as above) rather than path-filtering by changed lib. See
-Open Questions.
+The `changes` job sets `storybook` when a changed file is under `libs/`, `apps/storybook/` or `tools/tailwind/`, is a root
+`package.json` / `package-lock.json`, or is `pr.yml` itself (the `build-storybook` `inputs`); it fails open to `true`. Docs-only and
+app-only PRs skip the job.
 
 ### D10. Coverage is measured by exports, enforced with a ratchet
 

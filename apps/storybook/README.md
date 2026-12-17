@@ -86,6 +86,9 @@ every exported lib component ships a story in the same change. The recipes
 (location, titles and IDs, layout and viewport, states, fixtures, isolation,
 first story in a lib, `TS6307`, verification) are in the
 [`storybook-stories` skill](../../.claude/skills/storybook-stories/SKILL.md).
+A new UI lib must also be listed in this project's `nx.implicitDependencies` and in
+`tsconfig.storybook.json` `references`; `npm run lib:stories-excluded:test` fails naming
+a lib that is missing from either.
 In short: a story sits next to its component as
 `libs/<lib>/src/**/<Component>.stories.tsx`, leaves `title` out (the path
 under the library's `src` gives it, and the library prefix is added for you),
