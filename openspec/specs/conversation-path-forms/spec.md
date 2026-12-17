@@ -40,7 +40,8 @@ The reader is app code. `libs/chat-hooks` keeps receiving the conversation id as
 A panel id (`toPanelConversationId` in `apps/chat/src/utils/conversation-id-match.ts`) is already decoded once, so it SHALL NOT be decoded again:
 - `useActiveConversationSync` (`libs/chat-hooks/src/conversation/useActiveConversationSync/useActiveConversationSync.ts`) SHALL match list ids against the raw active id with `conversationIdsMatch`, not against its panel-space id;
 - the delete and unshare dialogs SHALL compare a raw id with the active panel id through `matchesPanelConversationId`;
-- two panel ids SHALL be compared with `===`.
+- two panel ids SHALL be compared with `===`;
+- a row's route and its selection SHALL use the row's listed id (`toContextId` from `useConversationLookupMaps`), not its panel id: `ConversationPanelView` (`apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx`) maps the panel id back before calling `getConversationRoute` or `onSelectConversation`.
 
 The conversation-draft store (`apps/chat/src/hooks/conversation/useConversationDraftStore.ts`) SHALL key drafts by the panel id, so a draft written under the encoded route id is found under a list id and under a key stored before this change. The panel's draft marks SHALL read stored keys as panel ids, without decoding them again.
 
@@ -55,6 +56,12 @@ The conversation-draft store (`apps/chat/src/hooks/conversation/useConversationD
 - **GIVEN** that conversation is open
 - **WHEN** the conversation panel renders
 - **THEN** its row is the active row, and its scheduled-task group (if any) is resolved from the same id
+
+#### Scenario: Clicking a row with a literal escape opens it
+
+- **GIVEN** the listed conversation `conversations/bkt/.scheduler/s1/pg-agent__1.1.0__test%25251__r1`, titled `test%251`
+- **WHEN** the user clicks its row in the conversation list
+- **THEN** the route opened is `/conversations/bkt/.scheduler/s1/pg-agent__1.1.0__test%25251__r1`, and the conversation is loaded with the plain path `bkt/.scheduler/s1/pg-agent__1.1.0__test%251__r1`
 
 #### Scenario: Opening a scheduled conversation with a literal escape marks it viewed
 
