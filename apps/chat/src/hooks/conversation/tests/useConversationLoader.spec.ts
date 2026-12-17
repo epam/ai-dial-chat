@@ -101,6 +101,20 @@ describe('useConversationLoader', () => {
     expect(mocks.setIsFetching).toHaveBeenLastCalledWith(false);
   });
 
+  it('falls back to model.id when assistantModelId is an empty string', async () => {
+    const conversation = {
+      ...makeConversation(),
+      assistantModelId: '',
+    } as Conversation;
+    mocks.getConversation.mockResolvedValueOnce(conversation);
+
+    renderLoader();
+
+    await waitFor(() =>
+      expect(mocks.restoreSelectedItemId).toHaveBeenCalledWith('gpt-4o'),
+    );
+  });
+
   it('reloads only for a new conversationId, not for a new startStream', async () => {
     const { rerender } = renderLoader();
     await waitFor(() => expect(mocks.getConversation).toHaveBeenCalledOnce());

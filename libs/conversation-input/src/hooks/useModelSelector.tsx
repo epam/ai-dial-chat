@@ -61,6 +61,10 @@ export interface UseModelSelectorOptions {
   styles?: ModelMenuStyles;
   /** Called with a deployment id and a picked model id when the user chooses one from its "Use with" submenu. */
   onOrchestratorModelChange?: (deploymentId: string, modelId: string) => void;
+  /** Whether the selector is rendered as the host's model-picker overlay chip. */
+  hasModelPickerOverlay?: boolean;
+  /** Whether the trigger uses the mobile icon-only presentation. */
+  isMobile?: boolean;
   /** Closes the parent dropdown; called after a "Use with" submenu pick, since that submenu is a separately-rooted `Dropdown`, not one of the parent's own items. */
   onRequestClose?: () => void;
 }
@@ -107,6 +111,8 @@ export const useModelSelector = ({
   modelSelectorLabels,
   styles: menuStyles,
   onOrchestratorModelChange,
+  hasModelPickerOverlay = false,
+  isMobile = false,
   onRequestClose,
 }: UseModelSelectorOptions): UseModelSelectorResult => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -166,28 +172,28 @@ export const useModelSelector = ({
    * grows to the combined height of both lines. The icon sits inside the
    * trigger button, whose own tooltip owns hover and focus, so the unavailable
    * notice travels to the button instead (`unavailableTooltip`). */
-  const selectorIconSize = 36;
-  const selectorIcon: ReactNode = useMemo(
-    () =>
-      showPlaceholder ? (
-        <Skeleton
-          variant={SkeletonVariant.Circular}
-          width={selectorIconSize}
-          height={selectorIconSize}
-          tone={SkeletonTone.Sunken}
-          className={placeholderClassName}
-          active={false}
-          aria-hidden
-        />
-      ) : (
-        buildDeploymentIcon(
-          selectedItem?.iconUrl,
-          selectedItem?.type,
-          selectedItem?.displayName ?? selectedItem?.id ?? '',
-          selectorIconSize,
-        )
-      ),
-    [showPlaceholder, placeholderClassName, selectedItem, selectorIconSize],
+  const hasPickedDesktopChip =
+    hasModelPickerOverlay &&
+    !isMobile &&
+    !!modelSelectorLabels?.pickedModelLabel;
+  const selectorIconSize = hasPickedDesktopChip ? 36 : 24;
+  const selectorIcon: ReactNode = showPlaceholder ? (
+    <Skeleton
+      variant={SkeletonVariant.Circular}
+      width={selectorIconSize}
+      height={selectorIconSize}
+      tone={SkeletonTone.Sunken}
+      className={placeholderClassName}
+      active={false}
+      aria-hidden
+    />
+  ) : (
+    buildDeploymentIcon(
+      selectedItem?.iconUrl,
+      selectedItem?.type,
+      selectedItem?.displayName ?? selectedItem?.id ?? '',
+      selectorIconSize,
+    )
   );
 
   /* Holds the chip's name slot while the deployments load, so the chip keeps a
@@ -311,11 +317,14 @@ export const useModelSelector = ({
                 }
                 overlayAriaLabel={useWithLabel}
                 renderOverlay={() => (
-                  <div role="menu" aria-label={useWithLabel}>
+                  <>
                     {(item.orchestratorModelOptions ?? []).map((option) => (
                       <MenuItem
                         key={option.const}
-                        role="menuitem"
+                        role="menuitemradio"
+                        aria-checked={
+                          option.const === item.selectedOrchestratorModelId
+                        }
                         mark={MenuItemMark.Check}
                         selected={
                           option.const === item.selectedOrchestratorModelId
@@ -335,7 +344,7 @@ export const useModelSelector = ({
                         }
                       />
                     ))}
-                  </div>
+                  </>
                 )}
               >
                 <GhostIconButton
@@ -368,8 +377,8 @@ export const useModelSelector = ({
     modelSelectorLabels,
     onDeploymentChange,
     menuStyles?.itemClassName,
-    menuStyles?.selectedItemClassName,
-    menuStyles?.colors,
+      menuStyles?.selectedItemClassName,
+      menuStyles?.colors,
     openOrchestratorDeploymentId,
     useWithLabel,
     handleOrchestratorModelPick,

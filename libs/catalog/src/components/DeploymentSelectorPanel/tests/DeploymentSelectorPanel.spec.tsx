@@ -866,6 +866,12 @@ describe('DeploymentSelectorPanel — "Use with" orchestrator model submenu', ()
     expect(screen.queryByRole('button', { name: 'Use with' })).toBeNull();
   });
 
+  it('does not offer the model submenu for an unavailable agent', () => {
+    renderPanel([{ ...multiModelItem, isHidden: true }]);
+
+    expect(screen.queryByRole('button', { name: 'Use with' })).toBeNull();
+  });
+
   it('clicking a multi-model row runs it with its current pick', async () => {
     const user = userEvent.setup({ delay: null });
     const onSelect = vi.fn();
@@ -892,29 +898,28 @@ describe('DeploymentSelectorPanel — "Use with" orchestrator model submenu', ()
     ).toBe(true);
   });
 
-  it('marks the current pick and picking another option calls onSelectOrchestratorModel without closing the panel', async () => {
+  it('announces the selected model and closes both menus after a pick', async () => {
     const user = userEvent.setup({ delay: null });
     const onSelectOrchestratorModel = vi.fn();
     const onClose = vi.fn();
     renderPanel([multiModelItem], { onSelectOrchestratorModel, onClose });
 
     await user.click(screen.getByRole('button', { name: 'Use with' }));
-    /*
-     * `MenuItemMark.Tint` (D5, matching this panel's own row-selection
-     * convention) renders role="menuitem" with no `aria-checked` — the tint
-     * class is the visual state signal, the same as every other row in this
-     * panel.
-     */
-    const modelB = await screen.findByRole('menuitem', { name: 'Model B' });
+    const modelB = await screen.findByRole('menuitemradio', {
+      name: 'Model B',
+    });
+    const modelA = screen.getByRole('menuitemradio', { name: 'Model A' });
     expect(modelB.className).toContain('bg-control-accent-alpha');
+    expect(modelB.getAttribute('aria-checked')).toBe('true');
+    expect(modelA.getAttribute('aria-checked')).toBe('false');
 
-    await user.click(screen.getByRole('menuitem', { name: 'Model A' }));
+    await user.click(modelA);
 
     expect(onSelectOrchestratorModel).toHaveBeenCalledWith(
       'agent-47',
       'model-a',
     );
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
 
@@ -955,35 +960,54 @@ describe('DeploymentSelectorPanel — "Use with" stacked view (phone)', () => {
     expect(onSelect).toHaveBeenCalledWith('agent-47');
   });
 
-  it('the back control returns to the row list', async () => {
+  it('focuses Back when opened and restores focus to the originating chevron', async () => {
     const user = userEvent.setup({ delay: null });
-    renderPanel([multiModelItem]);
+    renderPanel([
+      {
+        ...multiModelItem,
+        id: 'agent-first',
+        name: 'Agent First',
+      },
+      multiModelItem,
+    ]);
+    const trigger = screen.getAllByRole('button', { name: 'Use with' })[1];
 
-    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    await user.click(trigger);
     expect(await screen.findByText('Model A')).toBeTruthy();
+    const backButton = screen.getByRole('button', { name: 'Back' });
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement is the behavior under test.
+      expect(document.activeElement).toBe(backButton),
+    );
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(backButton);
 
     expect(screen.queryByText('Model A')).toBeNull();
     expect(
       screen.getByRole('menuitemradio', { name: /agent-47/ }),
     ).toBeTruthy();
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement is the behavior under test.
+      expect(document.activeElement).toBe(
+        screen.getAllByRole('button', { name: 'Use with' })[1],
+      ),
+    );
   });
 
-  it('picking a model in the stacked view calls onSelectOrchestratorModel and returns to the row list without closing the panel', async () => {
+  it('picking a model in the stacked view calls onSelectOrchestratorModel and closes the panel', async () => {
     const user = userEvent.setup({ delay: null });
     const onSelectOrchestratorModel = vi.fn();
     const onClose = vi.fn();
     renderPanel([multiModelItem], { onSelectOrchestratorModel, onClose });
 
     await user.click(screen.getByRole('button', { name: 'Use with' }));
-    await user.click(await screen.findByText('Model A'));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Model A' }));
 
     expect(onSelectOrchestratorModel).toHaveBeenCalledWith(
       'agent-47',
       'model-a',
     );
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
     expect(screen.queryByText('Model A')).toBeNull();
     expect(
       screen.getByRole('menuitemradio', { name: /agent-47/ }),

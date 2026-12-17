@@ -46,7 +46,7 @@ export interface DeploymentSelectorPanelColors {
   starFilled?: string;
   /** Divider color between a multi-model row and its "Use with" chevron. Fallback: `--stroke-tertiary`. */
   submenuDivider?: string;
-  /** "Use with" chevron icon color. Fallback: `--text-secondary`. */
+  /** "Use with" chevron icon color. Fallback: `--text-primary`. */
   submenuChevron?: string;
 }
 
@@ -80,7 +80,7 @@ export interface DeploymentSelectorPanelProps {
   onToggleFavorite: (id: string, isFavorite: boolean) => Promise<void> | void;
   /** Called when the footer button is clicked. The panel calls `onClose` after it. */
   onBrowseCatalog?: () => void;
-  /** Called with an item's id and a `const` from its `orchestratorModelOptions` when the user picks one in the "Use with" submenu. The panel does not call `onClose` after it. */
+  /** Called with an item's id and a `const` from its `orchestratorModelOptions` when the user picks one in the "Use with" submenu. The panel calls `onClose` after it. */
   onSelectOrchestratorModel?: (itemId: string, modelId: string) => void;
   /** Called by the panel to request that the parent popover close. */
   onClose: () => void;

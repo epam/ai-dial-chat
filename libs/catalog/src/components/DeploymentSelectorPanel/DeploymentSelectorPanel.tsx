@@ -236,6 +236,26 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
   const [phoneSubmenuItem, setPhoneSubmenuItem] = useState<CatalogItem | null>(
     null,
   );
+  const [openSubmenuItemId, setOpenSubmenuItemId] = useState<string | null>(
+    null,
+  );
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const phoneSubmenuChevronRefs = useRef(new Map<string, HTMLButtonElement>());
+  const restorePhoneChevronItemIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      if (phoneSubmenuItem) {
+        backButtonRef.current?.focus();
+      } else if (restorePhoneChevronItemIdRef.current) {
+        const itemId = restorePhoneChevronItemIdRef.current;
+        restorePhoneChevronItemIdRef.current = null;
+        phoneSubmenuChevronRefs.current.get(itemId)?.focus();
+      }
+    });
+
+    return () => cancelAnimationFrame(frameId);
+  }, [phoneSubmenuItem]);
 
   /*
    * The kit's 2.0 `Dropdown` mounts its overlay with `initialFocus={-1}`, so
@@ -260,10 +280,12 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     onClose();
   };
 
-  /* Picking a "Use with" option never closes the panel — it only updates the request's model, the same as any other configuration pick. */
+  /* A model pick selects its deployment and closes both selector surfaces. */
   const handlePickOrchestratorModel = (itemId: string, modelId: string) => {
     onSelectOrchestratorModel?.(itemId, modelId);
     setPhoneSubmenuItem(null);
+    setOpenSubmenuItemId(null);
+    onClose();
   };
 
   const renderOrchestratorModelOptions = (item: CatalogItem): ReactNode => (
@@ -271,7 +293,8 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
       {(item.orchestratorModelOptions ?? []).map((option) => (
         <MenuItem
           key={option.const}
-          role="menuitem"
+          role="menuitemradio"
+          aria-checked={option.const === item.selectedOrchestratorModelId}
           mark={MenuItemMark.Tint}
           selected={option.const === item.selectedOrchestratorModelId}
           label={
@@ -360,7 +383,8 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     const isUnavailable = !!item.isHidden;
     const hasStar =
       !isUnavailable && (canFavoritePinnedItem || item.id !== pinnedItem?.id);
-    const hasSubmenu = (item.orchestratorModelOptions?.length ?? 0) > 1;
+    const hasSubmenu =
+      !isUnavailable && (item.orchestratorModelOptions?.length ?? 0) > 1;
     // The selected section keeps its row when unstarred, so it never plays the exit animation.
     const isLeaving = !isSelectedSectionRow && leavingIds.has(item.id);
     return (
@@ -446,6 +470,13 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
                         aria-hidden
                       />
                       <GhostIconButton
+                        ref={(node) => {
+                          if (node) {
+                            phoneSubmenuChevronRefs.current.set(item.id, node);
+                          } else {
+                            phoneSubmenuChevronRefs.current.delete(item.id);
+                          }
+                        }}
                         icon={
                           <IconChevronRight
                             size={DIAL_ICON_SIZE.SM}
@@ -458,6 +489,8 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
                           />
                         }
                         aria-label={useWithLabel}
+                        aria-haspopup="menu"
+                        aria-expanded={phoneSubmenuItem?.id === item.id}
                         onClick={(e) => {
                           e.stopPropagation();
                           setPhoneSubmenuItem(item);
@@ -475,15 +508,16 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
                       />
                       <Dropdown
                         trigger={[DropdownTrigger.Hover, DropdownTrigger.Click]}
-                        placement="right-start"
+                        open={openSubmenuItemId === item.id}
+                        onOpenChange={(open) =>
+                          setOpenSubmenuItemId(open ? item.id : null)
+                        }
                         overlayAriaLabel={useWithLabel}
+                        listClassName="w-80 max-w-[calc(100vw-2rem)]"
                         renderOverlay={() => (
-                          <div
-                            role="menu"
-                            aria-label={useWithLabel}
-                            className="w-80 max-w-[calc(100vw-2rem)]"
-                          >
+                          <>
                             <p
+                              role="presentation"
                               className={mergeClasses(
                                 sectionHeadingClassName,
                                 'px-3 pt-2 pb-2 uppercase',
@@ -492,10 +526,13 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
                             >
                               {useWithLabel}
                             </p>
-                            <div className="flex flex-col gap-1 px-1 pb-1">
+                            <div
+                              role="group"
+                              className="flex flex-col gap-1 px-1 pb-1"
+                            >
                               {renderOrchestratorModelOptions(item)}
                             </div>
-                          </div>
+                          </>
                         )}
                       >
                         <GhostIconButton
@@ -544,6 +581,7 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
       )}
     >
       <GhostIconButton
+        ref={backButtonRef}
         icon={
           <IconChevronLeft
             size={DIAL_ICON_SIZE.SM}
@@ -553,7 +591,10 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
           />
         }
         aria-label={backLabel}
-        onClick={() => setPhoneSubmenuItem(null)}
+        onClick={() => {
+          restorePhoneChevronItemIdRef.current = phoneSubmenuItem?.id ?? null;
+          setPhoneSubmenuItem(null);
+        }}
       />
       <p
         className={mergeClasses(sectionHeadingClassName, styles.sectionHeading)}

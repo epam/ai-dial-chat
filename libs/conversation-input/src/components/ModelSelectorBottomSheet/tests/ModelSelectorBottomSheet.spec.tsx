@@ -3,7 +3,7 @@ import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -155,9 +155,13 @@ describe('ModelSelectorBottomSheet — orchestrator "Use with" stacked view', ()
 
     await user.click(screen.getByRole('button', { name: 'Use with' }));
 
-    const modelA = await screen.findByRole('menuitem', { name: 'Model A' });
-    const modelB = screen.getByRole('menuitem', { name: 'Model B' });
+    const modelA = await screen.findByRole('menuitemradio', {
+      name: 'Model A',
+    });
+    const modelB = screen.getByRole('menuitemradio', { name: 'Model B' });
     expect(modelB.className.split(' ')).toContain('bg-control-accent-alpha');
+    expect(modelB.getAttribute('aria-checked')).toBe('true');
+    expect(modelA.getAttribute('aria-checked')).toBe('false');
     expect(modelA.className.split(' ')).not.toContain(
       'bg-control-accent-alpha',
     );
@@ -165,20 +169,37 @@ describe('ModelSelectorBottomSheet — orchestrator "Use with" stacked view', ()
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it('the back control returns to the row list', async () => {
+  it('focuses Back when opened and restores focus to the originating chevron', async () => {
     const user = userEvent.setup({ delay: null });
-    renderSheet({ deployments: [multiModelItem] });
+    const secondAgent: DeploymentItem = {
+      ...multiModelItem,
+      id: 'agent-48',
+      displayName: 'Agent 48',
+    };
+    renderSheet({ deployments: [multiModelItem, secondAgent] });
+    const trigger = screen.getAllByRole('button', { name: 'Use with' })[1];
 
-    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    await user.click(trigger);
     expect(await screen.findByText('Model A')).toBeTruthy();
+    const backButton = screen.getByRole('button', { name: 'Back' });
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement is the behavior under test.
+      expect(document.activeElement).toBe(backButton),
+    );
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(backButton);
 
     expect(screen.queryByText('Model A')).toBeNull();
-    expect(screen.getByRole('button', { name: /Agent 47/ })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Use with' })).toHaveLength(2);
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement is the behavior under test.
+      expect(document.activeElement).toBe(
+        screen.getAllByRole('button', { name: 'Use with' })[1],
+      ),
+    );
   });
 
-  it('picking a model in the stacked view updates the pick and returns to the row list without closing the sheet', async () => {
+  it('picking a model in the stacked view updates the pick and closes the sheet', async () => {
     const user = userEvent.setup({ delay: null });
     const onOrchestratorModelChange = vi.fn();
     const onClose = vi.fn();
@@ -189,13 +210,15 @@ describe('ModelSelectorBottomSheet — orchestrator "Use with" stacked view', ()
     });
 
     await user.click(screen.getByRole('button', { name: 'Use with' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Model A' }));
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: 'Model A' }),
+    );
 
     expect(onOrchestratorModelChange).toHaveBeenCalledWith(
       'agent-47',
       'model-a',
     );
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
     expect(screen.queryByText('Model A')).toBeNull();
     expect(screen.getByRole('button', { name: /Agent 47/ })).toBeTruthy();
   });

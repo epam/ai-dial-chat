@@ -28,7 +28,9 @@ import {
   type CSSProperties,
   type FC,
   type ReactNode,
+  useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import { List, type RowComponentProps } from 'react-window';
@@ -85,6 +87,10 @@ interface ModelRowData {
   onSelect: (id: string) => void;
   /** Accessible name of the "Use with" chevron on a multi-model row. */
   useWithLabel: string;
+  /** Deployment whose stacked model submenu is open. */
+  openOrchestratorSubmenuId: string | null;
+  /** Captures the chevron so returning from the stacked view restores focus. */
+  onSubmenuTriggerRef: (itemId: string, node: HTMLButtonElement | null) => void;
   /** Invoked when a multi-model row's chevron is tapped, to open its stacked model list. */
   onOpenOrchestratorSubmenu: (item: DeploymentItem) => void;
 }
@@ -104,6 +110,8 @@ const ModelRow = ({
   hasSelectedText,
   onSelect,
   useWithLabel,
+  openOrchestratorSubmenuId,
+  onSubmenuTriggerRef,
   onOpenOrchestratorSubmenu,
 }: RowComponentProps<ModelRowData>) => {
   const item = items[index];
@@ -165,6 +173,7 @@ const ModelRow = ({
             className={mergeClasses('h-4 w-px', styles.submenuDivider)}
           />
           <GhostIconButton
+            ref={(node) => onSubmenuTriggerRef(item.id, node)}
             icon={
               <IconChevronRight
                 size={DIAL_ICON_SIZE.SM}
@@ -177,6 +186,8 @@ const ModelRow = ({
               />
             }
             aria-label={useWithLabel}
+            aria-haspopup="menu"
+            aria-expanded={openOrchestratorSubmenuId === item.id}
             onClick={() => onOpenOrchestratorSubmenu(item)}
           />
         </div>
@@ -261,6 +272,34 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
   /* Which multi-model row's "Use with" options are shown as a stacked view, replacing the row list; `null` shows the row list. */
   const [phoneSubmenuItem, setPhoneSubmenuItem] =
     useState<DeploymentItem | null>(null);
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const submenuTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
+  const restoreTriggerFocusItemIdRef = useRef<string | null>(null);
+
+  const onSubmenuTriggerRef = useCallback(
+    (itemId: string, node: HTMLButtonElement | null) => {
+      if (node) {
+        submenuTriggerRefs.current.set(itemId, node);
+      } else {
+        submenuTriggerRefs.current.delete(itemId);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      if (phoneSubmenuItem) {
+        backButtonRef.current?.focus();
+      } else if (restoreTriggerFocusItemIdRef.current) {
+        const itemId = restoreTriggerFocusItemIdRef.current;
+        restoreTriggerFocusItemIdRef.current = null;
+        submenuTriggerRefs.current.get(itemId)?.focus();
+      }
+    });
+
+    return () => cancelAnimationFrame(frameId);
+  }, [phoneSubmenuItem]);
 
   /* Controlled query belongs to the selector, including while changing presentation. */
   useEffect(() => {
@@ -293,10 +332,11 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
     onClose();
   };
 
-  /* Picking a "Use with" option never closes the sheet — it only updates the model and returns to the row list, the same as the desktop submenu's non-closing panel pick. */
+  /* A model pick selects the deployment and closes both selector surfaces. */
   const handlePickOrchestratorModel = (itemId: string, modelId: string) => {
     onOrchestratorModelChange?.(itemId, modelId);
     setPhoneSubmenuItem(null);
+    onClose();
   };
 
   const renderOrchestratorModelOptions = (item: DeploymentItem): ReactNode => (
@@ -304,7 +344,8 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
       {(item.orchestratorModelOptions ?? []).map((option) => (
         <MenuItem
           key={option.const}
-          role="menuitem"
+          role="menuitemradio"
+          aria-checked={option.const === item.selectedOrchestratorModelId}
           mark={MenuItemMark.Tint}
           selected={option.const === item.selectedOrchestratorModelId}
           label={
@@ -324,6 +365,7 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
   const renderSubmenuHeader = (): ReactNode => (
     <div className="sticky top-0 z-10 flex items-center gap-2 pt-2 pb-3">
       <GhostIconButton
+        ref={backButtonRef}
         icon={
           <IconChevronLeft
             size={DIAL_ICON_SIZE.SM}
@@ -333,7 +375,10 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
           />
         }
         aria-label={backLabel}
-        onClick={() => setPhoneSubmenuItem(null)}
+        onClick={() => {
+          restoreTriggerFocusItemIdRef.current = phoneSubmenuItem?.id ?? null;
+          setPhoneSubmenuItem(null);
+        }}
       />
       <p className={mergeClasses(titleClassName, 'px-1')}>{useWithLabel}</p>
     </div>
@@ -394,6 +439,8 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
           hasSelectedText: !!menuColors?.selectedItemText,
           onSelect: handleSelect,
           useWithLabel,
+          openOrchestratorSubmenuId: phoneSubmenuItem?.id ?? null,
+          onSubmenuTriggerRef,
           onOpenOrchestratorSubmenu: setPhoneSubmenuItem,
         }}
       />

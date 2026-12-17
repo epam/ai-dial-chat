@@ -115,26 +115,18 @@ const ProjectConversationsSection: FC<Props> = ({
     orchestratorModelOptions,
     orchestratorModelConfigurationValue,
     selectedOrchestratorModelId,
-    onOrchestratorModelChange,
     presetOrchestratorModelSelection,
   } = useOrchestratorModelPicker({
     selectedItemId,
     selectedDeploymentConfiguration,
   });
-  const handleSelectOrchestratorModel = useCallback(
-    (itemId: string, modelId: string) => {
-      setSelectedItemId(itemId);
-      presetOrchestratorModelSelection(itemId, modelId);
-    },
-    [setSelectedItemId, presetOrchestratorModelSelection],
-  );
   const {
     renderOverlay,
     catalogModal,
     onOpenChange: onModelPickerOpenChange,
   } = useDeploymentSelectorOverlay({
     selectedOrchestratorModelId,
-    onSelectOrchestratorModel: handleSelectOrchestratorModel,
+    onSelectOrchestratorModel: presetOrchestratorModelSelection,
   });
 
   /* A model restored from a viewed chat must not leak into a new project chat, as on the new-conversation screen. */
@@ -194,22 +186,12 @@ const ProjectConversationsSection: FC<Props> = ({
           iconUrl: iconUrl ? resolveCatalogIconUrl(iconUrl) : undefined,
           type,
           inputAttachmentTypes,
-          /* Only the active deployment's `/configuration` schema has been
-             fetched (`DeploymentsContext.selectedDeploymentConfiguration`),
-             so only its row can show a "Use with" submenu here. */
-          ...(id === selectedItemId && {
-            orchestratorModelOptions,
-            selectedOrchestratorModelId,
-          }),
         }),
       ),
     [
       deployments,
       language,
       resolveCatalogIconUrl,
-      selectedItemId,
-      orchestratorModelOptions,
-      selectedOrchestratorModelId,
     ],
   );
 
@@ -255,8 +237,6 @@ const ProjectConversationsSection: FC<Props> = ({
               state: {
                 conversation: saved,
                 project,
-                deploymentId: selectedItemId,
-                orchestratorModelId: selectedOrchestratorModelId,
               },
             });
           },
@@ -289,7 +269,6 @@ const ProjectConversationsSection: FC<Props> = ({
       resetSkillMentions,
       seedSkillMentions,
       selectedItemId,
-      selectedOrchestratorModelId,
       selectedSkills,
       showErrorNotification,
       t,
@@ -388,7 +367,6 @@ const ProjectConversationsSection: FC<Props> = ({
               onModelPickerOpenChange={onModelPickerOpenChange}
               orchestratorModelOptions={orchestratorModelOptions}
               selectedOrchestratorModelId={selectedOrchestratorModelId}
-              onOrchestratorModelChange={onOrchestratorModelChange}
               toolsMenuItems={toolsMenuItems}
               onToolToggle={onToolToggle}
               toolsMenuTitle={t(ToolsI18nKeys.MenuTitle)}

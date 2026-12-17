@@ -153,6 +153,68 @@ describe('useOrchestratorModelPicker', () => {
     expect(result.current.selectedOrchestratorModelId).toBe('gpt-4o');
   });
 
+  it('keeps a known pick available while the deployment schema is loading', () => {
+    const { result, rerender } = renderHook(
+      (params: UseOrchestratorModelPickerParams) =>
+        useOrchestratorModelPicker(params),
+      {
+        initialProps: makeParams({ selectedDeploymentConfiguration: null }),
+      },
+    );
+
+    act(() => {
+      result.current.restoreOrchestratorModelSelection({
+        orchestrator_model: 'claude-sonnet-5-5',
+      });
+    });
+
+    expect(result.current.selectedOrchestratorModelId).toBe(
+      'claude-sonnet-5-5',
+    );
+    expect(result.current.orchestratorModelConfigurationValue).toEqual({
+      orchestrator_model: 'claude-sonnet-5-5',
+    });
+
+    rerender(makeParams({}));
+
+    expect(result.current.selectedOrchestratorModelId).toBe(
+      'claude-sonnet-5-5',
+    );
+  });
+
+  it('uses current schema refs when a restore callback captured before loading runs later', () => {
+    const initial = makeParams({ selectedDeploymentConfiguration: null });
+    const { result, rerender } = renderHook(
+      (params: UseOrchestratorModelPickerParams) =>
+        useOrchestratorModelPicker(params),
+      { initialProps: initial },
+    );
+    const restoreSelection = result.current.restoreOrchestratorModelSelection;
+
+    rerender(
+      makeParams({
+        selectedItemId: 'deploy-2',
+        selectedDeploymentConfiguration: {
+          properties: {
+            orchestrator_model: {
+              oneOf: [
+                { const: 'gpt-4o', title: 'GPT-4o' },
+                { const: 'o3', title: 'o3' },
+              ],
+              default: 'gpt-4o',
+            },
+          },
+        },
+      }),
+    );
+
+    act(() => {
+      restoreSelection({ orchestrator_model: 'o3' }, 'deploy-2');
+    });
+
+    expect(result.current.selectedOrchestratorModelId).toBe('o3');
+  });
+
   it('returns stable orchestratorModelConfigurationValue reference when inputs are unchanged', () => {
     const initial = makeParams({});
     const { result, rerender } = renderHook(
@@ -263,7 +325,7 @@ describe('useOrchestratorModelPicker', () => {
       expect(result.current.selectedOrchestratorModelId).toBe('o3');
     });
 
-    it('falls back to the default on the matching render until the preset id is a valid option', () => {
+    it('keeps a preset pick available until the schema validates it', () => {
       const initial = makeParams({ selectedItemId: 'deploy-1' });
       const { result, rerender } = renderHook(
         (props: UseOrchestratorModelPickerParams) =>
@@ -281,7 +343,7 @@ describe('useOrchestratorModelPicker', () => {
         }),
       );
 
-      expect(result.current.selectedOrchestratorModelId).toBeUndefined();
+      expect(result.current.selectedOrchestratorModelId).toBe('o3');
 
       rerender(
         makeParams({

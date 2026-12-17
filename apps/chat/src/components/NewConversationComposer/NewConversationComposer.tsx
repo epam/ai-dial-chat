@@ -107,8 +107,6 @@ interface Props {
   orchestratorModelOptions?: OrchestratorModelOption[];
   /** The orchestrator model id currently picked for the selected deployment. */
   selectedOrchestratorModelId?: string;
-  /** Sets the current orchestrator model pick for the selected deployment. */
-  onOrchestratorModelChange?: (modelId: string) => void;
   /** Backs attachment/audio-transcription validation and chat-settings feature gating. */
   selectedDeployment?: DeploymentItemDto;
   isModelSelectorLoading?: boolean;
@@ -193,7 +191,6 @@ const NewConversationComposer: FC<Props> = ({
   onModelPickerOpenChange,
   orchestratorModelOptions,
   selectedOrchestratorModelId,
-  onOrchestratorModelChange,
   selectedDeployment,
   isModelSelectorLoading = false,
   modelSelectorError = null,
@@ -619,11 +616,6 @@ const NewConversationComposer: FC<Props> = ({
           }
           selectedDeploymentId={selectedDeployment?.id ?? selectedDeploymentId}
           onDeploymentChange={onDeploymentChange}
-          onOrchestratorModelChange={
-            onOrchestratorModelChange
-              ? (_deploymentId, modelId) => onOrchestratorModelChange(modelId)
-              : undefined
-          }
           isInputDisabled={isInputDisabled}
           isModelSelectorDisabled={isModelSelectorDisabled}
           isSendDisabled={isDisabledSendEnabled || isSkillUnsupported}

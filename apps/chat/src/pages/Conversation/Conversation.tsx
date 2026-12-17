@@ -101,20 +101,6 @@ export const ConversationPage: FC<Props> = ({
     : (conversationIdProp ?? routeConversationId);
   const prefetchedConversation =
     (state as { conversation?: Conversation } | null)?.conversation ?? null;
-  const prefetchedDeploymentId = (state as { deploymentId?: string } | null)
-    ?.deploymentId;
-  const prefetchedOrchestratorModelId = (
-    state as { orchestratorModelId?: string } | null
-  )?.orchestratorModelId;
-  const initialOrchestratorModelSelection = useMemo(() => {
-    if (!prefetchedDeploymentId || !prefetchedOrchestratorModelId) {
-      return undefined;
-    }
-    return {
-      itemId: prefetchedDeploymentId,
-      modelId: prefetchedOrchestratorModelId,
-    };
-  }, [prefetchedDeploymentId, prefetchedOrchestratorModelId]);
   const [conversation, setConversation] = useState<Conversation | null>(
     prefetchedConversation,
   );
@@ -189,14 +175,12 @@ export const ConversationPage: FC<Props> = ({
   const {
     orchestratorModelOptions,
     selectedOrchestratorModelId,
-    onOrchestratorModelChange,
     orchestratorModelConfigurationValue,
     restoreOrchestratorModelSelection,
     presetOrchestratorModelSelection,
   } = useOrchestratorModelPicker({
     selectedItemId: currentSelectedItemId,
     selectedDeploymentConfiguration,
-    initialSelection: initialOrchestratorModelSelection,
   });
   /*
    * `toolsMenuItems` is a new array on every render (the inline `toolIcon`
@@ -466,8 +450,6 @@ export const ConversationPage: FC<Props> = ({
   useConversationLoader({
     conversationId,
     prefetchedConversation,
-    prefetchedDeploymentId,
-    prefetchedOrchestratorModelId,
     pathname,
     search,
     navigate,
@@ -503,6 +485,11 @@ export const ConversationPage: FC<Props> = ({
     navigate(getExitRoute());
   }, [conversationId, getExitRoute, navigate, removeConversationFromList]);
 
+  const completionConfigurationValue = useMemo(
+    () => ({ ...toolConfigurationValue, ...orchestratorModelConfigurationValue }),
+    [toolConfigurationValue, orchestratorModelConfigurationValue],
+  );
+
   const {
     handleSend,
     handleUploadAttachment,
@@ -531,10 +518,7 @@ export const ConversationPage: FC<Props> = ({
     resolveModelId,
     onConversationDeleted: handleConversationDeleted,
     showNetworkError: handleNetworkUploadError,
-    toolConfigurationValue: {
-      ...toolConfigurationValue,
-      ...orchestratorModelConfigurationValue,
-    },
+    toolConfigurationValue: completionConfigurationValue,
   });
 
   useOverlayConversationLoadedNotice({
@@ -802,7 +786,6 @@ export const ConversationPage: FC<Props> = ({
                 toolsChipLabels={toolsChipLabels}
                 orchestratorModelOptions={orchestratorModelOptions}
                 selectedOrchestratorModelId={selectedOrchestratorModelId}
-                onOrchestratorModelChange={onOrchestratorModelChange}
                 presetOrchestratorModelSelection={
                   presetOrchestratorModelSelection
                 }

@@ -108,7 +108,7 @@ import type { AttachmentTrayStyles } from '@epam/ai-dial-attachment-input';
 `styles.typography.input` (`InputTypography`) sets the composer's type:
 `fontClassName` on the textarea (default `'dial-body-paragraph-text'`), and
 `modelSelectorNameClassName` / `modelSelectorVersionClassName` on the selected
-model's name and version on the selector trigger (default `'dial-small-text'` /
+model's name and version on the selector trigger (default `'dial-tiny-text'` /
 `'dial-tiny-text'`).
 
 `styles.modelMenu` themes the model menu in both presentations — the desktop
@@ -345,6 +345,17 @@ Stop finalizes the file and releases the microphone before awaiting recognition.
 Set `isAudioMessageSupported` to show the microphone. Pass translated `transcribingLabel` (default `Transcribing audio…`) and `voiceErrorLabel` (default `Voice input failed`) for processing status and fallback failures, plus the existing microphone/stop/discard labels.
 
 Base text input with auto-resize and keyboard shortcut handling. Use directly when a stripped-down input is needed — `ConversationInput` wraps it with the app-facing props it needs. The layout is always two rows: the textarea on its own full-width row, and the action bar (`+` button, tools chips, model selector, send/stop, mic) below it. Pass `hideActionBar` to render only the textarea and the attachment tray.
+
+For a deployment row with at least two `orchestratorModelOptions`, the built-in
+model menu offers a nested “Use with” menu. `onOrchestratorModelChange`
+receives the deployment id and selected model id; after selection, both menus
+close. The active option is exposed as `menuitemradio` with `aria-checked`.
+The phone sheet uses a stacked submenu: focus moves to Back on open and returns
+to the originating chevron on return. `ModelSelectorLabels` includes
+`pickedModelLabel` and `agentModelTooltip` for the optional second chip line and
+its tooltip, plus `useWithLabel` and `backLabel` for the submenu. `ModelMenuColors`
+adds `submenuDivider` (default `--stroke-tertiary`) and `submenuChevron`
+(default `--text-primary`).
 
 Below 768px the input replaces the tools chip row with one chip that shows `toolsMenuTitle` and the number of switched-on tools (accent-styled while any is on). Tapping it opens the Tools bottom sheet, where each tool is toggled; its accessible name comes from `toolsChipLabels.summaryLabel(selectedCount, totalCount)` (default `Tools: {selected} of {total} on`). The `+` menu still offers Tools on a phone, even when `canRemoveTools` is `false`.
 

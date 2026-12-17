@@ -525,14 +525,10 @@ describe('useModelSelector — orchestrator model submenu', () => {
        isolated render tree is handed the freshly recomputed `rightControl`. */
     rerender(<>{result.current.menuItems[0].rightControl}</>);
 
-    /*
-     * Two nested elements carry `role="menu"` here — the kit `Dropdown`'s own
-     * overlay wrapper and this hook's `renderOverlay` content — so querying
-     * by that role is ambiguous; the model rows (unique by name) are queried
-     * directly instead.
-     */
-    const modelA = await screen.findByRole('menuitem', { name: /Model A/ });
-    const modelB = screen.getByRole('menuitem', { name: /Model B/ });
+    const modelA = await screen.findByRole('menuitemradio', {
+      name: /Model A/,
+    });
+    const modelB = screen.getByRole('menuitemradio', { name: /Model B/ });
     // eslint-disable-next-line testing-library/no-node-access -- the check icon is aria-hidden, so no semantic query reaches it.
     expect(modelA.querySelector('.dial-kit-menuitem-check')).toBeTruthy();
     // eslint-disable-next-line testing-library/no-node-access -- the check icon is aria-hidden, so no semantic query reaches it.
@@ -545,5 +541,58 @@ describe('useModelSelector — orchestrator model submenu', () => {
       'model-b',
     );
     expect(onRequestClose).toHaveBeenCalledOnce();
+  });
+
+  it('supports keyboard selection from the model submenu', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onOrchestratorModelChange = vi.fn();
+    const onRequestClose = vi.fn();
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: multiModelDeployments,
+        onOrchestratorModelChange,
+        onRequestClose,
+        modelSelectorLabels: { useWithLabel: 'Use with' },
+      }),
+    );
+    const { rerender } = render(
+      <>{result.current.menuItems[0].rightControl}</>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    rerender(<>{result.current.menuItems[0].rightControl}</>);
+    const modelB = await screen.findByRole('menuitemradio', {
+      name: /Model B/,
+    });
+    modelB.focus();
+    await user.keyboard('{Enter}');
+
+    expect(onOrchestratorModelChange).toHaveBeenCalledWith(
+      'agent-1',
+      'model-b',
+    );
+    expect(onRequestClose).toHaveBeenCalledOnce();
+
+  });
+
+  it('closes the model submenu on Escape', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: multiModelDeployments,
+        modelSelectorLabels: { useWithLabel: 'Use with' },
+      }),
+    );
+    const { rerender } = render(
+      <>{result.current.menuItems[0].rightControl}</>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    rerender(<>{result.current.menuItems[0].rightControl}</>);
+    await screen.findByRole('menuitemradio', { name: /Model A/ });
+    await user.keyboard('{Escape}');
+    rerender(<>{result.current.menuItems[0].rightControl}</>);
+
+    expect(screen.queryByRole('menuitemradio', { name: /Model A/ })).toBeNull();
   });
 });

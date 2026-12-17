@@ -1148,6 +1148,37 @@ a deprecation of the root entry or a breaking change to it.
 
 ## Hooks
 
+### Orchestrator model selection
+
+`useOrchestratorModelPicker` is exported from the root and `./conversation`
+entry points. Pass the active deployment id and its configuration schema. The
+hook exposes the schema options, the selected id, and
+`orchestratorModelConfigurationValue` for completion requests. A restored or
+preset id remains available while the schema is loading and is discarded if a
+loaded schema does not offer it. Deployment changes reset an unrelated pick.
+`restoreOrchestratorModelSelection` restores the value from a conversation;
+`presetOrchestratorModelSelection` binds a pick to a deployment selected in the
+same action.
+
+`getLatestOrchestratorModelSelection(messages)` and
+`ORCHESTRATOR_MODEL_PROPERTY_KEY` are also exported from both entry points.
+`getOrchestratorModelOptions(schema)` returns the valid multi-option choices,
+and `getOrchestratorModelDefault(schema)` returns the valid schema default.
+These helpers contain no host or API-client integration.
+
+```tsx
+import { useOrchestratorModelPicker } from '@epam/ai-dial-chat-hooks/conversation';
+
+const {
+  selectedOrchestratorModelId,
+  orchestratorModelConfigurationValue,
+  restoreOrchestratorModelSelection,
+} = useOrchestratorModelPicker({
+  selectedItemId,
+  selectedDeploymentConfiguration,
+});
+```
+
 ### useUsageData
 
 Fetches a user's calendar-period cost and token usage stats from DIAL Core — the current UTC day, week, and month. The hook accepts the fetch function as a parameter — the host supplies an already-configured API call; the hook owns only the request lifecycle (in-flight state, cancellation on unmount, `enabled` guard, and re-fetch on a caller-driven token).

@@ -143,16 +143,19 @@ export const buildConversationHistory = (
      */
     const configurationValue = customContent?.configuration_value;
     const userIndex = truncated.length - 1;
-    if (
-      configurationValue &&
-      truncated[userIndex]?.role === ConversationMessageRole.User
-    ) {
+    if (truncated[userIndex]?.role === ConversationMessageRole.User) {
+      const { configuration_value: _storedConfiguration, ...storedContent } =
+        truncated[userIndex].custom_content ?? {};
+      const nextCustomContent = { ...storedContent };
+      if (configurationValue) {
+        nextCustomContent.configuration_value = configurationValue;
+      }
       truncated[userIndex] = {
         ...truncated[userIndex],
-        custom_content: {
-          ...truncated[userIndex].custom_content,
-          configuration_value: configurationValue,
-        },
+        custom_content:
+          Object.keys(nextCustomContent).length > 0
+            ? nextCustomContent
+            : undefined,
       };
     }
     const assistantPlaceholder = makeAssistantPlaceholder(model);

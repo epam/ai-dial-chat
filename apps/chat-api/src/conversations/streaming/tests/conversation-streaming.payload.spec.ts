@@ -270,7 +270,69 @@ describe('ConversationStreamingService', () => {
       });
     });
 
-    it('moves persisted form configuration to custom_fields without clearing message content', async () => {
+    it('does not reuse the previous user message configuration for a new message', async () => {
+      const conversation = {
+        ...baseConversation,
+        messages: [
+          {
+            id: 'u1',
+            role: ConversationMessageRole.User,
+            content: 'Earlier request',
+            timestamp: '2024-01-01T00:00:00.000Z',
+            custom_content: {
+              configuration_value: { orchestrator_model: 'agent-a-model' },
+            },
+          },
+          {
+            id: 'a1',
+            role: ConversationMessageRole.Assistant,
+            content: 'Earlier answer',
+            timestamp: '2024-01-01T00:00:01.000Z',
+          },
+        ],
+      };
+
+      const { sendSpy } = await callStream(
+        conversation,
+        'New request',
+        'agent-b',
+      );
+
+      expect(
+        sendSpy.mock.calls[0][1].body.custom_fields?.configuration,
+      ).toBeUndefined();
+    });
+
+    it('reuses the saved configuration only when continuing the pending user message', async () => {
+      const conversation = {
+        ...baseConversation,
+        messages: [
+          {
+            id: 'u1',
+            role: ConversationMessageRole.User,
+            content: 'Continue this request',
+            timestamp: '2024-01-01T00:00:00.000Z',
+            custom_content: {
+              configuration_value: { orchestrator_model: 'agent-a-model' },
+            },
+          },
+        ],
+      };
+
+      const { sendSpy } = await callStream(
+        conversation,
+        '',
+        'agent-a',
+        undefined,
+        CompletionMode.ContinueLastUser,
+      );
+
+      expect(sendSpy.mock.calls[0][1].body.custom_fields?.configuration).toEqual(
+        { orchestrator_model: 'agent-a-model' },
+      );
+    });
+
+    it('does not reuse a previous form configuration on a new message', async () => {
       const conversation = {
         ...baseConversation,
         messages: [
@@ -340,9 +402,7 @@ describe('ConversationStreamingService', () => {
           custom_content: { form_value: { button: 2 } },
         },
       ]);
-      expect(sendSpy.mock.calls[0][1].body.custom_fields).toEqual({
-        configuration: { button: 1 },
-      });
+      expect(sendSpy.mock.calls[0][1].body.custom_fields).toBeUndefined();
     });
   });
 });

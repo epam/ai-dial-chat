@@ -96,24 +96,30 @@ unset when the deployment has no options); it SHALL NOT retain a pick from anoth
 For a new message or starter submission, while the selected deployment offers orchestrator model
 options, the completion request SHALL include the current pick as `orchestrator_model` inside
 `custom_content.configuration_value`, merged with any tool/starter configuration already placed
-there. On regenerate or edit, the request SHALL use the `orchestrator_model` stored on the target
-user message immediately preceding the response (or being edited), while retaining the current
-tool-toggle behavior. A deployment with no orchestrator model options SHALL NOT carry the key.
+there. On regenerate or edit, the request SHALL use the current selected deployment's model pick,
+not an `orchestrator_model` value stored for a different deployment on the target message. A
+deployment with no orchestrator model options SHALL NOT carry the key. The backend SHALL use
+history's saved configuration only when continuing the same pending user message.
 
 #### Scenario: Sending a message with a non-default pick
 
 - **WHEN** the user has picked `"claude-sonnet-5-5"` and sends a message
 - **THEN** the completion request's `custom_content.configuration_value` includes `{ "orchestrator_model": "claude-sonnet-5-5" }` alongside any active tool values
 
-#### Scenario: Regenerate reuses the preceding message's pick
+#### Scenario: Regenerate uses the current deployment's pick
 
-- **WHEN** a conversation contains user messages with different `orchestrator_model` values and the user regenerates a response
-- **THEN** the completion uses the `orchestrator_model` stored on the user message immediately preceding that response
+- **WHEN** the user switches to deployment B and regenerates an answer whose user message stored deployment A's model pick
+- **THEN** the completion uses deployment B's current model pick, and does not send deployment A's value
 
-#### Scenario: Edit reuses the edited message's pick
+#### Scenario: Edit uses the current deployment's pick
 
-- **WHEN** a user message stores an `orchestrator_model` value and the user edits that message
-- **THEN** the completion uses the value stored on that edited message, even if the current selector pick has changed
+- **WHEN** the user switches to deployment B and edits a message that stored deployment A's model pick
+- **THEN** the completion uses deployment B's current model pick, and does not send deployment A's value
+
+#### Scenario: Continuing a pending message reuses its saved configuration
+
+- **WHEN** a completion continues the same pending user message without new `custom_content`
+- **THEN** the backend reuses the configuration stored on that pending message
 
 #### Scenario: No options means no key
 

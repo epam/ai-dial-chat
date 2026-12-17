@@ -13,28 +13,27 @@ export const hasActiveToolConfig = (
   value: Record<string, unknown> | undefined,
 ): boolean => value != null && Object.keys(value).length > 0;
 
-/** Merges current tool values while retaining the orchestrator model stored on the target user message. */
+/** Replaces stale per-message configuration with the active deployment's values. */
 export const withToolConfiguration = (
   customContent: MessageCustomContent | undefined,
   toolConfigurationValue: Record<string, unknown> | undefined,
 ): MessageCustomContent | undefined => {
-  if (!hasActiveToolConfig(toolConfigurationValue)) return customContent;
+  const { configuration_value: storedConfiguration, ...otherContent } =
+    customContent ?? {};
+  if (hasActiveToolConfig(toolConfigurationValue)) {
+    return { ...otherContent, configuration_value: toolConfigurationValue };
+  }
 
-  const currentToolValues = { ...toolConfigurationValue };
-  delete currentToolValues[ORCHESTRATOR_MODEL_PROPERTY_KEY];
-  if (Object.keys(currentToolValues).length === 0) return customContent;
-
-  const storedOrchestratorModel =
-    customContent?.configuration_value?.[ORCHESTRATOR_MODEL_PROPERTY_KEY];
-  return {
-    ...customContent,
-    configuration_value: {
-      ...currentToolValues,
-      ...(typeof storedOrchestratorModel === 'string'
-        ? { [ORCHESTRATOR_MODEL_PROPERTY_KEY]: storedOrchestratorModel }
-        : {}),
-    },
+  const retainedConfigurationValue = { ...storedConfiguration };
+  delete retainedConfigurationValue[ORCHESTRATOR_MODEL_PROPERTY_KEY];
+  const nextCustomContent = {
+    ...otherContent,
+    ...(Object.keys(retainedConfigurationValue).length > 0 && {
+      configuration_value: retainedConfigurationValue,
+    }),
   };
+
+  return Object.keys(nextCustomContent).length > 0 ? nextCustomContent : undefined;
 };
 
 /** Whether two `custom_content.skills` lists differ (compared by url, in order). */

@@ -2,6 +2,7 @@ import type { CatalogItem } from '@epam/ai-dial-catalog';
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import type { DeploymentConfigurationSchema } from '@epam/ai-dial-chat-shared';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -16,6 +17,7 @@ import {
 const mocks = vi.hoisted(() => ({
   items: [] as DeploymentItemDto[],
   selectedItemId: null as string | null,
+  setSelectedItemId: vi.fn(),
   selectedDeploymentConfiguration: null as DeploymentConfigurationSchema | null,
   favoriteIds: new Set<string>(),
   getDeploymentConfiguration: vi.fn(),
@@ -36,7 +38,7 @@ vi.mock('../../../context/DeploymentsContext', () => ({
   useDeployments: () => ({
     items: mocks.items,
     selectedItemId: mocks.selectedItemId,
-    setSelectedItemId: vi.fn(),
+    setSelectedItemId: mocks.setSelectedItemId,
     selectedDeploymentConfiguration: mocks.selectedDeploymentConfiguration,
   }),
 }));
@@ -63,9 +65,11 @@ vi.mock('../DeploymentSelectorOverlay', () => ({
   default: ({
     favorites,
     selectedItem,
+    onSelectOrchestratorModel,
   }: {
     favorites: CatalogItem[];
     selectedItem?: CatalogItem;
+    onSelectOrchestratorModel?: (itemId: string, modelId: string) => void;
   }) => {
     const renderItem = (item: CatalogItem) =>
       `${item.id}:${(item.orchestratorModelOptions ?? [])
@@ -77,6 +81,12 @@ vi.mock('../DeploymentSelectorOverlay', () => ({
           <li key={item.id}>{renderItem(item)}</li>
         ))}
         {selectedItem && <li>selected:{renderItem(selectedItem)}</li>}
+        <button
+          type="button"
+          onClick={() => onSelectOrchestratorModel?.('agent-47', 'model-b')}
+        >
+          Pick Model B
+        </button>
       </ul>
     );
   },
@@ -172,5 +182,25 @@ describe('useDeploymentSelectorOverlay — orchestrator model options', () => {
     expect(
       await screen.findByText('selected:agent-47:Model A,Model B:model-b'),
     ).toBeTruthy();
+  });
+
+  it('does not resave an already-selected deployment when its model changes', async () => {
+    const onSelectOrchestratorModel = vi.fn();
+    mocks.selectedItemId = 'agent-47';
+    mocks.selectedDeploymentConfiguration = multiModelSchema;
+    mocks.favoriteIds = new Set(['agent-47']);
+    mocks.getDeploymentConfiguration.mockResolvedValue(multiModelSchema);
+
+    render(<Harness onSelectOrchestratorModel={onSelectOrchestratorModel} />);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Pick Model B' }),
+    );
+
+    expect(onSelectOrchestratorModel).toHaveBeenCalledWith(
+      'agent-47',
+      'model-b',
+    );
+    expect(mocks.setSelectedItemId).not.toHaveBeenCalled();
   });
 });

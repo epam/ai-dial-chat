@@ -39,10 +39,6 @@ interface Params {
   conversationId: string | undefined;
   /** Router `state.conversation`: the snapshot of a conversation this page just created. */
   prefetchedConversation: Conversation | null;
-  /** Deployment selected in the composer that created this conversation. */
-  prefetchedDeploymentId?: string;
-  /** The orchestrator model selected in the composer that created this conversation. */
-  prefetchedOrchestratorModelId?: string;
   pathname: string;
   search: string;
   navigate: NavigateFunction;
@@ -71,7 +67,6 @@ interface Params {
     id: string,
     messages: Message[],
     deploymentId?: string,
-    orchestratorModelId?: string,
   ) => void;
   setConversation: Dispatch<SetStateAction<Conversation | null>>;
   setIsFetching: Dispatch<SetStateAction<boolean>>;
@@ -90,8 +85,6 @@ interface Params {
 export const useConversationLoader = ({
   conversationId,
   prefetchedConversation,
-  prefetchedDeploymentId,
-  prefetchedOrchestratorModelId,
   pathname,
   search,
   navigate,
@@ -160,10 +153,8 @@ export const useConversationLoader = ({
          */
         const lastDeploymentId = getLastDeploymentId(result.messages);
         const modelToSelect =
-          prefetchedDeploymentId ??
           lastDeploymentId ??
-          result.assistantModelId ??
-          result.model.id;
+          (result.assistantModelId || result.model.id);
         /*
          * restoreSelectedItemId normalises a short reference (e.g.
          * `toggle_button_2`) to the catalog id (`applications/<bucket>/...`).
@@ -202,7 +193,6 @@ export const useConversationLoader = ({
           id,
           result.messages,
           selectedDeploymentId ?? undefined,
-          prefetchedOrchestratorModelId,
         );
 
         const lastMsg = result.messages[result.messages.length - 1];
@@ -305,8 +295,6 @@ export const useConversationLoader = ({
       restoreSelectedItemId,
       restoreToolsForLoadedConversation,
       restoreOrchestratorModelForLoadedConversation,
-      prefetchedDeploymentId,
-      prefetchedOrchestratorModelId,
       startStream,
       resumeIfAwaitingGeneration,
       restoreBufferedGeneration,

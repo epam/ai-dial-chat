@@ -61,7 +61,7 @@ export const ModelSelectorControl: FC<Props> = ({
   onOrchestratorModelChange,
   modelSelectorLabels,
   menuStyles,
-  nameClassName = 'dial-small-text',
+  nameClassName = 'dial-tiny-text',
   versionClassName = 'dial-tiny-text',
   isStreaming,
   isMobile,
@@ -103,6 +103,8 @@ export const ModelSelectorControl: FC<Props> = ({
     modelSelectorLabels,
     styles: menuStyles,
     onOrchestratorModelChange,
+    hasModelPickerOverlay: !!modelPickerOverlay,
+    isMobile,
     onRequestClose: () => setIsModelSheetOpen(false),
   });
 
@@ -120,7 +122,13 @@ export const ModelSelectorControl: FC<Props> = ({
 
   const caretIcon = (
     <IconChevronDown
-      size={DIAL_ICON_SIZE.MD}
+      size={
+        modelPickerOverlay &&
+        !isMobile &&
+        !!modelSelectorLabels?.pickedModelLabel
+          ? DIAL_ICON_SIZE.MD
+          : DIAL_ICON_SIZE.SM
+      }
       className={mergeClasses(
         styles.modelSelectorCaret,
         CONVERSATION_INPUT_CLASS.modelSelectorCaret,

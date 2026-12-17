@@ -360,7 +360,7 @@ Two keys SHALL be added under the existing `deploymentSelector.*` namespace in
 #### Scenario: New keys and defaults
 
 - **WHEN** `apps/chat/src/i18n/locales/en.json` is inspected after this change
-- **THEN** it defines `deploymentSelector.useWithLabel` = `"Use with"` (the submenu/stacked-view heading and chevron accessible name) and `deploymentSelector.agentModelTooltip` = `"Agent: {{agent}} / Model: {{model}}"` (the pill tooltip template)
+- **THEN** it defines `deploymentSelector.useWithLabel` = `"Use with"` (the submenu/stacked-view heading and chevron accessible name) and `deploymentSelector.agentModelTooltip` = `"Agent: {{agentName}} / Model: {{modelName}}"` (the pill tooltip template)
 
 #### Scenario: Tooltip uses the translated template
 

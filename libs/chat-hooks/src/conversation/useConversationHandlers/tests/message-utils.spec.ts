@@ -121,13 +121,28 @@ describe('hasActiveToolConfig', () => {
 
 describe('withToolConfiguration', () => {
   const stored = {
-    configuration_value: { deep_research: true },
+    configuration_value: {
+      deep_research: true,
+      orchestrator_model: 'agent-a-model',
+    },
     attachments: [{ title: 'a.pdf', url: 'files/bucket/a.pdf' }],
   } as MessageCustomContent;
 
-  it('returns the custom content unchanged when no tool toggle is active', () => {
-    expect(withToolConfiguration(stored, undefined)).toBe(stored);
+  it('keeps stored tool configuration while dropping the old orchestrator model', () => {
+    expect(withToolConfiguration(stored, undefined)).toEqual({
+      configuration_value: { deep_research: true },
+      attachments: stored.attachments,
+    });
     expect(withToolConfiguration(undefined, {})).toBeUndefined();
+  });
+
+  it('omits configuration when only a stale orchestrator model was stored', () => {
+    expect(
+      withToolConfiguration(
+        { configuration_value: { orchestrator_model: 'agent-a-model' } },
+        undefined,
+      ),
+    ).toBeUndefined();
   });
 
   it('replaces the stored configuration with the active toggles and keeps the rest', () => {

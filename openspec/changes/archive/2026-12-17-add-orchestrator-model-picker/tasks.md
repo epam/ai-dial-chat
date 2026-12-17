@@ -64,13 +64,15 @@ before any new UI is built on top of it (pill, then each selector surface's subm
       `restoreOrchestratorModelSelection` instead) that restores the pick once per loaded
       conversation id. Verify:
       `npm run test:file -- apps/chat/src/pages/Conversation/tests/Conversation.spec.tsx` plus a new
-      `apps/chat/src/hooks/conversation/tests/useOrchestratorModelSync.spec.ts`.
+      `npm run test:file -- apps/chat/src/hooks/conversation/tests/useOrchestratorModelSync.spec.ts`
+      and `npm run test:file -- apps/chat/src/hooks/conversation/tests/useConversationLoader.spec.ts`
+      (including empty `assistantModelId` falling back to `model.id`).
 - [x] 3.2 In `apps/chat/src/pages/ConversationRoute/ConversationRoute.tsx`, call
       `useOrchestratorModelPicker` alongside `useToolsMenu`, and merge
       `orchestratorModelConfigurationValue` into both `handleCreateConversation`'s configuration
       value and `handleStarterSelect`'s `mergedConfigurationValue`. Verify:
-      `npm run test:file -- apps/chat/src/pages/ConversationRoute/ConversationRoute.spec.tsx` and
-      `apps/chat/src/pages/ConversationRoute/ConversationRoute.integration.spec.tsx`, each extended
+      `npm run test:file -- apps/chat/src/pages/ConversationRoute/tests/ConversationRoute.spec.tsx` and
+      `npm run test:file -- apps/chat/src/pages/ConversationRoute/tests/ConversationRoute.integration.spec.tsx`, each extended
       with a case asserting `configuration_value.orchestrator_model` is sent when a pick is active
       and omitted when the deployment has no options.
 - [x] 3.3 Repeat the same wiring in `apps/chat/src/components/ProjectConversationsSection/ProjectConversationsSection.tsx`
@@ -78,6 +80,12 @@ before any new UI is built on top of it (pill, then each selector surface's subm
       `npm run test:file -- apps/chat/src/components/ProjectConversationsSection/tests/ProjectConversationsSection.spec.tsx`.
 - [x] 3.4 Verify the full data-path slice end to end:
       `npm run verify:changed`.
+- [x] 3.5 Replace a stored agent model on regenerate/edit with the active deployment's
+      configuration while retaining stored tool values when the active deployment has no model
+      pick. Verify `npm run test:file -- libs/chat-hooks/src/conversation/useConversationHandlers/tests/message-utils.spec.ts`,
+      `npm run test:file -- libs/chat-hooks/src/conversation/useConversationHandlers/tests/useConversationHandlers.spec.ts`,
+      `npm run test:file -- apps/chat-api/src/conversations/utils/conversation-history-builder.spec.ts`
+      and `npm run test:file -- apps/chat-api/src/conversations/streaming/tests/conversation-streaming.payload.spec.ts`.
 
 ## 4. Pill: second line and extended tooltip
 

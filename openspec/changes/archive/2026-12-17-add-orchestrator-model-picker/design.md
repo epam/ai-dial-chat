@@ -91,8 +91,10 @@ config) into one object.
 
 Conversation load restores a stored pick when it is valid for the resolved deployment; an absent
 or invalid stored value clears any previous local pick so the deployment schema default applies.
-New sends use the live pick. Regenerate and edit preserve the `orchestrator_model` value from their
-target user message while continuing to apply the current tool-toggle values.
+New sends, regenerate and edit use the live pick for the selected deployment. If that deployment
+has no current pick, a stored `orchestrator_model` value is removed rather than replayed from the
+target user message; other stored configuration values continue to follow the
+`chat-hooks-conversation-handlers` contract.
 
 ### D3: Both surfaces anchor the submenu to the chevron via a nested kit `Dropdown`, not `renderSubMenu`
 

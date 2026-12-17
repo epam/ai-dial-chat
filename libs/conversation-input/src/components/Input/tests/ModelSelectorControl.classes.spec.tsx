@@ -49,6 +49,29 @@ const closestWithClass = (from: Element, className: string): Element | null =>
   from.closest(`.${className}`);
 
 describe('ModelSelectorControl — public class names', () => {
+  it('mirrors the multi-model submenu chevron in RTL', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderControl({
+      deployments: [
+        {
+          id: 'agent-47',
+          displayName: 'Agent 47',
+          type: 'application',
+          orchestratorModelOptions: [
+            { const: 'model-a', title: 'Model A' },
+            { const: 'model-b', title: 'Model B' },
+          ],
+        },
+      ],
+      selectedDeploymentId: 'agent-47',
+    });
+
+    await user.click(screen.getByLabelText(/Select model/));
+    const chevron = await screen.findByRole('button', { name: 'Use with' });
+
+    expect(chevron.innerHTML).toContain('rtl:scale-x-[-1]');
+  });
+
   it('marks the desktop menu root when opened', async () => {
     const user = userEvent.setup({ delay: null });
     renderControl();

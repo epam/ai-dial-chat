@@ -82,22 +82,12 @@ export const useConversationDeploymentState = ({
           type,
           inputAttachmentTypes,
           features,
-          /* Only the active deployment's `/configuration` schema has been
-             fetched (`DeploymentsContext.selectedDeploymentConfiguration`),
-             so only its row can show a "Use with" submenu here. */
-          ...(id === activeDeploymentId && {
-            orchestratorModelOptions,
-            selectedOrchestratorModelId,
-          }),
         }),
       ),
     [
       items,
       language,
       resolveCatalogIconUrl,
-      activeDeploymentId,
-      orchestratorModelOptions,
-      selectedOrchestratorModelId,
     ],
   );
 

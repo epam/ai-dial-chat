@@ -210,10 +210,10 @@ export function useDeploymentSelectorOverlay(
 
   const handleSelectOrchestratorModel = useCallback(
     (itemId: string, modelId: string) => {
-      setSelectedItemId(itemId);
+      if (itemId !== selectedItemId) setSelectedItemId(itemId);
       onSelectOrchestratorModel?.(itemId, modelId);
     },
-    [setSelectedItemId, onSelectOrchestratorModel],
+    [selectedItemId, setSelectedItemId, onSelectOrchestratorModel],
   );
 
   const renderOverlay = useCallback(

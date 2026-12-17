@@ -337,7 +337,6 @@ const ConversationRoute: FC = () => {
   const {
     orchestratorModelOptions,
     selectedOrchestratorModelId,
-    onOrchestratorModelChange,
     orchestratorModelConfigurationValue,
     presetOrchestratorModelSelection,
   } = useOrchestratorModelPicker({
@@ -363,22 +362,12 @@ const ConversationRoute: FC = () => {
           iconUrl: iconUrl ? resolveCatalogIconUrl(iconUrl) : undefined,
           type,
           inputAttachmentTypes,
-          /* Only the active deployment's `/configuration` schema has been
-             fetched (`DeploymentsContext.selectedDeploymentConfiguration`),
-             so only its row can show a "Use with" submenu here. */
-          ...(id === visibleSelectedItemId && {
-            orchestratorModelOptions,
-            selectedOrchestratorModelId,
-          }),
         }),
       ),
     [
       items,
       language,
       resolveCatalogIconUrl,
-      visibleSelectedItemId,
-      orchestratorModelOptions,
-      selectedOrchestratorModelId,
     ],
   );
 
@@ -487,8 +476,6 @@ const ConversationRoute: FC = () => {
         navigate(getConversationRoute(conversation.id), {
           state: {
             conversation: savedConversation,
-            deploymentId: selectedItemId,
-            orchestratorModelId: selectedOrchestratorModelId,
           },
         });
         throw err;
@@ -497,8 +484,6 @@ const ConversationRoute: FC = () => {
       navigate(getConversationRoute(conversation.id), {
         state: {
           conversation: savedConversation,
-          deploymentId: selectedItemId,
-          orchestratorModelId: selectedOrchestratorModelId,
         },
       });
     },
@@ -508,7 +493,6 @@ const ConversationRoute: FC = () => {
       customViewer,
       toolConfigurationValue,
       orchestratorModelConfigurationValue,
-      selectedOrchestratorModelId,
       isIsolatedView,
       isolatedModelId,
       selectedSkills,
@@ -633,7 +617,6 @@ const ConversationRoute: FC = () => {
         onModelPickerOpenChange={onModelPickerOpenChange}
         orchestratorModelOptions={orchestratorModelOptions}
         selectedOrchestratorModelId={selectedOrchestratorModelId}
-        onOrchestratorModelChange={onOrchestratorModelChange}
         toolsMenuItems={toolsMenuItems}
         onToolToggle={onToolToggle}
         toolsMenuTitle={t(ToolsI18nKeys.MenuTitle)}
