@@ -37,6 +37,8 @@ const MANAGED_KEYS = [
   'announcement.description',
   'announcement.items',
   'onboarding.hints',
+  'accountMenu.applications',
+  'accountMenu.resources',
   'welcomeScreen.description',
   'ui.activeEventId',
   'ui.celebrationsEnabledByDefault',
@@ -165,7 +167,7 @@ describe('ManagedShadowComparator', () => {
         },
       ),
     );
-    expect(comparisons).toHaveLength(15);
+    expect(comparisons).toHaveLength(17);
     expect(
       comparisons.filter(
         (comparison) => comparison.result !== ShadowComparisonResult.Absent,
@@ -186,7 +188,7 @@ describe('ManagedShadowComparator', () => {
         },
       ),
     );
-    expect(comparisons).toHaveLength(15);
+    expect(comparisons).toHaveLength(17);
     expect(
       comparisons
         .filter(
@@ -328,8 +330,8 @@ describe('ManagedShadowComparator', () => {
       'onboarding.hints',
       ShadowComparisonResult.Differs,
     );
-    /* Fifteen managed keys, compared at startup and after one interval. */
-    expect(record).toHaveBeenCalledTimes(30);
+    /* Seventeen managed keys, compared at startup and after one interval. */
+    expect(record).toHaveBeenCalledTimes(34);
     const summaries = log.mock.calls
       .map(([message]) => String(message))
       .filter((message) => message.startsWith('Shadow comparison'));

@@ -145,6 +145,62 @@ const isPositiveNumber = (value: unknown): value is number =>
 const isCustomVariables = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/* The `launchpad` object version that carries `accountMenu` (the frontend
+ * parser accepts nothing else). */
+const ACCOUNT_MENU_CONTRACT_VERSION = 1;
+
+type AccountMenuPart = 'applications' | 'resources';
+
+/* The managed accountMenu.* lists build `customVariables.launchpad.accountMenu`,
+ * the object the frontend reads. Each entry owns one list and never replaces a
+ * list the environment already supplies, and never touches any other key. The
+ * entries must follow the `customVariables` entry in the table. Nothing is
+ * validated here: Config Studio checks the payload and the frontend parser
+ * drops an invalid entry. */
+const defineAccountMenuMapping = (
+  part: AccountMenuPart,
+  key: string,
+): ClientConfigMapping => ({
+  field: 'customVariables',
+  part,
+  apply: (config, { resolved, warn }) => {
+    if (!Array.isArray(resolved) || resolved.length === 0) return;
+
+    const variables = config.customVariables;
+    const launchpad = variables['launchpad'];
+    if (launchpad !== undefined) {
+      if (
+        !isCustomVariables(launchpad) ||
+        launchpad['version'] !== ACCOUNT_MENU_CONTRACT_VERSION
+      ) {
+        warn(
+          `${key} is not merged: customVariables.launchpad is not a version ${ACCOUNT_MENU_CONTRACT_VERSION} object`,
+        );
+        return;
+      }
+    }
+
+    const accountMenu = isCustomVariables(launchpad)
+      ? launchpad['accountMenu']
+      : undefined;
+    if (isCustomVariables(accountMenu) && Array.isArray(accountMenu[part])) {
+      return;
+    }
+
+    config.customVariables = {
+      ...variables,
+      launchpad: {
+        ...(isCustomVariables(launchpad) ? launchpad : {}),
+        version: ACCOUNT_MENU_CONTRACT_VERSION,
+        accountMenu: {
+          ...(isCustomVariables(accountMenu) ? accountMenu : {}),
+          [part]: structuredClone(resolved),
+        },
+      },
+    };
+  },
+});
+
 /**
  * One entry per client-visible, non-feature registry key except `app.version`,
  * which `AppConfigService` resolves ahead of the loop. A `Map` rather than an
@@ -315,6 +371,14 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
       defineMapping('customVariables', ({ resolved }) =>
         isCustomVariables(resolved) ? resolved : {},
       ),
+    ],
+    [
+      'accountMenu.applications',
+      defineAccountMenuMapping('applications', 'accountMenu.applications'),
+    ],
+    [
+      'accountMenu.resources',
+      defineAccountMenuMapping('resources', 'accountMenu.resources'),
     ],
     [
       'publish.publicationFilterSources',

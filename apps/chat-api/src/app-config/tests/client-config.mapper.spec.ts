@@ -439,4 +439,156 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
       expect(warn).toHaveBeenCalledOnce();
     });
   });
+
+  describe('account menu lists', () => {
+    const APPLICATION = {
+      label: 'Application A',
+      href: 'https://app-a.example.com/',
+      icon: 'apps',
+      opensInNewTab: true,
+    };
+    const RESOURCE = {
+      label: 'Documentation',
+      href: 'https://docs.example.com/',
+    };
+
+    /* Applies the environment value first, then the two managed lists, in the
+     * order AppConfigService walks the registry. */
+    const build = (
+      customVariables: unknown,
+      lists: { applications?: unknown; resources?: unknown },
+      warn = vi.fn(),
+    ) => {
+      const config = createDefaultClientConfig();
+      applyClientConfigValue(
+        config,
+        'customVariables',
+        makeInput({ resolved: customVariables }),
+      );
+      applyClientConfigValue(
+        config,
+        'accountMenu.applications',
+        makeInput({ resolved: lists.applications ?? [], warn }),
+      );
+      applyClientConfigValue(
+        config,
+        'accountMenu.resources',
+        makeInput({ resolved: lists.resources ?? [], warn }),
+      );
+      return config.customVariables;
+    };
+
+    it('runs the two entries after the customVariables entry', () => {
+      const keys = [...CLIENT_CONFIG_MAPPINGS.keys()];
+      const variables = keys.indexOf('customVariables');
+      expect(variables).toBeGreaterThanOrEqual(0);
+      expect(keys.indexOf('accountMenu.applications')).toBeGreaterThan(
+        variables,
+      );
+      expect(keys.indexOf('accountMenu.resources')).toBeGreaterThan(variables);
+    });
+
+    it('creates the launchpad object when no environment value exists', () => {
+      expect(
+        build({}, { applications: [APPLICATION], resources: [RESOURCE] }),
+      ).toEqual({
+        launchpad: {
+          version: 1,
+          accountMenu: {
+            applications: [APPLICATION],
+            resources: [RESOURCE],
+          },
+        },
+      });
+    });
+
+    it('keeps an environment list and fills the other from the managed value', () => {
+      const environment = [
+        { label: 'From env', href: 'https://env.example.com/' },
+      ];
+      expect(
+        build(
+          {
+            launchpad: {
+              version: 1,
+              accountMenu: { applications: environment },
+            },
+          },
+          { applications: [APPLICATION], resources: [RESOURCE] },
+        ),
+      ).toEqual({
+        launchpad: {
+          version: 1,
+          accountMenu: { applications: environment, resources: [RESOURCE] },
+        },
+      });
+    });
+
+    it('keeps every other custom variable and launchpad member', () => {
+      expect(
+        build(
+          {
+            supportUrl: 'https://example.com/help',
+            launchpad: { version: 1, extra: true },
+          },
+          { applications: [APPLICATION] },
+        ),
+      ).toEqual({
+        supportUrl: 'https://example.com/help',
+        launchpad: {
+          version: 1,
+          extra: true,
+          accountMenu: { applications: [APPLICATION] },
+        },
+      });
+    });
+
+    it('leaves a launchpad value of another version alone and warns once per list without the content', () => {
+      const warn = vi.fn();
+      const environment = { launchpad: { version: 2, accountMenu: {} } };
+      expect(
+        build(
+          environment,
+          { applications: [APPLICATION], resources: [RESOURCE] },
+          warn,
+        ),
+      ).toEqual(environment);
+      expect(warn).toHaveBeenCalledTimes(2);
+      for (const [message] of warn.mock.calls) {
+        expect(message).not.toContain('example.com');
+      }
+    });
+
+    it('leaves a launchpad value that is not an object alone', () => {
+      expect(
+        build({ launchpad: 'x' }, { applications: [APPLICATION] }),
+      ).toEqual({ launchpad: 'x' });
+    });
+
+    it.each([[[]], [undefined], ['not-an-array'], [null]])(
+      'changes nothing for the managed value %j',
+      (resolved) => {
+        expect(build({ supportUrl: 'x' }, { applications: resolved })).toEqual({
+          supportUrl: 'x',
+        });
+      },
+    );
+
+    it('does not mutate the environment value or share the managed array', () => {
+      const environment = { supportUrl: 'x' };
+      const managed = [APPLICATION];
+      const result = build(environment, { applications: managed });
+      expect(environment).toEqual({ supportUrl: 'x' });
+      const launchpad = result['launchpad'] as {
+        accountMenu: { applications: unknown[] };
+      };
+      expect(launchpad.accountMenu.applications).not.toBe(managed);
+      managed.push({ ...APPLICATION, label: 'Other' });
+      expect(launchpad.accountMenu.applications).toHaveLength(1);
+    });
+
+    it('leaves the default response without launchpad', () => {
+      expect(createDefaultClientConfig().customVariables).toEqual({});
+    });
+  });
 });
