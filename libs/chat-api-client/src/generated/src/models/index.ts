@@ -3866,6 +3866,12 @@ export interface CreateShareLinkDto {
    * @memberof CreateShareLinkDto
    */
   access: Array<CreateShareLinkDtoAccessEnum>;
+  /**
+   * Whether the link also grants what the shared item uses. Applies to conversations only and defaults to `true`; `false` shares the conversation and its attachment files without its agents, toolsets and skills, which DIAL Core counts accepted users against separately. Ignored for every other kind of item.
+   * @type {boolean}
+   * @memberof CreateShareLinkDto
+   */
+  includeDependencies?: boolean;
 }
 
 /**
@@ -10107,6 +10113,88 @@ export type SendCompletionDtoModeEnum =
   (typeof SendCompletionDtoModeEnum)[keyof typeof SendCompletionDtoModeEnum];
 
 /**
+ *
+ * @export
+ * @interface ShareDependenciesDto
+ */
+export interface ShareDependenciesDto {
+  /**
+   * `false` when the dependencies of an application could not be fully read, so the lists may be incomplete.
+   * @type {boolean}
+   * @memberof ShareDependenciesDto
+   */
+  isComplete: boolean;
+  /**
+   * Dependencies in the bucket that owns the item (for a normal share, the sharer’s own) that the invitation covers, in the order they were found.
+   * @type {Array<ResourceDependencyDto>}
+   * @memberof ShareDependenciesDto
+   */
+  shared: Array<ResourceDependencyDto>;
+  /**
+   * Dependencies that were not sent to DIAL Core, each with the reason.
+   * @type {Array<ShareNotSharedDependencyDto>}
+   * @memberof ShareDependenciesDto
+   */
+  notShared: Array<ShareNotSharedDependencyDto>;
+  /**
+   * `true` when `shared` holds an application whose own dependencies were not read, so they are not granted: every application of an application share, a second-level application of a conversation share.
+   * @type {boolean}
+   * @memberof ShareDependenciesDto
+   */
+  hasUnexpandedApplications?: boolean;
+}
+
+/**
+ * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user.
+ * @export
+ */
+export const ShareDependencyErrorCode = {
+  ShareDependencyNotFound: 'shareDependencyNotFound',
+  ShareDependencyRejected: 'shareDependencyRejected',
+  ShareApplicationFileRejected: 'shareApplicationFileRejected',
+} as const;
+export type ShareDependencyErrorCode =
+  (typeof ShareDependencyErrorCode)[keyof typeof ShareDependencyErrorCode];
+
+/**
+ *
+ * @export
+ * @interface ShareDependencyErrorDto
+ */
+export interface ShareDependencyErrorDto {
+  /**
+   *
+   * @type {number}
+   * @memberof ShareDependencyErrorDto
+   */
+  statusCode: number;
+  /**
+   *
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  error: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  message: string;
+  /**
+   * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user.
+   * @type {ShareDependencyErrorCode}
+   * @memberof ShareDependencyErrorDto
+   */
+  code: ShareDependencyErrorCode;
+  /**
+   * DIAL Core resource url of the application the code is about: a dependency application, or the shared application for `shareApplicationFileRejected`.
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  resourceUrl?: string;
+}
+
+/**
  * Why DIAL Core refused the invitation. `shareInvitationNotFound`: the link expired, was revoked, or never existed. `shareInvitationAcceptedUsersLimitReached`: the shared resource has already been accepted by its maximum number of users.
  * @export
  */
@@ -10148,6 +10236,12 @@ export interface ShareLinkResponseDto {
    * @memberof ShareLinkResponseDto
    */
   access: Array<ShareLinkResponseDtoAccessEnum>;
+  /**
+   * What the link grants besides the item and what it does not. Present for an application or a conversation, absent for every other kind of item.
+   * @type {ShareDependenciesDto}
+   * @memberof ShareLinkResponseDto
+   */
+  dependencies?: ShareDependenciesDto;
 }
 
 /**
@@ -10159,6 +10253,37 @@ export const ShareLinkResponseDtoAccessEnum = {
 } as const;
 export type ShareLinkResponseDtoAccessEnum =
   (typeof ShareLinkResponseDtoAccessEnum)[keyof typeof ShareLinkResponseDtoAccessEnum];
+
+/**
+ *
+ * @export
+ * @interface ShareNotSharedDependencyDto
+ */
+export interface ShareNotSharedDependencyDto {
+  /**
+   *
+   * @type {ResourceDependencyDto}
+   * @memberof ShareNotSharedDependencyDto
+   */
+  dependency: ResourceDependencyDto;
+  /**
+   * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.
+   * @type {ShareNotSharedReason}
+   * @memberof ShareNotSharedDependencyDto
+   */
+  reason: ShareNotSharedReason;
+}
+
+/**
+ * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.
+ * @export
+ */
+export const ShareNotSharedReason = {
+  NotOwned: 'notOwned',
+  Unavailable: 'unavailable',
+} as const;
+export type ShareNotSharedReason =
+  (typeof ShareNotSharedReason)[keyof typeof ShareNotSharedReason];
 
 /**
  *
@@ -12880,6 +13005,12 @@ export interface UserBudgetsResponseDto {
    * @memberof UserBudgetsResponseDto
    */
   budgetMandatory: boolean;
+  /**
+   * The cost object the caller's model calls are charged to, with the same meaning as the top-level `costObject` of `GET /api/v1/user/limits`. Sent by DIAL Core from epam/ai-dial-core#2523 and omitted when spending limits are off. The BFF forwards it verbatim.
+   * @type {string}
+   * @memberof UserBudgetsResponseDto
+   */
+  costObject?: string;
   /**
    * The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default.
    * @type {string}

@@ -10,6 +10,10 @@ vi.mock('@epam/ai-dial-chat-hooks/sharing', () => ({
   useShareLink: vi.fn(),
   useAcceptShareInvitation: vi.fn(),
 }));
+const { mockResolveIcon } = vi.hoisted(() => ({ mockResolveIcon: vi.fn() }));
+vi.mock('../../publish/usePublishDependencyIconResolver', () => ({
+  usePublishDependencyIconResolver: () => mockResolveIcon,
+}));
 vi.mock('../../../server-api/api-client', () => ({
   shareApi: { createShareLink: vi.fn() },
 }));
@@ -22,7 +26,7 @@ describe('sharing bindings', () => {
     vi.clearAllMocks();
   });
 
-  it('useShareLink passes the configured share client and returns the lib result', () => {
+  it('useShareLink passes the configured share client and the catalog icon lookup, and returns the lib result', () => {
     const libResult = { isLoading: true } as ReturnType<
       typeof chatHooks.useShareLink
     >;
@@ -30,7 +34,12 @@ describe('sharing bindings', () => {
 
     const { result } = renderHook(() => useShareLink('item-1'));
 
-    expect(chatHooks.useShareLink).toHaveBeenCalledWith(shareApi, 'item-1');
+    expect(chatHooks.useShareLink).toHaveBeenCalledWith(
+      shareApi,
+      'item-1',
+      undefined,
+      { resolveDependencyIconUrl: mockResolveIcon },
+    );
     expect(result.current).toBe(libResult);
   });
 
@@ -48,5 +57,22 @@ describe('sharing bindings', () => {
       ...options,
       acceptInvitation,
     });
+  });
+
+  it('useAcceptShareInvitation passes the itemId hint of the link through to the lib', () => {
+    const options = {
+      invitationId: 'inv-1',
+      itemId: 'applications/b/app__1.0',
+      onAccepted: vi.fn(),
+    } as unknown as Parameters<typeof useAcceptShareInvitation>[0];
+
+    renderHook(() => useAcceptShareInvitation(options));
+
+    expect(chatHooks.useAcceptShareInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        itemId: 'applications/b/app__1.0',
+        acceptInvitation,
+      }),
+    );
   });
 });

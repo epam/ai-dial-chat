@@ -759,3 +759,268 @@ describe('SharePopover — loading', () => {
     expect(screen.getByDisplayValue(editUrl)).toBeTruthy();
   });
 });
+
+describe('SharePopover — dependenciesSlot', () => {
+  const SLOT_TEXT = 'Included in the link';
+  const LOADING_TEXT = 'Creating share link…';
+
+  const getSlotContainer = () =>
+    // eslint-disable-next-line testing-library/no-node-access -- the scroll container has no role of its own
+    screen.getByText(SLOT_TEXT).parentElement as HTMLElement;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('renders the slot after the expiry note, below the link controls', () => {
+    render(
+      <SharePopover
+        {...makeProps({ dependenciesSlot: <h2>{SLOT_TEXT}</h2> })}
+      />,
+    );
+
+    const slot = screen.getByText(SLOT_TEXT);
+    const expiry = screen.getByText(EXPIRY_NOTE);
+    const link = screen.getByDisplayValue(ITEM_URL);
+    expect(
+      expiry.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      link.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+  });
+
+  it('caps the slot height and makes it the only vertical scroller, its children keeping their content height, without overflowing sideways', () => {
+    render(
+      <SharePopover
+        {...makeProps({ dependenciesSlot: <h2>{SLOT_TEXT}</h2> })}
+      />,
+    );
+
+    const classNames = getSlotContainer().className.split(' ');
+    expect(classNames).toEqual(
+      expect.arrayContaining([
+        'flex',
+        'flex-col',
+        'min-h-0',
+        'max-w-full',
+        'min-w-0',
+        'overflow-x-clip',
+        'overflow-y-auto',
+        '*:shrink-0',
+      ]),
+    );
+    expect(classNames).toContain('max-h-[40vh]');
+    expect(classNames).not.toContain('overflow-x-hidden');
+  });
+
+  it('uses logical spacing only and hardcodes no color or typography in the slot container', () => {
+    render(
+      <SharePopover
+        {...makeProps({ dependenciesSlot: <h2>{SLOT_TEXT}</h2> })}
+      />,
+    );
+
+    const { className } = getSlotContainer();
+    expect(className).not.toMatch(/(^|\s)-?(m|p)[lr]-|(^|\s)(left|right)-/);
+    expect(className).not.toMatch(/(^|\s)(text|bg|border|font|dial)-/);
+  });
+
+  it('renders nothing extra without a slot', () => {
+    render(<SharePopover {...makeProps()} />);
+
+    expect(screen.queryByText(SLOT_TEXT)).toBeNull();
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- asserting the absence of the scroll container
+    expect(document.querySelector('.overflow-y-auto')).toBeNull();
+  });
+
+  describe('keyboard access to the scroller', () => {
+    const user = userEvent.setup({ delay: null });
+    const REGION_NAME = 'What the link includes';
+    const heights = { scroll: 100, client: 100 };
+    const observers: {
+      callback: ResizeObserverCallback;
+      observe: ReturnType<typeof vi.fn>;
+      disconnect: ReturnType<typeof vi.fn>;
+    }[] = [];
+
+    class FakeResizeObserver {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      constructor(public callback: ResizeObserverCallback) {
+        observers.push(this);
+      }
+    }
+
+    const isScroller = (element: HTMLElement) =>
+      element.className.includes('max-h-[40vh]');
+
+    beforeEach(() => {
+      observers.length = 0;
+      heights.scroll = 100;
+      heights.client = 100;
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          return isScroller(this) ? heights.scroll : 0;
+        },
+      );
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          return isScroller(this) ? heights.client : 0;
+        },
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    const slot = (
+      <>
+        <h2>{SLOT_TEXT}</h2>
+        <button type="button">Inside</button>
+      </>
+    );
+    const triggerResize = () =>
+      act(() => {
+        for (const observer of observers) {
+          observer.callback([], observer as unknown as ResizeObserver);
+        }
+      });
+
+    it('is neither a region nor a tab stop while its content fits', () => {
+      render(<SharePopover {...makeProps({ dependenciesSlot: slot })} />);
+
+      expect(screen.queryByRole('region')).toBeNull();
+      expect(getSlotContainer().hasAttribute('tabindex')).toBe(false);
+      expect(getSlotContainer().hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('is not a tab stop when it holds only a visually hidden live region', () => {
+      render(
+        <SharePopover
+          {...makeProps({
+            dependenciesSlot: <span className="sr-only">live</span>,
+          })}
+        />,
+      );
+
+      expect(screen.queryByRole('region')).toBeNull();
+    });
+
+    it('becomes a focusable region with the default name while its content overflows', () => {
+      heights.scroll = 300;
+      heights.client = 200;
+
+      render(<SharePopover {...makeProps({ dependenciesSlot: slot })} />);
+
+      const region = screen.getByRole('region', { name: REGION_NAME });
+      expect(region.getAttribute('tabindex')).toBe('0');
+      expect(region).toBe(getSlotContainer());
+    });
+
+    it('takes its name from labels.dependenciesRegionLabel', () => {
+      heights.scroll = 300;
+      heights.client = 200;
+
+      render(
+        <SharePopover
+          {...makeProps({
+            dependenciesSlot: slot,
+            labels: { dependenciesRegionLabel: 'Included items' },
+          })}
+        />,
+      );
+
+      expect(
+        screen.getByRole('region', { name: 'Included items' }),
+      ).toBeTruthy();
+    });
+
+    it('follows the content: a region while it overflows, plain again once it fits', () => {
+      render(<SharePopover {...makeProps({ dependenciesSlot: slot })} />);
+      expect(screen.queryByRole('region')).toBeNull();
+
+      heights.scroll = 300;
+      heights.client = 200;
+      triggerResize();
+      expect(screen.getByRole('region', { name: REGION_NAME })).toBeTruthy();
+
+      heights.scroll = 120;
+      heights.client = 120;
+      triggerResize();
+      expect(screen.queryByRole('region')).toBeNull();
+      expect(getSlotContainer().hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('stops observing when the popover unmounts', () => {
+      const { unmount } = render(
+        <SharePopover {...makeProps({ dependenciesSlot: slot })} />,
+      );
+      const active = observers.filter(
+        ({ observe }) => observe.mock.calls.length,
+      );
+      expect(active.length).toBeGreaterThan(0);
+
+      unmount();
+
+      for (const observer of active) {
+        expect(observer.disconnect).toHaveBeenCalled();
+      }
+    });
+
+    it('is part of the Tab cycle, between Copy and the controls inside it, while it overflows', async () => {
+      heights.scroll = 300;
+      heights.client = 200;
+      render(<SharePopover {...makeProps({ dependenciesSlot: slot })} />);
+      const copyButton = screen.getByRole('button', { name: 'Copy' });
+      const region = screen.getByRole('region', { name: REGION_NAME });
+      const inside = screen.getByRole('button', { name: 'Inside' });
+
+      copyButton.focus();
+      await user.tab();
+      expect(region.matches(':focus')).toBe(true);
+      await user.tab();
+      expect(inside.matches(':focus')).toBe(true);
+      await user.tab({ shift: true });
+      expect(region.matches(':focus')).toBe(true);
+    });
+
+    it('is skipped by Tab while its content fits', async () => {
+      render(<SharePopover {...makeProps({ dependenciesSlot: slot })} />);
+      const copyButton = screen.getByRole('button', { name: 'Copy' });
+      const inside = screen.getByRole('button', { name: 'Inside' });
+
+      copyButton.focus();
+      await user.tab();
+
+      expect(inside.matches(':focus')).toBe(true);
+    });
+  });
+
+  it('does not repeat the slot text in its own status region while the link loads', () => {
+    vi.useFakeTimers();
+    render(
+      <SharePopover
+        {...makeProps({
+          url: undefined,
+          isLoading: true,
+          dependenciesSlot: <h2>{SLOT_TEXT}</h2>,
+        })}
+      />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    const announcements = screen
+      .getAllByRole('status')
+      .map((region) => region.textContent);
+    expect(announcements).toContain(LOADING_TEXT);
+    expect(announcements.some((text) => text?.includes(SLOT_TEXT))).toBe(false);
+  });
+});

@@ -2,6 +2,7 @@ import {
   buildCssVars,
   mergeClasses,
   useCodeCopy,
+  useIsVerticallyClamped,
 } from '@epam/ai-dial-chat-shared';
 import {
   LiveRegion,
@@ -53,6 +54,7 @@ const SharePopover: FC<SharePopoverProps> = ({
   onAccessChange,
   onClose,
   labels,
+  dependenciesSlot,
   className,
   styles: stylesProp,
 }) => {
@@ -109,9 +111,12 @@ const SharePopover: FC<SharePopoverProps> = ({
     loadingLabel = 'Creating share link…',
     errorTitle = 'Couldn’t create the share link. Please try again.',
     nestedItemsNote,
+    dependenciesRegionLabel = 'What the link includes',
   } = labels ?? {};
 
   const [view, setView] = useState(SharePopoverView.Link);
+  const { ref: dependenciesRef, isClamped: isDependenciesScrollable } =
+    useIsVerticallyClamped<HTMLDivElement>(dependenciesSlot);
   const { isCopied, copy } = useCodeCopy(url ?? '');
   const qrSvgRef = useRef<SVGSVGElement>(null);
 
@@ -369,6 +374,26 @@ const SharePopover: FC<SharePopoverProps> = ({
         >
           {expiryNote}
         </p>
+      )}
+
+      {dependenciesSlot != null && (
+        /*
+         * The one scroller of the slot: the host's headings, lists and notices scroll together, and `*:shrink-0` keeps every child at its content height so none can be squeezed to nothing.
+         * Out of the column gap while it holds only visually hidden live regions, so an item with nothing to list gains no empty space.
+         * `overflow-x-clip` keeps the sideways clip without a second scroller.
+         * It is a labelled, focusable region only while its content overflows, because the popover's Tab trap cycles through `[tabindex]` elements and an empty or fitting region must not be a tab stop.
+         */
+        <div
+          ref={dependenciesRef}
+          role={isDependenciesScrollable ? 'region' : undefined}
+          aria-label={
+            isDependenciesScrollable ? dependenciesRegionLabel : undefined
+          }
+          tabIndex={isDependenciesScrollable ? 0 : undefined}
+          className="-mt-3 flex max-h-[40vh] min-h-0 max-w-full min-w-0 flex-col gap-3 overflow-x-clip overflow-y-auto *:shrink-0 has-[>:not(.sr-only)]:mt-0"
+        >
+          {dependenciesSlot}
+        </div>
       )}
     </div>
   );

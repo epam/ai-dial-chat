@@ -1,6 +1,11 @@
 import type { components } from '@epam/ai-dial-typescript-sdk';
+import { MAX_CALLBACK_URL_LENGTH } from '../../auth/dto/login-query.dto';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
+import {
+  decodeSegment,
+  isDotSegment,
+} from '../../common/validators/dial-core-rules';
 import { collectConversationAttachmentUrls } from '../../conversations/utils/conversation-attachments.util';
 import {
   getConversationTitleFromName,
@@ -11,6 +16,7 @@ import {
   toPlainDialPath,
 } from '../../files/dial-resource-path.util';
 import { isPromptResourceUrl } from '../../prompts/utils/prompt-mapper.util';
+import { normalizeResourceUrl } from '../../publish/dependencies/publish-dependency.util';
 
 type ResourceKind = components['schemas']['ResourceTypes'];
 
@@ -126,6 +132,65 @@ export const getInvitationRoutePath = (itemId: string): string => {
   return CATALOG_SHARE_INVITATION_ROUTE_PATH;
 };
 
+/** Prefixes of the kinds an invitation can hold, from the one the recipient should land on to the one that only supports it. */
+const SHARED_RESOURCE_PRIORITY = [
+  CONVERSATION_RESOURCE_PREFIX,
+  PROJECT_RESOURCE_PREFIX,
+  'applications/',
+  'skills/',
+  'toolsets/',
+  'prompts/',
+];
+
+/**
+ * The position of a resource in the order the recipient is taken to: lower first, an unknown kind after the known
+ * ones and before files.
+ * @param resourceUrl - a resource url of an invitation
+ */
+const getSharedResourceRank = (resourceUrl: string): number => {
+  if (resourceUrl.startsWith(FILE_RESOURCE_PREFIX)) {
+    return SHARED_RESOURCE_PRIORITY.length + 1;
+  }
+  const rank = SHARED_RESOURCE_PRIORITY.findIndex((prefix) =>
+    resourceUrl.startsWith(prefix),
+  );
+  return rank === -1 ? SHARED_RESOURCE_PRIORITY.length : rank;
+};
+
+/**
+ * Picks the resource of an invitation the recipient is taken to. DIAL Core does not keep the order of an invitation's
+ * resources, so the link's own hint wins when it names one of them, and otherwise the first resource of the highest-priority kind is used.
+ * @param resources - resources of the peeked invitation
+ * @param itemIdHint - the `item` of the share link, when the page sent it; ignored when longer than a share link can be (`MAX_CALLBACK_URL_LENGTH`), so it never fails the accept
+ * @returns the chosen resource, or `undefined` when the invitation holds no resource with a url
+ */
+export const selectSharedResource = <T extends { url?: string }>(
+  resources: T[],
+  itemIdHint?: string,
+): T | undefined => {
+  const withUrl = resources.filter(
+    (resource): resource is T & { url: string } => resource.url != null,
+  );
+  if (itemIdHint != null && itemIdHint.length <= MAX_CALLBACK_URL_LENGTH) {
+    const decodedHint = safeDecodeURIComponent(itemIdHint);
+    const hinted = withUrl.find(
+      ({ url }) => safeDecodeURIComponent(url) === decodedHint,
+    );
+    if (hinted != null) return hinted;
+  }
+
+  let best: (T & { url: string }) | undefined;
+  for (const resource of withUrl) {
+    if (
+      best == null ||
+      getSharedResourceRank(resource.url) < getSharedResourceRank(best.url)
+    ) {
+      best = resource;
+    }
+  }
+  return best;
+};
+
 /*
  * DIAL Core rejects `?accept=true` with 400 and a body like
  * `"Resource <id> already belong to you"` when the invited user already owns
@@ -174,19 +239,38 @@ export const getSharedConversationTitle = (
   return title || undefined;
 };
 
+/**
+ * Whether a stored resource url has a `.` or `..` path segment, written literally or percent-encoded, after its
+ * `?query` and `#fragment` are dropped. Such a url can walk out of its bucket when it is fetched or sent, so
+ * sharing never treats it as a dependency: it is not listed, not read and not sent.
+ * @param resourceUrl - a DIAL Core resource url as stored in an entity or a conversation
+ */
+export const hasDotPathSegment = (resourceUrl: string): boolean =>
+  normalizeResourceUrl(resourceUrl)
+    .split('/')
+    .some((segment) => decodeSegment(segment).split('/').some(isDotSegment));
+
+/**
+ * The form in which two spellings of one resource url are equal: query, fragment and legacy prefix dropped, percent-decoded.
+ * @param resourceUrl - a DIAL Core resource url in any encoding
+ */
+export const toComparableResourceUrl = (resourceUrl: string): string =>
+  safeDecodeURIComponent(normalizeResourceUrl(resourceUrl));
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 /**
  * Collects unique DIAL file resources referenced by messages, stages, and
  * citations, each in DIAL Core's encoded form.
+ * @param conversation - a stored conversation body
  */
 export const collectConversationResourceUrls = (
   conversation: unknown,
 ): string[] => {
   const resourceUrls = new Set<string>();
   for (const value of collectConversationAttachmentUrls(conversation)) {
-    const resourceUrl = value.split('#', 1)[0];
+    const resourceUrl = normalizeResourceUrl(value);
     if (resourceUrl.startsWith(FILE_RESOURCE_PREFIX)) {
       /*
        * A generated file can be referenced raw (`files/b/my report.pdf`), and
