@@ -30,10 +30,10 @@ export const VITEST_PROJECTS = [
  * change.
  */
 export const COVERAGE_THRESHOLDS = {
-  statements: 83,
-  branches: 75,
-  functions: 81,
-  lines: 84,
+  statements: 93,
+  branches: 87,
+  functions: 92,
+  lines: 94,
 };
 
 export default defineConfig({
