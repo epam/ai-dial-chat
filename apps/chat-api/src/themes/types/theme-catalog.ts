@@ -54,6 +54,18 @@ export const THEME_MAX_ASSETS = 16;
  */
 export const THEME_COLOR_VALUE_PATTERN = /^[#A-Za-z0-9 ,.%()/+-]{1,128}$/;
 export const THEME_COLOR_VALUE_FORBIDDEN = /url\(/i;
+export const THEME_COLOR_VALUE_MAX_LENGTH = 128;
+
+/*
+ * The one `url()` a value may hold: a same-origin picture the BFF serves
+ * itself, `GET /api/themes/icon` or `GET /api/v1/themes/assets/:assetId`,
+ * unquoted or in matching quotes. A theme token such as
+ * `page-background-image` paints it under the content area. Any other
+ * `url()` stays forbidden, so a theme can never make the browser fetch from
+ * another origin.
+ */
+export const THEME_COLOR_VALUE_OWN_URL =
+  /[Uu][Rr][Ll]\((['"]?)\/api\/(?:themes\/icon\?iconName=[A-Za-z0-9_.-]+|v1\/themes\/assets\/[a-z0-9][a-z0-9-]{0,95})\1\)/g;
 
 /**
  * Result of normalizing the legacy `config.json` into the canonical catalog.

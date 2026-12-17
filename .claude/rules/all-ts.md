@@ -75,11 +75,11 @@ protocol/index.ts + protocol/overlay-protocol.ts   ✓
 
 Component folders under `src/components/` must use PascalCase and match the component name (e.g., `RequireAuth/RequireAuth.tsx`). Tests go in a `tests/` subfolder inside the component folder.
 
-Don't write utility functions in the same file as a component. If a helper function is needed, place it in the utils folder of corresponding lib or app. Prefer a general utils file over a narrow one (e.g., `apps/chat/src/utils/formatting.ts` rather than `apps/chat/src/utils/format-conversation-timestamp.ts`), and export it from there.
+Don't write utility functions in the same file as a component. If a helper function is needed, place it in the utils folder of corresponding lib or app. Prefer a general utils file over a narrow one (e.g., `apps/chat/src/utils/catalog.ts` rather than a new `apps/chat/src/utils/format-catalog-title.ts`), and export it from there.
 
 Prefer using enums over union types for sets of related string or numeric constants, especially when they are used in multiple places or have associated logic. Enums provide better readability, maintainability, and type safety compared to unions of literal types. Place enums in a 'types' directory. Use string enums for named finite sets of statuses, modes, variants, or lifecycle states — `enum UploadStatus { Idle = 'idle' }`, not `type UploadStatus = 'idle' | ...` — whenever the values are reused across a module, exported, or compared in component logic/tests.
 
-Prefer using `interface` over `type` for defining object shapes, and `type` for unions, intersections, and other complex types. Don't place interfaces in a component file expect for Props and State interfaces that are tightly coupled to that component. Instead, place shared interfaces in a 'models' directory.
+Prefer using `interface` over `type` for defining object shapes, and `type` for unions, intersections, and other complex types. Don't place interfaces in a component file except for Props and State interfaces that are tightly coupled to that component. Instead, place shared interfaces in a 'models' directory.
 
 A component's props interface must never be an inline anonymous type. Its name is scope-specific: in `apps/*` use `Props` (see `apps.md`); in `libs/*` use `{ComponentName}Props` (see `libs.md`).
 

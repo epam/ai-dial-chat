@@ -73,7 +73,7 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -109,7 +109,7 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -137,14 +137,14 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'public/Org/gpt-4o__New%20chat',
+        'public/Org/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
 
       expect(mockPublishedFolderAttachments.resolve).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'New chat' }),
-        'public/Org/gpt-4o__New%20chat',
+        'public/Org/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -156,7 +156,7 @@ describe('ConversationLifecycleService', () => {
       expect(body.messages).toEqual([{ role: 'user', content: 'resolved' }]);
     });
 
-    it('decodes the encoded filename so the title is not mangled (no "New20 chat")', async () => {
+    it('derives the copy title from the plain file name and encodes the copy path once', async () => {
       // No stored display name, so the title must come from the file name.
       mockGetConversation({ ...SHARED_CONVERSATION, name: '' });
       const saveSpy = vi
@@ -164,12 +164,12 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
 
-      // The space stays a real space (encoded %20), never collapsed to "New20".
+      // The title keeps its real space; only the DIAL Core path encodes it.
       expect(saveSpy).toHaveBeenCalledWith(
         'test-bucket',
         'gpt-4o__New%20chat',
@@ -186,7 +186,7 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -211,7 +211,7 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat%201',
+        'shared-bucket/gpt-4o__New chat 1',
         'test-token',
         'test-bucket',
       );
@@ -240,7 +240,7 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__Hello%20there',
+        'shared-bucket/gpt-4o__Hello there',
         'test-token',
         'test-bucket',
       );
@@ -266,7 +266,7 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -338,7 +338,8 @@ describe('ConversationLifecycleService', () => {
 
     describe('scheduled-task runs', () => {
       const RUN_UUID = 'c7aeee4c-c01f-41f2-b0db-b8a1a39943f5';
-      const runPath = `.scheduler/sched_abc/gpt-4o__Morning%20briefing__${RUN_UUID}`;
+      const runPath = `.scheduler/sched_abc/gpt-4o__Morning briefing__${RUN_UUID}`;
+      const coreRunPath = `.scheduler/sched_abc/gpt-4o__Morning%20briefing__${RUN_UUID}`;
       const runConversation = {
         ...TEST_CONVERSATION,
         name: 'Morning briefing',
@@ -366,7 +367,7 @@ describe('ConversationLifecycleService', () => {
 
         expect(getSpy).toHaveBeenCalledWith(
           'test-bucket',
-          runPath,
+          coreRunPath,
           expect.any(Object),
         );
         expect(saveSpy).toHaveBeenCalledWith(
@@ -428,15 +429,15 @@ describe('ConversationLifecycleService', () => {
 
       it('keeps the application folder of an application run', async () => {
         const { saveSpy } = await duplicate(
-          `test-bucket/.scheduler/sched_abc/applications/catalog/Team%2FApp%20One__0.0.1__Morning%20briefing__${RUN_UUID}`,
+          `test-bucket/.scheduler/sched_abc/applications/catalog/App One__0.0.1__Morning briefing__${RUN_UUID}`,
         );
 
         expect(saveSpy).toHaveBeenCalledWith(
           'test-bucket',
-          'applications/catalog/Team%2FApp%20One__0.0.1__Morning%20briefing',
+          'applications/catalog/App%20One__0.0.1__Morning%20briefing',
           expect.objectContaining({
             body: expect.objectContaining({
-              id: 'test-bucket/applications/catalog/Team/App One__0.0.1__Morning briefing',
+              id: 'test-bucket/applications/catalog/App One__0.0.1__Morning briefing',
               folderId: 'test-bucket/applications/catalog',
             }),
           }),
@@ -445,7 +446,7 @@ describe('ConversationLifecycleService', () => {
 
       it('leaves ordinary folders and a bare .scheduler folder unchanged', async () => {
         const ordinary = await duplicate(
-          'test-bucket/folder/sub/gpt-4o__Morning%20briefing',
+          'test-bucket/folder/sub/gpt-4o__Morning briefing',
         );
         expect(ordinary.saveSpy).toHaveBeenCalledWith(
           'test-bucket',
@@ -458,7 +459,7 @@ describe('ConversationLifecycleService', () => {
         );
 
         const bare = await duplicate(
-          'test-bucket/.scheduler/gpt-4o__Morning%20briefing',
+          'test-bucket/.scheduler/gpt-4o__Morning briefing',
         );
         expect(bare.saveSpy).toHaveBeenLastCalledWith(
           'test-bucket',
@@ -485,7 +486,7 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -548,7 +549,7 @@ describe('ConversationLifecycleService', () => {
       );
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -571,7 +572,7 @@ describe('ConversationLifecycleService', () => {
       } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -588,7 +589,7 @@ describe('ConversationLifecycleService', () => {
       } as never);
 
       const result = await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -611,7 +612,7 @@ describe('ConversationLifecycleService', () => {
         .mockResolvedValue({ data: {} } as never);
 
       await service.duplicateConversation(
-        'shared-bucket/gpt-4o__New%20chat',
+        'shared-bucket/gpt-4o__New chat',
         'test-token',
         'test-bucket',
       );
@@ -634,7 +635,7 @@ describe('ConversationLifecycleService', () => {
         const saveSpy = vi.spyOn(mockDialClient.client, 'saveConversation');
 
         const result = service.duplicateConversation(
-          'shared-bucket/gpt-4o__New%20chat',
+          'shared-bucket/gpt-4o__New chat',
           'test-token',
           'test-bucket',
         );
@@ -658,7 +659,7 @@ describe('ConversationLifecycleService', () => {
 
         await expect(
           service.duplicateConversation(
-            'shared-bucket/gpt-4o__New%20chat',
+            'shared-bucket/gpt-4o__New chat',
             'test-token',
             'test-bucket',
           ),
@@ -676,7 +677,7 @@ describe('ConversationLifecycleService', () => {
         });
 
         await service.duplicateConversation(
-          'shared-bucket/gpt-4o__New%20chat',
+          'shared-bucket/gpt-4o__New chat',
           'test-token',
           'test-bucket',
         );
@@ -697,7 +698,7 @@ describe('ConversationLifecycleService', () => {
           .mockResolvedValue({ data: {} } as never);
 
         await service.duplicateConversation(
-          'shared-bucket/gpt-4o__New%20chat',
+          'shared-bucket/gpt-4o__New chat',
           'test-token',
           'test-bucket',
         );
@@ -715,7 +716,7 @@ describe('ConversationLifecycleService', () => {
           .mockResolvedValue({ data: {} } as never);
 
         await service.duplicateConversation(
-          'shared-bucket/gpt-4o__New%20chat',
+          'shared-bucket/gpt-4o__New chat',
           'test-token',
           'test-bucket',
         );
@@ -732,7 +733,7 @@ describe('ConversationLifecycleService', () => {
 
         await expect(
           service.duplicateConversation(
-            'shared-bucket/gpt-4o__New%20chat',
+            'shared-bucket/gpt-4o__New chat',
             'test-token',
             'test-bucket',
           ),
@@ -747,7 +748,7 @@ describe('ConversationLifecycleService', () => {
           .mockResolvedValue({ data: {} } as never);
 
         await service.duplicateConversation(
-          'shared-bucket/gpt-4o__New%20chat',
+          'shared-bucket/gpt-4o__New chat',
           'test-token',
           'test-bucket',
         );
@@ -757,11 +758,14 @@ describe('ConversationLifecycleService', () => {
     });
   });
 
-  describe('encoded conversation resource paths — mutations', () => {
+  describe('plain conversation paths — mutations', () => {
+    /* The BFF receives a plain path; DIAL Core receives it encoded once. */
     const conversationPath =
-      'applications/catalog/Team%2FApp%20One__0.0.1__hello';
+      'applications/catalog/App One__0.0.1__50%25 done%2FQ1';
+    const coreConversationPath =
+      'applications/catalog/App%20One__0.0.1__50%2525%20done%252FQ1';
 
-    it('preserves nested deployment paths when duplicating', async () => {
+    it('reads the source at its plain path encoded once and keeps nested deployment folders', async () => {
       const getSpy = vi
         .spyOn(mockDialClient.client, 'getConversation')
         .mockResolvedValue({
@@ -779,22 +783,22 @@ describe('ConversationLifecycleService', () => {
 
       expect(getSpy).toHaveBeenCalledWith(
         'source-bucket',
-        conversationPath,
+        coreConversationPath,
         expect.any(Object),
       );
       expect(saveSpy).toHaveBeenCalledWith(
         'test-bucket',
-        'applications/catalog/Team%2FApp%20One__0.0.1__hello',
+        'applications/catalog/App%20One__0.0.1__hello',
         expect.objectContaining({
           body: expect.objectContaining({
-            id: 'test-bucket/applications/catalog/Team/App One__0.0.1__hello',
+            id: 'test-bucket/applications/catalog/App One__0.0.1__hello',
             folderId: 'test-bucket/applications/catalog',
             name: 'hello',
           }),
         }),
       );
       expect(result.newPath).toBe(
-        'conversations/test-bucket/applications/catalog/Team%2FApp%20One__0.0.1__hello',
+        'conversations/test-bucket/applications/catalog/App%20One__0.0.1__hello',
       );
     });
   });

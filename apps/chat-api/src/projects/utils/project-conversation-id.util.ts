@@ -6,25 +6,25 @@ import {
 } from './project-id.util';
 
 /** Folder inside a project that holds its conversations; flat, no sub-folders. */
-export const PROJECT_CONVERSATIONS_FOLDER = 'conversations';
+export const PROJECT_CONVERSATIONS_FOLDER = '.conversations';
 
-/** The parts of a `projects/{bucket}/{projectPath}/conversations/{name}` locator. */
+/** The parts of a `projects/{bucket}/{projectPath}/.conversations/{name}` locator. */
 export interface ParsedProjectConversationLocator {
   /** The full locator, which is also the conversation's id. */
   locator: string;
   project: ParsedProjectId;
   /** Conversation file name, `{deploymentId}__{title}__{uuid}`. */
   name: string;
-  /** Path of the conversation file inside the project, `conversations/{name}`. */
+  /** Path of the conversation file inside the project, `.conversations/{name}`. */
   filePath: string;
 }
 
 /**
  * Parses a decoded project conversation locator. Returns `null` unless the
- * second-to-last segment is `conversations`, everything before it is a valid
+ * second-to-last segment is `.conversations`, everything before it is a valid
  * project id and the last segment is a safe path segment (`isSafeDialPathSegment`;
  * a deployment id may carry `:`) — so a nested
- * path under `conversations/`, an empty, `.` or `..` segment, a control
+ * path under `.conversations/`, an empty, `.` or `..` segment, a control
  * character or a backslash never reaches Core.
  */
 export const parseProjectConversationLocator = (
@@ -55,7 +55,7 @@ export const parseProjectConversationLocator = (
 };
 
 /*
- * A project chat is one file directly in `conversations/`, so the deployment
+ * A project chat is one file directly in `.conversations/`, so the deployment
  * part of its name must be a single segment. A custom application's id is a
  * path with a version (`applications/{bucket}/{name}__{version}`): separators
  * and `%` become `_`, and runs of `_` collapse so the key never holds the

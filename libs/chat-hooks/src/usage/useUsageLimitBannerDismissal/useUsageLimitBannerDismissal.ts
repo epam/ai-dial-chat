@@ -35,7 +35,7 @@ export interface UseUsageLimitBannerDismissalResult {
 
 /**
  * Tab-lifetime, in-memory record of dismissed usage-banner keys
- * (`${deploymentId}:${period}:${severity}`), shared by every composer.
+ * (`${deploymentId}:${kind}:${period}:${severity}`), shared by every composer.
  */
 export const useUsageLimitBannerDismissal =
   (): UseUsageLimitBannerDismissalResult => {

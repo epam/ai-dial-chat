@@ -11,7 +11,7 @@ The proposal removes all of it. Two facts shape how:
 1. `openspec/specs/resource-save-panel/spec.md` disables Save while folder rules load "so a publish never sends empty rules over the folder's existing ones" — i.e. the current flow assumes `rules: []` in `createPublication` can replace a folder's stored rules.
 2. The unpublish paths in `publish.service.ts` and `conversation-publish.service.ts` already omit `rules` from the Core body entirely.
 
-An external host, `pg-chat`, sets `CatalogProps.hidePublishAccessRules` (recorded in `catalog-publish-flow`).
+An external host sets `CatalogProps.hidePublishAccessRules` (recorded in `catalog-publish-flow`).
 
 ## Goals / Non-Goals
 
@@ -43,7 +43,7 @@ Alternative: keep `rules?` as `@IsOptional` and ignore it for one release. The S
 
 ### D4 — `onPublish` drops the `rules` positional argument
 
-Alternative: keep `(item, folderPath, rules, author, publishCredentials)` and always pass `[]`. That keeps a meaningless parameter in a public lib API forever. Every in-repo caller (`CatalogView` via `useCatalogPublishing`, the conversation/project containers) is updated in the same change; the new signature is `(item, folderPath, author, publishCredentials)`. Libs stay at `0.0.1`, so the break is announced in the `publish-panel` and `catalog` READMEs, not by a version bump. `pg-chat` must drop `hidePublishAccessRules` and re-check its `onPublish` arity.
+Alternative: keep `(item, folderPath, rules, author, publishCredentials)` and always pass `[]`. That keeps a meaningless parameter in a public lib API forever. Every in-repo caller (`CatalogView` via `useCatalogPublishing`, the conversation/project containers) is updated in the same change; the new signature is `(item, folderPath, author, publishCredentials)`. Libs stay at `0.0.1`, so the break is announced in the `publish-panel` and `catalog` READMEs, not by a version bump. External hosts must drop `hidePublishAccessRules` and re-check their `onPublish` arity.
 
 ### D5 — Remove `PUBLICATION_FILTER_SOURCES` and the registry key
 
@@ -61,7 +61,7 @@ The change only removes props, callbacks and types. No host knowledge enters any
 
 - [DIAL Core may treat an absent `rules` differently from what D2 assumes] → The Core contract types `rules` as optional; the unpublish path already relies on omission. Task 1 confirms against the SDK type and Core's publication handling before the backend slice lands; if Core *requires* the key, send nothing new and raise it as an open question rather than reverting to `[]`.
 - [Stale browser tabs get 400 on Publish after deploy] → Accepted (D3); the existing submit-error callout shows and a reload fixes it.
-- [`pg-chat` breaks at compile time] → Called out in the catalog README "Breaking changes" note and the PR description; the fix is deleting one prop.
+- [External hosts break at compile time] → Called out in the catalog README "Breaking changes" note and the PR description; the fix is deleting one prop.
 - [Spec drift: `publish-access-rules-editor` and `publish-rules-lookup-api` become empty after archive] → Delete both spec folders during archive and confirm `npm run validate:specs` stays green.
 - [Bundle] → Removal only; `PublishAccessRules` was rendered eagerly inside `PublishPanel`, so the publish chunk shrinks. No lazy-loading change needed.
 

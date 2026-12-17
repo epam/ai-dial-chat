@@ -28,12 +28,16 @@ import {
 } from '../destination-folders';
 import type { FileManagerController } from '../file-manager-controller';
 import type { FileManagerDestinationPanelLabels } from '../labels';
+import { isSameAsParentFolderName } from '../path';
 
 /* The panel shows the one section the items come from, so it has one root; the key is not shown anywhere. */
 const ROOT_KEY = 'files';
 /* English fallback of `createFolderFailedMessage`, like the package's own defaults for the other panel text. */
 const DEFAULT_CREATE_FOLDER_FAILED_MESSAGE =
   'Failed to create the folder. Please try again.';
+/* English fallback of `sameAsParentTooltip`. */
+const DEFAULT_SAME_AS_PARENT_TOOLTIP =
+  'A folder cannot have the same name as its parent folder.';
 
 /** Props of {@link FileManagerDestinationPanel}. */
 export interface FileManagerDestinationPanelProps {
@@ -81,6 +85,14 @@ export const FileManagerDestinationPanel: FC<
     [request.items],
   );
 
+  const movedFolderNames = useMemo(
+    () =>
+      request.items
+        .filter((item) => item.nodeType === DialFileNodeType.FOLDER)
+        .map((item) => item.name),
+    [request.items],
+  );
+
   const getDisabledReason = useCallback(
     ({ path }: FolderDestination): string | undefined => {
       const destinationPath = toDestinationPath(rootPath, path);
@@ -97,9 +109,24 @@ export const FileManagerDestinationPanel: FC<
       ) {
         return labels.sourceFolderTooltip;
       }
+      /* The root has no segment, so it has no name to repeat and is never refused here. */
+      const destinationName = path[path.length - 1];
+      if (
+        movedFolderNames.some((name) =>
+          isSameAsParentFolderName(name, destinationName),
+        )
+      ) {
+        return labels.sameAsParentTooltip ?? DEFAULT_SAME_AS_PARENT_TOOLTIP;
+      }
       return undefined;
     },
-    [rootPath, movedFolderPaths, request.sourceFolder, labels],
+    [
+      rootPath,
+      movedFolderPaths,
+      movedFolderNames,
+      request.sourceFolder,
+      labels,
+    ],
   );
 
   const sourcePath = toPathSegments(request.sourceFolder).slice(

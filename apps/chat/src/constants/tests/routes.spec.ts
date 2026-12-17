@@ -1,3 +1,4 @@
+import { splitProjectConversationId } from '@epam/ai-dial-chat-hooks/project';
 import { describe, expect, it } from 'vitest';
 import { ROUTES } from '../../types/routes';
 import { SettingsTabs } from '../../types/settings-tabs';
@@ -8,11 +9,14 @@ import {
   getProjectViewRoute,
   isConversationPagePath,
   parseProjectConversationRouteParams,
+  getRouteConversationId,
   getScheduledTaskDetailRoute,
   getScheduledTaskEditRoute,
   getSettingsTabRoute,
   normalizeConversationId,
   parseProjectRouteParams,
+  toConversationRequestId,
+  toListConversationId,
 } from '../routes';
 
 describe('normalizeConversationId', () => {
@@ -31,6 +35,41 @@ describe('normalizeConversationId', () => {
     ],
   ])('%s', (_name, { id, expected }) => {
     expect(normalizeConversationId(id)).toBe(expected);
+  });
+});
+
+describe('toListConversationId', () => {
+  it.each([
+    [
+      'encodes the plain title of a just-created conversation id',
+      {
+        id: 'bkt/gpt-4o__My chat__u',
+        expected: 'conversations/bkt/gpt-4o__My%20chat__u',
+      },
+    ],
+    [
+      'keeps an encoded route id as it is and adds the list prefix',
+      {
+        id: 'bkt/gpt-4o__My%20chat__u',
+        expected: 'conversations/bkt/gpt-4o__My%20chat__u',
+      },
+    ],
+    [
+      'keeps a list id with a literal escape as it is',
+      {
+        id: 'conversations/bkt/.scheduler/s1/gpt-4o__test%25251__r1',
+        expected: 'conversations/bkt/.scheduler/s1/gpt-4o__test%25251__r1',
+      },
+    ],
+    [
+      'returns a project conversation id unchanged',
+      {
+        id: 'projects/bkt/Q4 launch/conversations/gpt-4o__Hi__u',
+        expected: 'projects/bkt/Q4 launch/conversations/gpt-4o__Hi__u',
+      },
+    ],
+  ])('%s', (_name, { id, expected }) => {
+    expect(toListConversationId(id)).toBe(expected);
   });
 });
 
@@ -91,6 +130,70 @@ describe('getConversationRoute', () => {
     ],
   ])('%s', (_name, { id, expected }) => {
     expect(getConversationRoute(id)).toBe(expected);
+  });
+});
+
+/* A DIAL Core file name that literally contains percent escapes, and its list (encoded) id. */
+const LITERAL_ESCAPE_ID = 'bkt/gpt-4o__50%2525%20done%252FQ1__r1';
+const LITERAL_ESCAPE_PLAIN_ID = 'bkt/gpt-4o__50%25 done%2FQ1__r1';
+
+describe('getRouteConversationId', () => {
+  it('keeps a literal escape encoded instead of turning %2F into a separator', () => {
+    expect(getRouteConversationId(`/conversations/${LITERAL_ESCAPE_ID}`)).toBe(
+      LITERAL_ESCAPE_ID,
+    );
+  });
+
+  it('returns a name with spaces in its encoded form', () => {
+    expect(
+      getRouteConversationId('/conversations/bkt/gpt-4o__My%20chat__r2'),
+    ).toBe('bkt/gpt-4o__My%20chat__r2');
+  });
+
+  it('keeps an encoded quick-app deployment segment as it is', () => {
+    const id = 'bkt/applications/b/My%20App/My%20App__Hello__r3';
+    expect(getRouteConversationId(`/conversations/${id}`)).toBe(id);
+  });
+
+  it.each([
+    '/conversations/bkt/%2E%2E/x',
+    '/conversations/bkt//x',
+    '/conversations/./x',
+  ])('returns null for the traversal path %s', (pathname) => {
+    expect(getRouteConversationId(pathname)).toBeNull();
+  });
+
+  it.each(['/conversations/', '/', '/scheduled-tasks/s1'])(
+    'returns null for %s, which holds no conversation',
+    (pathname) => {
+      expect(getRouteConversationId(pathname)).toBeNull();
+    },
+  );
+
+  it('round-trips through getConversationRoute', () => {
+    const pathname = `/conversations/${LITERAL_ESCAPE_ID}`;
+    const id = getRouteConversationId(pathname);
+    expect(id && getConversationRoute(id)).toBe(pathname);
+  });
+});
+
+describe('toConversationRequestId', () => {
+  it('decodes each segment exactly once', () => {
+    expect(toConversationRequestId(LITERAL_ESCAPE_ID)).toBe(
+      LITERAL_ESCAPE_PLAIN_ID,
+    );
+  });
+
+  it('strips the conversations prefix and decodes a name with spaces', () => {
+    expect(
+      toConversationRequestId('conversations/bkt/gpt-4o__My%20chat__r2'),
+    ).toBe('bkt/gpt-4o__My chat__r2');
+  });
+
+  it('leaves an already plain id without escapes unchanged', () => {
+    expect(toConversationRequestId('bkt/gpt-4o__My chat__r2')).toBe(
+      'bkt/gpt-4o__My chat__r2',
+    );
   });
 });
 
@@ -236,20 +339,42 @@ describe('parseProjectRouteParams', () => {
 });
 
 describe('getProjectConversationRoute', () => {
+  it('keeps the app route and configured project client aligned', () => {
+    const id =
+      'projects/a1b2c3/marketing/Q4 launch/.conversations/gpt-4o__Summary__1b2c';
+
+    expect(splitProjectConversationId(id)).toEqual({
+      projectId: 'projects/a1b2c3/marketing/Q4 launch',
+      conversationName: 'gpt-4o__Summary__1b2c',
+    });
+    const [, , , bucket, ...rest] = getProjectConversationRoute(id).split('/');
+    const parsed = parseProjectConversationRouteParams({
+      bucket: decodeURIComponent(bucket),
+      '*': rest.map(decodeURIComponent).join('/'),
+    });
+
+    expect(parsed?.conversationId).toBe(id);
+    expect(splitProjectConversationId(parsed?.conversationId ?? '')).toEqual({
+      projectId: parsed?.projectId,
+      conversationName: 'gpt-4o__Summary__1b2c',
+    });
+  });
+
   it('builds the project chat route, re-encoding every segment', () => {
     expect(
       getProjectConversationRoute(
-        'projects/a1b2c3/marketing/Q4 launch/conversations/gpt-4o__Summary__1b2c',
+        'projects/a1b2c3/marketing/Q4 launch/.conversations/gpt-4o__Summary__1b2c',
       ),
     ).toBe(
-      '/projects/chat/a1b2c3/marketing/Q4%20launch/conversations/gpt-4o__Summary__1b2c',
+      '/projects/chat/a1b2c3/marketing/Q4%20launch/.conversations/gpt-4o__Summary__1b2c',
     );
   });
 
   it.each([
     'projects/a1b2c3/q4/context/x',
-    'projects/a1b2c3/conversations/x',
-    'projects/a1b2c3/q4/conversations/..',
+    'projects/a1b2c3/q4/conversations/x',
+    'projects/a1b2c3/.conversations/x',
+    'projects/a1b2c3/q4/.conversations/..',
     'conversations/a1b2c3/x',
   ])('falls back to the projects list for %s', (id) => {
     expect(getProjectConversationRoute(id)).toBe(ROUTES.Projects);
@@ -261,11 +386,11 @@ describe('parseProjectConversationRouteParams', () => {
     expect(
       parseProjectConversationRouteParams({
         bucket: 'a1b2c3',
-        '*': 'q4/conversations/x',
+        '*': 'q4/.conversations/x',
       }),
     ).toEqual({
       projectId: 'projects/a1b2c3/q4',
-      conversationId: 'projects/a1b2c3/q4/conversations/x',
+      conversationId: 'projects/a1b2c3/q4/.conversations/x',
     });
   });
 
@@ -273,27 +398,29 @@ describe('parseProjectConversationRouteParams', () => {
     expect(
       parseProjectConversationRouteParams({
         bucket: 'a1b2c3',
-        '*': 'conversations/team/conversations/gpt-4o__Plan__9f',
+        '*': 'conversations/team/.conversations/gpt-4o__Plan__9f',
       }),
     ).toEqual({
       projectId: 'projects/a1b2c3/conversations/team',
       conversationId:
-        'projects/a1b2c3/conversations/team/conversations/gpt-4o__Plan__9f',
+        'projects/a1b2c3/conversations/team/.conversations/gpt-4o__Plan__9f',
     });
   });
 
   it.each([
     [{ bucket: 'a1b2c3', '*': 'q4-launch' }],
+    [{ bucket: 'a1b2c3', '*': 'q4/conversations/x' }],
     [{ bucket: 'a1b2c3', '*': 'conversations/x' }],
-    [{ bucket: 'a1b2c3', '*': 'q4/conversations/..' }],
+    [{ bucket: 'a1b2c3', '*': 'q4/.conversations/..' }],
     [{ bucket: 'a1b2c3' }],
-    [{ '*': 'q4/conversations/x' }],
+    [{ '*': 'q4/.conversations/x' }],
   ])('returns null for %j', (params) => {
     expect(parseProjectConversationRouteParams(params)).toBeNull();
   });
 
   it('round-trips with getProjectConversationRoute', () => {
-    const id = 'projects/a1b2c3/marketing/Q4 launch/conversations/gpt-4o__A__1';
+    const id =
+      'projects/a1b2c3/marketing/Q4 launch/.conversations/gpt-4o__A__1';
     const [, , , bucket, ...rest] = getProjectConversationRoute(id).split('/');
 
     expect(
@@ -303,6 +430,24 @@ describe('parseProjectConversationRouteParams', () => {
       })?.conversationId,
     ).toBe(id);
   });
+
+  it('keeps an earlier hidden-folder segment unambiguous', () => {
+    const id = 'projects/a1b2c3/.conversations/team/.conversations/x';
+    const route = getProjectConversationRoute(id);
+
+    expect(route).toBe(
+      '/projects/chat/a1b2c3/.conversations/team/.conversations/x',
+    );
+    expect(
+      parseProjectConversationRouteParams({
+        bucket: 'a1b2c3',
+        '*': '.conversations/team/.conversations/x',
+      }),
+    ).toEqual({
+      projectId: 'projects/a1b2c3/.conversations/team',
+      conversationId: id,
+    });
+  });
 });
 
 describe('isConversationPagePath', () => {
@@ -310,7 +455,7 @@ describe('isConversationPagePath', () => {
     ['/conversations/a1b2c3/x', true],
     ['/conversations', true],
     ['/conversationsx', false],
-    ['/projects/chat/a1b2c3/q4/conversations/x', true],
+    ['/projects/chat/a1b2c3/q4/.conversations/x', true],
     ['/projects/view/a1b2c3/q4', false],
     ['/', false],
   ])('treats %s as a conversation page: %s', (pathname, expected) => {

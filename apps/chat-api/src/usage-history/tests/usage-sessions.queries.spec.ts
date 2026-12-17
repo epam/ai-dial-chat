@@ -17,10 +17,15 @@ import {
   OWN_ROWS_PREDICATE,
   type UsageBudget,
   type UsageQuery,
+  LOG_SOURCE,
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
-import { resolveUsageComparison, resolveUsageWindow } from '../usage-period';
+import {
+  resolveUsageComparison,
+  resolveUsageDayWindow,
+  resolveUsageWindow,
+} from '../usage-period';
 
 const NOW = new Date('2026-11-18T14:05:09.120Z');
 const MONTH = resolveUsageWindow(UsageHistoryPeriod.Month, NOW);
@@ -38,7 +43,12 @@ const BUDGET: UsageBudget = {
 
 const GOLDEN = JSON.parse(
   readFileSync(join(__dirname, 'usage-sessions.queries.golden.json'), 'utf8'),
-) as Record<'user' | 'budget', Record<string, string>>;
+) as Record<'user' | 'budget', Record<string, string>> & {
+  day: Record<'user' | 'budget', Record<string, string>>;
+};
+
+/* The one date `date=2026-11-17` names at NOW: a whole past day inside MONTH. */
+const DAY = resolveUsageDayWindow('2026-11-17', NOW);
 
 /* The MCP count takes no budget; the golden file holds it in user scope only. */
 const MCP_SESSION_IDS = ['session-a', "o'brien"];
@@ -62,6 +72,27 @@ const sessionDocuments = (budget?: UsageBudget) => ({
     ),
   }),
 });
+
+/* The documents of a `date` request: every S query of the route, over DAY. */
+const dayDocuments = (budget?: UsageBudget) => ({
+  sessionPage: JSON.stringify(
+    buildSessionPageQuery(DAY, budget, { tokens: false }),
+  ),
+  sessionPageWithTokens: JSON.stringify(
+    buildSessionPageQuery(DAY, budget, { tokens: true }),
+  ),
+  sessionTotals: JSON.stringify(buildSessionTotalsQuery(DAY, budget)),
+  sessionDaily: JSON.stringify(buildSessionDailyQuery(DAY, budget)),
+  sessionDayBounds: JSON.stringify(buildSessionDayBoundsQuery(DAY, budget)),
+  ...(budget === undefined && {
+    sessionMcpCalls: JSON.stringify(
+      buildSessionMcpCallsQuery(DAY, MCP_SESSION_IDS),
+    ),
+  }),
+});
+
+/* A timestamp literal of a document, as JSON.stringify writes it. */
+const literal = (instant: Date): string => `"${instant.getTime()}"`;
 
 const SCOPES: [string, UsageBudget | undefined][] = [
   ['user scope', undefined],
@@ -229,6 +260,36 @@ describe('usage sessions queries', () => {
     'builds the %s-scope documents byte for byte as the golden file',
     (key, budget) => {
       expect(sessionDocuments(budget)).toEqual(GOLDEN[key]);
+    },
+  );
+
+  it.each([
+    ['user', undefined],
+    ['budget', BUDGET],
+  ] as const)(
+    'builds the %s-scope documents of one date byte for byte as the golden file',
+    (key, budget) => {
+      expect(dayDocuments(budget)).toEqual(GOLDEN.day[key]);
+    },
+  );
+
+  it.each([
+    ['user', undefined],
+    ['budget', BUDGET],
+  ] as const)(
+    'builds the %s-scope documents of one date as the month documents with only the two timestamp literals replaced',
+    (_key, budget) => {
+      const month = new Map(Object.entries(sessionDocuments(budget)));
+      for (const [name, document] of Object.entries(dayDocuments(budget))) {
+        const monthDocument = month.get(name) ?? '';
+        expect(monthDocument.split(literal(MONTH.from))).toHaveLength(2);
+        expect(monthDocument.split(literal(MONTH.to))).toHaveLength(2);
+        expect(document).toBe(
+          monthDocument
+            .replace(literal(MONTH.from), '"1794873600000"')
+            .replace(literal(MONTH.to), '"1794960000000"'),
+        );
+      }
     },
   );
 
@@ -515,13 +576,13 @@ describe('usage sessions queries', () => {
     const { current } = resolveUsageComparison(UsageHistoryPeriod.Month, NOW);
     for (const budget of [undefined, BUDGET]) {
       const documents = [
-        buildDailyTotalsQuery(MONTH, budget),
-        buildModelRankingQuery(MONTH, budget),
-        buildDailyTopModelsQuery(MONTH, ['gpt-4o'], budget),
-        buildClientSplitQuery(MONTH, budget),
-        buildDailyClientSplitQuery(MONTH, ['chat'], budget),
-        buildTokenTotalsQuery(MONTH, budget),
-        buildPaidSpendTotalsQuery(current),
+        buildDailyTotalsQuery(MONTH, budget, LOG_SOURCE),
+        buildModelRankingQuery(MONTH, budget, LOG_SOURCE),
+        buildDailyTopModelsQuery(MONTH, ['gpt-4o'], budget, LOG_SOURCE),
+        buildClientSplitQuery(MONTH, budget, LOG_SOURCE),
+        buildDailyClientSplitQuery(MONTH, ['chat'], budget, LOG_SOURCE),
+        buildTokenTotalsQuery(MONTH, budget, LOG_SOURCE),
+        buildPaidSpendTotalsQuery(current, LOG_SOURCE),
       ];
       for (const document of documents) {
         expect(JSON.stringify(document)).not.toContain('distinct');

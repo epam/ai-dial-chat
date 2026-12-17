@@ -11,7 +11,7 @@ import { ProjectIdParamDto } from '../../dto/project-id-param.dto';
 export class ProjectConversationParamDto extends ProjectIdParamDto {
   @ApiProperty({
     description:
-      'File name of the conversation directly under the project `conversations/` folder, `{deploymentId}__{title}__{uuid}`.',
+      'File name of the conversation directly under the project `.conversations/` folder, `{deploymentId}__{title}__{uuid}`.',
     example: 'gpt-4o__Weekly support health summary__7c1d',
   })
   @IsString()

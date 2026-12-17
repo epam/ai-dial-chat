@@ -49,7 +49,13 @@ const MockMenu = ({
 );
 /* eslint-enable testing-library/no-node-access */
 
-vi.mock('@epam/ai-dial-ui-kit', () => ({
+vi.mock('@epam/ai-dial-ui-kit', async () => ({
+  /* The real field, so the test proves it renders no clear button. */
+  Input: (
+    await vi.importActual<typeof import('@epam/ai-dial-ui-kit')>(
+      '@epam/ai-dial-ui-kit',
+    )
+  ).Input,
   DIAL_KIT_ICON_STROKE: 1.5,
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
   ElementSize: { Small: 'small', Standard: 'standard', Large: 'large' },
@@ -86,30 +92,6 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
       <MockMenu items={items} label="filter menu" />
     </>
   ),
-  Search: ({
-    value,
-    onChange,
-    placeholder,
-    clearLabel,
-    inputRef,
-  }: {
-    value?: string;
-    onChange?: (value?: string) => void;
-    placeholder?: string;
-    clearLabel?: string;
-    inputRef?: React.Ref<HTMLInputElement>;
-  }) => (
-    <div>
-      <input
-        ref={inputRef}
-        type="search"
-        aria-label={placeholder}
-        value={value}
-        onChange={(event) => onChange?.(event.target.value || undefined)}
-      />
-      <button aria-label={clearLabel} onClick={() => onChange?.(undefined)} />
-    </div>
-  ),
 }));
 
 vi.mock('@epam/ai-dial-chat-shared', () => ({
@@ -139,7 +121,6 @@ const LABELS = {
   searchOpenLabel: 'Search chats',
   searchCloseLabel: 'Close search',
   searchPlaceholder: 'Search...',
-  searchClearLabel: 'Clear search',
   filterLabels: {
     all: 'All',
     myChats: 'My chats',
@@ -240,10 +221,25 @@ describe('ConversationListHeader', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
 
-    const input = screen.getByRole('searchbox', { name: 'Search...' });
+    const input = screen.getByRole('textbox', { name: 'Search...' });
     // eslint-disable-next-line testing-library/no-node-access -- focus placement has no role-based query
     expect(document.activeElement).toBe(input);
     expect(screen.queryByText('Chats and tasks')).toBeNull();
+  });
+
+  it('offers only the Close search button while a query is typed', () => {
+    render(<Harness />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search...' }), {
+      target: { value: 'plot' },
+    });
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Close search']);
   });
 
   it('closes the search with its button, clears the query and returns focus', () => {
@@ -251,7 +247,7 @@ describe('ConversationListHeader', () => {
     render(<Harness onQueryChange={onQueryChange} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
-    fireEvent.change(screen.getByRole('searchbox'), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search...' }), {
       target: { value: 'plot' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Close search' }));
@@ -268,10 +264,12 @@ describe('ConversationListHeader', () => {
     render(<Harness />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
-    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Search...' }), {
+      key: 'Escape',
+    });
 
     expect(screen.getByText('Chats and tasks')).toBeTruthy();
-    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Search...' })).toBeNull();
   });
 
   it('offers a Type and an Origin submenu, each showing its current value', () => {

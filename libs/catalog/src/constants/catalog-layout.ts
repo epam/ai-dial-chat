@@ -12,6 +12,14 @@ export const CATALOG_ROOT_LAYOUT_CLASS =
 export const CATALOG_SCROLL_BODY_CLASS =
   'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto';
 
+/**
+ * Inline padding of the details panel's sections: 24px unless the host sets
+ * `--cat-details-padding-inline` (for example on `.dial-catalog-details-panel`
+ * in a media query). The library never sets the variable.
+ */
+export const DETAILS_PADDING_INLINE_CLASS =
+  'px-[var(--cat-details-padding-inline,1.5rem)]';
+
 /** Row around the Favorites strip. */
 export const FAVORITES_ROW_CLASS = 'w-full px-4 desktop:px-8';
 

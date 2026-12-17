@@ -25,7 +25,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { normalizeConversationId } from '../constants/routes';
+import {
+  normalizeConversationId,
+  toConversationRequestId,
+} from '../constants/routes';
 import { useConversationDiscovery } from '../hooks/conversation/useConversationDiscovery';
 import { useConversationDraftStore } from '../hooks/conversation/useConversationDraftStore';
 import { useConversationTitleEnrichment } from '../hooks/conversation/useConversationTitleEnrichment';
@@ -363,7 +366,7 @@ export const ConversationsProvider = ({
     ) => {
       const normalizedConversationId = normalizeConversationId(conversationId);
       const conversationPath = getConversationPath(normalizedConversationId);
-      const fullConversationId = safeDecodeURIComponent(
+      const fullConversationId = toConversationRequestId(
         normalizedConversationId,
       );
 
@@ -748,7 +751,9 @@ export const ConversationsProvider = ({
 
   const duplicateConversation = useCallback(
     async (id: string) => {
-      const source = conversationsRef.current.find((c) => c.id === id);
+      const source = conversationsRef.current.find((c) =>
+        conversationIdsMatch(c.id, id),
+      );
       const tempId = generateUUID();
       setConversations((prev) => [
         {
@@ -764,7 +769,8 @@ export const ConversationsProvider = ({
         ...prev,
       ]);
       try {
-        const conversationPath = normalizeConversationId(id);
+        /* Bucket-qualified (the source may be shared) and decoded exactly once. */
+        const conversationPath = toConversationRequestId(id);
         const { newPath } = await apiDuplicateConversation(conversationPath);
         setConversations((prev) =>
           prev.map((c) => (c.id === tempId ? { ...c, id: newPath } : c)),

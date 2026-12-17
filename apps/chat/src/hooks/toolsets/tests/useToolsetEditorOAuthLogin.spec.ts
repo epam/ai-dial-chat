@@ -19,7 +19,7 @@ import {
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES } from '../../../types/routes';
-import { fetchToolsetAuthSettings } from '../../../utils/toolsets';
+import { fetchToolsetAuthSettings } from '../toolset-requests';
 import { useToolsetEditorOAuthLogin } from '../useToolsetEditorOAuthLogin';
 
 vi.mock('@epam/ai-dial-chat-hooks/oauth', async (importOriginal) => {
@@ -31,7 +31,7 @@ vi.mock('@epam/ai-dial-chat-hooks/oauth', async (importOriginal) => {
   };
 });
 
-vi.mock('../../../utils/toolsets', () => ({
+vi.mock('../toolset-requests', () => ({
   fetchToolsetAuthSettings: vi.fn(),
 }));
 

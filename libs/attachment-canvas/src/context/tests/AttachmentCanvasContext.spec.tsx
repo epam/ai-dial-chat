@@ -43,6 +43,53 @@ describe('AttachmentCanvasProvider', () => {
       wrapper: AttachmentCanvasProvider,
     });
 
+  it('starts in the side-panel layout and toggles full width on and off', () => {
+    const { result } = renderCanvas();
+    expect(result.current.isFullWidth).toBe(false);
+
+    act(() => result.current.toggleFullWidth());
+    expect(result.current.isFullWidth).toBe(true);
+
+    act(() => result.current.toggleFullWidth());
+    expect(result.current.isFullWidth).toBe(false);
+  });
+
+  it('keeps full width when new content opens and leaves it when the canvas closes', () => {
+    const { result } = renderCanvas();
+
+    act(() => {
+      result.current.openCanvas({
+        type: AttachmentContentType.PlainText,
+        text: 'first',
+      });
+      result.current.toggleFullWidth();
+    });
+    act(() => result.current.openCanvasLoading('second.txt', 'second-id'));
+    expect(result.current.isFullWidth).toBe(true);
+
+    act(() =>
+      result.current.openCanvas(
+        { type: AttachmentContentType.PlainText, text: 'second' },
+        'second.txt',
+        'second-id',
+      ),
+    );
+    expect(result.current.isFullWidth).toBe(true);
+
+    act(() => result.current.closeCanvas());
+    expect(result.current.isFullWidth).toBe(false);
+  });
+
+  it('keeps the same full-width toggle across renders', () => {
+    const { result, rerender } = renderCanvas();
+    const { toggleFullWidth } = result.current;
+
+    act(() => toggleFullWidth());
+    rerender();
+
+    expect(result.current.toggleFullWidth).toBe(toggleFullWidth);
+  });
+
   it('tracks the pending type independently of the previous content and clears it after loading', () => {
     const { result } = renderCanvas();
 

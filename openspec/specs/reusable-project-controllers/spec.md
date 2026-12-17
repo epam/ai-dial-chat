@@ -116,12 +116,12 @@ The library SHALL provide a flow that creates a project conversation from the fi
 
 ### Requirement: Conversation data source contract and factories
 
-The library SHALL export the `ConversationDataSource` and `ConversationListSync` contracts that a conversation page reads and writes through, `NO_CONVERSATION_LIST_SYNC` and a factory for the project source; the regular source's wiring stays with the host. The contracts SHALL keep their present members; `notFoundMessageKey` SHALL be a plain string that the host resolves. The project source SHALL read, save, delete, stream and attach through the supplied project requests under the supplied stream base path and CSRF accessors; normalise a stream path to a project conversation id by prefixing `projects/` only when it is missing; open read-only exactly when the caller cannot edit; offer no Duplicate; exit to the supplied project route; mark an open chat viewed through the supplied writer, and drop a mark still waiting when a generation starts; report no sidebar list side effects; and, because Core resource subscriptions inside a project are unavailable, emit a synthetic update event every five seconds on its watch stream until aborted and re-read the conversation up to five times, two seconds apart, to pick up the title its first reply produces. Route builders, the CSRF accessors, the stream base path, the viewed-mark writer and the not-found key SHALL be supplied by the host (`apps/chat/src/utils/project-conversation-data-source.ts`).
+The library SHALL export the `ConversationDataSource` and `ConversationListSync` contracts that a conversation page reads and writes through, `NO_CONVERSATION_LIST_SYNC` and a factory for the project source; the regular source's wiring stays with the host. The contracts SHALL keep their present members; `notFoundMessageKey` SHALL be a plain string that the host resolves. The project source SHALL read, save, delete, stream and attach through the supplied project requests under the supplied stream base path and CSRF accessors; normalise a stream path to a project conversation id by prefixing `projects/` only when it is missing; open read-only exactly when the caller cannot edit; offer no Duplicate; exit to the supplied project route; mark an open chat viewed through the supplied writer, and drop a mark still waiting when a generation starts; report no sidebar list side effects; and, because Core resource subscriptions inside a project are unavailable, emit a synthetic update event every five seconds on its watch stream until aborted and re-read the conversation up to five times, two seconds apart, to pick up the title its first reply produces. Route builders, the CSRF accessors, the stream base path, the viewed-mark writer and the not-found key SHALL be supplied by the host (`apps/chat/src/hooks/projects/project-conversation-data-source.ts`).
 
 #### Scenario: Normalised ids
 
-- **WHEN** the project source saves with the path `a1b2c3/q4/conversations/x` and with `projects/a1b2c3/q4/conversations/x`
-- **THEN** both save the conversation `projects/a1b2c3/q4/conversations/x`
+- **WHEN** the project source saves with the path `a1b2c3/q4/.conversations/x` and with `projects/a1b2c3/q4/.conversations/x`
+- **THEN** both save the conversation `projects/a1b2c3/q4/.conversations/x`
 
 #### Scenario: Read-only follows ownership
 
@@ -173,7 +173,7 @@ A project form's "File manager" source SHALL use the shared promise-based file-s
 
 ### Requirement: Hosts adopt the controllers through thin adapters
 
-`apps/chat` SHALL use the library implementations for every extracted behaviour; the modules it keeps for them (`apps/chat/src/utils/project-file-preview.ts`, `apps/chat/src/utils/project-conversation-data-source.ts`, `apps/chat/src/hooks/projects/useProjectFileManagerPicker.ts`) SHALL contain only host binding: the locator builders, route builders, CSRF accessors, translated labels and error toasts, and notification and navigation calls. The visible behaviour of the Projects pages, the project chat page and the project publish panel SHALL be identical before and after adoption. Specs that cite a moved or renamed module SHALL be updated to the new owner in the same change.
+`apps/chat` SHALL use the library implementations for every extracted behaviour; the modules it keeps for them (`apps/chat/src/utils/project-file-preview.ts`, `apps/chat/src/hooks/projects/project-conversation-data-source.ts`, `apps/chat/src/hooks/projects/useProjectFileManagerPicker.ts`) SHALL contain only host binding: the locator builders, route builders, CSRF accessors, translated labels and error toasts, and notification and navigation calls. The visible behaviour of the Projects pages, the project chat page and the project publish panel SHALL be identical before and after adoption. Specs that cite a moved or renamed module SHALL be updated to the new owner in the same change.
 
 #### Scenario: Existing page behaviour is unchanged
 
@@ -184,3 +184,17 @@ A project form's "File manager" source SHALL use the shared promise-based file-s
 
 - **WHEN** `npm run validate:specs` runs
 - **THEN** every repo path cited by the project specs exists
+
+### Requirement: Configured project requests accept hidden-folder conversation IDs
+
+Project request adapters SHALL resolve a conversation id only when its terminal folder segment is `.conversations`, preserving all preceding project-path segments. Hosts SHALL continue supplying the configured generated client, route callbacks and stream configuration; this change SHALL NOT transfer host-owned integration into a library. The former project `conversations/` locator SHALL NOT be accepted as an alias.
+
+#### Scenario: Hidden-folder identifier is split into request parameters
+
+- **WHEN** a configured project adapter receives `projects/a1b2c3/q4/.conversations/x`
+- **THEN** it uses project id `projects/a1b2c3/q4` and conversation name `x` with the existing generated project operation
+
+#### Scenario: Former identifier is not a project-chat alias
+
+- **WHEN** the adapter receives `projects/a1b2c3/q4/conversations/x`
+- **THEN** it rejects that identifier without translating it to a hidden-folder chat

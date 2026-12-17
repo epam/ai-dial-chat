@@ -38,6 +38,7 @@ import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogI
 import { useComposerMenus } from '../../hooks/conversation/useComposerMenus';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { projectsClient } from '../../hooks/projects/projects-client';
+import { useProjectChatLastUsedItems } from '../../hooks/projects/useProjectChatLastUsedItems';
 import { useProjectConversationsPanelLabels } from '../../hooks/projects/useProjectConversationsPanelLabels';
 import type { ProjectChatProjectSummary } from '../../models/project-chat';
 import { ComposerLayout } from '../../types/conversation-composer';
@@ -100,6 +101,7 @@ const ProjectConversationsSection: FC<Props> = ({
     remove,
     markViewed,
   } = conversations;
+  const lastUsedItems = useProjectChatLastUsedItems(items);
   const {
     items: deployments,
     selectedItemId,
@@ -402,7 +404,7 @@ const ProjectConversationsSection: FC<Props> = ({
         }
         outputs={outputs}
         hasOutputs={hasOutputs}
-        items={items}
+        items={lastUsedItems}
         isLoading={isLoading}
         hasError={hasError}
         onRetry={retry}

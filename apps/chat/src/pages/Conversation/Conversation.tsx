@@ -5,7 +5,6 @@ import {
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   getConversationPath,
-  useConversationHandlers,
   useConversationStream,
   useOrchestratorModelPicker,
   useToolsMenu,
@@ -29,13 +28,13 @@ import {
 import { IconTelescope } from '@tabler/icons-react';
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import ConversationView from '../../components/ConversationView/ConversationView';
 import ConversationViewSkeleton from '../../components/ConversationView/ConversationViewSkeleton';
 import NegativeFeedbackModal from '../../components/ConversationView/Rate/NegativeFeedbackModal';
 import CustomViewerFrame from '../../components/CustomViewer/CustomViewerFrame';
 import ScheduledTaskConversationBanner from '../../components/ScheduledTaskConversationBanner/ScheduledTaskConversationBanner';
-import { normalizeConversationId } from '../../constants/routes';
+import { getRouteConversationId } from '../../constants/routes';
 import {
   ButtonsI18nKeys,
   ChatI18nKeys,
@@ -54,11 +53,13 @@ import { useGeneration } from '../../context/GenerationContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useNotifyBudgetsAfterGeneration } from '../../hooks/budgets/useNotifyBudgetsAfterGeneration';
+import { logConversationStreamError } from '../../hooks/conversation/conversation-stream-transport';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
+import { useConversationHandlers } from '../../hooks/conversation/useConversationHandlers';
 import { useConversationLoader } from '../../hooks/conversation/useConversationLoader';
-import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToolSync';
+import { useCustomFieldsToolSync } from '../../hooks/conversation/useCustomFieldsToolSync';
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOrchestratorModelSync } from '../../hooks/conversation/useOrchestratorModelSync';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
@@ -68,13 +69,9 @@ import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVis
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeploymentChangeEffect } from '../../hooks/useDeploymentChangeEffect';
-import {
-  filesApi as configuredFilesApi,
-  rateApi as configuredRateApi,
-} from '../../server-api/api-client';
 import { ROUTES } from '../../types/routes';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
-import { logConversationStreamError } from '../../utils/conversation-stream-transport';
+import { conversationIdsMatch } from '../../utils/conversation-id-match';
 
 interface Props {
   onDuplicateReadonly?: () => void;
@@ -93,11 +90,15 @@ export const ConversationPage: FC<Props> = ({
   conversationId: conversationIdProp,
   isHostLoading = false,
 }) => {
-  const { '*': routeConversationId } = useParams<{ '*': string }>();
+  const { state, pathname, search } = useLocation();
+  /* Encoded like a list id; the router splat would decode it and turn %2F into /. */
+  const routeConversationId = useMemo(
+    () => getRouteConversationId(pathname) ?? undefined,
+    [pathname],
+  );
   const conversationId = isHostLoading
     ? undefined
     : (conversationIdProp ?? routeConversationId);
-  const { state, pathname, search } = useLocation();
   const prefetchedConversation =
     (state as { conversation?: Conversation } | null)?.conversation ?? null;
   const prefetchedDeploymentId = (state as { deploymentId?: string } | null)
@@ -325,7 +326,7 @@ export const ConversationPage: FC<Props> = ({
 
   useSourcesSidebarConversationSync({ conversation });
 
-  const restoreToolsForLoadedConversation = useFormSchemaToolSync({
+  const restoreToolsForLoadedConversation = useCustomFieldsToolSync({
     conversationId,
     conversation,
     toolIds,
@@ -526,9 +527,7 @@ export const ConversationPage: FC<Props> = ({
     isStreaming,
     startStream,
     state: { setConversation, conversationRef },
-    filesApi: configuredFilesApi,
     conversationsApi: handlersApi,
-    rateApi: configuredRateApi,
     resolveModelId,
     onConversationDeleted: handleConversationDeleted,
     showNetworkError: handleNetworkUploadError,
@@ -693,7 +692,7 @@ export const ConversationPage: FC<Props> = ({
       const isOpenConversation =
         !!conversationId &&
         (updatedId === conversationRef.current?.id ||
-          normalizeConversationId(updatedId) === conversationId);
+          conversationIdsMatch(updatedId, conversationId));
       if (!isOpenConversation) return;
       try {
         /* Reloaded in place: going through loadConversation would show the
@@ -785,6 +784,7 @@ export const ConversationPage: FC<Props> = ({
                 isVoiceRecordingSupported={isVoiceRecordingSupported}
                 onTranscribeAudio={handleTranscribeAudio}
                 conversation={conversation}
+                draftConversationId={conversationId}
                 onConversationChange={handleConversationChange}
                 inputContent={
                   pendingInputContent.isPending ? pendingInputContent.value : ''

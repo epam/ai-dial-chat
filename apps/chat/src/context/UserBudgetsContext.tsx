@@ -22,6 +22,9 @@ export type UserBudgetsContextValue = Pick<
   | 'budgets'
   | 'selectedBudget'
   | 'budgetMandatory'
+  | 'costObject'
+  | 'hasLoaded'
+  | 'loadError'
   | 'reload'
   | 'saveDefaultBudget'
   | 'notifyGenerationCompleted'
@@ -44,6 +47,9 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
     budgets,
     selectedBudget,
     budgetMandatory,
+    costObject,
+    hasLoaded,
+    loadError,
     reload,
     saveDefaultBudget,
     notifyGenerationCompleted,
@@ -60,6 +66,9 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
       budgets,
       selectedBudget,
       budgetMandatory,
+      costObject,
+      hasLoaded,
+      loadError,
       reload,
       saveDefaultBudget,
       notifyGenerationCompleted,
@@ -68,6 +77,9 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
       budgets,
       selectedBudget,
       budgetMandatory,
+      costObject,
+      hasLoaded,
+      loadError,
       reload,
       saveDefaultBudget,
       notifyGenerationCompleted,

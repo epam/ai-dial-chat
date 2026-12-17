@@ -63,7 +63,7 @@
     "target": "user-menu",
     "page": "Any page with the sidebar open",
     "element": "The user menu at the bottom of the sidebar",
-    "lookup": "A button inside the navigation landmark whose name contains \"Signed in as\""
+    "lookup": "A button inside the navigation landmark whose name starts with \"Account menu,\""
   },
   {
     "target": "usage",

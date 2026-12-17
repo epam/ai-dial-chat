@@ -12,11 +12,34 @@ import { withAnalyticsRequestTiming } from '../telemetry/upstream-request-timing
 import { recordSignalFailure } from './dial-analytics-failure';
 import { DialAnalyticsFailureReason } from './types/dial-analytics-failure-reason';
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = 25_000;
 /* Ok statuses whose answer has no body, so there is nothing to read. */
 const NO_CONTENT_STATUSES = new Set([204, 205]);
 /* Enough for any real media type with its parameters. */
 const CONTENT_TYPE_LOG_LENGTH = 64;
+
+/**
+ * A request header a caller sets to name the ADAS statuses it expects as a
+ * normal answer, comma-separated (`404` for an optional entity). The transport
+ * removes it before the call and logs such an answer at `debug` instead of
+ * `warn`; the answer is mapped as any other. A header is the only channel: the
+ * SDK builds a `Request` from the operation's init, which keeps only headers.
+ * See openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md (D11).
+ */
+export const EXPECTED_STATUS_HEADER = 'X-Chat-Expected-Status';
+
+/* The statuses a call's marker names; nothing for a missing or malformed one. */
+const readExpectedStatuses = (headers: Headers): ReadonlySet<number> => {
+  const value = headers.get(EXPECTED_STATUS_HEADER);
+  headers.delete(EXPECTED_STATUS_HEADER);
+  if (value == null) return new Set();
+  return new Set(
+    value
+      .split(',')
+      .map((part) => Number(part.trim()))
+      .filter((status) => Number.isInteger(status)),
+  );
+};
 
 /* One ADAS call as its log lines name and time it. */
 interface AnalyticsCall {
@@ -97,6 +120,8 @@ export class DialAnalyticsClientService {
   private readonly fetchAnalytics: typeof fetch = async (input, init) => {
     const request = input instanceof Request ? input : undefined;
     const headers = new Headers(init?.headers ?? request?.headers);
+    /* Read and removed here, so the marker never reaches ADAS. */
+    const expectedStatuses = readExpectedStatuses(headers);
     headers.set('User-Agent', this.userAgent);
     /*
      * A call that negotiates another type (the CSV endpoints) keeps its own
@@ -140,10 +165,16 @@ export class DialAnalyticsClientService {
     }
 
     if (!response.ok) {
-      /* The raw ADAS status: the mapped exception no longer carries it. */
-      this.logger.warn(
-        `${call.label} answered ${response.status} in ${elapsedMs(call)}ms`,
-      );
+      /*
+       * The raw ADAS status: the mapped exception no longer carries it. A
+       * status the caller expects is a normal answer, logged at `debug`.
+       */
+      const line = `${call.label} answered ${response.status} in ${elapsedMs(call)}ms`;
+      if (expectedStatuses.has(response.status)) {
+        this.logger.debug(line);
+      } else {
+        this.logger.warn(line);
+      }
       /*
        * The error body is never logged or exposed, so it is never read either:
        * an ingress page or a large body costs nothing on the failure path.

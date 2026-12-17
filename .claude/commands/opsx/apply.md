@@ -102,7 +102,11 @@ Implement tasks from an OpenSpec change.
    - Error or blocker encountered → report and wait for guidance
    - User interrupts
 
-7. **On completion or pause, show status**
+7. **Check the existing specs before the last task closes**
+
+   When every task is implemented, and before marking the last one complete, run the Existing-spec conformance gate from the `code-review-and-quality` skill on the change's diff against `origin/development`: `node scripts/spec-impact.mjs --json --base origin/development` for the candidate specs, then compare their requirements with the code. A broken requirement blocks the PR review, so fix it here: keep the specified behavior, or add a delta spec under `openspec/changes/<name>/specs/<capability>/spec.md` that modifies or removes the requirement and ask the user to confirm that change. Report "Existing specs: N checked, no violation" or the violations found.
+
+8. **On completion or pause, show status**
 
    Display:
    - Tasks completed this session

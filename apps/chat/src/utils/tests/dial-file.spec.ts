@@ -194,7 +194,7 @@ describe('project context file URLs', () => {
   });
 
   it.each([
-    ['a conversation id of the project', 'projects/b/p/conversations/c1'],
+    ['a conversation id of the project', 'projects/b/p/.conversations/c1'],
     ['a plain DIAL file id', 'files/bucket-1/docs/report.txt'],
     ['a locator with no file name', 'projects/b/p/files/context/'],
     ['a locator whose name has a path', 'projects/b/p/files/context/a/b.csv'],
@@ -355,6 +355,32 @@ describe('getDestinationPanelTexts', () => {
 
     expect(getDestinationPanelTexts(i18n.t).folderEmptyStateLabel).toBe(
       'No folders match "{query}".',
+    );
+  });
+
+  it('translates the same-name destination reason with the existing parent-name message', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({
+      lng: 'en',
+      resources: {
+        en: {
+          translation: {
+            conversationPublish: {
+              sameAsParentFolderNameError:
+                'A folder cannot have the same name as its parent folder.',
+            },
+          },
+        },
+      },
+    });
+
+    const texts = getDestinationPanelTexts(i18n.t);
+
+    expect(texts.sameAsParentTooltip).toBe(
+      'A folder cannot have the same name as its parent folder.',
+    );
+    expect(texts.sameAsParentTooltip).toBe(
+      texts.createFolderSameAsParentNameError,
     );
   });
 });

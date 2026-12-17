@@ -81,6 +81,10 @@
   background: var(--cp-unread-dot, var(--text-accent, #1d4ed8));
 }
 
+.draftLabel {
+  color: var(--cp-draft-label, var(--text-secondary, #57647a));
+}
+
 /*
  * The search field is a ui-kit `Search`, which ships its own radius from
  * `.dial-input`. Same layering as `.item` above; the fallback is the fully

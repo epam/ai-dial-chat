@@ -4,15 +4,20 @@ import {
 } from '@epam/ai-dial-chat-api-client';
 import { createDeploymentLookup } from '@epam/ai-dial-chat-hooks/catalog';
 import {
+  applyActiveScheduledTaskRun,
+  applyConversationDraftMarks,
   useActiveConversationSync,
+  useConversationDraftIds,
   useConversationLookupMaps,
   useConversationPanelItems,
   useVisibleConversationIdsReporter,
-  applyActiveScheduledTaskRun,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { FilterTab } from '@epam/ai-dial-chat-shared';
-import { ConversationListSection } from '@epam/ai-dial-conversation-panel';
+import {
+  ConversationListSection,
+  type ConversationItem,
+} from '@epam/ai-dial-conversation-panel';
 import { DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';
 import { IconClockHour3 } from '@tabler/icons-react';
 import { memo, useCallback, useMemo, type FC } from 'react';
@@ -29,6 +34,10 @@ import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useConversations } from '../../context/ConversationsContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
+import {
+  draftKeyToPanelConversationId,
+  useConversationDraftStore,
+} from '../../hooks/conversation/useConversationDraftStore';
 import { useConversationEditDialogs } from '../../hooks/conversation-panel/useConversationEditDialogs';
 import { useConversationRowActions } from '../../hooks/conversation-panel/useConversationRowActions';
 import { useConversationSharingDialogs } from '../../hooks/conversation-panel/useConversationSharingDialogs';
@@ -38,6 +47,7 @@ import { usePinnedProjectsPanel } from '../../hooks/projects/usePinnedProjectsPa
 import { useDeleteConfirmationLabels } from '../../hooks/useDeleteConfirmationLabels';
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { groupScheduledTaskConversations } from '../../utils/collapse-scheduled-task-conversations';
+import { createConversationDisplayItemCache } from '../../utils/conversation-draft-marks';
 import {
   conversationIdsMatch,
   toPanelConversationId,
@@ -201,7 +211,24 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     [language],
   );
 
-  const resolveHref = useCallback((id: string) => getConversationRoute(id), []);
+  /*
+   * Rows carry panel ids, which are already decoded once. A route is built
+   * from the listed (encoded) id instead: building it from the panel id would
+   * decode a name that literally contains `%25` or `%2F` a second time, and
+   * the page would then request a different, missing conversation.
+   */
+  const toRouteConversationId = useCallback(
+    (panelId: string) => toContextId(panelId) ?? panelId,
+    [toContextId],
+  );
+  const resolveHref = useCallback(
+    (id: string) => getConversationRoute(toRouteConversationId(id)),
+    [toRouteConversationId],
+  );
+  const handleSelectConversation = useCallback(
+    (id: string) => onSelectConversation(toRouteConversationId(id)),
+    [onSelectConversation, toRouteConversationId],
+  );
 
   const resolveTaskPresentation = useCallback(
     (item: ConversationListItemDto) =>
@@ -246,6 +273,25 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     resolveHref,
     resolveTaskPresentation,
   });
+  const draftStore = useConversationDraftStore();
+  const draftIds = useConversationDraftIds(draftStore);
+  const reuseDisplayItem = useMemo(
+    () => createConversationDisplayItemCache(),
+    [],
+  );
+  const markedConversations = useMemo<ConversationItem[]>(() => {
+    const marked = applyConversationDraftMarks(conversations, draftIds, {
+      toPanelConversationId: draftKeyToPanelConversationId,
+      activeConversationId: panelActiveConversationId,
+    });
+    if (marked === conversations) return conversations;
+    /* A draft change or navigation must not recreate unrelated marked rows. */
+    return marked.map((item, index) => {
+      const original = conversations[index];
+      if (item === original) return item;
+      return reuseDisplayItem(original, item);
+    });
+  }, [conversations, draftIds, panelActiveConversationId, reuseDisplayItem]);
 
   /*
    * The open chat is never shown as unread: watching a chat that is generating
@@ -256,15 +302,19 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
    */
   const displayedConversations = useMemo(() => {
     const unreadActiveIndex = panelActiveConversationId
-      ? conversations.findIndex(
+      ? markedConversations.findIndex(
           (c) => c.id === panelActiveConversationId && c.isUnread,
         )
       : -1;
-    if (unreadActiveIndex === -1) return conversations;
-    const next = conversations.slice();
-    next[unreadActiveIndex] = { ...next[unreadActiveIndex], isUnread: false };
+    if (unreadActiveIndex === -1) return markedConversations;
+    const next = markedConversations.slice();
+    const activeItem = next[unreadActiveIndex];
+    next[unreadActiveIndex] = reuseDisplayItem(activeItem, {
+      ...activeItem,
+      isUnread: false,
+    });
     return next;
-  }, [conversations, panelActiveConversationId]);
+  }, [markedConversations, panelActiveConversationId, reuseDisplayItem]);
 
   const filterLabels = useMemo(
     () => ({
@@ -354,7 +404,6 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       searchOpenLabel: t(ConversationPanelI18nKeys.SearchOpen),
       searchCloseLabel: t(ConversationPanelI18nKeys.SearchClose),
       searchPlaceholder: t(BasicI18nKeys.SearchPlaceholder),
-      searchClearLabel: t(BasicI18nKeys.ClearSearch),
       filterLabels,
       filterActiveLabel: t(ConversationPanelI18nKeys.FilterApplied),
       emptyLabel: t(ConversationPanelI18nKeys.Empty),
@@ -385,6 +434,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       groupLabels,
       actionsLabel: t(ButtonsI18nKeys.MoreActions),
       unreadIndicatorLabel,
+      draftLabel: t(ConversationPanelI18nKeys.DraftLabel),
       seeAllLabel: t(ConversationPanelI18nKeys.SeeAll),
       seeAllAriaLabel: (name: string) =>
         t(ConversationPanelI18nKeys.SeeAllProjectChats, { name }),
@@ -410,7 +460,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       isTypeFilterHidden={!isScheduledTasksEnabled}
       labels={sectionLabels}
       headerActions={panelHeaderActions}
-      onSelectConversation={onSelectConversation}
+      onSelectConversation={handleSelectConversation}
       onFilterChange={handleActiveFilterChange}
       getActions={getActions}
       onActionMenuOpen={handleActionMenuOpen}

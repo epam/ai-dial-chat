@@ -160,7 +160,11 @@ export enum OverlayFeature {
   CustomApps = 'custom-apps',
   /** Hides the user menu in the sidebar and in the mobile drawer. */
   HideUserMenu = 'hide-user-menu',
-  /** Hides the identity row — avatar and name — at the top of the user menu's dropdown; Settings and Log out stay. */
+  /**
+   * @deprecated The user menu always shows its name and email header, so this
+   * key no longer changes anything. It is still accepted so existing hosts keep
+   * working; use `HideUserMenu` to hide the whole menu.
+   */
   HideUserMenuIdentity = 'hide-user-menu-identity',
   /**
    * Hides the user's preference controls — language, theme, keyboard

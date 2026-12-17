@@ -5,7 +5,11 @@ import {
   stripTrailingDots,
 } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
-import { stripSurroundingSlashes, stripTrailingSlashes } from '../string-utils';
+import {
+  getResourceDisplayName,
+  stripSurroundingSlashes,
+  stripTrailingSlashes,
+} from '../string-utils';
 
 describe('PROHIBITED_CONVERSATION_NAME_CHARS_RE', () => {
   const prohibited = [
@@ -183,5 +187,42 @@ describe('getUtf8ByteLength', () => {
     ],
   ])('%s', (_name, { input, expected }) => {
     expect(getUtf8ByteLength(input)).toBe(expected);
+  });
+});
+
+describe('getResourceDisplayName', () => {
+  it.each([
+    ['applications/bucket/My%20Agent__0.0.1', 'My Agent'],
+    ['applications/bucket/Team/Folder/Helper__1.0.0', 'Helper'],
+    ['toolsets/bucket/Search__2.1.0', 'Search'],
+  ])('drops the folders and the version of %s', (url, expected) => {
+    expect(getResourceDisplayName(url)).toBe(expected);
+  });
+
+  it.each([
+    ['skills/bucket/Docs', 'Docs'],
+    ['prompts/bucket/Support/My%20Greeting', 'My Greeting'],
+    ['gpt-4o', 'gpt-4o'],
+  ])('returns a name without a version whole: %s', (url, expected) => {
+    expect(getResourceDisplayName(url)).toBe(expected);
+  });
+
+  it('cuts only the last __ so a name that contains one keeps it', () => {
+    expect(getResourceDisplayName('applications/b/My__App__1.0.0')).toBe(
+      'My__App',
+    );
+  });
+
+  it('does not cut a name that starts with the separator', () => {
+    expect(getResourceDisplayName('applications/b/__hidden')).toBe('__hidden');
+  });
+
+  it('keeps a segment that is not valid percent-encoding', () => {
+    expect(getResourceDisplayName('toolsets/bucket/100%__2')).toBe('100%');
+    expect(getResourceDisplayName('skills/bucket/50%')).toBe('50%');
+  });
+
+  it('returns an empty name for a trailing slash', () => {
+    expect(getResourceDisplayName('files/bucket/Docs/')).toBe('');
   });
 });

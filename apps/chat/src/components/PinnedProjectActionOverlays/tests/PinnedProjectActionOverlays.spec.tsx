@@ -76,18 +76,25 @@ vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
     open,
     title,
     message,
+    consequences,
     onConfirm,
     onClose,
   }: {
     open: boolean;
     title: string;
     message: ReactNode;
+    consequences: string[];
     onConfirm: () => void;
     onClose: () => void;
   }) =>
     open ? (
       <div role="dialog" aria-label={title}>
         <p>{message}</p>
+        <ul>
+          {consequences.map((consequence) => (
+            <li key={consequence}>{consequence}</li>
+          ))}
+        </ul>
         <button onClick={onConfirm}>Confirm delete</button>
         <button onClick={onClose}>Cancel delete</button>
       </div>
@@ -351,6 +358,18 @@ describe('PinnedProjectActionOverlays', () => {
     expect(
       screen.getByText('catalog.details.delete.confirmMessage'),
     ).toBeTruthy();
+  });
+
+  it('says first in the delete confirmation that the project chats are deleted with it', () => {
+    renderOverlays({ action: open(PinnedProjectActionKind.Delete) });
+
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'projects.actions.deleteChatsConsequence',
+      'catalog.details.delete.consequenceSharedConfigurations',
+      'catalog.details.delete.consequenceUsersLoseAccess',
+    ]);
   });
 
   it('keeps the route after a delete from another page', async () => {

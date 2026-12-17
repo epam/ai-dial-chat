@@ -22,6 +22,15 @@ describe('isWebLinkAnnotation', () => {
     expect(isWebLinkAnnotation(makeAnnotation(MIMEType.XHTML))).toBe(true);
   });
 
+  it('ignores MIME parameters and case on an html source', () => {
+    expect(
+      isWebLinkAnnotation(makeAnnotation('Text/HTML; charset=utf-8')),
+    ).toBe(true);
+    expect(
+      isWebLinkAnnotation(makeAnnotation('text/html;profile=dial-inline')),
+    ).toBe(true);
+  });
+
   it('treats a pdf source as a file', () => {
     expect(isWebLinkAnnotation(makeAnnotation(MIMEType.PDF))).toBe(false);
   });

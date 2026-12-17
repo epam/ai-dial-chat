@@ -54,7 +54,6 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import { PublishHistoryStatus } from '../../types/publish-history';
-import { conversationIdsMatch } from '../../utils/conversation-id-match';
 import type { useConversationEditDialogs } from './useConversationEditDialogs';
 import type { useConversationSharingDialogs } from './useConversationSharingDialogs';
 import type { useConversationTransfer } from './useConversationTransfer';
@@ -230,8 +229,7 @@ export const useConversationRowActions = ({
        */
       const activeIdAtRender = panelActiveConversationIdRef.current;
       const isActiveRow =
-        activeIdAtRender != null &&
-        conversationIdsMatch(panelItem.id, activeIdAtRender);
+        activeIdAtRender != null && panelItem.id === activeIdAtRender;
       let rowDeployment: DeploymentItemDto | undefined;
       if (isActiveRow && selectedItemId) {
         rowDeployment = findDeployment(selectedItemId);
@@ -298,7 +296,7 @@ export const useConversationRowActions = ({
             if (
               isReadonlyItem &&
               activeIdAtClick &&
-              conversationIdsMatch(panelItem.id, activeIdAtClick)
+              panelItem.id === activeIdAtClick
             ) {
               onDuplicateReadonly?.();
             }

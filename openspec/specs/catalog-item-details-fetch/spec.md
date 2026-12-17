@@ -288,7 +288,8 @@ The `getDeploymentDetails` endpoint SHALL satisfy the following generated-client
 
 ### Requirement: Only the active details request may update panel state
 
-`Catalog.tsx` SHALL identify each in-flight `onFetchDetails` call by a
+`Catalog` SHALL identify each in-flight `onFetchDetails` call, through its private
+`useCatalogDetails` hook (`libs/catalog/src/components/Catalog/hooks/useCatalogDetails.ts`), by a
 monotonically increasing request token held in a ref, and SHALL apply
 `setFetchedDetails` and `setIsDetailsLoading` only while the token captured at
 call time is still the current one. Comparing the opened item's `id` alone is

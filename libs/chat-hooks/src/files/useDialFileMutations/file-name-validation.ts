@@ -2,7 +2,11 @@
  * Pure name checks behind the create-folder and rename validators of
  * `useDialFileMutations`; the hooks wrap them in `useCallback`.
  */
-import type { DialFile } from '@epam/ai-dial-react-file-manager';
+import { isSameAsParentFolderName } from '@epam/ai-dial-chat-shared';
+import type {
+  DialCopiedItem,
+  DialFile,
+} from '@epam/ai-dial-react-file-manager';
 import { DialFileNodeType } from '@epam/ai-dial-react-file-manager';
 import { NOT_ALLOWED_SYMBOLS } from '@epam/ai-dial-ui-kit';
 import { hasForbiddenNameSymbols } from '../dial-file-manager-path.util';
@@ -30,12 +34,12 @@ export const getParentFolderName = (
 ): string | undefined =>
   getFolderNameBelowRoot(parentFolder.path, parentFolder.name, rootLabel);
 
-/** Returns the name of the folder that holds `item`, read from `item.path`, or `undefined` when `item` sits in the listing root. */
-export const getItemParentFolderName = (
-  item: DialFile,
+/** Returns the name of the folder that holds the node at `path`, or `undefined` when that node sits in the listing root. */
+export const getPathParentFolderName = (
+  path: string | undefined,
   rootLabel: string,
 ): string | undefined => {
-  const segments = (item.path ?? '').split('/').filter(Boolean);
+  const segments = (path ?? '').split('/').filter(Boolean);
   segments.pop();
   const parentName = segments[segments.length - 1];
   if (parentName === undefined) return undefined;
@@ -46,9 +50,31 @@ export const getItemParentFolderName = (
   );
 };
 
-/** Whether `name` repeats `parentName`, ignoring case and surrounding spaces; `parentName` is omitted for a root, which has no parent folder to repeat. */
-const isSameAsParentName = (name: string, parentName?: string): boolean =>
-  parentName?.toLowerCase() === name.trim().toLowerCase();
+/** Returns true when a folder in `items` would end up directly inside a folder with its own name; an item whose path does not change and the section root, which has no name, never match. */
+export const hasSameAsParentTransferItem = (
+  items: DialCopiedItem[],
+  rootLabel: string,
+): boolean =>
+  items.some((item) => {
+    if (item.nodeType !== DialFileNodeType.FOLDER) return false;
+    /*
+     * Only an unchanged path is exempt: a no-op rename of an existing
+     * `reports/reports` must keep working, while a rename or Duplicate that
+     * produces a same-named child (`reports/x` to `reports/reports`) is refused.
+     */
+    if (
+      item.sourceUrl.replace(/\/+$/, '') ===
+      item.destinationUrl.replace(/\/+$/, '')
+    ) {
+      return false;
+    }
+    const folderName =
+      item.destinationUrl.split('/').filter(Boolean).pop() ?? '';
+    return isSameAsParentFolderName(
+      folderName,
+      getPathParentFolderName(item.destinationUrl, rootLabel),
+    );
+  });
 
 /** Returns the first rule a new folder name breaks among `siblings`, or `null` when it is valid; `parentName` is omitted for a root, which has no parent folder to repeat. */
 export const getNewFolderNameError = (
@@ -80,7 +106,7 @@ export const getNewFolderNameError = (
         reason: FileNameValidationErrorReason.DuplicateName,
         existingName: matched.name,
       };
-    } else if (isSameAsParentName(name, parentName)) {
+    } else if (isSameAsParentFolderName(name, parentName)) {
       error = { reason: FileNameValidationErrorReason.SameAsParent };
     }
   }
@@ -144,7 +170,7 @@ export const getRenameNameError = (
   if (
     item.nodeType === DialFileNodeType.FOLDER &&
     value !== item.name &&
-    isSameAsParentName(value, parentName)
+    isSameAsParentFolderName(value, parentName)
   ) {
     return { reason: FileNameValidationErrorReason.SameAsParent };
   }

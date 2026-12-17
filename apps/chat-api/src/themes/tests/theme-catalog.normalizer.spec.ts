@@ -178,6 +178,30 @@ describe('normalizeThemeCatalog', () => {
     ['a quote', '"red"'],
     ['a brace', 'red}'],
     ['an over-long value', `#${'0'.repeat(128)}`],
+    [
+      'a protocol-relative url()',
+      'url(//x.example/api/themes/icon?iconName=a.png)',
+    ],
+    [
+      'an own url() with a path after the icon name',
+      'url(/api/themes/icon?iconName=a.png/../../x)',
+    ],
+    [
+      'an own url() with a second query parameter',
+      'url(/api/themes/icon?iconName=a.png&x=1)',
+    ],
+    [
+      'an own url() with mismatched quotes',
+      `url("/api/themes/icon?iconName=a.png')`,
+    ],
+    [
+      'an own url() with a space inside',
+      'url( /api/themes/icon?iconName=a.png)',
+    ],
+    [
+      'an own url() and a foreign one',
+      'url(/api/themes/icon?iconName=a.png), url(https://x.example/a.png)',
+    ],
   ])('drops a colour value with %s', (_case, value) => {
     const { catalog, dropped } = normalize({
       themes: [
@@ -199,6 +223,9 @@ describe('normalizeThemeCatalog', () => {
     'color-mix(in oklch, #2D6CDF 80%, white)',
     'hsl(220 60% 40% / 0.5)',
     'transparent',
+    'linear-gradient(#E7E2DBCC, #E7E2DBCC), url(/api/themes/icon?iconName=page-background.webp)',
+    'url("/api/themes/icon?iconName=page_background.png")',
+    "url('/api/v1/themes/assets/acme-bg-3f9a1c2b7d4e5f60')",
   ])('keeps the colour value %s', (value) => {
     const { catalog } = normalize({
       themes: [theme({ colors: { 'bg-accent': value } })],

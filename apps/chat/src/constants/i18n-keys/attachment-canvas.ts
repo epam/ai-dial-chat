@@ -1,6 +1,8 @@
 export enum AttachmentCanvasI18nKeys {
   AriaLabel = 'attachmentCanvas.ariaLabel',
   CloseLabel = 'attachmentCanvas.closeLabel',
+  FullWidthLabel = 'attachmentCanvas.fullWidthLabel',
+  ExitFullWidthLabel = 'attachmentCanvas.exitFullWidthLabel',
   DownloadLabel = 'attachmentCanvas.downloadLabel',
   UnsupportedLabel = 'attachmentCanvas.unsupportedLabel',
   LoadErrorLabel = 'attachmentCanvas.loadErrorLabel',
@@ -15,6 +17,9 @@ export enum AttachmentCanvasI18nKeys {
   VisualizerLoadErrorLabel = 'attachmentCanvas.visualizerLoadErrorLabel',
   McpAppLoadErrorLabel = 'attachmentCanvas.mcpAppLoadErrorLabel',
   McpAppForbiddenErrorLabel = 'attachmentCanvas.mcpAppForbiddenErrorLabel',
+  InlineHtmlLoadErrorLabel = 'attachmentCanvas.inlineHtmlLoadErrorLabel',
+  InlineHtmlActionsLabel = 'attachmentCanvas.inlineHtmlActionsLabel',
+  InlineHtmlFrameTitle = 'attachmentCanvas.inlineHtmlFrameTitle',
   PdfThumbnailsLabel = 'attachmentCanvas.pdfThumbnailsLabel',
   PdfShowThumbnailsLabel = 'attachmentCanvas.pdfShowThumbnailsLabel',
   PdfHideThumbnailsLabel = 'attachmentCanvas.pdfHideThumbnailsLabel',

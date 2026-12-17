@@ -237,6 +237,28 @@ describe('isAwaitingGenerationResume', () => {
     ).toBe(true);
   });
 
+  it('returns false when the last assistant message carries only custom_fields.configuration', () => {
+    expect(
+      isAwaitingGenerationResume(
+        makeConversation({
+          messages: [
+            {
+              role: MessageRole.User,
+              content: 'Research this',
+              timestamp: new Date().toISOString(),
+            },
+            {
+              role: MessageRole.Assistant,
+              content: '',
+              timestamp: new Date().toISOString(),
+              custom_fields: { configuration: { deep_research: true } },
+            },
+          ],
+        }),
+      ),
+    ).toBe(false);
+  });
+
   it('returns false when last message is from the user', () => {
     expect(
       isAwaitingGenerationResume(

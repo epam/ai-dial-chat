@@ -58,21 +58,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('adds the currently-selected item to favorites when its star is clicked', async () => {
+it('shows the hint only after the start delay', async () => {
+  // `shouldAdvanceTime` lets the real clock drive the faked one too: Testing
+  // Library awaits a `setTimeout(0)` inside `user.click`, and advances a fake
+  // clock itself only when a global `jest` exists, so without it the click hangs.
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  const user = userEvent.setup({ delay: null });
-  const onToggleFavorite = vi.fn();
-  renderPanel([makeItem('gpt-4o', CatalogEntityType.Model)], {
-    selectedId: 'claude-opus',
-    selectedItem,
-    onToggleFavorite,
-  });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  renderHints();
 
-  await user.click(screen.getByRole('button', { name: 'Add to favorites' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
 
-  await waitFor(() =>
-    expect(onToggleFavorite).toHaveBeenCalledWith('claude-opus', true),
-  );
+  // The component's own delay constant, never a number copied into the test.
+  await act(() => vi.advanceTimersByTimeAsync(START_DELAY_MS));
+
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Next' }));
+
+  expect(screen.getByRole('heading', { name: 'Step 2' })).toBeTruthy();
 });
 ```
 

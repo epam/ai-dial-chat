@@ -19,8 +19,9 @@ vi.mock('../../server-api/user-budgets.api', () => ({
   putUserDefaultBudget: vi.fn(),
 }));
 
-const response = (defaultBudget: string | null) => ({
+const response = (defaultBudget: string | null, costObject?: string) => ({
   defaultBudget,
+  ...(costObject == null ? {} : { costObject }),
   budgetMandatory: true,
   autoBudgetSelection: false,
   budgets: [{ budget: 'PRJ/team-a' }, { budget: 'ORG/personal' }],
@@ -52,6 +53,61 @@ describe('UserBudgetsContext', () => {
     expect(result.current.budgets).toHaveLength(2);
     expect(result.current.budgetMandatory).toBe(true);
     expect(getSelectedBudget()).toBe('PRJ/team-a');
+  });
+
+  it('exposes the costObject and the load state', async () => {
+    vi.mocked(getUserBudgets).mockResolvedValue(
+      response('PRJ/team-a', 'ORG') as never,
+    );
+
+    const { result } = renderContext();
+    expect(result.current.hasLoaded).toBe(false);
+    expect(result.current.loadError).toBeUndefined();
+    expect(result.current.costObject).toBeUndefined();
+
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    expect(result.current.costObject).toBe('ORG');
+    expect(result.current.loadError).toBeUndefined();
+  });
+
+  it('leaves no package state after a startup failure and exposes the error', async () => {
+    const failure = new Error('503');
+    vi.mocked(getUserBudgets).mockRejectedValue(failure);
+
+    const { result } = renderContext();
+
+    await waitFor(() => expect(result.current.loadError).toBe(failure));
+    expect(result.current.hasLoaded).toBe(false);
+    expect(result.current.budgets).toEqual([]);
+    expect(result.current.selectedBudget).toBeNull();
+    expect(result.current.budgetMandatory).toBe(false);
+    expect(result.current.costObject).toBeUndefined();
+    expect(getSelectedBudget()).toBeNull();
+  });
+
+  it('keeps the startup error while the next read is in flight and clears it once that read succeeds', async () => {
+    const failure = new Error('503');
+    vi.mocked(getUserBudgets).mockRejectedValueOnce(failure);
+    const { result } = renderContext();
+    await waitFor(() => expect(result.current.loadError).toBe(failure));
+
+    let resolveRead: (value: never) => void = () => undefined;
+    vi.mocked(getUserBudgets).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRead = resolve as (value: never) => void;
+        }),
+    );
+    act(() => result.current.reload());
+    await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+
+    expect(result.current.loadError).toBe(failure);
+    expect(result.current.hasLoaded).toBe(false);
+
+    await act(async () => resolveRead(response('PRJ/team-a') as never));
+
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    expect(result.current.loadError).toBeUndefined();
   });
 
   it('clears the transport mirror when the pick is null', async () => {

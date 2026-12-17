@@ -178,7 +178,7 @@ A named `borderWidth` token cannot work — `borderColor` already owns `warning`
 
 When a kit upgrade breaks a build or a prop disappears:
 
-1. Find the target release: the installed `@epam/ai-dial-ui-kit` version in `package.json`; a dev version (`x.y.z-dev.N`) maps to the next release (`0.11.0.18` → `0.11.0`).
+1. Find the target release: the installed `@epam/ai-dial-ui-kit` version in `package.json`; a dev version (`x.y.z-dev.N`) maps to the next release (`0.11.0-dev.18` → `0.11.0`).
 2. Read the `### Breaking Changes` entries between the previous and target release in `node_modules/@epam/ai-dial-ui-kit/dist/CHANGELOG.md`.
 3. Follow the migration guides in `node_modules/@epam/ai-dial-ui-kit/dist/migration-guides/<version>/`.
 4. Confirm the current prop signature with `getEntityDetails("component", "<Name>")` before applying the fix.

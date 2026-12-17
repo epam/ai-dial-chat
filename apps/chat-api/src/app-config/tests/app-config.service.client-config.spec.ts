@@ -35,6 +35,16 @@ describe('AppConfigService', () => {
       ).toEqual(origins);
     });
 
+    it('exposes the configured markdown image origins', async () => {
+      const origins = ['https://img.example.com', 'https://*.cdn.example.org'];
+      const { service } = makeService(async (key) =>
+        key === 'markdown.allowedImageOrigins' ? origins : undefined,
+      );
+      expect(
+        (await service.getClientConfig(ctx)).config.markdownImageAllowedOrigins,
+      ).toEqual(origins);
+    });
+
     it('exposes the configured project context limits together', async () => {
       const { service } = buildResolutionStack({
         PROJECT_CONTEXT_MAX_FILES: '500',
@@ -256,6 +266,7 @@ describe('AppConfigService', () => {
       expect(result.config.overlayEnabled).toBe(false);
       expect(result.config.overlayAllowedOrigins).toEqual([]);
       expect(result.config.allowedConnectOrigins).toEqual([]);
+      expect(result.config.markdownImageAllowedOrigins).toEqual([]);
       expect(result.config.enabledUiFeatures).toBeNull();
       expect(result.config.announcementHtml).toBeNull();
       expect(result.config.footerHtmlMessage).toBe('');
@@ -484,6 +495,15 @@ describe('AppConfigService', () => {
       const result = await service.getClientConfig(ctx);
 
       expect(result.features['visualizerSendMessages']).toBe(true);
+    });
+
+    it('emits features.inlineHtmlWidgets from the resolved flag', async () => {
+      const { service } = makeService(async (key: string) =>
+        key === 'features.inlineHtmlWidgets' ? true : undefined,
+      );
+      const result = await service.getClientConfig(ctx);
+
+      expect(result.features['inlineHtmlWidgets']).toBe(true);
     });
 
     it('returns resolved values when providers succeed', async () => {

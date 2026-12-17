@@ -1,7 +1,4 @@
-import {
-  ScheduledTaskRunDtoStatusEnum,
-  type ScheduledTaskDto,
-} from '@epam/ai-dial-chat-api-client';
+import { ScheduledTaskRunDtoStatusEnum } from '@epam/ai-dial-chat-api-client';
 import {
   getScheduledTasksLoginRetryState,
   isSchedulerConsentMissing,
@@ -15,13 +12,8 @@ import {
   mergeScheduledTaskRuns,
   ScheduledTaskActivationBlock,
   ScheduledTaskRunStatusFeedback,
-  useStartScheduledTask,
-  type StartScheduledTaskApi,
 } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
-import {
-  getApiErrorDetails,
-  getApiErrorStatus,
-} from '@epam/ai-dial-chat-hooks/utils';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   ScheduledTaskDetailView,
   type ScheduledTaskRunItem,
@@ -63,18 +55,13 @@ import { useNotification } from '../../context/NotificationContext';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useOfflineCredentialsGate } from '../../hooks/offlineCredentials/useOfflineCredentialsGate';
 import { useOfflineCredentialsLogin } from '../../hooks/offlineCredentials/useOfflineCredentialsLogin';
+import { useScheduledTaskDetail } from '../../hooks/scheduled-tasks/useScheduledTaskDetail';
+import { useScheduledTaskDetailActions } from '../../hooks/scheduled-tasks/useScheduledTaskDetailActions';
 import { useScheduledTaskModelPreview } from '../../hooks/scheduled-tasks/useScheduledTaskModelPreview';
 import { useScheduledTaskRuns } from '../../hooks/scheduled-tasks/useScheduledTaskRuns';
 import { useScheduledTaskSkillPreview } from '../../hooks/scheduled-tasks/useScheduledTaskSkillPreview';
+import { useStartScheduledTask } from '../../hooks/scheduled-tasks/useStartScheduledTask';
 import { useStaleGuard } from '../../hooks/useStaleGuard';
-import {
-  deleteScheduledTask,
-  getScheduledTask,
-  getScheduledTaskRun,
-  pauseScheduledTask,
-  resumeScheduledTask,
-  startScheduledTask,
-} from '../../server-api/scheduled-tasks.api';
 import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import {
@@ -116,12 +103,6 @@ const RUN_STATUS_LABEL_KEYS: Record<
   [ScheduledTaskRunDtoStatusEnum.Missed]: 'missed',
 };
 
-/* Module-level so the hook's polling effects keep a stable dependency. */
-const START_SCHEDULED_TASK_API: StartScheduledTaskApi = {
-  startScheduledTask,
-  getScheduledTaskRun,
-};
-
 const ScheduledTaskDetailPage: FC = () => {
   const { t } = useTranslation();
   const { showSuccessNotification, showErrorNotification } = useNotification();
@@ -132,23 +113,36 @@ const ScheduledTaskDetailPage: FC = () => {
   const { displayLanguage } = useLanguage();
   const { conversations, refreshConversations } = useConversations();
 
-  const [task, setTask] = useState<ScheduledTaskDto | null>(null);
+  const [taskFetchToken, setTaskFetchToken] = useState(0);
+  const [isActiveUpdating, setIsActiveUpdating] = useState(false);
+  const [isStartRejectedAsDeleted, setIsStartRejectedAsDeleted] =
+    useState(false);
+  const { task, setTask, isTaskLoading, taskError, isNotFound } =
+    useScheduledTaskDetail({
+      isEnabled,
+      scheduleId,
+      fetchToken: taskFetchToken,
+      /*
+       * A scheduleId change retires any in-flight pause/resume request: its
+       * stale guard resolves as stale, which skips the `finally` reset of
+       * `isActiveUpdating` — reset it here so the Active switch never stays
+       * disabled into the next task's view.
+       */
+      onLoadStart: () => setIsActiveUpdating(false),
+      onLoaded: (loaded) =>
+        setIsStartRejectedAsDeleted(loaded.isDeleted === true),
+    });
+  const { setTaskActive, deleteTask } =
+    useScheduledTaskDetailActions(scheduleId);
   const {
     skillDisplayNames,
     renderSkillName,
     isLoading: isSkillsLoading,
   } = useScheduledTaskSkillPreview(task?.skillUrls);
-  const [isTaskLoading, setIsTaskLoading] = useState(true);
-  const [taskError, setTaskError] = useState<Error | null>(null);
-  const [isNotFound, setIsNotFound] = useState(false);
-  const [taskFetchToken, setTaskFetchToken] = useState(0);
-  const [isActiveUpdating, setIsActiveUpdating] = useState(false);
   const [activeStatusAnnouncement, setActiveStatusAnnouncement] = useState('');
   const [startStatusAnnouncement, setStartStatusAnnouncement] = useState('');
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isStartRejectedAsDeleted, setIsStartRejectedAsDeleted] =
-    useState(false);
   const [credentialsRetryState, setCredentialsRetryState] = useState<
     ScheduledTasksLoginBannerState | undefined
   >(undefined);
@@ -207,7 +201,6 @@ const ScheduledTaskDetailPage: FC = () => {
     start: startTask,
     terminalRun,
   } = useStartScheduledTask({
-    api: START_SCHEDULED_TASK_API,
     scheduleId,
     enabled: isEnabled,
     canStart:
@@ -219,58 +212,6 @@ const ScheduledTaskDetailPage: FC = () => {
       !isStartRejectedAsDeleted,
     loadedRuns: runDtos,
   });
-
-  useEffect(() => {
-    if (!isEnabled || !scheduleId) {
-      setIsTaskLoading(false);
-      return;
-    }
-
-    /*
-     * A scheduleId change retires any in-flight pause/resume request: its
-     * stale guard resolves as stale, which skips the `finally` reset of
-     * `isActiveUpdating` — reset it here so the Active switch never stays
-     * disabled into the next task's view.
-     */
-    setIsActiveUpdating(false);
-
-    const cancelled = { value: false };
-
-    const load = async () => {
-      setIsTaskLoading(true);
-      setTaskError(null);
-      setIsNotFound(false);
-      try {
-        const result = await getScheduledTask(scheduleId);
-        if (!cancelled.value) {
-          setTask(result);
-          setIsStartRejectedAsDeleted(result.isDeleted === true);
-        }
-      } catch (err) {
-        if (!cancelled.value) {
-          if (getApiErrorStatus(err) === 404) {
-            setIsNotFound(true);
-          } else {
-            setTaskError(
-              err instanceof Error
-                ? err
-                : new Error('Failed to load the scheduled task'),
-            );
-          }
-        }
-      } finally {
-        if (!cancelled.value) {
-          setIsTaskLoading(false);
-        }
-      }
-    };
-
-    load();
-
-    return () => {
-      cancelled.value = true;
-    };
-  }, [isEnabled, scheduleId, taskFetchToken]);
 
   useEffect(() => {
     setHasAcceptedInProgressRun(
@@ -569,9 +510,7 @@ const ScheduledTaskDetailPage: FC = () => {
       setIsActiveUpdating(true);
 
       try {
-        const updated = nextActive
-          ? await resumeScheduledTask(scheduleId)
-          : await pauseScheduledTask(scheduleId);
+        const updated = await setTaskActive(nextActive);
         if (isStale()) return;
 
         setTask(updated);
@@ -611,7 +550,8 @@ const ScheduledTaskDetailPage: FC = () => {
       }
     },
     [
-      scheduleId,
+      setTask,
+      setTaskActive,
       t,
       showSuccessNotification,
       showErrorNotification,
@@ -633,7 +573,7 @@ const ScheduledTaskDetailPage: FC = () => {
 
     setIsDeleting(true);
     try {
-      await deleteScheduledTask(scheduleId);
+      await deleteTask();
       setIsDeleteDialogOpen(false);
       showSuccessNotification({
         message: t(ScheduledTasksI18nKeys.DetailDeleteSuccess),
@@ -658,7 +598,7 @@ const ScheduledTaskDetailPage: FC = () => {
       setIsDeleting(false);
     }
   }, [
-    scheduleId,
+    deleteTask,
     t,
     showSuccessNotification,
     showErrorNotification,

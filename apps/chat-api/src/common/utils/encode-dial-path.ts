@@ -25,3 +25,30 @@ export const encodePlainDialResourcePath = (path: string): string =>
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/');
+
+/** The characters Guava's `urlPathSegmentEscaper`, which DIAL Core writes its urls with, leaves raw and `encodeURIComponent` encodes. */
+const CORE_RAW_ESCAPES = /%(?:24|26|2B|2C|3B|3D|3A|40)/gi;
+
+/**
+ * Percent-encodes a resource path the way DIAL Core writes its own urls
+ * (`ResourceDescriptor.getUrl()`, Guava's `urlPathSegmentEscaper`). DIAL Core
+ * compares the urls of a share request, as plain strings, with the ones it
+ * builds itself, so a url that is only encoded differently, for example
+ * `Q%26A.pdf` for `Q&A.pdf`, is not recognised as the same resource and is
+ * granted twice.
+ *
+ * Like {@link encodeDialResourcePath} it decodes each segment first, so an
+ * already-encoded url is not double-encoded; it then leaves `$ & + , ; = : @`
+ * raw, the only characters `encodeURIComponent` encodes and Core does not.
+ * @param path - a resource path or url, raw or percent-encoded, segment by segment
+ */
+export const encodeDialResourcePathLikeCore = (path: string): string =>
+  path
+    .split('/')
+    .map((segment) =>
+      encodeURIComponent(safeDecodeURIComponent(segment)).replace(
+        CORE_RAW_ESCAPES,
+        (escape) => String.fromCharCode(parseInt(escape.slice(1), 16)),
+      ),
+    )
+    .join('/');

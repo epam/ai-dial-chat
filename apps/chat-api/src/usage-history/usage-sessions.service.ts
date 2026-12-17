@@ -9,15 +9,16 @@ import {
   buildSessionTotalsQuery,
   SESSION_DAY_BOUNDS_LIMIT,
   SESSION_DAY_BOUNDS_MAX_RANGES,
+  USAGE_LOG_ENTITY,
   type UsageBudgetRequest,
   type UsageQuery,
 } from './queries/usage-history.queries';
-import type { UsageHistoryPeriod } from './types/usage-history-period';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
+import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import { UsageSessionsUnavailableReason } from './types/usage-sessions-unavailable-reason';
 import {
-  BUDGET_COLUMNS_HINT,
   describeAnalyticsOutcome,
+  describeMissingBudgetColumns,
   discoverSessionSchema,
   readUsageSchema,
   reportQueryFailure,
@@ -28,6 +29,7 @@ import {
 } from './usage-analytics';
 import { UsageHistoryMappingError } from './usage-history.mapper';
 import {
+  resolveUsageDayWindow,
   resolveUsageWindow,
   type UsageInterval,
   type UsageWindow,
@@ -69,10 +71,16 @@ const toSessionsReason = (
   }
 };
 
+/* The window a span names, as of `now`. */
+const resolveSpanWindow = (span: UsageSessionsSpan, now: Date): UsageWindow =>
+  'date' in span
+    ? resolveUsageDayWindow(span.date, now)
+    : resolveUsageWindow(span.period, now);
+
 /**
- * The signed-in user's sessions of the current UTC day, ISO week or month,
- * from DIAL Analytics (ADAS) with the caller's own token, optionally narrowed
- * to one budget. It shares the other usage routes' ADAS calls, own-rows
+ * The signed-in user's sessions of the current UTC day, ISO week or month, or
+ * of one UTC calendar date, from DIAL Analytics (ADAS) with the caller's own
+ * token, optionally narrowed to one budget. It shares the other usage routes' ADAS calls, own-rows
  * predicate and failure mapping: every failure becomes an `available: false`
  * body with a reason, and the page, totals and daily series are returned
  * together or not at all. See openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md (D6).
@@ -84,21 +92,22 @@ export class UsageSessionsService {
   constructor(private readonly analytics: DialAnalyticsClientService) {}
 
   /**
+   * @param span the period or the one date whose rows every figure counts.
    * @param budget narrows every session figure to the model calls this budget
    * paid for; without it every priced model call with a session id counts.
    * Sessions group by session, so ANALYTICS_BUDGET_BREAKDOWN does not apply.
    */
   async getUsageSessions(
     accessToken: string,
-    period: UsageHistoryPeriod,
+    span: UsageSessionsSpan,
     budget?: UsageBudgetRequest,
   ): Promise<UserUsageSessionsResponseDto> {
-    const subject = `Usage sessions (${period})`;
+    const subject = `Usage sessions (${'date' in span ? span.date : span.period})`;
     if (!this.analytics.isConfigured) {
       this.logger.debug(`${subject} not configured: ANALYTICS_URL is unset`);
       return unavailable(UsageSessionsUnavailableReason.NotConfigured);
     }
-    const window = resolveUsageWindow(period, new Date());
+    const window = resolveSpanWindow(span, new Date());
 
     /*
      * Step 1: every query names a `usage_client_identity` field, so the schema
@@ -109,10 +118,13 @@ export class UsageSessionsService {
     try {
       discovery = discoverSessionSchema(
         await readUsageSchema(this.analytics, accessToken),
+        budget,
       );
     } catch (error) {
       return unavailable(
-        toSessionsReason(reportSchemaFailure(this.logger, subject, error)),
+        toSessionsReason(
+          reportSchemaFailure(this.logger, subject, USAGE_LOG_ENTITY, error),
+        ),
       );
     }
     if (discovery.missingSessionColumns.length > 0) {
@@ -124,11 +136,10 @@ export class UsageSessionsService {
       );
       return unavailable(UsageSessionsUnavailableReason.SessionsUnsupported);
     }
-    if (budget && !discovery.budgetColumns) {
+    if (budget && discovery.missingBudgetColumns.length > 0) {
       this.logger.warn(
-        `${subject} for a budget unsupported: the caller's DIAL Analytics schema of ` +
-          'dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308); ' +
-          BUDGET_COLUMNS_HINT,
+        `${subject} for a budget unsupported: ` +
+          describeMissingBudgetColumns(budget, discovery.missingBudgetColumns),
       );
       return unavailable(UsageSessionsUnavailableReason.BudgetUnsupported);
     }
@@ -166,7 +177,13 @@ export class UsageSessionsService {
     } catch (error) {
       return unavailable(
         toSessionsReason(
-          reportQueryFailure(this.logger, subject, error, false),
+          reportQueryFailure(
+            this.logger,
+            subject,
+            USAGE_LOG_ENTITY,
+            error,
+            false,
+          ),
         ),
       );
     }
@@ -197,11 +214,19 @@ export class UsageSessionsService {
     } catch (error) {
       /* S1-S3 have run the own-rows filter, so a 400 here is not `forbidden`. */
       return unavailable(
-        toSessionsReason(reportQueryFailure(this.logger, subject, error, true)),
+        toSessionsReason(
+          reportQueryFailure(
+            this.logger,
+            subject,
+            USAGE_LOG_ENTITY,
+            error,
+            true,
+          ),
+        ),
       );
     }
     return buildAvailableSessions({
-      period,
+      span,
       window,
       budget,
       page,

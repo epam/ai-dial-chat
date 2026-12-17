@@ -714,7 +714,7 @@ integrations from typos and removed keys.
 
 ### Supported flags and defaults
 
-The new chat supports 52 flags.
+The new chat supports 59 flags.
 
 Enabled by default:
 
@@ -773,6 +773,11 @@ Because `enabledFeatures` replaces the default set, a host that passes its own
 list must include `conversation-drafts` to keep drafts. Leave it out to disable
 them; drafts stored while the key was on are then discarded. The New Chat
 screen never keeps a draft.
+
+The same `conversation-drafts` key enables the main sidebar's "(draft)"
+marker for inactive conversations with unsent input. Omitting the key disables
+the marker too. Pinned-project trees and project page lists show no marker;
+title search and highlighting never include the marker text.
 
 Disabled by default and enabled explicitly:
 
@@ -842,13 +847,11 @@ earlier mobile sheet ignored this key, so a host that set it still showed the
 menu there) — `hide-settings-page` removes the Settings entry, and
 `hide-usage-page` removes the Usage link.
 
-`hide-user-menu-identity` keeps the user menu but removes the row at the top
-of its dropdown that repeats the avatar and the user's name, on desktop and in
-the drawer. Settings and Log out stay. Use it when the sidebar trigger already
-shows the name, so the menu would only say it twice. `hide-user-menu` overrides
-it. In the collapsed desktop sidebar the trigger shows the avatar alone, so with
-the key on the user is identified there only by the avatar and its email
-tooltip.
+`hide-user-menu-identity` is deprecated and has no effect. The user menu is the
+ui-kit `UserMenu`, which always shows the user's name and email at the top of
+its panel, so the key no longer hides that row. Hosts that still send it are
+not rejected. To keep the identity off the screen, set `hide-user-menu`, which
+removes the whole menu, Log out included.
 
 The sidebar's elements carry their own `dial-navigation-panel-sidebar*` and
 `dial-cp-list*` classes; CSS written against `dial-navigation-panel-rail` or
@@ -1151,8 +1154,8 @@ when `allowFullscreen` is set — the fullscreen button, and re-lays them out on
 `resize` and `orientationchange`. Below a 1280px viewport the panel ignores
 `position`, `width`, and `height` and covers the full screen.
 
-One asymmetry to plan around: `ChatOverlayManager.setOverlayOptions()`
-accepts only `theme`, `modelId`, `overlayConversationId`, and
-`enabledFeatures` — not `auth`. Per-provider login modes can therefore only be
-set through `createOverlay()` for manager-created overlays; changing them at
-runtime requires a directly constructed `ChatOverlay`.
+`ChatOverlayManager.setOverlayOptions(overlayId, options)` accepts the same
+mutable subset as `ChatOverlay.setOverlayOptions()` — `theme`, `modelId`,
+`overlayConversationId`, `enabledFeatures` and `auth` — and forwards it to
+that overlay, so per-provider login modes can be changed at runtime on a
+manager-created overlay too.

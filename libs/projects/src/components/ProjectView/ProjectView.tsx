@@ -180,9 +180,10 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
     if (!isPinPending) onTogglePin();
   };
 
-  /* The same actions in two placements: on desktop Publish and Edit are
-   * header buttons, on mobile Pin, Publish and Edit lead the ⋮ menu, whose sheet is titled with the project name. CSS hides one copy, so
-   * the hidden one is out of the accessibility tree too. */
+  /* Desktop shows Pin, Share and Edit as header buttons. The mobile menu
+   * starts with Pin, Publish/Unpublish, Edit and Share; Publish/Unpublish stays
+   * in the menu at every width. CSS keeps the hidden placement out of the
+   * accessibility tree. */
   const renderMenuIcon = (Icon: TablerIcon) => (
     <Icon size={DIAL_ICON_SIZE.SM} aria-hidden stroke={DIAL_KIT_ICON_STROKE} />
   );
@@ -197,14 +198,14 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
         onClick: handleTogglePin,
       });
     }
-    if (includePrimary && onUnpublish) {
+    if (onUnpublish) {
       items.push({
         key: 'unpublish',
         label: unpublishLabel,
         icon: renderMenuIcon(IconWorldOff),
         onClick: onUnpublish,
       });
-    } else if (includePrimary && onPublish) {
+    } else if (onPublish) {
       items.push({
         key: 'publish',
         label: labels.publishLabel,
@@ -220,7 +221,7 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
         onClick: onEdit,
       });
     }
-    if (onShare) {
+    if (includePrimary && onShare) {
       items.push({
         key: 'share',
         label: labels.shareLabel,
@@ -483,31 +484,17 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
           onClick={handleTogglePin}
           className="hidden shrink-0 desktop:inline-flex"
         />
-        {onUnpublish && (
-          <NeutralButton
-            label={unpublishLabel}
+        {onShare && (
+          <GhostButton
+            label={labels.shareLabel}
             iconBefore={
-              <IconWorldOff
+              <IconShare
                 size={DIAL_ICON_SIZE.MD}
                 aria-hidden
                 stroke={DIAL_KIT_ICON_STROKE}
               />
             }
-            onClick={onUnpublish}
-            className="hidden shrink-0 desktop:inline-flex"
-          />
-        )}
-        {!onUnpublish && onPublish && (
-          <NeutralButton
-            label={labels.publishLabel}
-            iconBefore={
-              <IconWorldShare
-                size={DIAL_ICON_SIZE.MD}
-                aria-hidden
-                stroke={DIAL_KIT_ICON_STROKE}
-              />
-            }
-            onClick={onPublish}
+            onClick={onShare}
             className="hidden shrink-0 desktop:inline-flex"
           />
         )}

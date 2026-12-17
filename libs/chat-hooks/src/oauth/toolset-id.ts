@@ -1,5 +1,6 @@
 import type { DialToolsetAuthSettingsDto } from '@epam/ai-dial-chat-api-client';
 import { PUBLIC_BUCKET } from '@epam/ai-dial-chat-shared';
+import { getResourceDisplayName } from '../shared/string-utils';
 import { ToolsetCredentialsLevel } from './types';
 
 const TOOLSETS_ID_PREFIX = 'toolsets/';
@@ -98,15 +99,7 @@ export const selectToolsetAuthStatus = (
 /**
  * Derives a human-readable name from a raw toolset id when no `DialToolsetDto`
  * is available yet (e.g. a `toolset/signin` event for a toolset whose
- * metadata hasn't loaded) — takes the last path segment, strips a trailing
- * `__version` suffix, and decodes percent-encoding.
+ * metadata hasn't loaded) — see `getResourceDisplayName`.
  */
-export const getToolsetFallbackName = (toolsetId: string): string => {
-  const lastSegment = toolsetId.split('/').pop() ?? toolsetId;
-  const [namePart] = lastSegment.split('__');
-  try {
-    return decodeURIComponent(namePart);
-  } catch {
-    return namePart;
-  }
-};
+export const getToolsetFallbackName = (toolsetId: string): string =>
+  getResourceDisplayName(toolsetId);

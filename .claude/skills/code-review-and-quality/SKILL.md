@@ -1,6 +1,6 @@
 ---
 name: code-review-and-quality
-description: Five-axis code review before merge, plus responsive-parity and documentation-accuracy gates. Use for quality passes after implementation, before merge, and when asked to review a diff.
+description: Five-axis code review before merge, plus responsive-parity, documentation-accuracy and existing-spec conformance gates. Use for quality passes after implementation, before merge, and when asked to review a diff.
 context: fork
 ---
 
@@ -8,7 +8,7 @@ context: fork
 
 ## Overview
 
-Review every non-trivial change before it lands on the main line. Use **five axes**: correctness, readability, architecture, security, performance — plus the two repo-specific gates below them, responsive parity and documentation accuracy.
+Review every non-trivial change before it lands on the main line. Use **five axes**: correctness, readability, architecture, security, performance — plus the repo-specific gates: OpenSpec alignment, existing-spec conformance, responsive parity and documentation accuracy.
 
 **Approval bar:** Approve when the change clearly **improves or preserves** overall code health and matches project conventions. Do not block because you would have written it differently. Do block on real defects, security issues, or violations of agreed patterns.
 
@@ -94,11 +94,14 @@ Fail the pipeline for:
 - Any `critical` or `required` finding.
 - Relevant non-build Nx target failure run by this review pipeline, such as test, lint, OpenAPI, or generated-client checks.
 - OpenSpec drift: implementation materially diverges from proposal/design/tasks/specs.
+- A requirement of an existing `openspec/specs/*/spec.md` broken by the diff without a delta spec that modifies or removes it (see the Existing-spec conformance gate).
 - API/OpenAPI/generated-client contract mismatch.
 - Hand-authored `libs/*` leaking host/external integration details.
-- A confirmed `lib-theming` or `i18n-strings` finding, or a `ui-kit-review` typography finding in `libs/*`, on an added line (see the Architecture axis below).
+- A confirmed `lib-theming`, `i18n-strings` or `loading-skeleton` finding, or a `ui-kit-review` typography finding in `libs/*`, on an added line, and a new surface that renders server data without its skeleton (see the Architecture axis below).
 - Security, authz, secret exposure, data loss, or broken public contract risks.
 - `npm run validate:docs` failure, or a lib's public API changing without its README, when the diff touches `libs/*/src/index.ts`, any README, or `docs/**`.
+
+The four scanners (`lib-theming`, `i18n-strings`, `loading-skeleton`, `ui-kit-review` `scan-diff.mjs`) need `node`. When the environment does not allow it, for example the CI `code-review` agent, whose Bash allows only `git diff`, `git log` and `git show`, check the diff by hand against each skill's signal list instead, and list every scanner that did not run as skipped in `verification`. A finding confirmed by hand fails the pipeline like a scanner hit; a skipped scanner with no confirmed finding gives at most `verdict: "warn"`, never `"pass"`.
 
 Do not fail the pipeline for `nit`, `optional`, or `fyi` findings. Use `warning` for non-blocking risk, missing non-critical evidence, or human-follow-up items.
 
@@ -119,7 +122,7 @@ Automated review passed.
 
 - No blocking findings.
 - Verification: `npm exec nx affected --target=test --base=origin/development` passed.
-- Scope checked: correctness, architecture boundaries, security, performance, responsive parity, documentation accuracy, and OpenSpec alignment.
+- Scope checked: correctness, architecture boundaries, security, performance, responsive parity, documentation accuracy, OpenSpec alignment, and existing-spec conformance (N specs checked).
 ```
 
 If there are findings, the top-level comment must summarize the verdict, count blocking/non-blocking findings, and list verification status. Inline comments carry the detailed code-specific feedback.
@@ -150,6 +153,25 @@ If the change is tied to OpenSpec, review the artifacts before judging the code:
 
 Block merge for OpenSpec-backed work when code behavior materially diverges from the artifacts, when tasks are marked complete without implementation, or when API/user-facing requirements were implemented without updating the relevant spec/design/task.
 
+## Existing-spec conformance gate
+
+Run this gate on **every** change that touches code, OpenSpec-backed or not. The OpenSpec gate above compares the diff with the change's own artifacts; this gate checks that the diff does not break a requirement of an already accepted capability in `openspec/specs/*/spec.md`.
+
+1. **Pick the candidate specs.**
+   - Run `node scripts/spec-impact.mjs --json --base <base>` with the review base (the PR base sha or the start of the diff range in CI, `origin/development` locally). Its `impacts[]` lists, ranked, the specs that cite a changed file while neither the spec nor a delta spec for it changed. It ignores hub files (`app.tsx`, `en.json`, …) and broad directories, so it is a starting set, not the full one.
+   - Add specs it cannot see: `Grep` `openspec/specs` for the names of components, hooks, exported functions, endpoints (`/api/v1/...` paths and controller handler names) and i18n namespaces that the diff adds, renames, removes or changes the behavior of.
+   - Check at most the **10** highest-ranked candidates in pipeline mode; name the rest in the summary as not checked.
+2. **Read the requirements.** For each candidate read the `### Requirement:` blocks and their `#### Scenario:` items that concern the changed code. Skip requirements unrelated to the diff.
+3. **Compare.** A requirement is violated when, after the change, a `SHALL`/`MUST` statement or a scenario's `THEN` no longer holds for the code: a removed or renamed prop, endpoint, status code, event or label the spec requires; changed default or ordering; a dropped error, empty or loading state; a weakened a11y, RTL, i18n or security guarantee the spec states.
+4. **Classify each violation.**
+   - The change intends the new behavior and the PR carries a delta spec (`openspec/changes/<change>/specs/<capability>/spec.md`) whose `MODIFIED` or `REMOVED` section covers that requirement → not a violation; the OpenSpec gate reviews the delta.
+   - The change intends the new behavior but has no such delta → **blocking** (`required`, category `openspec`): ask for a delta spec that modifies or removes the requirement, or for the code to keep the specified behavior.
+   - The behavior change is unintended → **blocking** (`required`, category `openspec`): the code must keep the specified behavior.
+   - The spec already disagreed with the code before this diff → `warning`, not blocking: name the stale requirement so a follow-up updates it.
+5. **Write the finding.** Anchor it to the changed line that breaks the requirement. The `message` quotes the requirement name and the spec path (`openspec/specs/<capability>/spec.md` → `Requirement: <name>`), says what no longer holds, and gives both ways out (keep the behavior, or add the delta spec). In the pipeline output also set `requirement_ref` to `<capability>: <requirement name>`.
+
+When no candidate spec is found, or none of their requirements is affected, say so in the summary ("Existing specs: N checked, no violation").
+
 ## Five-axis review
 
 ### 1. Correctness
@@ -176,6 +198,7 @@ Block merge for OpenSpec-backed work when code behavior materially diverges from
 - Every color in `libs/*` comes from a `*Colors` prop through a CSS custom property — `var(--<prefix>-x, var(--theme-token, #hex))` in the component's `.module.scss`, set with `buildCssVars` — never a Tailwind color utility in lib JSX (`text-secondary`, `bg-layer-raised`, `border-tertiary`, `hover:bg-*`), a literal hex in lib CSS, or a bare theme token no prop can override. Typography follows the same rule: every `dial-*-text` class comes from a `*ClassName` prop (or `*Typography` field) default, never written straight into JSX, a module constant, or a hardcoded `*ClassName` passed to a child. Run `node .claude/skills/lib-theming/scan.mjs --base <base>` on any diff that touches `libs/*` and verify each hit per `.claude/skills/lib-theming/SKILL.md`. An added line is `required`; a pre-existing hit in a touched file is `optional`.
 - Typography stays on the kit `dial-*-text` scale in `apps/*` and `libs/*` alike — no raw Tailwind font utilities, font CSS or unknown scale classes. That check belongs to `ui-kit-review` (`node .claude/skills/ui-kit-review/scan-diff.mjs --base <base>`); a confirmed hit on an added line is `required` in `libs/*` and `warning` in `apps/*`.
 - Every user-visible string is translated: in `libs/*` it comes from a `*Labels` prop with an English default (no `react-i18next` in libs), and `apps/chat` passes every `*Labels` field of a lib component it renders, built with `t()` and a `translation-keys.ts` enum member. Run `node .claude/skills/i18n-strings/scan.mjs --base <base>` and verify each hit per `.claude/skills/i18n-strings/SKILL.md`. A literal string or an untranslated label on an added line is `required`.
+- UI that renders server-loaded data ships its loading skeleton in the same change (`AGENTS.md` "Cross-cutting UI rules", `.claude/rules/loading-skeleton.md`): a new panel, page, list, card grid, popup or dropdown that fetches data without one is `required`. On any diff that touches `*.tsx`, run `node .claude/skills/loading-skeleton/scan.mjs --base <base>` and verify each hit per `.claude/skills/loading-skeleton/SKILL.md` — a spinner standing in for server data, nothing rendered while loading, `Suspense fallback={null}` in an overlay, a non-compliant `Skeleton`. The scanner reads changed files whole, so classify by cause, not by the line it reports: a confirmed hit is `required` when the diff adds it, or removes or changes the gate that kept it from firing (deleting `!isLoading &&` makes `empty-before-loaded` fire on the unchanged empty-state line); it is `optional` only when the same hit already fires at the base. When unsure, compare the hit with the file at the base (`git show <base>:<file>`). Its `empty-before-loaded` and `ui-kit-review`'s `missing-loading-gate` are the same finding — report it once.
 - No unjustified new patterns; justified new ones are called out
 - No sneaky circular deps or leaky module APIs
 - Reusable helpers live at the right ownership level: app-specific helpers stay in `apps/*`, host-agnostic helpers/components may move to `libs/*`, and shared types stay in `libs/chat-shared`
@@ -223,10 +246,11 @@ Use the repository skills and rules as the source of truth before applying gener
 | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Workspace structure, project ownership                                                | `openspec/config.yaml`, `AGENTS.md`, `.agents/skills/nx-workspace/SKILL.md`                                                                                                 |
 | Multi-file implementation or refactor                                                 | thin vertical slices + per-slice verify (`openspec/config.yaml` task rules)                                                                                                 |
-| HTTP API contract or generated client                                                 | `.agents/skills/api-design/SKILL.md`                                                                                                                                        |
+| HTTP API contract or generated client                                                 | `.claude/skills/api-design/SKILL.md`                                                                                                                                        |
 | `apps/chat-api/**`                                                                    | `apps/chat-api/AGENTS.md`                                                                                                                                                   |
 | `libs/*` React components                                                             | `openspec/config.yaml`, library isolation rules from `AGENTS.md`, `openspec/lib-styling-guide.md` plus exported-symbol JSDoc rules                                          |
 | User-visible text, i18n                                                               | `.claude/skills/i18n-strings/SKILL.md` — run its scanner with `--base` and verify each hit                                                                                  |
+| Server-loaded data, loading states                                                    | `.claude/skills/loading-skeleton/SKILL.md` — run its scanner with `--base` and verify each hit on added lines                                                               |
 | Colors and typography props in `libs/*`                                               | `.claude/skills/lib-theming/SKILL.md` — run its scanner with `--base` and verify each hit                                                                                   |
 | Typography on the kit scale (`apps/*` and `libs/*`)                                   | `.claude/skills/ui-kit-review/SKILL.md` — its typography signals                                                                                                            |
 | UI kit components                                                                     | `.claude/skills/ui-kit-review/SKILL.md`; use the `@epam/ai-dial-ui-kit` MCP tools before recommending raw HTML primitives                                                   |
@@ -278,11 +302,12 @@ In pipeline JSON, use lowercase severity values: `critical`, `required`, `warnin
 
 1. **Context** — What does this change do? Which spec/task? Expected behavior?
 2. **OpenSpec gate** — If applicable, read artifacts and compare implementation to proposal/design/tasks/specs
-3. **Tests first** — Coverage, names, edge cases, behavioral (not brittle implementation) assertions
-4. **Implementation** — Walk files with the five axes
-5. **Findings** — Every item labeled with severity above
-6. **Verification story** — What was run, what still needs a human check (UI screenshots if relevant)
-7. **Verdict** — Approve, comment, request changes, or block
+3. **Existing-spec conformance** — Always: check the diff against the requirements of the existing specs it touches
+4. **Tests first** — Coverage, names, edge cases, behavioral (not brittle implementation) assertions
+5. **Implementation** — Walk files with the five axes
+6. **Findings** — Every item labeled with severity above
+7. **Verification story** — What was run, what still needs a human check (UI screenshots if relevant)
+8. **Verdict** — Approve, comment, request changes, or block
 
 ## This workspace (Nx)
 
@@ -316,13 +341,13 @@ Record skipped checks with a reason. A review without a verification story is in
 
 Use a clear verdict:
 
-| Verdict             | Use when                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| **Approve**         | No blocking issues; relevant verification is green or CI covers it                          |
-| **Approve/comment** | Only optional or low-risk improvements remain                                               |
-| **Request changes** | Required issues, failing relevant checks, missing tests for risky behavior, OpenSpec drift  |
-| **Block**           | Security issue, data loss risk, broken public contract, secrets exposure, invalid auth flow |
-| **Comment only**    | Draft PR, exploratory review, or user explicitly asked for non-blocking feedback            |
+| Verdict             | Use when                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Approve**         | No blocking issues; relevant verification is green or CI covers it                                                             |
+| **Approve/comment** | Only optional or low-risk improvements remain                                                                                  |
+| **Request changes** | Required issues, failing relevant checks, missing tests for risky behavior, OpenSpec drift, a broken existing-spec requirement |
+| **Block**           | Security issue, data loss risk, broken public contract, secrets exposure, invalid auth flow                                    |
+| **Comment only**    | Draft PR, exploratory review, or user explicitly asked for non-blocking feedback                                               |
 
 For pipeline JSON, map these to `pass`, `warn`, or `fail`:
 
@@ -361,8 +386,9 @@ Use as a literal template when writing a review:
 
 - [ ] Fits monorepo boundaries and patterns
 - [ ] Hand-authored `libs/*` remain isolated from host/external integration details
-- [ ] Every lib color added in the diff comes from a `*Colors` prop as `var(--<prefix>-x, fallback)` and every lib typography class from a `*ClassName` prop default (`lib-theming` scanner run, hits verified), and all typography added in the diff stays on the kit `dial-*-text` scale (`ui-kit-review` `scan-diff.mjs` run, typography hits verified)
-- [ ] Every user-visible string added in the diff is translated (`i18n-strings` scanner run, hits verified)
+- [ ] Every lib color added in the diff comes from a `*Colors` prop as `var(--<prefix>-x, fallback)` and every lib typography class from a `*ClassName` prop default (`lib-theming` scanner run, or checked by hand and reported as skipped; hits verified), and all typography added in the diff stays on the kit `dial-*-text` scale (`ui-kit-review` `scan-diff.mjs` run, or checked by hand and reported as skipped; typography hits verified)
+- [ ] Every user-visible string added in the diff is translated (`i18n-strings` scanner run, or checked by hand and reported as skipped; hits verified)
+- [ ] Every surface added or changed in the diff that renders server data has its loading skeleton (`loading-skeleton` scanner run, or checked by hand and reported as skipped; hits verified)
 - [ ] `libs/chat-api-client` changes, if any, are generated OpenAPI client changes
 - [ ] MCP App adapter changes, if any, follow `.claude/rules/mcp-apps-adapters.md` (kind-specific code stays in its adapter, conformance suite passes, `docs/mcp-apps.md` row updated)
 - [ ] Coupling and abstraction level appropriate

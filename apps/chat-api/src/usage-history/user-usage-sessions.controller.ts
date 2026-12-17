@@ -1,10 +1,32 @@
-import { Controller, Get, Header, Query, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Header,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { GetUserUsageSessionsQueryDto } from './dto/get-user-usage-sessions-query.dto';
 import { UserUsageSessionsResponseDto } from './dto/user-usage-sessions-response.dto';
+import { toBudgetRequest } from './queries/usage-history.queries';
+import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import { UsageSessionsService } from './usage-sessions.service';
+
+/*
+ * The DTO lets exactly one of `period` and `date` through; the throw only
+ * keeps the span total without a cast.
+ */
+const toSpan = (
+  period: GetUserUsageSessionsQueryDto['period'],
+  date: string | undefined,
+): UsageSessionsSpan => {
+  if (date !== undefined) return { date };
+  if (period !== undefined) return { period };
+  throw new BadRequestException('period or date is required');
+};
 
 /*
  * The third usage route, mounted beside the history and totals controllers
@@ -20,10 +42,14 @@ export class UserUsageSessionsController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     summary:
-      "Get the caller's own sessions for the current UTC day, week or month",
+      "Get the caller's own sessions for the current UTC day, week or month, or one UTC date",
     description:
       "Returns the signed-in user's sessions from DIAL Analytics (ADAS) for the current UTC day, " +
-      'ISO week (Monday start) or month, from its start to the request time: a chat conversation ' +
+      'ISO week (Monday start) or month, from its start to the request time (`period`), or for one ' +
+      'UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through ' +
+      'today; the window ends at the next midnight, or at the request time for today), so a client ' +
+      'can open one day of its activity calendar; exactly one of `period` and `date` is required, ' +
+      'and with `date` every figure counts only that date. A session is a chat conversation ' +
       "or a coding-agent session, keyed by the client's own session id from the " +
       '`usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its ' +
       'first and latest request, turns, model calls and spend; the window has totals over every ' +
@@ -32,7 +58,9 @@ export class UserUsageSessionsController {
       'so its figures differ from the usage history, which counts root spans. At most the 100 ' +
       'latest sessions are listed, and `truncated` says whether more exist. With `costObject` and ' +
       '`policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model ' +
-      "calls that budget paid for. The BFF forwards the caller's session access token to ADAS, " +
+      'calls that budget paid for; with `budget` instead (the instance id of a `budgets` entry of ' +
+      '`GET /user/budgets`), whatever policy it had at the time. ' +
+      "The BFF forwards the caller's session access token to ADAS, " +
       "and every query keeps only the caller's own rows (`user_hash = caller.user_hash`). Without " +
       'the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS ' +
       'cannot answer, the response is still `200`, with `available: false` and a `reason`. Not ' +
@@ -47,8 +75,10 @@ export class UserUsageSessionsController {
   @ApiResponse({
     status: 400,
     description:
-      'Missing, repeated or unknown `period`, only one of `costObject` and `policy`, an empty or ' +
-      'over-long one, or an unexpected query parameter',
+      'Neither or both of `period` and `date`; a repeated or unknown `period`; a repeated, ' +
+      'malformed, impossible, future `date` or one before the first day of the previous UTC ' +
+      'month; only one of `costObject` and `policy`, `budget` with either of them, an empty or ' +
+      'over-long one; or an unexpected query parameter',
   })
   @ApiResponse({
     status: 401,
@@ -59,12 +89,11 @@ export class UserUsageSessionsController {
     @Query() query: GetUserUsageSessionsQueryDto,
   ): Promise<UserUsageSessionsResponseDto> {
     const { at } = req.user as SessionUser;
-    const { period, costObject, policy } = query;
-    /* The DTO validates both budget parameters as soon as either is present. */
-    const budget =
-      costObject !== undefined && policy !== undefined
-        ? { costObject, policy }
-        : undefined;
-    return this.usageSessionsService.getUsageSessions(at, period, budget);
+    const { period, date } = query;
+    return this.usageSessionsService.getUsageSessions(
+      at,
+      toSpan(period, date),
+      toBudgetRequest(query),
+    );
   }
 }

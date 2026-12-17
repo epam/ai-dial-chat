@@ -1,6 +1,46 @@
 import type { SigninInterruptResolution } from '../types/signin-interrupt';
 import type { ToolsetAuthenticationType } from '../types/toolset-auth';
 
+/** Source of an application requesting resource consent. */
+export enum ResourceConsentOrigin {
+  /** An application in the current user's bucket. */
+  Own = 'own',
+  /** An application published in the public bucket. */
+  Published = 'published',
+  /** An application configured by administrators. */
+  Administrators = 'administrators',
+  /** An application in another user's bucket. */
+  Shared = 'shared',
+}
+
+/** Host-resolved presentation and action state of an application's consent question. */
+export interface SigninConsentRow {
+  /** Stable row key. */
+  id: string;
+  /** Application's display name. */
+  displayName: string;
+  /** Resolved application icon URL. */
+  iconUrl?: string;
+  /** Full application id. */
+  applicationId: string;
+  /** Source resolved by the host. */
+  origin: ResourceConsentOrigin;
+  /** Whether the requested access is read-only. */
+  isReadOnly: boolean;
+  /** Whether the user's rights include administrator rights. */
+  hasAdminRights: boolean;
+  /** Whether access details are loading. */
+  isLoading: boolean;
+  /** Translated, recoverable access-detail error. */
+  loadErrorMessage?: string;
+  /** Whether a grant or report is running. */
+  isProcessing: boolean;
+  /** Whether only the decision report can be retried. */
+  isReportRetry: boolean;
+  /** Translated, recoverable report error. */
+  errorMessage?: string;
+}
+
 /** Host-resolved presentation of one pending sign-in request. */
 export interface SigninInterruptDialogRow {
   /** Pending event id passed back to every row callback. */
@@ -87,6 +127,42 @@ export interface SigninInterruptDialogFocusRequest {
 
 /** Localizable copy of `SigninInterruptDialog`; omitted values use English defaults. */
 export interface SigninInterruptDialogLabels {
+  /** Single consent heading. Defaults to `(name) => `${name} wants access to your data``. */
+  consentTitle?: (name: string) => string;
+  /** Mixed request heading. Defaults to `(count) => `${count} requests need your answer``. */
+  multipleRequestsTitle?: (count: number) => string;
+  /** Requested access. Defaults to 'Access to all your data in DIAL with your rights'. */
+  accessAll?: string;
+  /** Read-only qualifier. Defaults to 'Read only'. */
+  accessReadOnly?: string;
+  /** Administrator qualifier. Defaults to 'Including administrator rights'. */
+  accessAdminRights?: string;
+  /** Own application origin. Defaults to 'Your application'. */
+  originOwn?: string;
+  /** Public application origin. Defaults to 'Published application'. */
+  originPublished?: string;
+  /** Configured application origin. Defaults to 'From administrators'. */
+  originAdmin?: string;
+  /** Shared application origin. Defaults to 'Shared application'. */
+  originShared?: string;
+  /** Grant action. Defaults to 'Allow'. */
+  allow?: string;
+  /** Deny action. Defaults to 'Decline'. */
+  refuse?: string;
+  /** Loading announcement. Defaults to `(name) => `Loading access details for ${name}``. */
+  loadingLabel?: (name: string) => string;
+  /** Access-detail failure. Defaults to 'Could not load access details. Try again.'. */
+  loadFailed?: string;
+  /** Grant failure announcement. Defaults to `(name) => `Could not allow access for ${name}. The request was refused.``. */
+  grantFailed?: (name: string) => string;
+  /** Report failure. Defaults to 'Could not confirm your answer. Try again.'. */
+  reportFailed?: string;
+  /** Grant outcome. Defaults to `(name) => `Access allowed for ${name}.``. */
+  statusAllowed?: (name: string) => string;
+  /** Refusal outcome. Defaults to `(name) => `Access refused for ${name}.``. */
+  statusRefused?: (name: string) => string;
+  /** Expiry outcome. Defaults to `(name) => `The request from ${name} expired.``. */
+  statusExpired?: (name: string) => string;
   /** Heading of a single API-key or no-credential request. Defaults to `` (name) => `Connect ${name}` ``. */
   connectTitle?: (name: string) => string;
   /** Heading of a single OAuth request. Defaults to `` (name) => `Sign in to ${name}` ``. */
@@ -179,6 +255,8 @@ export interface SigninInterruptDialogLabels {
 
 /** Color overrides of `SigninInterruptDialog`, applied as `--cat-signin-*` custom properties. */
 export interface SigninInterruptDialogColors {
+  /** Consent access text. Defaults to `--text-primary`. */
+  consentAccessText?: string;
   /** Row background on hover and while a row control has focus. Defaults to `--bg-control-neutral-hover-muted`. */
   rowHoverBackground?: string;
   /** Row name text. Defaults to `--text-primary`. */
@@ -205,8 +283,18 @@ export interface SigninInterruptDialogColors {
 
 /** Props of `SigninInterruptDialog`. */
 export interface SigninInterruptDialogProps {
-  /** Pending sign-in requests in display order; an empty list renders nothing. */
+  /** Pending sign-in requests in display order; no popup when both request lists are empty. */
   rows: SigninInterruptDialogRow[];
+  /** Pending consent rows in display order. Defaults to `[]`. */
+  consentRows?: SigninConsentRow[];
+  /** Grants and reports consent for a row. */
+  onAllowConsent?: (rowId: string) => void;
+  /** Denies only the row's current consent questions. */
+  onRefuseConsent?: (rowId: string) => void;
+  /** Reloads a row's access details. */
+  onRetryConsentLoad?: (rowId: string) => void;
+  /** Retries only the outstanding decision report. */
+  onRetryConsentReport?: (rowId: string) => void;
   /** Requests resolved since the dialog opened; listed with their outcome while other requests remain. Defaults to `[]`. */
   resolvedRows?: SigninInterruptDialogResolvedRow[];
   /** Status announced politely after a row resolves. Defaults to `''`. */
@@ -259,4 +347,10 @@ export interface SigninInterruptDialogProps {
   privacyClassName?: string;
   /** Typography class of the done count while several requests are listed. Defaults to `'dial-tiny-text'`. */
   progressClassName?: string;
+  /** Consent access typography. Defaults to 'dial-small-text'. */
+  consentAccessClassName?: string;
+  /** Consent avatar initials typography. Defaults to 'dial-small-semi-text'. */
+  consentAvatarClassName?: string;
+  /** Consent button typography. Defaults to 'dial-small-semi-text'. */
+  consentActionClassName?: string;
 }

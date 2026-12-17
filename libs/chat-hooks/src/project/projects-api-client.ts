@@ -14,6 +14,7 @@ import type {
 } from '@epam/ai-dial-chat-api-client';
 import type { RequestSkill } from '@epam/ai-dial-chat-shared';
 import type { ConversationSaveOptions } from '../conversation/useConversationStream/conversation-stream.types';
+import { PROJECT_CONVERSATIONS_SEGMENT } from './project-conversation';
 
 /** A generated-client `Raw` answer, of which only the native response is read. */
 interface RawApiResponse {
@@ -232,10 +233,9 @@ export interface ProjectsApiClient {
 }
 
 const PROJECTS_SEGMENT = 'projects';
-const CONVERSATIONS_SEGMENT = 'conversations';
 
 /**
- * Splits a project conversation id `projects/{bucket}/{projectPath…}/conversations/{name}`
+ * Splits a project conversation id `projects/{bucket}/{projectPath…}/.conversations/{name}`
  * into the project id and the conversation file name; `null` for any other id.
  */
 export const splitProjectConversationId = (
@@ -245,7 +245,7 @@ export const splitProjectConversationId = (
   if (
     segments.length < 5 ||
     segments[0] !== PROJECTS_SEGMENT ||
-    segments[segments.length - 2] !== CONVERSATIONS_SEGMENT
+    segments[segments.length - 2] !== PROJECT_CONVERSATIONS_SEGMENT
   ) {
     return null;
   }

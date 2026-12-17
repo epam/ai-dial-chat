@@ -356,10 +356,21 @@ const deferred = <T,>() => {
 describe('ApplicationFormEditor', () => {
   const user = userEvent.setup({ delay: null });
 
+  /*
+   * Fills a field the case only needs filled. One paste commits the value in a
+   * single input event: typing it key by key re-renders the whole editor once
+   * per character, which under a loaded parallel run pushed these cases past
+   * the 5 s test timeout. Cases that test typing itself still type.
+   */
+  const fillField = async (field: HTMLElement, value: string) => {
+    await user.click(field);
+    await user.paste(value);
+  };
+
   const fillValidForm = async () => {
-    await user.type(getNameInput(), 'Fake app');
-    await user.type(getEndpointInput(), VALID_SETUP.endpoint);
-    await user.type(screen.getByLabelText('fake-model'), VALID_SETUP.model);
+    await fillField(getNameInput(), 'Fake app');
+    await fillField(getEndpointInput(), VALID_SETUP.endpoint);
+    await fillField(screen.getByLabelText('fake-model'), VALID_SETUP.model);
   };
 
   beforeEach(() => {

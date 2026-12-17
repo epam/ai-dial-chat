@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AttachmentType } from '../../types/attachment';
-import { MIMEType } from '../../types/mime-type';
+import { INLINE_HTML_WIDGET_MIME_TYPE, MIMEType } from '../../types/mime-type';
 import {
   getAttachmentTypeFromMime,
   getBaseMimeType,
   inferMimeTypeFromPath,
+  isInlineHtmlWidgetMime,
   normalizeMimeType,
+  parseMimeType,
 } from '../mime-type';
 
 describe('inferMimeTypeFromPath', () => {
@@ -74,6 +76,85 @@ describe('getAttachmentTypeFromMime', () => {
       AttachmentType.File,
     );
     expect(getAttachmentTypeFromMime(undefined)).toBe(AttachmentType.File);
+  });
+
+  it('ignores parameters and case when classifying', () => {
+    expect(getAttachmentTypeFromMime('image/png; charset=binary')).toBe(
+      AttachmentType.Image,
+    );
+    expect(getAttachmentTypeFromMime('Audio/MPEG;x=1')).toBe(
+      AttachmentType.Audio,
+    );
+    expect(getAttachmentTypeFromMime('text/html;profile=dial-inline')).toBe(
+      AttachmentType.File,
+    );
+  });
+});
+
+describe('parseMimeType', () => {
+  it('returns the base type with no params for a bare type', () => {
+    expect(parseMimeType('text/html')).toEqual({
+      baseType: 'text/html',
+      params: {},
+    });
+  });
+
+  it('lower-cases the base type and params and tolerates whitespace and quotes', () => {
+    expect(
+      parseMimeType('  Text/HTML ; charset=UTF-8 ;  Profile = "Dial-Inline" '),
+    ).toEqual({
+      baseType: 'text/html',
+      params: { charset: 'utf-8', profile: 'dial-inline' },
+    });
+  });
+
+  it('keeps a semicolon that is inside a quoted value', () => {
+    expect(parseMimeType('text/html; title="a;b"; profile=x').params).toEqual({
+      title: 'a;b',
+      profile: 'x',
+    });
+  });
+
+  it('drops parameters without a name or without a value separator', () => {
+    expect(parseMimeType('text/html; ; =x; flag; a=b').params).toEqual({
+      a: 'b',
+    });
+  });
+
+  it('keeps the last value of a repeated parameter', () => {
+    expect(
+      parseMimeType('text/html; profile=mcp-app; profile=dial-inline').params,
+    ).toEqual({ profile: 'dial-inline' });
+  });
+
+  it('returns an empty base type for a blank input', () => {
+    expect(parseMimeType('')).toEqual({ baseType: '', params: {} });
+  });
+});
+
+describe('isInlineHtmlWidgetMime', () => {
+  it.each([
+    'text/html;profile=dial-inline',
+    INLINE_HTML_WIDGET_MIME_TYPE,
+    'Text/HTML; charset=utf-8; Profile="dial-inline"',
+    ' text/html ; PROFILE = DIAL-INLINE ',
+    'text/html; profile=mcp-app; profile=dial-inline',
+  ])('treats %s as an inline widget', (type) => {
+    expect(isInlineHtmlWidgetMime(type)).toBe(true);
+  });
+
+  it.each([
+    'text/html',
+    'text/html;profile="dial-inline other"',
+    'text/html; profile=dial-inline; profile=mcp-app',
+    'text/html;profile=mcp-app',
+    'text/html; charset=utf-8',
+    'text/plain;profile=dial-inline',
+    'application/xhtml+xml;profile=dial-inline',
+    '',
+    undefined,
+  ])('does not treat %s as an inline widget', (type) => {
+    expect(isInlineHtmlWidgetMime(type)).toBe(false);
   });
 });
 

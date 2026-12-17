@@ -2,7 +2,7 @@
 name: create-ticket
 disable-model-invocation: true
 model: haiku
-description: Interactively create OR update GitHub issues (Bug, Feature, Task) for the current repository. Create from a discussion, from an openspec change (current branch or a specific change path), or update an existing issue with new details. Use for "create ticket/issue", "generate issue from spec", "document this feature as a ticket", or "update ticket/issue". Infrastructure changes are Tasks auto-labeled `infra-task`. Asks targeted questions, assigns labels, and runs the gh CLI.
+description: Interactively create OR update GitHub issues (Bug, Feature, Task) for the current repository. Create from a discussion, from an openspec change (current branch or a specific change path), or update an existing issue with new details. Use for "create ticket/issue", "generate issue from spec", "document this feature as a ticket", or "update ticket/issue". Infrastructure changes are Tasks with an infra-specific body. Asks targeted questions, assigns labels, and runs the gh CLI.
 metadata:
   author: project
   version: '1.0'
@@ -53,7 +53,7 @@ If the user provided arguments after `/create-ticket`, parse them:
   - `bug:` → Bug
   - `feature:` → Feature
   - `task:` → Task (general engineering)
-  - `infra:` → Task + force `infra-task` label (shortcut for infra change)
+  - `infra:` → Task, Infra Task variant (shortcut for infra change)
   - If found → set issue type, use the rest as a seed for the title/description
   - If not found → treat the entire arg string as a description seed and ask for type
 - If no args at all → start fully interactive from Step 1
@@ -70,7 +70,7 @@ When args provide a description seed (or the description comes from the current 
 
 ## From Spec (Mode B)
 
-Build the ticket from the openspec change(s) rather than free description. This produces a **User Story + Acceptance Criteria + Definition of Done** body, then flows through the normal pipeline (type, labels, priority, assignee, preview, create) so the ticket still gets `--project` and an assignee.
+Build the ticket from the openspec change(s) rather than free description. This produces a **User Story + Acceptance Criteria + Definition of Done** body, then flows through the normal pipeline (type, labels, priority, assignee, preview, create) so the ticket still gets its type, the project and an assignee.
 
 ### B1 — Locate the change
 
@@ -192,7 +192,7 @@ Options (these match the repo's GitHub issue types):
 - **Feature** — Request a new feature or enhancement
 - **Task** — Engineering work that is not a user-facing feature (refactor, reuse, tech debt, cleanup, test/build improvements, AND infrastructure changes — env var, secret, config, deployment setting)
 
-Infrastructure changes are NOT a separate top-level type. They're a Task that gets auto-labeled `infra-task`. Detection happens in Step 3 from context keywords (env var, secret, prod/uat, deployment, config, LOG_LEVEL, etc.).
+Infrastructure changes are NOT a separate top-level type. They're a Task with the infra-specific field set and body (the repository has no infra label). Detection happens in Step 3 from context keywords (env var, secret, prod/uat, deployment, config, LOG_LEVEL, etc.).
 
 ---
 
@@ -269,7 +269,7 @@ Present the proposal to the user and ask for confirmation:
 > - `label1` (auto)
 > - `label2` (auto)
 > - Priority — TBD
-> - Severity — TBD
+> - Severity (bugs, goes into the body) — TBD
 > - ...
 >
 > Want to use this, or change anything?"
@@ -313,11 +313,12 @@ Use **AskUserQuestion**:
 
 > "What priority level?"
 
-Options:
+Options (each maps to one label in `labels.md`):
 
-- **High** — Requires immediate action
-- **Medium** — Important but not urgent
-- **Low** — Low urgency
+- **Critical** (`P1 – Critical`) — Blocks users or a release; drop everything
+- **High** (`P2 – High`) — Requires immediate action
+- **Medium** (`P3 – Medium`) — Important but not urgent
+- **Low** (`P4 – Low`) — Low urgency
 
 ---
 
@@ -339,17 +340,17 @@ Only ask the user when it's genuinely ambiguous (e.g., "improve the user list" �
 > "Does this issue require design work?"
 > Options: Yes / No
 
-### SIA (Security Impact Analysis)
+### Security impact
 
-Auto-assign `SIA-required` if the user mentions: authentication, authorization, tokens, secrets, passwords, permissions, session, credentials, encryption, PII.
+Auto-assign `security-review` if the user mentions: authentication, authorization, tokens, secrets, passwords, permissions, session, credentials, encryption, PII.
 
 Otherwise ask:
 
 > "Does this issue have a security impact that needs analysis?"
 > Options:
 
-- **SIA-required** — Yes, needs security review
-- **SIA-not required** — No security impact
+- **Yes** — add the `security-review` label
+- **No** — no label; nothing to add to the body
 
 ---
 
@@ -382,10 +383,10 @@ ISSUE PREVIEW
 ══════════════════════════════════════════
 
 Title:    <title>
-Type:     <Bug/Feature/Task> (reflected via labels)
-Labels:   <comma-separated list — includes `infra-task` if this is an infra change>
+Type:     <Bug/Feature/Task>
+Labels:   <comma-separated list — only labels from `labels.md`>
 Assignee: <@me (creator) / username>
-Project:  epam/68
+Project:  epam/91
 
 ──────────────────────────────────────────
 BODY:
@@ -419,15 +420,22 @@ Build and execute the `gh` command:
 gh issue create \
   --title "<title>" \
   --body "<body>" \
+  --type "<Bug|Feature|Task>" \
   --label "<label1>,<label2>,..." \
-  --project "epam/68" \
   --assignee "<@me|username>"
+```
+
+Then add the issue to project `epam/91`, the project both issue templates use. `gh project item-add` takes the project number; `gh issue create --project` would need its title:
+
+```bash
+gh project item-add 91 --owner epam --url "<issue URL printed by gh issue create>"
 ```
 
 Notes:
 
-- `--type` is not supported by `gh issue create`. Issue type (Bug/Feature/Task) is conveyed via labels (`bug`, `enhancement`, or task-specific labels) — there is no separate type flag.
-- There is no separate "Infra Task" type — infrastructure work is a Task with the `infra-task` label auto-applied and the infra-specific body structure (change type, target environment, task list).
+- `--type` sets the GitHub issue type; the repository defines `Bug`, `Feature` and `Task`. It needs `gh` 2.94 or later. On an older `gh`, drop `--type` and set the type after creation: `gh api -X PATCH repos/epam/ai-dial-chat/issues/<number> -f type=<Bug|Feature|Task>`.
+- `gh project item-add` needs the `project` token scope. If it fails for that reason, show the error and suggest `gh auth refresh -s project`; the issue itself is already created.
+- There is no separate "Infra Task" type — infrastructure work is a Task with the infra-specific body structure (change type, target environment, task list).
 - `--assignee` is ALWAYS set (default `@me`). Never omit it — the skill guarantees every ticket has an owner.
 - The `<details-section>` placeholder in the body format is the code-research findings from Step 2a. If research was NOT performed, omit the entire `### Details` heading and its content — do not leave an empty section.
 - The body must match the GitHub issue template output format. Use the **"Body format"** section from the type file you read in Step 3 (`types/bug.md`, `types/feature.md`, or `types/task.md` — the general or infra variant as applicable).
@@ -446,7 +454,7 @@ The full label table lives in `labels.md`. Read it when assigning labels in Step
 - NEVER auto-assign a label unless you are 100% certain from the user's input
 - When uncertain about ANY label, ask directly — don't guess
 - Always use the exact label names as listed in `labels.md`
-- Always add `--project "epam/68"`
+- Always set `--type` and add the issue to project `epam/91`
 - The confidential information checkbox is always pre-checked in the body
 - If `gh` CLI fails, show the error and suggest the user check their auth (`gh auth status`)
 - For tickets touching hand-authored `libs/*`, include library isolation in the description or

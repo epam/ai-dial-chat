@@ -178,7 +178,7 @@ describe('ProjectConversationsController (integration)', () => {
     await request(app.getHttpServer())
       .post(`/api/v1/projects/${SHARED}/conversations/completions`)
       .send({
-        path: 'z9y8x7/research/conversations/x',
+        path: 'z9y8x7/research/.conversations/x',
         generationId: GENERATION_ID,
         model: 'gpt-4o',
         mode: 'append',
@@ -211,7 +211,7 @@ describe('ProjectConversationsController (integration)', () => {
 
     expect(res.body).toEqual({ name: 'Greeting' });
     expect(built.conversationService.generateTitle).toHaveBeenCalledWith(
-      'projects/z9y8x7/research/conversations/gpt-4o__Hi__1',
+      'projects/z9y8x7/research/.conversations/gpt-4o__Hi__1',
       USER.at,
       USER.bucket,
       undefined,
@@ -227,7 +227,9 @@ describe('ProjectConversationsController (integration)', () => {
       .send({ firstMessage: 'Hi', deploymentId: 'gpt-4o' })
       .expect(201);
 
-    expect(res.body.id).toMatch(/^projects\/z9y8x7\/research\/conversations\//);
+    expect(res.body.id).toMatch(
+      /^projects\/z9y8x7\/research\/\.conversations\//,
+    );
     const [bucket] = built.client.uploadProjectFile.mock
       .calls[0] as unknown as [string];
     expect(bucket).toBe('z9y8x7');
@@ -248,7 +250,7 @@ describe('ProjectConversationsController (integration)', () => {
     await request(app.getHttpServer())
       .post(`/api/v1/projects/${SHARED}/conversations/completions`)
       .send({
-        path: 'z9y8x7/research/conversations/x',
+        path: 'z9y8x7/research/.conversations/x',
         generationId: GENERATION_ID,
         model: 'gpt-4o',
         mode: 'append',
@@ -258,7 +260,7 @@ describe('ProjectConversationsController (integration)', () => {
 
     const { conversationPath, credentials } = built.conversationService
       .streamCompletion.mock.calls[0][0] as StreamCompletionRequest;
-    expect(conversationPath).toBe('projects/z9y8x7/research/conversations/x');
+    expect(conversationPath).toBe('projects/z9y8x7/research/.conversations/x');
     expect(credentials.initialToken).toBe(USER.at);
   });
 
@@ -278,7 +280,7 @@ describe('ProjectConversationsController (integration)', () => {
         .post(`/api/v1/projects/${OWN}/conversations/completions`)
         .set('X-DIAL-BUDGET', budget)
         .send({
-          path: 'a1b2c3/q4/conversations/x',
+          path: 'a1b2c3/q4/.conversations/x',
           generationId: GENERATION_ID,
           model: 'gpt-4o',
           mode: 'append',
@@ -320,7 +322,24 @@ describe('ProjectConversationsController (integration)', () => {
     await request(app.getHttpServer())
       .post(`/api/v1/projects/${OWN}/conversations/completions`)
       .send({
-        path: 'a1b2c3/other/conversations/x',
+        path: 'a1b2c3/other/.conversations/x',
+        generationId: GENERATION_ID,
+        model: 'gpt-4o',
+        mode: 'append',
+        message: 'Hi',
+      })
+      .expect(400);
+    expect(built.conversationService.streamCompletion).not.toHaveBeenCalled();
+  });
+
+  it('rejects a completion path in the former folder without calling a model', async () => {
+    const built = await buildApp();
+    app = built.app;
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/projects/${OWN}/conversations/completions`)
+      .send({
+        path: 'a1b2c3/q4/conversations/x',
         generationId: GENERATION_ID,
         model: 'gpt-4o',
         mode: 'append',
@@ -385,7 +404,7 @@ describe('ProjectConversationsController (integration)', () => {
 
     expect(built.readState.markProjectConversationViewed).toHaveBeenCalledWith(
       'projects/z9y8x7/research',
-      'projects/z9y8x7/research/conversations/gpt-4o__Hi__1',
+      'projects/z9y8x7/research/.conversations/gpt-4o__Hi__1',
       expect.stringMatching(/^"sha256:[\da-f]+"$/),
       USER.at,
       USER.bucket,
@@ -446,7 +465,7 @@ describe('ProjectConversationsController (integration)', () => {
       .expect(201);
 
     expect(res.body.id).toMatch(
-      /^projects\/a1b2c3\/q4\/conversations\/gpt-4o__Draft a help center article__[\da-f-]{36}$/,
+      /^projects\/a1b2c3\/q4\/\.conversations\/gpt-4o__Draft a help center article__[\da-f-]{36}$/,
     );
     expect(res.body.folderId).toBe('projects/a1b2c3/q4');
     const [bucket, path, filePath, init] = built.client.uploadProjectFile.mock
@@ -457,7 +476,7 @@ describe('ProjectConversationsController (integration)', () => {
       { headers: Record<string, string> },
     ];
     expect([bucket, path]).toEqual(['a1b2c3', 'q4']);
-    expect(filePath).toMatch(/^conversations\/gpt-4o__/);
+    expect(filePath).toMatch(/^\.conversations\/gpt-4o__/);
     expect(init.headers['If-Match']).toBe('*');
   });
 
@@ -466,14 +485,14 @@ describe('ProjectConversationsController (integration)', () => {
     app = built.app;
     const lease = built.generations.register(
       OWNER_KEY,
-      'projects/a1b2c3/q4/conversations/x',
+      'projects/a1b2c3/q4/.conversations/x',
       GENERATION_ID,
     );
 
     await request(app.getHttpServer())
       .post(`/api/v1/projects/${OWN}/conversations/completions/stop`)
       .send({
-        path: 'a1b2c3/q4/conversations/x',
+        path: 'a1b2c3/q4/.conversations/x',
         generationId: GENERATION_ID,
       })
       .expect(204);
@@ -496,7 +515,7 @@ describe('ProjectConversationsController (integration)', () => {
     await request(app.getHttpServer())
       .post(`/api/v1/projects/${OWN}/conversations/completions`)
       .send({
-        path: 'a1b2c3/q4/conversations/x',
+        path: 'a1b2c3/q4/.conversations/x',
         generationId: GENERATION_ID,
         model: 'gpt-4o',
         mode: 'append',
@@ -505,7 +524,7 @@ describe('ProjectConversationsController (integration)', () => {
       .expect(200);
 
     expect(built.conversationService.streamCompletion).toHaveBeenCalledWith({
-      conversationPath: 'projects/a1b2c3/q4/conversations/x',
+      conversationPath: 'projects/a1b2c3/q4/.conversations/x',
       credentials: expect.objectContaining({ initialToken: USER.at }),
       bucket: USER.bucket,
       generationId: GENERATION_ID,
@@ -540,7 +559,7 @@ describe('ProjectConversationsController (integration)', () => {
     expect(
       built.conversationService.saveClientConversation,
     ).toHaveBeenCalledWith(
-      'projects/a1b2c3/q4/conversations/gpt-4o__Draft__1',
+      'projects/a1b2c3/q4/.conversations/gpt-4o__Draft__1',
       USER.at,
       USER.bucket,
       conversation,

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
-import { resolveUsageComparison, resolveUsageWindow } from '../usage-period';
+import {
+  parseUtcDate,
+  resolveUsageComparison,
+  resolveUsageDateBounds,
+  resolveUsageDayWindow,
+  resolveUsageRangeWindow,
+  resolveUsageWindow,
+  USAGE_RANGE_MAX_DATES,
+} from '../usage-period';
 
 const resolve = (period: UsageHistoryPeriod, iso: string) => {
   const window = resolveUsageWindow(period, new Date(iso));
@@ -240,5 +248,215 @@ describe('resolveUsageComparison', () => {
     expect(
       resolveUsageComparison(UsageHistoryPeriod.Week, now).current,
     ).toEqual(resolveUsageWindow(UsageHistoryPeriod.Week, now));
+  });
+});
+
+describe('parseUtcDate', () => {
+  it('reads a calendar date as its UTC midnight', () => {
+    expect(parseUtcDate('2026-12-09')).toBe(
+      Date.parse('2026-12-09T00:00:00.000Z'),
+    );
+  });
+
+  it('accepts the 29th of February in a leap year', () => {
+    expect(parseUtcDate('2024-02-29')).toBe(
+      Date.parse('2024-02-29T00:00:00.000Z'),
+    );
+  });
+
+  it.each([
+    '2026-02-29',
+    '2026-02-30',
+    '2026-13-01',
+    '2026-00-10',
+    '2026-12-00',
+    '2026-12-9',
+    '20261209',
+    '2026-12-09T00:00:00Z',
+    ' 2026-12-09',
+    '',
+  ])('rejects %j', (value) => {
+    expect(parseUtcDate(value)).toBeUndefined();
+  });
+});
+
+describe('resolveUsageDateBounds', () => {
+  it.each([
+    ['2026-12-09T15:00:00.000Z', '2026-11-01', '2026-12-09'],
+    ['2027-01-01T00:00:00.000Z', '2026-12-01', '2027-01-01'],
+    ['2026-03-31T23:59:59.999Z', '2026-02-01', '2026-03-31'],
+  ])(
+    'at %s runs from the 1st of the previous month (%s) through today (%s)',
+    (now, earliest, latest) => {
+      expect(resolveUsageDateBounds(new Date(now))).toEqual({
+        earliest,
+        latest,
+      });
+    },
+  );
+});
+
+describe('resolveUsageDayWindow', () => {
+  const resolveDay = (date: string, iso: string) => {
+    const window = resolveUsageDayWindow(date, new Date(iso));
+    return {
+      from: window.from.toISOString(),
+      to: window.to.toISOString(),
+      dates: window.dates,
+    };
+  };
+
+  it('runs a past day from its midnight to the next one and lists that date alone', () => {
+    expect(resolveDay('2026-12-01', '2026-12-02T10:00:00.000Z')).toEqual({
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-02T00:00:00.000Z',
+      dates: ['2026-12-01'],
+    });
+  });
+
+  it('ends the current day at the request instant, as the today window does', () => {
+    const now = new Date('2026-12-02T10:00:00.000Z');
+
+    expect(resolveUsageDayWindow('2026-12-02', now)).toEqual(
+      resolveUsageWindow(UsageHistoryPeriod.Today, now),
+    );
+  });
+
+  it('returns an empty window that still lists the current date at midnight UTC', () => {
+    expect(resolveDay('2026-12-02', '2026-12-02T00:00:00.000Z')).toEqual({
+      from: '2026-12-02T00:00:00.000Z',
+      to: '2026-12-02T00:00:00.000Z',
+      dates: ['2026-12-02'],
+    });
+  });
+
+  it('keeps a whole past day when the request is later than its next midnight', () => {
+    expect(resolveDay('2026-11-01', '2026-12-09T15:00:00.000Z')).toEqual({
+      from: '2026-11-01T00:00:00.000Z',
+      to: '2026-11-02T00:00:00.000Z',
+      dates: ['2026-11-01'],
+    });
+  });
+
+  it.each(['2026-12-03', '2026-02-30', '2026-12-2'])(
+    'throws a RangeError for %j, a future or malformed date',
+    (date) => {
+      expect(() =>
+        resolveUsageDayWindow(date, new Date('2026-12-02T23:59:59.999Z')),
+      ).toThrow(RangeError);
+    },
+  );
+});
+
+describe('resolveUsageRangeWindow', () => {
+  const resolveRange = (from: string, to: string, iso: string) => {
+    const window = resolveUsageRangeWindow({ from, to }, new Date(iso));
+    return {
+      from: window.from.toISOString(),
+      to: window.to.toISOString(),
+      dates: window.dates,
+    };
+  };
+
+  it('ends a past range at the midnight after its last date, which it does not list', () => {
+    expect(
+      resolveRange('2026-11-10', '2026-11-12', '2026-12-03T10:00:00.000Z'),
+    ).toEqual({
+      from: '2026-11-10T00:00:00.000Z',
+      to: '2026-11-13T00:00:00.000Z',
+      dates: ['2026-11-10', '2026-11-11', '2026-11-12'],
+    });
+  });
+
+  it('ends a range through today at the request instant, across a month end', () => {
+    expect(
+      resolveRange('2026-11-27', '2026-12-03', '2026-12-03T10:00:00.000Z'),
+    ).toEqual({
+      from: '2026-11-27T00:00:00.000Z',
+      to: '2026-12-03T10:00:00.000Z',
+      dates: [
+        '2026-11-27',
+        '2026-11-28',
+        '2026-11-29',
+        '2026-11-30',
+        '2026-12-01',
+        '2026-12-02',
+        '2026-12-03',
+      ],
+    });
+  });
+
+  it('crosses a year end', () => {
+    expect(
+      resolveRange('2026-12-27', '2027-01-02', '2027-01-02T08:00:00.000Z')
+        .dates,
+    ).toEqual([
+      '2026-12-27',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+    ]);
+  });
+
+  it('lists the 29th of February in a leap year', () => {
+    expect(
+      resolveRange('2028-02-25', '2028-03-02', '2028-03-02T08:00:00.000Z')
+        .dates,
+    ).toEqual([
+      '2028-02-25',
+      '2028-02-26',
+      '2028-02-27',
+      '2028-02-28',
+      '2028-02-29',
+      '2028-03-01',
+      '2028-03-02',
+    ]);
+  });
+
+  it('still lists the current date when the request is at its midnight', () => {
+    expect(
+      resolveRange('2026-12-01', '2026-12-03', '2026-12-03T00:00:00.000Z'),
+    ).toEqual({
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-03T00:00:00.000Z',
+      dates: ['2026-12-01', '2026-12-02', '2026-12-03'],
+    });
+  });
+
+  it('keeps the last date whole when the request is later than its next midnight', () => {
+    expect(
+      resolveRange('2026-12-01', '2026-12-02', '2026-12-03T00:00:00.001Z').to,
+    ).toBe('2026-12-03T00:00:00.000Z');
+  });
+
+  it('equals the today window when both ends are the current date', () => {
+    const now = new Date('2026-12-03T10:00:00.000Z');
+
+    expect(
+      resolveUsageRangeWindow({ from: '2026-12-03', to: '2026-12-03' }, now),
+    ).toEqual(resolveUsageWindow(UsageHistoryPeriod.Today, now));
+  });
+
+  it('lists every date of the longest range', () => {
+    expect(
+      resolveRange('2026-11-01', '2026-12-01', '2026-12-03T10:00:00.000Z')
+        .dates,
+    ).toHaveLength(USAGE_RANGE_MAX_DATES);
+  });
+
+  it.each([
+    ['a malformed first date', '2026-12-1', '2026-12-03'],
+    ['a malformed last date', '2026-12-01', '20261203'],
+    ['an impossible date', '2026-02-30', '2026-12-03'],
+    ['the ends in the wrong order', '2026-12-03', '2026-12-02'],
+    ['a last date after the current one', '2026-12-01', '2026-12-04'],
+    ['more dates than a range may hold', '2026-11-01', '2026-12-02'],
+  ])('throws a RangeError for %s', (_label, from, to) => {
+    expect(() => resolveRange(from, to, '2026-12-03T23:59:59.999Z')).toThrow(
+      RangeError,
+    );
   });
 });

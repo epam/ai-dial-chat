@@ -170,6 +170,15 @@ await overlay.renameConversation(conversation!.id, 'New title');
 await overlay.deleteConversation(conversation!.id);
 ```
 
+Every method reports a conversation id in one shape: the DIAL Core resource id
+`conversations/{bucket}/{path}` with each path segment percent-encoded, as
+`getConversations` lists it. A conversation that `createConversation` just made
+has that shape too, before and after it appears in `getConversations`. Treat the
+id as opaque and pass it back to `selectConversation`, `renameConversation` or
+`deleteConversation` as it is. Do not compare ids with `===`. DIAL Core leaves
+some characters unencoded (`:`, `@`, `,` and others), so the id of a
+conversation the app has not listed yet can spell such a character differently.
+
 `selectConversation`, `createConversation`, `deleteConversation`, and `renameConversation` responses carry an optional `error: { code: 'NOT_FOUND' | 'FORBIDDEN' | 'INVALID_ARGUMENT'; message: string }` field for invalid ids/values/forbidden actions instead of the request silently timing out. `getConversations`/`getSelectedConversations` have no error field — they are snapshot reads with no failure mode beyond the request timeout. One documented asymmetry: `selectConversation`/a persisted `createConversation` for an inaccessible id has no way to distinguish "will never load" from "still loading", so it degrades to the request's ordinary timeout rather than an explicit error.
 
 Request-level failures reject immediately with `ChatOverlayRequestError`. Its

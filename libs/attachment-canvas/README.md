@@ -123,6 +123,12 @@ Import the package's base stylesheet once, alongside the component tree:
 import '@epam/ai-dial-attachment-canvas/styles.css';
 ```
 
+`InlineGroupedVisualizer` and `HtmlInlinePreview` are drawn through `InlinePreviewFrame` from `@epam/ai-dial-chat-shared`, whose card, border, header and message colors live in that package's stylesheet, so the host must also import it (once, if it already does):
+
+```ts
+import '@epam/ai-dial-chat-shared/styles.css';
+```
+
 This base stylesheet covers every content type except the PDF preview's
 vendor styling (the CSS `@epam/ai-dial-react-pdf-highlighter` and
 `@epam/pdf-highlighter-kit` ship). That vendor CSS is split into its own
@@ -158,6 +164,21 @@ import {
 />;
 ```
 
+#### Full width
+
+Pass `onToggleFullWidth` to show a full-width toggle as the last header action, directly before the close button. It is a desktop control: it is hidden when `isMobile` or `isBoundedOverlay` is set, where the panel already spans its available width. The button reads `labels.fullWidthLabel` (default `'Expand to full width'`) and, while `isFullWidth` is `true`, `labels.exitFullWidthLabel` (default `'Exit full width'`); the label is both its accessible name and its tooltip. While `isFullWidth` is `true` on desktop the panel is not resizable and takes the remaining width of its flex row; turning it off brings back the width the panel had, including a dragged one. Switching never remounts the panel content, so a running app or a scroll position survives it. The panel does not hide anything beside it — the host hides its own main content while full width.
+
+```tsx
+<AttachmentCanvas
+  isOpen={isOpen}
+  onClose={handleClose}
+  content={content}
+  labels={{ ariaLabel: 'Attachment preview' }}
+  isFullWidth={isFullWidth}
+  onToggleFullWidth={() => setIsFullWidth((value) => !value)}
+/>
+```
+
 ### AttachmentCanvasBody
 
 Content-only renderer shared by `AttachmentCanvas` — the same Markdown/JSON/code/HTML/PDF/OOXML/image/audio/visualizer/unsupported/error rendering, with no sidebar chrome (no panel, header, close/download/copy actions). Use it when a host wants to mount an attachment preview inline in its own layout instead of the resizable side panel `AttachmentCanvas`/`AttachmentCanvasContainer` render. For content type `MarkdownTable`, pass the table copy/download labels in `labels` (and optionally `tableDownloadFilename`) to show the table's own inline copy/download header, same as `AttachmentCanvas`. The code-block, table and formula labels (`codeBlockCopyLabel`, `codeBlockCopiedLabel`, `codeBlockDownloadLabel`, `tableScrollRegionAriaLabel`, `mathScrollRegionAriaLabel`) are part of `AttachmentCanvasBodyLabels` too. While `isLoading` is `true` the body draws one kit `SkeletonShimmer`, timed by `useSkeletonTiming`, in the shape `loadingContentType` names: a PDF page for `AttachmentContentType.Pdf`, a block for an image or visualizer, and lines of text for any other or an unknown type. `useOpenAttachmentCanvas` sets this context field from its routing (PDFs, including MIME-based PDFs without a `.pdf` filename, and custom visualizers). Content that arrives within the kit's show delay draws no skeleton; a drawn one stays for the kit's minimum time and the content then crossfades in. For a PDF one skeleton and one timing span the content request, the viewer's dynamic import and the host's `configurePdfWorker` step, so the shimmer does not restart between them; the viewer library's own document loader, drawn after that, is outside this skeleton. Once the skeleton is drawn the body announces `pdfContentLoadingLabel` (default `'Loading PDF'`) for a PDF and `loadingLabel` (default `'Loading preview'`) otherwise, through a status region mounted before its text. A drawn skeleton keeps the shape and label it was drawn with until it is gone, even when the content that arrived (an image after a request of unknown type, or the error a failed PDF request became) would take another. A failed PDF viewer import or `configurePdfWorker` step is announced through the same region, with `pdfContentErrorLabel` (default `'Failed to load content'`), as soon as it fails; its retry state is drawn once the skeleton leaves. `loadingLabel` also names the remaining loading spinners — the HTML source fetch and iframe load, the OOXML/CSV viewer and the MCP App handshake; `AttachmentCanvas` and `AttachmentCanvasContainer` forward both labels from `AttachmentCanvasLabels`. For content type `McpApp`, pass `onAppInfo` to be notified once the mounted app completes its `ui/initialize` handshake, with its declared name/version.
@@ -180,6 +201,8 @@ import {
 
 Context-connected container that reads state from `AttachmentCanvasProvider` and renders `AttachmentCanvas` with download support wired up. Every prop is optional — `labels` fields all have English defaults. Forwards the table copy/download labels and `tableDownloadFilename` to `AttachmentCanvas` for the `MarkdownTable` content type, and the code-block and formula labels for `Markdown`/`MarkdownTable` content. `defaultWidth`, `minWidth` and `maxWidth` size the resizable desktop panel (`minWidth` defaults to 600). `leftActions` is forwarded to `AttachmentCanvas` unchanged — use it for host navigation that the full-width mobile panel would otherwise cover.
 
+Pass `isFullWidthToggleEnabled` (default `false`) to show the desktop full-width toggle, driven by the context's `isFullWidth` and `toggleFullWidth`. Opt in only when the host hides its own main content while `isFullWidth` is `true` — the container cannot, and the panel then fills the rest of its flex row. The `fullWidthLabel` and `exitFullWidthLabel` labels are forwarded like the others.
+
 Pass `loadPdf?: (url: string) => Promise<Blob>` to provide a host-owned PDF
 loader. It is forwarded to the viewer, just as on `AttachmentCanvas` and
 `AttachmentCanvasBody`. Without it, PDF loading uses the browser's default
@@ -196,6 +219,7 @@ import {
     leftActions={isMobile ? <OpenSourcesButton /> : undefined}
     isMobile={isMobile}
     maxWidth={1200}
+    isFullWidthToggleEnabled
     configurePdfWorker={configurePdfWorker}
   />
 </AttachmentCanvasProvider>;
@@ -321,6 +345,17 @@ again as a new request. `AttachmentCanvasContainer` forwards `retryCanvas` to
 (`labels.loadErrorRetryLabel`, default `'Retry'`) under the load error. A
 `Forbidden` error never offers Retry.
 
+The context also owns the full-width mode: `isFullWidth` (initially `false`)
+and a stable `toggleFullWidth()`. `closeCanvas` resets it; `openCanvas` and
+`openCanvasLoading` keep it, so new content opened into a full-width canvas
+stays full width. A host reads `isFullWidth` to hide its main content:
+
+```tsx
+const { isOpen, isFullWidth } = useAttachmentCanvas();
+
+<main hidden={isOpen && isFullWidth && !isMobile}>…</main>;
+```
+
 ## Hooks
 
 ### useLatestCanvasRequest
@@ -341,7 +376,7 @@ const usePreviewRequest = () => useLatestCanvasRequest();
 
 ### useOpenAttachmentCanvas
 
-Decides whether and how to open the attachment canvas for a given `DisplayAttachment`, dispatching on its type (`Image`/`Audio`/`File`/`Pasted`/`Prompt`) and, for `File` attachments, on MIME type, extension, and custom-visualizer registry matches. The hook owns all of the dispatch logic; the host supplies the content resolvers, the custom-visualizer registry, the active theme, and an optional panel-coordination callback.
+Decides whether and how to open the attachment canvas for a given `DisplayAttachment`, dispatching on its type (`Image`/`Audio`/`File`/`Pasted`/`Prompt`) and, for `File` attachments, on MIME type, extension, and custom-visualizer registry matches. MIME types are compared by base type (`parseMimeType` from `@epam/ai-dial-chat-shared`), so `application/pdf; charset=utf-8` routes like `application/pdf`. An attachment whose base type is `text/html` opens in the HTML viewer even when its title and URL carry no `.html`/`.htm` extension — whatever its parameters, `text/html;profile=dial-inline` included — and the same check gates the `Unsupported` fallback. The hook owns all of the dispatch logic; the host supplies the content resolvers, the custom-visualizer registry, the active theme, and an optional panel-coordination callback.
 
 ```tsx
 import {
@@ -418,7 +453,8 @@ uses elsewhere.
 
 Pure lookup used internally by `useOpenAttachmentCanvas` to match an
 attachment's MIME type against a custom-visualizer registry entry's
-comma-separated `contentType` list. Exported for hosts that need the same
+comma-separated `contentType` list. Only the base type is compared, in lower
+case, so `application/pdf;charset=utf-8` matches an `application/pdf` entry. A `profile` that gives a type its own meaning (`dial-inline`, `mcp-app`) is the exception: the entry's part and the attachment must carry the same one, so a `text/html` entry does not match `text/html;profile=dial-inline` or `text/html;profile=mcp-app`. Exported for hosts that need the same
 matching logic outside the hook (e.g. to decide whether to offer a visualizer
 before the canvas opens).
 
@@ -435,7 +471,8 @@ a host resolves from its own configuration. The first looks an entry up by a
 message's effective deployment id (exact string match — deployment ids are
 opaque). The second splits a message's attachments into the ones that entry
 claims and the ones it does not: an entry with a `contentType` claims the MIME
-types in its comma-separated list, one without claims every attachment that
+types in its comma-separated list (compared as `findVisualizerForMime` does,
+including the `profile` rule), one without claims every attachment that
 carries a URL, and an attachment with no `url` is never claimed because the
 grouped payload addresses each item by absolute URL.
 
@@ -498,6 +535,59 @@ import { InlineGroupedVisualizer } from '@epam/ai-dial-attachment-canvas';
   onExpand={() => openCanvas(groupedContent)}
   expandAriaLabel={t(AttachmentCanvasI18nKeys.ExpandAppLabel)}
   errorLabel={t(AttachmentCanvasI18nKeys.VisualizerLoadErrorLabel)}
+/>;
+```
+
+### HtmlInlinePreview
+
+Renders an HTML attachment inline in a message: a framed card (the shared `InlinePreviewFrame` from `@epam/ai-dial-chat-shared`) with the attachment title, **Open in canvas** and **Download** icon buttons, and a sandboxed iframe sized to its content. The component fetches nothing itself and knows no URL scheme: the host passes a text resolver, the bootstrap URL and the action callbacks.
+
+The iframe has `sandbox="allow-scripts"` and no other token (never `allow-same-origin`), loads `bootstrapUrl` as its `src`, and receives the HTML text by `postMessage` once it loads (the handshake described under [HTML preview](#html-preview-same-origin-download-vs-srcdoc-vs-external-url)). It never loads a file URL and never uses `srcdoc`. The host must serve `bootstrapUrl` with the HTML-preview Content-Security-Policy (see `apps/chat-api/README.md`); without that policy the preview would inherit the host page's policy and its inline `<script>`/`<style>` would be refused. The iframe is rendered only once the text is ready.
+
+`loadHtml` runs once per mount, and again when `loadKey` changes. Without `loadKey` it runs again whenever its identity changes, so memoize it; with `loadKey`, a new `loadHtml` function with the same key neither reloads the HTML nor remounts the iframe (a host that rebuilds its attachment objects on every refresh should pass the attachment's id). A result that arrives after unmount or after the resolver changed is dropped. If it resolves `null`, `onUnavailable` is called once and the component renders nothing, so the host can show the attachment another way (for example as a tile). If it rejects, the body shows `labels.loadErrorLabel`, announced through the frame's live region, and the header actions stay usable.
+
+While the text loads, the body shows one kit `SkeletonShimmer` at `minHeight`, timed by `useSkeletonTiming`; `labels.loadingLabel` (default `'Loading'`) is announced through the frame's always-mounted live region only while the skeleton is drawn. The error is shown only after loading settles.
+
+The body height follows the content: the bootstrap reports the document height, the component accepts it only from its own iframe's window and only as a finite positive number, and the height is kept between `minHeight` (default `100`) and `maxHeight` (default `'50dvh'`, resolved by the browser; a number is pixels). Content taller than that scrolls inside the iframe; until a size arrives, and if none ever does, the body stays at `minHeight`. While `isOpenedInCanvas` is `true` the iframe is unmounted and the body shows `labels.openedInCanvasLabel`.
+
+| Prop                                 | Meaning                                                                                                                           |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `loadHtml`                           | `() => Promise<string \| null>` resolver of the HTML text (required)                                                              |
+| `loadKey`                            | Names what `loadHtml` loads; while equal, a new `loadHtml` does not reload. Defaults to none: keyed on the identity of `loadHtml` |
+| `bootstrapUrl`                       | URL of the bootstrap document, served with the preview CSP (required)                                                             |
+| `onOpenInCanvas`, `onDownload`       | Action callbacks (required)                                                                                                       |
+| `onUnavailable`                      | Called once when `loadHtml` resolves `null`                                                                                       |
+| `title`                              | Header title; also the iframe title                                                                                               |
+| `isOpenedInCanvas`                   | Replaces the iframe with the opened-in-canvas message. Defaults to `false`                                                        |
+| `labels`                             | `HtmlInlinePreviewLabels`, below                                                                                                  |
+| `colors`                             | `HtmlInlinePreviewColors`: the `--ipf-*` fields of `InlinePreviewFrame`                                                           |
+| `titleClassName`, `messageClassName` | Typography. Default `'dial-small-semi-text'` and `'dial-body-text'`                                                               |
+| `minHeight`, `maxHeight`             | Body height limits. Default `100` and `'50dvh'`                                                                                   |
+
+| Label field           | Default                                               |
+| --------------------- | ----------------------------------------------------- |
+| `actionsLabel`        | `'HTML content actions'`                              |
+| `openInCanvasLabel`   | `'Open in canvas'`                                    |
+| `downloadLabel`       | `'Download'`                                          |
+| `frameTitle`          | `'HTML content'` (iframe title when `title` is empty) |
+| `loadErrorLabel`      | `'Failed to load HTML content'`                       |
+| `loadingLabel`        | `'Loading'`                                           |
+| `openedInCanvasLabel` | `'Opened in canvas'`                                  |
+
+The skeleton takes its colors from the kit's tones, so there is no skeleton color prop. The component declares no public `dial-*` class.
+
+```tsx
+import { HtmlInlinePreview } from '@epam/ai-dial-attachment-canvas';
+
+<HtmlInlinePreview
+  title="Quarterly report.html"
+  loadHtml={loadHtml}
+  bootstrapUrl="/my-app/html-preview-frame"
+  onOpenInCanvas={openInCanvas}
+  onDownload={download}
+  onUnavailable={showAsTile}
+  isOpenedInCanvas={isOpenInCanvas}
+  labels={{ loadErrorLabel: t('inlineHtmlLoadError') }}
 />;
 ```
 
@@ -605,11 +695,22 @@ const inlinePreview: HtmlCanvasContent = {
 };
 ```
 
-The message type is exported so a host's bootstrap document can match it:
+The message types are exported so a host's bootstrap document can match them:
 
 ```ts
-import { HTML_PREVIEW_FRAME_RENDER_MESSAGE } from '@epam/ai-dial-attachment-canvas';
+import {
+  HTML_PREVIEW_FRAME_RENDER_MESSAGE,
+  HTML_PREVIEW_FRAME_SIZE_MESSAGE,
+} from '@epam/ai-dial-attachment-canvas';
 ```
+
+The render message may also carry `reportSize: true`. A bootstrap that honors it
+appends a script that posts `{ type: HTML_PREVIEW_FRAME_SIZE_MESSAGE, height }`
+to its parent as the content height changes. The package's own frame hook
+(internal, used by `HtmlContent` and the inline HTML widget) accepts that
+message only from its own iframe's window and only with a finite positive
+`height`, and bounds it by caller limits; a document that never reports a size
+leaves the frame at its minimum height.
 
 `AttachmentErrorType` distinguishes the two failure kinds carried by
 `ErrorCanvasContent`: `LoadFailed` (network error or a non-`403` non-OK
@@ -742,7 +843,8 @@ Style overrides go through `AttachmentCanvasStyles` (`AttachmentCanvasColors`,
 `AttachmentCanvasContextValue` are exported for hosts building those objects.
 Every color the canvas paints has an `AttachmentCanvasColors` field, falling
 back to the app theme token: besides the content-body fields, `headerBorder`
-(`--stroke-tertiary`) colors the panel header's bottom border, `focusOutline`
+(`--stroke-tertiary`) colors a host-added panel header border (the header has
+no divider by default; add one through `panelStyles.headerClassName`), `focusOutline`
 (`--stroke-focus`) the XLSX formula field's focus ring, `codeBackground`
 (`--bg-layer-raised`, or `--bg-layer-base` on a light syntax theme) the code
 viewer, and `mcpAppLoadingBackground` (`--bg-layer-sunken`) and `mcpAppStatusText`

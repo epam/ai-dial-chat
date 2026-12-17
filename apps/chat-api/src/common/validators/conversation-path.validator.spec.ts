@@ -10,6 +10,10 @@ describe('isConversationPath', () => {
     'applications/bucket/dial-loop__1.0.0__Hi... there__uuid',
     'folder/gpt-4o__...x',
     'gpt-4o__100%',
+    /* A file name that literally holds `%2F`: one segment, not traversal. */
+    'gpt-4o__src%2F..%2Flib__r1',
+    '.scheduler/s1/gpt-4o__src%2F..%2Flib__r1',
+    'bucket%2F..%2Fsecret',
   ])('accepts the conversation path %s', (value) => {
     expect(isConversationPath(value)).toBe(true);
   });
@@ -24,7 +28,7 @@ describe('isConversationPath', () => {
     'bucket/..',
     'bucket/%2e%2e/secret',
     'bucket/%2E%2E/secret',
-    'bucket%2F..%2Fsecret',
+    'bucket/%2e/secret',
   ])('rejects the traversal path %s', (value) => {
     expect(isConversationPath(value)).toBe(false);
   });

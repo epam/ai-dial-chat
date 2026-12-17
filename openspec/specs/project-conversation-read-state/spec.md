@@ -8,7 +8,7 @@ Per-reader unread state of project chats: the content version each user last vie
 
 ### Requirement: Project read state is stored per user, keyed by project id, as the version last viewed
 
-`ConversationReadStateService` (`apps/chat-api/src/scheduled-task-unread/conversation-read-state.service.ts`) SHALL persist project chat read state in the caller's own `.client_data/.viewed-conversations.json`, in a new field next to `conversationIds`:
+`ConversationReadStateService` (`apps/chat-api/src/scheduled-task-unread/conversation-read-state.service.ts`) SHALL persist project chat read state in the caller's own `.client_data/.viewed-conversations.json`, in its existing field next to `conversationIds`:
 
 ```ts
 interface ViewedConversations {
@@ -25,15 +25,15 @@ interface ViewedConversations {
   "conversationIds": ["conversations/a1b2c3/gpt-4o__Hello__1a2b"],
   "projectConversationIds": {
     "projects/a1b2c3/q4-launch": {
-      "projects/a1b2c3/q4-launch/conversations/gpt-4o__Summary__7c1d": "sha256:9f2c41…"
+      "projects/a1b2c3/q4-launch/.conversations/gpt-4o__Summary__7c1d": "sha256:9f2c41…"
     }
   }
 }
 ```
 
-- Keys are the project id (`projects/{bucket}/{path}`) and the full conversation locator (`projects/{bucket}/{path}/conversations/{name}`), compared URI-decoded, as `conversationIds` are.
+- Keys are the project id (`projects/{bucket}/{path}`) and the full conversation locator (`projects/{bucket}/{path}/.conversations/{name}`), compared URI-decoded, as `conversationIds` are.
 - Values are the conversation's content version: the `"sha256:{hex}"` `contentHash` that `ProjectConversationStore.readConversationWithEtag` (`apps/chat-api/src/conversations/persistence/project-conversation.store.ts`) returns as `etag`.
-- `parseViewedConversations` (`apps/chat-api/src/scheduled-task-unread/dto/viewed-conversations.dto.ts`) SHALL read a missing field, a non-object value, a non-object project entry, or a non-string version as absent. The affected part becomes `{}` and the rest is kept, so existing files stay valid. `DEFAULT_VIEWED_CONVERSATIONS` gains `projectConversationIds: {}`.
+- `parseViewedConversations` (`apps/chat-api/src/scheduled-task-unread/dto/viewed-conversations.dto.ts`) SHALL read a missing field, a non-object value, a non-object project entry, or a non-string version as absent. The affected part becomes `{}` and the rest is kept, so existing files stay valid. `DEFAULT_VIEWED_CONVERSATIONS` retains `projectConversationIds: {}`.
 - Every write of the file, for regular chats included, SHALL carry the parsed `projectConversationIds` through unchanged. A regular `addViewed` / `removeViewed` never drops project state, and a project write never drops `conversationIds`.
 - Writing an unchanged value, or removing an absent entry, issues no upload.
 - A project key whose map becomes empty is removed.
@@ -51,7 +51,7 @@ The read-before baseline (`.client_data/.conversations-read-baseline.json`) is s
 
 #### Scenario: Malformed project entry
 
-- **GIVEN** `projectConversationIds` is `{ "projects/a/p": ["not-a-map"], "projects/a/q": { "projects/a/q/conversations/c": "sha256:1" } }`
+- **GIVEN** `projectConversationIds` is `{ "projects/a/p": ["not-a-map"], "projects/a/q": { "projects/a/q/.conversations/c": "sha256:1" } }`
 - **WHEN** it is parsed
 - **THEN** `projects/a/p` is dropped, and `projects/a/q` is kept
 
@@ -59,6 +59,12 @@ The read-before baseline (`.client_data/.conversations-read-baseline.json`) is s
 
 - **WHEN** a regular chat is marked viewed
 - **THEN** the uploaded file still holds the previous `projectConversationIds`
+
+#### Scenario: Hidden-folder viewed mark has its own key
+
+- **GIVEN** the stored map contains a former `projects/a1b2c3/q4/conversations/x` key
+- **WHEN** `projects/a1b2c3/q4/.conversations/x` is marked viewed
+- **THEN** the new version is stored under the hidden-folder key, no former key is used as an alias, and unrelated existing state is preserved
 
 ### Requirement: A project chat is unread when it changed after the baseline and since the user last viewed it
 
@@ -215,7 +221,7 @@ It mirrors the `viewedWriteQueueRef` serialization of `markConversationViewed` i
 
 A silent refresh that started before the mark does not bring the dot back: `markViewed` records the id, and the refresh's result applies `isUnread: false` to it until a later read reports a version newer than the mark. The hook tracks this as the `updatedAt` the item had when it was marked.
 
-**On `ProjectChatPage`.** The project `ConversationDataSource` (`apps/chat/src/utils/project-conversation-data-source.ts`) SHALL supply a `listSync` with:
+**On `ProjectChatPage`.** The project `ConversationDataSource` (`apps/chat/src/hooks/projects/project-conversation-data-source.ts`) SHALL supply a `listSync` with:
 
 - `markViewed(id)`: the queued write;
 - `markUnread(id)`: `drop(id)`;

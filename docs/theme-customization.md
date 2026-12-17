@@ -90,7 +90,12 @@ prefix in the file.
 characters, contains a character other than letters, digits, space and
 `# , . % ( ) / + -`, or contains `url(`. This keeps a value from breaking out of
 its CSS declaration; `#0C101D`, `rgba(22, 27, 45, 0.8)` and
-`color-mix(in oklch, #2D6CDF 80%, white)` all pass. Each drop is logged once per
+`color-mix(in oklch, #2D6CDF 80%, white)` all pass. The one `url()` allowed is
+a picture `chat-api` serves itself, `url(/api/themes/icon?iconName=<name>)` or
+`url(/api/v1/themes/assets/<assetId>)`, unquoted or in matching quotes, so a
+host that paints a non-colour token such as `page-background-image` can use
+`linear-gradient(#E7E2DBCC, #E7E2DBCC), url(/api/themes/icon?iconName=page-background.webp)`.
+Any other URL, a protocol-relative one included, still drops the value. Each drop is logged once per
 fetched `config.json` by theme position, never with the value.
 
 Token names are not checked against the list of tokens the application reads.
@@ -538,8 +543,9 @@ the content.
 
 The control tokens were renamed for the role they fill instead of their opacity
 or their literal hue. **The old variable names are not honored anywhere** —
-neither `tools/tailwind/theme.css` nor the chains in `libs/*` (see
-[Styling libraries](#styling-libraries)) carry them as a fallback, so a theme
+neither `tools/tailwind/theme.css`, the chains in `libs/*` (see
+[Styling libraries](#styling-libraries)) nor `@epam/ai-dial-ui-kit`'s own
+stylesheet (since 0.15) carry them as a fallback, so a theme
 still on the old names renders the built-in light hex for every renamed token.
 Rename them.
 
@@ -560,10 +566,10 @@ Rename them.
 as `stroke-accent-alpha`. Move the value there.
 
 The focus ring variable is `stroke-focus` again. ui-kit 0.13 renamed it to
-`stroke-focus-black`; the kit now reads `--stroke-focus` first and keeps
-`--stroke-focus-black` only as its own fallback. `tools/tailwind/theme.css` and the
-`libs/*` chains read `--stroke-focus` alone, so a theme still setting
-`stroke-focus-black` recolors only the kit's focus rings. Rename it. The
+`stroke-focus-black`. The kit, `tools/tailwind/theme.css` and the `libs/*`
+chains all read `--stroke-focus` alone — the kit dropped its
+`--stroke-focus-black` fallback in 0.15 — so a theme still setting
+`stroke-focus-black` recolors no focus ring at all. Rename it. The
 Tailwind class moved back with it (`outline-focus-black` → `outline-focus`).
 
 ### `stroke-focus-blue` → `stroke-accent-focus`

@@ -26,7 +26,7 @@ vi.mock('../api-client', () => ({
 }));
 
 const PROJECT_ID = 'projects/a1b2c3/q4';
-const ID = `${PROJECT_ID}/conversations/gpt-4o__Hi__1`;
+const ID = `${PROJECT_ID}/.conversations/gpt-4o__Hi__1`;
 const PARTS = { id: PROJECT_ID, conversationName: 'gpt-4o__Hi__1' };
 
 describe('project conversations adapter', () => {
@@ -39,7 +39,7 @@ describe('project conversations adapter', () => {
     });
     expect(
       splitProjectConversationId(
-        'projects/a1b2c3/conversations/team/conversations/x',
+        'projects/a1b2c3/conversations/team/.conversations/x',
       ),
     ).toEqual({
       projectId: 'projects/a1b2c3/conversations/team',
@@ -128,11 +128,11 @@ describe('project conversations adapter', () => {
     } as never);
 
     await expect(
-      attachToProjectGeneration(PROJECT_ID, 'a1b2c3/q4/conversations/x'),
+      attachToProjectGeneration(PROJECT_ID, 'a1b2c3/q4/.conversations/x'),
     ).resolves.toBe(body);
     expect(projectsApi.attachToProjectGenerationRaw).toHaveBeenCalledWith({
       id: PROJECT_ID,
-      attachGenerationDto: { path: 'a1b2c3/q4/conversations/x' },
+      attachGenerationDto: { path: 'a1b2c3/q4/.conversations/x' },
     });
   });
 });
