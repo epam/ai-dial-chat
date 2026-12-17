@@ -851,7 +851,7 @@ export type ArchiveItemDtoNodeTypeEnum =
  */
 export interface AttachGenerationDto {
   /**
-   * Conversation sub-path (bucket-stripped), e.g. "gpt-4o__My Chat".
+   * Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. "gpt-4o__My Chat".
    * @type {string}
    * @memberof AttachGenerationDto
    */
@@ -9944,7 +9944,7 @@ export interface ScheduledTaskRunDto {
    */
   durationSeconds?: number;
   /**
-   *
+   * Conversation resource url of the run, each path segment percent-encoded once (the form of a conversation list id).
    * @type {string}
    * @memberof ScheduledTaskRunDto
    */
@@ -10057,7 +10057,7 @@ export interface SendCompletionDto {
    */
   generationId: string;
   /**
-   * Conversation path ({deploymentId}__{name}__{uuid}). May contain slashes.
+   * Plain conversation path (not percent-encoded), {deploymentId}__{name}__{uuid}. May contain slashes.
    * @type {string}
    * @memberof SendCompletionDto
    */
@@ -10719,7 +10719,7 @@ export interface StopCompletionDto {
    */
   generationId: string;
   /**
-   * Conversation path of the active generation.
+   * Plain conversation path (not percent-encoded) of the active generation.
    * @type {string}
    * @memberof StopCompletionDto
    */
@@ -13409,7 +13409,7 @@ export interface VersionStatusEntryDto {
  */
 export interface WatchConversationBodyDto {
   /**
-   * Conversation sub-path (bucket-stripped), e.g. "gpt-4o__My Chat".
+   * Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. "gpt-4o__My Chat".
    * @type {string}
    * @memberof WatchConversationBodyDto
    */

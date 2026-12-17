@@ -24,7 +24,10 @@ import {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router';
-import { getConversationRoute } from '../../constants/routes';
+import {
+  getConversationRoute,
+  toListConversationId,
+} from '../../constants/routes';
 import { AuthStatus } from '../../types/auth-status';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { conversationIdsMatch } from '../../utils/conversation-id-match';
@@ -351,10 +354,11 @@ export const OverlayProvider: FC<{ children: ReactNode }> = ({ children }) => {
        * The active bridge only carries an id (task 5.1), not a title, so a
        * conversation created moments ago (not yet reflected in the
        * conversation-list bridge's snapshot) is reported with an empty
-       * title rather than omitted entirely.
+       * title rather than omitted entirely. Its id takes the list's shape,
+       * the one `getConversations` and `createConversation` report.
        */
       return {
-        id,
+        id: toListConversationId(id),
         title: '',
         updatedAt: Date.now(),
         isPinned: false,

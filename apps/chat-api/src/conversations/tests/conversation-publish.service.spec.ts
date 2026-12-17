@@ -241,6 +241,42 @@ describe('ConversationPublishService', () => {
       );
     });
 
+    it('encodes a plain path whose title holds literal percent escapes exactly once', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse({ name: '50%25 done%2FQ1' }),
+      );
+      vi.spyOn(dialClient.client, 'createPublication').mockResolvedValue(
+        okResponse({ createdAt: 1_700_000_000_000 }),
+      );
+
+      await service.publish(
+        'token-abc',
+        'bucket-123',
+        'gpt-4o__50%25 done%2FQ1__r1',
+        'Organization',
+        'Test User',
+      );
+
+      expect(dialClient.client.getConversation).toHaveBeenCalledWith(
+        'bucket-123',
+        'gpt-4o__50%2525%20done%252FQ1__r1',
+        { headers: { Authorization: 'Bearer token-abc' } },
+      );
+      expect(dialClient.client.createPublication).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({
+            resources: [
+              expect.objectContaining({
+                sourceUrl:
+                  'conversations/bucket-123/gpt-4o__50%2525%20done%252FQ1__r1',
+              }),
+            ],
+          }),
+        }),
+      );
+    });
+
     it.each([
       ['rejects with 409', Date.now() + 60_000, true],
       ['publishes', Date.now() - 1, false],

@@ -151,6 +151,13 @@ interface Props {
   isVoiceRecordingSupported?: boolean;
   onTranscribeAudio?: (file: File, signal: AbortSignal) => Promise<string>;
   conversation: Conversation;
+  /**
+   * Id the composer draft is kept under: the page's route id, encoded like a
+   * list id. Defaults to `conversation.id`, the stored body id, which a
+   * scheduler writes as plain text, so a name holding a literal `%25` would be
+   * decoded a second time when the draft store canonicalises it.
+   */
+  draftConversationId?: string;
   onConversationChange: (conv: Conversation) => void;
   /**
    * Externally-driven text to seed into the message input (e.g. overlay
@@ -241,6 +248,7 @@ const ConversationView: FC<Props> = ({
   isVoiceRecordingSupported = false,
   onTranscribeAudio,
   conversation,
+  draftConversationId,
   onConversationChange,
   fixedModel,
   inputContent,
@@ -381,7 +389,7 @@ const ConversationView: FC<Props> = ({
     handleDraftChange,
     sendWithDraft,
   } = useComposerDraftWiring({
-    conversationId: conversation.id,
+    conversationId: draftConversationId ?? conversation.id,
     inputContent,
     inputContentRevision,
     selectedDeployment,

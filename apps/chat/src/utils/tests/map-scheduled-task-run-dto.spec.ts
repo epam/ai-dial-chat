@@ -172,6 +172,22 @@ describe('findMatchingConversation', () => {
     ).toBe(conversations[0]);
   });
 
+  it('matches an encoded run id whose title holds literal percent escapes to its listed conversation', () => {
+    const conversations = [
+      buildConversation({ id: 'bkt/.scheduler/s1/gpt-4o__50%25 done__r0' }),
+      buildConversation({
+        id: 'bkt/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1',
+      }),
+    ];
+
+    expect(
+      findMatchingConversation(
+        'conversations/bkt/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1',
+        conversations,
+      ),
+    ).toBe(conversations[1]);
+  });
+
   it('returns undefined when conversationId is undefined', () => {
     expect(
       findMatchingConversation(undefined, [buildConversation()]),

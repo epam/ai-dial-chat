@@ -85,7 +85,7 @@ const makeService = () => {
 
 const duplicate = (service: ConversationLifecycleService) =>
   service.duplicateConversation(
-    'public/Org/gpt-4o__New%20chat',
+    'public/Org/gpt-4o__New chat',
     'token',
     'viewer-bucket',
   );

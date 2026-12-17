@@ -3,13 +3,17 @@ import type {
   ConversationDataSource,
   ConversationListSync,
 } from '@epam/ai-dial-chat-hooks/conversation';
-import { getConversationRoute } from '../../constants/routes';
+import {
+  getConversationRoute,
+  toConversationRequestId,
+} from '../../constants/routes';
 import { conversationsApi } from '../../server-api/api-client';
 import {
   getConversation,
   saveConversation,
 } from '../../server-api/conversations.api';
 import { ROUTES } from '../../types/routes';
+import { conversationIdsMatch } from '../../utils/conversation-id-match';
 import { conversationStreamTransport } from './conversation-stream-transport';
 
 /**
@@ -23,7 +27,9 @@ export const isRegularConversationReadOnly = (
   bucket: string,
 ): boolean => {
   if (!conversationId) return false;
-  const listItem = conversations.find((c) => c.id.includes(conversationId));
+  const listItem = conversations.find((c) =>
+    conversationIdsMatch(c.id, conversationId),
+  );
   if (listItem) {
     return Boolean(
       listItem.isReadonly || listItem.sharedWithMe || listItem.publishedWithMe,
@@ -50,7 +56,9 @@ export const createRegularConversationDataSource = ({
   watchTitle: ConversationDataSource['watchTitle'];
 }): ConversationDataSource => ({
   transport: conversationStreamTransport,
-  getConversation,
+  /* The page passes its encoded route id; chat-api takes the path decoded once. */
+  getConversation: (id, signal) =>
+    getConversation(toConversationRequestId(id), signal),
   saveConversation: (path, conversation) =>
     saveConversation(path, conversation),
   handlersApi: conversationsApi,

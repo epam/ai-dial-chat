@@ -17,7 +17,10 @@ import type {
 } from '@epam/ai-dial-chat-overlay';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { getConversationRoute } from '../../constants/routes';
+import {
+  getConversationRoute,
+  toListConversationId,
+} from '../../constants/routes';
 import { useConversations } from '../../context/ConversationsContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
@@ -116,7 +119,9 @@ export const useConversationListBridge = (): void => {
           void refreshConversations();
           return {
             conversation: {
-              id: created.id,
+              /* The list's id shape, so it equals what the host reads back from
+                 getConversations and getSelectedConversations. */
+              id: toListConversationId(created.id),
               title: created.name,
               updatedAt: created.updatedAt,
               isPinned: false,
