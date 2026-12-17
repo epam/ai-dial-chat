@@ -3,14 +3,14 @@ import type {
   DeploymentConfigurationSchemaProperty,
   ToolMenuItem,
 } from '@epam/ai-dial-chat-shared';
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+
+/** Whether a schema property is boolean-typed: explicit `type: 'boolean'`, or a boolean `default` when `type` is absent. */
+const isBooleanSchemaProperty = (
+  property: DeploymentConfigurationSchemaProperty,
+): boolean =>
+  property.type === 'boolean' ||
+  (property.type == null && typeof property.default === 'boolean');
 
 /** Host-supplied inputs to {@link useToolsMenu}. */
 export interface UseToolsMenuParams {
@@ -30,9 +30,20 @@ export type UseToolsMenuResult = {
   onToolToggle: (id: string) => void;
   /** Stable record of tool ids to their current on/off state, for completion requests. */
   toolConfigurationValue: Record<string, boolean>;
-  /** Restores toggle state from a persisted tool configuration record. */
+  /**
+   * Restores toggle state from a persisted tool configuration record.
+   * With `forDeployment` (the conversation-load path) the restore *replaces*
+   * the overrides: schema defaults plus the given values, `undefined` meaning
+   * none — so a chat without a saved configuration does not inherit the
+   * previous chat's toggles. Without `forDeployment` (the live
+   * `custom_fields` sync) it *merges* into the current overrides.
+   * `forDeployment` also binds a restore batched with a selection change to
+   * the new id, so it applies as soon as that id is current — even before its
+   * schema arrives.
+   */
   restoreToolConfiguration: (
     configurationValue: Record<string, unknown> | undefined,
+    forDeployment?: string | null,
   ) => void;
 };
 
@@ -42,12 +53,6 @@ interface ToolDefinition {
   defaultValue: boolean;
 }
 
-const isBooleanProperty = (
-  property: DeploymentConfigurationSchemaProperty,
-): boolean =>
-  property.type === 'boolean' ||
-  (property.type == null && typeof property.default === 'boolean');
-
 /** Turns a schema property key into a readable label: `deep_research` → `Deep research`. */
 const humanizePropertyKey = (key: string): string => {
   const words = key.replace(/[_-]+/g, ' ').trim();
@@ -55,30 +60,36 @@ const humanizePropertyKey = (key: string): string => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+const toToolDefinition = (
+  key: string,
+  property: DeploymentConfigurationSchemaProperty,
+): ToolDefinition => ({
+  id: key,
+  label:
+    typeof property.title === 'string' && property.title.length > 0
+      ? property.title
+      : humanizePropertyKey(key),
+  defaultValue: property.default === true,
+});
+
 const buildToolDefinitions = (
   configuration: DeploymentConfigurationSchema | null,
 ): ToolDefinition[] => {
   const properties = configuration?.properties;
-  if (properties == null) return [];
-
-  return Object.entries(properties)
-    .filter(([, property]) => isBooleanProperty(property))
-    .map(([key, property]) => ({
-      id: key,
-      label:
-        typeof property.title === 'string' && property.title.length > 0
-          ? property.title
-          : humanizePropertyKey(key),
-      defaultValue: property.default === true,
-    }));
+  return Object.entries(properties ?? {})
+    .filter(([, property]) => isBooleanSchemaProperty(property))
+    .map(([key, property]) => toToolDefinition(key, property));
 };
 
 /**
  * Derives the tools submenu from the active deployment's configuration schema:
- * every boolean property becomes a toggle. Manages toggle state locally, resets
- * on deployment change, and exposes a stable `toolConfigurationValue` record for
- * inclusion in completion requests. Headless: the tool icon is the host's
- * responsibility, supplied via `toolIcon`.
+ * every boolean property becomes a toggle. Toggle state is derived during
+ * render from schema defaults plus a small overrides record bound to a
+ * deployment id — a deployment change resets to defaults with no effect, and
+ * a restore batched with a selection change applies as soon as the new id is
+ * current. Exposes a stable `toolConfigurationValue` record for inclusion in
+ * completion requests. Headless: the tool icon is the host's responsibility,
+ * supplied via `toolIcon`.
  */
 export const useToolsMenu = (
   params: UseToolsMenuParams,
@@ -90,58 +101,95 @@ export const useToolsMenu = (
     [selectedDeploymentConfiguration],
   );
 
-  const defaultSelections = useMemo(
-    () =>
-      Object.fromEntries(
-        toolDefinitions.map(({ id, defaultValue }) => [id, defaultValue]),
-      ),
-    [toolDefinitions],
-  );
-
-  const [selections, setSelections] =
-    useState<Record<string, boolean>>(defaultSelections);
+  /*
+   * The page hosting this hook is not remounted between conversations, so a
+   * callback created on the first render would keep a stale selectedItemId.
+   * Callbacks read the current id and tool definitions through refs instead.
+   */
+  const selectedItemIdRef = useRef(selectedItemId);
+  selectedItemIdRef.current = selectedItemId;
+  const toolDefinitionsRef = useRef(toolDefinitions);
+  toolDefinitionsRef.current = toolDefinitions;
 
   /*
-   * The effect below must not re-run just because the host handed us a new
-   * schema object with identical contents — that would reset the toggles on
-   * every render. Compare the defaults by value, and read the latest object
-   * through a ref when a reset is actually due.
+   * Overrides over the schema defaults, bound to the deployment they were
+   * recorded for. The derived selections read them only when the bound id
+   * matches the current selectedItemId, so a deployment change resets to
+   * defaults without any effect, and a restore recorded for a deployment the
+   * render has not switched to yet applies once it does — even before that
+   * deployment's schema arrives.
    */
-  const defaultSelectionsSignature = JSON.stringify(defaultSelections);
-  const defaultSelectionsRef = useRef(defaultSelections);
-  defaultSelectionsRef.current = defaultSelections;
+  const [overrides, setOverrides] = useState<{
+    deploymentId: string | null;
+    values: Record<string, boolean>;
+  }>({ deploymentId: null, values: {} });
 
-  useEffect(() => {
-    setSelections(defaultSelectionsRef.current);
-  }, [selectedItemId, defaultSelectionsSignature]);
+  /*
+   * A selection change resets to defaults: when the id changes during render,
+   * drop overrides that were bound to the previous id. A load restore batched
+   * with the selection change is bound to the NEW id, so it is kept and
+   * applies in the same commit; a manual switch has no such restore and stays
+   * at defaults — even when the user later switches back.
+   */
+  const prevSelectedItemIdRef = useRef(selectedItemId);
+  if (selectedItemId !== prevSelectedItemIdRef.current) {
+    const prevId = prevSelectedItemIdRef.current;
+    prevSelectedItemIdRef.current = selectedItemId;
+    if (overrides.deploymentId === prevId) {
+      setOverrides({ deploymentId: selectedItemId, values: {} });
+    }
+  }
 
-  const onToolToggle = useCallback(
-    (id: string) => {
-      setSelections((prev) => {
-        if (!(id in prev)) return prev;
-        return { ...prev, [id]: !prev[id] };
-      });
-    },
-    [setSelections],
-  );
+  const selections = useMemo(() => {
+    const active =
+      overrides.deploymentId === selectedItemId ? overrides.values : {};
+    return Object.fromEntries(
+      toolDefinitions.map(({ id, defaultValue }) => [
+        id,
+        active[id] ?? defaultValue,
+      ]),
+    );
+  }, [toolDefinitions, overrides, selectedItemId]);
+
+  const onToolToggle = useCallback((id: string) => {
+    const definitions = toolDefinitionsRef.current;
+    const definition = definitions.find((tool) => tool.id === id);
+    if (!definition) return;
+    setOverrides((prev) => {
+      const currentId = selectedItemIdRef.current;
+      const base = prev.deploymentId === currentId ? prev.values : {};
+      const current = base[id] ?? definition.defaultValue;
+      return { deploymentId: currentId, values: { ...base, [id]: !current } };
+    });
+  }, []);
 
   const restoreToolConfiguration = useCallback(
-    (configurationValue: Record<string, unknown> | undefined) => {
-      if (configurationValue == null) return;
-      setSelections((prev) => {
-        let hasChange = false;
-        const restored = { ...prev };
-        for (const id of Object.keys(prev)) {
-          const value = configurationValue[id];
-          if (typeof value === 'boolean' && value !== prev[id]) {
-            restored[id] = value;
-            hasChange = true;
-          }
-        }
-        return hasChange ? restored : prev;
-      });
+    (
+      configurationValue: Record<string, unknown> | undefined,
+      forDeployment?: string | null,
+    ) => {
+      const isLoadRestore = forDeployment !== undefined;
+      const target = forDeployment ?? selectedItemIdRef.current;
+      const booleans = Object.fromEntries(
+        Object.entries(configurationValue ?? {}).filter(
+          (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+        ),
+      );
+      setOverrides((prev) =>
+        isLoadRestore
+          ? /* Load restore replaces: defaults plus the given values. */
+            { deploymentId: target, values: { ...booleans } }
+          : /* Live sync merges into the current deployment's overrides. */
+            {
+              deploymentId: target,
+              values: {
+                ...(prev.deploymentId === target ? prev.values : {}),
+                ...booleans,
+              },
+            },
+      );
     },
-    [setSelections],
+    [],
   );
 
   const toolsMenuItems: ToolMenuItem[] = useMemo(
