@@ -411,7 +411,7 @@ describe('usePinnedProjectsPanel', () => {
       return pinned.getActions?.(pinned.projects[0]) ?? [];
     };
 
-    it('offers the owner Unpin, Edit, Publish, Share and Delete in that order', async () => {
+    it('offers owner actions without unsupported Publish in the sidebar', async () => {
       const { result } = renderPanel();
 
       expect((await actionsOf(result)).map((item) => item.key)).not.toContain(
@@ -430,7 +430,6 @@ describe('usePinnedProjectsPanel', () => {
       expect(items.map(({ key }) => key)).toEqual([
         'unpin',
         'edit',
-        'publish',
         'share',
         'revokeAccess',
         'delete',
@@ -438,11 +437,17 @@ describe('usePinnedProjectsPanel', () => {
       expect(items.map(({ label }) => label)).toEqual([
         'buttons.unpin',
         'buttons.edit',
-        'buttons.publish',
         'buttons.share',
         'buttons.revokeAccess',
         'buttons.delete',
       ]);
+    });
+
+    it('does not offer Publish or open its overlay while project publishing is unsupported', async () => {
+      const { result } = renderPanel();
+      const items = await actionsOf(result);
+      expect(items.some(({ key }) => key === 'publish')).toBe(false);
+      expect(result.current.actionOverlay.action).toBeNull();
     });
 
     it('hides revoke after access is revoked and after a zero-recipient lookup', async () => {
@@ -600,7 +605,6 @@ describe('usePinnedProjectsPanel', () => {
     });
 
     it.each([
-      ['publish', PinnedProjectActionKind.Publish],
       ['share', PinnedProjectActionKind.Share],
       ['revokeAccess', PinnedProjectActionKind.RevokeAccess],
       ['delete', PinnedProjectActionKind.Delete],

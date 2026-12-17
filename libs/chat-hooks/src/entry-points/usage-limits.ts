@@ -5,6 +5,7 @@ export * from '../budgets/project-month-spend';
 export * from '../budgets/select-package-banner-rows';
 export * from '../budgets/useUserBudgets';
 export * from '../usage/usage-banner-source';
+export * from '../usage/usage-limit-kind';
 export * from '../usage/usage-period';
 export * from '../usage/usage-reset-time';
 export * from '../usage/usage-gauge';

@@ -25,7 +25,7 @@ export const resolveSigninInterruptLabels = (
   originAdmin: 'From administrators',
   originShared: 'Shared application',
   allow: 'Allow',
-  refuse: 'Refuse',
+  refuse: 'Decline',
   loadingLabel: (name) => `Loading access details for ${name}`,
   loadFailed: 'Could not load access details. Try again.',
   grantFailed: (name) =>

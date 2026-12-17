@@ -124,12 +124,14 @@ export const mockUiKit = () => ({
   ),
   NeutralIconButton: ({
     'aria-label': ariaLabel,
+    className,
     icon,
     onClick,
     onMouseEnter,
     onFocus,
   }: {
     'aria-label'?: string;
+    className?: string;
     icon?: ReactNode;
     onClick?: () => void;
     onMouseEnter?: () => void;
@@ -137,6 +139,7 @@ export const mockUiKit = () => ({
   }) => (
     <button
       aria-label={ariaLabel}
+      className={className}
       onClick={onClick}
       onMouseEnter={onMouseEnter}
       onFocus={onFocus}

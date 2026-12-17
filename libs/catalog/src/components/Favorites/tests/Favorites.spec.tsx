@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CATALOG_CLASS } from '../../../constants/public-class-names';
 import type { CatalogItem } from '../../../models/catalog-item';
 import { Favorites } from '../Favorites';
 
@@ -45,6 +46,28 @@ describe('Favorites — desktop grid', () => {
 
     expect(getCards()).toHaveLength(2);
     expect(screen.getByText('2 / 2')).toBeTruthy();
+  });
+
+  it('draws each favorite with renderFavoriteCard instead of the built-in card', () => {
+    render(
+      <Favorites
+        items={makeItems(3)}
+        renderFavoriteCard={({ item }) => <p>{`host-${item.name}`}</p>}
+      />,
+    );
+
+    expect(getCards()).toHaveLength(0);
+    expect(screen.getAllByText(/^host-Fav \d$/)).toHaveLength(3);
+  });
+
+  it('marks the section with its public class', () => {
+    render(<Favorites items={makeItems(2)} />);
+
+    const heading = screen.getByText('Your Favorites');
+    // The strip's <section> has no accessible name, so no query returns it.
+    // eslint-disable-next-line testing-library/no-node-access
+    const section = heading.closest('section');
+    expect(section?.classList).toContain(CATALOG_CLASS.favorites);
   });
 
   it('shows every favorite without a pager when pagination is hidden', () => {

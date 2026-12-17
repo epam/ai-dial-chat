@@ -83,8 +83,8 @@ Each chunk uses the same `HttpOnly`, `Secure`, resolved `SameSite`, `Path=/`, an
 ### 3.4 Encryption Keys
 
 - Active key + 1–2 previous keys for rotation without forced logout.
-- 32-byte random secrets from env or KMS.
-- Recommended library: [`jose`](https://github.com/panva/jose) (`CompactEncrypt` / `compactDecrypt`) — standards-based, supports key rotation, no extra deps. Alternative: [`iron-session`](https://github.com/vvo/iron-session) ergonomic wrapper.
+- 32-byte random secrets from env — `AUTH_SESSION_SECRET` and `AUTH_SESSION_PREV_SECRET` (KMS integration is deferred; see §6).
+- Implemented with [`jose`](https://github.com/panva/jose) (`CompactEncrypt` / `compactDecrypt` in `apps/chat-api/src/auth/session/session.service.ts`).
 
 ---
 
@@ -294,7 +294,7 @@ As defense in depth for the residual window this can miss (the access token expi
 
 #### 5.2.2 Reused Verbatim by Other Domains — Custom Core API Bridge
 
-This flow is not auth-specific plumbing — every non-public route goes through the same global `SessionGuard`/`CsrfGuard` pair and the same `req.user.at` access token, regardless of domain. The disabled-by-default custom Core API bridge (`GET /api/v1/custom-api/:operationId`, `apps/chat-api/src/custom-api/`, see `apps/chat-api/README.md#custom-core-api-operations` and `openspec/changes/add-configured-core-api-operations/design.md`) is a concrete example: it introduces no new authentication mechanism, no browser-readable token endpoint, and no service/admin credential fallback. It calls Core with exactly the caller's own `req.user.at`, the same as any other authenticated BFF route, and a Core 401/403 is propagated as a sanitized error rather than retried with an elevated identity.
+This flow is not auth-specific plumbing — every non-public route goes through the same global `SessionGuard`/`CsrfGuard` pair and the same `req.user.at` access token, regardless of domain. The disabled-by-default custom Core API bridge (`GET /api/v1/custom-api/:operationId`, `apps/chat-api/src/custom-api/`, see `apps/chat-api/README.md#custom-core-api-operations` and `openspec/changes/archive/2026-10-02-add-configured-core-api-operations/design.md`) is a concrete example: it introduces no new authentication mechanism, no browser-readable token endpoint, and no service/admin credential fallback. It calls Core with exactly the caller's own `req.user.at`, the same as any other authenticated BFF route, and a Core 401/403 is propagated as a sanitized error rather than retried with an elevated identity.
 
 #### 5.2.3 Long-Running Generations and Access-Token Expiry
 
@@ -336,17 +336,17 @@ _Source: [`auth-diagrams/08-toolset-signin-interrupt.mmd`](./auth-diagrams/08-to
 
 **This is a separate flow from application OIDC login (5.1) and does not touch the session cookie.** The user is already authenticated to Chat; this flow lets DIAL Core ask that already-authenticated user to (re)supply credentials mid-completion, via a generic client-channel RPC mechanism, for either of two distinct resource kinds:
 
-- **Toolsets** — a `toolset/signin` event, handled by `apps/chat-api/src/toolsets/` (`POST /api/v1/toolsets/{name}/login|logout`). These authentication endpoints accept both bucket-qualified toolset references and bucketless platform deployment IDs, including applications configured as toolsets. The BFF derives the upstream `url` from the route parameter and percent-decodes it for Core's credential API without adding a bucket or resource prefix to platform IDs.
+- **Toolsets** — a `toolset/signin` event, handled by `apps/chat-api/src/toolsets/` (`POST /api/v1/toolsets/{toolsetName}/login|logout`). These authentication endpoints accept both bucket-qualified toolset references and bucketless platform deployment IDs, including applications configured as toolsets. The BFF derives the upstream `url` from the route parameter and percent-decodes it for Core's credential API without adding a bucket or resource prefix to platform IDs.
 - **Application external services** — an `external-service/signin` event (`params.url` identifying an `applications/{bucket}/{app}/external_services/{serviceId}` resource), handled by `apps/chat-api/src/external-services/` (`GET /api/v1/external-services/{appId}/{serviceId}`, `POST .../signin`, `POST .../signout`), proxying DIAL Core's `GET /v1/applications/{appId}/external-services/{id}` and `POST /v1/ops/external-service/signin|signout`.
 
 The client channel also recognizes `resource/consent` questions. Its parser keeps
 the original RPC id and takes the asking application from everything before the
 last slash. The provider immediately reports `denied` if that identity differs
-from `params.application`, if the user refused the application within the last
-ten minutes, or if the host disabled the live-interaction overlay. Refusal memory
-belongs to `ClientChannelProvider`, survives conversation navigation, and is lost
-on reload. `rememberConsentRefusal` records explicit refusals; failed automatic
-denials are swallowed without retry. Other valid questions become consent rows
+from `params.application` or if the host disabled the live-interaction overlay.
+Decline answers only the current questions: a new valid event with a different
+RPC id can show the dialog immediately, with no refusal cooldown. Replayed ids
+remain deduplicated on the current channel. Failed automatic denials are swallowed
+without retry. Other valid questions become consent rows
 in the shared interrupt dialog and pin the channel until answered.
 The headless `useResourceConsentInterrupt` independently denies foreign targets
 before grouping or loading, using the same self-consent policy as the provider.
@@ -354,6 +354,9 @@ It groups valid questions by application, using the row id as the single identit
 for status reads and grants, loads
 status through the BFF consent adapter, grants before reporting success, and
 offers report-only retry for network/server failures and HTTP `408`/`429`.
+Questions arriving during a denial report or its retry wait stay undecided;
+after those declined reports finish, they appear as a fresh consent row with
+reloaded access details. Retry reports only the ids declined by that decision.
 Other consent report `4xx`
 releases the provider's event and is rethrown for an expiry announcement;
 sign-in report failures retain their existing pending behavior.
@@ -365,14 +368,14 @@ acknowledgement for an already-removed request does not retain its id.
 
 The app-edge consent hook binds the BFF read and grant operations; the catalog
 receives only resolved names, icon URLs, origins, rights and translated labels.
-A consent row keeps its identity and Refuse action real while access details
+A consent row keeps its identity and Decline action real while access details
 load behind an independently timed kit skeleton. Separate always-mounted live
 regions announce consent outcomes and sign-in/loading progress, so unrelated
 sign-in changes do not repeat the last consent outcome.
-One consent has a Refuse/Allow footer; mixed
-lists use a request-count title and independent actions. Explicit Refuse records
-the ten-minute memory before reporting denied; "Skip the rest" denies without
-remembering. Failed grants also deny without memory. Pending reports can only
+One consent has a Decline/Allow footer; mixed
+lists use a request-count title and independent actions. Explicit Decline and
+"Skip the rest" report denied for their current questions. Failed grants also
+report denied. Pending reports can only
 retry the existing decision, never grant twice or switch an allowed decision
 to a refusal.
 

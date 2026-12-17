@@ -41,22 +41,21 @@ State owner: `ClientChannelProvider`. No new context.
 Before adding a valid consent event, `ClientChannelProvider` SHALL report `{ id, result: "denied" }` on the channel and SHALL NOT add the event to the pending list when any of these holds:
 
 1. `application` is not exactly `askingAppId`. An application may only ask for itself. A question through an alias is therefore denied, until Core gives a way to resolve aliases (see design.md).
-2. The user refused `askingAppId` less than 10 minutes ago in this tab (see the refusal memory below).
-3. The host turned `OverlayFeature.LiveChatInteraction` off (`useUiFeature`), so the dialog cannot be shown.
+2. The host turned `OverlayFeature.LiveChatInteraction` off (`useUiFeature`), so the dialog cannot be shown.
 
-The refusal memory SHALL live in the provider's memory only: per tab, lost on reload, keyed by the exact `askingAppId`, and expiring 10 minutes after the refusal. The context SHALL expose `rememberConsentRefusal(askingAppId)` to record a refusal. A failed auto-deny report SHALL NOT be retried or shown; the application's own timeout ends its wait.
+Refusal SHALL apply only to the current question ids. The provider SHALL NOT retain application-level refusal memory or enforce a cooldown on later questions. A failed auto-deny report SHALL NOT be retried or shown; the application's own timeout ends its wait.
 
 #### Scenario: Foreign application
 - **WHEN** a consent event arrives with `askingAppId` `applications/b/app-a` and `params.application` `applications/b/app-b`
 - **THEN** the provider reports `denied` for that id and no row is shown
 
-#### Scenario: Question within 10 minutes of a refusal
-- **WHEN** the user refused `applications/b/app-a` 4 minutes ago and a new question from `applications/b/app-a` arrives
-- **THEN** the provider reports `denied` for it and no row is shown
-
-#### Scenario: Question after the refusal expired
-- **WHEN** the user refused `applications/b/app-a` 11 minutes ago and a new question from it arrives
+#### Scenario: New question immediately after a refusal
+- **WHEN** the user refused `applications/b/app-a` and a new valid question with a different id from that application arrives
 - **THEN** the question is added to the pending list and shown
+
+#### Scenario: Replayed refused question
+- **WHEN** the same question id arrives again after its denial was reported on the current channel
+- **THEN** the provider ignores the replay without reopening the dialog or reporting again
 
 #### Scenario: Overlay feature off
 - **WHEN** the host disabled `OverlayFeature.LiveChatInteraction` and a valid consent question arrives
@@ -74,9 +73,9 @@ The refusal memory SHALL live in the provider's memory only: per tab, lost on re
 - **WHEN** a consent question is already pending, the host disables the overlay, and the same question id arrives again
 - **THEN** the pending question is preserved without a duplicate or an auto-denial report
 
-#### Scenario: Refusal memory does not survive a reload
-- **WHEN** the user refused an application and then reloaded the tab
-- **THEN** the next question from that application is shown
+#### Scenario: New question after navigation
+- **WHEN** the user refused an application, navigated to another conversation, and a new valid question from that application arrives
+- **THEN** the next question is shown without requiring a reload or a delay
 
 ### Requirement: The headless consent hook takes every host detail as a callback
 
@@ -85,12 +84,11 @@ The refusal memory SHALL live in the provider's memory only: per tab, lost on re
 - `getConsent(applicationId, signal)`: resolves the consent status (`adminConsented`, the access of the `*` entry if any).
 - `grantConsent(applicationId, access)`: records the star consent.
 - `reportEvent(eventId, result, channelId?)`: answers the question on the channel.
-- `rememberConsentRefusal(askingAppId)`.
 - `channelId`.
 
-It SHALL NOT construct or configure a client, read routes, app contexts, storage, i18n or feature flags. It SHALL group pending questions by `askingAppId` into one row per asking application. Allow and Refuse answer every question id merged into that row. A question that arrives while its application's row is pending SHALL join that row.
+It SHALL NOT construct or configure a client, read routes, app contexts, storage, i18n or feature flags. It SHALL group pending questions by `askingAppId` into one row per asking application. Allow and Decline answer every question id merged into that row. A question that arrives while its application's row is idle or allowing access SHALL join that row. A question arriving while a denial is being reported or awaiting Retry SHALL remain undecided in a separate queue until the earlier decision's reports finish.
 
-Before grouping or loading, the hook SHALL enforce `application === askingAppId` using the shared self-consent policy. It SHALL report foreign targets `denied` without creating a row, reading or granting consent, or recording refusal memory, even if a host passes them directly. A failed automatic denial remains best-effort with no retry UI. Valid rows SHALL use `id: askingAppId` as the single canonical application identity for status reads and grants.
+Before grouping or loading, the hook SHALL enforce `application === askingAppId` using the shared self-consent policy. It SHALL report foreign targets `denied` without creating a row or reading or granting consent, even if a host passes them directly. A failed automatic denial remains best-effort with no retry UI. Valid rows SHALL use `id: askingAppId` as the single canonical application identity for status reads and grants.
 
 It SHALL load the consent status once per row, abort the load on unmount or when the row goes away, and return memoised rows and stable action callbacks.
 
@@ -104,7 +102,7 @@ The access to post SHALL be the declared `access` of the `*` entry in `resourceC
 
 #### Scenario: A reusable host passes a foreign target
 - **WHEN** a host passes a question whose target application differs from its asking application directly to the hook
-- **THEN** the hook reports denied without a row, status read, grant or refusal memory
+- **THEN** the hook reports denied without a row, status read or grant
 
 #### Scenario: Valid and foreign questions share an asking application
 - **WHEN** valid and foreign-target questions from one asking application arrive in either order
@@ -134,7 +132,7 @@ The access to post SHALL be the declared `access` of the `*` entry in `resourceC
 
 Allow SHALL be enabled only once the row's consent status has loaded. Allow SHALL call `grantConsent` and, only after it succeeds, report `success` for every id of the row, then remove the row and announce `resourceConsent.statusAllowed`.
 
-- If `grantConsent` fails, the row SHALL report `denied` for every id **without** recording a refusal, remove the row and announce `resourceConsent.grantFailed`.
+- If `grantConsent` fails, the row SHALL report `denied` for every id, remove the row and announce `resourceConsent.grantFailed`.
 - If the report fails after a successful grant with a network error, `408`, `429` or a `5xx`, the row SHALL stay with `resourceConsent.reportFailed` and a Retry action (`buttons.retry`) that resends only the report and never posts the consent again.
 - If the report answers a terminal `4xx` other than `408` or `429` (the application stopped waiting), the row SHALL be removed and `resourceConsent.statusExpired` announced, with no retry.
 
@@ -146,7 +144,7 @@ While an action runs, the row SHALL be `aria-busy` and its actions disabled.
 
 #### Scenario: Grant fails
 - **WHEN** the user clicks Allow and `grantConsent` fails
-- **THEN** `denied` is reported, no refusal is remembered, the row disappears and the failure is announced
+- **THEN** `denied` is reported, the row disappears and the failure is announced
 
 #### Scenario: Report fails after the grant
 - **WHEN** the grant succeeds and the `success` report fails with a network error
@@ -160,17 +158,29 @@ While an action runs, the row SHALL be `aria-busy` and its actions disabled.
 - **WHEN** the `success` report answers `404`
 - **THEN** the row disappears without a retry and "<name> stopped waiting for your answer." is announced
 
-### Requirement: Refuse answers `denied` and remembers the refusal
+### Requirement: Decline answers `denied` for the current questions only
 
-Refuse SHALL record the refusal for `askingAppId` (`rememberConsentRefusal`) at once, then report `denied` for every id of the row, remove the row and announce `resourceConsent.statusRefused`. A failed report SHALL keep the row with `resourceConsent.reportFailed` and a report-only Retry, except that a terminal `4xx` other than `408` or `429` removes it as for Allow. The memory recorded at the click SHALL stay in force while the report is retried.
+Decline SHALL fix the set of question ids when clicked and report `denied` only for those ids, then announce `resourceConsent.statusRefused`. It SHALL NOT suppress later questions from that application. A failed report SHALL keep only the outstanding declined ids in the row with `resourceConsent.reportFailed` and a report-only Retry. A terminal `4xx` other than `408` or `429` resolves the declined ids as for Allow. Once all declined ids finish, the row SHALL disappear or, if later questions are still pending, become a fresh question row with reloaded access details and enabled Allow/Decline actions. Later ids SHALL NOT inherit the earlier denial, including on Retry.
 
-#### Scenario: Refuse
-- **WHEN** the user clicks Refuse and the report succeeds
-- **THEN** `denied` is reported, the row disappears, "Access refused for <name>." is announced, and the application's next question within 10 minutes is denied without a row
+#### Scenario: Decline
+- **WHEN** the user clicks Decline and the report succeeds
+- **THEN** `denied` is reported, the row disappears, "Access refused for <name>." is announced, and the application's next valid question with a different id can show a new row immediately
 
-#### Scenario: Refuse report fails
+#### Scenario: Decline report fails
 - **WHEN** the `denied` report fails with a `5xx`
-- **THEN** the row stays with a report error and Retry, and new questions from that application are still denied without a row
+- **THEN** the row stays with a report error and Retry; retry preserves the denied decision and does not grant consent
+
+#### Scenario: New question during a denial report
+- **WHEN** a new question id arrives from the same application while its earlier denial is being reported
+- **THEN** only the ids selected by Decline are reported denied, and after their reports finish the still-pending new ids show a fresh row for an independent Allow/Decline decision
+
+#### Scenario: New question while a denial awaits Retry
+- **WHEN** a denial report fails and a new question id arrives before the user retries
+- **THEN** Retry reports only the outstanding declined ids, and when those reports finish the new ids show a fresh question row without inheriting the denial
+
+#### Scenario: A queued question leaves before the denial finishes
+- **WHEN** a question arrives during a denial and leaves the pending list before the declined reports finish
+- **THEN** it is neither reported denied nor reopened as a fresh row
 
 ### Requirement: The consent row shows who asks and for what
 
@@ -188,11 +198,11 @@ Titles:
 - more than one row when at least one is a consent: `resourceConsent.multipleRequestsTitle` ("{{count}} requests need your answer");
 - sign-in rows alone: keep their existing titles.
 
-The existing "Skip the rest" action (`toolsetSignin.skipRest`, shown when more than one row is pending) SHALL also answer every consent row `denied`, without recording a refusal.
+The existing "Skip the rest" action (`toolsetSignin.skipRest`, shown when more than one row is pending) SHALL also answer every consent row `denied` for its current question ids.
 
 New strings are `*Labels` fields with English defaults in `libs/catalog`, filled by the app with `t()` from the `ResourceConsentI18nKeys` enum (`resourceConsent.*` in `apps/chat/src/i18n/locales/en.json`): `title`, `multipleRequestsTitle`, `accessAll`, `accessReadOnly`, `accessAdminRights`, `originOwn`, `originPublished`, `originAdmin`, `originShared`, `allow`, `refuse`, `loading`, `loadFailed`, `grantFailed`, `reportFailed`, `statusAllowed`, `statusRefused`, `statusExpired`. Retry reuses `buttons.retry`.
 
-Accessibility: each row is a `role="group"` named by the application's name; Allow and Refuse are text-labelled kit buttons named by their labels; consent outcomes and sign-in/loading progress are announced through separate always-mounted `LiveRegion` instances, so a later sign-in update does not repeat a resolved consent announcement; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
+Accessibility: each row is a `role="group"` named by the application's name; Allow and Decline are text-labelled kit buttons named by their labels (`resourceConsent.refuse` retains its key and displays "Decline"); consent outcomes and sign-in/loading progress are announced through separate always-mounted `LiveRegion` instances, so a later sign-in update does not repeat a resolved consent announcement; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
 
 Gating: the row exists only where the client channel exists (`liveChatInteraction`, `FeatureKey.LiveChatInteraction`) and the overlay allows the dialog (`OverlayFeature.LiveChatInteraction`); no new feature key or role.
 
@@ -220,7 +230,7 @@ Telemetry: none added. The BFF calls are covered by the existing `MetricsInterce
 
 #### Scenario: Skip the rest with a consent row
 - **WHEN** the user clicks "Skip the rest" with a sign-in row and a consent row pending
-- **THEN** both are answered `denied`, and the consent's application is not remembered as refused
+- **THEN** both are answered `denied`, without suppressing later consent questions
 
 #### Scenario: RTL
 - **WHEN** the document direction is `rtl`

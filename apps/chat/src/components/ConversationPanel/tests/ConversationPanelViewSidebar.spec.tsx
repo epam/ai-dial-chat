@@ -577,6 +577,31 @@ describe('ConversationPanelView', () => {
     expect(onSelectConversation).toHaveBeenCalledOnce();
   });
 
+  it('selects and links a name with a literal escape by its listed id, not the decoded panel id', () => {
+    const listId = 'conversations/bkt/.scheduler/s1/pg-agent__test%25251__r1';
+    vi.mocked(useConversations).mockReturnValue({
+      ...baseContextValue,
+      conversations: [
+        {
+          id: listId,
+          title: 'test%251',
+          isPinned: false,
+          updatedAt: 0,
+          sharedWithMe: false,
+          publishedWithMe: false,
+        },
+      ],
+    } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const onSelectConversation = vi.fn();
+    renderSidebar({ onSelectConversation, activeConversationId: undefined });
+
+    fireEvent.click(screen.getByRole('listitem'));
+
+    expect(onSelectConversation).toHaveBeenCalledWith(listId);
+    const [row] = sectionProps.current?.conversations as { href?: string }[];
+    expect(row.href).toBe(`/conversations/${listId}`);
+  });
+
   it('reports the chosen filter to the app', () => {
     enableAllExcept(
       OverlayFeature.HideConversationExport,

@@ -8,8 +8,10 @@ import type { UsageInterval } from '../usage-period';
  * fixed: only the window's epoch-millisecond timestamp literals and, for the
  * per-day model and served-by queries, the deployment or root names ADAS
  * itself returned vary,
- * and for a budget scope its cost object and policy (validated request input,
- * sent only as string literals). The budget's breakdown mode only chooses
+ * and for a budget scope its cost object and policy, or its instance id
+ * (validated request input, sent only as string literals; an instance's rows:
+ * openspec/changes/archive/2026-12-16-narrow-usage-by-budget-instance/design.md,
+ * D2). The budget's breakdown mode only chooses
  * among the documents: `model` groups by `deployment`, a root breakdown by
  * `root_deployment` (ai-dial-core#2419, ai-dial-analytics#107), and rows
  * without a root are read by their own fixed query, since `in` excludes NULL
@@ -108,6 +110,23 @@ export const BUDGET_FIELDS = [
   BUDGET_POLICY_FIELD,
   BUDGET_OUTCOME_FIELD,
 ] as const;
+/**
+ * The id of the assignment that granted the budget, `<costObject>/<id>`; empty
+ * for a self-applying policy, whose instance id is its policy path. Nullable
+ * and sensitive in ADAS.
+ */
+export const BUDGET_ASSIGNMENT_FIELD = 'budget_assignment';
+
+/**
+ * The budget columns a request for one budget instance reads. The cost object
+ * is not one of them: every instance id starts with it.
+ */
+const BUDGET_INSTANCE_FIELDS = [
+  BUDGET_ASSIGNMENT_FIELD,
+  BUDGET_POLICY_FIELD,
+  BUDGET_OUTCOME_FIELD,
+] as const;
+
 /** The outcome of a call a budget paid for; the other outcomes charge nothing. */
 export const PAID_OUTCOME = 'paid';
 /**
@@ -142,16 +161,56 @@ export const PROMPT_TOKENS_ALIAS = 'usage_prompt_tokens';
 export const CACHED_TOKENS_ALIAS = 'usage_cached_tokens';
 export const CACHE_CREATION_TOKENS_ALIAS = 'usage_cache_creation_tokens';
 
-/** A budget as the request names it: one policy of one cost object. */
-export interface UsageBudgetRequest {
+/** A budget named by its policy: one policy of one cost object. */
+interface UsageBudgetPolicyRequest {
   costObject: string;
   policy: string;
 }
 
-/** A budget the queries are narrowed to, with the configured breakdown mode. */
-export interface UsageBudget extends UsageBudgetRequest {
-  breakdown: UsageHistoryBudgetBreakdown;
+/**
+ * A budget named by its instance id, which stays the same when its assignment
+ * is pointed at another policy.
+ */
+interface UsageBudgetInstanceRequest {
+  budget: string;
 }
+
+/** A budget as the request names it, in exactly one of the two ways. */
+export type UsageBudgetRequest =
+  UsageBudgetPolicyRequest | UsageBudgetInstanceRequest;
+
+/** A budget the queries are narrowed to, with the configured breakdown mode. */
+export type UsageBudget = UsageBudgetRequest & {
+  breakdown: UsageHistoryBudgetBreakdown;
+};
+
+/**
+ * The budget a request's query parameters name, undefined for none. The query
+ * DTOs let through `budget` alone or `costObject` with `policy`.
+ */
+export const toBudgetRequest = ({
+  budget,
+  costObject,
+  policy,
+}: {
+  budget?: string;
+  costObject?: string;
+  policy?: string;
+}): UsageBudgetRequest | undefined => {
+  if (budget !== undefined) return { budget };
+  return costObject !== undefined && policy !== undefined
+    ? { costObject, policy }
+    : undefined;
+};
+
+/** Whether the request names the budget by its instance id. */
+export const isBudgetInstance = (
+  budget: UsageBudgetRequest,
+): budget is UsageBudgetInstanceRequest => 'budget' in budget;
+
+/** The budget columns the request's documents name. */
+export const budgetFields = (budget: UsageBudgetRequest): readonly string[] =>
+  isBudgetInstance(budget) ? BUDGET_INSTANCE_FIELDS : BUDGET_FIELDS;
 
 /**
  * How one request groups its spend: a budget by its breakdown mode, the whole
@@ -234,7 +293,7 @@ export const hourlyHistoryFields = (budget?: UsageBudget): string[] => {
     : [groupField(budget, HOURLY_SOURCE)];
   return [
     ...HOURLY_BASE_FIELDS,
-    ...BUDGET_FIELDS,
+    ...budgetFields(budget),
     SPEND_FIELD,
     HOURLY_PAID_CALLS_FIELD,
     ...groups,
@@ -328,10 +387,19 @@ export interface UsageComparison {
   args: UsageExpr[];
 }
 
-/** The filter of a usage query: a conjunction of comparisons. */
+/** Conditions joined inside a filter. */
+interface UsageLogical {
+  op: 'and' | 'or';
+  args: UsageCondition[];
+}
+
+/** One conjunct of a usage query filter. */
+export type UsageCondition = UsageComparison | UsageLogical;
+
+/** The filter of a usage query: a conjunction. */
 export interface UsageFilter {
   op: 'and';
-  args: UsageComparison[];
+  args: UsageCondition[];
 }
 
 /** One output column of a usage query. */
@@ -433,15 +501,42 @@ const isNotEmpty = (name: string): UsageComparison => ({
 });
 
 /*
+ * The rows of one budget instance: those its assignment granted, whatever the
+ * policy was then, or those of the self-applying policy with that path. The
+ * empty-assignment test keeps a policy's path from matching the rows of its
+ * assignments. One conjunct among the others, so it never widens the own rows.
+ */
+const instanceCondition = (
+  instance: string,
+  source: UsageSource,
+): UsageLogical => ({
+  op: 'or',
+  args: [
+    equals(BUDGET_ASSIGNMENT_FIELD, instance),
+    {
+      op: 'and',
+      args: [source.noAssignment, equals(BUDGET_POLICY_FIELD, instance)],
+    },
+  ],
+});
+
+/*
  * User scope counts each request once, on its root span. Budget scope counts
  * the model rows the budget paid for, wherever they sit in the chain, failed
  * ones included (countedScope): DIAL Core sets `paid` at the budget check,
  * before the upstream call, and a refused call has another outcome. Q7 and the
  * sessions documents add a test of the model price (pricedModelScope).
  */
-const budgetPredicates = (budget: UsageBudgetRequest): UsageComparison[] => [
-  equals(BUDGET_COST_OBJECT_FIELD, budget.costObject),
-  equals(BUDGET_POLICY_FIELD, budget.policy),
+const budgetPredicates = (
+  budget: UsageBudgetRequest,
+  source: UsageSource,
+): UsageCondition[] => [
+  ...(isBudgetInstance(budget)
+    ? [instanceCondition(budget.budget, source)]
+    : [
+        equals(BUDGET_COST_OBJECT_FIELD, budget.costObject),
+        equals(BUDGET_POLICY_FIELD, budget.policy),
+      ]),
   equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
 ];
 
@@ -476,6 +571,8 @@ export interface UsageSource {
   userGrouping: UsageHistoryBudgetBreakdown;
   /** The value `root_deployment` holds on a row without a root. */
   noRootValue: null | '';
+  /** The row was paid by a budget without an assignment. */
+  noAssignment: UsageCondition;
   /** The client-type field the client split groups on. */
   clientField: string;
   /** Whether the daily totals carry each day's latest request time. */
@@ -502,6 +599,7 @@ export const LOG_SOURCE: UsageSource = {
   userRequests: fn('count'),
   userGrouping: UsageHistoryBudgetBreakdown.Model,
   noRootValue: null,
+  noAssignment: isNull(BUDGET_ASSIGNMENT_FIELD),
   clientField: CLIENT_TYPE_FIELD,
   hasLatestRequest: true,
   tokenSum: (column, as) => nonEmbeddingTokenSum(column, as),
@@ -528,6 +626,14 @@ export const HOURLY_SOURCE: UsageSource = {
   userGrouping: UsageHistoryBudgetBreakdown.Root,
   /* The rollup stores the null root of the log as '' (seen on dev). */
   noRootValue: '',
+  /* How the rollup will store a missing assignment is open (ai-dial-analytics#133). */
+  noAssignment: {
+    op: 'or',
+    args: [
+      isNull(BUDGET_ASSIGNMENT_FIELD),
+      equals(BUDGET_ASSIGNMENT_FIELD, ''),
+    ],
+  },
   clientField: HOURLY_CLIENT_TYPE_FIELD,
   hasLatestRequest: false,
   /* The rollup's token columns already leave out embedding calls. */
@@ -542,8 +648,8 @@ export const HOURLY_SOURCE: UsageSource = {
 const sourceWindowFilter = (
   source: UsageSource,
   window: UsageInterval,
-  scope: readonly UsageComparison[],
-  ...extra: UsageComparison[]
+  scope: readonly UsageCondition[],
+  ...extra: UsageCondition[]
 ): UsageFilter => ({
   op: 'and',
   args: [
@@ -558,8 +664,8 @@ const sourceWindowFilter = (
 /* The window filter of a document that reads only `dial_usage_log`. */
 const windowFilter = (
   window: UsageInterval,
-  scope: readonly UsageComparison[],
-  ...extra: UsageComparison[]
+  scope: readonly UsageCondition[],
+  ...extra: UsageCondition[]
 ): UsageFilter => sourceWindowFilter(LOG_SOURCE, window, scope, ...extra);
 
 /*
@@ -580,8 +686,8 @@ const priceField = (
 const countedScope = (
   budget: UsageBudget | undefined,
   source: UsageSource,
-): UsageComparison[] =>
-  budget ? budgetPredicates(budget) : [...source.userScope];
+): UsageCondition[] =>
+  budget ? budgetPredicates(budget, source) : [...source.userScope];
 
 /* The rows without a root: `IS NULL` on the log, `= ''` on the rollup. */
 const noRootComparison = (source: UsageSource): UsageComparison =>
@@ -949,8 +1055,8 @@ export const buildPaidSpendTotalsQuery = (
 const pricedModelScope = (
   budget: UsageBudgetRequest | undefined,
   source: UsageSource,
-): UsageComparison[] => [
-  ...(budget ? budgetPredicates(budget) : []),
+): UsageCondition[] => [
+  ...(budget ? budgetPredicates(budget, source) : []),
   isNotNull(source.paidSpendField),
 ];
 

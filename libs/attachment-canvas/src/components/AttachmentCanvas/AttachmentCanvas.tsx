@@ -272,7 +272,6 @@ const AttachmentCanvasBase: FC<AttachmentCanvasProps> = ({
         },
         titleClassName: panelStyles?.titleClassName ?? 'dial-h3-text',
         headerClassName: mergeClasses(
-          'border-b',
           styles.panelHeader,
           panelStyles?.headerClassName,
         ),

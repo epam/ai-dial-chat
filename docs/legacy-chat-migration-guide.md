@@ -268,7 +268,7 @@ accepted transitionally: it resolves to its replacement `schema-apps` and logs a
 deprecation warning.
 
 The authoritative tables — renamed, became unconditional, no successor, plus the
-complete list of the 41 supported flags and which are on by default — are in the
+complete list of supported flags and which are on by default — are in the
 [Chat Overlay Migration Guide § Migrate UI feature flags](chat-overlay-migration-guide.md#6-migrate-ui-feature-flags).
 They apply to a plain deployment too, not only to embedded ones.
 
@@ -354,7 +354,6 @@ keep working without changes to their DIAL Core configuration. On the chat side:
   matched a translated title must switch to the configured one.
 - From `CREATED_CONVERSATION_SUCCESS` and `UPDATED_CONVERSATION_SUCCESS` only
   `payload.conversation.id` is read; the chat reloads the conversation itself.
-- The iframe sandbox no longer allows forms, popups, downloads or presentation.
 
 [Custom Viewers](custom-viewers.md) has the full contract.
 

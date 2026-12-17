@@ -2,6 +2,7 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { CATALOG_CLASS } from '../../../../constants/public-class-names';
 import { Header } from '../Header';
 import {
   makeItem,
@@ -30,6 +31,19 @@ vi.mock('../CredentialsApiKeyOverlay/CredentialsApiKeyOverlay', async () =>
 );
 
 describe('Header', () => {
+  it('marks the Manage trigger with its public class', () => {
+    render(
+      <Header
+        item={{ ...makeItem(CatalogEntityType.Agent), isEditable: true }}
+        onEdit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Manage' }).classList).toContain(
+      CATALOG_CLASS.detailsManageTrigger,
+    );
+  });
+
   it('does not render the Manage button when onEdit is not supplied and no other action applies', () => {
     render(
       <Header

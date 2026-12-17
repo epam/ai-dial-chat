@@ -1,5 +1,6 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import { FC } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../../constants/catalog-layout';
 import type { OverviewSection } from '../../../models/item-overview';
 import { TableView } from '../../TableView/TableView';
 import styles from '../DetailsPanel.module.scss';
@@ -20,7 +21,7 @@ export interface OverviewProps {
   yesLabel: string;
   /** Label for boolean-false values. */
   noLabel: string;
-  /** Class applied to the wrapper around each section's table. Defaults to `'px-6'`. */
+  /** Class applied to the wrapper around each section's table. Defaults to the panel's inline padding (`var(--cat-details-padding-inline, 1.5rem)`). */
   sectionContainerClassName?: string;
 }
 
@@ -33,7 +34,7 @@ export const Overview: FC<OverviewProps> = ({
   valueTrueClassName,
   yesLabel,
   noLabel,
-  sectionContainerClassName = 'px-6',
+  sectionContainerClassName = DETAILS_PADDING_INLINE_CLASS,
 }) => {
   if (!sections) {
     return null;

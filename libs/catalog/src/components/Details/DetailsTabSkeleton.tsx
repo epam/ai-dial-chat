@@ -10,6 +10,7 @@ import {
   SkeletonVariant,
 } from '@epam/ai-dial-ui-kit';
 import { FC } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../constants/catalog-layout';
 
 /** Label/value groups drawn in the placeholder; the kit asks for at least three lines. */
 const SKELETON_GROUP_COUNT = 4;
@@ -25,7 +26,11 @@ export const DetailsTabSkeleton: FC<DetailsTabSkeletonProps> = ({
   className,
 }) => (
   <SkeletonShimmer
-    className={mergeClasses('flex flex-col gap-4 px-6 py-4', className)}
+    className={mergeClasses(
+      'flex flex-col gap-4 py-4',
+      DETAILS_PADDING_INLINE_CLASS,
+      className,
+    )}
   >
     {Array.from({ length: SKELETON_GROUP_COUNT }, (_, index) => (
       <div key={index} className="flex flex-col gap-3">

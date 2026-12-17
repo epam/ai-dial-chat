@@ -27,7 +27,7 @@ Publishing an entity that references other resources produces a broken copy for 
 
 | Option | Verdict |
 |---|---|
-| **A. Server-side resolver over DIAL Core data, one list endpoint per host kind (chosen).** Reuses the schema markers Core itself uses, keeps the logic in the one place that already holds the bearer token and DIAL parsers, and the generated client carries it to every host (including `pg-ai-chat`). | Chosen |
+| **A. Server-side resolver over DIAL Core data, one list endpoint per host kind (chosen).** Reuses the schema markers Core itself uses, keeps the logic in the one place that already holds the bearer token and DIAL parsers, and the generated client carries it to every host (including external ones). | Chosen |
 | B. Compute client-side in `libs/chat-hooks` from the entity bodies the app already holds | Rejected: the application body and its schema are not all on the client, the conversation body is large, and every host would re-implement the walk. |
 | C. Hardcode the known reference shapes as `share` does (`type === 'dial-prompt'`) | Rejected: that already misses `dial-skill`, `tool_sets` and deployments, and breaks for any custom application schema. |
 | D. Ask DIAL Core for the resolved resource list | Out of scope: Core changes are not proposed. Core exposes no such endpoint today. |
@@ -60,7 +60,7 @@ A quick app's system prompt of `type: 'dial'` stores the prompt in `path`, which
 - **Shared libs (scope flag):** touches `libs/publish-panel`, `libs/chat-hooks` and `libs/catalog`. Library isolation holds: the endpoint paths and the configured client stay in `apps/chat` and `libs/chat-hooks` (the documented exception for the generated client); `libs/publish-panel` and `libs/catalog` receive only a typed `dependencies` list or a `getPublishDependencies` callback and `*Labels`, with no `/api` path, i18n or app context.
 - **i18n:** new user-visible strings (section title, per-type labels, empty/loading/error text); keys under `publish.dependencies*` (the shared `PublishI18nKeys` namespace). In libs they arrive through `*Labels` with English defaults.
 - **Docs:** `libs/publish-panel/README.md`, `libs/chat-hooks/README.md`, `libs/catalog/README.md`, `docs/architecture.md` (new endpoints), `npm run validate:docs` and `npm run validate:specs`.
-- **Downstream hosts:** `pg-ai-chat` consumes the same packages and generated client, so it gets the section by wiring `getPublishDependencies`; the backend it talks to must expose the new endpoints.
+- **Downstream hosts:** an external host consumes the same packages and generated client, so it gets the section by wiring `getPublishDependencies`; the backend it talks to must expose the new endpoints.
 
 ## Backward compatibility and rollback
 

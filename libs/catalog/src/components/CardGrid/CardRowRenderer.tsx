@@ -1,6 +1,7 @@
 import { type CSSProperties, type FC, memo } from 'react';
 import { CARD_HEIGHT, CARD_ROW_GAP } from '../../constants/virtual-grid';
 import type { CardRowData } from '../../models/card-row-data';
+import type { CatalogItem } from '../../models/catalog-item';
 import { Card } from './Card';
 
 /** Props for a single virtual row in the card grid. */
@@ -37,6 +38,18 @@ export const CardRowRenderer: FC<CardRowRendererProps> = memo(
     cardHeight = CARD_HEIGHT,
   }) => {
     const rowHeight = cardHeight + CARD_ROW_GAP;
+
+    /** The star state a host card gets: none in a read-only grid or when the rule hides it. */
+    const getCardFavoriteState = (item: CatalogItem) => {
+      const isStarVisible = !isReadonly && isFavoriteVisible?.(item) !== false;
+      return {
+        isStarred: item.isStarred === true,
+        isFavoriteVisible: isStarVisible,
+        onToggleFavorite: isStarVisible
+          ? (isStarred: boolean) => onToggleFavorite?.(item.id, isStarred)
+          : undefined,
+      };
+    };
     const start = rowIndex * columnCount;
     const rowItems = items.slice(start, start + columnCount);
 
@@ -63,6 +76,7 @@ export const CardRowRenderer: FC<CardRowRendererProps> = memo(
                     isReadonly: isReadonly ?? false,
                     activeTab,
                     onClick: onItemClick ? () => onItemClick(item) : undefined,
+                    ...getCardFavoriteState(item),
                   })
                 ) : (
                   <Card

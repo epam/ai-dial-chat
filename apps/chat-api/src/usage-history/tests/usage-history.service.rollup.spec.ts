@@ -15,6 +15,7 @@ import { UsageHistoryService } from '../usage-history.service';
 import {
   adas,
   BUDGET,
+  BUDGET_INSTANCE,
   executed,
   executedEntities,
   type HourlyAdasScript,
@@ -27,6 +28,7 @@ import {
   type QueryKind,
   queryKind,
   rows,
+  SCHEMA_WITH_ASSIGNMENT,
   SCHEMA_WITH_BUDGET,
   TOKEN,
 } from './usage-history-service.fixtures';
@@ -157,7 +159,9 @@ describe('UsageHistoryService', () => {
       expect(sourceWarnings()).toHaveLength(1);
       const [line] = sourceWarnings();
       expect(line).toContain('Usage history (month) reads dial_usage_log');
-      expect(line).toContain('user_usage_hourly does not list spend');
+      expect(line).toContain(
+        'user_usage_hourly does not list spend; grant them on user_usage_hourly as on dial_usage_log',
+      );
       expect(line).not.toContain(TOKEN);
     });
 
@@ -189,6 +193,131 @@ describe('UsageHistoryService', () => {
             .map((request) => (request.body as { entity: string }).entity),
         ),
       ).toEqual(new Set(['user_usage_hourly']));
+    });
+
+    /* Ranked rows that name both groups: a budget's deployment, the history's root. */
+    const RANKED_QUERIES: HourlyAdasScript['queries'] = {
+      ranking: rows({
+        deployment: 'gpt-4o',
+        root_deployment: 'gpt-4o',
+        usage_spend: '1.75',
+        usage_spend_rank: 1.75,
+        usage_requests: 42,
+      }),
+      dailyModels: rows({
+        usage_day: '2026-11-02 00:00:00',
+        deployment: 'gpt-4o',
+        root_deployment: 'gpt-4o',
+        usage_spend: '1.5',
+        usage_requests: 30,
+      }),
+    };
+
+    it('reads a budget instance from the rollup when its schema lists the assignment', async () => {
+      analytics.setHandler(hourlyAdas({ queries: RANKED_QUERIES }));
+
+      await expect(
+        service.getUsageHistory(
+          TOKEN,
+          UsageHistoryPeriod.Month,
+          BUDGET_INSTANCE,
+        ),
+      ).resolves.toMatchObject({ available: true, budget: BUDGET_INSTANCE });
+
+      expect(paths()).not.toContain(LOG_SCHEMA_PATH);
+      expect(new Set(executedEntities(analytics))).toEqual(
+        new Set(['user_usage_hourly']),
+      );
+    });
+
+    it('reads only a budget instance from the log when the rollup has no assignment', async () => {
+      const log = adas({ schema: SCHEMA_WITH_ASSIGNMENT });
+      const rollup = hourlyAdas({ queries: RANKED_QUERIES });
+      analytics.setHandler((request) => {
+        if (request.path === HOURLY_SCHEMA_PATH) {
+          return hourlySchemaWithout('budget_assignment');
+        }
+        const { entity } = (request.body ?? {}) as { entity?: string };
+        return entity === 'user_usage_hourly' ? rollup(request) : log(request);
+      });
+
+      await expect(history()).resolves.toMatchObject({ available: true });
+      await expect(budgetHistory()).resolves.toMatchObject({ available: true });
+      expect(paths()).not.toContain(LOG_SCHEMA_PATH);
+      expect(new Set(executedEntities(analytics))).toEqual(
+        new Set(['user_usage_hourly']),
+      );
+      expect(warnSpy()).not.toHaveBeenCalled();
+
+      const sentBefore = executedEntities(analytics).length;
+      await expect(
+        service.getUsageHistory(
+          TOKEN,
+          UsageHistoryPeriod.Month,
+          BUDGET_INSTANCE,
+        ),
+      ).resolves.toMatchObject({ available: true, budget: BUDGET_INSTANCE });
+      expect(new Set(executedEntities(analytics).slice(sentBefore))).toEqual(
+        new Set(['dial_usage_log']),
+      );
+      /* No grant can fix it yet, so it is not a warning. */
+      expect(sourceWarnings()).toEqual([]);
+      expect(debugLines()).toContain(
+        'Usage history (month) reads dial_usage_log',
+      );
+      expect(debugLines()).toContain(
+        'user_usage_hourly does not list budget_assignment',
+      );
+      /* Granted before the rebuild, the column would hide the older hours. */
+      expect(debugLines()).toContain('its past hours are rebuilt');
+      expect(debugLines()).not.toContain('as on dial_usage_log');
+    });
+
+    it('answers budget_unsupported for an instance when neither the rollup nor the log lists the assignment', async () => {
+      const log = adas({ schema: SCHEMA_WITH_BUDGET });
+      analytics.setHandler((request) =>
+        request.path === HOURLY_SCHEMA_PATH
+          ? hourlySchemaWithout('budget_assignment')
+          : log(request),
+      );
+
+      await expect(
+        service.getUsageHistory(
+          TOKEN,
+          UsageHistoryPeriod.Month,
+          BUDGET_INSTANCE,
+        ),
+      ).resolves.toEqual({ available: false, reason: 'budget_unsupported' });
+
+      expect(paths()).toEqual([HOURLY_SCHEMA_PATH, LOG_SCHEMA_PATH]);
+      expect(warnSpy()).toHaveBeenCalledOnce();
+      expect(linesAt(2)).toContain(
+        'schema of dial_usage_log does not list budget_assignment',
+      );
+      expect(linesAt(2)).not.toContain(BUDGET_INSTANCE.budget);
+    });
+
+    it('warns when a column a grant can fix is hidden too, with the advice for each', async () => {
+      const log = adas({ schema: SCHEMA_WITH_ASSIGNMENT });
+      analytics.setHandler((request) =>
+        request.path === HOURLY_SCHEMA_PATH
+          ? hourlySchemaWithout('budget_assignment', 'calls')
+          : log(request),
+      );
+
+      await service.getUsageHistory(
+        TOKEN,
+        UsageHistoryPeriod.Month,
+        BUDGET_INSTANCE,
+      );
+
+      expect(sourceWarnings()).toHaveLength(1);
+      expect(sourceWarnings()[0]).toContain(
+        'grant calls on user_usage_hourly as on dial_usage_log',
+      );
+      expect(sourceWarnings()[0]).toContain(
+        'grant budget_assignment on user_usage_hourly only once',
+      );
     });
 
     it.each<[string, FakeResponse, string]>([

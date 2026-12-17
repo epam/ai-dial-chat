@@ -2,7 +2,10 @@ import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
 import { act, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PUBLISH_PANEL_CLASS } from '../../../constants/public-class-names';
-import { PublishDependenciesAppearance } from '../../../models/publish-dependencies-list';
+import {
+  PublishDependenciesAppearance,
+  PublishDependenciesDensity,
+} from '../../../models/publish-dependencies-list';
 import type { PublishDependency } from '../../../models/publish-dependency';
 import { PublishDependencyType } from '../../../models/publish-dependency';
 import { PHYSICAL_DIRECTION_CLASS } from '../../../tests/rtl';
@@ -17,8 +20,16 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
       {props.message}
     </p>
   ),
-  FileIcon: ({ type, name }: { type: string; name: string }) => (
-    <span>
+  FileIcon: ({
+    type,
+    name,
+    size,
+  }: {
+    type: string;
+    name: string;
+    size?: number;
+  }) => (
+    <span data-size={size}>
       file-icon:{type}:{name}
     </span>
   ),
@@ -28,11 +39,13 @@ vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
   DeploymentIcon: ({
     src,
     initialsName,
+    size,
   }: {
     src?: string;
     initialsName: string;
+    size?: number;
   }) => (
-    <span>
+    <span data-size={size}>
       entity-icon:{src ?? 'none'}:{initialsName}
     </span>
   ),
@@ -59,6 +72,14 @@ const skill: PublishDependency = {
   type: PublishDependencyType.Skill,
   location: 'Team',
 };
+
+const getRowOf = (name: string): HTMLElement =>
+  // eslint-disable-next-line testing-library/no-node-access -- a row has no accessible name of its own
+  screen.getByText(name).closest('li') as HTMLElement;
+
+const getSkeletonCircles = (): HTMLElement[] =>
+  // eslint-disable-next-line testing-library/no-node-access -- the skeleton is aria-hidden by design
+  Array.from(document.querySelectorAll<HTMLElement>('.rounded-full'));
 
 describe('PublishDependenciesList', () => {
   it('lists each dependency with its name, type and location', () => {
@@ -269,6 +290,257 @@ describe('PublishDependenciesList', () => {
       ).toHaveLength(2);
     });
   });
+});
+
+const publishedLabels = { appearance: PublishDependenciesAppearance.Published };
+
+const file: PublishDependency = {
+  id: 'files/b/docs/report.pdf',
+  name: 'report.pdf',
+  type: PublishDependencyType.File,
+  location: 'docs',
+};
+
+describe('PublishDependenciesList — density', () => {
+  const getRow = () => within(screen.getByRole('list')).getByRole('listitem');
+
+  describe('Default', () => {
+    it('keeps the Warning typography, padding and 32px icon', () => {
+      render(<PublishDependenciesList dependencies={[prompt, file]} />);
+
+      expect(
+        screen.getByRole('heading', { name: 'Private dependencies' }).className,
+      ).toContain('dial-body-semi-text');
+      expect(screen.getByText('Greeting').className).toContain(
+        'dial-small-semi-text',
+      );
+      expect(screen.getByText('Prompt · Support').className).toContain(
+        'dial-small-text',
+      );
+      expect(getRowOf('Greeting').className).toContain('py-2');
+      expect(screen.getByText(/entity-icon/).dataset.size).toBe('32');
+      expect(screen.getByText(/file-icon/).dataset.size).toBe('24');
+    });
+
+    it('keeps the Published typography, padding and 40px icon', () => {
+      render(
+        <PublishDependenciesList
+          dependencies={[prompt, file]}
+          labels={publishedLabels}
+        />,
+      );
+
+      expect(screen.getByText('Greeting').className).toContain(
+        'dial-body-semi-text',
+      );
+      expect(getRowOf('Greeting').className).toContain('py-3');
+      expect(screen.getByText(/entity-icon/).dataset.size).toBe('40');
+      expect(screen.getByText(/file-icon/).dataset.size).toBe('32');
+    });
+
+    it('is what an explicit Default density gives', () => {
+      render(
+        <PublishDependenciesList
+          dependencies={[prompt]}
+          density={PublishDependenciesDensity.Default}
+        />,
+      );
+
+      expect(screen.getByText('Greeting').className).toContain(
+        'dial-small-semi-text',
+      );
+    });
+  });
+
+  describe('Compact', () => {
+    it('steps the Warning typography down, tightens the rows and keeps the 32px icon', () => {
+      render(
+        <PublishDependenciesList
+          dependencies={[prompt, file]}
+          density={PublishDependenciesDensity.Compact}
+        />,
+      );
+
+      expect(
+        screen.getByRole('heading', { name: 'Private dependencies' }).className,
+      ).toContain('dial-small-semi-text');
+      expect(screen.getByText('Greeting').className).toContain(
+        'dial-tiny-semi-text',
+      );
+      expect(screen.getByText('Prompt · Support').className).toContain(
+        'dial-tiny-text',
+      );
+      expect(getRowOf('Greeting').className).toContain('py-1');
+      expect(getRowOf('Greeting').className).not.toContain('py-2');
+      expect(screen.getByText(/entity-icon/).dataset.size).toBe('32');
+      expect(screen.getByText(/file-icon/).dataset.size).toBe('24');
+    });
+
+    it('steps the Published typography down, draws 32px icons and tightens the rows', () => {
+      render(
+        <PublishDependenciesList
+          dependencies={[prompt, file]}
+          labels={publishedLabels}
+          density={PublishDependenciesDensity.Compact}
+        />,
+      );
+
+      expect(
+        screen.getByRole('heading', { name: 'Private dependencies' }).className,
+      ).toContain('dial-small-semi-text');
+      expect(screen.getByText('Greeting').className).toContain(
+        'dial-small-semi-text',
+      );
+      expect(screen.getByText('· Support').className).toContain(
+        'dial-tiny-text',
+      );
+      expect(screen.getByText('Prompt').className).toContain(
+        'dial-tiny-lead-semi-text',
+      );
+      expect(getRowOf('Greeting').className).toContain('py-1.5');
+      expect(getRowOf('Greeting').className).not.toContain('py-3');
+      expect(screen.getByText(/entity-icon/).dataset.size).toBe('32');
+      expect(screen.getByText(/file-icon/).dataset.size).toBe('24');
+    });
+
+    it('lets an explicit typography class win over the density', () => {
+      render(
+        <PublishDependenciesList
+          dependencies={[prompt]}
+          density={PublishDependenciesDensity.Compact}
+          headingClassName="heading-x"
+          nameClassName="name-x"
+          metaClassName="meta-x"
+        />,
+      );
+
+      expect(
+        screen.getByRole('heading', { name: 'Private dependencies' }).className,
+      ).toContain('heading-x');
+      expect(screen.getByText('Greeting').className).toContain('name-x');
+      expect(screen.getByText('Prompt · Support').className).toContain(
+        'meta-x',
+      );
+      expect(screen.getByText('Greeting').className).not.toContain(
+        'dial-tiny-semi-text',
+      );
+    });
+
+    it('lets explicit caption and type classes win in the Published appearance', () => {
+      render(
+        <PublishDependenciesList
+          dependencies={[prompt]}
+          labels={publishedLabels}
+          density={PublishDependenciesDensity.Compact}
+          captionClassName="caption-x"
+          typeClassName="type-x"
+        />,
+      );
+
+      expect(screen.getByText('Prompt').className).toContain('type-x');
+      expect(
+        screen.getByText(/depends on personal private resources/).className,
+      ).toContain('caption-x');
+    });
+
+    it('draws the skeleton rows with the compact icon size and padding', () => {
+      vi.useFakeTimers();
+      render(
+        <PublishDependenciesList
+          dependencies={[]}
+          isLoading
+          labels={publishedLabels}
+          density={PublishDependenciesDensity.Compact}
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      const circles = getSkeletonCircles();
+      expect(circles.length).toBeGreaterThan(0);
+      for (const circle of circles) {
+        expect(circle.style.width).toBe('32px');
+        expect(circle.style.height).toBe('32px');
+        // eslint-disable-next-line testing-library/no-node-access -- the skeleton row has no role
+        expect(circle.parentElement?.className).toContain('py-1.5');
+      }
+      vi.useRealTimers();
+    });
+
+    it('keeps the default skeleton geometry without the compact density', () => {
+      vi.useFakeTimers();
+      render(
+        <PublishDependenciesList
+          dependencies={[]}
+          isLoading
+          labels={publishedLabels}
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      for (const circle of getSkeletonCircles()) {
+        expect(circle.style.width).toBe('40px');
+        // eslint-disable-next-line testing-library/no-node-access -- the skeleton row has no role
+        expect(circle.parentElement?.className).toContain('py-3');
+      }
+      vi.useRealTimers();
+    });
+
+    it('uses the Warning compact geometry in the skeleton too', () => {
+      vi.useFakeTimers();
+      render(
+        <PublishDependenciesList
+          dependencies={[]}
+          isLoading
+          density={PublishDependenciesDensity.Compact}
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      for (const circle of getSkeletonCircles()) {
+        expect(circle.style.width).toBe('32px');
+        // eslint-disable-next-line testing-library/no-node-access -- the skeleton row has no role
+        expect(circle.parentElement?.className).toContain('py-1');
+      }
+      vi.useRealTimers();
+    });
+  });
+
+  it('keeps the public item class on the rows in the compact density', () => {
+    render(
+      <PublishDependenciesList
+        dependencies={[prompt]}
+        density={PublishDependenciesDensity.Compact}
+      />,
+    );
+
+    expect(getRow().className).toContain(PUBLISH_PANEL_CLASS.dependenciesItem);
+  });
+});
+
+describe('PublishDependenciesList — no scrolling of its own', () => {
+  it.each([
+    ['Warning', {}],
+    ['Published', { labels: publishedLabels }],
+  ])(
+    'adds no scrolling or shrinking classes in the %s appearance',
+    (_name, props) => {
+      render(<PublishDependenciesList dependencies={[prompt]} {...props} />);
+
+      const section = screen.getAllByRole('region')[0];
+      const list = screen.getByRole('list');
+      expect(section.className).not.toContain('min-h-0');
+      expect(section.className).not.toContain('overflow');
+      expect(list.className).not.toContain('overflow');
+      expect(list.className).not.toContain('min-h-0');
+      expect(list.className).toContain(PUBLISH_PANEL_CLASS.dependenciesList);
+    },
+  );
 });
 
 describe('PublishDependenciesList — loading', () => {

@@ -63,8 +63,9 @@ The threshold governs the banner only. The dial's running-low mark,
 `ConversationInput` in `@epam/ai-dial-conversation-input` SHALL accept an optional `aboveInputSlot?: ReactNode`
 (component file `libs/conversation-input/src/components/ConversationInput/ConversationInput.tsx`). It SHALL render the slot
 inside the same width-constrained container as `Input`, directly above it,
-separated from it by a fixed gap. It SHALL render nothing extra when the slot is
-`null` or `undefined`, so the existing layout is preserved. The prop SHALL be
+without adding a wrapper or margin. The host's visible content SHALL own its
+spacing; an empty always-mounted LiveRegion SHALL add no gap. It SHALL render
+nothing extra when the slot is `null` or `undefined`, preserving the layout. The prop SHALL be
 documented with JSDoc on `ConversationInputProps` and in the lib's `README.md`.
 
 The lib SHALL NOT know what the slot contains: no usage DTO, threshold, flag,
@@ -84,6 +85,16 @@ spacing SHALL use logical or block-axis utilities.
 - **THEN** the rendered DOM matches the output before this change
 
 ---
+
+#### Scenario: Empty LiveRegion adds no gap
+
+- **WHEN** the above-input slot contains the app's always-mounted LiveRegion with no visible notice
+- **THEN** the region stays mounted and neither the slot nor input adds a margin-bearing wrapper
+
+#### Scenario: Only the visible banner owns spacing
+
+- **WHEN** a usage notice appears and is then dismissed
+- **THEN** only its visible view contributes the 8px gap; dismissal removes that gap without remounting the live region
 
 ### Requirement: Banner severity and source row
 
@@ -124,6 +135,20 @@ The **source row** is the capped row with the highest ratio. A tie SHALL go to
 the longer period (month > week > day). Within an equal period, the token row wins, then the package
 row, then the account row.
 
+Every row has a **kind**, the string enum `UsageLimitKind` in
+`libs/chat-hooks/src/usage/usage-limit-kind.ts`, exported from `@epam/ai-dial-chat-hooks`:
+
+| Row | `UsageLimitKind` | Value |
+| --- | --- | --- |
+| a token stat of `sources.deployment` | `Token` | `'token'` |
+| a cost stat of `sources.account` | `Cost` | `'cost'` |
+| a package row | `Package` | `'package'` |
+
+The source row's kind SHALL be returned as `UsageBannerSource.kind`, a required field. The former
+optional `UsageBannerSource.isPackage` SHALL NOT exist: `kind === UsageLimitKind.Package` carries it.
+`UsageBannerSource` SHALL be a union on `kind`: a `Package` source's `period` is `Day` or `Month` only, matching
+`PackageBannerRow.period`, so a package source for the week period is not representable.
+
 Severity SHALL be:
 - **Reached** when the source row's ratio is ≥ 1.
 - **Warning** when its `usedPercent` is ≥ `config.usageLimitsWarningThresholdPercent` and its ratio is < 1.
@@ -138,7 +163,7 @@ callers behave as before. It SHALL NOT go through
 #### Scenario: Warning at the default threshold
 
 - **WHEN** `sources.deployment.dayTokenStats` is `{ used: 80, total: 100 }`, every other row is below 75%, and the threshold is 75
-- **THEN** the banner shows the Warning severity for the Daily period at 80%
+- **THEN** the banner shows the Warning severity for the Daily period at 80%, and the source row's kind is `Token`
 
 #### Scenario: Below threshold
 
@@ -153,7 +178,7 @@ callers behave as before. It SHALL NOT go through
 #### Scenario: Reached outranks warning
 
 - **WHEN** `sources.account.weekCostStats` is at 100% and `sources.deployment.dayTokenStats` is at 95%
-- **THEN** the banner shows the Reached severity for the Weekly period
+- **THEN** the banner shows the Reached severity for the Weekly period, and the source row's kind is `Cost`
 
 #### Scenario: Tie goes to the longer period
 
@@ -181,7 +206,12 @@ callers behave as before. It SHALL NOT go through
 #### Scenario: Package row ties a token row
 
 - **WHEN** the selected deployment's `monthTokenStats` and the picked package's month window are both at 90%
-- **THEN** the source row is the token row
+- **THEN** the source row is the token row, and its kind is `Token`
+
+#### Scenario: Package row wins on a higher ratio
+
+- **WHEN** the picked package's month window is at 95% and the selected deployment's `monthTokenStats` is at 90%
+- **THEN** the source row is the package row, and its kind is `Package`
 
 ### Requirement: Banner rendering and wording
 
@@ -203,14 +233,27 @@ severity enum. `selectUsageBannerSource` (`libs/chat-hooks/src/usage/usage-banne
 SHALL return it, and the app SHALL NOT declare its own severity enum. Its values
 (`'warning'`, `'reached'`) keep the dismissal keys unchanged.
 
-Period sentences, as i18n keys in `ConversationInputUsageBannerI18nKeys` in
-`apps/chat/src/constants/translation-keys.ts` and in `apps/chat/src/i18n/locales/en.json`.
-They are full sentences, not composed fragments, so translators can inflect them:
+The period sentence SHALL name the kind of the source row (requirement "Banner severity and source
+row"), so a user can tell a token limit from a cost limit or a package limit. The sentence is chosen by
+kind, then severity, then period, through the `USAGE_BANNER_I18N_KEYS` table in
+`libs/chat-hooks/src/usage/useUsageLimitBanner/useUsageLimitBanner.ts`. Each is a full sentence, not a
+composed fragment, so translators can inflect it, and receives `{ percent: number }`. The keys are listed
+in `ConversationInputUsageBannerI18nKeys` in `apps/chat/src/constants/translation-keys.ts` and defined in
+`apps/chat/src/i18n/locales/en.json`, under `conversationInput.usageBanner`:
 
-| Severity | Day | Week | Month |
-| --- | --- | --- | --- |
-| Warning | `conversationInput.usageBanner.warningDay` — "Daily limit {{percent}}% used." | `conversationInput.usageBanner.warningWeek` — "Weekly limit {{percent}}% used." | `conversationInput.usageBanner.warningMonth` — "Monthly limit {{percent}}% used." |
-| Reached | `conversationInput.usageBanner.reachedDay` — "Daily limit reached." | `conversationInput.usageBanner.reachedWeek` — "Weekly limit reached." | `conversationInput.usageBanner.reachedMonth` — "Monthly limit reached." |
+| Kind | Severity | Day | Week | Month |
+| --- | --- | --- | --- | --- |
+| Token | Warning | `warningTokenDay` — "Daily token limit {{percent}}% used." | `warningTokenWeek` — "Weekly token limit {{percent}}% used." | `warningTokenMonth` — "Monthly token limit {{percent}}% used." |
+| Token | Reached | `reachedTokenDay` — "Daily token limit reached." | `reachedTokenWeek` — "Weekly token limit reached." | `reachedTokenMonth` — "Monthly token limit reached." |
+| Cost | Warning | `warningCostDay` — "Daily cost limit {{percent}}% used." | `warningCostWeek` — "Weekly cost limit {{percent}}% used." | `warningCostMonth` — "Monthly cost limit {{percent}}% used." |
+| Cost | Reached | `reachedCostDay` — "Daily cost limit reached." | `reachedCostWeek` — "Weekly cost limit reached." | `reachedCostMonth` — "Monthly cost limit reached." |
+| Package | Warning | `warningPackageDay` — "Daily package limit {{percent}}% used." | none: a package has no week window | `warningPackageMonth` — "Monthly package limit {{percent}}% used." |
+| Package | Reached | `reachedPackageDay` — "Daily package limit reached." | none: a package has no week window | `reachedPackageMonth` — "Monthly package limit reached." |
+
+Every key in the table is prefixed `conversationInput.usageBanner.`. The unqualified keys
+`warningDay`, `warningWeek`, `warningMonth`, `reachedDay`, `reachedWeek` and `reachedMonth` SHALL NOT
+exist, nor `warningPackageWeek` and `reachedPackageWeek`, in the key table, the enum or `en.json`. A host that
+renders through `useUsageLimitBanner` SHALL define the 16 keys above in its translation bundle.
 
 The select-a-package state (requirement "Select-a-package state") uses one more full sentence,
 `conversationInput.usageBanner.selectPackage` — "Select a package in Settings to send messages." —
@@ -224,15 +267,33 @@ locale and timezone:
 - The value SHALL be wrapped in `<time dateTime={iso}>` and carry the full accessible expansion that `formatUsageResetTime` (`libs/chat-hooks/src/usage/usage-reset-time.ts`) already produces.
 - When `resetsAt` is absent or unparseable, the reset sentence is omitted and the period sentence renders alone.
 
-#### Scenario: Daily warning wording
+The kind affects the wording only: it changes neither the severity, nor the source row, nor the reset
+sentence, nor the live region of requirement "Banner accessibility, direction, and memoisation".
+
+#### Scenario: Daily token warning wording
 
 - **WHEN** the source row is `dayTokenStats` at 80% with `resetsAt` `2026-10-13T00:00:00Z` and the viewer is in GMT+3, locale `en`
-- **THEN** the banner reads "Daily limit 80% used. Resets at 3:00 AM GMT+3."
+- **THEN** the banner reads "Daily token limit 80% used. Resets at 3:00 AM GMT+3."
 
-#### Scenario: Monthly reached wording
+#### Scenario: Daily cost warning wording
+
+- **WHEN** the source row is `sources.account.dayCostStats` at 88% with `resetsAt` `2026-10-13T00:00:00Z` and the viewer is in GMT+3, locale `en`
+- **THEN** the banner reads "Daily cost limit 88% used. Resets at 3:00 AM GMT+3."
+
+#### Scenario: Monthly cost reached wording
 
 - **WHEN** the source row is `monthCostStats` at 100% with `resetsAt` `2026-11-01T00:00:00Z`, viewer in UTC
-- **THEN** the banner reads "Monthly limit reached. Resets on Nov 1." with the error variant
+- **THEN** the banner reads "Monthly cost limit reached. Resets on Nov 1." with the error variant
+
+#### Scenario: Package wording
+
+- **WHEN** the source row is the picked package's `windows.month` at 90%
+- **THEN** the banner reads "Monthly package limit 90% used." followed by the reset sentence
+
+#### Scenario: Token and cost limits are told apart
+
+- **WHEN** the selected deployment's `dayTokenStats` is at 100% and the account's `dayCostStats` is at 88%
+- **THEN** the banner shows the token row, "Daily token limit reached.", and never the unqualified "Daily limit"
 
 #### Scenario: Missing reset time
 
@@ -244,17 +305,23 @@ locale and timezone:
 - **WHEN** the banner renders a Warning
 - **THEN** it renders `UsageLimitBannerView` with `severity={UsageLimitBannerSeverity.Warning}`, the translated `limitText`, and an `onClose`
 
+#### Scenario: Old keys are gone
+
+- **WHEN** the key table, `ConversationInputUsageBannerI18nKeys` and `en.json` are read
+- **THEN** none of `warningDay`, `warningWeek`, `warningMonth`, `reachedDay`, `reachedWeek`, `reachedMonth`, `warningPackageWeek`, `reachedPackageWeek` is defined, and each of the 16 keys of the table is
+
 ### Requirement: Dismissal until the situation worsens
 
 Pressing the banner's close button SHALL hide it. The dismissal SHALL be
-recorded under the key `${deploymentId}:${period}:${severity}`, where period is
-`day`/`week`/`month` and severity is `warning`/`reached`. A source row that is a package row
-appends `:package` to that key, so dismissing a token or account warning does not hide a package
-warning of the same period and severity, and the reverse. The select-a-package state is recorded
+recorded under the key `${deploymentId}:${kind}:${period}:${severity}`, where kind is
+`token`/`cost`/`package` (the `UsageLimitKind` value of the source row), period is
+`day`/`week`/`month` and severity is `warning`/`reached`. The kind is part of the key, so dismissing a
+token warning does not hide a cost or a package warning of the same period and severity, and the
+reverse. The former `:package` suffix SHALL NOT exist. The select-a-package state is recorded
 under the single key `select-package`, independent of the deployment: once closed, it stays hidden
 until the page reloads. The banner SHALL stay
 hidden while the current source row produces the same key. It SHALL reappear
-when the key changes: another deployment is selected, another period becomes the
+when the key changes: another deployment is selected, another kind or period becomes the
 source row, or the severity rises from Warning to Reached. A Reached → Warning
 drop (after a reset) produces a new key and therefore also shows.
 
@@ -268,7 +335,7 @@ read through `useSyncExternalStore`. They SHALL NOT be written to
 
 #### Scenario: Stays dismissed as usage creeps up
 
-- **WHEN** the user dismisses a Daily 80% warning and usage then rises to 85% on the same day row
+- **WHEN** the user dismisses a Daily 80% warning and usage then rises to 85% on the same row
 - **THEN** the banner stays hidden
 
 #### Scenario: Reappears on escalation
@@ -285,6 +352,11 @@ read through `useSyncExternalStore`. They SHALL NOT be written to
 
 - **WHEN** the user switches to a deployment whose source row is over the threshold
 - **THEN** that deployment's banner shows, regardless of the earlier dismissal
+
+#### Scenario: Token and cost warnings are dismissed apart
+
+- **WHEN** the user closes a Daily token warning, and later the source row becomes the account's cost row with the same period and severity
+- **THEN** the cost warning is shown
 
 #### Scenario: Package and token warnings are dismissed apart
 
@@ -335,8 +407,8 @@ their behaviour cannot drift. `ConversationView` SHALL pass
 
 ### Requirement: Banner accessibility, direction, and memoisation
 
-- **Live region:** the banner's root SHALL have `role="status"`, overriding the kit's assertive `role="alert"` for both severities. `UsageLimitBannerView` sets the role, and the app does not override it. The banner appears on page load and after streaming, not in response to a user action, so it SHALL NOT interrupt the screen reader.
-- **Close button:** it is the kit's own and reachable by Tab. Its accessible name is owned by `@epam/ai-dial-ui-kit`. The kit exposes no label prop, so translating it is out of scope here and is recorded as a kit gap in `design.md`.
+- **Live region:** the app SHALL keep one polite `LiveRegion` mounted before and after any visible notice, including loading and dismissal. `UsageLimitBannerView` receives `isLiveRegion={false}` inside it, so the host region is the only announcement source and no assertive alert is introduced. The banner appears on page load and after streaming, not in response to a user action, so it SHALL NOT interrupt the screen reader.
+- **Close button:** the view's kit `CloseButton` is reachable by Tab and named through the host-provided close label. Dismissal removes the visible notice and its margin, not the host LiveRegion.
 - **Contrast and icons:** text contrast comes from the kit's Notification tokens. The warning and error icons are symmetric, so nothing is mirrored for RTL. Layout uses only logical properties.
 - **Memoisation:** the component SHALL be exported as `memo(UsageLimitBanner)`. Source-row selection and the formatted strings SHALL be computed with `useMemo` keyed on the DTO, threshold, locale, and `t`. The close handler SHALL be a `useCallback`.
 - **Observability:** none. No telemetry or metrics events are added.
@@ -370,24 +442,25 @@ using the effective spending limits mode it already resolves from the account us
   does get the rows of its slice.
 
 A package row is capped, scored and ranked with the rules of "Banner severity and source row", using the same
-threshold (`config.usageLimitsWarningThresholdPercent`). A day row maps to the Day period and a month row to the
-Month period. The hook renders the existing period and reset sentences through its own key table, so there are no
-new keys for these rows, and the dismissal rules apply unchanged.
+threshold (`config.usageLimitsWarningThresholdPercent`), and its kind is `UsageLimitKind.Package`. A day row maps
+to the Day period and a month row to the Month period. The hook renders the existing reset sentences, and the
+package kind's period sentences of "Banner rendering and wording" (`warningPackageDay`, `reachedPackageMonth`
+and so on), and the dismissal rules of "Dismissal until the situation worsens" apply with kind `package`.
 
 #### Scenario: Picked package near its month limit
 
 - **WHEN** the effective mode is `enforce`, the picked package's `windows.month` is `{ "used": 450, "total": 500 }`, every other row is lower, and the threshold is 75
-- **THEN** the banner shows the Warning severity for the Monthly period at 90%, with "Monthly limit 90% used."
+- **THEN** the banner shows the Warning severity for the Monthly period at 90%, with "Monthly package limit 90% used."
 
 #### Scenario: Day limit reached
 
 - **WHEN** the effective mode is `enforce` and the picked package's `windows.day` is `{ "used": 20, "total": 20 }`
-- **THEN** the banner shows "Daily limit reached." with the day reset sentence
+- **THEN** the banner shows "Daily package limit reached." with the day reset sentence
 
 #### Scenario: Slice of the selected model
 
 - **WHEN** the picked package has slices `gpt-4o` at $61 of $300 and `claude` at $290 of $300 for the month, and the selected deployment is `gpt-4o`
-- **THEN** no package row raises the banner; after the user selects `claude`, the banner shows "Monthly limit 97% used."
+- **THEN** no package row raises the banner; after the user selects `claude`, the banner shows "Monthly package limit 97% used."
 
 #### Scenario: Agent selected on a per-model package
 

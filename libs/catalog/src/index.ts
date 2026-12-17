@@ -98,6 +98,7 @@ export type {
   CardColors,
   CardProps,
   CatalogCardRenderProps,
+  CatalogFavoriteCardRenderProps,
   CardStyles,
   CardTypography,
 } from './models/card-props';

@@ -69,7 +69,6 @@ vi.mock('../../../hooks/budgets/useNotifyBudgetsAfterGeneration', () => ({
 
 vi.mock('react-router', () => ({
   useNavigate: () => routerMocks.navigate,
-  useParams: () => ({ '*': routerMocks.conversationId }),
   useLocation: () => ({
     state: routerMocks.state,
     pathname: `/conversations/${routerMocks.conversationId}`,
@@ -359,7 +358,6 @@ describe('Conversation', () => {
       ensureConnected: clientChannelMocks.ensureConnected,
       waitForChannel: clientChannelMocks.waitForChannel,
       notifyGenerationSettled: vi.fn(),
-      rememberConsentRefusal: vi.fn(),
     });
 
     mockUseConversations.mockReturnValue({
@@ -402,6 +400,42 @@ describe('Conversation', () => {
         setPendingStarterContext: vi.fn(),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any;
+    });
+  });
+
+  describe('ConversationPage — a name with literal percent escapes', () => {
+    it('loads the conversation by its path decoded exactly once', async () => {
+      routerMocks.conversationId = 'bkt/gpt-4o__50%2525%20done%252FQ1__r1';
+      mockGetConversation.mockResolvedValueOnce(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        makeConversation() as any,
+      );
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      await waitFor(() =>
+        expect(mockGetConversation).toHaveBeenCalledWith(
+          'bkt/gpt-4o__50%25 done%2FQ1__r1',
+          expect.anything(),
+        ),
+      );
+    });
+
+    it('loads a name with spaces by its plain path, as before', async () => {
+      routerMocks.conversationId = 'bkt/gpt-4o__My%20chat__r2';
+      mockGetConversation.mockResolvedValueOnce(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        makeConversation() as any,
+      );
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      await waitFor(() =>
+        expect(mockGetConversation).toHaveBeenCalledWith(
+          'bkt/gpt-4o__My chat__r2',
+          expect.anything(),
+        ),
+      );
     });
   });
 
@@ -655,6 +689,21 @@ describe('Conversation', () => {
             id: path.includes('claude') ? OTHER_ID : CONVERSATION_ID,
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
           }) as any,
+      );
+    });
+
+    it('hands the encoded route id to duplicate, like a panel row does', async () => {
+      const duplicateConversation = vi.fn().mockResolvedValue('bkt/copy');
+      withDuplicate(duplicateConversation);
+      routerMocks.conversationId = 'bkt/gpt-4o__50%2525%20done%252FQ1__r1';
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'duplicate' }),
+      );
+
+      expect(duplicateConversation).toHaveBeenCalledWith(
+        'bkt/gpt-4o__50%2525%20done%252FQ1__r1',
       );
     });
 
@@ -1345,7 +1394,6 @@ describe('Conversation', () => {
         ensureConnected: clientChannelMocks.ensureConnected,
         waitForChannel: clientChannelMocks.waitForChannel,
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       rerender(<ConversationPage />);
 
@@ -1356,7 +1404,6 @@ describe('Conversation', () => {
         ensureConnected: clientChannelMocks.ensureConnected,
         waitForChannel: clientChannelMocks.waitForChannel,
         notifyGenerationSettled: vi.fn(),
-        rememberConsentRefusal: vi.fn(),
       });
       rerender(<ConversationPage />);
 

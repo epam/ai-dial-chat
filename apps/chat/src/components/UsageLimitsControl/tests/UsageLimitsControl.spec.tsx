@@ -221,12 +221,11 @@ describe('UsageLimitsControl', () => {
           account: {
             dayCostStats: { used: 90, total: 100 },
             costObject: 'ORG',
-            budgets: [],
           },
         },
       });
 
-    it('lists no account cost group in enforce mode', async () => {
+    it('lists no account cost group in enforce mode for a cost object without budgets', async () => {
       setMode(SpendingLimitsMode.Enforce);
       withBudgetAccount();
       const user = userEvent.setup();

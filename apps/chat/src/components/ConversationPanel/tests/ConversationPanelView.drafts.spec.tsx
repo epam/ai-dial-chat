@@ -349,7 +349,7 @@ describe('ConversationPanelView draft markers', () => {
     );
     expect(screen.queryByText('(draft)')).toBeNull();
     expect(
-      window.sessionStorage.getItem('conversationDrafts:alice'),
+      window.sessionStorage.getItem('conversationDrafts:v2:alice'),
     ).toBeNull();
   });
 

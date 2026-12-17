@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CATALOG_CLASS } from '../../../constants/public-class-names';
 import { CreateMenuSheet } from '../CreateMenuSheet';
 
 const onPrompt = vi.fn();
@@ -45,6 +46,22 @@ const SearchableSheet = () => {
 describe('CreateMenuSheet', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('marks the menu and its search row with their public classes', async () => {
+    render(<SearchableSheet />);
+
+    const sheet = await screen.findByRole('dialog', { name: 'Create' });
+    const menu = within(sheet).getByRole('menu');
+    expect(menu.classList).toContain(CATALOG_CLASS.createMenu);
+
+    const searchInput = within(sheet).getByLabelText('Find');
+    // The public class is a styling contract; no Testing Library query reaches it.
+    // eslint-disable-next-line testing-library/no-node-access
+    const searchRow = searchInput.closest(`.${CATALOG_CLASS.createMenuSearch}`);
+    // The class sits on the search row itself, not on a wrapper of the menu.
+    expect(searchRow).not.toBeNull();
+    expect(searchRow?.contains(menu)).toBe(false);
   });
 
   it('renders each option as a menu item', async () => {

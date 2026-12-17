@@ -120,11 +120,11 @@ describe('ConversationPersistenceService', () => {
         },
       ],
       [
-        'keeps encoded separators inside a resource path segment',
+        'encodes a title that holds literal percent escapes exactly once',
         {
-          path: 'test-bucket/applications/catalog/Team%2FApp%20One__0.0.1__hello',
+          path: 'test-bucket/gpt-4o__50%25 done%2FQ1__r1',
           bucket: 'test-bucket',
-          subPath: 'applications/catalog/Team%2FApp%20One__0.0.1__hello',
+          subPath: 'gpt-4o__50%2525%20done%252FQ1__r1',
         },
       ],
     ])('%s', async (_name, { path, bucket, subPath }) => {
@@ -205,13 +205,37 @@ describe('ConversationPersistenceService', () => {
 
       expect(result.name).toBe('How does Docker networking work?');
     });
+
+    it('keeps literal percent escapes of a plain path in the filename-derived title', async () => {
+      vi.spyOn(
+        service['dialClient'].client,
+        'getConversation',
+      ).mockResolvedValue({
+        data: {
+          ...TEST_CONVERSATION,
+          name: '50%25 done%2FQ1',
+          llmNamingDone: false,
+        },
+      } as never);
+
+      const result = await service.getConversation(
+        'test-bucket/gpt-4o__50%25 done%2FQ1__r1',
+        'test-token',
+        'test-bucket',
+      );
+
+      expect(result.name).toBe('50%25 done%2FQ1');
+    });
   });
 
-  describe('encoded conversation resource paths — saveConversation', () => {
+  describe('plain conversation paths — saveConversation', () => {
+    /* The BFF receives a plain path; DIAL Core receives it encoded once. */
     const conversationPath =
-      'applications/catalog/Team%2FApp%20One__0.0.1__hello';
+      'applications/catalog/App One__0.0.1__50%25 done%2FQ1';
+    const coreConversationPath =
+      'applications/catalog/App%20One__0.0.1__50%2525%20done%252FQ1';
 
-    it('does not double-encode save paths', async () => {
+    it('encodes the plain save path once without decoding it first', async () => {
       const saveSpy = vi.spyOn(
         service['dialClient'].client,
         'saveConversation',
@@ -226,7 +250,7 @@ describe('ConversationPersistenceService', () => {
 
       expect(saveSpy).toHaveBeenCalledWith(
         'test-bucket',
-        conversationPath,
+        coreConversationPath,
         expect.any(Object),
       );
     });
@@ -256,7 +280,7 @@ describe('ConversationPersistenceService', () => {
 
       expect(saveSpy).toHaveBeenCalledWith(
         'test-bucket',
-        conversationPath,
+        coreConversationPath,
         expect.objectContaining({
           body: expect.objectContaining({
             name: 'Greeting',

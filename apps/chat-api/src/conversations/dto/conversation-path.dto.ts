@@ -4,7 +4,8 @@ import { IsNotProjectConversationLocator } from './not-project-conversation-loca
 
 export class ConversationPathDto {
   @ApiProperty({
-    description: 'Conversation path (uuid__name). May contain slashes.',
+    description:
+      'Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.',
     example: 'gpt-4o__My Conversation__UUID',
   })
   @IsString()

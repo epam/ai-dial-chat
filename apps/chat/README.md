@@ -644,7 +644,6 @@ Modern evergreen browsers: Chrome, Firefox, Safari, and Edge (latest).
 ## Related Documentation
 
 - [Architecture](../../docs/architecture.md)
-- [Technical Requirements](../../docs/technical-requirements.md)
 - [Chat API](../chat-api/README.md)
 - [Theme Customization](../../docs/theme-customization.md)
 - [Responses API Integration](../../docs/responses-api-integration.md)

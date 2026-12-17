@@ -1,5 +1,6 @@
 import type {
   UsageComparison,
+  UsageCondition,
   UsageExpr,
   UsageQuery,
 } from '../queries/usage-history.queries';
@@ -7,7 +8,7 @@ import type {
 /*
  * Runs a usage query document over rows held in memory, so that a test shows
  * which calls a document counts instead of comparing its text. It knows only
- * what the history and totals documents use and throws on anything else. It
+ * what the history, totals and daily sessions documents use and throws on anything else. It
  * ignores `sort` and `page`: the mapper ranks the rows itself, and no test
  * fills a page (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D6).
  */
@@ -91,7 +92,9 @@ const overGroup = (
     if (group.length === 0) throw new Error('A plain column needs a row');
     return scalar(expr, group[0], callerHash);
   }
-  if (expr.distinct) throw new Error('distinct is not supported');
+  if (expr.distinct && expr.name !== 'count') {
+    throw new Error('distinct is supported only on count');
+  }
   if (expr.name === 'to_string') {
     return toText(overGroup(expr.args[0], group, callerHash));
   }
@@ -105,6 +108,9 @@ const overGroup = (
   const values = group
     .map((row) => scalar(arg, row, callerHash))
     .filter((cell) => cell !== null);
+  if (expr.name === 'count' && expr.distinct) {
+    return new Set(values.map((cell) => cell.valueOf())).size;
+  }
   if (expr.name === 'sum') {
     return values.length === 0
       ? null
@@ -122,7 +128,7 @@ const overGroup = (
 const isNullLiteral = (expr: UsageExpr): boolean =>
   expr.type === 'value' && expr.value_type === 'null';
 
-const matches = (
+const compares = (
   { op, args }: UsageComparison,
   row: UsageRow,
   callerHash: string,
@@ -158,7 +164,30 @@ const matches = (
   }
 };
 
-/** The rows a usage query answers over `rows`, for the caller with `callerHash`. */
+/*
+ * A comparison, or conditions joined by `and`/`or` at any depth. A comparison
+ * with NULL counts as false, which keeps the same rows as SQL's NULL because
+ * the documents have no `not`.
+ */
+const matches = (
+  condition: UsageCondition,
+  row: UsageRow,
+  callerHash: string,
+): boolean => {
+  switch (condition.op) {
+    case 'and':
+      return condition.args.every((arg) => matches(arg, row, callerHash));
+    case 'or':
+      return condition.args.some((arg) => matches(arg, row, callerHash));
+    default:
+      return compares(condition, row, callerHash);
+  }
+};
+
+/**
+ * The rows a usage query answers over `rows`, for the caller with `callerHash`.
+ * They are cut at the page limit, as ADAS cuts them, but not sorted.
+ */
 export const evaluateUsageQuery = (
   query: UsageQuery,
   rows: readonly UsageRow[],
@@ -167,11 +196,7 @@ export const evaluateUsageQuery = (
   if (query.mode !== 'aggregate' || query.filter.op !== 'and') {
     throw new Error('Only aggregates over a conjunction are supported');
   }
-  const kept = rows.filter((row) =>
-    query.filter.args.every((comparison) =>
-      matches(comparison, row, callerHash),
-    ),
-  );
+  const kept = rows.filter((row) => matches(query.filter, row, callerHash));
   const keys = query.group_by.map((alias) => {
     const column = query.select.find((candidate) => candidate.as === alias);
     if (!column) throw new Error(`group_by names no column ${String(alias)}`);
@@ -186,12 +211,14 @@ export const evaluateUsageQuery = (
   }
   /* A global aggregate answers one row even over no row. */
   if (keys.length === 0 && groups.size === 0) groups.set('', []);
-  return [...groups.values()].map((group) =>
-    Object.fromEntries(
-      query.select.map(({ expr, as }) => [
-        as,
-        overGroup(expr, group, callerHash),
-      ]),
-    ),
-  );
+  return [...groups.values()]
+    .slice(0, query.page.limit)
+    .map((group) =>
+      Object.fromEntries(
+        query.select.map(({ expr, as }) => [
+          as,
+          overGroup(expr, group, callerHash),
+        ]),
+      ),
+    );
 };

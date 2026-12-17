@@ -14,7 +14,6 @@ import {
   mapDialHttpStatus,
 } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
-import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
 import { redactStackForLog } from '../common/utils/log-safe';
 import { readPublicationDisplayAuthor } from '../common/utils/user-display-name';
 import { DeploymentsService } from '../deployments/deployments.service';
@@ -39,6 +38,7 @@ import type { ConversationMessageDto } from './dto/conversation-message.dto';
 import { PublishConversationResultDto } from './dto/publish-conversation-result.dto';
 import { UnpublishConversationResultDto } from './dto/unpublish-conversation-result.dto';
 import { findActiveGeneration } from './generation/foreground-generation';
+import { toConversationRequestPath } from './utils/conversation.utils';
 import {
   assertModelNotHidden,
   getConversationModelId,
@@ -99,7 +99,7 @@ export class ConversationPublishService {
     author: string,
     rules?: PublishRuleDto[],
   ): Promise<PublishConversationResultDto> {
-    const encodedPath = encodeDialResourcePath(path);
+    const encodedPath = toConversationRequestPath(path);
     const sourceUrl = `${CONVERSATION_RESOURCE_PREFIX}/${bucket}/${encodedPath}`;
 
     /* Re-fetches the conversation's current title server-side, scoped to the
@@ -255,7 +255,7 @@ export class ConversationPublishService {
     author: string,
   ): Promise<UnpublishConversationResultDto> {
     const { at: accessToken, bucket } = user;
-    const encodedPath = encodeDialResourcePath(path);
+    const encodedPath = toConversationRequestPath(path);
     const sourceUrl = `${CONVERSATION_RESOURCE_PREFIX}/${bucket}/${encodedPath}`;
 
     /*
@@ -386,7 +386,7 @@ export class ConversationPublishService {
     bucket: string,
     path: string,
   ): Promise<PublishConversationResultDto[]> {
-    const encodedPath = encodeDialResourcePath(path);
+    const encodedPath = toConversationRequestPath(path);
     const sourceUrl = `${CONVERSATION_RESOURCE_PREFIX}/${bucket}/${encodedPath}`;
 
     return withCachedDialRequest({

@@ -543,8 +543,9 @@ the content.
 
 The control tokens were renamed for the role they fill instead of their opacity
 or their literal hue. **The old variable names are not honored anywhere** —
-neither `tools/tailwind/theme.css` nor the chains in `libs/*` (see
-[Styling libraries](#styling-libraries)) carry them as a fallback, so a theme
+neither `tools/tailwind/theme.css`, the chains in `libs/*` (see
+[Styling libraries](#styling-libraries)) nor `@epam/ai-dial-ui-kit`'s own
+stylesheet (since 0.15) carry them as a fallback, so a theme
 still on the old names renders the built-in light hex for every renamed token.
 Rename them.
 
@@ -565,10 +566,10 @@ Rename them.
 as `stroke-accent-alpha`. Move the value there.
 
 The focus ring variable is `stroke-focus` again. ui-kit 0.13 renamed it to
-`stroke-focus-black`; the kit now reads `--stroke-focus` first and keeps
-`--stroke-focus-black` only as its own fallback. `tools/tailwind/theme.css` and the
-`libs/*` chains read `--stroke-focus` alone, so a theme still setting
-`stroke-focus-black` recolors only the kit's focus rings. Rename it. The
+`stroke-focus-black`. The kit, `tools/tailwind/theme.css` and the `libs/*`
+chains all read `--stroke-focus` alone — the kit dropped its
+`--stroke-focus-black` fallback in 0.15 — so a theme still setting
+`stroke-focus-black` recolors no focus ring at all. Rename it. The
 Tailwind class moved back with it (`outline-focus-black` → `outline-focus`).
 
 ### `stroke-focus-blue` → `stroke-accent-focus`

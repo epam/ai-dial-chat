@@ -1,6 +1,6 @@
 # Tasks
 
-Slicing strategy: vertical. Slice 1 delivers the card slot end to end (context, `AttachmentCard`, export, README); slice 2 adds the list hooks one lib at a time, each with its own test; slice 3 checks the architecture guard and RTL. Items marked done are already implemented on branch `feat/attachment-card-slot` and verified as stated; all items are done. Adopting the API in a host (pg-chat) is a separate change in that repository.
+Slicing strategy: vertical. Slice 1 delivers the card slot end to end (context, `AttachmentCard`, export, README); slice 2 adds the list hooks one lib at a time, each with its own test; slice 3 checks the architecture guard and RTL. Items marked done are already implemented on branch `feat/attachment-card-slot` and verified as stated; all items are done. Adopting the API in an external host is a separate change in that repository.
 
 ## 1. Card slot in `attachment-input`
 
@@ -27,5 +27,5 @@ Slicing strategy: vertical. Slice 1 delivers the card slot end to end (context, 
 ## 3. Documentation and architecture guard
 
 - [x] 3.1 Document each option in the README of its lib (`libs/attachment-input`, `libs/source-panel`, `libs/projects`, `libs/conversation-messages`), and verify `npm run validate:docs` passes.
-- [x] 3.2 Architecture guard for the touched libs: verify by search that `libs/attachment-input`, `libs/projects`, `libs/source-panel` and `libs/conversation-messages` contain no hardcoded `/api` path, generated-client or server-api import, app context, auth or storage access, feature flag, route knowledge or host name introduced by this change, and that no string in them mentions pg-chat. Record the command and its empty result in the pull request description.
+- [x] 3.2 Architecture guard for the touched libs: verify by search that `libs/attachment-input`, `libs/projects`, `libs/source-panel` and `libs/conversation-messages` contain no hardcoded `/api` path, generated-client or server-api import, app context, auth or storage access, feature flag, route knowledge or host name introduced by this change, and that no string in them names an external host. Record the command and its empty result in the pull request description.
 - [x] 3.3 RTL check: verify the diff adds no physical-direction utility (`ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`) in `libs/**`, with `git diff origin/development -- libs | grep -E '^\+.*\b(ml|mr|pl|pr|left|right)-'` returning nothing. No i18n keys are added, so `en.json` is untouched.

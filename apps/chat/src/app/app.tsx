@@ -40,7 +40,7 @@ import { MIN_CONTENT_AREA_WIDTH } from '../constants/layout';
 import {
   getConversationRoute,
   isConversationPagePath,
-  normalizeConversationId,
+  getRouteConversationId,
 } from '../constants/routes';
 import {
   AttachmentCanvasI18nKeys,
@@ -289,19 +289,11 @@ const App: FC = () => {
      rendered canvas there is no Exit button, so the page must show too. */
   const isCanvasFullWidth =
     isCanvasRendered && isCanvasOpen && isCanvasFullWidthRequested && !isMobile;
-  const activeConversationId = useMemo(() => {
-    const prefix = `${ROUTES.Conversations}/`;
-    if (!pathname.startsWith(prefix)) return;
-
-    const id = pathname.slice(prefix.length);
-    if (!id) return;
-
-    try {
-      return normalizeConversationId(decodeURIComponent(id));
-    } catch {
-      return normalizeConversationId(id);
-    }
-  }, [pathname]);
+  /* Encoded like the list ids `conversationIdsMatch` compares it with. */
+  const activeConversationId = useMemo(
+    () => getRouteConversationId(pathname) ?? undefined,
+    [pathname],
+  );
 
   const switchToMyChatsOnNavRef = useRef(false);
   const [panelRequestedFilter, setPanelRequestedFilter] = useState<
