@@ -17,9 +17,6 @@ export const EXTERNAL_SERVICE_SIGNIN_METHOD = 'external-service/signin';
 /** Method name for a mid-completion resource-consent question. */
 export const RESOURCE_CONSENT_METHOD = 'resource/consent';
 
-/** Duration of a provider-owned, per-tab resource-consent refusal. */
-export const CONSENT_REFUSAL_MEMORY_MS = 10 * 60_000;
-
 /** Kind of interaction a pending client-channel event asks for. */
 export enum PendingSigninEventKind {
   /** A `toolset/signin` request. */

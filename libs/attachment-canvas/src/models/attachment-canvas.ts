@@ -365,7 +365,7 @@ export interface AttachmentCanvasColors {
   mcpAppDividerColor?: string;
   /** MCP App version text color in the panel title. Defaults to `--text-secondary`. */
   mcpAppVersionColor?: string;
-  /** Bottom border color of the panel header. Defaults to `--stroke-tertiary`. */
+  /** Panel header border color when a host adds a border through `panelStyles.headerClassName`. Defaults to `--stroke-tertiary`. */
   headerBorder?: string;
   /** Focus outline color of the XLSX formula value field. Defaults to `--stroke-focus`. */
   focusOutline?: string;

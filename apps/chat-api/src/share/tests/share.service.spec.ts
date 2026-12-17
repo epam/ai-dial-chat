@@ -33,12 +33,18 @@ describe('ShareService (facade)', () => {
     const { service, shareInvitationService } = makeService();
     const dto = { itemId: 'gpt-4o', access: [] } as never;
 
-    const result = await service.createShareLink('token', 'bucket', dto);
+    const result = await service.createShareLink(
+      'token',
+      'bucket',
+      dto,
+      'user-sub',
+    );
 
     expect(shareInvitationService.createShareLink).toHaveBeenCalledWith(
       'token',
       'bucket',
       dto,
+      'user-sub',
     );
     expect(result).toBe('create-share-link-result');
   });
@@ -58,8 +64,29 @@ describe('ShareService (facade)', () => {
       'invitation-id',
       'user-sub',
       'bucket',
+      undefined,
     );
     expect(result).toBe('accept-invitation-result');
+  });
+
+  it('forwards the itemId hint of the link to acceptInvitation', async () => {
+    const { service, shareInvitationService } = makeService();
+
+    await service.acceptInvitation(
+      'token',
+      'invitation-id',
+      'user-sub',
+      'bucket',
+      'applications/owner-bucket/Helper__1.0.0',
+    );
+
+    expect(shareInvitationService.acceptInvitation).toHaveBeenCalledWith(
+      'token',
+      'invitation-id',
+      'user-sub',
+      'bucket',
+      'applications/owner-bucket/Helper__1.0.0',
+    );
   });
 
   it('delegates discardShared to ShareManagementService', async () => {

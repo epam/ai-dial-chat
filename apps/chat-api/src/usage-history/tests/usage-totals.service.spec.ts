@@ -341,7 +341,8 @@ describe('UsageTotalsService', () => {
       expect(logs.error).toHaveBeenCalledWith(
         'Usage totals (month) unavailable: DIAL Analytics was unreachable',
       );
-      expect(logged()).not.toContain('503');
+      /* Whole number only: the refused URL's ephemeral port may contain 503 (45503). */
+      expect(logged()).not.toMatch(/\b503\b/);
       expect(logged()).not.toContain('Exception');
     });
 

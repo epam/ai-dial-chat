@@ -27,6 +27,7 @@ import {
 } from '../types';
 
 interface RowState extends ResourceConsentInterruptRow {
+  queuedEventIds: string[];
   channelId?: string | null;
   loadController?: AbortController;
   reportResult: ReportClientChannelDtoResultEnum;
@@ -150,6 +151,7 @@ export const useResourceConsentInterrupt = (
         row = {
           id: event.askingAppId,
           eventIds: [],
+          queuedEventIds: [],
           access: [ResourceAccess.Read, ResourceAccess.Write],
           isAdminConsented: false,
           isLoading: true,
@@ -163,11 +165,24 @@ export const useResourceConsentInterrupt = (
         rowStatesRef.current.set(row.id, row);
         row.eventIds.push(event.id);
         load(row);
-      } else if (!row.eventIds.includes(event.id)) {
-        row.eventIds.push(event.id);
+      } else if (
+        !row.eventIds.includes(event.id) &&
+        !row.queuedEventIds.includes(event.id)
+      ) {
+        if (
+          row.reportResult === ReportClientChannelDtoResultEnum.Denied &&
+          (row.isProcessing || row.isReportRetry)
+        ) {
+          row.queuedEventIds.push(event.id);
+        } else {
+          row.eventIds.push(event.id);
+        }
       }
     }
     for (const [application, row] of rowStatesRef.current) {
+      row.queuedEventIds = row.queuedEventIds.filter((id) =>
+        pendingIds.has(id),
+      );
       if (!applications.has(application) && !row.isProcessing) {
         row.loadController?.abort();
         rowStatesRef.current.delete(application);
@@ -224,17 +239,28 @@ export const useResourceConsentInterrupt = (
         row.isReportRetry = true;
         row.error = ResourceConsentRowError.ReportFailed;
       } else {
-        rowStatesRef.current.delete(row.id);
         setAnnouncement({
           kind: row.hasExpiredReport
             ? ResourceConsentAnnouncementKind.Expired
             : row.resolution,
           name: optionsRef.current.getApplicationName?.(row.id) ?? row.id,
         });
+        if (row.queuedEventIds.length) {
+          row.eventIds = row.queuedEventIds;
+          row.queuedEventIds = [];
+          row.isReportRetry = false;
+          row.error = undefined;
+          row.hasExpiredReport = false;
+          row.reportResult = ReportClientChannelDtoResultEnum.Denied;
+          row.resolution = ResourceConsentAnnouncementKind.Refused;
+          load(row);
+        } else {
+          rowStatesRef.current.delete(row.id);
+        }
       }
       publish();
     },
-    [isCurrent, publish],
+    [isCurrent, load, publish],
   );
 
   const allow = useCallback(
@@ -265,8 +291,8 @@ export const useResourceConsentInterrupt = (
     [isCurrent, publish, report],
   );
 
-  const deny = useCallback(
-    async (rowId: string, remember: boolean) => {
+  const refuse = useCallback(
+    async (rowId: string) => {
       const row = rowStatesRef.current.get(rowId);
       if (!row || !isCurrent(row) || row.isProcessing || row.isReportRetry)
         return;
@@ -276,19 +302,17 @@ export const useResourceConsentInterrupt = (
       row.reportResult = ReportClientChannelDtoResultEnum.Denied;
       row.resolution = ResourceConsentAnnouncementKind.Refused;
       row.error = undefined;
-      if (remember) optionsRef.current.rememberConsentRefusal(row.id);
       publish();
       await report(row);
     },
     [isCurrent, publish, report],
   );
 
-  const refuse = useCallback((rowId: string) => deny(rowId, true), [deny]);
   const declineAll = useCallback(async () => {
     await Promise.all(
-      Array.from(rowStatesRef.current.keys(), (rowId) => deny(rowId, false)),
+      Array.from(rowStatesRef.current.keys(), (rowId) => refuse(rowId)),
     );
-  }, [deny]);
+  }, [refuse]);
   const retryLoad = useCallback(
     (rowId: string) => {
       const row = rowStatesRef.current.get(rowId);

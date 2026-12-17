@@ -6,6 +6,7 @@ import {
   describeUpstreamFailureForLog,
   redactStackForLog,
 } from '../common/utils/log-safe';
+import { safeDecodeURIComponent } from '../common/utils/uri';
 import { DialClientService } from '../dial/dial-client.service';
 import { toUploadBody } from '../dial/upload-body';
 import {
@@ -329,11 +330,19 @@ export class UserConfigService {
       ? config.projects.pinnedIds
       : config.conversations.pinnedIds;
 
+    /*
+     * A pinned id may be stored in a different encoding than the one sent
+     * now (DIAL Core keeps `:`, `&` and friends raw; `encodeURIComponent`
+     * escapes them), so ids are matched after decoding each once.
+     */
+    const target = safeDecodeURIComponent(resourceId);
+    const matches = (id: string) => safeDecodeURIComponent(id) === target;
     if (isPinned) {
-      if (!ids.includes(resourceId)) ids.push(resourceId);
+      if (!ids.some(matches)) ids.push(resourceId);
     } else {
-      const index = ids.indexOf(resourceId);
-      if (index !== -1) ids.splice(index, 1);
+      for (let index = ids.length - 1; index >= 0; index -= 1) {
+        if (matches(ids[index])) ids.splice(index, 1);
+      }
     }
 
     await this.writeConfig(

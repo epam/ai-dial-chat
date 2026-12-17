@@ -36,9 +36,12 @@ export interface AcceptShareInvitationError {
 export interface UseAcceptShareInvitationOptions {
   /** Invitation id from the opened share link; nothing is accepted while it is `undefined`. */
   invitationId: string | undefined;
-  /** Already-configured call that accepts the invitation in DIAL Core. */
+  /** The item the opened link was created for (its `item` query value); sent with the accept request so an invitation that holds several resources lands on that item. Omitted for a link without one. */
+  itemId?: string;
+  /** Already-configured call that accepts the invitation in DIAL Core; receives the link's `itemId` hint when there is one. */
   acceptInvitation: (
     invitationId: string,
+    itemId?: string,
   ) => Promise<AcceptInvitationResponseDto>;
   /** Refreshes the host's lists after the accept and before the shared summaries are merged. Skipped when omitted. */
   refreshLists?: (response: AcceptInvitationResponseDto) => Promise<unknown>;

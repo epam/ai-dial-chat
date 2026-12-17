@@ -28,7 +28,7 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import { conversationIdsMatch } from '../../utils/conversation-id-match';
+import { matchesPanelConversationId } from '../../utils/conversation-id-match';
 import {
   getPublishFolderLabel,
   getUnpublishedNotification,
@@ -134,7 +134,7 @@ export const useConversationSharingDialogs = ({
 
         if (
           panelActiveConversationId != null &&
-          conversationIdsMatch(idToUnshare, panelActiveConversationId)
+          matchesPanelConversationId(idToUnshare, panelActiveConversationId)
         ) {
           navigate(ROUTES.Root);
         }

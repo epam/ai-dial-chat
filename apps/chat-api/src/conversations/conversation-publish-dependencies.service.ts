@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
-import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
 import { describeErrorForLog } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import {
@@ -8,6 +7,7 @@ import {
   ResourceDependencyDto,
 } from '../publish/dto/resource-dependency.dto';
 import { collectConversationDependencies } from './utils/conversation-dependencies.util';
+import { toConversationRequestPath } from './utils/conversation.utils';
 
 /**
  * Lists the direct dependencies of a conversation that are not in the public
@@ -37,7 +37,7 @@ export class ConversationPublishDependenciesService {
     try {
       const result = await this.dialClient.client.getConversation(
         bucket,
-        encodeDialResourcePath(path),
+        toConversationRequestPath(path),
         { headers: getBearerAuthHeaders(accessToken) },
       );
       if (result.error != null || result.data == null) {

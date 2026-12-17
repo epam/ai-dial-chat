@@ -183,12 +183,12 @@ The `ProjectView` header SHALL render, in inline order:
   - `IconPin` and `labels.pinLabel` when unpinned, `IconPinOff` (a crossed-out `IconPin` drawn in `libs/projects/src/components/IconPinOff/IconPinOff.ts`, since Tabler has none) and `labels.unpinLabel` when pinned, so the label names the action and shows the state; it has no `aria-pressed`, because a pressed state would contradict a label that already changes;
   - while `isPinPending` it is `aria-disabled` and ignores activation but stays focusable, so keyboard focus is not dropped to `<body>`;
   - it calls `onTogglePin`;
-- a Publish `NeutralButton` (`IconWorldShare`, `labels.publishLabel`) and an Edit `NeutralButton` (`IconPencilMinus`, `labels.editLabel`), when their callbacks are supplied;
-- a ⋮ `ActionMenu` (`@epam/ai-dial-chat-shared`) triggered by a `GhostIconButton` named `labels.moreActionsLabel`: the kit `Dropdown` on tablet and desktop, and on a phone (`useIsPhone`, below 768px) a bottom sheet titled `labels.moreActionsLabel` and closed by `labels.closeLabel` (default `'Close'`), with items Share (when `onShare`, `IconShare`), Download (`IconDownload`) and Delete (when `onDelete`, `IconTrashX`, danger). Every item carries its icon, and Publish and Edit keep theirs in the mobile menu. The dropdown is keyboard-operable: Enter, Space and the arrow keys come from the kit.
+- a Share `GhostButton` (`IconShare`, `labels.shareLabel`), styled like Pin, and an Edit `NeutralButton` (`IconPencilMinus`, `labels.editLabel`), when their callbacks are supplied;
+- a ⋮ `ActionMenu` (`@epam/ai-dial-chat-shared`) triggered by a `GhostIconButton` named `labels.moreActionsLabel`: the kit `Dropdown` on tablet and desktop, and on a phone (`useIsPhone`, below 768px) a bottom sheet titled `labels.moreActionsLabel` and closed by `labels.closeLabel` (default `'Close'`), with items Publish (when `onPublish`, `IconWorldShare`) or Unpublish (when `onUnpublish`, `IconWorldOff`), Download (`IconDownload`) and Delete (when `onDelete`, `IconTrashX`, danger). Publish and Unpublish are mutually exclusive, with Unpublish taking precedence. Every item carries its icon. Share and Edit remain desktop header buttons. The dropdown is keyboard-operable: Enter, Space and the arrow keys come from the kit.
 
 The header has a bottom border (`--pv-border`) on `desktop` only; on `mobile` it has none, and the stacked Details panel's top border is the divider below the main column.
 
-On `mobile`, Publish and Edit move into the ⋮ menu (before Share). The lib renders both placements and hides one through the `mobile:` / `desktop:` variants; only the ⋮ menu's presentation (dropdown or sheet) reads `useIsPhone`.
+On `mobile`, Pin, Edit and Share move into the ⋮ menu. Publish or Unpublish remains in the menu at every width, after Pin on mobile and before Edit and Share. The lib renders both placements and hides one through the `mobile:` / `desktop:` variants; only the ⋮ menu's presentation (dropdown or sheet) reads `useIsPhone`.
 
 `ProjectViewPage` wires the callbacks:
 
@@ -196,7 +196,8 @@ On `mobile`, Publish and Edit move into the ⋮ menu (before Share). The lib ren
 - `onEdit` navigates to `getProjectEditRoute(id)`;
 - `onTogglePin` calls `setPinnedProject(id, !isPinned)` from `useUserConfig()` and, once it succeeds, raises the project pin success notification of `entity-operation-notifications` ("Pinned to chat panel" / "Unpinned from chat panel" naming the project);
 - `onDownload` downloads the archive (see the actions requirement);
-- `onShare` opens `ProjectShareOverlay`, which portals to the body and makes the rest of the page `inert` while it is open; `onPublish` opens `PublishProjectPanelContainer`, which mounts on the first open and loads the project's publish history on each open, so a folder already holding the project is flagged;
+- `onShare` opens `ProjectShareOverlay`, which portals to the body and makes the rest of the page `inert` while it is open;
+- DIAL Chat omits `onPublish` until project publishing is supported, in both the page and pinned sidebar menu. The page SHALL keep no unreachable publish-panel import, state, callbacks or chat-count bookkeeping. Other hosts may still supply the reusable `ProjectView.onPublish` callback;
 - `onDelete` opens the delete confirmation.
 
 Every handler is memoised with `useCallback`.
@@ -214,7 +215,12 @@ Every handler is memoised with `useCallback`.
 #### Scenario: Mobile collapses secondary actions
 
 - **WHEN** the viewport is in the `mobile` range
-- **THEN** Publish and Edit are not in the header row, and are the first items of the ⋮ menu
+- **THEN** Pin, Share and Edit are not in the header row and are offered in the ⋮ menu; reusable Publish or Unpublish stays in that menu at every width
+
+#### Scenario: Desktop promotes Share and keeps publication in the menu
+
+- **WHEN** a host supplies Share, Publish and Edit callbacks on desktop
+- **THEN** Share uses the Pin-style header button, Edit remains beside it, and Publish is only a menu item
 
 ### Requirement: The Details panel shows description, instructions and context
 
@@ -340,21 +346,22 @@ States are checked in the table's order, so `isAccessDenied` wins over `hasError
 
 Changing the access in the popover requests a new link, as for catalog entities (`useShareLink`). A link already handed out keeps the permissions it was created with, and the existing revoke flow removes every recipient's access.
 
-**Where Share opens.** The owner reaches the popover from two places, both gated on `canManage`: Share in the view page's ⋮ menu, and Share in the ⋮ menu of the project's row in the sidebar's Pinned section (`sidebar-pinned-project-chats`), which lists pinned projects only. The Projects page card offers no Share (see `projects-page-ui`).
+**Where Share opens.** The owner reaches the popover from two places, both gated on `canManage`: Share in the view page's desktop header (its ⋮ menu on mobile), and Share in the ⋮ menu of the project's row in the sidebar's Pinned section (`sidebar-pinned-project-chats`), which lists pinned projects only. The Projects page card offers no Share (see `projects-page-ui`).
 
 **Access only grows through links.** Accepting a link adds its permissions to the ones the recipient already holds: DIAL Core stores the union, so an editor who accepts a Can view link stays an editor. DIAL Core's revoke cannot target one recipient. To take edit access away, the owner chooses Revoke access (see `project-remove-from-list`), which removes every recipient's access, and then shares a new Can view link with the people who should keep reading the project.
 
-**Publish.** `PublishProjectPanelContainer` is rendered with `projectId`, `projectName`, `conversationCount`, `onClose` and `returnFocusRef` (the Publish trigger).
+**Publish.** DIAL Chat SHALL offer no Publish action on the project page or pinned-project sidebar until supported. The standalone panel and reusable callback remain available for other integrations; the page SHALL NOT retain unreachable publish wiring.
 
 **Gating.** The page reads two flags from the loaded `ProjectDetailsDto`:
 
 | Callback passed to `ProjectView` | Passed when |
 | --- | --- |
 | `onEdit` | `project.canEdit` |
-| `onPublish`, `onShare`, `onDelete` | `project.canManage` |
+| `onShare`, `onDelete` | `project.canManage` |
+| `onPublish` | omitted while project publishing is unsupported |
 | `onTogglePin`, `onDownload`, `onContextFileClick`, `onContextFileDownload` | always |
 
-`PublishProjectPanelContainer` mounts only while `project.canManage`, as `ProjectShareOverlay` and `ProjectDeleteConfirmation` open only through `onShare` and `onDelete`. So a recipient with edit access (`canEdit: true`, `canManage: false`) sees Edit, and neither Publish, Share nor Delete.
+`ProjectShareOverlay` and `ProjectDeleteConfirmation` open only through the gated `onShare` and `onDelete` callbacks. No publish panel is mounted from either DIAL entry point. So a recipient with edit access (`canEdit: true`, `canManage: false`) sees Edit, and neither Publish, Share nor Delete.
 
 New `en.json` keys, with matching `ShareI18nKeys` members:
 
@@ -414,6 +421,11 @@ Every key SHALL exist in every locale file.
 - **WHEN** the user activates a context card on the view page
 - **THEN** no browser download starts, and the file opens in the canvas
 
+#### Scenario: Unsupported Publish is absent from both owner menus
+
+- **WHEN** an owner opens their project page or pinned-project sidebar menu
+- **THEN** neither offers Publish, while Share, Edit, Delete and eligible Unpublish retain their existing eligibility
+
 ### Requirement: Projects can be published through the standalone publish panel
 
 `PublishProjectPanelContainer` (`apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx`) SHALL follow the structure of `PublishConversationPanelContainer`:
@@ -421,11 +433,11 @@ Every key SHALL exist in every locale file.
 - `StandalonePublishPanel` from `@epam/ai-dial-publish-panel`;
 - `usePublishFolders` and `usePublishErrorNotification`.
 
-It submits through `publishCatalogEntity({ entityType: CatalogPublishEntityType.Project, entityId: projectId, publishCatalogEntityDto })` from `apps/chat/src/server-api/publish.api.ts`. On success it calls `notifyOperationSuccess(NotifiableEntity.Project, EntityOperation.PublishRequested, { name })`, then the optional `onPublished?: () => void` prop, which `ProjectViewPage` uses to re-fetch the project's publish state (see `project-unpublish-flow`). Its strings come from `projects.publish.*` keys, plus the shared publish keys where they exist.
+It submits through `publishCatalogEntity({ entityType: CatalogPublishEntityType.Project, entityId: projectId, publishCatalogEntityDto })` from `apps/chat/src/server-api/publish.api.ts`. On success it calls `notifyOperationSuccess(NotifiableEntity.Project, EntityOperation.PublishRequested, { name })`, then the optional `onPublished?: () => void` prop, which an integration may use to refresh its publish state. DIAL Chat currently exposes no entry point to this panel. Its strings come from `projects.publish.*` keys, plus the shared publish keys where they exist.
 
 `CatalogPublishEntityType` in `libs/chat-hooks/src/catalog/publish.ts` SHALL gain `'project'`. `CatalogEntityType` in `libs/chat-shared` is not changed.
 
-The page passes `onPublish` only once the project's publish state has settled with no live folder; a public copy offers Unpublish in its place, while the owner's personal project keeps Publish whether or not it has a published copy (see `project-unpublish-flow`).
+The reusable standalone panel SHALL retain its contract, but DIAL Chat's project page and pinned-project sidebar SHALL NOT offer Publish until supported. Eligible existing public copies continue to offer Unpublish through the project page's menu (see `project-unpublish-flow`).
 
 **Chats warning.** DIAL Core publishes a project as a whole, `conversations/` included. When `conversationCount > 0`, the container renders a kit `Notification` with the warning variant through `StandalonePublishPanel`'s `renderSummary`, after the resource title, so `libs/publish-panel` is not changed.
 
@@ -435,6 +447,7 @@ The page passes `onPublish` only once the project's publish state has settled wi
 
 #### Scenario: Publish request
 
+- **GIVEN** an integration renders the standalone panel
 - **WHEN** the user selects a folder and submits
 - **THEN** `POST /api/v1/catalog/project/{encoded id}/publish` is sent, and a "publish requested" toast is shown
 
@@ -560,7 +573,7 @@ The project view page and `ProjectView` SHALL meet the following contract.
 - The delete confirmation is a labeled dialog (`DeleteConfirmationDrawer`, whose title names it); its close control, Cancel, Escape and a backdrop press are blocked while the delete is in flight.
 - Context search results are announced through the `aria-live` status.
 - Every Tabler icon uses `stroke={DIAL_KIT_ICON_STROKE}` and `aria-hidden`.
-- Focus returns to the Publish or ⋮ trigger when the publish panel or share popover closes.
+- Focus returns to the Share button or mobile ⋮ trigger when the share popover closes. Publication actions, if supplied by another host, are reached through the menu rather than a standalone header button.
 - Text colours in the lib's `var(--token, #hex)` fallbacks reach 7:1.
 
 **Memoisation:**
@@ -582,7 +595,7 @@ The project view page and `ProjectView` SHALL meet the following contract.
 #### Scenario: Keyboard reaches every action
 
 - **WHEN** a keyboard user tabs through the header
-- **THEN** Back, Pin, Publish, Edit and the ⋮ menu receive focus in order, and the menu items are reachable with the arrow keys
+- **THEN** Back, Pin, Share, Edit and the ⋮ menu receive focus in order on desktop, when their callbacks are supplied, and the menu items are reachable with the arrow keys
 
 ### Requirement: Observability of project view actions
 

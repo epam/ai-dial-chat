@@ -9,7 +9,7 @@ import { type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConversationView from '../ConversationView';
 
-const DRAFTS_KEY = 'conversationDrafts:alice';
+const DRAFTS_KEY = 'conversationDrafts:v2:alice';
 
 const mocks = vi.hoisted(() => ({
   items: [
@@ -235,6 +235,30 @@ describe('ConversationView drafts', () => {
     await waitFor(async () =>
       expect((await textbox()).value).toBe('half a thought'),
     );
+  });
+
+  /*
+   * A scheduler writes the body id as plain text, so a name holding a literal
+   * `%25` or `%2F` must not reach the draft store, which decodes once: the
+   * draft is kept under the route id, which the list's panel id matches.
+   */
+  it('keys the draft by the route id, not a plain scheduler body id', async () => {
+    const user = userEvent.setup();
+    const scheduledRun = {
+      ...conversationA,
+      id: 'bucket/.scheduler/s1/gpt-4o__50%25 done%2FQ1__r1',
+    } as Conversation;
+    const view = renderView({
+      conversation: scheduledRun,
+      draftConversationId:
+        'bucket/.scheduler/s1/gpt-4o__50%2525%20done%252FQ1__r1',
+    });
+    await user.type(await textbox(), 'follow up');
+    view.unmount();
+
+    expect(Object.keys(storedDrafts())).toEqual([
+      'bucket/.scheduler/s1/gpt-4o__50%25 done%2FQ1__r1',
+    ]);
   });
 
   it('keeps a separate draft for each conversation', async () => {

@@ -13,6 +13,7 @@ import { UsageHistoryService } from '../usage-history.service';
 import {
   adas,
   BUDGET,
+  BUDGET_INSTANCE,
   executed,
   NOW,
   OWN_ROWS,
@@ -21,6 +22,7 @@ import {
   ROOT_NESTED_EXAMPLE,
   ROOT_QUERIES,
   rows,
+  SCHEMA_WITH_ASSIGNMENT,
   SCHEMA_WITH_BUDGET,
   SCHEMA_WITH_CLIENT,
   SCHEMA_WITH_ROOT,
@@ -144,6 +146,79 @@ describe('UsageHistoryService', () => {
       expect(executed(analytics)).toEqual([]);
       expect(logged()).toContain('no budget columns');
       expect(logged()).toContain('`sensitive` clearance');
+    });
+
+    describe('named by its instance id', () => {
+      const instanceHistory = () =>
+        service.getUsageHistory(
+          TOKEN,
+          UsageHistoryPeriod.Month,
+          BUDGET_INSTANCE,
+        );
+      const warnings = (): string[] =>
+        logs[2].mock.calls.map(([line]: unknown[]) => String(line));
+
+      it('narrows every query to the instance and echoes only the id', async () => {
+        analytics.setHandler(adas({ schema: SCHEMA_WITH_ASSIGNMENT }));
+
+        const result = await instanceHistory();
+
+        expect(result.available).toBe(true);
+        expect(result.budget).toEqual({
+          budget: 'engineering/alice',
+          breakdown: 'model',
+        });
+        expect(filters().length).toBeGreaterThan(0);
+        for (const filter of filters()) {
+          expect(filter).toContain(
+            '{"op":"eq","args":[{"type":"field","name":"budget_assignment"},{"type":"value","value_type":"string","value":"engineering/alice"}]}',
+          );
+          expect(filter).toContain(OWN_ROWS);
+          expect(filter).not.toContain('budget_cost_object');
+        }
+      });
+
+      it('answers budget_unsupported, names the column and runs no query when the log hides the assignment and there is no rollup', async () => {
+        analytics.setHandler(adas({ schema: SCHEMA_WITH_BUDGET }));
+
+        await expect(instanceHistory()).resolves.toEqual({
+          available: false,
+          reason: 'budget_unsupported',
+        });
+        expect(executed(analytics)).toEqual([]);
+        expect(warnings()).toHaveLength(1);
+        expect(warnings()[0]).toContain('Usage history (month)');
+        expect(warnings()[0]).toContain('does not list budget_assignment;');
+        expect(warnings()[0]).toContain('`*` grant on dial_usage_log');
+        expect(logged()).not.toContain('engineering/alice');
+
+        await expect(budgetHistory()).resolves.toMatchObject({
+          available: true,
+          budget: BUDGET,
+        });
+      });
+
+      it('does not need the cost object column', async () => {
+        const { fields } = SCHEMA_WITH_ASSIGNMENT.body as {
+          fields: { name: string }[];
+        };
+        analytics.setHandler(
+          adas({
+            schema: {
+              status: 200,
+              body: {
+                fields: fields.filter(
+                  ({ name }) => name !== 'budget_cost_object',
+                ),
+              },
+            },
+          }),
+        );
+
+        await expect(instanceHistory()).resolves.toMatchObject({
+          available: true,
+        });
+      });
     });
 
     it.each([

@@ -1,4 +1,7 @@
-import { DeploymentItemDtoTypeEnum } from '@epam/ai-dial-chat-api-client';
+import {
+  DeploymentItemDtoTypeEnum,
+  type UserBudgetDto,
+} from '@epam/ai-dial-chat-api-client';
 import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { useUsageData } from '@epam/ai-dial-chat-hooks/utils';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
@@ -21,6 +24,8 @@ import {
   advancePastSkeletonDelay,
   advancePastSkeletonMinDuration,
   expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  queryBusyRegion,
 } from '../../../../../../../tools/testing/skeleton.mjs';
 import { UsageI18nKeys } from '../../../../constants/translation-keys';
 import {
@@ -31,6 +36,7 @@ import { useDeployments } from '../../../../context/DeploymentsContext';
 import { useNotification } from '../../../../context/NotificationContext';
 import { createDeploymentsContextValue } from '../../../../context/tests/deployments-context-mock';
 import { createNotificationContextValue } from '../../../../context/tests/notification-context-mock';
+import { useUserBudgetsContext } from '../../../../context/UserBudgetsContext';
 import UsageTab from '../UsageTab';
 
 /* Components here render without AppConfigProvider; resolve icons without a themes base URL. */
@@ -53,16 +59,16 @@ const { modelLimitsSectionSpy, cardGroupSpy, cardGroupRendering } = vi.hoisted(
  * labels are only distinguishable once `{{dateTime}}` is interpolated, and
  * every other key in this file still resolves to its own name.
  */
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, params?: Record<string, unknown>) => {
-      if (params?.dateTime != null) return `${key}|${params.dateTime}`;
-      if (params?.models != null) return `${key}|${params.models}`;
-      return key;
-    },
-    i18n: { language: 'en', changeLanguage: vi.fn() },
-  }),
-}));
+vi.mock('react-i18next', () => {
+  /* Stable, as the real `t` is, so an effect keyed on `t` does not re-run on every render. */
+  const t = (key: string, params?: Record<string, unknown>) => {
+    if (params?.dateTime != null) return `${key}|${params.dateTime}`;
+    if (params?.models != null) return `${key}|${params.models}`;
+    return key;
+  };
+  const i18n = { language: 'en', changeLanguage: vi.fn() };
+  return { useTranslation: () => ({ t, i18n }) };
+});
 
 vi.mock(
   '../../../../context/AppConfigContext',
@@ -75,6 +81,10 @@ vi.mock('../../../../context/DeploymentsContext', () => ({
 
 vi.mock('../../../../context/NotificationContext', () => ({
   useNotification: vi.fn(),
+}));
+
+vi.mock('../../../../context/UserBudgetsContext', () => ({
+  useUserBudgetsContext: vi.fn(),
 }));
 
 vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
@@ -138,10 +148,30 @@ const mockUseFeatureFlag = vi.mocked(useFeatureFlag);
 const mockUseAppConfig = vi.mocked(useAppConfig);
 const mockUseDeployments = vi.mocked(useDeployments);
 const mockUseNotification = vi.mocked(useNotification);
+const mockUseUserBudgetsContext = vi.mocked(useUserBudgetsContext);
+const reloadBudgets = vi.fn();
 const mockUseUsageData = vi.mocked(useUsageData);
 const showNotification = vi.fn();
 
 const usableStats = { used: 1, total: 10 };
+
+type BudgetsContextValue = ReturnType<typeof useUserBudgetsContext>;
+
+/* A settled provider holding no budgets: what a page sees once the first read succeeded. */
+const budgetsContextValue = (
+  overrides: Partial<BudgetsContextValue> = {},
+): BudgetsContextValue => ({
+  budgets: [],
+  selectedBudget: null,
+  budgetMandatory: false,
+  costObject: undefined,
+  hasLoaded: true,
+  loadError: undefined,
+  reload: reloadBudgets,
+  saveDefaultBudget: vi.fn(),
+  notifyGenerationCompleted: vi.fn(),
+  ...overrides,
+});
 
 describe('UsageTab', () => {
   beforeEach(() => {
@@ -155,6 +185,7 @@ describe('UsageTab', () => {
     mockUseNotification.mockReturnValue(
       createNotificationContextValue(showNotification),
     );
+    mockUseUserBudgetsContext.mockReturnValue(budgetsContextValue());
   });
 
   const lastCardGroupProps = () =>
@@ -817,16 +848,20 @@ describe('UsageTab', () => {
     });
 
     const UNLIMITED = 2 ** 63;
-    const charged = {
+    const charged: UserBudgetDto = {
+      budget: 'ORG/org-wide',
       costObject: 'ORG',
-      policy: 'org-wide',
+      default: false,
       displayName: 'Organization-wide',
-      object: '*',
-      day: { used: 1, total: 10 },
-      month: { used: 20, total: 200 },
+      packages: ['*'],
+      windows: {
+        day: { used: 1, total: 10 },
+        month: { used: 20, total: 200 },
+      },
     };
-    const otherProject = {
+    const otherProject: UserBudgetDto = {
       ...charged,
+      budget: 'project-a/org-wide',
       costObject: 'project-a',
       displayName: 'Project A',
     };
@@ -837,12 +872,22 @@ describe('UsageTab', () => {
       } as unknown as ReturnType<typeof useAppConfig>);
     };
 
+    /* The usage body of a Core that no longer sends `budgets`. */
     const withUsage = (usage: Record<string, unknown>) => {
       mockUseUsageData.mockReturnValue({
         usage,
         isLoading: false,
         usageError: undefined,
       });
+    };
+
+    const withBudgets = (
+      budgets: UserBudgetDto[],
+      overrides: Partial<BudgetsContextValue> = {},
+    ) => {
+      mockUseUserBudgetsContext.mockReturnValue(
+        budgetsContextValue({ budgets, ...overrides }),
+      );
     };
 
     const budgetsRegion = () =>
@@ -926,6 +971,23 @@ describe('UsageTab', () => {
       };
     };
 
+    /* State-backed provider value, so a read that settles re-renders the tab. */
+    const mockBudgetsContextState = (initial: Partial<BudgetsContextValue>) => {
+      let setValue: (next: BudgetsContextValue) => void = () => undefined;
+      mockUseUserBudgetsContext.mockImplementation(() => {
+        const [value, setState] = useState(() => budgetsContextValue(initial));
+        setValue = setState;
+        return value;
+      });
+      return {
+        settle: (next: Partial<BudgetsContextValue>) => {
+          act(() => {
+            setValue(budgetsContextValue(next));
+          });
+        },
+      };
+    };
+
     it('keeps a drawn cost card skeleton for its minimum time when a shadow page falls back to off', () => {
       vi.useFakeTimers();
       cardGroupRendering.isReal = true;
@@ -963,13 +1025,9 @@ describe('UsageTab', () => {
       ).toBeNull();
       expect(screen.queryByRole('note')).toBeNull();
 
+      withBudgets([otherProject], { costObject: 'ORG' });
       usageData.settle({
-        usage: {
-          deployments: {},
-          ...legacyStats,
-          costObject: 'ORG',
-          budgets: [otherProject],
-        },
+        usage: { deployments: {}, ...legacyStats, costObject: 'ORG' },
         isLoading: false,
         usageError: undefined,
       });
@@ -992,12 +1050,8 @@ describe('UsageTab', () => {
 
     it('renders no budget in off mode, even when Core reports budgets', () => {
       configureMode(SpendingLimitsMode.Off);
-      withUsage({
-        deployments: {},
-        ...legacyStats,
-        costObject: 'ORG',
-        budgets: [charged],
-      });
+      withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+      withBudgets([charged], { costObject: 'ORG' });
 
       render(<UsageTab />);
 
@@ -1008,12 +1062,8 @@ describe('UsageTab', () => {
 
     it('adds the charged budgets with the not-enforced notice in shadow mode', () => {
       configureMode(SpendingLimitsMode.Shadow);
-      withUsage({
-        deployments: {},
-        ...legacyStats,
-        costObject: 'ORG',
-        budgets: [charged, otherProject],
-      });
+      withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+      withBudgets([charged, otherProject]);
 
       render(<UsageTab />);
 
@@ -1042,14 +1092,64 @@ describe('UsageTab', () => {
       expect(lastPeriodStatuses().month.status).toBe('running-low');
     });
 
+    it('lists a budget kept per object as one item per slice, in slice order', () => {
+      configureMode(SpendingLimitsMode.Shadow);
+      withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+      const slice = (name: string, used: number) => ({
+        slice: name,
+        windows: {
+          day: { used, total: 10 },
+          month: { used: used * 2, total: 100 },
+        },
+      });
+      withBudgets([
+        {
+          ...charged,
+          windows: undefined,
+          slices: [slice('gpt-4o', 1), slice('claude', 3)],
+        },
+      ]);
+
+      render(<UsageTab />);
+
+      const groups = within(budgetsRegion() as HTMLElement).getAllByRole(
+        'group',
+        { name: 'Organization-wide' },
+      );
+      expect(groups).toHaveLength(2);
+    });
+
+    it('lists the budgets when only the budgets response carries the cost object', () => {
+      configureMode(SpendingLimitsMode.Shadow);
+      withUsage({ deployments: {}, ...legacyStats });
+      withBudgets([charged], { costObject: 'ORG' });
+
+      render(<UsageTab />);
+
+      const region = budgetsRegion() as HTMLElement;
+      expect(
+        within(region).getByRole('group', { name: 'Organization-wide' }),
+      ).toBeTruthy();
+    });
+
+    it('lists the budgets from the usage cost object when the budgets response has none', () => {
+      configureMode(SpendingLimitsMode.Shadow);
+      withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+      withBudgets([charged]);
+
+      render(<UsageTab />);
+
+      expect(
+        within(budgetsRegion() as HTMLElement).getByRole('group', {
+          name: 'Organization-wide',
+        }),
+      ).toBeTruthy();
+    });
+
     it('renders no budgets section in shadow mode without a charged budget', () => {
       configureMode(SpendingLimitsMode.Shadow);
-      withUsage({
-        deployments: {},
-        ...legacyStats,
-        costObject: 'ORG',
-        budgets: [otherProject],
-      });
+      withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+      withBudgets([otherProject]);
 
       render(<UsageTab />);
 
@@ -1058,12 +1158,8 @@ describe('UsageTab', () => {
 
     it('shows only the budgets, with no role cost card, in enforce mode', () => {
       configureMode(SpendingLimitsMode.Enforce);
-      withUsage({
-        deployments: {},
-        ...legacyStats,
-        costObject: 'ORG',
-        budgets: [charged],
-      });
+      withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+      withBudgets([charged]);
 
       render(<UsageTab />);
 
@@ -1087,8 +1183,8 @@ describe('UsageTab', () => {
         weekCostStats: { used: 9, total: UNLIMITED },
         monthCostStats: { used: 9, total: UNLIMITED },
         costObject: 'ORG',
-        budgets: [charged],
       });
+      withBudgets([charged]);
 
       render(<UsageTab />);
 
@@ -1103,12 +1199,8 @@ describe('UsageTab', () => {
 
     it('withholds the role cost from the header indicators in enforce mode', () => {
       configureMode(SpendingLimitsMode.Enforce);
-      withUsage({
-        deployments: {},
-        ...legacyStats,
-        costObject: 'ORG',
-        budgets: [charged],
-      });
+      withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+      withBudgets([charged]);
 
       render(<UsageTab />);
 
@@ -1133,8 +1225,8 @@ describe('UsageTab', () => {
         deployments: { 'gpt-4o': { monthTokenStats: { used: 1, total: 10 } } },
         monthCostStats: { used: 100, total: 100 },
         costObject: 'ORG',
-        budgets: [charged],
       });
+      withBudgets([charged]);
 
       render(<UsageTab />);
 
@@ -1146,12 +1238,8 @@ describe('UsageTab', () => {
 
     it('renders the no-budget state in enforce mode without a charged budget', () => {
       configureMode(SpendingLimitsMode.Enforce);
-      withUsage({
-        deployments: {},
-        ...legacyStats,
-        costObject: 'ORG',
-        budgets: [otherProject],
-      });
+      withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+      withBudgets([otherProject]);
 
       render(<UsageTab />);
 
@@ -1163,14 +1251,16 @@ describe('UsageTab', () => {
       expect(within(region).queryByRole('group')).toBeNull();
     });
 
-    it('falls back to off when Core reports no cost object', () => {
+    it('falls back to off, with the role cost cards, when Core reports no cost object', () => {
       configureMode(SpendingLimitsMode.Enforce);
-      withUsage({ deployments: {}, ...legacyStats, budgets: [] });
+      withUsage({ deployments: {}, ...legacyStats });
+      withBudgets([]);
 
       render(<UsageTab />);
 
       expect(budgetsRegion()).toBeNull();
       expect(cardGroupSpy).toHaveBeenCalled();
+      expect(screen.getAllByText(UsageI18nKeys.TodayTitle)).not.toHaveLength(0);
       expect(lastPeriodStatuses().month.status).toBe('running-low');
     });
 
@@ -1187,11 +1277,8 @@ describe('UsageTab', () => {
           ],
         }),
       );
-      withUsage({
-        deployments: {},
-        costObject: 'ORG',
-        budgets: [{ ...charged, object: ['gpt-4o', 'unknown-model'] }],
-      });
+      withUsage({ deployments: {}, costObject: 'ORG' });
+      withBudgets([{ ...charged, packages: ['gpt-4o', 'unknown-model'] }]);
 
       render(<UsageTab />);
 
@@ -1200,6 +1287,358 @@ describe('UsageTab', () => {
           `${UsageI18nKeys.BudgetsCoveredModels}|GPT-4o, unknown-model`,
         ),
       ).toBeTruthy();
+    });
+
+    describe('budgets reads', () => {
+      it('asks the provider for one reload when the page opens', () => {
+        configureMode(SpendingLimitsMode.Shadow);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        withBudgets([charged]);
+
+        const { rerender } = render(<UsageTab />);
+        rerender(<UsageTab />);
+
+        expect(reloadBudgets).toHaveBeenCalledOnce();
+      });
+
+      it('renders the listed budgets at once, with no skeleton, while the reload on open runs', () => {
+        vi.useFakeTimers();
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        withBudgets([charged]);
+
+        render(<UsageTab />);
+        advancePastSkeletonDelay();
+
+        expect(
+          screen.getByRole('group', { name: 'Organization-wide' }),
+        ).toBeTruthy();
+        expect(queryBusyRegion()).toBeNull();
+        expect(screen.queryByText(UsageI18nKeys.BudgetsLoading)).toBeNull();
+        expect(reloadBudgets).toHaveBeenCalledOnce();
+      });
+
+      it('renders the model table while the first budgets read is still in flight', () => {
+        vi.useFakeTimers();
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        withBudgets([], { hasLoaded: false });
+
+        render(<UsageTab />);
+        advancePastSkeletonDelay();
+
+        expect(lastModelLimitsProps().isLoading).toBe(false);
+        expect(
+          screen.getByText(UsageI18nKeys.ModelLimitsEmptyState),
+        ).toBeTruthy();
+        expect(screen.getByText(UsageI18nKeys.BudgetsLoading)).toBeTruthy();
+        expect(
+          screen.queryByText(UsageI18nKeys.BudgetsEnforceEmpty),
+        ).toBeNull();
+      });
+
+      it('holds the first budgets read behind the skeleton until it has met its minimum time', () => {
+        vi.useFakeTimers();
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({
+          hasLoaded: false,
+          costObject: 'ORG',
+        });
+
+        expectDrawnSkeletonLifecycle({
+          renderLoading: () => render(<UsageTab />),
+          settle: () =>
+            budgetsContext.settle({ budgets: [charged], costObject: 'ORG' }),
+          loadingLabel: UsageI18nKeys.BudgetsLoading,
+          crossfade: true,
+          querySettled: () =>
+            screen.queryByRole('group', { name: 'Organization-wide' }),
+        });
+      });
+
+      it('shows no skeleton for a first budgets read that ends within the show delay', () => {
+        vi.useFakeTimers();
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({
+          hasLoaded: false,
+          costObject: 'ORG',
+        });
+
+        expectFastLoadWithoutSkeleton({
+          renderLoading: () => render(<UsageTab />),
+          settle: () =>
+            budgetsContext.settle({ budgets: [charged], costObject: 'ORG' }),
+          loadingLabel: UsageI18nKeys.BudgetsLoading,
+          querySettled: () =>
+            screen.queryByRole('group', { name: 'Organization-wide' }),
+        });
+      });
+    });
+
+    describe('budgets read failures', () => {
+      const failure = new Error('budgets down');
+
+      it('shows the notification and the table, but no section and no empty state, when the first read fails in enforce', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        expect(showNotification).not.toHaveBeenCalled();
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(budgetsRegion()).toBeNull();
+        expect(
+          screen.queryByText(UsageI18nKeys.BudgetsEnforceEmpty),
+        ).toBeNull();
+        expect(showNotification).toHaveBeenCalledOnce();
+        expect(showNotification).toHaveBeenCalledWith(
+          expect.objectContaining({
+            variant: NotificationVariant.Error,
+            message: UsageI18nKeys.FullLoadError,
+          }),
+        );
+        expect(
+          screen.getByText(UsageI18nKeys.ModelLimitsEmptyState),
+        ).toBeTruthy();
+        expect(lastModelLimitsProps().isLoading).toBe(false);
+      });
+
+      it('keeps the cost cards and the table, and renders no section, when the first read fails in shadow', () => {
+        configureMode(SpendingLimitsMode.Shadow);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(budgetsRegion()).toBeNull();
+        expect(screen.getAllByText(UsageI18nKeys.TodayTitle)).not.toHaveLength(
+          0,
+        );
+        expect(
+          screen.getByText(UsageI18nKeys.ModelLimitsEmptyState),
+        ).toBeTruthy();
+        expect(showNotification).toHaveBeenCalledOnce();
+      });
+
+      it('keeps the listed budgets and shows the notification when a reload fails', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({
+          budgets: [charged],
+          costObject: 'ORG',
+        });
+        render(<UsageTab />);
+        expect(showNotification).not.toHaveBeenCalled();
+
+        budgetsContext.settle({
+          budgets: [charged],
+          costObject: 'ORG',
+          loadError: failure,
+        });
+
+        expect(
+          within(budgetsRegion() as HTMLElement).getByRole('group', {
+            name: 'Organization-wide',
+          }),
+        ).toBeTruthy();
+        expect(showNotification).toHaveBeenCalledOnce();
+      });
+
+      it('keeps the section hidden, with no skeleton, while a reload follows a failed first read, until a read succeeds', () => {
+        vi.useFakeTimers();
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        /* A reset reload is in flight: the provider keeps the error until it settles. */
+        advancePastSkeletonDelay();
+
+        expect(budgetsRegion()).toBeNull();
+        expect(queryBusyRegion()).toBeNull();
+        expect(screen.queryByText(UsageI18nKeys.BudgetsLoading)).toBeNull();
+        expect(
+          screen.queryByText(UsageI18nKeys.BudgetsEnforceEmpty),
+        ).toBeNull();
+
+        budgetsContext.settle({
+          hasLoaded: true,
+          budgets: [charged],
+          costObject: 'ORG',
+        });
+        advancePastSkeletonMinDuration();
+
+        expect(
+          within(budgetsRegion() as HTMLElement).getByRole('group', {
+            name: 'Organization-wide',
+          }),
+        ).toBeTruthy();
+        expect(showNotification).toHaveBeenCalledOnce();
+      });
+
+      /*
+       * Tracks the toasts on screen the way the real stack does: a show adds an
+       * entry, a dismiss removes it, so "one notification" means one entry.
+       */
+      const trackNotifications = () => {
+        let visible: string[] = [];
+        showNotification.mockImplementation((options: { id?: string }) => {
+          const id = options.id ?? `generated-${visible.length}`;
+          visible = [...visible, id];
+          return id;
+        });
+        mockUseNotification.mockReturnValue(
+          createNotificationContextValue(showNotification, {
+            dismissNotification: (id: string) => {
+              visible = visible.filter((entry) => entry !== id);
+            },
+          }),
+        );
+        return {
+          visible: () => visible,
+          closeAll: () => {
+            visible = [];
+          },
+        };
+      };
+
+      const usageOk = {
+        usage: { deployments: {}, ...legacyStats, costObject: 'ORG' },
+        isLoading: false,
+        usageError: undefined,
+      };
+
+      it('shows no notification for a failed budgets read when the effective mode is off', () => {
+        configureMode(SpendingLimitsMode.Off);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(showNotification).not.toHaveBeenCalled();
+        expect(budgetsRegion()).toBeNull();
+        expect(cardGroupSpy).toHaveBeenCalled();
+        expect(screen.getAllByText(UsageI18nKeys.TodayTitle)).not.toHaveLength(
+          0,
+        );
+      });
+
+      it('shows no notification when Core reports no cost object, so the mode falls back to off', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats });
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(showNotification).not.toHaveBeenCalled();
+      });
+
+      it('waits for the usage load to settle before notifying about a budgets failure that landed first', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        const notifications = trackNotifications();
+        const usageData = mockLoadingUsageData();
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+        expect(showNotification).not.toHaveBeenCalled();
+
+        usageData.settle(usageOk);
+
+        expect(notifications.visible()).toHaveLength(1);
+        expect(budgetsRegion()).toBeNull();
+      });
+
+      it('keeps one notification on screen when the budgets read fails before the usage read does', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        const notifications = trackNotifications();
+        const usageData = mockLoadingUsageData();
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        usageData.settle(usageOk);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+        expect(notifications.visible()).toHaveLength(1);
+
+        usageData.settle({ ...usageOk, usageError: new Error('usage down') });
+
+        expect(notifications.visible()).toHaveLength(1);
+      });
+
+      it('keeps one notification on screen when the usage read fails before the budgets read does', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        const notifications = trackNotifications();
+        const usageData = mockLoadingUsageData();
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        usageData.settle({ ...usageOk, usageError: new Error('usage down') });
+        expect(notifications.visible()).toHaveLength(1);
+
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(notifications.visible()).toHaveLength(1);
+      });
+
+      it('notifies about a budgets failure after the usage read recovered from its own failure', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        const notifications = trackNotifications();
+        const usageData = mockLoadingUsageData();
+        const budgetsContext = mockBudgetsContextState({ hasLoaded: false });
+        render(<UsageTab />);
+        usageData.settle({
+          usage: undefined,
+          isLoading: false,
+          usageError: new Error('usage down'),
+        });
+        expect(notifications.visible()).toHaveLength(1);
+        notifications.closeAll();
+
+        usageData.settle(usageOk);
+        expect(notifications.visible()).toHaveLength(0);
+        budgetsContext.settle({ hasLoaded: false, loadError: failure });
+
+        expect(notifications.visible()).toHaveLength(1);
+      });
+
+      it('does not replay an error from before the page opened', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        withBudgets([], { hasLoaded: false, loadError: failure });
+
+        render(<UsageTab />);
+
+        expect(showNotification).not.toHaveBeenCalled();
+        /* The open-time reload is about to retry, so the page waits instead of hiding the section. */
+        expect(budgetsRegion()).toBeTruthy();
+        expect(
+          screen.queryByText(UsageI18nKeys.BudgetsEnforceEmpty),
+        ).toBeNull();
+      });
+
+      it('notifies for a read that fails after the page opened over an older error', () => {
+        configureMode(SpendingLimitsMode.Enforce);
+        withUsage({ deployments: {}, ...legacyStats, costObject: 'ORG' });
+        const budgetsContext = mockBudgetsContextState({
+          hasLoaded: false,
+          loadError: failure,
+        });
+        render(<UsageTab />);
+
+        budgetsContext.settle({
+          hasLoaded: false,
+          loadError: new Error('still down'),
+        });
+
+        expect(showNotification).toHaveBeenCalledOnce();
+        expect(budgetsRegion()).toBeNull();
+      });
     });
 
     describe('reset boundary', () => {
@@ -1214,7 +1653,18 @@ describe('UsageTab', () => {
         vi.useRealTimers();
       });
 
-      it('re-fetches once at a budget reset that comes before every card reset', () => {
+      const budgetWithResets = (
+        dayResetsAt: string,
+        monthResetsAt = '2026-10-01T00:00:00Z',
+      ): UserBudgetDto => ({
+        ...charged,
+        windows: {
+          day: { used: 1, total: 10, resetsAt: dayResetsAt },
+          month: { used: 1, total: 10, resetsAt: monthResetsAt },
+        },
+      });
+
+      it('re-fetches the usage once and reloads the budgets once at a budget reset that comes before every card reset', () => {
         configureMode(SpendingLimitsMode.Shadow);
         const budgetReset = '2026-09-15T22:00:00Z';
         withUsage({
@@ -1225,26 +1675,60 @@ describe('UsageTab', () => {
             resetsAt: '2026-09-16T00:00:00Z',
           },
           costObject: 'ORG',
-          budgets: [
-            {
-              ...charged,
-              day: { used: 1, total: 10, resetsAt: budgetReset },
-              month: { used: 1, total: 10, resetsAt: '2026-10-01T00:00:00Z' },
-            },
-          ],
         });
+        withBudgets([budgetWithResets(budgetReset)]);
 
         render(<UsageTab />);
         const tokens = () => [
           ...new Set(mockUseUsageData.mock.calls.map((call) => call[2])),
         ];
         expect(tokens()).toEqual([0]);
+        expect(reloadBudgets).toHaveBeenCalledTimes(1);
 
         act(() => {
           vi.advanceTimersByTime(Date.parse(budgetReset) - NOW + 10_000);
         });
 
         expect(tokens()).toEqual([0, 1]);
+        expect(reloadBudgets).toHaveBeenCalledTimes(2);
+      });
+
+      it('still re-fetches once when a budgets response lands inside the settle window of an elapsed boundary', () => {
+        configureMode(SpendingLimitsMode.Shadow);
+        const budgetReset = '2026-09-15T22:00:00Z';
+        withUsage({
+          deployments: {},
+          dayCostStats: {
+            used: 1,
+            total: 10,
+            resetsAt: '2026-09-16T00:00:00Z',
+          },
+          costObject: 'ORG',
+        });
+        const budgetsContext = mockBudgetsContextState({
+          budgets: [budgetWithResets(budgetReset)],
+          costObject: 'ORG',
+        });
+        render(<UsageTab />);
+        const tokens = () => [
+          ...new Set(mockUseUsageData.mock.calls.map((call) => call[2])),
+        ];
+
+        act(() => {
+          vi.advanceTimersByTime(Date.parse(budgetReset) - NOW + 2_000);
+        });
+        expect(tokens()).toEqual([0]);
+
+        budgetsContext.settle({
+          budgets: [budgetWithResets('2026-09-16T22:00:00Z')],
+          costObject: 'ORG',
+        });
+        act(() => {
+          vi.advanceTimersByTime(4_000);
+        });
+
+        expect(tokens()).toEqual([0, 1]);
+        expect(reloadBudgets).toHaveBeenCalledTimes(2);
       });
 
       it('does not re-fetch at a hidden role cost reset in enforce mode', () => {
@@ -1255,14 +1739,8 @@ describe('UsageTab', () => {
           deployments: {},
           dayCostStats: { used: 1, total: 10, resetsAt: roleCostReset },
           costObject: 'ORG',
-          budgets: [
-            {
-              ...charged,
-              day: { used: 1, total: 10, resetsAt: budgetReset },
-              month: { used: 1, total: 10, resetsAt: '2026-10-01T00:00:00Z' },
-            },
-          ],
         });
+        withBudgets([budgetWithResets(budgetReset)]);
 
         render(<UsageTab />);
         const tokens = () => [
@@ -1274,6 +1752,7 @@ describe('UsageTab', () => {
         });
 
         expect(tokens()).toEqual([0]);
+        expect(reloadBudgets).toHaveBeenCalledTimes(1);
 
         act(() => {
           vi.advanceTimersByTime(
@@ -1282,6 +1761,7 @@ describe('UsageTab', () => {
         });
 
         expect(tokens()).toEqual([0, 1]);
+        expect(reloadBudgets).toHaveBeenCalledTimes(2);
       });
     });
   });

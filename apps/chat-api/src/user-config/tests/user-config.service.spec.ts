@@ -1126,6 +1126,37 @@ describe('UserConfigService', () => {
       );
     });
 
+    it.each([
+      ['unpins an id pinned in a different encoding', false, []],
+      [
+        'does not pin the same id twice in a different encoding',
+        true,
+        ['conversations/bucket/gpt-4o__a:b__r1'],
+      ],
+    ])('%s', async (_name, isPinned, expected) => {
+      makeSingleDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify(
+          v7Config({
+            conversations: {
+              pinnedIds: ['conversations/bucket/gpt-4o__a:b__r1'],
+            },
+          }),
+        ),
+      });
+      const uploadSpy = makeUploadSpy(service);
+      await service.updatePin(
+        'conversations/bucket/gpt-4o__a%3Ab__r1',
+        isPinned,
+        'token',
+        'bucket',
+      );
+      const uploaded = await getUploadedConfig(uploadSpy);
+      expect((uploaded as UserConfig).conversations.pinnedIds).toEqual(
+        expected,
+      );
+    });
+
     it('is a no-op unpin when id is not in the list', async () => {
       makeSingleDownloadSpy(service, {
         ok: true,

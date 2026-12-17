@@ -41,6 +41,8 @@ export class ScheduledTaskRunDto {
   durationSeconds?: number;
 
   @ApiPropertyOptional({
+    description:
+      'Conversation resource url of the run, each path segment percent-encoded once (the form of a conversation list id).',
     example:
       'conversations/bucket/.scheduler/sched_123/dial-chathub-v2-gemini-3.5-flash__123123123123123__run_9f2a',
   })

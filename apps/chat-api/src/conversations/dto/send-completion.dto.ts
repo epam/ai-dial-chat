@@ -35,7 +35,7 @@ export class SendCompletionDto {
 
   @ApiProperty({
     description:
-      'Conversation path ({deploymentId}__{name}__{uuid}). May contain slashes.',
+      'Plain conversation path (not percent-encoded), {deploymentId}__{name}__{uuid}. May contain slashes.',
     example: 'gpt-4o__My Conversation__cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8',
   })
   @IsString()
