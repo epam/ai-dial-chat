@@ -137,7 +137,7 @@ export interface UseDialFileListingResult {
     created: CreateFolderResponseDto,
     inheritedPermissions?: string[],
   ) => void;
-  /** Forces the listing effect to re-fetch the currently browsed folder. */
+  /** Forces the listing effect to re-fetch the currently browsed folder and re-runs the active search, if any. */
   bumpRetry: () => void;
   /**
    * Drops the named root rows from the Shared tab's cached listing, so an
@@ -219,6 +219,8 @@ export const useDialFileListing = ({
   const [searchResults, setSearchResults] = useState<DialFile[] | null>(null);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchCancelRef = useRef<(() => void) | null>(null);
+  /** Folder path of the search whose results are on screen, `null` when none can be re-run. */
+  const activeSearchFolderRef = useRef<string | null>(null);
   const expandingApiPathsRef = useRef<Set<string>>(new Set());
   /*
    * Folder api paths whose last expand fetch failed — excluded from auto-retry
@@ -257,6 +259,7 @@ export const useDialFileListing = ({
     }
     searchCancelRef.current?.();
     searchCancelRef.current = null;
+    activeSearchFolderRef.current = null;
     setSearchResults(null);
     setIsSearching(false);
     setExpandedPaths(new Set());
@@ -470,11 +473,68 @@ export const useDialFileListing = ({
     [rootLabel],
   );
 
+  /**
+   * Fetches the unfiltered recursive listing under `searchFolderPath` into `searchResults`.
+   * A refresh keeps the results already shown on failure instead of showing an empty list.
+   * @param searchFolderPath - bucket-relative folder the search is scoped to
+   * @param isRefresh - true when re-running an active search; on failure the shown results are kept if there are any
+   */
+  const loadSearchResults = useCallback(
+    (searchFolderPath: string, isRefresh: boolean) => {
+      searchCancelRef.current?.();
+      let cancelled = false;
+      searchCancelRef.current = () => {
+        cancelled = true;
+      };
+      setIsSearching(true);
+      const runSearch = async (): Promise<void> => {
+        try {
+          const { items: searchItems } = await fetchForSearch(
+            filesApi,
+            activeTab,
+            bucket,
+            searchFolderPath,
+            sharedRootMetaRef.current,
+          );
+          if (cancelled) return;
+          const scope =
+            activeTab === DialFileManagerTabs.Shared
+              ? buildSharedSearchScope(
+                  rootLabel,
+                  searchFolderPath,
+                  sharedRootMetaRef.current,
+                )
+              : undefined;
+          setSearchResults(
+            searchItems.map((item) =>
+              mapSearchItem(item, item.bucket ?? bucket, rootLabel, scope),
+            ),
+          );
+        } catch {
+          if (!cancelled) {
+            setSearchResults((previous) =>
+              isRefresh && previous != null ? previous : [],
+            );
+          }
+        } finally {
+          if (!cancelled) setIsSearching(false);
+        }
+      };
+      void runSearch();
+    },
+    [activeTab, bucket, filesApi, rootLabel],
+  );
+
   const retry = useCallback(() => {
     setRetryCounter((c) => c + 1);
   }, []);
 
-  const bumpRetry = retry;
+  const bumpRetry = useCallback(() => {
+    retry();
+    if (activeSearchFolderRef.current != null) {
+      loadSearchResults(activeSearchFolderRef.current, true);
+    }
+  }, [retry, loadSearchResults]);
 
   const invalidateFolders = useCallback(
     (apiPaths: string[]) => {
@@ -760,6 +820,7 @@ export const useDialFileListing = ({
     }
     searchCancelRef.current?.();
     searchCancelRef.current = null;
+    activeSearchFolderRef.current = null;
     setSearchResults(null);
     setIsSearching(false);
   }, []);
@@ -779,6 +840,7 @@ export const useDialFileListing = ({
       searchCancelRef.current = null;
 
       if (!query.trim()) {
+        activeSearchFolderRef.current = null;
         setSearchResults(null);
         setIsSearching(false);
         return;
@@ -796,6 +858,7 @@ export const useDialFileListing = ({
         if (activeTab === DialFileManagerTabs.Shared && folderPath === '') {
           searchCancelRef.current?.();
           searchCancelRef.current = null;
+          activeSearchFolderRef.current = null;
           setIsSearching(true);
           const rootItems = cache.get('') ?? [];
           const scope = buildSharedSearchScope(rootLabel, '', new Map());
@@ -808,44 +871,19 @@ export const useDialFileListing = ({
           return;
         }
 
-        let cancelled = false;
-        searchCancelRef.current = () => {
-          cancelled = true;
-        };
-        setIsSearching(true);
-        const runSearch = async (): Promise<void> => {
-          try {
-            const { items: searchItems } = await fetchForSearch(
-              filesApi,
-              activeTab,
-              bucket,
-              folderPath,
-              sharedRootMetaRef.current,
-            );
-            if (cancelled) return;
-            const scope =
-              activeTab === DialFileManagerTabs.Shared
-                ? buildSharedSearchScope(
-                    rootLabel,
-                    folderPath,
-                    sharedRootMetaRef.current,
-                  )
-                : undefined;
-            setSearchResults(
-              searchItems.map((item) =>
-                mapSearchItem(item, item.bucket ?? bucket, rootLabel, scope),
-              ),
-            );
-          } catch {
-            if (!cancelled) setSearchResults([]);
-          } finally {
-            if (!cancelled) setIsSearching(false);
-          }
-        };
-        void runSearch();
+        activeSearchFolderRef.current = folderPath;
+        loadSearchResults(folderPath, false);
       }, 300);
     },
-    [activeTab, bucket, cache, filesApi, folderPath, isActive, rootLabel],
+    [
+      activeTab,
+      bucket,
+      cache,
+      folderPath,
+      isActive,
+      loadSearchResults,
+      rootLabel,
+    ],
   );
 
   const path = folderPath ? `/${rootLabel}/${folderPath}` : `/${rootLabel}`;

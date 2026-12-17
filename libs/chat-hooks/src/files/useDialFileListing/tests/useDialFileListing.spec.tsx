@@ -341,6 +341,189 @@ describe('useDialFileListing', () => {
       }
     });
 
+    it('re-runs the active search on bumpRetry so a deleted file leaves the results', async () => {
+      const reportItem = {
+        name: 'report.pdf',
+        path: 'report.pdf',
+        folderId: `${BUCKET}:`,
+        nodeType: ListFilesItemDtoNodeTypeEnum.Item,
+        bucket: BUCKET,
+      };
+      vi.mocked(filesApi.listFiles).mockResolvedValue({
+        bucket: BUCKET,
+        path: '',
+        items: [reportItem],
+        nextToken: undefined,
+      });
+
+      const { result } = renderListing();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      vi.useFakeTimers();
+      try {
+        act(() => result.current.onSearchFiles('/', 'report'));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        await act(() => Promise.resolve());
+        expect(result.current.searchResults).toHaveLength(1);
+
+        vi.mocked(filesApi.listFiles).mockResolvedValue({
+          bucket: BUCKET,
+          path: '',
+          items: [],
+          nextToken: undefined,
+        });
+        act(() => result.current.bumpRetry());
+        await act(() => Promise.resolve());
+
+        expect(result.current.searchResults).toEqual([]);
+        expect(result.current.isSearching).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the shown results when a refresh after bumpRetry fails', async () => {
+      vi.mocked(filesApi.listFiles).mockResolvedValue({
+        bucket: BUCKET,
+        path: '',
+        items: [
+          {
+            name: 'report.pdf',
+            path: 'report.pdf',
+            folderId: `${BUCKET}:`,
+            nodeType: ListFilesItemDtoNodeTypeEnum.Item,
+            bucket: BUCKET,
+          },
+        ],
+        nextToken: undefined,
+      });
+
+      const { result } = renderListing();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      vi.useFakeTimers();
+      try {
+        act(() => result.current.onSearchFiles('/', 'report'));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        await act(() => Promise.resolve());
+
+        vi.mocked(filesApi.listFiles).mockRejectedValue(new Error('boom'));
+        act(() => result.current.bumpRetry());
+        await act(() => Promise.resolve());
+
+        expect(result.current.searchResults).toHaveLength(1);
+        expect(result.current.isSearching).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not run a search on bumpRetry when none is active', async () => {
+      const { result } = renderListing();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      act(() => result.current.bumpRetry());
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      const recursiveCalls = vi
+        .mocked(filesApi.listFiles)
+        .mock.calls.filter(([params]) => params.recursive === true);
+      expect(recursiveCalls).toHaveLength(0);
+      expect(result.current.searchResults).toBeNull();
+    });
+
+    describe('refresh while the first search is still in flight', () => {
+      type ListFilesResponse = Awaited<ReturnType<DialFilesApi['listFiles']>>;
+
+      const makeListResponse = (names: string[]): ListFilesResponse => ({
+        bucket: BUCKET,
+        path: '',
+        items: names.map((name) => ({
+          name,
+          path: name,
+          folderId: `${BUCKET}:`,
+          nodeType: ListFilesItemDtoNodeTypeEnum.Item,
+          bucket: BUCKET,
+        })),
+        nextToken: undefined,
+      });
+
+      /** Starts a search whose first recursive request stays pending, then calls `bumpRetry`. */
+      const startSearchAndRefresh = async (
+        refreshResponse: () => Promise<ListFilesResponse>,
+      ) => {
+        let resolveFirst!: (value: ListFilesResponse) => void;
+        let recursiveCallCount = 0;
+        vi.mocked(filesApi.listFiles).mockImplementation((params) => {
+          if (params.recursive !== true) {
+            return Promise.resolve(makeListResponse([]));
+          }
+          recursiveCallCount += 1;
+          if (recursiveCallCount === 1) {
+            return new Promise<ListFilesResponse>((resolve) => {
+              resolveFirst = resolve;
+            });
+          }
+          return refreshResponse();
+        });
+
+        const { result } = renderListing();
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+        act(() => result.current.onSearchFiles('/', 'pdf'));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(300);
+        });
+        act(() => result.current.bumpRetry());
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(0);
+        });
+
+        return { result, resolveFirst };
+      };
+
+      it('does not let the slower first search overwrite the refreshed results', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+          const { result, resolveFirst } = await startSearchAndRefresh(() =>
+            Promise.resolve(makeListResponse(['fresh.pdf'])),
+          );
+          expect(result.current.searchResults?.map((r) => r.name)).toEqual([
+            'fresh.pdf',
+          ]);
+
+          await act(async () => {
+            resolveFirst(makeListResponse(['stale.pdf']));
+            await vi.advanceTimersByTimeAsync(0);
+          });
+
+          expect(result.current.searchResults?.map((r) => r.name)).toEqual([
+            'fresh.pdf',
+          ]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('shows an empty list when the refresh fails before any result was shown', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+          const { result } = await startSearchAndRefresh(() =>
+            Promise.reject(new Error('boom')),
+          );
+
+          expect(result.current.searchResults).toEqual([]);
+          expect(result.current.isSearching).toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
     it('cancels in-flight search when a second query arrives before the first resolves', async () => {
       const { result } = renderListing();
       await waitFor(() => expect(result.current.isLoading).toBe(false));
