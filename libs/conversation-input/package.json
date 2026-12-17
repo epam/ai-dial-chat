@@ -23,7 +23,7 @@
     }
   },
   "dependencies": {
-    "react-window": "^2.5.3",
+    "react-window": "^2.5.6",
     "@tabler/icons-react": "^3.50.0",
     "@epam/ai-dial-attachment-input": "*"
   },
