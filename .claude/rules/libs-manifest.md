@@ -187,10 +187,20 @@ declared `"./styles.css": "./dist/style.css"` while Vite emits `index.css`,
 and every embedding application had to add a bundler alias per package
 ([issue #8719](https://github.com/epam/ai-dial-chat/issues/8719)).
 
-**Vite lib builds in this workspace emit `index.*`.** `build.lib.fileName` is
-`'index'` in every `vite.config.mts`, so the outputs are `dist/index.js`,
-`dist/index.d.ts`, and — when the lib has any stylesheet — `dist/index.css`.
-There is no `style.css`. Write the manifest against those names.
+**Vite lib builds in this workspace emit `index.*`.** The outputs are
+`dist/index.js`, `dist/index.d.ts`, and — when the lib has any stylesheet —
+`dist/index.css`. There is no `style.css`. Write the manifest against those
+names. How a `vite.config.mts` gets there depends on its entries:
+
+- **One entry:** `build.lib.fileName: 'index'` names the CSS `index.css` too.
+- **Several entries** (`build.lib.entry` an object, `fileName` a function or
+  unset): Vite names the CSS after the package (`ai-dial-<name>.css`), so the
+  config must set `build.lib.cssFileName: 'index'`, as `catalog`, `chat-shared`
+  and `projects` do. The one exception is `attachment-canvas`, whose
+  `cssCodeSplit: true` emits one stylesheet per entry, `index.css` for its
+  `index` entry.
+
+A lib without any stylesheet (`chat-hooks`) needs neither.
 
 ### The stylesheet export
 

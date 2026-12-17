@@ -59,7 +59,10 @@ afterEach(() => {
 });
 
 it('shows the hint only after the start delay', async () => {
-  vi.useFakeTimers();
+  // `shouldAdvanceTime` lets the real clock drive the faked one too: Testing
+  // Library awaits a `setTimeout(0)` inside `user.click`, and advances a fake
+  // clock itself only when a global `jest` exists, so without it the click hangs.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderHints();
 
@@ -70,6 +73,8 @@ it('shows the hint only after the start delay', async () => {
 
   expect(screen.getByRole('dialog')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Next' }));
+
+  expect(screen.getByRole('heading', { name: 'Step 2' })).toBeTruthy();
 });
 ```
 

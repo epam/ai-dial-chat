@@ -5,7 +5,15 @@ paths:
   - '**/package.json'
   - 'libs/*/src/index.ts'
   - 'openspec/specs/**'
-applyTo: '**/README.md,docs/**,**/package.json,libs/*/src/index.ts,openspec/specs/**'
+  - 'apps/chat-api/src/config/env/**'
+  - 'apps/chat-api/.env.template'
+  - 'apps/chat-api/src/**/*.controller.ts'
+  - 'apps/chat/src/context/**'
+  - 'apps/chat/src/pages/**'
+  - 'libs/*/src/**/models/**'
+  - 'libs/*/src/**/types/**'
+  - 'libs/*/src/**/*.types.ts'
+applyTo: '**/README.md,docs/**,**/package.json,libs/*/src/index.ts,openspec/specs/**,apps/chat-api/src/config/env/**,apps/chat-api/.env.template,apps/chat-api/src/**/*.controller.ts,apps/chat/src/context/**,apps/chat/src/pages/**,libs/*/src/**/models/**,libs/*/src/**/types/**,libs/*/src/**/*.types.ts'
 ---
 
 # Documentation accuracy

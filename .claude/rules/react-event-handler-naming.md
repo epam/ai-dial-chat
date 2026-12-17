@@ -15,17 +15,28 @@ applyTo: '{apps,libs}/**/*.tsx'
 - When adapting a prop callback inside a component, keep the external prop as
   `onEvent` and call it from the local `handleEvent` function.
 
+The example is lib-shaped, so it also follows `libs.md`: `{ComponentName}Props`
+and strings from a `*Labels` prop with English defaults. An app component takes
+no labels and calls `t()` instead.
+
 ```tsx
-interface Props {
-  closeLabel: string;
+export interface DialogLabels {
+  close?: string;
+}
+
+const DEFAULT_LABELS: Required<DialogLabels> = { close: 'Close' };
+
+export interface DialogProps {
+  labels?: DialogLabels;
   onClose: () => void;
 }
 
-const Dialog: FC<Props> = ({ closeLabel, onClose }) => {
+const Dialog: FC<DialogProps> = ({ labels, onClose }) => {
+  const { close } = { ...DEFAULT_LABELS, ...labels };
   const handleClose = () => {
     onClose();
   };
 
-  return <GhostButton label={closeLabel} onClick={handleClose} />;
+  return <GhostButton label={close} onClick={handleClose} />;
 };
 ```
