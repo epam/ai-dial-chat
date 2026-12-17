@@ -11,7 +11,7 @@ Frontend behavior that detects an in-progress generation on conversation load (i
 `libs/chat-hooks/src/conversation/useConversationStream/generation-resume.ts` SHALL export a pure predicate `isAwaitingGenerationResume(conversation)` through `@epam/ai-dial-chat-hooks`. It returns `true` when the conversation's last message:
 
 - has `role: assistant`;
-- carries no generated payload (`hasGeneratedPayload` is false: no `content`, no `responseId`, and no `custom_content` attachments, stages, annotations, `form_schema` or `state`);
+- carries no generated payload (`hasGeneratedPayload` is false: no `content`, no `responseId`, no `custom_content` attachments, stages, annotations, `form_schema` or `state`, and no `custom_fields.configuration`);
 - has neither `streamErrorMessage` nor `wasStoppedByUser` set.
 
 `Conversation.tsx`'s `loadConversation` SHALL call this predicate in the non-user-last-message branch, the branch that currently just calls `setConversation(result)`. It SHALL treat a `true` result as "a generation was still active elsewhere when this page loaded", distinct from a normally finished conversation.

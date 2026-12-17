@@ -7,13 +7,9 @@ applyTo: 'libs/**/*.ts,libs/**/*.tsx'
 
 # Libs coding conventions
 
-## Manifest, exports and README
+The manifest — `license` / `description`, `dependencies` vs `peerDependencies`, the `exports` / `./styles.css` contract — is in [`libs-manifest.md`](libs-manifest.md). Adding the first `.scss` / `.css` to a lib also changes its manifest and README there.
 
-The `package.json` fields, `dependencies` vs `peerDependencies`, the `exports`/`styles.css` contract and the README requirements are in [`libs-manifest.md`](libs-manifest.md), which loads when you edit a lib's `package.json`, `README.md` or `vite.config.mts`. Read it before you import a package the lib has not declared yet, import a sibling lib for the first time, or add a lib's first `.scss`/`.css`: each of those changes the manifest too.
-
-## Nx tags and isolation
-
-### Nx `type:*` tag
+## Nx `type:*` tag
 
 Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs take `type:ui`, and the tag sits alongside `publishable`, which `scripts/validate-docs.mjs` reads. `@nx/enforce-module-boundaries` rejects any import from a lib with no matching constraint. The tag decides what the lib may import: a `type:ui` lib may not import `@epam/ai-dial-chat-api-client`, and `type:shared` libs import only each other. The full table is in `docs/architecture.md` "Module boundary rules". Never widen a constraint or add an `eslint-disable` to land an import; propose the boundary change instead. `libs/chat-hooks` holds non-rendering code only — hooks, functions, types and enums — and never a component. What else it may hold and who may import it is in `AGENTS.md` "Library isolation".
 
@@ -25,7 +21,7 @@ Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs tak
 }
 ```
 
-### Narrow isolation exceptions
+## Narrow isolation exceptions
 
 `AGENTS.md` "Library isolation" carries the base rule and the `chat-api-client` / `chat-hooks` exceptions. Three narrower ones apply only to the libs named here:
 
@@ -37,6 +33,10 @@ Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs tak
   - in a bulk sign-in run, `batch-channel.ts` writes it into the run's own callback window, from a step command the initiating tab sends on the run's same-origin `BroadcastChannel` (`toolset-oauth-batch-<runId>`).
 
   The host never chooses, reads or writes the key; a host-supplied key or store could only make the two ends disagree. The state carries flow-correlation values only (resource id, credentials level, redirect URI, OAuth `state`, resource kind, offline-usage consent, and for a bulk sign-in step the `batch` run, window and step ids), never an access or refresh token, a client secret or an authorization code; the run's channel commands carry no more than that state and the provider URL. The `record-oauth-redirect-state-exception` change's design doc records the justification. It does not license any other storage key in any lib, including another one in `chat-hooks`.
+
+## README.md requirements
+
+Every lib under `libs/` must have a `README.md` at its root. Its shape (H1 = package name, Overview, Installation, Peer Dependencies, one subsection per major export), the rule that examples compile against the current API, and the ban on Nx scaffold text are in [`docs.md`](docs.md) "Every lib README has the same shape".
 
 ## No i18n inside libs
 

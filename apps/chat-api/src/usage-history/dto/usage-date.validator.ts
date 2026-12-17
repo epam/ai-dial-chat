@@ -13,7 +13,7 @@ export { USAGE_DATE_PATTERN };
  * `now`. `YYYY-MM-DD` strings order as their dates, so the bounds compare as
  * text.
  */
-export const isUsageSessionsDate = (value: unknown, now: Date): boolean => {
+export const isUsageDate = (value: unknown, now: Date): boolean => {
   if (typeof value !== 'string' || parseUtcDate(value) === undefined) {
     return false;
   }
@@ -21,16 +21,16 @@ export const isUsageSessionsDate = (value: unknown, now: Date): boolean => {
   return value >= earliest && value <= latest;
 };
 
-/** Accepts a UTC calendar date `YYYY-MM-DD` that a one-day sessions request may name. */
-export const IsUsageSessionsDate = (options?: ValidationOptions) => {
+/** Accepts a UTC calendar date `YYYY-MM-DD` that a usage request may name. */
+export const IsUsageDate = (options?: ValidationOptions) => {
   return (object: object, propertyName: string) => {
     registerDecorator({
-      name: 'isUsageSessionsDate',
+      name: 'isUsageDate',
       target: object.constructor,
       propertyName,
       options,
       validator: {
-        validate: (value: unknown) => isUsageSessionsDate(value, new Date()),
+        validate: (value: unknown) => isUsageDate(value, new Date()),
         defaultMessage: () => {
           const { earliest, latest } = resolveUsageDateBounds(new Date());
           return `${propertyName} must be a UTC date from ${earliest} through ${latest}`;

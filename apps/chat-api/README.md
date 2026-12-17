@@ -1744,13 +1744,37 @@ DIAL Core pays the call from that budget. Without the header nothing is sent and
 ### Usage history (DIAL Analytics)
 
 `GET /api/v1/user/usage/history?period=today|week|month` returns the signed-in user's own spend and request history
-for the current UTC day, ISO week (Monday start) or month, from the window start to the request time. The data comes
+for the current UTC day, ISO week (Monday start) or month, from the window start to the request time. With
+`from=YYYY-MM-DD&to=YYYY-MM-DD` instead it covers a range of UTC dates (see "Date range" below). The data comes
 from DIAL Analytics (ADAS). Root spans that reached a deployment (`parent_deployment IS NULL` and `deployment <> ''`)
 are counted, so a call chain counts once with its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists
 the top 10 root deployments by spend plus an `other` remainder. Entries without spend come after every entry with
 spend and never take a top 10 place from one: a real deployment named `other` that joins the remainder leaves its place
 to the next deployment only when that one has spend. `byClient` is present only when the
 `usage_client_identity` enrichment is visible to the caller. Money is in USD, rounded to 6 decimals.
+
+**Date range.** `GET /api/v1/user/usage/history?from=2026-11-27&to=2026-12-03` covers whole UTC dates, both inclusive, so
+a client can show the last seven days across a month boundary. A request names exactly one of `period` and the pair, and a
+budget works with either. The answer has the shape and the rules of a `period` answer.
+
+- **Bounds.** `from` is not after `to`, `to` is not after the current UTC date, `from` is not before the first day of the
+  previous UTC month, and the range holds at most 31 dates. Seven dates that end today always fit. So do 30, except on
+  1 March of a common year. The earliest `from` is that of `date` on the sessions route: chat-api cannot read how long
+  ADAS keeps rows, and a range past that would answer zeros. The limit of 31 dates keeps every per-day query within the
+  page a full month needs. Any other range is a `400` before any ADAS call.
+- **Window.** It runs from 00:00:00.000Z of `from` to the midnight after `to`, or to the request time when `to` is the
+  current date. `daily` lists every date of the range, zero-filled.
+- **Echo.** The body has `period: { "kind": "range", "from", "to" }`, without `name`; a `period` answer has `name` and no
+  `kind`. The parameter `to` is an inclusive date, while `period.to` is the exclusive end of the window, so for a past range
+  it is the midnight after the last date.
+- **ADAS work.** The queries, the steps and the number of calls are those of a `period` request, with other window bounds,
+  on the rollup and on the usage log.
+- **Older versions.** A chat-api without ranges answers `400`: its messages say that `from` and `to` should not exist, and
+  that `period` must be one of its values. A `400` about a malformed budget names only `budget`, `costObject` or `policy`,
+  and a well-formed budget the user does not have is not a `400`. So a client that sends a range within the bounds and a
+  well-formed budget can take a `400` as "no ranges here" and ask for a `period`. It should try the range again on the
+  next page load, since a client clock ahead of the server around UTC midnight gets a `400` too. Before `1.4.15` the
+  `budget` parameter does not exist either, so there the request for a `period` needs `costObject` with `policy`.
 
 **Spend per client per day.** Whenever `byClient` is present, every `daily` entry also has `byClient`: that day's spend
 per client type, over the same rows. When `byClient` lists at most 10 client types, the keys are its `client` names.

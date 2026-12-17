@@ -73,6 +73,7 @@ export const toTerminalFields = (
 ): ServerOwnedMessageFields | null => {
   const base = {
     custom_content: stored.custom_content,
+    custom_fields: stored.custom_fields,
     responseId: stored.responseId ?? responseId,
   };
   const withStatus = (

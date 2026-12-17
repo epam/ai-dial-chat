@@ -2813,6 +2813,12 @@ export interface ConversationMessageDto {
    * @memberof ConversationMessageDto
    */
   deploymentId?: string;
+  /**
+   * Raw custom fields in the DIAL wire format. `configuration` carries a key-value dictionary an assistant message uses to set tools-menu toggle values.
+   * @type {{ [key: string]: unknown }}
+   * @memberof ConversationMessageDto
+   */
+  customFields?: { [key: string]: unknown };
 }
 
 /**
@@ -12544,24 +12550,40 @@ export type UsageHistoryUnavailableReason =
  */
 export interface UsageHistoryWindowDto {
   /**
-   * The requested period.
+   * The requested period; present exactly when the request named `period`.
    * @type {UsageHistoryPeriod}
    * @memberof UsageHistoryWindowDto
    */
-  name: UsageHistoryPeriod;
+  name?: UsageHistoryPeriod;
   /**
-   * Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st.
+   * `range`; present exactly when the request named `from` and `to`, instead of `name`.
+   * @type {UsageHistoryWindowKind}
+   * @memberof UsageHistoryWindowDto
+   */
+  kind?: UsageHistoryWindowKind;
+  /**
+   * Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st, or of the requested `from`.
    * @type {string}
    * @memberof UsageHistoryWindowDto
    */
   from: string;
   /**
-   * Exclusive window end: the request time.
+   * Exclusive window end: the request time, or, for a range that ended before the current UTC date, the 00:00:00.000Z after its last date (the `to` parameter, which is inclusive).
    * @type {string}
    * @memberof UsageHistoryWindowDto
    */
   to: string;
 }
+
+/**
+ * `range`; present exactly when the request named `from` and `to`, instead of `name`.
+ * @export
+ */
+export const UsageHistoryWindowKind = {
+  Range: 'range',
+} as const;
+export type UsageHistoryWindowKind =
+  (typeof UsageHistoryWindowKind)[keyof typeof UsageHistoryWindowKind];
 
 /**
  *

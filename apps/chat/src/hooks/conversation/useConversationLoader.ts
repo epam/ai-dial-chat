@@ -56,8 +56,12 @@ interface Params {
   resumeIfAwaitingGeneration: UseConversationStreamResult['resumeIfAwaitingGeneration'];
   restoreBufferedGeneration: UseConversationStreamResult['restoreBufferedGeneration'];
   getGeneration: GenerationRegistry['getGeneration'];
-  /** The load-time tool restore `useFormSchemaToolSync` returns. */
-  restoreToolsForLoadedConversation: (id: string, messages: Message[]) => void;
+  /** The load-time tool restore `useCustomFieldsToolSync` returns. */
+  restoreToolsForLoadedConversation: (
+    id: string,
+    messages: Message[],
+    deploymentId: string | null,
+  ) => void;
   setConversation: Dispatch<SetStateAction<Conversation | null>>;
   setIsFetching: Dispatch<SetStateAction<boolean>>;
   setLoadedConversationId: Dispatch<SetStateAction<string | undefined>>;
@@ -143,9 +147,13 @@ export const useConversationLoader = ({
         const lastDeploymentId = getLastDeploymentId(result.messages);
         const modelToSelect =
           lastDeploymentId ?? (result.assistantModelId || result.model.id);
-        if (modelToSelect) {
-          restoreSelectedItemId(modelToSelect);
-        }
+        /*
+         * restoreSelectedItemId normalises a short reference (e.g.
+         * `toggle_button_2`) to the catalog id (`applications/<bucket>/...`).
+         */
+        const selectedDeploymentId = modelToSelect
+          ? restoreSelectedItemId(modelToSelect)
+          : null;
         /*
          * A Custom Viewer drives its own conversation, so the chat must never
          * auto-start or resume a generation for it — the viewer app may not
@@ -168,7 +176,11 @@ export const useConversationLoader = ({
           return;
         }
 
-        restoreToolsForLoadedConversation(id, result.messages);
+        restoreToolsForLoadedConversation(
+          id,
+          result.messages,
+          selectedDeploymentId,
+        );
 
         const lastMsg = result.messages[result.messages.length - 1];
 

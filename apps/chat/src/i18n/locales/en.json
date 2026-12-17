@@ -1014,6 +1014,8 @@
     },
     "actions": {
       "deleteError": "Could not delete the project",
+      "deleteChatsConsequence_one": "The {{count}} chat in this project will be deleted",
+      "deleteChatsConsequence_other": "All {{count}} chats in this project will be deleted",
       "downloadError": "Could not download",
       "pinError": "Could not pin the project. Please try again.",
       "unpinError": "Could not unpin the project. Please try again."
@@ -1491,6 +1493,8 @@
   "attachmentCanvas": {
     "ariaLabel": "Attachment preview",
     "closeLabel": "Close attachment preview",
+    "fullWidthLabel": "Expand to full width",
+    "exitFullWidthLabel": "Exit full width",
     "downloadLabel": "Download attachment",
     "unsupportedLabel": "Preview is not supported for this file",
     "loadErrorLabel": "Failed to load file",

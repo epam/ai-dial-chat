@@ -6,17 +6,18 @@ paths:
 applyTo: 'libs/*/package.json,libs/*/README.md,libs/*/vite.config.mts'
 ---
 
-# Lib manifests, exports and README
+# Lib manifests
 
-Code conventions for libs — the `type:*` tag, the narrow isolation exceptions, JSDoc, theming — are in [`libs.md`](libs.md).
+What a lib's `package.json` declares — metadata, `dependencies` vs `peerDependencies`, and the `exports` / `./styles.css` contract. `npm run validate:docs` enforces most of it. Code conventions for lib sources (Nx `type:*` tag, isolation exceptions, JSDoc, theming) are in [`libs.md`](libs.md).
 
 ## package.json requirements
 
-Every lib under `libs/` must have these three fields in its `package.json`:
+Every lib under `libs/` must have these two fields in its `package.json` (`npm run validate:docs` checks both):
 
 - **`"license"`** — must be `"Apache-2.0"`.
 - **`"description"`** — a short, plain-English sentence (no period at the end) describing what the lib does. Do not use the lib's package name as the description.
-- These fields must appear directly after `"name"` and `"version"`.
+
+Put them at the head of the manifest, next to `"name"` and `"version"`, as below. The order is a readability convention; nothing checks it.
 
 ```json
 {
@@ -26,6 +27,8 @@ Every lib under `libs/` must have these three fields in its `package.json`:
   "license": "Apache-2.0"
 }
 ```
+
+The `nx.tags` entry (exactly one `type:*` tag) is in [`libs.md`](libs.md) "Nx `type:*` tag", because the tag decides what the lib's code may import.
 
 ## `dependencies` vs `peerDependencies`
 
@@ -184,10 +187,20 @@ declared `"./styles.css": "./dist/style.css"` while Vite emits `index.css`,
 and every embedding application had to add a bundler alias per package
 ([issue #8719](https://github.com/epam/ai-dial-chat/issues/8719)).
 
-**Vite lib builds in this workspace emit `index.*`.** `build.lib.fileName` is
-`'index'` in every `vite.config.mts`, so the outputs are `dist/index.js`,
-`dist/index.d.ts`, and — when the lib has any stylesheet — `dist/index.css`.
-There is no `style.css`. Write the manifest against those names.
+**Vite lib builds in this workspace emit `index.*`.** The outputs are
+`dist/index.js`, `dist/index.d.ts`, and — when the lib has any stylesheet —
+`dist/index.css`. There is no `style.css`. Write the manifest against those
+names. How a `vite.config.mts` gets there depends on its entries:
+
+- **One entry:** `build.lib.fileName: 'index'` names the CSS `index.css` too.
+- **Several entries** (`build.lib.entry` an object, `fileName` a function or
+  unset): Vite names the CSS after the package (`ai-dial-<name>.css`), so the
+  config must set `build.lib.cssFileName: 'index'`, as `catalog`, `chat-shared`
+  and `projects` do. The one exception is `attachment-canvas`, whose
+  `cssCodeSplit: true` emits one stylesheet per entry, `index.css` for its
+  `index` entry.
+
+A lib without any stylesheet (`chat-hooks`) needs neither.
 
 ### The stylesheet export
 
@@ -244,7 +257,3 @@ packed tarball and builds against the real `exports` map. Reach for that
 pattern when a lib's published boundary carries load beyond entry-point
 existence — lazy chunk splitting, a stylesheet that must stay free of vendor
 selectors — as `libs/attachment-canvas/tests/package-boundary/` does.
-
-## README.md requirements
-
-Every lib under `libs/` must have a `README.md` at its root. Its shape (H1 = package name, Overview, Installation, Peer Dependencies, one subsection per major export), the rule that examples compile against the current API, and the ban on Nx scaffold text are in [`docs.md`](docs.md) "Every lib README has the same shape".

@@ -56,6 +56,38 @@ describe('applyChunkToMessages', () => {
     const result = applyChunkToMessages(messages, 0, chunk);
     expect(result?.[0].custom_content?.state).toEqual({ step: 2 });
   });
+
+  it('replaces custom_fields.configuration (last wins) and keeps other custom_fields keys', () => {
+    const messages = [
+      makeAssistantMessage({
+        custom_fields: {
+          annotations: [{ index: 0 }],
+          configuration: { deep_research: true },
+        },
+      }),
+    ];
+    const chunk = makeChunk('', {
+      custom_fields: { configuration: { deep_research: false } },
+    });
+    const result = applyChunkToMessages(messages, 0, chunk);
+    expect(result?.[0].custom_fields?.configuration).toEqual({
+      deep_research: false,
+    });
+    /* annotations stored on the message survive a configuration-only delta. */
+    expect(result?.[0].custom_fields?.annotations).toEqual([{ index: 0 }]);
+  });
+
+  it('treats a configuration-only chunk as actionable (does not return null)', () => {
+    const messages = [makeAssistantMessage()];
+    const chunk = makeChunk('', {
+      custom_fields: { configuration: { deep_research: true } },
+    });
+    const result = applyChunkToMessages(messages, 0, chunk);
+    expect(result).not.toBeNull();
+    expect(result?.[0].custom_fields?.configuration).toEqual({
+      deep_research: true,
+    });
+  });
 });
 
 describe('applyChunkToMessages — stage merging', () => {

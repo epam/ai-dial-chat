@@ -3,8 +3,17 @@ paths:
   - '**/README.md'
   - 'docs/**'
   - '**/package.json'
+  - 'libs/*/src/index.ts'
   - 'openspec/specs/**'
-applyTo: '**/README.md,docs/**,**/package.json,openspec/specs/**'
+  - 'apps/chat-api/src/config/env/**'
+  - 'apps/chat-api/.env.template'
+  - 'apps/chat-api/src/**/*.controller.ts'
+  - 'apps/chat/src/context/**'
+  - 'apps/chat/src/pages/**'
+  - 'libs/*/src/**/models/**'
+  - 'libs/*/src/**/types/**'
+  - 'libs/*/src/**/*.types.ts'
+applyTo: '**/README.md,docs/**,**/package.json,libs/*/src/index.ts,openspec/specs/**,apps/chat-api/src/config/env/**,apps/chat-api/.env.template,apps/chat-api/src/**/*.controller.ts,apps/chat/src/context/**,apps/chat/src/pages/**,libs/*/src/**/models/**,libs/*/src/**/types/**,libs/*/src/**/*.types.ts'
 ---
 
 # Documentation accuracy
@@ -122,7 +131,7 @@ silence. Read the implementation before describing behaviour.
 Never leave Nx scaffold text ("This library was generated with Nx") in place.
 
 `package.json` must carry `description` (a plain sentence, not the package name)
-and `license: "Apache-2.0"` directly after `name` and `version` — see
+and `license: "Apache-2.0"` at the head of the manifest, next to `name` and `version` — see
 [`libs-manifest.md`](libs-manifest.md).
 
 ## Spec references

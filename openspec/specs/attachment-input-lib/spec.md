@@ -114,7 +114,7 @@ Every consumer SHALL import `AttachmentCard`, `AttachmentTray`, `AttachmentGroup
 
 A library that renders any of those components SHALL declare
 `@epam/ai-dial-attachment-input` in its own `dependencies` (so a host installs one package, per the
-`libs.md` install rule) and mark it external in its bundler config, rather than reaching it
+`libs-manifest.md` install rule) and mark it external in its bundler config, rather than reaching it
 transitively through `@epam/ai-dial-conversation-input`. A library that no longer imports anything
 from `@epam/ai-dial-conversation-input` SHALL not declare it.
 
