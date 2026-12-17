@@ -1,11 +1,16 @@
 import type { ListFilesItemDto } from '@epam/ai-dial-chat-api-client';
 import { ListFilesItemDtoNodeTypeEnum } from '@epam/ai-dial-chat-api-client';
 import { DialFileManagerTabs } from '@epam/ai-dial-react-file-manager';
+import { NotificationVariant } from '@epam/ai-dial-ui-kit';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FileManagerNotificationReason } from '../../dial-file-manager.types';
 import type { DialFilesApi } from '../../dial-files-api';
-import type { UseDialFileListingOptions } from '../useDialFileListing';
+import type {
+  UseDialFileListingOptions,
+  UseDialFileListingResult,
+} from '../useDialFileListing';
 import { useDialFileListing } from '../useDialFileListing';
 
 const makeFilesApi = (overrides: Partial<DialFilesApi> = {}): DialFilesApi =>
@@ -434,6 +439,231 @@ describe('useDialFileListing', () => {
         .mock.calls.filter(([params]) => params.recursive === true);
       expect(recursiveCalls).toHaveLength(0);
       expect(result.current.searchResults).toBeNull();
+    });
+
+    describe('bumpRetry re-runs only the current search', () => {
+      const reportResponse = {
+        bucket: BUCKET,
+        path: '',
+        items: [
+          {
+            name: 'report.pdf',
+            path: 'report.pdf',
+            folderId: `${BUCKET}:`,
+            nodeType: ListFilesItemDtoNodeTypeEnum.Item,
+            bucket: BUCKET,
+          },
+        ],
+        nextToken: undefined,
+      };
+
+      const countRecursiveCalls = (): number =>
+        vi
+          .mocked(filesApi.listFiles)
+          .mock.calls.filter(([params]) => params.recursive === true).length;
+
+      /**
+       * Starts a search on the current listing and waits for its results.
+       * @param search - returns the hook's current result
+       */
+      const runSearch = async (
+        search: () => UseDialFileListingResult,
+      ): Promise<void> => {
+        vi.useFakeTimers();
+        try {
+          act(() => search().onSearchFiles('/', 'report'));
+          act(() => {
+            vi.advanceTimersByTime(300);
+          });
+          await act(() => Promise.resolve());
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(search().searchResults).toHaveLength(1);
+      };
+
+      beforeEach(() => {
+        vi.mocked(filesApi.listFiles).mockResolvedValue(reportResponse);
+      });
+
+      it('ends the search when the folder changes', async () => {
+        const { result } = renderListing();
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        await runSearch(() => result.current);
+
+        act(() => result.current.onPathChange('/My files/reports/'));
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        const callsBefore = countRecursiveCalls();
+        act(() => result.current.bumpRetry());
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+        expect(countRecursiveCalls()).toBe(callsBefore);
+        expect(result.current.searchResults).toBeNull();
+      });
+
+      it('ends the search when the hook becomes inactive', async () => {
+        const { result, rerender } = renderHook(
+          ({ isActive }: { isActive: boolean }) =>
+            useDialFileListing({
+              filesApi,
+              bucket: BUCKET,
+              rootLabel: 'My files',
+              activeTab: DialFileManagerTabs.MyFiles,
+              isActive,
+            }),
+          { initialProps: { isActive: true } },
+        );
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        await runSearch(() => result.current);
+
+        rerender({ isActive: false });
+        const callsBefore = countRecursiveCalls();
+        act(() => result.current.bumpRetry());
+        await act(() => Promise.resolve());
+
+        expect(countRecursiveCalls()).toBe(callsBefore);
+        expect(result.current.searchResults).toBeNull();
+      });
+
+      it('ends the search on unmount', async () => {
+        const { result, unmount } = renderListing();
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        await runSearch(() => result.current);
+
+        const { bumpRetry } = result.current;
+        unmount();
+        const callsBefore = countRecursiveCalls();
+        bumpRetry();
+        await Promise.resolve();
+
+        expect(countRecursiveCalls()).toBe(callsBefore);
+      });
+
+      it('refreshes the current tab search when a mutation from the previous tab settles', async () => {
+        const { result, rerender } = renderHook(
+          ({ tab }: { tab: DialFileManagerTabs }) =>
+            useDialFileListing({
+              filesApi,
+              bucket: BUCKET,
+              rootLabel: 'My files',
+              activeTab: tab,
+            }),
+          { initialProps: { tab: DialFileManagerTabs.MyFiles } },
+        );
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        const myFilesBumpRetry = result.current.bumpRetry;
+
+        rerender({ tab: DialFileManagerTabs.Organization });
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        vi.mocked(filesApi.listPublicFiles).mockResolvedValue({
+          ...emptyPublicListResponse,
+          items: [
+            {
+              name: 'policy.pdf',
+              path: 'policy.pdf',
+              folderId: 'public:',
+              nodeType: ListFilesItemDtoNodeTypeEnum.Item,
+              bucket: 'public',
+            },
+          ],
+        });
+        await runSearch(() => result.current);
+        const callsBefore = countRecursiveCalls();
+
+        act(() => myFilesBumpRetry());
+        await waitFor(() => expect(result.current.isSearching).toBe(false));
+
+        expect(countRecursiveCalls()).toBe(callsBefore);
+        expect(result.current.searchResults?.map((file) => file.name)).toEqual([
+          'policy.pdf',
+        ]);
+      });
+    });
+
+    it('reports FolderLoadFailed when a refresh after bumpRetry fails', async () => {
+      vi.mocked(filesApi.listFiles).mockResolvedValue({
+        bucket: BUCKET,
+        path: '',
+        items: [
+          {
+            name: 'report.pdf',
+            path: 'report.pdf',
+            folderId: `${BUCKET}:`,
+            nodeType: ListFilesItemDtoNodeTypeEnum.Item,
+            bucket: BUCKET,
+          },
+        ],
+        nextToken: undefined,
+      });
+      const onNotification = vi.fn();
+      const { result } = renderListing({ onNotification });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      vi.useFakeTimers();
+      try {
+        act(() => result.current.onSearchFiles('/', 'report'));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        await act(() => Promise.resolve());
+        expect(onNotification).not.toHaveBeenCalled();
+
+        vi.mocked(filesApi.listFiles).mockRejectedValue(new Error('boom'));
+        act(() => result.current.bumpRetry());
+        await act(() => Promise.resolve());
+
+        expect(onNotification).toHaveBeenCalledWith({
+          variant: NotificationVariant.Error,
+          reason: FileManagerNotificationReason.FolderLoadFailed,
+        });
+        expect(result.current.searchResults).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('drops unshared root items from a Shared root search', async () => {
+      vi.mocked(filesApi.listSharedFiles).mockResolvedValue({
+        bucket: '',
+        path: '',
+        items: [
+          {
+            name: 'team-docs',
+            path: `files/${OWNER_BUCKET}/team-docs/`,
+            folderId: `${OWNER_BUCKET}:files/${OWNER_BUCKET}/team-docs/`,
+            nodeType: ListFilesItemDtoNodeTypeEnum.Folder,
+            bucket: OWNER_BUCKET,
+          },
+          {
+            name: 'plan.pdf',
+            path: `files/${OWNER_BUCKET}/plan.pdf`,
+            folderId: `${OWNER_BUCKET}:files/${OWNER_BUCKET}/`,
+            nodeType: ListFilesItemDtoNodeTypeEnum.Item,
+            bucket: OWNER_BUCKET,
+          },
+        ],
+      });
+      const { result } = renderListing({
+        activeTab: DialFileManagerTabs.Shared,
+      });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      vi.useFakeTimers();
+      try {
+        act(() => result.current.onSearchFiles('/', 'p'));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(result.current.searchResults).toHaveLength(2);
+
+      act(() => result.current.removeSharedRootItems(['plan.pdf']));
+
+      expect(result.current.searchResults?.map((file) => file.name)).toEqual([
+        'team-docs',
+      ]);
     });
 
     describe('refresh while the first search is still in flight', () => {
