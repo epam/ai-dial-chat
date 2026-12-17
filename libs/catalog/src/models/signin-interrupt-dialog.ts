@@ -147,7 +147,7 @@ export interface SigninInterruptDialogLabels {
   originShared?: string;
   /** Grant action. Defaults to 'Allow'. */
   allow?: string;
-  /** Deny action. Defaults to 'Refuse'. */
+  /** Deny action. Defaults to 'Decline'. */
   refuse?: string;
   /** Loading announcement. Defaults to `(name) => `Loading access details for ${name}``. */
   loadingLabel?: (name: string) => string;
@@ -289,7 +289,7 @@ export interface SigninInterruptDialogProps {
   consentRows?: SigninConsentRow[];
   /** Grants and reports consent for a row. */
   onAllowConsent?: (rowId: string) => void;
-  /** Refuses and remembers the application's refusal. */
+  /** Denies only the row's current consent questions. */
   onRefuseConsent?: (rowId: string) => void;
   /** Reloads a row's access details. */
   onRetryConsentLoad?: (rowId: string) => void;

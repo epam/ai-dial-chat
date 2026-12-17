@@ -9,20 +9,20 @@ import {
 } from 'class-validator';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { BUDGET_KEY_MAX_LENGTH } from './get-user-usage-history-query.dto';
+import { IsNotCombinedWith } from './is-not-combined-with.validator';
 import {
-  IsNotCombinedWith,
   IsUsageSessionsDate,
   USAGE_DATE_PATTERN,
 } from './usage-sessions-date.validator';
 
-/* Both budget parameters are validated as soon as either is present, so one alone is a 400. */
+/* `costObject` and `policy` are validated as soon as either is present, so one alone is a 400. */
 const hasBudget = (query: GetUserUsageSessionsQueryDto): boolean =>
   query.costObject !== undefined || query.policy !== undefined;
 
 /**
  * Query of `GET /user/usage/sessions`: exactly one of the period and the date
- * naming the window, and optionally one budget (`costObject` with `policy`)
- * to narrow the sessions to, validated exactly as on `GET /user/usage/history`.
+ * naming the window, and optionally one budget (`budget`, or `costObject` with
+ * `policy`) to narrow the sessions to, validated exactly as on `GET /user/usage/history`.
  * The global validation pipe rejects every other parameter, so there is no
  * search, sort or offset input.
  */
@@ -86,4 +86,23 @@ export class GetUserUsageSessionsQueryDto {
   @IsNotEmpty()
   @MaxLength(BUDGET_KEY_MAX_LENGTH)
   policy?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Instance id of the budget to narrow the sessions to, as `budget` of a `budgets` entry of ' +
+      '`GET /user/budgets`. It stays the same when the assignment behind the budget is pointed at ' +
+      'another policy, so the sessions keep the calls made before the change. Cannot be combined ' +
+      'with `costObject` or `policy`.',
+    example: 'engineering/alice',
+    maxLength: BUDGET_KEY_MAX_LENGTH,
+  })
+  @ValidateIf(
+    (query: GetUserUsageSessionsQueryDto) => query.budget !== undefined,
+  )
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(BUDGET_KEY_MAX_LENGTH)
+  @IsNotCombinedWith('costObject')
+  @IsNotCombinedWith('policy')
+  budget?: string;
 }

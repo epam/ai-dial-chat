@@ -1,8 +1,4 @@
-import {
-  registerDecorator,
-  type ValidationArguments,
-  type ValidationOptions,
-} from 'class-validator';
+import { registerDecorator, type ValidationOptions } from 'class-validator';
 import {
   parseUtcDate,
   resolveUsageDateBounds,
@@ -39,28 +35,6 @@ export const IsUsageSessionsDate = (options?: ValidationOptions) => {
           const { earliest, latest } = resolveUsageDateBounds(new Date());
           return `${propertyName} must be a UTC date from ${earliest} through ${latest}`;
         },
-      },
-    });
-  };
-};
-
-/** Fails when the decorated property and `other` are both present. */
-export const IsNotCombinedWith = (
-  other: string,
-  options?: ValidationOptions,
-) => {
-  return (object: object, propertyName: string) => {
-    registerDecorator({
-      name: 'isNotCombinedWith',
-      target: object.constructor,
-      propertyName,
-      constraints: [other],
-      options,
-      validator: {
-        validate: (_value: unknown, args: ValidationArguments) =>
-          Reflect.get(args.object, other) === undefined,
-        defaultMessage: () =>
-          `${propertyName} cannot be combined with ${other}`,
       },
     });
   };

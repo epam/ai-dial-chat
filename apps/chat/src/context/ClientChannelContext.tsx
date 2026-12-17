@@ -1,6 +1,5 @@
 import {
   ClientChannelRpcRequest,
-  CONSENT_REFUSAL_MEMORY_MS,
   EXTERNAL_SERVICE_SIGNIN_METHOD,
   getApiErrorDetails,
   isResourceConsentEvent,
@@ -60,8 +59,6 @@ interface ClientChannelContextValue {
   channelId: string | null;
   /** Pending sign-in and resource-consent interactions, keyed by RPC event id. */
   pendingEvents: PendingClientChannelEvent[];
-  /** Remembers a refused application's consent questions for ten minutes in this tab. */
-  rememberConsentRefusal: (askingAppId: string) => void;
   /**
    * Reports `{ id: eventId, result }` back to DIAL Core and removes the event on success. Consent-only terminal 4xx failures (except 408/429) also remove the expired event, then rethrow; all other failures leave it pending.
    * With `channelId`, reports only on that channel: it throws without a request when the current channel is another one, and removes nothing when the channel changed while the report was in flight.
@@ -136,13 +133,6 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
   useLayoutEffect(() => {
     isConsentUiEnabledRef.current = isConsentUiEnabled;
   });
-  const consentRefusalsRef = useRef(new Map<string, number>());
-  const rememberConsentRefusal = useCallback((askingAppId: string) => {
-    consentRefusalsRef.current.set(
-      askingAppId,
-      Date.now() + CONSENT_REFUSAL_MEMORY_MS,
-    );
-  }, []);
   const { hasActiveGeneration } = useGeneration();
   /*
    * `toolset/signin` and `external_service/signin` events can only ever be
@@ -305,13 +295,8 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
   const handleConsentEvent = useCallback(
     (event: PendingResourceConsentEvent) => {
       if (hasHandledEvent(event.id)) return;
-      const now = Date.now();
-      for (const [application, expiresAt] of consentRefusalsRef.current) {
-        if (expiresAt <= now) consentRefusalsRef.current.delete(application);
-      }
       if (
         !shouldAutoDenyResourceConsent(event) &&
-        !consentRefusalsRef.current.has(event.askingAppId) &&
         isConsentUiEnabledRef.current
       ) {
         addEvent(event);
@@ -706,7 +691,6 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     () => ({
       channelId,
       pendingEvents,
-      rememberConsentRefusal,
       reportEvent,
       ensureConnected,
       waitForChannel,
@@ -715,7 +699,6 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     [
       channelId,
       pendingEvents,
-      rememberConsentRefusal,
       reportEvent,
       ensureConnected,
       waitForChannel,

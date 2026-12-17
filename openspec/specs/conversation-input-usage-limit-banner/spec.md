@@ -63,8 +63,9 @@ The threshold governs the banner only. The dial's running-low mark,
 `ConversationInput` in `@epam/ai-dial-conversation-input` SHALL accept an optional `aboveInputSlot?: ReactNode`
 (component file `libs/conversation-input/src/components/ConversationInput/ConversationInput.tsx`). It SHALL render the slot
 inside the same width-constrained container as `Input`, directly above it,
-separated from it by a fixed gap. It SHALL render nothing extra when the slot is
-`null` or `undefined`, so the existing layout is preserved. The prop SHALL be
+without adding a wrapper or margin. The host's visible content SHALL own its
+spacing; an empty always-mounted LiveRegion SHALL add no gap. It SHALL render
+nothing extra when the slot is `null` or `undefined`, preserving the layout. The prop SHALL be
 documented with JSDoc on `ConversationInputProps` and in the lib's `README.md`.
 
 The lib SHALL NOT know what the slot contains: no usage DTO, threshold, flag,
@@ -84,6 +85,16 @@ spacing SHALL use logical or block-axis utilities.
 - **THEN** the rendered DOM matches the output before this change
 
 ---
+
+#### Scenario: Empty LiveRegion adds no gap
+
+- **WHEN** the above-input slot contains the app's always-mounted LiveRegion with no visible notice
+- **THEN** the region stays mounted and neither the slot nor input adds a margin-bearing wrapper
+
+#### Scenario: Only the visible banner owns spacing
+
+- **WHEN** a usage notice appears and is then dismissed
+- **THEN** only its visible view contributes the 8px gap; dismissal removes that gap without remounting the live region
 
 ### Requirement: Banner severity and source row
 
@@ -396,8 +407,8 @@ their behaviour cannot drift. `ConversationView` SHALL pass
 
 ### Requirement: Banner accessibility, direction, and memoisation
 
-- **Live region:** the banner's root SHALL have `role="status"`, overriding the kit's assertive `role="alert"` for both severities. `UsageLimitBannerView` sets the role, and the app does not override it. The banner appears on page load and after streaming, not in response to a user action, so it SHALL NOT interrupt the screen reader.
-- **Close button:** it is the kit's own and reachable by Tab. Its accessible name is owned by `@epam/ai-dial-ui-kit`. The kit exposes no label prop, so translating it is out of scope here and is recorded as a kit gap in `design.md`.
+- **Live region:** the app SHALL keep one polite `LiveRegion` mounted before and after any visible notice, including loading and dismissal. `UsageLimitBannerView` receives `isLiveRegion={false}` inside it, so the host region is the only announcement source and no assertive alert is introduced. The banner appears on page load and after streaming, not in response to a user action, so it SHALL NOT interrupt the screen reader.
+- **Close button:** the view's kit `CloseButton` is reachable by Tab and named through the host-provided close label. Dismissal removes the visible notice and its margin, not the host LiveRegion.
 - **Contrast and icons:** text contrast comes from the kit's Notification tokens. The warning and error icons are symmetric, so nothing is mirrored for RTL. Layout uses only logical properties.
 - **Memoisation:** the component SHALL be exported as `memo(UsageLimitBanner)`. Source-row selection and the formatted strings SHALL be computed with `useMemo` keyed on the DTO, threshold, locale, and `t`. The close handler SHALL be a `useCallback`.
 - **Observability:** none. No telemetry or metrics events are added.

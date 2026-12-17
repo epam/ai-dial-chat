@@ -528,6 +528,12 @@ because DIAL Core cannot page it in display order, and pages it locally:
 `getProjectConversationTitles(projectId, names, signal)`, and rejects when
 that read fails.
 
+The display rows preserve `updatedAt` in epoch milliseconds so hosts can
+format their last-used text. If a resolved title omits the timestamp, the
+listing's known value is retained; a resolved value replaces it. Timestamp
+metadata belongs to `ProjectConversationListDataItem` from this package, not
+the Projects UI library's `ProjectConversationListItem`.
+
 A page that shows one project keeps it current with `useProjectWatch`. It
 opens once `etag` is known, skips an event carrying the loaded `etag`, runs
 `onChange` one at a time (plus one trailing run for whatever arrived
@@ -4314,8 +4320,8 @@ slash, and takes `application` from the non-empty `params.application` string.
 `PendingClientChannelEvent` is the union of that question and `PendingSigninEvent`;
 `isResourceConsentEvent` narrows it. Filter consent questions out before passing
 the pending list to `useSigninInterrupt`. These exports are available through
-`./utils`. `CONSENT_REFUSAL_MEMORY_MS` is ten minutes; the host provider owns the
-per-tab refusal memory, not this library.
+`./utils`. Refusal applies only to the current questions; the host can deliver
+a new question immediately, without a cooldown.
 
 `shouldAutoDenyResourceConsent(event)` enforces exact equality between the target
 `application` and `askingAppId`. `isResourceConsentReportExpired(status)` identifies
@@ -4372,20 +4378,24 @@ row's `ResourceConsentStatus` once through an injected, cancellable `getConsent`
 callback. `access` comes from the star entry, or defaults to read/write.
 
 The hook also enforces self-consent before loading or grouping: foreign targets
-are reported denied without a row, grant or refusal memory. Valid rows use `id`
+are reported denied without a row or grant. Valid rows use `id`
 as the single canonical application identity for status reads and grants.
 
 `UseResourceConsentInterruptOptions` takes `pendingEvents`, `channelId`,
-`getConsent`, `grantConsent`, `reportEvent`, `rememberConsentRefusal` and an
+`getConsent`, `grantConsent`, `reportEvent` and an
 optional `getApplicationName` for announcements. It configures no API client and
 owns no persistent storage. A channel replacement cancels reads and isolates
 late actions from the replacement's questions.
 
 `UseResourceConsentInterruptResult` exposes memoized `rows`, `announcement` and
 stable `allow`, `refuse`, `retryLoad`, `retryReport`, `declineAll` actions. Allow
-grants first, then reports success; grant failure reports denied without refusal
-memory. Refuse remembers first, then reports denied. Skip-all denies idle rows
-without remembering refusals. Report `4xx`, except `408` and `429`, resolves the
+grants first, then reports success; grant failure reports denied. Refuse reports
+denied for the current questions without suppressing later requests. Questions
+arriving while denial is reporting or awaiting Retry remain undecided in a
+separate queue. Once the declined reports finish, the queued questions form a
+fresh row with reloaded access details and enabled Allow/Decline actions. Retry
+never applies the earlier denial to those queued ids. Skip-all
+denies idle rows. Report `4xx`, except `408` and `429`, resolves the
 row as expired; network, timeout, rate-limit and server failures retain only
 outstanding ids for a report-only retry that
 never repeats the grant. The host report callback must also release its pending
