@@ -151,6 +151,16 @@ which a model call picks its payer, and SHALL NOT re-sort, merge or de-duplicate
 come from the app-wide user-budgets context (`apps/chat/src/context/UserBudgetsContext.tsx`), so the
 page sends no budgets request of its own beyond asking that context to reload.
 
+The budgets section therefore requires DIAL Core 0.51.0 or later, the first release with
+`GET /v1/user/budgets` (epam/ai-dial-core#2370). With an older DIAL Core the budgets read fails, so
+in `shadow` and `enforce` the page follows "Budgets section states" for a failed read: the error
+notification and no budgets section. Operators of an older DIAL Core keep the mode `off`.
+
+#### Scenario: DIAL Core without the budgets route
+
+- **WHEN** the effective mode is `enforce` and DIAL Core 0.50 answers the usage request with `costObject` and `budgets[]` but has no budgets route
+- **THEN** the page shows the `usage.fullLoadError` notification and no budgets section, and does not list the usage body's `budgets[]`
+
 #### Scenario: Budgets of another cost object are left out
 
 - **WHEN** the charged `costObject` is `"ORG"` and `budgets` has entries for `"ORG"`, `"project-a"` and `"ORG"`, in that order
