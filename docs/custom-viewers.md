@@ -92,8 +92,10 @@ DIAL Chat accepts messages only from the viewer iframe's own window. Messages fr
 `SEND_MESSAGE` from a viewer is not handled.
 
 ```ts
-import { ChatVisualizerConnector } from '@epam/ai-dial-chat-visualizer-connector';
-import { VisualizerConnectorEvents } from '@epam/ai-dial-shared';
+import {
+  ChatVisualizerConnector,
+  VisualizerConnectorEvents,
+} from '@epam/ai-dial-visualizer-connector';
 
 // appName MUST equal the viewer title (application or schema display name)
 const connector = new ChatVisualizerConnector(
@@ -109,14 +111,16 @@ connector.sendReadyToInteract();
 
 // after creating a conversation through the DIAL API:
 connector.send({
-  type: VisualizerConnectorEvents.createdConversationSuccess,
+  type: VisualizerConnectorEvents.CreatedConversationSuccess,
   payload: { conversation: { id: 'conversations/bucket/My chat' } },
 });
 ```
 
+A viewer built on the legacy `@epam/ai-dial-chat-visualizer-connector` and `@epam/ai-dial-shared` packages keeps working — the wire protocol is unchanged. Moving to `@epam/ai-dial-visualizer-connector` renames the enum members to PascalCase; see [its migration notes](../libs/visualizer-connector/README.md#migrating-from-epamai-dial-chat-visualizer-connector-0490).
+
 ## Iframe sandbox
 
-The iframe is created by `@epam/ai-dial-visualizer-connector` with `sandbox="allow-same-origin allow-scripts allow-modals"`. This is narrower than the legacy chat, which also allowed forms, popups, downloads and presentation. A viewer that opens a popup window (for example, for its own sign-in), submits a native form or triggers a download will not work until the connector widens the sandbox.
+The iframe is created by `@epam/ai-dial-visualizer-connector` with `sandbox="allow-same-origin allow-scripts allow-modals allow-forms allow-downloads allow-popups allow-presentation"` — the same tokens as the legacy chat. A viewer can open a popup window (for example, for its own sign-in), submit a native form and trigger a download.
 
 ## Not supported
 

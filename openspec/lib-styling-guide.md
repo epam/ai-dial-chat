@@ -284,7 +284,8 @@ dial-<lib-prefix>-<element>[-<state>]
 
   The first version of this section derived the prefix from the lib's CSS-custom-property
   prefix, so that the class contract and the theming contract would read the same. That
-  does not generalise past the five libs it was written for, for two measured reasons:
+  does not generalise past the five libs it was written for, for two reasons measured
+  when this rule was adopted (the counts have only grown since):
 
   - **Five var prefixes are claimed by two libs each** — `--ai-` (`attachment-input`,
     `catalog`), `--cm-` (`conversation-messages`, `chat-shared`), `--cc-`
@@ -293,7 +294,7 @@ dial-<lib-prefix>-<element>[-<state>]
     that is already written down: `attachment-input` ships `dial-ai-*`, and the
     `dial-cm-code-block` that issue #8707 asks for belongs to `MarkdownCodeBlock`,
     which lives in `chat-shared` rather than in `conversation-messages`.
-  - **Eleven of the twenty-two libs with stylesheets use more than one own prefix** —
+  - **Eleven of the then twenty-two libs with stylesheets used more than one own prefix** —
     `publish-panel` alone uses seven (`--pare-`, `--par-`, `--pft-`, `--phl-`, `--pf-`,
     `--pp-`, `--spp-`). Their prefixes are per component, not per lib, so "the lib's var
     prefix" names nothing.
@@ -311,10 +312,13 @@ dial-<lib-prefix>-<element>[-<state>]
   | `attachment-canvas`     | `dial-attachment-canvas-`   | directory name |
   | `builder-form`          | `dial-builder-form-`        | directory name |
   | `catalog`               | `dial-catalog-`             | directory name |
+  | `celebrations`          | `dial-celebrations-`        | directory name |
   | `chat-shared`           | `dial-chat-shared-`         | directory name |
   | `conversation-stages`   | `dial-conversation-stages-` | directory name |
   | `mcp-apps`              | `dial-mcp-apps-`            | directory name |
   | `navigation-panel`      | `dial-navigation-panel-`    | directory name |
+  | `onboarding-tour`       | `dial-onboarding-tour-`     | directory name (see below) |
+  | `projects`              | `dial-projects-`            | directory name (no classes yet) |
   | `prompt-editor`         | `dial-prompt-editor-`       | directory name |
   | `prompts`               | `dial-prompts-`             | directory name |
   | `publish-panel`         | `dial-publish-panel-`       | directory name |
@@ -329,8 +333,17 @@ dial-<lib-prefix>-<element>[-<state>]
   | `toolset-editor`        | `dial-toolset-editor-`      | directory name |
   | `usage-dashboard`       | `dial-usage-dashboard-`     | directory name |
 
-  Libs with no UI of their own — `chat-hooks`, `ai-dial-chat-hooks`, `chat-api-client`,
-  `chat-overlay`, `ai-dial-kit` — have no entry and need none: they render no element.
+  One deviation is already published: `onboarding-tour` names the classes of its
+  second component, `OnboardingAnchorMap`, `dial-onboarding-anchor-map-*`
+  (`ONBOARDING_ANCHOR_MAP_CLASS`) instead of `dial-onboarding-tour-anchor-map-*`.
+  Renaming them would be a breaking change (see *Stability promise*), so they stay; it
+  is not a precedent — a new component in any lib takes the lib's directory prefix.
+
+  `projects` renders UI but does not ship a `public-class-names.ts` yet; its prefix is
+  fixed by the rule above, so its first public class starts with `dial-projects-`.
+
+  Libs with no UI of their own — `chat-hooks`, `chat-api-client`, `chat-overlay`,
+  `visualizer-connector` — have no entry and need none: they render no element.
 
 - `<element>` and `<state>` are lower-case kebab-case. **No BEM** — no `__`, no `--`.
 - A state is an **additive** class applied alongside the base class, never a replacement:
@@ -479,11 +492,18 @@ import '@epam/ai-dial-conversation-input/styles.css';
 
 ```tsx
 // Hex fallbacks in styles.css kick in automatically
-// Optionally override via props:
+// Optionally override via props — the composer's own colors and typography
+// sit under `input`, the welcome heading's at the top level:
 <ConversationInput
   styles={{
-    colors: { background: '#fff', text: '#000', border: '#ccc' },
-    typography: { fontSize: '16px', fontFamily: 'Inter' },
+    colors: {
+      welcomeText: '#000',
+      input: { background: '#fff', text: '#000', border: '#ccc' },
+    },
+    typography: {
+      welcomeClassName: 'dial-h1-text',
+      input: { fontClassName: 'dial-body-text' },
+    },
   }}
   onSend={handleSend}
 />

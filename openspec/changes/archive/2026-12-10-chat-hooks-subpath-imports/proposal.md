@@ -7,7 +7,7 @@ Today, 260 files in `apps/chat` and `libs/toolset-editor` import `@epam/ai-dial-
 - **Tests.** Tests do not tree-shake. A root import loads the whole `chat-hooks` graph and the source of every lib it depends on. On eight sampled specs, moving to subpaths cut import time by 46–53% and transform time by 54–60%.
 - **`toolset-editor` hosts.** `toolset-editor` uses only `./oauth` and `./utils` names, yet its root import forces every host to install all 20 optional `chat-hooks` peers. Its spec currently *requires* the root barrel, and no reason for that is recorded.
 
-The root stays published, because external hosts such as `pg-ai-chat` import it.
+The root stays published, because external hosts import it.
 
 ## What Changes
 
