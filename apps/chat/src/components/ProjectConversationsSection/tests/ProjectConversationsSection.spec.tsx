@@ -158,6 +158,35 @@ describe('ProjectConversationsSection', () => {
     });
   });
 
+  it('renders the last-used time from the listed chat metadata', async () => {
+    const now = new Date(2026, 11, 15, 12).getTime();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      vi.mocked(listProjectConversations).mockResolvedValue({
+        items: [
+          {
+            id: CHAT_ID,
+            name: 'gpt-4o__Old__1',
+            title: 'Old title',
+            isUnread: false,
+            updatedAt: now - 2 * 60_000,
+          },
+        ],
+      });
+      const { router } = renderSection(false);
+
+      await userEvent.click(await screen.findByText('2 minutes ago'));
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe(
+          '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Old__1',
+        ),
+      );
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('marks an unread chat read and opens it', async () => {
     vi.mocked(listProjectConversations).mockResolvedValue({
       items: [

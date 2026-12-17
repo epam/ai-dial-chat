@@ -6,6 +6,7 @@ import {
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../../constants/catalog-layout';
 import type {
   ApplicationCredential,
   ApplicationCredentialsProps,
@@ -320,6 +321,27 @@ describe('ApplicationCredentials', () => {
     const native = within(screen.getByRole('group', { name: 'Native' }));
     expect(native.queryByRole('button')).toBeNull();
     expect(native.getByRole('status').textContent).toBe('Signed in');
+  });
+
+  it('takes its inline padding from the details panel variable when loaded, loading and failed', () => {
+    const { rerender } = render(<ApplicationCredentials {...props()} />);
+    const section = screen.getByRole('region', { name: 'Credentials' });
+    expect(section.className).toContain(DETAILS_PADDING_INLINE_CLASS);
+    expect(section.classList).not.toContain('px-6');
+
+    rerender(<ApplicationCredentials {...props()} services={[]} isLoading />);
+    const heading = screen.getByRole('heading', { name: 'Credentials' });
+    // The skeleton box has no role or name of its own; its padding is a class.
+    // eslint-disable-next-line testing-library/no-node-access
+    const skeletonBox = heading.parentElement;
+    expect(skeletonBox?.className).toContain(DETAILS_PADDING_INLINE_CLASS);
+
+    rerender(<ApplicationCredentials {...props()} services={[]} hasError />);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    // The error box has no role or name of its own; its padding is a class.
+    // eslint-disable-next-line testing-library/no-node-access
+    const errorBox = retry.parentElement;
+    expect(errorBox?.className).toContain(DETAILS_PADDING_INLINE_CLASS);
   });
 
   it('announces a load failure through the status region mounted while loading', () => {

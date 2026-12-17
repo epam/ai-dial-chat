@@ -133,6 +133,29 @@ describe('UserBudgetsController (integration)', () => {
       expect(res.body.budgets[1]).not.toHaveProperty('windows');
     });
 
+    it('forwards a top-level costObject unchanged', async () => {
+      service.getUserBudgets.mockResolvedValue({
+        ...TWO_BUDGETS,
+        costObject: 'ORG',
+      });
+
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/user/budgets')
+        .expect(200);
+
+      expect(res.body.costObject).toBe('ORG');
+    });
+
+    it('omits costObject when Core does not send it', async () => {
+      service.getUserBudgets.mockResolvedValue(TWO_BUDGETS);
+
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/user/budgets')
+        .expect(200);
+
+      expect(res.body).not.toHaveProperty('costObject');
+    });
+
     it('returns 503 when DIAL Core is unreachable', async () => {
       service.getUserBudgets.mockRejectedValue(
         new ServiceUnavailableException(),

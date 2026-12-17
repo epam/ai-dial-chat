@@ -446,9 +446,7 @@ export const buildAvailableSessions = (
       from: window.from.toISOString(),
       to: window.to.toISOString(),
     },
-    ...(budget && {
-      budget: { costObject: budget.costObject, policy: budget.policy },
-    }),
+    ...(budget && { budget }),
     currency: USAGE_CURRENCY,
     totals: {
       sessions: totals.sessions,

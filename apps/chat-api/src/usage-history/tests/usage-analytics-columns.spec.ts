@@ -56,6 +56,7 @@ enum Row {
   SessionTokens = 'Sessions `promptTokens`, `cachedPromptTokens`',
   SessionMcp = 'Sessions `mcpCalls`',
   SessionsBudget = 'Sessions with a budget',
+  Instance = 'Budget named by `budget`',
 }
 
 /** The first cell of each row of the rollup table. */
@@ -68,6 +69,7 @@ enum HourlyRow {
   BudgetRoot = 'Budget history, `root`',
   BudgetRootNested = 'Budget history, `root_nested`',
   Totals = 'Totals route',
+  Instance = 'Budget named by `budget`',
 }
 
 type ColumnTable = Map<string, Set<string>>;
@@ -145,6 +147,11 @@ const budgetIn = (breakdown: UsageHistoryBudgetBreakdown): UsageBudget => ({
 const MODEL = budgetIn(UsageHistoryBudgetBreakdown.Model);
 const ROOT = budgetIn(UsageHistoryBudgetBreakdown.Root);
 const ROOT_NESTED = budgetIn(UsageHistoryBudgetBreakdown.RootNested);
+/* The same budget named by its instance id. */
+const INSTANCE: UsageBudget = {
+  budget: 'engineering/alice',
+  breakdown: UsageHistoryBudgetBreakdown.Model,
+};
 
 /* Q1-Q3, which every history sends in its scope. */
 const requiredHistory = (budget?: UsageBudget): UsageQuery[] => [
@@ -248,6 +255,20 @@ const FEATURE_CASES: FeatureCase[] = [
     rows: [Row.Every, Row.Sessions, Row.SessionTokens, Row.SessionsBudget],
     documents: [buildSessionPageQuery(MONTH, MODEL, { tokens: true })],
   },
+  {
+    name: 'budget history by instance',
+    rows: [Row.Every, Row.BudgetModel, Row.Instance],
+    documents: requiredHistory(INSTANCE),
+  },
+  {
+    name: 'sessions with a budget by instance',
+    rows: [Row.Every, Row.Sessions, Row.SessionsBudget, Row.Instance],
+    documents: [
+      buildSessionPageQuery(MONTH, INSTANCE, { tokens: false }),
+      buildSessionTotalsQuery(MONTH, INSTANCE),
+      buildSessionDailyQuery(MONTH, INSTANCE),
+    ],
+  },
 ];
 
 /* Q1-Q3 and, where the rollup groups by root, Q5, as a history sends them on the rollup. */
@@ -299,6 +320,11 @@ const HOURLY_FEATURE_CASES: FeatureCase[] = [
     name: 'totals on the rollup',
     rows: [HourlyRow.Every, HourlyRow.Totals],
     documents: [buildPaidSpendTotalsQuery(MONTH, HOURLY_SOURCE)],
+  },
+  {
+    name: 'budget history by instance on the rollup',
+    rows: [HourlyRow.Every, HourlyRow.BudgetModel, HourlyRow.Instance],
+    documents: requiredHourlyHistory(INSTANCE),
   },
 ];
 

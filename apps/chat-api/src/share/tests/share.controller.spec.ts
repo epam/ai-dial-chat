@@ -12,12 +12,18 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toResourceDependency } from '../../publish/dependencies/publish-dependency.util';
 import { AcceptInvitationResponseDto } from '../dto/accept-invitation-response.dto';
 import { ShareAccess } from '../dto/create-share-link.dto';
 import type { DiscardSharedCatalogItemResponseDto } from '../dto/discard-shared-catalog-item.dto';
 import type { RevokeSharedAccessResponseDto } from '../dto/revoke-shared-access.dto';
 import { ShareLinkResponseDto } from '../dto/share-link-response.dto';
 import type { ShareRecipientsResponseDto } from '../dto/share-recipients.dto';
+import {
+  makeService,
+  okResponse,
+} from '../invitation/tests/share-invitation.fixtures';
+import type { ShareManagementService } from '../management/share-management.service';
 import { ShareController } from '../share.controller';
 import { ShareService } from '../share.service';
 
@@ -122,6 +128,7 @@ describe('ShareController (integration)', () => {
         TEST_USER.at,
         TEST_USER.bucket,
         validBody,
+        TEST_USER.sub,
       );
     });
 
@@ -159,6 +166,7 @@ describe('ShareController (integration)', () => {
           itemId: 'prompts/owner-bucket/Work/AI/summarize',
           access: [ShareAccess.View],
         },
+        TEST_USER.sub,
       );
     });
 
@@ -175,6 +183,7 @@ describe('ShareController (integration)', () => {
         TEST_USER.at,
         TEST_USER.bucket,
         { itemId, access: [ShareAccess.View] },
+        TEST_USER.sub,
       );
     });
 
@@ -264,7 +273,81 @@ describe('ShareController (integration)', () => {
         'abc123',
         TEST_USER.sub,
         TEST_USER.bucket,
+        undefined,
       );
+    });
+
+    it('passes the itemId hint of the link to the service', async () => {
+      const itemId = 'applications/owner-bucket/My%20App__1.0.0';
+
+      await request(app.getHttpServer())
+        .get('/api/v1/share/invitations/abc123')
+        .query({ itemId })
+        .expect(200);
+
+      expect(service.acceptInvitation).toHaveBeenCalledWith(
+        TEST_USER.at,
+        'abc123',
+        TEST_USER.sub,
+        TEST_USER.bucket,
+        itemId,
+      );
+    });
+
+    it('passes an itemId longer than 2048 characters on, for the service to ignore, and does not fail', async () => {
+      const itemId = `applications/owner-bucket/${'a'.repeat(2048)}`;
+
+      await request(app.getHttpServer())
+        .get('/api/v1/share/invitations/abc123')
+        .query({ itemId })
+        .expect(200);
+
+      expect(service.acceptInvitation).toHaveBeenCalledWith(
+        expect.anything(),
+        'abc123',
+        expect.anything(),
+        expect.anything(),
+        itemId,
+      );
+    });
+
+    it('accepts an itemId of exactly 2048 characters', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/share/invitations/abc123')
+        .query({
+          itemId: `applications/owner-bucket/${'a'.repeat(2048 - 'applications/owner-bucket/'.length)}`,
+        })
+        .expect(200);
+    });
+
+    it.each([
+      'applications/owner-bucket/../other/app',
+      'applications/owner-bucket/a%zzb',
+      'not a resource id at all',
+    ])(
+      'lets the malformed hint %j through for the service to ignore instead of failing the accept',
+      async (itemId) => {
+        await request(app.getHttpServer())
+          .get('/api/v1/share/invitations/abc123')
+          .query({ itemId })
+          .expect(200);
+
+        expect(service.acceptInvitation).toHaveBeenCalledWith(
+          TEST_USER.at,
+          'abc123',
+          TEST_USER.sub,
+          TEST_USER.bucket,
+          itemId,
+        );
+      },
+    );
+
+    it('still rejects an unknown query parameter', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/share/invitations/abc123')
+        .query({ item: 'applications/owner-bucket/app' })
+        .expect(400);
+      expect(service.acceptInvitation).not.toHaveBeenCalled();
     });
 
     it('returns 400 when invitationId contains unsupported characters', async () => {
@@ -766,5 +849,246 @@ describe('ShareController (integration)', () => {
         .query({ itemId: validItemId })
         .expect(503);
     });
+  });
+});
+
+describe('POST /api/v1/share with the real share services', () => {
+  const APP_ID = 'applications/owner-bucket/Helper__1.0.0';
+  const TOOLSET = 'toolsets/owner-bucket/Search__1.0.0';
+  const AGENT = 'applications/owner-bucket/Agent__1.0.0';
+  const FOREIGN_SKILL = 'skills/other-bucket/Docs';
+
+  let app: INestApplication;
+
+  const setup = async (
+    applications: Record<string, unknown>,
+    dependencyUrls: string[] = [],
+  ) => {
+    const harness = makeService();
+    harness.dialClient.client.getCustomApplication = vi.fn(
+      async (_bucket: string, path: string) => {
+        const body = applications[path];
+        if (body === undefined) {
+          return { error: {}, response: { status: 404 } } as never;
+        }
+        return okResponse(body);
+      },
+    ) as never;
+    vi.mocked(harness.dependencyResolver.resolveFromValues).mockResolvedValue(
+      dependencyUrls.flatMap((url) => toResourceDependency(url) ?? []),
+    );
+    vi.mocked(harness.dialClient.client.shareResource).mockResolvedValue(
+      okResponse({ invitationLink: '/v1/invitations/inv-1' }),
+    );
+    app = await buildApp(
+      new ShareService(harness.service, {} as ShareManagementService),
+    );
+    return harness;
+  };
+
+  const quickApp = {
+    application_type_schema_id: 'https://schema/quick',
+    application_properties: {},
+  };
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('answers 201 with the shared and not shared dependencies and an ?item= link', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp }, [
+      TOOLSET,
+      FOREIGN_SKILL,
+    ]);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'] })
+      .expect(201);
+
+    expect(res.body).toMatchObject({
+      url: `https://example.com/catalog/shared/inv-1?item=${encodeURIComponent(APP_ID)}`,
+      access: ['view'],
+      dependencies: {
+        isComplete: true,
+        shared: [{ id: TOOLSET, name: 'Search', type: 'toolset' }],
+        notShared: [
+          {
+            dependency: { id: FOREIGN_SKILL, name: 'Docs', type: 'skill' },
+            reason: 'notOwned',
+          },
+        ],
+      },
+    });
+    expect(dialClient.client.shareResource).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: {
+          invitationType: 'LINK',
+          resources: [
+            { url: APP_ID, permissions: ['READ'] },
+            { url: TOOLSET, permissions: ['READ'] },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('accepts includeDependencies and ignores it for an application', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp }, [
+      TOOLSET,
+    ]);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'], includeDependencies: false })
+      .expect(201);
+
+    const [{ body }] = vi.mocked(dialClient.client.shareResource).mock
+      .calls[0] as [{ body: { resources: { url: string }[] } }];
+    expect(body.resources.map(({ url }) => url)).toEqual([APP_ID, TOOLSET]);
+  });
+
+  it('rejects a non-boolean includeDependencies with 400', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp });
+
+    await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'], includeDependencies: 'false' })
+      .expect(400);
+
+    expect(dialClient.client.shareResource).not.toHaveBeenCalled();
+  });
+
+  it('gives the item READ and WRITE and every dependency READ only for edit access', async () => {
+    const { dialClient } = await setup(
+      { 'Helper__1.0.0': quickApp, 'Agent__1.0.0': {} },
+      [TOOLSET, AGENT],
+    );
+
+    await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view', 'edit'] })
+      .expect(201);
+
+    const [{ body }] = vi.mocked(dialClient.client.shareResource).mock
+      .calls[0] as [{ body: { resources: { permissions: string[] }[] } }];
+    expect(body.resources.map(({ permissions }) => permissions)).toEqual([
+      ['READ', 'WRITE'],
+      ['READ'],
+      ['READ'],
+    ]);
+  });
+
+  it('gives the item and every dependency READ only for view access', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp }, [
+      TOOLSET,
+    ]);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'] })
+      .expect(201);
+
+    const [{ body }] = vi.mocked(dialClient.client.shareResource).mock
+      .calls[0] as [{ body: { resources: { permissions: string[] }[] } }];
+    expect(body.resources.map(({ permissions }) => permissions)).toEqual([
+      ['READ'],
+      ['READ'],
+    ]);
+  });
+
+  it('answers isComplete false with empty lists when the application cannot be read', async () => {
+    await setup({});
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'] })
+      .expect(201);
+
+    expect(res.body.dependencies).toEqual({
+      isComplete: false,
+      shared: [],
+      notShared: [],
+      hasUnexpandedApplications: false,
+    });
+  });
+
+  it('answers 201 with dependencies and a link without ?item= for a conversation', async () => {
+    const conversationId = 'conversations/owner-bucket/My%20chat';
+    const { dialClient } = await setup({ 'Agent__1.0.0': {} });
+    vi.mocked(dialClient.client.getConversation).mockResolvedValue(
+      okResponse({
+        model: { id: AGENT },
+        selectedAddons: [TOOLSET, 'toolsets/other-bucket/Theirs__1.0.0'],
+      }),
+    );
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: conversationId, access: ['view'] })
+      .expect(201);
+
+    expect(res.body.url).toBe('https://example.com/conversations/shared/inv-1');
+    expect(res.body.dependencies).toMatchObject({
+      isComplete: true,
+      shared: [{ id: AGENT }, { id: TOOLSET }],
+      notShared: [
+        {
+          dependency: { id: 'toolsets/other-bucket/Theirs__1.0.0' },
+          reason: 'notOwned',
+        },
+      ],
+    });
+  });
+
+  it('answers no dependencies field for a toolset and reads no application', async () => {
+    const { dialClient } = await setup({});
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: TOOLSET, access: ['view'] })
+      .expect(201);
+
+    expect(res.body).not.toHaveProperty('dependencies');
+    expect(res.body.url).toBe('https://example.com/catalog/shared/inv-1');
+    expect(dialClient.client.getCustomApplication).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 shareApplicationFileRejected when DIAL Core refuses the shared application over a file', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp });
+    vi.mocked(dialClient.client.shareResource).mockResolvedValue({
+      error: `All files in the application ${APP_ID} should belong to a requester`,
+      response: { status: 400 },
+    } as never);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'] })
+      .expect(422);
+
+    expect(res.body).toMatchObject({
+      statusCode: 422,
+      code: 'shareApplicationFileRejected',
+      resourceUrl: APP_ID,
+    });
+    expect(JSON.stringify(res.body)).not.toContain(
+      'should belong to a requester',
+    );
+  });
+
+  it('answers 422 shareDependencyNotFound for a missing dependency application, before DIAL Core is asked', async () => {
+    const { dialClient } = await setup({ 'Helper__1.0.0': quickApp }, [AGENT]);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/share')
+      .send({ itemId: APP_ID, access: ['view'] })
+      .expect(422);
+
+    expect(res.body).toMatchObject({
+      statusCode: 422,
+      code: 'shareDependencyNotFound',
+      resourceUrl: AGENT,
+    });
+    expect(dialClient.client.shareResource).not.toHaveBeenCalled();
   });
 });

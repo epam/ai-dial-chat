@@ -11,6 +11,7 @@ import {
   refusedAnalyticsUrl,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
+import type { UsageBudgetRequest } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { UsageSessionsService } from '../usage-sessions.service';
 
@@ -20,6 +21,7 @@ const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
 const QUERY_PATH = '/v1/queries/execute';
 const SESSION_ID = '2f6d1c3e-8a7b-4c19-9e55-0b1d2a3c4e5f';
 const BUDGET = { costObject: 'engineering', policy: 'policies/company/pro' };
+const INSTANCE = { budget: 'engineering/alice' };
 
 const OWN_ROWS =
   '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}';
@@ -149,10 +151,12 @@ describe('UsageSessionsService', () => {
     ReturnType<typeof vi.spyOn>
   >;
 
-  const sessions = (period = UsageHistoryPeriod.Week, budget?: typeof BUDGET) =>
-    service.getUsageSessions(TOKEN, { period }, budget);
+  const sessions = (
+    period = UsageHistoryPeriod.Week,
+    budget?: UsageBudgetRequest,
+  ) => service.getUsageSessions(TOKEN, { period }, budget);
 
-  const sessionsOn = (date: string, budget?: typeof BUDGET) =>
+  const sessionsOn = (date: string, budget?: UsageBudgetRequest) =>
     service.getUsageSessions(TOKEN, { date }, budget);
 
   const logged = (): string =>
@@ -302,6 +306,50 @@ describe('UsageSessionsService', () => {
           expect(filter).toContain(`"value":"${SESSION_ID}"`);
         } else {
           expect(filter).toContain(PRICED);
+        }
+      }
+    });
+
+    it('narrows every query but the MCP count to the budget instance, and echoes only its id', async () => {
+      /* Without the cost object column, which an instance does not read. */
+      analytics.setHandler(
+        adas({
+          schema: schemaOf([
+            ...SESSION_COLUMNS,
+            'budget_assignment',
+            'budget_policy',
+            'budget_outcome',
+            ...TOKEN_COLUMNS,
+            'mcp_method',
+          ]),
+        }),
+      );
+
+      const result = await sessions(UsageHistoryPeriod.Week, INSTANCE);
+
+      expect(result.available).toBe(true);
+      expect(result.budget).toEqual(INSTANCE);
+      const docs = executed(analytics).map((request) => ({
+        doc: docOf(request.body),
+        filter: JSON.stringify((request.body as { filter: unknown }).filter),
+      }));
+      expect(docs.map(({ doc }) => doc).sort()).toEqual([
+        'bounds',
+        'daily',
+        'mcp',
+        'page',
+        'totals',
+      ]);
+      for (const { doc, filter } of docs) {
+        expect(filter).toContain(OWN_ROWS);
+        if (doc === 'mcp') {
+          expect(filter).not.toContain('budget_');
+        } else {
+          expect(filter).toContain(
+            '{"op":"eq","args":[{"type":"field","name":"budget_assignment"},{"type":"value","value_type":"string","value":"engineering/alice"}]}',
+          );
+          expect(filter).toContain(PRICED);
+          expect(filter).not.toContain('budget_cost_object');
         }
       }
     });
@@ -757,7 +805,8 @@ describe('UsageSessionsService', () => {
       expect(logs.error).toHaveBeenCalledWith(
         'Usage sessions (week) unavailable: DIAL Analytics was unreachable',
       );
-      expect(logged()).not.toContain('503');
+      /* Whole number only: the refused URL's ephemeral port may contain 503 (45503). */
+      expect(logged()).not.toMatch(/\b503\b/);
       expect(logged()).not.toContain('Exception');
     });
 
@@ -813,6 +862,33 @@ describe('UsageSessionsService', () => {
       expect(String(logs.warn.mock.calls[0][0])).toContain(
         '`sensitive` clearance',
       );
+    });
+
+    it('answers budget_unsupported for an instance when only the assignment is hidden, and asks nothing of the rollup', async () => {
+      await expect(
+        sessions(UsageHistoryPeriod.Week, INSTANCE),
+      ).resolves.toEqual({ available: false, reason: 'budget_unsupported' });
+      expect(analytics.requests.map((request) => request.path)).toEqual([
+        SCHEMA_PATH,
+      ]);
+      expect(logs.warn).toHaveBeenCalledOnce();
+      const line = String(logs.warn.mock.calls[0][0]);
+      expect(line).toContain('does not list budget_assignment;');
+      expect(line).toContain('`*` grant on dial_usage_log');
+      expect(line).not.toContain(INSTANCE.budget);
+
+      await expect(
+        sessions(UsageHistoryPeriod.Week, BUDGET),
+      ).resolves.toMatchObject({ available: true, budget: BUDGET });
+    });
+
+    it('reports the missing session columns before the missing assignment', async () => {
+      analytics.setHandler(adas({ schema: schemaOf(BUDGET_COLUMNS) }));
+
+      await expect(
+        sessions(UsageHistoryPeriod.Week, INSTANCE),
+      ).resolves.toEqual({ available: false, reason: 'sessions_unsupported' });
+      expect(executed(analytics)).toHaveLength(0);
     });
 
     it('needs no budget column without a budget', async () => {

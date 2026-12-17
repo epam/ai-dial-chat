@@ -17,10 +17,12 @@ import SharedInvitationPage from '../SharedInvitation';
 
 const mockNavigate = vi.fn();
 let mockInvitationId: string | undefined = 'abc123';
+let mockSearch = '';
 
 vi.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
   useParams: () => ({ invitationId: mockInvitationId }),
+  useSearchParams: () => [new URLSearchParams(mockSearch)],
 }));
 
 vi.mock('react-i18next', () => ({
@@ -71,6 +73,7 @@ describe('SharedInvitationPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockInvitationId = 'abc123';
+    mockSearch = '';
     vi.mocked(useNotification).mockReturnValue(
       createNotificationContextValue(showNotification),
     );
@@ -123,13 +126,41 @@ describe('SharedInvitationPage', () => {
     render(<SharedInvitationPage />);
 
     await waitFor(() =>
-      expect(acceptInvitation).toHaveBeenCalledWith('abc123'),
+      expect(acceptInvitation).toHaveBeenCalledWith('abc123', undefined),
     );
     expect(mockNavigate).toHaveBeenCalledWith(
       `${ROUTES.Catalog}?itemId=gpt-4o`,
       { replace: true },
     );
     expect(showNotification).not.toHaveBeenCalled();
+  });
+
+  it('sends the item of the link as the itemId hint', async () => {
+    mockSearch = `item=${encodeURIComponent('applications/b/My%20App__1.0')}`;
+    vi.mocked(acceptInvitation).mockResolvedValue({
+      itemId: 'applications/b/My%20App__1.0',
+    });
+
+    render(<SharedInvitationPage />);
+
+    await waitFor(() =>
+      expect(acceptInvitation).toHaveBeenCalledWith(
+        'abc123',
+        'applications/b/My%20App__1.0',
+      ),
+    );
+    expect(acceptInvitation).toHaveBeenCalledOnce();
+  });
+
+  it('sends no hint for an old link without an item parameter or with an empty one', async () => {
+    mockSearch = 'item=';
+    vi.mocked(acceptInvitation).mockResolvedValue({ itemId: 'gpt-4o' });
+
+    render(<SharedInvitationPage />);
+
+    await waitFor(() =>
+      expect(acceptInvitation).toHaveBeenCalledWith('abc123', undefined),
+    );
   });
 
   it('skips the catalog refresh when the host opts out', async () => {

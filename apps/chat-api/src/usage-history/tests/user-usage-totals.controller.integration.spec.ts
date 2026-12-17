@@ -158,6 +158,7 @@ describe('UserUsageTotalsController (integration)', () => {
         'a budget',
         '?period=month&costObject=engineering&policy=policies%2Fcompany%2Fpro',
       ],
+      ['a budget instance', '?period=month&budget=engineering%2Falice'],
     ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
       await request(app?.getHttpServer())
         .get(`${TOTALS_PATH}${query}`)

@@ -15,6 +15,7 @@ import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import { ConversationModelHiddenErrorDto } from '../conversations/dto/conversation-model-hidden-error.dto';
 import { AcceptInvitationErrorDto } from './dto/accept-invitation-error.dto';
+import { AcceptInvitationQueryDto } from './dto/accept-invitation-query.dto';
 import { AcceptInvitationResponseDto } from './dto/accept-invitation-response.dto';
 import { CreateShareLinkDto } from './dto/create-share-link.dto';
 import {
@@ -26,6 +27,7 @@ import {
   RevokeSharedAccessDto,
   RevokeSharedAccessResponseDto,
 } from './dto/revoke-shared-access.dto';
+import { ShareDependencyErrorDto } from './dto/share-dependency-error.dto';
 import { ShareLinkResponseDto } from './dto/share-link-response.dto';
 import {
   GetShareRecipientsDto,
@@ -47,8 +49,12 @@ export class ShareController {
     description:
       'Creates a share link for a DIAL Core resource (catalog entity — agent, ' +
       'application, skill, toolset, or model — conversation, or prompt) by proxying ' +
-      "DIAL Core's resource-sharing API. Returns the share URL, access level, " +
-      'and expiry.',
+      "DIAL Core's resource-sharing API. Returns the share URL (with the shared item in its " +
+      '`item` query for an application only, and left out when the link would be too long for a login callback), access level, and expiry. For an application or a conversation the invitation ' +
+      "also grants the item's first-level dependencies in the caller's own bucket with `READ` only, " +
+      'whatever the access level of the item, and the answer lists in ' +
+      '`dependencies` what was shared and what was not. A dependency application of a conversation that ' +
+      'no longer exists, or that DIAL Core refuses to share, is left out of the link and listed in `notShared` with the reason `unavailable`.',
   })
   @ApiBody({ type: CreateShareLinkDto })
   @ApiDialCoreErrors()
@@ -72,6 +78,12 @@ export class ShareController {
     type: ConversationModelHiddenErrorDto,
   })
   @ApiResponse({
+    status: 422,
+    description:
+      'Only for an application share: an application blocks the link and `resourceUrl` names it. `code: shareDependencyNotFound` when an application the shared item uses no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share one of them, `code: shareApplicationFileRejected` when DIAL Core refuses the shared application itself because its schema names a file that is public or belongs to another user.',
+    type: ShareDependencyErrorDto,
+  })
+  @ApiResponse({
     status: 502,
     description: 'DIAL Core returned an error response',
   })
@@ -83,8 +95,8 @@ export class ShareController {
     @Req() req: Request,
     @Body() body: CreateShareLinkDto,
   ): Promise<ShareLinkResponseDto> {
-    const { at, bucket } = req.user as SessionUser;
-    return this.shareService.createShareLink(at, bucket, body);
+    const { at, bucket, sub } = req.user as SessionUser;
+    return this.shareService.createShareLink(at, bucket, body, sub);
   }
 
   @Get('invitations/:invitationId')
@@ -94,7 +106,8 @@ export class ShareController {
     summary: 'Accept a share invitation',
     description:
       "Accepts a share invitation via DIAL Core, granting the authenticated user the invitation's " +
-      "access level, and returns the shared entity's identifier so the frontend can navigate to it.",
+      "access level, and returns the shared entity's identifier so the frontend can navigate to it. " +
+      'When the invitation holds several resources, the optional `itemId` (the `item` of the share link) picks the item to return.',
   })
   @ApiDialCoreErrors()
   @ApiResponse({
@@ -105,7 +118,7 @@ export class ShareController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — invalid invitationId — or (`code: shareInvitationAcceptedUsersLimitReached`) the shared resource has already been accepted by its maximum number of users',
+      'Validation error — invalid invitationId or itemId — or (`code: shareInvitationAcceptedUsersLimitReached`) the shared resource has already been accepted by its maximum number of users',
     type: AcceptInvitationErrorDto,
   })
   @ApiResponse({
@@ -129,9 +142,16 @@ export class ShareController {
   acceptInvitation(
     @Req() req: Request,
     @Param() { invitationId }: GetInvitationDto,
+    @Query() { itemId }: AcceptInvitationQueryDto,
   ): Promise<AcceptInvitationResponseDto> {
     const { at, sub, bucket } = req.user as SessionUser;
-    return this.shareService.acceptInvitation(at, invitationId, sub, bucket);
+    return this.shareService.acceptInvitation(
+      at,
+      invitationId,
+      sub,
+      bucket,
+      itemId,
+    );
   }
 
   @Delete('invitations/:invitationId')

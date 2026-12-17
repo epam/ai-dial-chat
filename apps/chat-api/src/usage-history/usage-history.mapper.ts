@@ -842,11 +842,8 @@ export const buildAvailableHistory = (
     ...(sources.budget === undefined
       ? {}
       : {
-          budget: {
-            costObject: sources.budget.costObject,
-            policy: sources.budget.policy,
-            breakdown: sources.budget.breakdown,
-          },
+          /* The values the request named, with the configured breakdown. */
+          budget: sources.budget,
         }),
     currency: USAGE_CURRENCY,
     totals: { spend: toRoundedSpend(totals.spend), requests: totals.requests },

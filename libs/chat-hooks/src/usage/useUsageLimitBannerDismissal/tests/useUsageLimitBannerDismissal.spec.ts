@@ -75,13 +75,15 @@ describe('useUsageLimitBannerDismissal', () => {
 
     act(() => {
       result.current.dismiss('select-package');
-      result.current.dismiss('gpt-4o:month:warning:package');
+      result.current.dismiss('gpt-4o:package:month:warning');
     });
 
     expect(result.current.isDismissed('select-package')).toBe(true);
-    expect(result.current.isDismissed('gpt-4o:month:warning:package')).toBe(
+    expect(result.current.isDismissed('gpt-4o:package:month:warning')).toBe(
       true,
     );
-    expect(result.current.isDismissed('gpt-4o:month:warning')).toBe(false);
+    expect(result.current.isDismissed('gpt-4o:token:month:warning')).toBe(
+      false,
+    );
   });
 });

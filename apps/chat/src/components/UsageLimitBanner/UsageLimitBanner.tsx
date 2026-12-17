@@ -48,7 +48,11 @@ const UsageLimitBanner: FC<Props> = ({
   return (
     <LiveRegion>
       {banner != null && (
-        <UsageLimitBannerView {...banner} isLiveRegion={false} />
+        <UsageLimitBannerView
+          {...banner}
+          isLiveRegion={false}
+          className="mb-2"
+        />
       )}
     </LiveRegion>
   );
