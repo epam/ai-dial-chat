@@ -8,6 +8,8 @@ name: Unit tests
 #   root `vitest.config.mts`, as one Vitest run in four shards. Vitest splits
 #   the spec files between shards; each shard pins one worker per vCPU of the
 #   4-vCPU runner (the default, CPUs - 1, leaves one idle).
+#   Each shard also writes a blob report with its coverage; `coverage` merges
+#   them and fails below the floor in `vitest.config.mts` (`COVERAGE_THRESHOLDS`).
 # - `nx`: projects whose `test` target depends on a build or a pack
 #   (attachment-canvas's package-boundary specs, the consumer fixtures), run
 #   through Nx so those tasks run first.
@@ -35,7 +37,38 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Run tests
-        run: npm run test:ci -- --shard=${{ matrix.shard }}/4 --maxWorkers=4
+        run: npm run test:ci -- --shard=${{ matrix.shard }}/4 --maxWorkers=4 --coverage --reporter=default --reporter=blob
+      - name: Upload the blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vitest-blob-${{ matrix.shard }}
+          path: .vitest-reports/
+          include-hidden-files: true
+          retention-days: 1
+
+  coverage:
+    name: Unit test coverage
+    needs: shards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Download the blob reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: vitest-blob-*
+          path: .vitest-reports
+          merge-multiple: true
+      # Fails when coverage drops below COVERAGE_THRESHOLDS in vitest.config.mts.
+      - name: Merge coverage and check the floor
+        run: npx vitest --merge-reports --coverage --reporter=dot
 
   nx:
     name: Unit tests that need a build

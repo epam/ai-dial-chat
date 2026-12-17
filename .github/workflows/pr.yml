@@ -319,6 +319,36 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm exec nx run @epam/ai-dial-chat-hooks:test-packed-browser-parity
 
+  # The built frontend stays inside apps/chat/bundle-budget.json: served
+  # (precompressed) sizes of the first-load JS and CSS and of every JS chunk
+  # (scripts/check-bundle-budget.mjs). Nothing else measures the bundle, so a
+  # static import of a heavy engine would otherwise reach every first load.
+  bundle_budget:
+    name: Frontend bundle budget
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        id: install
+        run: npm ci
+      - name: Bundle budget script unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run bundle:budget:test
+      - name: Build the frontend
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm exec nx build chat
+      - name: Check the bundle budget
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run bundle:budget
+
   # Disabled: the celebrations Storybook is not deployed or consumed by any
   # release step, and the `typecheck` job already type-checks and lints every
   # story (libs/celebrations/tsconfig.json references tsconfig.storybook.json).

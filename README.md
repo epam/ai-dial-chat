@@ -330,26 +330,29 @@ nx graph
 
 ### Root Level Scripts
 
-| Command                 | Description                                         |
-| ----------------------- | --------------------------------------------------- |
-| `npm run start`         | Start React app (port 4207)                         |
-| `npm run start:api`     | Start NestJS API (port 5000)                        |
-| `npm run start:api:dev` | Start the API in webpack HMR watch mode             |
-| `npm run start:all`     | Start both apps in parallel                         |
-| `npm run build`         | Build React app                                     |
-| `npm run build:api`     | Build NestJS API                                    |
-| `npm run build:all`     | Build all projects                                  |
-| `npm run test`          | Run all tests                                       |
-| `npm run test:ci`       | Run the CI unit tests in one Vitest run (shardable) |
-| `npm run test:ci:nx`    | Run the tests that need a build, through Nx         |
-| `npm run lint`          | Lint all projects with `--fix`, then format         |
-| `npm run lint:check`    | Lint and check formatting without writing (CI mode) |
-| `npm run lint:fix`      | Fix linting issues only                             |
-| `npm run lint:affected` | Lint only affected projects                         |
-| `npm run format`        | Format code with Prettier                           |
-| `npm run format:check`  | Check code formatting                               |
-| `npm run graph`         | Visualize project dependencies                      |
-| `npm run knip`          | Report unused files, exports and dependencies       |
+| Command                      | Description                                                             |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| `npm run start`              | Start React app (port 4207)                                             |
+| `npm run start:api`          | Start NestJS API (port 5000)                                            |
+| `npm run start:api:dev`      | Start the API in webpack HMR watch mode                                 |
+| `npm run start:all`          | Start both apps in parallel                                             |
+| `npm run build`              | Build React app                                                         |
+| `npm run build:api`          | Build NestJS API                                                        |
+| `npm run build:all`          | Build all projects                                                      |
+| `npm run test`               | Run all tests                                                           |
+| `npm run test:ci`            | Run the CI unit tests in one Vitest run (shardable)                     |
+| `npm run test:ci:nx`         | Run the tests that need a build, through Nx                             |
+| `npm run test:coverage`      | Run the CI unit tests with coverage and its floor (`vitest.config.mts`) |
+| `npm run lint`               | Lint all projects with `--fix`, then format                             |
+| `npm run lint:check`         | Lint and check formatting without writing (CI mode)                     |
+| `npm run lint:fix`           | Fix linting issues only                                                 |
+| `npm run lint:affected`      | Lint only affected projects                                             |
+| `npm run format`             | Format code with Prettier                                               |
+| `npm run format:check`       | Check code formatting                                                   |
+| `npm run graph`              | Visualize project dependencies                                          |
+| `npm run knip`               | Report unused files, exports and dependencies                           |
+| `npm run bundle:budget`      | Check the built `apps/chat/dist` against `apps/chat/bundle-budget.json` |
+| `npm run bundle:budget:test` | Unit tests for the bundle budget check                                  |
 
 ### OpenAPI & Postman
 
@@ -359,7 +362,7 @@ contract — run these after any change to a `chat-api` controller or DTO.
 | Command                   | Description                                           |
 | ------------------------- | ----------------------------------------------------- |
 | `npm run openapi`         | Regenerate the OpenAPI spec and the typed client      |
-| `npm run openapi:check`   | Verify the committed client matches the current spec  |
+| `npm run openapi:check`   | Fail if a generated API or model file contains `any`  |
 | `npm run openapi:spec`    | Emit only the OpenAPI document                        |
 | `npm run openapi:sdk`     | Emit only the generated SDK                           |
 | `npm run postman`         | Generate the Postman collection from the current spec |

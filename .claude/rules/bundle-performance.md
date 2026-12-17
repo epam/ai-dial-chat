@@ -14,6 +14,13 @@ Every page waits on the `apps/chat` entry chunk before it paints, and nothing
 in lint or tests notices when a change grows it. Each rule below is a defect
 that reached the main line and cost first paint on every page.
 
+The PR workflow's `bundle_budget` job is the only measure: it builds
+`apps/chat` and fails when the served (precompressed) size of the first-load JS,
+the first-load CSS or all JS chunks passes `apps/chat/bundle-budget.json`. Check locally with
+`npm exec nx build chat && npm run bundle:budget`. Raise the budget only with a
+reason in the same PR (`node scripts/check-bundle-budget.mjs --write`), never to
+land an eager import a rule below forbids.
+
 ## Lazy-load what is not on screen at first paint
 
 A component that starts closed, hidden or delayed — a side panel, a canvas, a

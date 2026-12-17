@@ -22,6 +22,7 @@
     "test:ci:nx": "node tools/test-partition.mjs --run",
     "test:file": "node scripts/run-test-files.mjs",
     "test:changed": "node scripts/run-quiet.mjs test:changed -- nx affected --target=test --base=origin/development --parallel=1 -- --reporter=minimal",
+    "test:coverage": "vitest run --passWithNoTests --coverage",
     "test:affected": "node scripts/run-quiet.mjs test:affected -- nx affected --target=test --base=origin/development --parallel=1 -- --reporter=minimal",
     "test:full:quiet": "node scripts/run-quiet.mjs test:full -- nx run-many -t test --all --parallel=1 -- --reporter=minimal",
     "typecheck:affected": "node scripts/run-quiet.mjs typecheck:affected -- nx affected --target=typecheck --base=origin/development",
@@ -71,7 +72,9 @@
     "spec:impact": "node scripts/spec-impact.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "docs:install-matrix": "node scripts/generate-install-matrix.mjs",
-    "docs:onboarding-anchors": "node scripts/generate-onboarding-anchors.mjs"
+    "docs:onboarding-anchors": "node scripts/generate-onboarding-anchors.mjs",
+    "bundle:budget": "node scripts/check-bundle-budget.mjs",
+    "bundle:budget:test": "node --test scripts/check-bundle-budget.spec.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.8.0",

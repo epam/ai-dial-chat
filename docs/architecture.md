@@ -129,6 +129,12 @@ tests the way `tools/test-partition.mjs` does:
 - Projects whose `test` target has no `dependsOn` run as one Vitest run from
   the root `vitest.config.mts` (`npm run test:ci`), in four shards
   (`--shard=<n>/4 --maxWorkers=4`).
+- Each shard runs with `--coverage` and uploads a Vitest blob report. A
+  `coverage` job merges them (`vitest --merge-reports --coverage`) and fails
+  when statements, branches, functions or lines drop below
+  `COVERAGE_THRESHOLDS` in the root `vitest.config.mts`, a floor set at the
+  suite's measured coverage. The floor covers only the sharded projects, not
+  the Nx job below; `npm run test:coverage` reproduces it locally in one run.
 - Projects whose `test` target depends on a build or a pack
   (`libs/attachment-canvas`, whose package-boundary specs read `dist`, and the
   consumer fixtures under `tools/`) run through Nx in a fifth job
@@ -155,6 +161,14 @@ tests the way `tools/test-partition.mjs` does:
   out of CI unnoticed. Add a new project's Vitest config to that list.
 - **Open:** making `Unit tests` a required status check is a branch-protection
   setting administered outside this repository.
+
+The PR workflow's `bundle_budget` job builds `apps/chat` and runs
+`npm run bundle:budget` (`scripts/check-bundle-budget.mjs`): the sizes as
+served (the precompressed `.br` copy, or the file where the build kept none)
+of the first-load JavaScript (the entry script and every `modulepreload` in
+`index.html`), the first-load CSS and all JS chunks must stay within
+`apps/chat/bundle-budget.json`. A change that needs more raises the budget in
+the same PR with its reason (`--write` sets it from the current build plus 3%).
 
 ## Architecture Layers
 
