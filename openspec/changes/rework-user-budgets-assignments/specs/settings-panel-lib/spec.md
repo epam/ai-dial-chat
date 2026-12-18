@@ -8,9 +8,10 @@
 the former `PackageSelector`/`PackageCard` pick group:
 
 - `BudgetCardList` (with the `BudgetCard` it renders): the read-only budget cards;
-- `BudgetAssignments`: the Assignments rows (Chats, Scheduled tasks), their compact selectors or read-only text,
-  the "Change for each task" link, a banner slot, a caption and the value skeleton;
-- `TaskBudgetList`: the "Budget for each task" subview;
+- `BudgetAssignments`: the Assignments rows (Chats, Scheduled tasks), their compact selectors (each with a Default
+  option the host names) or read-only text, the "Change for each task" link and the value skeleton;
+- `TaskBudgetList`: the "Budget for each task" subview, with a read-only mode and a banner slot the host fills with
+  its access banner;
 
 with their prop types (`*Props`, `*Labels`, `*Colors`, `*Typography`/`*ClassName`), the item types (card item,
 progress, icon tint, budget option, task row), the `BudgetStatus` enum (renamed from `PackageStatus`, same members)
@@ -30,3 +31,8 @@ callbacks (`onChatsChange`, `onScheduledTasksChange`, `onTaskChange`, `onResetTo
 
 - **WHEN** the sources of `libs/settings-panel` are inspected
 - **THEN** they import nothing from `@epam/ai-dial-chat-hooks` or `@epam/ai-dial-chat-api-client`, build no URL, and report every change only through their callbacks
+
+#### Scenario: Read-only subview takes the host banner
+
+- **WHEN** the host renders `TaskBudgetList` with its read-only flag set and a banner element
+- **THEN** the banner renders above the rows, every task value renders as text, and no selector or "Reset to default" action renders

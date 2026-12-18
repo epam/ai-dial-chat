@@ -2,6 +2,43 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Browser attaches the pick to its BFF requests
+
+While the app holds a non-null `selectedBudget` — the Chats budget of `UserBudgetsContext` (capability
+`settings-package-tab`): `chat.budget` from the user config when the user still holds it, else DIAL Core's
+`defaultBudget` — every request the browser sends to the BFF SHALL carry the request header
+`X-DIAL-BUDGET: <selectedBudget>`, with the exact `budget` value from `GET /api/v1/user/budgets`. This covers:
+
+- requests through the generated client;
+- the completion streams built by `createChatStreamApi` in `libs/chat-hooks/src/conversation/create-chat-stream-api.ts`,
+  for ordinary and project conversations;
+- the legacy helpers of `apps/chat/src/server-api/base.ts`.
+
+With `selectedBudget` `null` the header SHALL be absent. A completion stream SHALL read the value when the request
+starts, so a pick changed during a stream applies from the next request. Libraries SHALL receive the value through
+a getter parameter, never by reading app state themselves. The Scheduled tasks default (`scheduler.budget`) is never
+sent as this header.
+
+#### Scenario: Pick present
+
+- **WHEN** `selectedBudget` is `PRJ/team-a` and the user sends a message
+- **THEN** `POST /api/v1/conversations/completions` carries `X-DIAL-BUDGET: PRJ/team-a`
+
+#### Scenario: No pick
+
+- **WHEN** `selectedBudget` is `null`
+- **THEN** no BFF request carries `X-DIAL-BUDGET`
+
+#### Scenario: Chats budget from the user config
+
+- **WHEN** the user config has `chat.budget: "ORG/personal"`, the user holds it, and DIAL Core's `defaultBudget` is `PRJ/team-a`
+- **THEN** the next completion request carries `X-DIAL-BUDGET: ORG/personal`
+
+#### Scenario: Stale Chats budget falls back to the DIAL Core default
+
+- **WHEN** the user config has `chat.budget: "PRJ/old"`, which the user no longer holds, and DIAL Core's `defaultBudget` is `PRJ/team-a`
+- **THEN** the next completion request carries `X-DIAL-BUDGET: PRJ/team-a`; with `defaultBudget` `null` it carries no `X-DIAL-BUDGET`
+
 ### Requirement: Budget forwarded to DIAL Core
 
 When the incoming request carried a valid `X-DIAL-BUDGET`, the BFF SHALL send `X-DIAL-BUDGET` with the same value
@@ -17,7 +54,7 @@ on each DIAL Core call made with the user's access token for that request on the
 | `POST /api/v1/conversations/generate-title` and the project variant | Chat Completions to the naming model |
 | `POST /api/v1/toolsets/:toolsetName/mcp-app-tool-call`, `GET /api/v1/toolsets/mcp-apps/tools` and `GET /api/v1/toolsets/mcp-apps/tool-names` (`apps/chat-api/src/toolsets/mcp-app.controller.ts`) | every MCP proxy call for the request (`initialize`, `tools/list`, `tools/call`) |
 
-`POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` are not in this table: they ignore an incoming `X-DIAL-BUDGET` header (no validation, no forwarding) and take the task's budget from the request body (capability `scheduled-tasks-api`, "Scheduled task budget is a body field resolved by the BFF"). The Scheduler route call carries no `X-DIAL-BUDGET`.
+`POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` are not in this table: they ignore an incoming `X-DIAL-BUDGET` header (no validation, no forwarding) and take the task's budget from the request body (capability `scheduled-tasks-api`, "Scheduled task budget is a body field written to properties.dial"). The Scheduler route call carries no `X-DIAL-BUDGET`.
 
 Calls that DIAL Core does not check for a budget SHALL NOT carry it. These include:
 
@@ -66,4 +103,4 @@ telemetry is added.
 #### Scenario: Scheduled task routes ignore the header
 
 - **WHEN** `POST /api/v1/scheduled-tasks` carries `X-DIAL-BUDGET: PRJ/team-a` and its body has `"budget": "ORG/personal"`
-- **THEN** the schedule stores `ORG/personal`, and no DIAL Core or Scheduler call for the request carries `X-DIAL-BUDGET`
+- **THEN** the schedule stores `ORG/personal` in `properties.dial.budget` and `extra_headers`, and no DIAL Core or Scheduler route call for the request carries `X-DIAL-BUDGET`

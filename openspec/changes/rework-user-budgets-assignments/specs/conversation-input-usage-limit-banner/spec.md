@@ -170,7 +170,7 @@ while the condition holds. The banner SHALL never render DIAL Core's own error t
 
 #### Scenario: Mandatory without a pick
 
-- **WHEN** `GET /api/v1/user/budgets` answers `budgetMandatory: true`, two packages, and `defaultBudget: null`
+- **WHEN** `GET /api/v1/user/budgets` answers `budgetMandatory: true`, two packages, and `defaultBudget: null`, and the user config holds no `chat.budget`
 - **THEN** the composer shows "Select a budget in Settings to send messages." as an error banner, whatever the selected model
 
 #### Scenario: Mandatory with no packages at all
@@ -180,7 +180,7 @@ while the condition holds. The banner SHALL never render DIAL Core's own error t
 
 #### Scenario: Pick made
 
-- **WHEN** the user then saves a package in Settings
+- **WHEN** the user then saves a Chats budget in Settings (stored as `chat.budget`)
 - **THEN** the select-a-package banner disappears without a reload
 
 #### Scenario: Not mandatory

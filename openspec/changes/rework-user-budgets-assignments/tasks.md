@@ -1,76 +1,91 @@
 # Tasks
 
-Slicing strategy: **risk-first, then vertical**. Slice 1 proves the risky BFF behaviour (budget resolution,
-`metadata` carry-over, re-pause) on the existing create/update routes. Each later slice delivers one surface end
-to end (BFF → client → lib → app) with its own tests, skeleton, i18n and docs. Slices 3–5 depend on 1–2; 4 and 5 are
-sequential (5 extends the Save of 4).
+The first version of this change (groups 1–5, commits c05c2a296..2fab154cc) is implemented. Groups 6–9 rework it
+to the model of issues #10305/#10306 (design.md D1–D10): the Scheduled tasks default and the Chats budget move to
+user-config, a task stores `properties.dial` (+ the header for an explicit budget), and the BFF stops resolving
+Default, rewriting Default tasks and repairing them. Group 10 is the integration check.
 
-Verification commands: run the named spec files with `npm run test:file -- <path>`, run `npm run verify:changed`
-once at the end of each slice, and `npm run verify:full` once at the very end.
+Slicing: BFF first (6, 7), then the app (8, 9). Each group ends with its own tests; run `npm run verify:changed`
+once at the end of the change and `npm run verify:full` once before the PR.
 
-## 1. BFF: task budget on create/update, metadata carry-over, re-pause
+## 1–5. First version (done)
 
-- [x] 1.1 Add `budget?: string | null` to `CreateScheduledTaskBodyDto` / `UpdateScheduledTaskBodyDto` in `apps/chat-api/src/scheduled-tasks/dto/` (`@ValidateIf` non-null → `@IsString`, `@MaxLength(256)`, `@Matches` with the budget pattern reused from `apps/chat-api/src/common/utils/budget-header.ts`, `@ApiPropertyOptional({ nullable: true })`), and optional `budget`, `budgetFollowsDefault`, `repauseFailed` on `ScheduledTaskDto`. Verification: DTO validation cases (null, valid id, `a/b/c`, `7`, `%`) in `apps/chat-api/src/scheduled-tasks/tests/` pass with `npm run test:file`.
-- [x] 1.2 Export `UserBudgetsService` from `apps/chat-api/src/user-budgets/user-budgets.module.ts`; add `ScheduledTaskErrorCode.BudgetNotHeld` (`scheduledTaskBudgetNotHeld`) in `apps/chat-api/src/scheduled-tasks/types/scheduled-task-error-code.enum.ts`; create `apps/chat-api/src/scheduled-tasks/scheduled-task-budget-resolver.service.ts` (reads budgets through `UserBudgetsService.getUserBudgets`, checks an explicit budget is held, resolves Default: user-config value if held → Core `defaultBudget` if held → none) and register it in `ScheduledTasksModule`. Verification: `scheduled-task-budget-resolver.service.spec.ts` covers every scenario of "Scheduled task budget is a body field resolved by the BFF".
-- [x] 1.3 Change `toUpstreamSchedulePayload` / `fromUpstreamSchedule` in `apps/chat-api/src/scheduled-tasks/scheduled-tasks.mapper.ts`: write `extra_headers` and `metadata.dial_chat_budget` from the resolved budget; carry the stored `metadata` over on update; map `budget` and `budgetFollowsDefault` (legacy rule when the mark is absent; omitted for list items). Verification: mapper spec in `apps/chat-api/src/scheduled-tasks/tests/` covers explicit, default, legacy and list-item cases.
-- [x] 1.4 In `apps/chat-api/src/scheduled-tasks/scheduled-tasks.service.ts` and `scheduled-tasks.controller.ts`: stop reading `X-DIAL-BUDGET` on create/update (remove `@ApiBudgetHeader` and `assertValidOptionalBudget` there), use the body `budget` and the resolver (DIAL Core read only on create or when the body has `budget`), keep budget and mark when an update omits `budget`. Verification: service/controller specs for "Picked package is stored in extra_headers", "Malformed budget header on create", "Update refreshes the stored package snapshot", "Update without a pick keeps the stored snapshot", "Update ignores the incoming budget header", "Budget the caller does not hold", and an update without `budget` that makes no DIAL Core budgets call.
-- [x] 1.5 Re-pause after update: decide "paused" from the loaded schedule using `isCompletionCandidate`, `isExpiredRecurring` and `ScheduledTaskCompletionService.resolveIsCompleted` (cron with no next run and window open; date with no next run and no run yet); after a successful Scheduler `PUT` call the existing pause upstream; on pause failure answer `200` with `isActive: true` and `repauseFailed: true`, log a warning, and invalidate the list cache. Verification: service spec covers "Edit keeps a paused recurring task paused", "Edit keeps a paused pending one-time task paused", "Fired one-time task is not paused", "Active task is not paused", "Re-pause fails".
-- [x] 1.6 Update the facade requirement shape: keep `scheduled-tasks.service.ts` under 400 lines with only delegation for the new logic, and extend the shared `createScheduledTasksService` test fixture with the resolver. Verification: existing facade/controller specs pass unchanged apart from the new cases.
-- [x] 1.7 Run `npm run openapi` and `npm run openapi:check`, then build and lint `chat-api-client` (`npm exec nx build chat-api-client`, `npm exec nx lint chat-api-client`). Verification: both checks pass and the generated `CreateScheduledTaskBodyDto`/`ScheduledTaskDto` carry the new fields.
-- [x] 1.8 Update the `apps/chat-api/README.md` row that says `X-DIAL-BUDGET` is stored in `properties.extra_headers` from the request header. Verification: `npm run validate:docs` passes.
-- [ ] 1.9 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, then `npm run verify:changed`.
+- [x] 1. BFF: task budget body field, held check, `metadata` carry-over, re-pause after `PUT` (`repauseFailed`).
+- [x] 2. BFF: user-config budgets section, `mapWithConcurrency`, budgets summary/list/save endpoints, wrappers.
+- [x] 3. Task form Budget field and detail Budget row (`BudgetOptionLabel`, skeletons, i18n).
+- [x] 4. Settings Budget Assignments tab: read-only cards, Chats and Scheduled tasks rows, access banners.
+- [x] 5. Per-task subview (`TaskBudgetList`), chunked per-task save with partial failure, list-page repair.
 
-## 2. BFF: user-config fields, summary, task list, save and pending repair
+## 6. BFF: task budget in `properties.dial`
 
-- [x] 2.1 Add `budgets: { scheduledTasksDefault: string | null; scheduledTasksSyncPending: boolean }` and `BudgetsConfigDto` in `apps/chat-api/src/user-config/dto/user-config.dto.ts` (version stays 7; defaults in `createDefaultUserConfig`, `DEFAULT_USER_CONFIG` and `migrateConfig`), and `UserConfigService.updateBudgets`. Verification: `apps/chat-api/src/user-config/tests/` specs cover "Old config without the field", "Value written by a save", "Write failure".
-- [x] 2.2 Extract the inline concurrency pool of `apps/chat-api/src/files/archive/files-archive-download.service.ts` into `apps/chat-api/src/common/utils/` (`mapWithConcurrency`) and switch that service to it. Verification: a new helper spec plus the unchanged archive download specs pass.
-- [x] 2.3 Create `apps/chat-api/src/scheduled-tasks/scheduled-task-budgets.service.ts`: live-schedule listing (offset paging, deleted/finished dropped via the completion service), per-schedule GET at most 4 in flight, summary (light without `includeTaskCount`), task list, save (consent rule incl. the `{}` pending path → held check → user-config → resolve → plan → rewrite with `properties.url` removed and re-pause → pending flag set/cleared → cache invalidation → result with the failed-code mapping 403/502/404/409). Verification: `scheduled-task-budgets.service.spec.ts` covers every scenario of "Scheduled tasks budget summary", "List scheduled task budgets" and "Save scheduled task budget assignments".
-- [x] 2.4 Add DTOs (`ScheduledTaskBudgetSummaryDto`, `ScheduledTaskBudgetListDto`, `ScheduledTaskBudgetItemDto`, `SaveScheduledTaskBudgetsRequestDto` with `tasks` max 500 and the id allowlist, `SaveScheduledTaskBudgetsResponseDto`, failed entry with a string enum of codes, summary query DTO with `includeTaskCount`), facade delegates and the three controller handlers declared before the `:scheduleId` routes, with `@ApiResponse` for every status and `Cache-Control: private, no-store`; add `saveScheduledTaskBudgets` to the consent check. Verification: supertest integration spec `apps/chat-api/src/scheduled-tasks/scheduled-task-budgets.controller.integration.spec.ts` covers 200/400/401/403 (feature off and consent) and that `GET /api/v1/scheduled-tasks/budgets` is not routed to `getScheduledTask`.
-- [x] 2.5 Run `npm run openapi` and `npm run openapi:check`, build and lint `chat-api-client`. Verification: the generated `ScheduledTasksApi` has the three methods and the user-config DTO has `budgets`.
-- [x] 2.6 Add wrappers `getScheduledTaskBudgetSummary`, `listScheduledTaskBudgets`, `saveScheduledTaskBudgets` to `apps/chat/src/server-api/scheduled-tasks.api.ts` (normal generated methods through the `scheduledTasksApi` singleton in `apps/chat/src/server-api/api-client.ts`). Verification: wrapper spec next to the existing scheduled-tasks api spec.
-- [x] 2.7 Update `docs/architecture.md` (scheduled-tasks routes, user-config shape) and `apps/chat-api/README.md` if it lists scheduled-task routes. Verification: `npm run validate:docs` passes.
-- [ ] 2.8 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, `npm exec nx build chat-api`, then `npm run verify:changed`.
+- [ ] 6.1 `scheduled-tasks.mapper.ts`: write `properties.dial = { budget, create_conversation: true }` and keep
+  `properties.create_conversation: true`; an explicit budget also sets `extra_headers["X-DIAL-BUDGET"]`, Default
+  (`null`) removes it; carry the stored `metadata` over unchanged (no budget mark). Read the task budget per D3
+  (`dial` present → its `budget`; absent → header explicit, none Default) for `budget`/`budgetFollowsDefault`.
+  Verification: mapper spec covers explicit, Default, legacy header, legacy none, `dial: null`, list item, and
+  that `metadata` round-trips untouched.
+- [ ] 6.2 Remove `scheduled-task-budget-mark.ts` (the `metadata.dial_chat_budget` mark) and the Default resolution
+  from `scheduled-task-budget-resolver.service.ts`; keep only the held check, run only when the body names an
+  explicit budget. Create/update: `null`/absent on create → Default; absent on update → keep the stored budget
+  (copy a legacy header into `dial`, keep the header). Verification: service spec covers create Default, create
+  explicit, explicit not held (`scheduledTaskBudgetNotHeld`), update without `budget` on a legacy task (header kept,
+  `dial.budget` set, no Core call), explicit → Default (header removed), and the existing re-pause cases.
+- [ ] 6.3 `scheduled-task-budgets.service.ts` and DTOs: summary → `{ taskCount }` only; list → `{ tasks }` read per
+  D3 (drop `effectiveDefaultBudget`); save → `{ tasks }` only (drop `defaultBudget`, follower rewrites,
+  `syncPending`, the `{}` repair path and its consent special case), rewrite body per 6.1, re-pause via
+  `putSchedule`; response `{ updated, failed }`. Verification: budgets service spec and the controller integration
+  spec updated (200/400/401/403, route order).
+- [ ] 6.4 Run `npm run openapi` and `npm run openapi:check`, build and lint `chat-api-client`; update
+  `apps/chat/src/server-api/scheduled-tasks.api.ts` wrappers and their spec to the new shapes.
+- [ ] 6.5 Docs: `apps/chat-api/README.md` and `docs/architecture.md` scheduled-tasks rows (no snapshot, no repair).
+  Verification: `npm run validate:docs`.
+- [ ] 6.6 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, `npm exec nx typecheck chat`.
 
-## 3. Task form and detail page show and change the budget
+## 7. BFF: user-config `chat.budget` / `scheduler.budget`
 
-- [x] 3.1 Add pure helpers in `libs/chat-hooks/src/budgets/` built on `getPackageTitle`, `findPickedPackage` and `reconcilePackageDraft` — `mapBudgetsToOptions`, `resolveTasksDefaultDraft`, `toTaskBudgetDraft`, `splitDefaultOptionTemplate` — exported from the `usage-limits` entry point, README updated. Architecture guard: no endpoint, client instance, app context, i18n or UI rendering in `libs/chat-hooks`. Verification: specs in `libs/chat-hooks/src/budgets/tests/` pass.
-- [x] 3.2 Add `BudgetOptionLabel` (tinted package icon + title + secondary cost object, or raw id; `*Colors`, `*ClassName` defaults, no strings of its own) to `libs/chat-shared`, exported and documented in its README. Architecture guard: no DIAL Core, endpoint, route or app context knowledge. Verification: component spec in its `tests/` folder (role/text queries) and `npm run validate:docs`.
-- [x] 3.3 Add the optional `budget` prop group to `ScheduledTaskCreateForm` (`libs/scheduled-tasks/src/models/scheduled-task-create-form-props.ts`, the form component, form values and dirty tracking): select (kit 2.0 `Select`, confirmed with `getEntityDetails`), Default option with prefix/suffix labels, read-only display, field error, `isLoading` + `loadingLabel`. Architecture guard as in 3.2. Verification: `libs/scheduled-tasks/src/components/ScheduledTaskCreateForm/tests/` covers no group, read-only, select, dirty guard, field error and loading.
-- [x] 3.4 Add the optional prepared budget row to `ScheduledTaskDetailsSection` and one row to `ScheduledTaskDetailSkeleton`. Verification: specs in both components' `tests/` folders.
-- [x] 3.5 App: `apps/chat/src/hooks/budgets/useScheduledTaskBudgetSummary.ts` (light and with-count modes, cancelled flag) and `apps/chat/src/hooks/scheduled-tasks/useScheduledTaskBudgetField.ts` (group from `UserBudgetsContext` + light summary, memoised); wire into `ScheduledTaskCreatePage` and `ScheduledTaskEditPage`; send `budget` from the create/update mappers (omit when unchanged on edit); map `scheduledTaskBudgetNotHeld` to the field error; show the `repauseFailed` warning on edit. Verification: `useScheduledTaskBudgetSummary.spec.ts`, `useScheduledTaskBudgetField.spec.tsx`, `ScheduledTaskCreatePage.spec.tsx`, `ScheduledTaskEditPage.spec.tsx` cover every scenario of "Budget field on create and edit", the modified submit scenario and "Edit warns when a paused task could not be paused again".
-- [x] 3.6 App: build the detail Budget display in `ScheduledTaskDetailPage` from `budget`/`budgetFollowsDefault` and `UserBudgetsContext`. Verification: `ScheduledTaskDetailPage` spec covers default (with cost object), explicit, revoked and no-budget cases.
-- [x] 3.7 Loading skeleton: task form Budget field. Follow the `loading-skeleton` skill: the lib takes `isLoading` and `loadingLabel` on the budget group labels (English default "Loading budgets"), the app fills it with `t(ScheduledTasksI18nKeys.FormBudgetLoading)`; composition = one kit bar in the field slot; order loading → error (Default without name) → content. Verification: form spec uses `expectDrawnSkeletonLifecycle` and `expectFastLoadWithoutSkeleton` from `tools/testing/skeleton.mjs`.
-- [x] 3.8 Loading skeleton: detail Budget row. Follow the `loading-skeleton` skill: the row is part of the existing `ScheduledTaskDetailSkeleton`, the page's existing loading flag and label are reused, loading → error → content order unchanged. Verification: the detail page spec uses `expectDrawnSkeletonLifecycle` and `expectFastLoadWithoutSkeleton` from `tools/testing/skeleton.mjs` and asserts the extra row.
-- [x] 3.9 i18n: add `scheduledTasks.form.budgetLabel`, `scheduledTasks.form.budgetLoading`, `scheduledTasks.form.budgetNotHeld`, `scheduledTasks.edit.repauseFailed`, `scheduledTasks.detail.budgetLabel`, `settings.budgets.defaultOption`, `settings.budgets.defaultOptionNone` to `apps/chat/src/i18n/locales/en.json` and the enums in `apps/chat/src/constants/i18n-keys/scheduled-tasks.ts` / `settings.ts`. Verification: locale key tests and the `i18n-strings` skill audit on the branch.
-- [x] 3.10 RTL: logical classes only in the new form field, detail row and `BudgetOptionLabel`; package icon not mirrored. Verification: an RTL render assertion in the `BudgetOptionLabel` spec and a diff review for physical utilities.
-- [x] 3.11 Docs: `libs/scheduled-tasks/README.md` (new prop group, detail prop), `docs/scheduled-tasks-reuse.md` (budget field contract). Verification: `npm run validate:docs`.
-- [ ] 3.12 Slice check: `npm run verify:changed`.
+- [ ] 7.1 `apps/chat-api/src/user-config/dto/user-config.dto.ts`: replace the `budgets` section with top-level
+  `chat: { budget: string | null }` and `scheduler: { budget: string | null }` (version stays 7; missing → `null`);
+  `migrateConfig` keeps unknown top-level keys (it already spreads `...obj`; keep it). Verification: user-config specs cover an old file without the
+  keys, a file with an unknown top-level key (survives read and write), and a stored `scheduler.budget`.
+- [ ] 7.2 `PATCH /api/v1/user-config/budgets` with `{ chat?: string | null; scheduler?: string | null }`: budget
+  pattern, held check through `UserBudgetsService` (`400` otherwise), `null` clears; returns both values. Swagger for
+  every status. Verification: service spec and supertest integration spec (set, clear, malformed, not held).
+- [ ] 7.3 Mark `PUT /api/v1/user/budgets/default` deprecated in Swagger (kept for other hosts).
+- [ ] 7.4 Run `npm run openapi` / `openapi:check`, build and lint `chat-api-client`; add the
+  `updateUserConfigBudgets` wrapper in `apps/chat/src/server-api/`; fix typed `UserConfigDto` mocks in app specs.
+- [ ] 7.5 Docs: `docs/architecture.md` user-config shape, `apps/chat-api/README.md`. Verification:
+  `npm run validate:docs`.
+- [ ] 7.6 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, `npm exec nx typecheck chat`.
 
-## 4. Settings: Budget Assignments tab, Chats and Scheduled tasks rows, pending repair
+## 8. App: Chats budget and the Scheduled tasks default from user-config
 
-- [x] 4.1 `libs/settings-panel`: replace `PackageSelector`/`PackageCard` with read-only `BudgetCardList`/`BudgetCard` (no radio group, list semantics; per-model info button stays focusable), rename `PackageStatus` → `BudgetStatus`, `PACKAGE_SELECTOR_CLASS` → `BUDGET_ASSIGNMENTS_CLASS`, `--sp-package-*` → `--sp-budget-*`, and add `BudgetAssignments` (rows, compact selector, read-only text, "Change for each task" link, banner slot, caption, value skeleton). Architecture guard as in 3.2. Verification: specs in `libs/settings-panel/src/components/*/tests/` cover read-only cards, both rows, read-only states, link visibility, caption and change callbacks.
-- [x] 4.2 App: rename `apps/chat/src/pages/SettingsPage/PackageTab/` to `BudgetAssignmentsTab/`, relabel the tab in `apps/chat/src/hooks/useSettingsTabConfig.tsx` (`settings.budgetAssignments`), load the with-count summary and `useOfflineCredentialsGate` in parallel, derive the state table with `isSchedulerConsentMissing` and `resolveScheduledTasksLoginBannerState`, render `ScheduledTasksLimitedAccessBanner` / `ScheduledTasksLoginBanner` in the banner slot, the pending caption, single-budget text, and the background `{}` repair when `syncPending` and editable. Verification: `BudgetAssignmentsTab` and `useSettingsTabConfig` specs cover every scenario of "Package tab visibility and order", "Assignments block and its draft state", "Scheduled tasks assignment" and "One budget".
-- [x] 4.3 App: in `apps/chat/src/components/SettingsModal/SettingsModal.tsx` own the Chats and Scheduled tasks drafts (reconciled on reload per "List changes while the dialog is open", extending `reconcilePackageDraft`) and implement Save steps 1–3 for them (Chats PUT updating `selectedBudget` at once, pending follower move flag, `saveScheduledTaskBudgets` with `defaultBudget` or `{}`, read-only `{}` path, then Preferences). Verification: `SettingsModal` spec covers "Change Chats", "Change only the tasks default", "Chats change always moves Default tasks", "Retry after a failed follower move", "Chats change while the row is read-only", "Chats save fails" and the list-change scenarios.
-- [x] 4.4 Loading skeleton: Scheduled tasks assignment row. Follow the `loading-skeleton` skill: the lib takes `isLoading` and `loadingLabel` on `BudgetAssignmentsLabels` (English default "Loading scheduled tasks budget"), the app fills it with `t(SettingsI18nKeys.BudgetsAssignmentsLoading)`; one timing over summary + status with `useSkeletonTiming`; composition = one kit bar in the value slot; order loading → error (read-only + caption) → content. Verification: `BudgetAssignmentsTab` spec uses `expectDrawnSkeletonLifecycle` and `expectFastLoadWithoutSkeleton` from `tools/testing/skeleton.mjs`.
-- [x] 4.5 i18n: add `settings.budgetAssignments`, `settings.budgets.title`, `settings.budgets.listLabel`, `settings.budgets.assignmentsTitle`, `settings.budgets.chats`, `settings.budgets.scheduledTasks`, `settings.budgets.changeForEachTask`, `settings.budgets.selectBudget`, `settings.budgets.assignmentsLoading`, `settings.budgets.summaryLoadError`, `settings.budgets.followersPendingCaption`, `settings.budgets.saveError`; remove `settings.package`, `settings.packages.listLabel` and `settings.packages.saveError` once unused; change the English values of `conversationInput.usageBanner.warningPackageDay`, `warningPackageMonth`, `reachedPackageDay`, `reachedPackageMonth`, `selectPackage` to "budget"; update enums in `apps/chat/src/constants/i18n-keys/settings.ts`. Verification: locale key tests, the banner wording specs in `libs/chat-hooks`/`apps/chat` that assert those sentences, and the `i18n-strings` audit.
-- [x] 4.6 RTL and phone layout for cards and rows (logical classes; trending-up icon mirrored; rows stack on phone; month/On pace/reset lines wrap). Verification: RTL and phone-width assertions in the `BudgetAssignments` spec; `responsive-design` check of the diff.
-- [x] 4.7 Docs: `libs/settings-panel/README.md` (renamed components and classes as a breaking change, new `BudgetAssignments`), `docs/architecture.md` settings-panel row, and `npm run docs:install-matrix` if lib dependencies change. Verification: `npm run validate:docs`.
-- [ ] 4.8 Slice check: `npm run verify:changed`.
+- [ ] 8.1 `UserBudgetsContext`: the Chats budget = `chat.budget` if held, else Core `defaultBudget`; it drives
+  `X-DIAL-BUDGET`, the usage banner and the user-menu caption. Settings no longer calls
+  `PUT /api/v1/user/budgets/default`. Verification: context spec covers set, unset, stale `chat.budget`.
+- [ ] 8.2 A pure helper in `libs/chat-hooks/src/budgets/` resolving the Scheduled tasks default for display
+  (`scheduler.budget` if held → Core default if held → none) replaces `resolveTasksDefaultDraft`'s Chats fallback;
+  the task form Default option and the detail Budget row use it (drop `useScheduledTaskBudgetSummary` from them).
+  Verification: helper spec; form and detail page specs.
+- [ ] 8.3 `SettingsModal` Save: (1) one `PATCH` with changed Chats / Scheduled tasks defaults; (2) per-task save
+  only for changed per-task drafts; (3) Preferences. Remove the follower-move flag, the `{}` repair, the pending
+  caption and `useScheduledTaskBudgetRepair` (list page). Verification: `SettingsModal` spec covers change Chats
+  only, change tasks default only (no Scheduler call), both, per-task changes, PATCH failure, partial per-task
+  failure; `ScheduledTasksPage` spec no longer expects a repair.
+- [ ] 8.4 Access states per D7: the Scheduled tasks row is editable whenever shown; "Change for each task" shows
+  when `taskCount > 0`; the subview is read-only with `ScheduledTasksLimitedAccessBanner` (no consent) or
+  `ScheduledTasksLoginBanner` (not connected). Verification: `BudgetAssignmentsTab` spec covers the D7 table.
+- [ ] 8.5 Slice check: tests of the touched libs and app specs, `npm exec nx typecheck chat`.
 
-## 5. Settings: Budget for each task subview; list-page repair
+## 9. Cleanup
 
-- [x] 5.1 `libs/settings-panel`: add `TaskBudgetList` (back control, title, live counter via `LiveRegion`, Reset to default, rows with wrapping names, per-row selector with the Default option, hover/focus open-in-new-tab link from a host `taskHref`, error with Retry, empty text). Architecture guard as in 3.2. Verification: `TaskBudgetList` spec covers counter, reset and its disabled state, keyboard focus reveal of the link, link attributes, error and empty states.
-- [x] 5.2 App: `apps/chat/src/hooks/budgets/useScheduledTaskBudgetList.ts` (loads once per dialog session on first open, cancelled flag, retry) and the subview wiring in `BudgetAssignmentsTab` (per-task drafts owned by `SettingsModal`, absolute `taskHref` via `useHref(getScheduledTaskDetailRoute(id))`). Verification: hook spec and `BudgetAssignmentsTab` spec cover "Counter and reset", "Default option names the current tasks default", "Open a task in a new tab", "Back keeps drafts", "Load failure".
-- [x] 5.3 App: extend Save step 2 in `SettingsModal` with changed per-task drafts (chunks of 500 via `buildTaskBudgetSavePayloads`) and the partial-failure handling (stay open, apply `updated`, keep failed drafts, re-read status and summary on `signInRequired`). Verification: `SettingsModal` spec covers "Per-task changes" and "Partial failure keeps the dialog open", plus a 501-task chunking case.
-- [x] 5.4 App: list-page repair in `apps/chat/src/pages/ScheduledTasksPage/ScheduledTasksPage.tsx` (after the route-scoped check with consent and connected, and two or more budgets: light summary once, `{}` save when `syncPending`, list refetch when schedules were written; re-run after sign-in). Verification: `ScheduledTasksPage` spec covers every scenario of "List page repairs scheduled task budgets left pending".
-- [x] 5.5 Loading skeleton: per-task subview. Follow the `loading-skeleton` skill: the lib takes `isLoading` and `loadingLabel` on `TaskBudgetListLabels` (English default "Loading scheduled tasks"), the app fills it with `t(SettingsI18nKeys.BudgetsTasksLoading)`; composition = kit `SkeletonListRows`; header real with counter/reset hidden; order loading → error → empty → content. Verification: `TaskBudgetList` and `BudgetAssignmentsTab` specs use `expectDrawnSkeletonLifecycle` and `expectFastLoadWithoutSkeleton` from `tools/testing/skeleton.mjs`.
-- [x] 5.6 i18n: add `settings.budgets.budgetForEachTask`, `settings.budgets.changedCount`, `settings.budgets.resetToDefault`, `settings.budgets.openTask`, `settings.budgets.backToAssignments`, `settings.budgets.tasksLoading`, `settings.budgets.tasksLoadError`, `settings.budgets.tasksEmpty`, `settings.budgets.partialSaveError` (reuse `ButtonsI18nKeys.Retry`). Verification: locale key tests and the `i18n-strings` audit.
-- [x] 5.7 RTL: back arrow mirrored, open-in-new-tab and reset icons not; selectors at the end edge. Verification: RTL assertion in the `TaskBudgetList` spec.
-- [x] 5.8 Docs: `libs/settings-panel/README.md` (`TaskBudgetList`). Verification: `npm run validate:docs`.
-- [ ] 5.9 Slice check: `npm run verify:changed`.
+- [ ] 9.1 Remove now-unused code, i18n keys (`settings.budgets.followersPendingCaption`, `summaryLoadError` if
+  unused) and enum members; `npm run validate:lib-duplicates`.
+- [ ] 9.2 READMEs of `libs/settings-panel`, `libs/scheduled-tasks`, `libs/chat-hooks`; `docs/scheduled-tasks-reuse.md`.
+  Verification: `npm run validate:docs`.
 
-## 6. Integration checks
+## 10. Integration checks
 
-- [ ] 6.1 Run `npm run validate:specs` and `npm run spec:impact`, and resolve any spec whose referenced files changed without a delta (Existing-spec conformance gate). Verification: both commands report no blocking issue.
-- [ ] 6.2 Run `npm run build:quiet` (lib exports and the Settings dialog bundle change) and compare `node scripts/measure-initial-bundle.mjs` with development. Verification: build passes and the entry chunks do not grow beyond the new lazy-loaded code.
-- [ ] 6.3 Run `npm run verify:full` once. Verification: it passes.
+- [ ] 10.1 `npm run validate:specs` and `npm run spec:impact`; resolve any spec whose referenced files changed
+  without a delta.
+- [ ] 10.2 `npm run build:quiet` and `node scripts/measure-initial-bundle.mjs` compared with development.
+- [ ] 10.3 `npm run verify:changed`, then `npm run verify:full` once.

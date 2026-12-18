@@ -26,7 +26,7 @@ The feature guard is applied once at controller level (`@UseGuards(FeatureGuard)
 
 Every route MUST be `@UseGuards(FeatureGuard)` + `@RequireFeature(FeatureKey.ScheduledTasksEnabled)`, and MUST read the session `sub`/`at` from `req.user as SessionUser` — never accept a caller-supplied user id or token. Each route MUST provide full `@ApiResponse` coverage for every status it can return (200/201/204 as applicable, 400, 401, 403, 404 for get/update/delete/pause/resume, 429, 502, 503; 409 additionally for delete/pause/resume, see below).
 
-Frontend impact: all thirteen operations are exposed on the regenerated `@epam/ai-dial-chat-api-client` (`ScheduledTasksApi`), consumed through `apps/chat/src/server-api/scheduled-tasks.api.ts` thin wrappers (several of which delegate to `schedulerClient = createScheduledTasksApiClient(scheduledTasksApi)` from `@epam/ai-dial-chat-hooks/scheduled-tasks`) and the existing `scheduledTasksApi` singleton in `apps/chat/src/server-api/api-client.ts`, using normal (non-`Raw`) generated methods since no response requires header/status inspection beyond what the client library exposes. The create form calls `createScheduledTask` on submit; the list page calls `listScheduledTasks` on mount and refetch. `getScheduledTask` and `updateScheduledTask` are available for follow-up edit/detail flows. `pauseScheduledTask`/`resumeScheduledTask` are wired to the detail-page header's Active switch. `deleteScheduledTask` is wired to the detail-page header's Delete action and its confirmation dialog. The three budget operations are used by the Settings Budget Assignments tab, the task form and the Scheduled Tasks list page (capabilities `settings-package-tab`, `scheduled-task-create-form`, `scheduled-tasks-page-ui`).
+Frontend impact: all thirteen operations are exposed on the regenerated `@epam/ai-dial-chat-api-client` (`ScheduledTasksApi`), consumed through `apps/chat/src/server-api/scheduled-tasks.api.ts` thin wrappers (several of which delegate to `schedulerClient = createScheduledTasksApiClient(scheduledTasksApi)` from `@epam/ai-dial-chat-hooks/scheduled-tasks`) and the existing `scheduledTasksApi` singleton in `apps/chat/src/server-api/api-client.ts`, using normal (non-`Raw`) generated methods since no response requires header/status inspection beyond what the client library exposes. The create form calls `createScheduledTask` on submit; the list page calls `listScheduledTasks` on mount and refetch. `getScheduledTask` and `updateScheduledTask` are available for follow-up edit/detail flows. `pauseScheduledTask`/`resumeScheduledTask` are wired to the detail-page header's Active switch. `deleteScheduledTask` is wired to the detail-page header's Delete action and its confirmation dialog. The three budget operations are used only by the Settings Budget Assignments tab (capability `settings-package-tab`); the task form, the detail page and the list page do not call them.
 
 #### Scenario: Feature disabled rejects every route
 
@@ -48,23 +48,25 @@ Frontend impact: all thirteen operations are exposed on the regenerated `@epam/a
   "trigger": { "date": "2026-07-24T09:00:00.000Z" },
   "model": "gpt-4.1-mini-2025-04-14",
   "prompt": "Summarize my inbox",
-  "description": "Summarizes unread inbox items every morning"
+  "description": "Summarizes unread inbox items every morning",
+  "budget": "PRJ/team-a"
 }
 ```
 
-or with `"trigger": { "cron": { "fields": { "minute": "0", "hour": "*" } } }` in place of `date`. `displayName`, `trigger` (exactly one of `date` or `cron.fields`), `model`, and a string `prompt` are required; `displayName` is `@MaxLength(256)` and rejects control characters (`@Matches(/^[^\p{Cc}]*$/u)`), and `prompt` is `@MaxLength(50000)` (bounds from `apps/chat-api/src/common/validators/entity-field-limits.ts`, see `entity-field-limits`); `skillUrls` is an optional string array and rejects null, and empty/whitespace-only prompt is allowed only with an effective skill; `description` is optional (`@IsOptional() @IsString() @MaxLength(500)`) and, when omitted or empty, MUST NOT be sent to DIAL Scheduler; `budget` is optional and is either `null` (the task follows Default) or a budget id (see "Scheduled task budget is a body field resolved by the BFF"). The DTO SHALL NOT accept a client-supplied `service_id` or `stream` field — both are fixed/derived server-side (see below) and are not client-controllable.
+or with `"trigger": { "cron": { "fields": { "minute": "0", "hour": "*" } } }` in place of `date`. `displayName`, `trigger` (exactly one of `date` or `cron.fields`), `model`, and a string `prompt` are required; `displayName` is `@MaxLength(256)` and rejects control characters (`@Matches(/^[^\p{Cc}]*$/u)`), and `prompt` is `@MaxLength(50000)` (bounds from `apps/chat-api/src/common/validators/entity-field-limits.ts`, see `entity-field-limits`); `skillUrls` is an optional string array and rejects null, and empty/whitespace-only prompt is allowed only with an effective skill; `description` is optional (`@IsOptional() @IsString() @MaxLength(500)`) and, when omitted or empty, MUST NOT be sent to DIAL Scheduler; `budget` is optional and is either `null` (the task follows the Scheduled tasks default) or a budget id (see "Scheduled task budget is a body field written to properties.dial"). The DTO SHALL NOT accept a client-supplied `service_id` or `stream` field — both are fixed/derived server-side (see below) and are not client-controllable.
 
 The service SHALL build the upstream body server-side with `service_id` set from `SCHEDULER_SERVICE_ID` (read once at `SchedulerUpstreamClient` construction; see the "SCHEDULER_APP_ID and SCHEDULER_SERVICE_ID environment configuration" requirement) and `properties`:
 
 - `target_type: "chat_completion"`
 - `api_version`: `DialClientService.dialApiVersion` (the same value `ChatService.sendCompletion` sends as `api-version`, backed by `DIAL_API_VERSION`, defaulting to `2024-10-21`)
-- `create_conversation: true` — required for the Scheduler run to create a conversation under the reserved `.scheduler/{scheduleId}/{runId}/` path
-- `extra_headers`: `{ "X-DIAL-BUDGET": "<budget>" }` with the task's effective budget, otherwise `{}` (see "Scheduled task budget is a body field resolved by the BFF"). The value comes from the request body's `budget` field, never from an incoming `X-DIAL-BUDGET` request header, which these routes ignore.
+- `create_conversation: true` — required for the Scheduler run to create a conversation under the reserved `.scheduler/{scheduleId}/{runId}/` path; kept for the current DIAL Scheduler although the planned one reads `dial.create_conversation`
+- `dial`: `{ "budget": <budget id or null>, "create_conversation": true }` (see "Scheduled task budget is a body field written to properties.dial")
+- `extra_headers`: `{ "X-DIAL-BUDGET": "<budget>" }` when the task has an explicit budget, otherwise `{}`. The value comes from the request body's `budget` field, never from an incoming `X-DIAL-BUDGET` request header, which these routes ignore.
 - `retry: null` — fixed
 - `timeout: null` — fixed
 - `payload: { stream: true, messages: [{ role: "user", content: prompt, custom_content?: { skills: [{ url }] } }], model }` (the extension is present only with an effective skill) — `stream` is fixed (not client-controllable) and appears only inside `properties.payload`
 
-a top-level `description` field (mapped 1:1, never merged into `properties` or `properties.payload`) when provided, and a top-level `metadata` object carrying the budget mark (see "Scheduled task budget is a body field resolved by the BFF"). `properties` SHALL NOT contain a `url` field; the BFF does not choose the chat-completion target for DIAL Scheduler. On success it SHALL call `POST {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_ID}/route/v1/schedules/`, return **201** with `CreatedScheduledTaskDto` (at least `id`, `displayName`, `trigger`), and invalidate that user's list cache.
+and a top-level `description` field (mapped 1:1, never merged into `properties` or `properties.payload`) when provided. A create sends no `metadata`. `properties` SHALL NOT contain a `url` field; the BFF does not choose the chat-completion target for DIAL Scheduler. On success it SHALL call `POST {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_ID}/route/v1/schedules/`, return **201** with `CreatedScheduledTaskDto` (at least `id`, `displayName`, `trigger`), and invalidate that user's list cache.
 
 #### Scenario: Valid create request succeeds
 
@@ -73,23 +75,23 @@ a top-level `description` field (mapped 1:1, never merged into `properties` or `
 
 #### Scenario: Upstream properties include the fixed Scheduler call fields
 
-- **WHEN** a valid create request is submitted by a user who holds no budget
-- **THEN** the upstream request body's `properties` includes `create_conversation: true`, `extra_headers: {}`, `retry: null`, and `timeout: null`, and `properties.payload` contains `stream: true`, `messages`, and `model`; `properties` itself has no `stream` key
+- **WHEN** a valid create request without `budget` is submitted
+- **THEN** the upstream request body's `properties` includes `create_conversation: true`, `dial: { "budget": null, "create_conversation": true }`, `extra_headers: {}`, `retry: null`, and `timeout: null`, and `properties.payload` contains `stream: true`, `messages`, and `model`; `properties` itself has no `stream` key, and the body has no `metadata`
 
 #### Scenario: Picked package is stored in extra_headers
 
 - **WHEN** a valid create request carries `"budget": "PRJ/team-a"`, a budget the user holds
-- **THEN** the upstream request body's `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`, its `metadata` carries `dial_chat_budget: "explicit"`, and the Scheduler route call itself carries no `X-DIAL-BUDGET`
+- **THEN** the upstream request body's `properties.dial` is `{ "budget": "PRJ/team-a", "create_conversation": true }`, its `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`, and the Scheduler route call itself carries no `X-DIAL-BUDGET`
 
 #### Scenario: Malformed budget header on create
 
 - **WHEN** a create request carries the header `X-DIAL-BUDGET: ORG/personal` and the body `"budget": "PRJ/team-a"`
-- **THEN** the stored `extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`; a malformed header value such as `a/b/c` does not cause a `400` on this route
+- **THEN** the stored `properties.dial.budget` and `extra_headers` value are both `PRJ/team-a`; a malformed header value such as `a/b/c` does not cause a `400` on this route
 
 #### Scenario: Upstream properties carry no url
 
 - **WHEN** a valid create request is submitted with either a `date` or a `cron` trigger
-- **THEN** the upstream `POST` request body's `properties` has no `url` key, while `target_type`, `api_version`, `create_conversation`, `extra_headers`, `retry`, `timeout`, and `payload` are still present
+- **THEN** the upstream `POST` request body's `properties` has no `url` key, while `target_type`, `api_version`, `create_conversation`, `dial`, `extra_headers`, `retry`, `timeout`, and `payload` are still present
 
 #### Scenario: Upstream api_version matches the interactive chat completion API version
 
@@ -145,7 +147,12 @@ Skill-bearing requests SHALL additionally meet the server capability-validation 
 
 ### Requirement: Update scheduled task
 
-`PUT /api/v1/scheduled-tasks/:scheduleId` SHALL accept the same `UpdateScheduledTaskBodyDto` shape as create (`displayName`, `trigger`, `model`, `prompt`, optional array `skillUrls?: string[]`, optional `description` (≤500 chars), optional `budget` (`null` or a budget id); no client-supplied `service_id` or `stream`), apply the same server-side `service_id` (from `SCHEDULER_SERVICE_ID`)/`target_type`/`api_version`/`create_conversation`/`extra_headers`/`retry`/`timeout`/`payload` (including `properties.payload.stream: true`)/`description`/`metadata` construction as create (except that an update whose body omits `budget` keeps the budget and the budget mark the task already holds, and that every other key of the stored `metadata` is carried over unchanged), proxy `PUT {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_ID}/route/v1/schedules/{scheduleId}` with the session bearer token, re-pause the task when it was paused before the update (see "Updates keep a paused task paused"), return `200 OK` with the updated `ScheduledTaskDto`, and invalidate that user's list cache on success.
+`PUT /api/v1/scheduled-tasks/:scheduleId` SHALL accept the same `UpdateScheduledTaskBodyDto` shape as create (`displayName`, `trigger`, `model`, `prompt`, optional array `skillUrls?: string[]`, optional `description` (≤500 chars), optional `budget` (`null` or a budget id); no client-supplied `service_id` or `stream`), apply the same server-side `service_id` (from `SCHEDULER_SERVICE_ID`)/`target_type`/`api_version`/`create_conversation`/`dial`/`extra_headers`/`retry`/`timeout`/`payload` (including `properties.payload.stream: true`)/`description` construction as create, with these differences:
+
+- an update whose body omits `budget` keeps the budget the task already holds, read from the schedule the BFF loads before the update with the read rule of "Scheduled task carries its budget"; a legacy task whose only budget is an `X-DIAL-BUDGET` header gets that value copied into `properties.dial.budget` and keeps the header;
+- the stored `metadata` is sent back unchanged (DIAL Scheduler replaces `metadata` on `PUT`), and a schedule without `metadata` gets none.
+
+It SHALL proxy `PUT {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_ID}/route/v1/schedules/{scheduleId}` with the session bearer token, re-pause the task when it was paused before the update (see "Updates keep a paused task paused"), return `200 OK` with the updated `ScheduledTaskDto`, and invalidate that user's list cache on success.
 
 #### Scenario: Valid update succeeds and invalidates list cache
 
@@ -155,17 +162,22 @@ Skill-bearing requests SHALL additionally meet the server capability-validation 
 #### Scenario: Update carries the same fixed Scheduler call properties as create
 
 - **WHEN** an authenticated, feature-enabled user submits a valid update body for an existing `scheduleId`
-- **THEN** the upstream `PUT` request body's `properties` includes `create_conversation: true`, `extra_headers` built as on create, `retry: null`, and `timeout: null`, with `stream: true` only inside `properties.payload`, matching the create request shape, and `service_id` equals the configured `SCHEDULER_SERVICE_ID` value
+- **THEN** the upstream `PUT` request body's `properties` includes `create_conversation: true`, `dial` and `extra_headers` built as on create, `retry: null`, and `timeout: null`, with `stream: true` only inside `properties.payload`, matching the create request shape, and `service_id` equals the configured `SCHEDULER_SERVICE_ID` value
 
 #### Scenario: Update refreshes the stored package snapshot
 
-- **WHEN** a task holds `{ "X-DIAL-BUDGET": "ORG/personal" }` and an update body carries `"budget": "PRJ/team-a"`, a budget the user holds
-- **THEN** the upstream `PUT` body's `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and its `metadata` carries `dial_chat_budget: "explicit"`
+- **WHEN** a task holds `properties.dial.budget: "ORG/personal"` and `{ "X-DIAL-BUDGET": "ORG/personal" }`, its `metadata` is `{ "other": "x" }`, and an update body carries `"budget": "PRJ/team-a"`, a budget the user holds
+- **THEN** the upstream `PUT` body's `properties.dial.budget` is `PRJ/team-a`, its `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`, and its `metadata` is still `{ "other": "x" }`
 
 #### Scenario: Update without a pick keeps the stored snapshot
 
-- **WHEN** a task holds `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and `metadata` `{ "dial_chat_budget": "default", "other": "x" }`, and an update body omits `budget`
-- **THEN** the upstream `PUT` body's `properties.extra_headers` is still `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and its `metadata` is still `{ "dial_chat_budget": "default", "other": "x" }`, read from the schedule the BFF loads before the update; a task that holds no budget keeps `{}`
+- **WHEN** a legacy task has no `properties.dial`, holds `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and `metadata` `{ "other": "x" }`, and an update body omits `budget`
+- **THEN** the upstream `PUT` body has `properties.dial` `{ "budget": "PRJ/team-a", "create_conversation": true }`, `properties.extra_headers` still `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and `metadata` still `{ "other": "x" }`, and the BFF reads no DIAL Core budgets; a task that has neither `dial` nor the header is written with `dial.budget: null` and `extra_headers: {}`
+
+#### Scenario: Update switches an explicit budget to Default
+
+- **WHEN** a task holds `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and an update body carries `"budget": null`
+- **THEN** the upstream `PUT` body has `properties.dial.budget: null` and no `X-DIAL-BUDGET` key in `properties.extra_headers`
 
 #### Scenario: Update ignores the incoming budget header
 
@@ -196,9 +208,9 @@ Before validation the service SHALL resolve the effective skill from authoritati
 
 ### Requirement: Schedule-activating operations check the DIAL_NATIVE scheduler application consent
 
-`createScheduledTask` (`POST /api/v1/scheduled-tasks`, operationId `createScheduledTask`), `updateScheduledTask` (`PUT /api/v1/scheduled-tasks/:scheduleId`, operationId `updateScheduledTask`), `resumeScheduledTask` (`POST /api/v1/scheduled-tasks/:scheduleId/resume`, operationId `resumeScheduledTask`) `startScheduledTask` (`POST /api/v1/scheduled-tasks/:scheduleId/run`, operationId `startScheduledTask`) and `saveScheduledTaskBudgets` (`PUT /api/v1/scheduled-tasks/budgets`, operationId `saveScheduledTaskBudgets`) SHALL, before any request to DIAL Scheduler and before model/skill validation where applicable, read the scheduler's external service `SCHEDULER_SERVICE_ID` of application `SCHEDULER_APP_ID` through `ExternalServicesService.getExternalService` (DIAL Core `GET /v1/applications/{appId}/external-services/{serviceId}`, with the application-resource fallback that method already performs) using the session bearer token. The result SHALL NOT be cached: every call re-reads it, so an administrator's revocation takes effect on the user's next operation.
+`createScheduledTask` (`POST /api/v1/scheduled-tasks`, operationId `createScheduledTask`), `updateScheduledTask` (`PUT /api/v1/scheduled-tasks/:scheduleId`, operationId `updateScheduledTask`), `resumeScheduledTask` (`POST /api/v1/scheduled-tasks/:scheduleId/resume`, operationId `resumeScheduledTask`), `startScheduledTask` (`POST /api/v1/scheduled-tasks/:scheduleId/run`, operationId `startScheduledTask`) and `saveScheduledTaskBudgets` (`PUT /api/v1/scheduled-tasks/budgets`, operationId `saveScheduledTaskBudgets`) SHALL, before any request to DIAL Scheduler and before model/skill validation where applicable, read the scheduler's external service `SCHEDULER_SERVICE_ID` of application `SCHEDULER_APP_ID` through `ExternalServicesService.getExternalService` (DIAL Core `GET /v1/applications/{appId}/external-services/{serviceId}`, with the application-resource fallback that method already performs) using the session bearer token. The result SHALL NOT be cached: every call re-reads it, so an administrator's revocation takes effect on the user's next operation.
 
-When the service's `authenticationType` is `DIAL_NATIVE` and its `appLevelAuthStatus` is exactly `SIGNED_OUT`, the endpoint SHALL throw `ForbiddenException` with the typed body below (except a `saveScheduledTaskBudgets` call with an empty body, which records the pending repair instead, see "Save scheduled task budget assignments"), SHALL NOT contact DIAL Scheduler, and SHALL NOT invalidate the list cache:
+When the service's `authenticationType` is `DIAL_NATIVE` and its `appLevelAuthStatus` is exactly `SIGNED_OUT`, the endpoint SHALL throw `ForbiddenException` with the typed body below, SHALL NOT contact DIAL Scheduler, and SHALL NOT invalidate the list cache:
 
 ```json
 {
@@ -209,7 +221,7 @@ When the service's `authenticationType` is `DIAL_NATIVE` and its `appLevelAuthSt
 }
 ```
 
-`ScheduledTaskErrorCode` SHALL gain the member `AdminConsentRequired = 'scheduledTaskAdminConsentRequired'`, published through the existing `ScheduledTaskValidationErrorDto.code` OpenAPI enum (`enumName: 'ScheduledTaskErrorCode'`) so the generated client exposes `ScheduledTaskErrorCode.ScheduledTaskAdminConsentRequired`. No new endpoint, request DTO, or response DTO is introduced; frontend callers keep using the normal (non-`Raw`) generated methods. The `403` `@ApiResponse` of create, update, resume, start and save-budgets SHALL document this case with `type: ScheduledTaskValidationErrorDto`.
+`ScheduledTaskErrorCode` SHALL gain the member `AdminConsentRequired = 'scheduledTaskAdminConsentRequired'`, published through the existing `ScheduledTaskValidationErrorDto.code` OpenAPI enum (`enumName: 'ScheduledTaskErrorCode'`) so the generated client exposes `ScheduledTaskErrorCode.ScheduledTaskAdminConsentRequired`. No new endpoint, request DTO, or response DTO is introduced for the check; frontend callers keep using the normal (non-`Raw`) generated methods. The `403` `@ApiResponse` of create, update, resume, start and save-budgets SHALL document this case with `type: ScheduledTaskValidationErrorDto`.
 
 The check SHALL fail open: when the lookup throws (any HTTP or network error), or the service is not `DIAL_NATIVE`, or `appLevelAuthStatus` is absent or any value other than `SIGNED_OUT`, the BFF SHALL log a warning (lookup failure only) and continue with the operation, leaving the decision to DIAL Scheduler. `pauseScheduledTask`, `deleteScheduledTask`, and the read endpoints SHALL NOT perform the check, so a user can always stop or remove a schedule after consent is revoked. The existing `scheduledTasksEnabled` feature gate and session authentication continue to apply unchanged; no telemetry is added. A Scheduler error that still occurs after the check passes follows the "Scheduler error responses carry the upstream reason and code" requirement below.
 
@@ -246,11 +258,11 @@ The check SHALL fail open: when the lookup throws (any HTTP or network error), o
 - **WHEN** the consent lookup fails with a DIAL Core error or is unreachable
 - **THEN** a warning is logged and the operation proceeds to DIAL Scheduler; its own response determines the result
 
-#### Scenario: Revoked consent blocks a budget save with changes
+#### Scenario: Revoked consent blocks a per-task budget save
 
 - **GIVEN** the scheduler service consent is `SIGNED_OUT`
-- **WHEN** the user calls `PUT /api/v1/scheduled-tasks/budgets` with `{ "defaultBudget": "ORG/personal" }`
-- **THEN** the response is `403` with `code: "scheduledTaskAdminConsentRequired"` and nothing is written
+- **WHEN** the user calls `PUT /api/v1/scheduled-tasks/budgets` with `{ "tasks": [{ "id": "sched_2", "budget": "ORG/personal" }] }`
+- **THEN** the response is `403` with `code: "scheduledTaskAdminConsentRequired"` and no schedule is written
 
 ### Requirement: Scheduled tasks service is a facade over single-purpose collaborators
 
@@ -261,17 +273,17 @@ The check SHALL fail open: when the lookup throws (any HTTP or network error), o
 - `ScheduledTaskCompletionService` (`scheduled-task-completion.service.ts`) owns the `isCompleted` derivation, including the newest-run lookup.
 - `ScheduledTaskRunsService` (`scheduled-task-runs.service.ts`) owns run listing, single-run reads, and the run error-text enrichment. That enrichment is capped at 10 detail reads per list call and cached per run under `scheduled-tasks:run-error-text:<scheduleId>:<runId>` for 24h.
 - `ScheduledTaskPreconditionsService` (`scheduled-task-preconditions.service.ts`) owns the DIAL_NATIVE consent check and the model/skill configuration check.
-- `ScheduledTaskBudgetResolverService` (`scheduled-task-budget-resolver.service.ts`) owns the budget read, the held check and the effective tasks default.
-- `ScheduledTaskBudgetsService` (`scheduled-task-budgets.service.ts`) owns the live-schedule listing, the budget summary, the task budget list, the save orchestration and the re-pause after a rewrite.
+- `ScheduledTaskBudgetResolverService` (`scheduled-task-budget-resolver.service.ts`) owns only the held check of an explicit budget; it resolves no default.
+- `ScheduledTaskBudgetsService` (`scheduled-task-budgets.service.ts`) owns the live-schedule listing, the task count, the task budget list, the per-task save orchestration and the re-pause after a rewrite.
 
-The upstream response envelope helpers (`extractScheduleListItems`, `extractScheduleListPagination`) SHALL be pure functions in `scheduled-tasks.mapper.ts`.
+The upstream response envelope helpers (`extractScheduleListItems`, `extractScheduleListPagination`) and the reading and writing of a task's budget fields (`properties.dial`, the `X-DIAL-BUDGET` entry of `properties.extra_headers`) SHALL be pure functions in `scheduled-tasks.mapper.ts`.
 
 This structure SHALL change no observable behavior beyond the budget requirements of this capability: endpoints, OpenAPI operations, DTOs, upstream URLs, headers and bodies, cache keys and TTLs, error bodies and status codes, log text, and the `scheduledTasksEnabled` feature gate all stay as specified by the other requirements of this capability. It introduces no user-visible strings, no UI (so no RTL or accessibility impact), and no telemetry.
 
 #### Scenario: The facade contains no upstream, cache or derivation logic
 
 - **WHEN** `scheduled-tasks.service.ts` is inspected
-- **THEN** it has fewer than 400 lines and calls no `fetchCore`, builds no Scheduler URL or cache key, and contains no completion predicate, run error-text lookup, consent lookup, deployment lookup, budget resolution or schedule rewrite loop
+- **THEN** it has fewer than 400 lines and calls no `fetchCore`, builds no Scheduler URL or cache key, and contains no completion predicate, run error-text lookup, consent lookup, deployment lookup, budget held check or schedule rewrite loop
 
 #### Scenario: Consumers of the service are untouched
 
@@ -285,43 +297,40 @@ This structure SHALL change no observable behavior beyond the budget requirement
 
 #### Scenario: Mutations still invalidate the list cache through the facade
 
-- **WHEN** a schedule is created, updated, paused, resumed or deleted, or rewritten by a budget save, successfully
+- **WHEN** a schedule is created, updated, paused, resumed or deleted, or rewritten by a per-task budget save, successfully
 - **THEN** `ScheduledTasksService` calls `ScheduledTasksListCacheService.invalidate` with the caller's `sub` before returning, so a following `listScheduledTasks` misses the old cache entries
 
 ## ADDED Requirements
 
-### Requirement: Scheduled task budget is a body field resolved by the BFF
+### Requirement: Scheduled task budget is a body field written to properties.dial
 
-The create and update bodies (`CreateScheduledTaskBodyDto`, `UpdateScheduledTaskBodyDto`) SHALL accept an optional `budget` field: `null` means the task follows **Default**, a string names an explicit budget. A string SHALL match the `X-DIAL-BUDGET` value rule of capability `user-budget-header-forwarding` (one string of at most 256 characters, two path elements, no `%`), else the request is refused with `400` before any upstream call. On create an omitted `budget` SHALL mean `null`.
+The create and update bodies (`CreateScheduledTaskBodyDto`, `UpdateScheduledTaskBodyDto`) SHALL accept an optional `budget` field: `null` means the task follows **Default** (the Scheduled tasks default, `scheduler.budget` of capability `user-config-api`, which DIAL Scheduler resolves at run time), a string names an explicit budget. A string SHALL match the `X-DIAL-BUDGET` value rule of capability `user-budget-header-forwarding` (one string of at most 256 characters, two path elements, no `%`), else the request is refused with `400` before any upstream call. On create an omitted `budget` SHALL mean `null`.
 
-When the request needs budget data — every create, and an update whose body carries `budget` — the BFF SHALL read the caller's budgets from DIAL Core (`getUserBudgets` through `UserBudgetsService`, which `UserBudgetsModule` exports for this, with the session token) before writing the schedule, and:
+Only when the body names an explicit budget SHALL the BFF read the caller's budgets from DIAL Core (`getUserBudgets` through `UserBudgetsService`, which `UserBudgetsModule` exports for this, with the session token) before writing the schedule. When the budget is not in the caller's `budgets` it SHALL refuse with `400` and `code: "scheduledTaskBudgetNotHeld"` (member of `ScheduledTaskErrorCode`, field `budget`) without calling DIAL Scheduler. When that DIAL Core read fails, the BFF SHALL map the error as the `user` routes do and SHALL NOT write the schedule. A body with `budget: null` or without `budget` SHALL NOT read DIAL Core budgets, so a DIAL Core outage does not block an ordinary create or edit.
 
-- for an explicit budget, refuse with `400` and `code: "scheduledTaskBudgetNotHeld"` (new member of `ScheduledTaskErrorCode`) when the budget is not in the caller's `budgets`, without calling DIAL Scheduler;
-- for Default, resolve the **effective tasks default**: the user-config scheduled-tasks default budget (capability `user-config-api`) when the caller still holds it, else DIAL Core's `defaultBudget` when the caller holds it, else none.
+Every schedule the BFF writes (create, update, per-task save) SHALL carry:
 
-The schedule SHALL be written with `properties.extra_headers` `{ "X-DIAL-BUDGET": "<budget>" }` for the explicit or resolved budget, or `{}` when none resolves, and with `metadata.dial_chat_budget` set to `"explicit"` or `"default"`. When the DIAL Core read fails, the BFF SHALL map the error as the `user` routes do and SHALL NOT write the schedule. An update whose body omits `budget` SHALL NOT read DIAL Core budgets, so a DIAL Core outage does not block an ordinary edit.
+- `properties.dial`: `{ "budget": "<id>", "create_conversation": true }` for an explicit budget, `{ "budget": null, "create_conversation": true }` for Default;
+- `properties.create_conversation: true` (deprecated, kept for the current DIAL Scheduler);
+- for an explicit budget, `properties.extra_headers["X-DIAL-BUDGET"]` with the same id, so the current DIAL Scheduler, which ignores `properties.dial`, still charges the run to it;
+- for Default, no `X-DIAL-BUDGET` entry in `properties.extra_headers`; an entry already stored under any letter case is removed.
 
-`metadata.dial_chat_budget` is read only by this BFF. A schedule whose `metadata` has no such key (created before this change or by another client) SHALL be treated as explicit when its `extra_headers` carries `X-DIAL-BUDGET`, and as following Default otherwise.
+The BFF SHALL NOT resolve the Scheduled tasks default itself, SHALL NOT write a budget mark into `metadata`, and SHALL NOT rewrite a schedule when a default changes. On a DIAL Scheduler that does not support `properties.dial` a Default task runs without a budget header, so DIAL Core charges its own default or refuses the run under `budgetMandatory`; this is a release dependency of the change, not BFF behaviour.
 
-#### Scenario: Default resolves to the tasks default
+#### Scenario: Explicit budget written twice
 
-- **WHEN** the user-config scheduled-tasks default is `PRJ/team-a`, the caller holds it, and a create body has `"budget": null`
-- **THEN** the schedule is written with `extra_headers` `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and `metadata.dial_chat_budget: "default"`
+- **WHEN** a create body has `"budget": "PRJ/team-a"` and the caller holds `PRJ/team-a`
+- **THEN** the schedule is written with `properties.dial.budget: "PRJ/team-a"` and `properties.extra_headers` `{ "X-DIAL-BUDGET": "PRJ/team-a" }`
 
-#### Scenario: Default falls back to the Chats pick
+#### Scenario: Default written as null without a header
 
-- **WHEN** no scheduled-tasks default is stored, DIAL Core's `defaultBudget` is `ORG/personal`, and a create body omits `budget`
-- **THEN** the schedule is written with `extra_headers` `{ "X-DIAL-BUDGET": "ORG/personal" }` and `metadata.dial_chat_budget: "default"`
+- **WHEN** a create body has `"budget": null`
+- **THEN** the schedule is written with `properties.dial` `{ "budget": null, "create_conversation": true }`, `properties.create_conversation: true` and `properties.extra_headers: {}`, and DIAL Core budgets are not read
 
-#### Scenario: Revoked tasks default falls back
+#### Scenario: Default does not depend on DIAL Core
 
-- **WHEN** the stored scheduled-tasks default is `PRJ/old`, which the caller no longer holds, and DIAL Core's `defaultBudget` is `ORG/personal`
-- **THEN** a Default task is written with `ORG/personal`
-
-#### Scenario: Nothing resolves
-
-- **WHEN** no scheduled-tasks default is stored, DIAL Core's `defaultBudget` is `null`, and the body has `"budget": null`
-- **THEN** the schedule is written with `extra_headers: {}` and `metadata.dial_chat_budget: "default"`
+- **WHEN** DIAL Core's budgets endpoint is unreachable and a create body omits `budget`
+- **THEN** the task is created with `properties.dial.budget: null`
 
 #### Scenario: Budget the caller does not hold
 
@@ -337,19 +346,34 @@ The schedule SHALL be written with `properties.extra_headers` `{ "X-DIAL-BUDGET"
 
 `ScheduledTaskDto` SHALL carry two optional fields mapped from a GET/create/update upstream response:
 
-- `budget` (`string | null`): the `X-DIAL-BUDGET` value of `properties.extra_headers` (matched case-insensitively), or `null` when absent;
-- `budgetFollowsDefault` (`boolean`): from `metadata.dial_chat_budget`, or from the fallback rule of "Scheduled task budget is a body field resolved by the BFF" when the key is absent.
+- `budget` (`string | null`): the task's explicit budget, or `null` when it follows Default;
+- `budgetFollowsDefault` (`boolean`): `true` exactly when `budget` is `null`.
 
-List items carry neither `properties` nor `metadata`, so list responses SHALL omit both fields. The generated client types them `budget?: string | null` and `budgetFollowsDefault?: boolean`.
+The read rule SHALL work on both DIAL Scheduler versions:
+
+- when `properties.dial` is an object, `budget` is its `budget` (`null` = Default);
+- when `properties.dial` is absent or `null` (a schedule stored by a Scheduler that drops `dial`, or saved before this change, or by another client), an `X-DIAL-BUDGET` entry of `properties.extra_headers` (matched case-insensitively) is the explicit budget, and no entry means Default.
+
+List items carry no `properties`, so list responses SHALL omit both fields. The generated client types them `budget?: string | null` and `budgetFollowsDefault?: boolean`.
 
 #### Scenario: Explicit budget on GET
 
-- **WHEN** the upstream GET response has `properties.extra_headers` `{ "X-DIAL-BUDGET": "PRJ/team-a" }` and `metadata` `{ "dial_chat_budget": "explicit" }`
+- **WHEN** the upstream GET response has `properties.dial` `{ "budget": "PRJ/team-a", "create_conversation": true }` and `properties.extra_headers` `{ "X-DIAL-BUDGET": "PRJ/team-a" }`
 - **THEN** the DTO has `budget: "PRJ/team-a"` and `budgetFollowsDefault: false`
 
-#### Scenario: Legacy task without a mark
+#### Scenario: Default task on GET
 
-- **WHEN** the upstream GET response has `extra_headers: {}` and no `metadata` key `dial_chat_budget`
+- **WHEN** the upstream GET response has `properties.dial` `{ "budget": null, "create_conversation": true }`
+- **THEN** the DTO has `budget: null` and `budgetFollowsDefault: true`
+
+#### Scenario: Legacy task with a header
+
+- **WHEN** the upstream GET response has no `properties.dial` and `properties.extra_headers` `{ "x-dial-budget": "ORG/personal" }`
+- **THEN** the DTO has `budget: "ORG/personal"` and `budgetFollowsDefault: false`
+
+#### Scenario: Legacy task without a header
+
+- **WHEN** the upstream GET response has `properties.dial: null` and `extra_headers: {}`
 - **THEN** the DTO has `budget: null` and `budgetFollowsDefault: true`
 
 #### Scenario: List items omit the budget
@@ -366,7 +390,7 @@ DIAL Scheduler re-registers a schedule's job on every `PUT`, which drops a pause
 
 A task is **finished** when it is not deleted and either `ScheduledTaskCompletionService` reports it completed (a fired one-time task) or it is a `cron` schedule whose `endDate` has passed (`isExpiredRecurring`). The BFF SHALL reuse `isCompletionCandidate`, `isExpiredRecurring` and `ScheduledTaskCompletionService.resolveIsCompleted` from `apps/chat-api/src/scheduled-tasks/scheduled-task-completion.service.ts` for both decisions rather than a second copy.
 
-After a successful `PUT` of a paused task the BFF SHALL call `POST .../schedules/{scheduleId}/pause`. This applies to `PUT /api/v1/scheduled-tasks/:scheduleId` and to every schedule rewritten by "Save scheduled task budget assignments". When the re-pause fails after a successful `PUT`, the update is applied and the task is active: the update route SHALL answer `200` with the updated `ScheduledTaskDto` (`isActive: true`) and `repauseFailed: true` (a new optional boolean on `ScheduledTaskDto`, absent otherwise), log a warning, and still invalidate the list cache; the save route reports the task in `failed` with `code: "repauseFailed"`.
+After a successful `PUT` of a paused task the BFF SHALL call `POST .../schedules/{scheduleId}/pause` through the same upstream client call the pause route uses. This applies to `PUT /api/v1/scheduled-tasks/:scheduleId` and to every schedule rewritten by "Save scheduled task budget assignments". When the re-pause fails after a successful `PUT`, the update is applied and the task is active: the update route SHALL answer `200` with the updated `ScheduledTaskDto` (`isActive: true`) and `repauseFailed: true` (a new optional boolean on `ScheduledTaskDto`, absent otherwise), log a warning, and still invalidate the list cache; the save route reports the task in `failed` with `code: "repauseFailed"`.
 
 #### Scenario: Edit keeps a paused recurring task paused
 
@@ -395,52 +419,46 @@ After a successful `PUT` of a paused task the BFF SHALL call `POST .../schedules
 
 ### Requirement: Scheduled tasks budget summary
 
-The BFF SHALL expose `GET /api/v1/scheduled-tasks/budgets` (operationId `getScheduledTaskBudgetSummary`, normal generated method, response `ScheduledTaskBudgetSummaryDto`), session-authenticated and gated like the other Scheduled Tasks routes (`403` when `scheduledTasksEnabled` is off for the caller). It answers:
+The BFF SHALL expose `GET /api/v1/scheduled-tasks/budgets` (operationId `getScheduledTaskBudgetSummary`, normal generated method, response `ScheduledTaskBudgetSummaryDto`), session-authenticated and gated like the other Scheduled Tasks routes (`403` when `scheduledTasksEnabled` is off for the caller). It answers `{ "taskCount": <number> }`: the caller's live schedules (not deleted, not finished per "Updates keep a paused task paused"), counted from the list pages (see "List scheduled task budgets") plus the newest-run check for one-time candidates only. It sends no per-schedule GET and reads no DIAL Core budgets; it drives the "Change for each task" link of capability `settings-package-tab`.
 
-- `defaultBudget` (`string | null`): the stored user-config scheduled-tasks default, unchanged (it MAY name a budget the caller no longer holds);
-- `effectiveDefaultBudget` (`string | null`): the effective tasks default of "Scheduled task budget is a body field resolved by the BFF" (reads DIAL Core budgets);
-- `syncPending` (`boolean`): the user-config flag of capability `user-config-api` set when Default tasks could not be rewritten;
-- `taskCount` (`number`), only when the query `includeTaskCount=true` is sent: the caller's live schedules (not deleted, not finished per "Updates keep a paused task paused"), counted from the list pages plus the newest-run check for one-time candidates only. Without the query the field is absent and the route makes no DIAL Scheduler call, so the task form can use it during a Scheduler outage.
+Not cached; `Cache-Control: private, no-store`. Errors map as for `listScheduledTasks` (`401`, `403`, `502`, `503`).
 
-Not cached; `Cache-Control: private, no-store`. Errors map as for `listScheduledTasks` (`401`, `403`, `502`, `503`); a DIAL Core budgets failure maps as for the `user` routes.
+Example: `GET /api/v1/scheduled-tasks/budgets` → `200 { "taskCount": 6 }`.
 
-Example: `GET /api/v1/scheduled-tasks/budgets?includeTaskCount=true` → `200 { "defaultBudget": "PRJ/team-a", "effectiveDefaultBudget": "PRJ/team-a", "syncPending": false, "taskCount": 6 }`.
+#### Scenario: Task count of live tasks
 
-#### Scenario: Summary with a stored default
+- **WHEN** the caller has 6 live tasks (active or paused), 2 fired one-time tasks and 1 recurring task whose `endDate` has passed
+- **THEN** the response is `200 { "taskCount": 6 }`
 
-- **WHEN** the user-config holds `PRJ/team-a`, the caller holds it, and has 6 live tasks and 2 fired one-time tasks, and the request sends `includeTaskCount=true`
-- **THEN** the response is `200 { "defaultBudget": "PRJ/team-a", "effectiveDefaultBudget": "PRJ/team-a", "syncPending": false, "taskCount": 6 }`
+#### Scenario: No tasks
 
-#### Scenario: Revoked stored default
+- **WHEN** the caller has no schedule
+- **THEN** the response is `200 { "taskCount": 0 }`
 
-- **WHEN** the user-config holds `PRJ/old`, which the caller no longer holds, and DIAL Core's `defaultBudget` is `ORG/personal`
-- **THEN** `defaultBudget` is `PRJ/old` and `effectiveDefaultBudget` is `ORG/personal`
+#### Scenario: Scheduler unavailable
 
-#### Scenario: Light read without the task count
-
-- **WHEN** the request has no `includeTaskCount`
-- **THEN** the response has no `taskCount` and DIAL Scheduler is not called
+- **WHEN** the Scheduler list call fails with a server error
+- **THEN** the response is `502`, as for `listScheduledTasks`
 
 ### Requirement: List scheduled task budgets
 
-The BFF SHALL expose `GET /api/v1/scheduled-tasks/budgets/tasks` (operationId `listScheduledTaskBudgets`, normal generated method, response `ScheduledTaskBudgetListDto`), authenticated and gated as above. It SHALL read every list page of the caller's schedules with `limit=100` and increasing `offset` until a page is short (the upstream `next` link is built from the Scheduler's own base path and is not followed), drop deleted and finished schedules (per "Updates keep a paused task paused"), read each remaining schedule with the Scheduler GET at most 4 at a time, and answer one entry per schedule in the list order:
+The BFF SHALL expose `GET /api/v1/scheduled-tasks/budgets/tasks` (operationId `listScheduledTaskBudgets`, normal generated method, response `ScheduledTaskBudgetListDto`), authenticated and gated as above. It SHALL read every list page of the caller's schedules with `limit=100` and increasing `offset` until a page is short (the upstream `next` link is built from the Scheduler's own base path and is not followed), drop deleted and finished schedules (per "Updates keep a paused task paused"), read each remaining schedule with the Scheduler GET at most 4 at a time (through `mapWithConcurrency` in `apps/chat-api/src/common/utils/map-with-concurrency.ts`), and answer one entry per schedule in the list order:
 
 ```json
 {
-  "effectiveDefaultBudget": "PRJ/team-a",
   "tasks": [
-    { "id": "sched_1", "displayName": "Urgent Issues Summary", "budget": "PRJ/team-a", "budgetFollowsDefault": true },
+    { "id": "sched_1", "displayName": "Urgent Issues Summary", "budget": null, "budgetFollowsDefault": true },
     { "id": "sched_2", "displayName": "Customer Feedback Summary", "budget": "ORG/personal", "budgetFollowsDefault": false }
   ]
 }
 ```
 
-`effectiveDefaultBudget` is the effective tasks default of "Scheduled task budget is a body field resolved by the BFF" (`null` when none resolves). `budget` and `budgetFollowsDefault` follow "Scheduled task carries its budget". A schedule whose GET fails SHALL make the whole request fail with the mapped status; the route SHALL NOT answer a partial list. Not cached; `Cache-Control: private, no-store`.
+`budget` and `budgetFollowsDefault` follow the read rule of "Scheduled task carries its budget". A schedule whose GET fails SHALL make the whole request fail with the mapped status; the route SHALL NOT answer a partial list. Not cached; `Cache-Control: private, no-store`.
 
 #### Scenario: Tasks listed with their budgets
 
-- **WHEN** the caller has three live tasks, one following Default and two explicit
-- **THEN** the response lists the three in list order with their `budget` and `budgetFollowsDefault`, and `effectiveDefaultBudget`
+- **WHEN** the caller has three live tasks: one with `properties.dial.budget: null`, one with `properties.dial.budget: "PRJ/team-a"`, and a legacy one with only `{ "X-DIAL-BUDGET": "ORG/personal" }`
+- **THEN** the response lists the three in list order with `budget` `null`, `"PRJ/team-a"` and `"ORG/personal"`, and `budgetFollowsDefault` `true`, `false` and `false`
 
 #### Scenario: Finished tasks are dropped
 
@@ -463,84 +481,78 @@ The BFF SHALL expose `PUT /api/v1/scheduled-tasks/budgets` (operationId `saveSch
 
 ```json
 {
-  "defaultBudget": "PRJ/team-a",
   "tasks": [{ "id": "sched_2", "budget": "ORG/personal" }, { "id": "sched_5", "budget": null }]
 }
 ```
 
-- `defaultBudget` is optional: absent leaves the stored scheduled-tasks default unchanged; `null` clears it; a string sets it. A string SHALL be a budget the caller holds, else `400` with `code: "scheduledTaskBudgetNotHeld"` and nothing is written.
-- `tasks` is optional (at most 500 entries); each `id` matches `^[A-Za-z0-9_-]{1,128}$`; each `budget` is `null` (follow Default) or a held budget (same `400` otherwise). Unknown properties are rejected.
+`tasks` is required and holds 1 to 500 entries; each `id` matches `^[A-Za-z0-9_-]{1,128}$`; each `budget` is `null` (follow Default) or a budget id matching the `X-DIAL-BUDGET` value rule. Unknown properties (including the former `defaultBudget`) are rejected with `400`. The client splits larger saves into several requests.
 
 The BFF SHALL:
 
-1. check Scheduler consent as the other schedule-writing routes do. When consent is missing and the body has `defaultBudget` or a non-empty `tasks`, answer `403` with `code: "scheduledTaskAdminConsentRequired"` before any write. When consent is missing and the body is `{}`, set the user-config `scheduledTasksSyncPending` flag and answer `200` with `syncPending: true`, `updated: []`, `failed: []`, without calling DIAL Scheduler;
-2. write `defaultBudget` to user-config when present; on failure answer the mapped status and write no schedule;
-3. compute the effective tasks default after step 2;
-4. load the caller's live schedules as "List scheduled task budgets" does, and rewrite: every schedule named in `tasks`, to its given choice; and every other schedule that follows Default whose `X-DIAL-BUDGET` differs from the effective tasks default. A rewrite reloads the schedule, sends the Scheduler `PUT` with `properties.extra_headers` and `metadata.dial_chat_budget` changed, `properties.url` removed (as the update route does), and every other stored field and `metadata` key unchanged, and re-pauses it per "Updates keep a paused task paused". Rewrites run at most 4 at a time, through a concurrency helper extracted to `apps/chat-api/src/common/utils/` from the inline pool in `apps/chat-api/src/files/archive/files-archive-download.service.ts`. An entry of `tasks` that is not a live schedule of the caller is reported as failed with `code: "notFound"`;
-5. set the user-config `scheduledTasksSyncPending` flag when any Default follower could not be rewritten (`signInRequired` or `signInStateUnknown`), and clear it when step 4 finished with no failure;
-6. invalidate the caller's list cache when any schedule was written;
-7. answer `200` with the stored default, the flag and the per-task result:
+1. check Scheduler consent as the other schedule-writing routes do; when consent is missing, answer `403` with `code: "scheduledTaskAdminConsentRequired"` before any write;
+2. when any entry names an explicit budget, read the caller's budgets once and refuse the whole request with `400` and `code: "scheduledTaskBudgetNotHeld"` when one of them is not held; nothing is written;
+3. for each entry, at most 4 at a time, load the schedule with the Scheduler GET and, when it is live, send the Scheduler `PUT` rebuilt from the stored schedule field by field: `properties.dial`, `properties.create_conversation` and the `X-DIAL-BUDGET` entry of `properties.extra_headers` set per "Scheduled task budget is a body field written to properties.dial", `properties.url` removed (as the update route does), and every other stored field — other `extra_headers` entries, `metadata`, fields the chat does not model — unchanged; then re-pause it per "Updates keep a paused task paused". A schedule that is missing, deleted or finished is not written;
+4. invalidate the caller's list cache when any schedule was written;
+5. answer `200` with the per-task result:
 
 ```json
 {
-  "defaultBudget": "PRJ/team-a",
-  "syncPending": false,
-  "updated": ["sched_2", "sched_5", "sched_7"],
-  "failed": [{ "id": "sched_9", "code": "signInRequired" }]
+  "updated": ["sched_2"],
+  "failed": [{ "id": "sched_5", "code": "signInRequired" }]
 }
 ```
 
-`failed[].code` is one of `signInRequired` (Scheduler `403`), `signInStateUnknown` (Scheduler `502` for an undetermined sign-in state), `notFound` (`404`, or `409` for a schedule deleted meanwhile), `repauseFailed`, `upstreamError` (anything else). A request with neither field still performs steps 4–5, so a Default follower left behind earlier is repaired. Every write sets an absolute value, so repeating a request is safe. `tasks` holds at most 500 entries; the client splits larger saves into several requests.
-
-#### Scenario: New tasks default rewrites its followers
-
-- **WHEN** the stored default is `PRJ/team-a`, tasks `sched_1` (Default) and `sched_2` (explicit `ORG/personal`) exist, and the body is `{ "defaultBudget": "PRJ/research" }`
-- **THEN** user-config holds `PRJ/research`, `sched_1` is rewritten with `X-DIAL-BUDGET: PRJ/research`, `sched_2` is not written, and `updated` is `["sched_1"]`
-
-#### Scenario: Chats change moves followers while no tasks default is stored
-
-- **WHEN** no scheduled-tasks default is stored, DIAL Core's `defaultBudget` has just changed to `PRJ/team-a`, and the body is `{}`
-- **THEN** every Default follower whose header is not `PRJ/team-a` is rewritten with `PRJ/team-a`
+`failed[].code` is one of `signInRequired` (Scheduler `403`), `signInStateUnknown` (Scheduler `502` for an undetermined sign-in state), `notFound` (`404`, `409` for a schedule deleted meanwhile, or a finished schedule), `repauseFailed`, `upstreamError` (anything else). Only the named tasks are written: a change of the Chats or Scheduled tasks default never needs this route. Every write sets an absolute value, so repeating a request is safe.
 
 #### Scenario: Explicit change of one task
 
-- **WHEN** the body is `{ "tasks": [{ "id": "sched_2", "budget": "PRJ/team-a" }] }`
-- **THEN** `sched_2` is written with `X-DIAL-BUDGET: PRJ/team-a` and `metadata.dial_chat_budget: "explicit"`
+- **WHEN** the body is `{ "tasks": [{ "id": "sched_2", "budget": "PRJ/team-a" }] }` and the caller holds `PRJ/team-a`
+- **THEN** `sched_2` is written with `properties.dial.budget: "PRJ/team-a"` and `X-DIAL-BUDGET: PRJ/team-a`, and the response is `{ "updated": ["sched_2"], "failed": [] }`
 
 #### Scenario: Reset a task to Default
 
-- **WHEN** the body is `{ "tasks": [{ "id": "sched_2", "budget": null }] }` and the effective tasks default is `ORG/personal`
-- **THEN** `sched_2` is written with `X-DIAL-BUDGET: ORG/personal` and `metadata.dial_chat_budget: "default"`
+- **WHEN** the body is `{ "tasks": [{ "id": "sched_2", "budget": null }] }` and `sched_2` stores `{ "X-DIAL-BUDGET": "ORG/personal", "X-Trace": "1" }`
+- **THEN** `sched_2` is written with `properties.dial.budget: null` and `properties.extra_headers` `{ "X-Trace": "1" }`, and DIAL Core budgets are not read
+
+#### Scenario: Only named tasks are written
+
+- **WHEN** the caller has tasks `sched_1`, `sched_2` and `sched_3` and the body names only `sched_2`
+- **THEN** the Scheduler receives a `PUT` for `sched_2` only
+
+#### Scenario: Stored fields survive the rewrite
+
+- **WHEN** a rewritten schedule stores `metadata` `{ "other": "x" }` and a field the chat does not model
+- **THEN** the Scheduler `PUT` body carries the same `metadata` and that field unchanged
 
 #### Scenario: Partial failure
 
-- **WHEN** two schedules must be rewritten and the Scheduler `PUT` of one answers `403` because the user is not signed in
+- **WHEN** two schedules are named and the Scheduler `PUT` of one answers `403` because the user is not signed in
 - **THEN** the response is `200` with the other in `updated` and the first in `failed` with `code: "signInRequired"`
 
 #### Scenario: Paused task stays paused
 
-- **WHEN** a paused `cron` task follows Default and the tasks default changes
+- **WHEN** a named task is a paused `cron` task
 - **THEN** it is rewritten and then paused again
 
 #### Scenario: Finished task is never written
 
-- **WHEN** a fired one-time task follows Default and the tasks default changes
-- **THEN** no Scheduler call is sent for it
+- **WHEN** a named task is a fired one-time task
+- **THEN** no Scheduler `PUT` is sent for it and it is in `failed` with `code: "notFound"`
 
 #### Scenario: Budget not held
 
-- **WHEN** the body names `"defaultBudget": "PRJ/other"`, which the caller does not hold
-- **THEN** the response is `400` with `code: "scheduledTaskBudgetNotHeld"`, user-config is unchanged and no schedule is written
+- **WHEN** the body names `"budget": "PRJ/other"` for one entry, which the caller does not hold
+- **THEN** the response is `400` with `code: "scheduledTaskBudgetNotHeld"` and no schedule is written
+
+#### Scenario: Former default field is rejected
+
+- **WHEN** the body is `{ "defaultBudget": "ORG/personal", "tasks": [{ "id": "sched_2", "budget": null }] }`, or `tasks` is empty or has 501 entries
+- **THEN** the response is `400` and no schedule is written
 
 #### Scenario: No admin consent
 
 - **WHEN** the Scheduler service has no application consent
-- **THEN** a body with changes is answered `403` with `code: "scheduledTaskAdminConsentRequired"` and nothing is written, and a `{}` body is answered `200` with `syncPending: true` and no Scheduler call
-
-#### Scenario: Pending flag cleared by a successful repair
-
-- **WHEN** `scheduledTasksSyncPending` is set and a later `{}` save rewrites every stale follower without failure
-- **THEN** the flag is cleared and the response has `syncPending: false`
+- **THEN** the response is `403` with `code: "scheduledTaskAdminConsentRequired"` and nothing is written
 
 #### Scenario: Legacy url is stripped on rewrite
 
@@ -554,4 +566,4 @@ The three budget routes SHALL be declared before the `:scheduleId` routes so `bu
 #### Scenario: Generated client exposes the operations
 
 - **WHEN** `npm run openapi` has run
-- **THEN** the generated `ScheduledTasksApi` has `getScheduledTaskBudgetSummary()`, `listScheduledTaskBudgets()` and `saveScheduledTaskBudgets(...)`, and `npm run openapi:check` reports no drift
+- **THEN** the generated `ScheduledTasksApi` has `getScheduledTaskBudgetSummary()` returning `{ taskCount }`, `listScheduledTaskBudgets()` returning `{ tasks }` and `saveScheduledTaskBudgets(...)` taking `{ tasks }`, and `npm run openapi:check` reports no drift

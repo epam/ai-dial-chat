@@ -2,63 +2,50 @@
 
 ## Why
 
-Today a user picks one DIAL Core budget ("package") in Settings, and that pick pays for chats and is copied
-into every scheduled task when the task is saved. The new mockups split that choice: chats and scheduled tasks
-get separate budgets, each task can override the tasks budget, and the task editor shows and changes the
-task's budget. Users with several budgets (a personal one and a project one) need this to keep project work on
-the project budget without moving their chats there.
+Today a user picks one DIAL Core budget ("package") in Settings; that pick becomes the DIAL Core default and is
+copied into every scheduled task when the task is saved. Issues #10305 and #10306 split that choice: Chat and
+scheduled tasks get separate default budgets stored in the user config, and each task can have its own budget,
+resolved by DIAL Scheduler at run time. The new mockups give the UI: a "Budget Assignments" tab, a per-task subview
+and a Budget field on the task form and detail page. Users with several budgets (a personal one and a project one)
+need this to keep project work on the project budget without moving their chats there.
 
 ## What Changes
 
-- **Settings tab "Budget Assignments"** replaces the Package tab (`apps/chat/src/pages/SettingsPage/PackageTab/PackageTab.tsx`):
-  - the budget cards stay but are read-only (no pick on the cards);
-  - an Assignments block with two rows: **Chats** (the DIAL Core default budget, as today) and **Scheduled tasks**
-    (a new default for tasks);
-  - "Change for each task" opens a "Budget for each task" subview: one selector per task, "N/M changed",
-    Reset to default, and a hover/focus link that opens the task in a new browser tab;
+- **Settings tab "Budget Assignments"** replaces the Package tab:
+  - the budget cards stay but are read-only;
+  - an Assignments block with two rows: **Chats** (`chat.budget` in the user config) and **Scheduled tasks**
+    (`scheduler.budget`, the contract with DIAL Scheduler); each offers "Default (Core default)";
+  - "Change for each task" opens a "Budget for each task" subview: one selector per task, "N/M changed", Reset to
+    default, and a hover/focus link that opens the task in a new browser tab;
   - with one budget there are no selectors, only text; with no budgets the tab is withheld (as today);
-  - access states: feature off → no Scheduled tasks row; no admin consent → no row when the user has no tasks,
-    else read-only with the existing `ScheduledTasksLimitedAccessBanner`; not connected → editable when the user
-    has no tasks, else read-only with the existing `ScheduledTasksLoginBanner`;
-  - when Default tasks cannot be moved (Scheduler not writable), the BFF records a pending repair in user-config
-    and the app repairs them in the background once access returns (Settings or the Scheduled Tasks list page); a
-    caption explains it while the row is read-only.
-- **One Save** applies everything: the Chats pick goes to DIAL Core as today; the tasks default and the per-task
-  choices go to a new BFF endpoint that writes the tasks default and rewrites the affected schedules.
-- **Task budget semantics.** A task either follows "Default" (the tasks default; until the user sets one, the
-  Chats pick) or holds an explicit budget. Every saved task carries an explicit `X-DIAL-BUDGET` in its
-  `properties.extra_headers`; "follows Default" is a mark in the schedule's `metadata`. When the effective tasks
-  default changes, the BFF rewrites the tasks that follow it.
-- **Task create/edit form**: a "Budget" field (Default first, then each budget); hidden with no budgets,
-  read-only with one, a select otherwise. The budget travels as a body field; the BFF no longer takes the task's
-  budget from the global `X-DIAL-BUDGET` request header. **BREAKING** for the BFF contract of
-  `POST/PUT /api/v1/scheduled-tasks` (header no longer read there); the only caller is this app.
+  - Scheduler access only gates the per-task subview (read-only with the existing limited-access or login banner);
+    the two defaults are user-config values and are always editable when the row is shown.
+- **One Save**: both defaults go to a new `PATCH /api/v1/user-config/budgets`; changed per-task choices go to a new
+  BFF endpoint that rewrites only those tasks. Settings stops changing the DIAL Core default
+  (`PUT /api/v1/user/budgets/default` stays for other hosts).
+- **Chat budget**: Chat's calls carry `X-DIAL-BUDGET` from `chat.budget`, else the DIAL Core default, else none.
+- **Task budget**: every saved task gets `properties.dial = { budget, create_conversation: true }`, where
+  `budget: null` means "follow the Scheduled tasks default". An explicit budget is also written as `X-DIAL-BUDGET`
+  in `extra_headers`, so it works on today's Scheduler too. Legacy tasks with a header are treated as explicit.
+- **Task create/edit form**: a "Budget" field (Default first, then each budget); hidden with no budgets, read-only
+  with one, a select otherwise. The budget travels as a body field; the BFF no longer takes it from the global
+  `X-DIAL-BUDGET` request header. **BREAKING** for `POST/PUT /api/v1/scheduled-tasks` (only this app calls them).
 - **Task detail page**: a "Budget" row in Details.
-- **Scheduler update keeps pause**: DIAL Scheduler re-registers the job on every `PUT` and so drops a pause. The
-  BFF re-pauses a paused task (recurring, or one-time paused before it fired) after any update, including today's
-  edit form (existing defect, fixed here).
-- **Wording**: user-visible "package" becomes "budget", as in the mockups, including the composer banner
-  sentences (keys unchanged).
-- **Breaking lib API**: `libs/settings-panel` replaces `PackageSelector` and its types/classes with budget
-  components (called out in its README).
+- **Scheduler update keeps pause**: the Scheduler drops a pause on every `PUT`; the BFF re-pauses a paused task
+  after any update, including today's edit form (existing defect, fixed here).
+- **User config**: stays flat (no v8 nesting); two new top-level objects; unknown top-level keys stay preserved.
+- **Wording**: user-visible "package" becomes "budget", composer banner included (keys unchanged).
+- **Breaking lib API**: `libs/settings-panel` replaces `PackageSelector` with budget components (README).
 
-Alternatives considered (details in design.md):
-- *Leave "Default" tasks without a header so DIAL Core picks its default at run time* — rejected: DIAL Core's
-  default is the Chats pick, and with `budgetMandatory` DIAL Core refuses an unindicated run.
-- *Make the DIAL Core default the tasks default and keep the Chats pick in the browser* — rejected: every other
-  client without a header would silently pay from the tasks budget, and it still fails under `budgetMandatory`.
-- *Keep the list of "Default" tasks in user-config* — rejected for the per-schedule `metadata` mark: the list goes
-  stale on deletion and misses tasks created elsewhere.
+Alternatives considered (details in design.md): write only `properties.dial` (explicit budgets would be ignored on
+today's Scheduler); keep a resolved snapshot for Default tasks with follower rewrites (unneeded once the Scheduler
+resolves Default); nest the user config under `chat` (rollback risk, no gain).
 
 ## Non-goals
 
-- No DIAL Core or DIAL Scheduler change (both are out of scope; Scheduler's public code was read to confirm
-  `extra_headers` forwarding and on-behalf-of JWT runs).
-- No budget on the task cards of the list page (not in the mockups).
-- No warning on tasks whose budget was revoked beyond showing the raw budget id; runs keep failing with
-  DIAL Core's `no_budget` until the user picks another budget.
-- The composer banner logic, the user-menu caption and the `X-DIAL-BUDGET` header on chat calls stay driven by the
-  Chats pick, unchanged (only the banner wording changes).
+- No DIAL Core or DIAL Scheduler change; no Scheduler version detection.
+- Default tasks carrying a budget on today's Scheduler (release dependency, see design D3).
+- No budget on the task cards of the list page; no warning on revoked budgets beyond the raw id.
 
 ## Capabilities
 
@@ -68,59 +55,38 @@ None. The behaviour extends existing capabilities.
 
 ### Modified Capabilities
 
-- `settings-package-tab`: the tab becomes "Budget Assignments" — read-only cards, Chats and Scheduled tasks
-  assignments, the per-task subview, one Save, Scheduler access states, loading skeletons.
-- `scheduled-tasks-api`: create/update take the budget from a body field and write `extra_headers` plus a
-  `metadata` mark; GET returns the task budget; updates keep `metadata` and re-pause a paused task; new endpoints
-  to read the scheduled-tasks budget summary, list task budgets and save budget assignments.
-- `user-budget-header-forwarding`: the scheduled-tasks create/update routes no longer use the incoming
-  `X-DIAL-BUDGET` header.
-- `user-config-api`: the user config holds the scheduled-tasks default budget.
-- `scheduled-task-create-form`: Budget field on create and edit; the submit body carries `budget`.
-- `scheduled-task-detail-page`: Budget row in Details.
-- `settings-panel-lib`: the package selector component becomes the budget card list, assignments and per-task
-  components.
-- `settings-page-shell`: the Settings entry point names Budget Assignments and its Save order.
+- `settings-package-tab`: "Budget Assignments" — read-only cards, Chats and Scheduled tasks defaults, per-task
+  subview, one Save, access states, loading skeletons.
+- `scheduled-tasks-api`: create/update take `budget` from the body and write `properties.dial` (+ the header for an
+  explicit budget); GET returns the task budget; updates keep `metadata` and re-pause; new endpoints for the task
+  count, the per-task list and the per-task save.
+- `user-budget-header-forwarding`: the scheduled-tasks routes no longer use the incoming header; Chat's header comes
+  from `chat.budget`.
+- `user-config-api`: `chat.budget` and `scheduler.budget`, the budgets `PATCH`, unknown keys preserved.
+- `user-budgets-api`: the default-budget `PUT` is deprecated (kept).
+- `scheduled-task-create-form`, `scheduled-task-detail-page`: Budget field and row.
+- `settings-panel-lib`, `settings-page-shell`: budget components and Save order.
 - `conversation-input-usage-limit-banner`: "package" wording becomes "budget".
-- `scheduled-tasks-page-ui`: the list page runs the pending budget repair.
 
 ## Impact
 
-- **BFF** (`apps/chat-api`): `scheduled-tasks` domain (`scheduled-tasks.service.ts`, `scheduled-tasks.mapper.ts`,
-  `scheduled-task-preconditions.service.ts`, controller, DTOs, a new budget-assignments collaborator),
-  `user-config` DTO/service. DIAL Core budget reads go through the existing SDK client (`getUserBudgets`).
-  OpenAPI and `@epam/ai-dial-chat-api-client` are regenerated.
-- **Libs**: `libs/settings-panel` (assignment rows, per-task subview; the existing `PackageSelector` becomes a
-  read-only card list), `libs/scheduled-tasks` (optional `budget` prop group on `ScheduledTaskCreateForm`, a
-  Budget row in `ScheduledTaskDetailsSection`), `libs/chat-hooks` (pure mappers: budget select options, task
-  budget display, "Default" resolution helpers). Host knowledge stays in `apps/chat`: libs receive options,
-  values, labels and callbacks only.
-- **App**: `SettingsModal`, `PackageTab` (renamed), `UserConfigContext` (tasks default), scheduled-task pages and
-  hooks, `server-api` wrappers, i18n keys (`settings.*`, `scheduledTasks.*`).
-- **i18n**: new strings (Budget Assignments, Budgets, Assignments, Chats, Scheduled tasks, Change for each task,
-  Budget for each task, "{{changed}}/{{total}} changed", Reset to default, "Default ({{name}})", Open task,
-  Select budget, Budget, save errors, loading label); renamed "package" strings.
-- **Loading surfaces**: the Scheduled tasks assignment row (tasks default, task count and Scheduler access state
-  load from the BFF), the per-task subview (task list with budgets), the Budget field of the task form (the Default
-  option's name), and the Budget row of the task detail page (inside the existing detail skeleton). Each ships its
-  skeleton in this change.
-- **Shared libs / global providers**: touches `UserConfigContext` and the shared `libs/settings-panel`; flagged as
-  scope to watch.
-- **Rollback**: revert the change. Schedules written in the meantime keep a valid `X-DIAL-BUDGET` in
-  `extra_headers` and an extra `metadata` key, which the previous code ignores (the previous update path drops
-  `metadata` on the next edit and keeps the stored header). The user-config field is ignored by older code.
+- **BFF**: `scheduled-tasks` (mapper, service, controller, DTOs, `scheduled-task-budgets.service.ts`), `user-config`
+  (DTO, migration, service, controller). OpenAPI and `@epam/ai-dial-chat-api-client` regenerated.
+- **Libs**: `settings-panel`, `scheduled-tasks`, `chat-shared` (`BudgetOptionLabel`), `chat-hooks` (budget helpers).
+- **App**: `SettingsModal`, `BudgetAssignmentsTab`, `UserBudgetsContext` (Chats budget from user-config),
+  `UserConfigContext`, scheduled-task pages and hooks, `server-api` wrappers, i18n.
+- **Release dependency**: Default tasks need the Scheduler with `properties.dial` support.
+- **Rollback**: revert; older code keeps but ignores the new user-config keys (both levels fall back to the Core
+  default); `properties.dial` is ignored; explicit headers keep working.
 
 ## Acceptance criteria
 
 - A user with two budgets sees "Budget Assignments" with read-only cards, a Chats selector and a Scheduled tasks
-  selector; Save writes the Chats pick to DIAL Core and the tasks default to user-config.
-- A task on "Default" runs with the tasks default; after the tasks default changes and Save succeeds, its
-  `extra_headers` carries the new value; a task with an explicit budget is not touched.
-- A paused task stays paused after any BFF update (edit form or budget save).
-- Finished one-time tasks are not listed in the per-task subview and are never rewritten.
-- The Scheduled tasks row follows the access-state table (feature off, no consent, not connected × tasks/no
-  tasks) with the matching banner; Default tasks left behind while access was missing are repaired automatically
-  once access returns.
-- The task form shows the Budget field per budget count, and the detail page shows the task's budget.
-- Each loading surface above shows its kit skeleton with an announced label, and empty/error states appear only
-  after loading ends.
+  selector; Save writes `chat.budget` / `scheduler.budget` and does not change the DIAL Core default.
+- Chat requests carry `X-DIAL-BUDGET` from `chat.budget`, else the Core default, else no header.
+- A task saved with a budget has `properties.dial.budget` and the same `X-DIAL-BUDGET`; a task saved with Default
+  has `properties.dial.budget: null` and no `X-DIAL-BUDGET`; both have `create_conversation: true` in both places.
+- Changing a default rewrites no task; the per-task save rewrites only the tasks the user changed.
+- A paused task stays paused after any BFF update.
+- A v7 config without the new keys reads as unset, and every unknown top-level key survives a write.
+- The task form and detail page show the budget; each loading surface shows its kit skeleton.
