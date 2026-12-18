@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StorageKey } from '../../types/storage-key';
 import App from '../app';
 
 const BUMP_LABEL = 'bump sidebar value';
@@ -40,6 +41,7 @@ const mocks = vi.hoisted(() => ({
   enabledFeatures: new Set<string>(),
   canvasProps: null as {
     minWidth?: number;
+    defaultWidth?: number;
     leftActions?: ReactNode;
     isMobile?: boolean;
     isBoundedOverlay?: boolean;
@@ -54,6 +56,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@epam/ai-dial-attachment-canvas', () => ({
   AttachmentCanvasContainer: (props: {
     minWidth?: number;
+    defaultWidth?: number;
     leftActions?: ReactNode;
     isMobile?: boolean;
     isBoundedOverlay?: boolean;
@@ -311,10 +314,10 @@ describe('app', () => {
       expect(queryCanvas()).toBeTruthy();
     });
 
-    it('keeps the canvas default minimum on a conversation route', async () => {
+    it('gives a conversation route the 600 px conversation minimum', async () => {
       await renderWithCanvas('/', [OverlayFeature.AttachmentsManager]);
 
-      expect(mocks.canvasProps?.minWidth).toBeUndefined();
+      expect(mocks.canvasProps?.minWidth).toBe(600);
     });
 
     it('does not render the canvas on a conversation route when AttachmentsManager is disabled', async () => {
@@ -351,7 +354,7 @@ describe('app', () => {
     it('keeps the conversation default width on a project page', async () => {
       await renderWithCanvas('/projects/new');
 
-      expect(mocks.canvasProps?.minWidth).toBeUndefined();
+      expect(mocks.canvasProps?.minWidth).toBe(600);
     });
 
     it('opts project previews into a bounded overlay without changing the mobile layout signal', async () => {
@@ -383,6 +386,47 @@ describe('app', () => {
       await renderWithCanvas('/', [OverlayFeature.AttachmentsManager]);
 
       expect(mocks.canvasProps?.leftActions).toBeTruthy();
+    });
+  });
+
+  describe('App — canvas replacing the sources panel', () => {
+    beforeEach(() => {
+      mocks.isAfterLoadIdle = true;
+      mocks.enabledFeatures = new Set([OverlayFeature.AttachmentsManager]);
+      localStorage.setItem(StorageKey.ConversationSourcesWidth, '814');
+    });
+
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    const conversationPage = (revision: number) => (
+      <CanvasRevisionContext.Provider value={revision}>
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>
+      </CanvasRevisionContext.Provider>
+    );
+
+    const openCanvas = async (isSourcesOpen: boolean) => {
+      mocks.isSourcesOpen = isSourcesOpen;
+      const { rerender } = render(conversationPage(0));
+      await screen.findByLabelText('attachment canvas');
+      mocks.canvas.isOpen = true;
+      mocks.isSourcesOpen = false;
+      rerender(conversationPage(1));
+    };
+
+    it('opens the canvas at the width the user gave the sources panel', async () => {
+      await openCanvas(true);
+
+      expect(mocks.canvasProps?.defaultWidth).toBe(814);
+    });
+
+    it('opens the canvas at the conversation default with the panel closed', async () => {
+      await openCanvas(false);
+
+      expect(mocks.canvasProps?.defaultWidth).toBe(800);
     });
   });
 

@@ -38,7 +38,11 @@ import type {
 } from '@epam/ai-dial-source-panel';
 import { memo, useCallback, useMemo, useState, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MIN_CONTENT_AREA_WIDTH } from '../../constants/layout';
+import {
+  MIN_CONTENT_AREA_WIDTH,
+  SOURCES_PANEL_DEFAULT_WIDTH,
+  SOURCES_PANEL_MIN_WIDTH,
+} from '../../constants/layout';
 import {
   AttachmentsI18nKeys,
   BasicI18nKeys,
@@ -55,6 +59,7 @@ import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachme
 import { useCloseSourcesSidebarOnSubjectChange } from '../../hooks/sources-sidebar/useCloseSourcesSidebarOnSubjectChange';
 import useLocalStorage from '../../hooks/useLocalStorage';
 import { StorageKey } from '../../types/storage-key';
+import { resolveSourcesPanelWidth } from '../../utils/canvas-width';
 import {
   isAttachmentDownloadable,
   resolveAttachmentDownloadUrl,
@@ -66,8 +71,6 @@ import TaskHistorySection from './TaskHistorySection/TaskHistorySection';
 /* Stable stand-in for the messages until the panel first opens. */
 const EMPTY_MESSAGES: Message[] = [];
 
-const MIN_PANEL_WIDTH = 312;
-const DEFAULT_PANEL_WIDTH = 360;
 /** Delay between successive triggered downloads so browsers don't block a burst of anchor clicks. */
 const DOWNLOAD_ALL_STAGGER_MS = 150;
 
@@ -276,10 +279,10 @@ const ConversationSourcesPanelContainer: FC = () => {
   );
   const [storedWidth, setStoredWidth] = useLocalStorage(
     StorageKey.ConversationSourcesWidth,
-    DEFAULT_PANEL_WIDTH,
+    SOURCES_PANEL_DEFAULT_WIDTH,
   );
-  const defaultPanelWidth = Math.min(
-    Math.max(storedWidth, MIN_PANEL_WIDTH),
+  const defaultPanelWidth = resolveSourcesPanelWidth(
+    storedWidth,
     maxPanelWidth,
   );
 
@@ -326,7 +329,7 @@ const ConversationSourcesPanelContainer: FC = () => {
       isMobile={isMobile}
       isBoundedOverlay={isTablet}
       defaultWidth={defaultPanelWidth}
-      minWidth={MIN_PANEL_WIDTH}
+      minWidth={SOURCES_PANEL_MIN_WIDTH}
       maxWidth={maxPanelWidth}
       onResizeStop={setStoredWidth}
       labels={labels}
