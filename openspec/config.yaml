@@ -16,7 +16,7 @@ context: |
   - API layer: generated `@epam/ai-dial-chat-api-client` wrappers in apps/chat/src/server-api/ for REST endpoints.
     `apps/chat/src/server-api/base.ts` is legacy/infrastructure support (CSRF, unauthorized handling,
     streaming, and temporary exceptions only), not the default path for new business endpoints.
-  - Routing: React Router 8.3 as a data router (createBrowserRouter + RouterProvider, one splat route rendering descendant <Routes>; lazy-loaded routes)
+  - Routing: React Router 8.5 as a data router (createBrowserRouter + RouterProvider, one splat route rendering descendant <Routes>; lazy-loaded routes)
   - Testing: Vitest 4 + @testing-library/react 16 (frontend), supertest 7 (backend)
   - Linting: ESLint 9 flat config (eslint.config.mjs) + Prettier 3
   - Commits: Conventional commits — feat/fix/chore/refactor/test/docs with optional scope
@@ -35,9 +35,13 @@ context: |
   ## Path Aliases
   - @/*        → apps/chat/*
   - @epam/ai-dial-conversation-input/* → libs/conversation-input/*
+  - @epam/ai-dial-chat-shared/file-manager → libs/chat-shared/src/entry-points/file-manager.ts
   - @epam/ai-dial-chat-shared/*        → libs/chat-shared/*
-  - @epam/ai-dial-chat-hooks           → libs/chat-hooks/
   - @epam/ai-dial-chat-hooks/*         → libs/chat-hooks/*
+  - @epam/ai-dial-projects/*           → libs/projects/*
+  - @epam/ai-dial-projects             → libs/projects/src/index.ts
+  (other bare package names such as @epam/ai-dial-chat-hooks resolve through the npm
+  workspace link, not a tsconfig path; @epam/ai-dial-projects is the one exception)
 
   ## Commands
   - Frontend dev: `npm start` (localhost:4207, proxies /api → localhost:5000)
@@ -61,7 +65,7 @@ context: |
     - ThemeContext.tsx is the reference pattern: createContext<T | undefined>(undefined),
       useMemo on context value, guard hook throws if used outside provider
   - Hooks: apps/chat/src/hooks/ — custom hooks co-located by concern
-    - useFavicon.ts is the reference pattern: JSDoc, AbortController/cleanup in useEffect,
+    - hooks/favicon/useFavicon.ts is the reference pattern: JSDoc, AbortController/cleanup in useEffect,
       cancelled flag for async operations, and async/await instead of Promise chains
   - Components: apps/chat/src/components/{ComponentName}/{ComponentName}.tsx
     - Folder name must be PascalCase and match the component name exactly (e.g. RequireAuth/RequireAuth.tsx)
@@ -81,7 +85,7 @@ context: |
     Swagger; serves compiled frontend static files from apps/chat/dist with SPA fallback
     for non-/api/* routes
   - Domains: apps/chat-api/src/{domain}/ — one folder per domain, NO `modules/` wrapper
-    (e.g. apps/chat-api/src/themes/theme.controller.ts, theme.service.ts, theme.module.ts, dto/)
+    (e.g. apps/chat-api/src/themes/theme.controller.ts, theme.service.ts, themes.module.ts, dto/)
   - Business endpoints are URI-versioned at /api/v{N}/{resource}; infrastructure endpoints
     (health, metrics) are exempt and stay at /api/{resource}
   - Config: apps/chat-api/src/config/environment.config.ts — class-validator env validation
@@ -90,6 +94,7 @@ context: |
     implementing anything inside apps/chat-api/**
 
   ### Libraries
+  Examples only — the full list of libs/* and apps/* is in docs/architecture.md.
   - libs/chat-shared/  — shared domain models, utilities, hooks, and UI components
   - libs/chat-hooks/  — reusable headless React hooks for chat interfaces
   - libs/conversation-input/  — ConversationInput React component
@@ -119,7 +124,7 @@ rules:
       Acceptance criteria (how we know the change is done and correct).'
     - >-
       Compare alternatives before committing. For broad or architectural changes, weigh 2-4
-      options (include a conservative baseline) oтn correctness, complexity/delivery risk,
+      options (include a conservative baseline) on correctness, complexity/delivery risk,
       security/performance, and migration/rollback, then state the pick and why the rest were
       rejected (prevents re-litigation). Base any "best practice" claim on authoritative sources;
       separate facts from assumptions and flag unknowns explicitly. For small changes, a one-line
@@ -152,7 +157,7 @@ rules:
       and thin domain wrappers in apps/chat/src/server-api/. Do not call `fetch` directly in
       components or hooks, and do not add new `base.ts` get/post/put/del wrappers for business
       endpoints unless the design documents a generated-client gap.
-    - If the design touches hand-authored libs/*, follow .claude/rules/libs.md and AGENTS.md
+    - If the design touches hand-authored libs/*, follow .claude/rules/libs.md, .claude/rules/libs-manifest.md and AGENTS.md
       §Library isolation — state which app-level adapter, prop, callback, or resolved value
       carries host/external integration knowledge so it stays outside the lib boundary
       (libs/chat-api-client/ is the generated-client exception).
@@ -210,8 +215,11 @@ rules:
     - State the RTL / direction impact for any new UI — whether it needs logical properties
       and icon mirroring (see .claude/rules/rtl.md); say "none" only when the surface is
       direction-agnostic
-    - State whether the feature is gated behind ENABLED_FEATURES / ENABLED_FEATURES_ROLES
-      (see docs/ENABLED_FEATURES_ROLES.md), and which feature key/roles apply
+    - >-
+      State whether the feature is gated behind a `<FEATURE>_ENABLED` flag and an optional
+      `<FEATURE>_ENABLED_ROLES` role list (e.g. PROJECTS_ENABLED / PROJECTS_ENABLED_ROLES; see
+      the environment-variable table in apps/chat-api/README.md), and name the flag and roles.
+      The legacy ENABLED_FEATURES_ROLES is not read
     - Flag any memoisation requirements (useMemo, useCallback, React.memo)
     - Define accessibility requirements — keyboard navigation, ARIA roles/labels
     - >-
@@ -276,8 +284,9 @@ rules:
       `expectFastLoadWithoutSkeleton` from tools/testing/skeleton.mjs
     - Add a dedicated RTL task for new UI — logical Tailwind classes (ms/me, ps/pe, start/end),
       directional-icon mirroring, and an RTL check (see .claude/rules/rtl.md)
-    - Add a feature-flag wiring task when the spec gates the feature behind
-      ENABLED_FEATURES / ENABLED_FEATURES_ROLES
+    - Add a feature-flag wiring task when the spec gates the feature behind a
+      `<FEATURE>_ENABLED` / `<FEATURE>_ENABLED_ROLES` pair — env class in
+      apps/chat-api/src/config/env/, apps/chat-api/.env.template and the apps/chat-api/README.md table
     - Add a docs-update task when the change alters behavior documented under docs/
       (feature flags, viewers, theming, auth, architecture)
     - |-

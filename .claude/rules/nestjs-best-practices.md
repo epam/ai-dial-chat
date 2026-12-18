@@ -1,5 +1,8 @@
 ---
 description: NestJS conventions for apps/chat-api — controllers thin + Swagger, services use Logger/ConfigService, DIAL Core and DIAL Analytics calls prefer @epam/ai-dial-typescript-sdk, DTOs validated, errors as HTTP exceptions. Source of truth lives in apps/chat-api/AGENTS.md.
+paths:
+  - 'apps/chat-api/**'
+applyTo: 'apps/chat-api/**'
 ---
 
 # NestJS best practices (apps/chat-api)

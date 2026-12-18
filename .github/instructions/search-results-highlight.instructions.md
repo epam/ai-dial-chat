@@ -1,0 +1,1 @@
+../../.claude/rules/search-results-highlight.md

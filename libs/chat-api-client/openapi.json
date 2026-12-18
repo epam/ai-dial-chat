@@ -1826,14 +1826,14 @@
     },
     "/api/v1/user/usage/history": {
       "get": {
-        "description": "Returns the signed-in user's spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308). With `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), it covers every call that budget paid for, whatever policy it had at the time. Without the budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
+        "description": "Returns the signed-in user's spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time, or with `from` and `to` instead for a range of at most 31 UTC dates, both inclusive, from the first day of the previous UTC month through the current date: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308). With `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), it covers every call that budget paid for, whatever policy it had at the time. Without the budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
         "operationId": "getUserUsageHistory",
         "parameters": [
           {
             "name": "period",
-            "required": true,
+            "required": false,
             "in": "query",
-            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time.",
+            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time. Required unless `from` and `to` are given; cannot be combined with them.",
             "schema": {
               "example": "month",
               "allOf": [
@@ -1841,6 +1841,28 @@
                   "$ref": "#/components/schemas/UsageHistoryPeriod"
                 }
               ]
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First UTC calendar date of a range, `YYYY-MM-DD`, inclusive: the window starts at its 00:00:00.000Z. Requires `to`. The range holds at most 31 dates, from the first day of the previous UTC month through the current UTC date. Cannot be combined with `period`.",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-27",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last UTC calendar date of a range, `YYYY-MM-DD`, inclusive, not before `from`: the window ends at the next 00:00:00.000Z, or at the request time for the current date. The `period.to` of the response is that instant, exclusive. Requires `from`. The range holds at most 31 dates, from the first day of the previous UTC month through the current UTC date. Cannot be combined with `period`.",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-03",
+              "type": "string"
             }
           },
           {
@@ -1889,13 +1911,13 @@
             }
           },
           "400": {
-            "description": "Missing or unknown `period`, only one of `costObject` and `policy`, `budget` with either of them, an empty or over-long one, or an unexpected query parameter"
+            "description": "Neither or both of `period` and the range; an unknown `period`; only one of `from` and `to`; a repeated, malformed or impossible date, `from` after `to`, `to` after the current UTC date, `from` before the first day of the previous UTC month, or more than 31 dates; only one of `costObject` and `policy`, `budget` with either of them, an empty or over-long one; or an unexpected query parameter. The messages name the parameters at fault"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
           }
         },
-        "summary": "Get the caller's own usage history for the current UTC day, week or month",
+        "summary": "Get the caller's own usage history for the current UTC day, week or month, or a range of UTC dates",
         "tags": ["user"]
       }
     },
@@ -4277,7 +4299,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4336,7 +4358,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4405,7 +4427,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4474,7 +4496,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4602,7 +4624,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4673,7 +4695,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4828,7 +4850,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5147,7 +5169,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5275,7 +5297,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5361,7 +5383,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5433,7 +5455,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5498,7 +5520,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -12331,7 +12353,7 @@
     },
     "/api/v1/projects/{id}/conversations": {
       "get": {
-        "description": "Lists every conversation stored in the project's `conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.",
+        "description": "Lists every conversation stored in the project's `.conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.",
         "operationId": "listProjectConversations",
         "parameters": [
           {
@@ -12745,7 +12767,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -12815,7 +12837,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -12902,7 +12924,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -12981,7 +13003,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -13046,7 +13068,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -13130,7 +13152,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -16775,29 +16797,42 @@
           }
         }
       },
+      "UsageHistoryWindowKind": {
+        "type": "string",
+        "enum": ["range"],
+        "description": "`range`; present exactly when the request named `from` and `to`, instead of `name`."
+      },
       "UsageHistoryWindowDto": {
         "type": "object",
         "properties": {
           "name": {
-            "description": "The requested period.",
+            "description": "The requested period; present exactly when the request named `period`.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UsageHistoryPeriod"
               }
             ]
           },
+          "kind": {
+            "description": "`range`; present exactly when the request named `from` and `to`, instead of `name`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryWindowKind"
+              }
+            ]
+          },
           "from": {
             "type": "string",
-            "description": "Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st.",
+            "description": "Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st, or of the requested `from`.",
             "example": "2026-11-01T00:00:00.000Z"
           },
           "to": {
             "type": "string",
-            "description": "Exclusive window end: the request time.",
+            "description": "Exclusive window end: the request time, or, for a range that ended before the current UTC date, the 00:00:00.000Z after its last date (the `to` parameter, which is inclusive).",
             "example": "2026-11-18T14:05:09.120Z"
           }
         },
-        "required": ["name", "from", "to"]
+        "required": ["from", "to"]
       },
       "UsageHistoryTotalsDto": {
         "type": "object",
@@ -19817,6 +19852,11 @@
             "type": "string",
             "description": "Deployment that produced this message. Present on assistant and status messages.",
             "example": "gpt-4o"
+          },
+          "custom_fields": {
+            "type": "object",
+            "description": "Raw custom fields in the DIAL wire format. `configuration` carries a key-value dictionary an assistant message uses to set tools-menu toggle values.",
+            "additionalProperties": true
           }
         },
         "required": ["role", "content", "timestamp"]
@@ -20232,7 +20272,7 @@
           },
           "path": {
             "type": "string",
-            "description": "Conversation path ({deploymentId}__{name}__{uuid}). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded), {deploymentId}__{name}__{uuid}. May contain slashes.",
             "example": "gpt-4o__My Conversation__cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8"
           },
           "model": {
@@ -20310,7 +20350,7 @@
           },
           "path": {
             "type": "string",
-            "description": "Conversation path of the active generation.",
+            "description": "Plain conversation path (not percent-encoded) of the active generation.",
             "example": "gpt-4o__My Conversation__cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8"
           },
           "content": {
@@ -20326,7 +20366,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Conversation sub-path (bucket-stripped), e.g. \"gpt-4o__My Chat\".",
+            "description": "Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. \"gpt-4o__My Chat\".",
             "example": "gpt-4o__My Chat"
           }
         },
@@ -20536,7 +20576,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Conversation sub-path (bucket-stripped), e.g. \"gpt-4o__My Chat\".",
+            "description": "Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. \"gpt-4o__My Chat\".",
             "example": "gpt-4o__My Chat"
           }
         },
@@ -23845,6 +23885,7 @@
           },
           "conversationId": {
             "type": "string",
+            "description": "Conversation resource url of the run, each path segment percent-encoded once (the form of a conversation list id).",
             "example": "conversations/bucket/.scheduler/sched_123/dial-chathub-v2-gemini-3.5-flash__123123123123123__run_9f2a"
           },
           "resultStage": {
@@ -24429,12 +24470,12 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Locator of the conversation, `projects/{bucket}/{projectPath}/conversations/{name}`; it is the conversation id.",
-            "example": "projects/a1b2c3/support-quality/conversations/gpt-4o__Weekly support health summary__7c1d"
+            "description": "Locator of the conversation, `projects/{bucket}/{projectPath}/.conversations/{name}`; it is the conversation id.",
+            "example": "projects/a1b2c3/support-quality/.conversations/gpt-4o__Weekly support health summary__7c1d"
           },
           "name": {
             "type": "string",
-            "description": "File name under the project `conversations/` folder.",
+            "description": "File name under the project `.conversations/` folder.",
             "example": "gpt-4o__Weekly support health summary__7c1d"
           },
           "title": {
@@ -24482,7 +24523,7 @@
         "type": "object",
         "properties": {
           "names": {
-            "description": "File names under the project `conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.",
+            "description": "File names under the project `.conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.",
             "minItems": 1,
             "maxItems": 100,
             "example": ["gpt-4o__Weekly support health summary__7c1d"],

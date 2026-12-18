@@ -1,8 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsOptional, IsString, ValidateNested } from 'class-validator';
+import {
+  IsEnum,
+  IsObject,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 import { BackgroundGenerationDto } from './background-generation.dto';
 import { ForegroundGenerationDto } from './foreground-generation.dto';
+import { IsShallowObject } from './is-shallow-object.validator';
 import { MessageCustomContentDto } from './message-custom-content.dto';
 
 export enum ConversationMessageRole {
@@ -119,4 +126,18 @@ export class ConversationMessageDto {
   @IsOptional()
   @IsString()
   deploymentId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Raw custom fields in the DIAL wire format. `configuration` carries a key-value dictionary an assistant message uses to set tools-menu toggle values.',
+    type: 'object',
+    additionalProperties: true,
+  })
+  @IsOptional()
+  @IsObject()
+  @IsShallowObject({ maxDepth: 10, maxKeys: 500 })
+  custom_fields?: {
+    annotations?: unknown[];
+    configuration?: Record<string, unknown>;
+  };
 }

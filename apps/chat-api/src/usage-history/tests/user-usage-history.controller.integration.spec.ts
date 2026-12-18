@@ -146,6 +146,75 @@ describe('UserUsageHistoryController (integration)', () => {
 
       expect(analytics.requests).toEqual([]);
     });
+
+    describe('of a date range', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-03T10:00:00.000Z'));
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      const BUDGETS = [
+        '',
+        '&costObject=engineering&policy=policies%2Fcompany%2Fpro',
+        '&budget=engineering%2Falice',
+      ];
+
+      it.each([
+        ['with a period', 'period=week&from=2026-11-27&to=2026-12-03'],
+        ['with a period and no last date', 'period=week&from=2026-11-27'],
+        ['with a period and no first date', 'period=week&to=2026-12-03'],
+        ['without a last date', 'from=2026-11-27'],
+        ['without a first date', 'to=2026-12-03'],
+        ['with a malformed date', 'from=2026-11-27&to=2026-12-3'],
+        ['with an impossible date', 'from=2026-02-30&to=2026-12-03'],
+        ['with an empty date', 'from=&to=2026-12-03'],
+        ['with a repeated date', 'from=2026-11-27&to=2026-12-02&to=2026-12-03'],
+        ['with its ends in the wrong order', 'from=2026-12-03&to=2026-12-02'],
+        ['that ends after today', 'from=2026-11-28&to=2026-12-04'],
+        [
+          'that starts before the previous month',
+          'from=2026-10-31&to=2026-11-06',
+        ],
+        ['of 32 dates', 'from=2026-11-01&to=2026-12-02'],
+      ])(
+        'rejects a range %s with 400 and calls no upstream, with and without a budget',
+        async (_label, range) => {
+          for (const budget of BUDGETS) {
+            await request(app?.getHttpServer())
+              .get(`${HISTORY_PATH}?${range}${budget}`)
+              .expect(400);
+          }
+
+          expect(analytics.requests).toEqual([]);
+        },
+      );
+
+      it('names the range in the body of a rejected range, and only the budget in that of a rejected budget', async () => {
+        const rejectedRange = await request(app?.getHttpServer())
+          .get(
+            `${HISTORY_PATH}?from=2026-12-03&to=2026-12-02&budget=engineering%2Falice`,
+          )
+          .expect(400);
+        const rejectedBudget = await request(app?.getHttpServer())
+          .get(`${HISTORY_PATH}?from=2026-11-27&to=2026-12-03&budget=`)
+          .expect(400);
+
+        expect(rejectedRange.body).toEqual({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: ['to must not be before from'],
+        });
+        expect(rejectedBudget.body).toEqual({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: ['budget should not be empty'],
+        });
+      });
+    });
   });
 
   it('rejects a request without a session with 401 and calls no upstream', async () => {
@@ -605,6 +674,105 @@ describe('UserUsageHistoryController (integration)', () => {
         expect(literals).toHaveLength(3);
         expect(literals.join('')).not.toContain('engineering/alice');
       }
+    });
+
+    describe('for a date range', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-03T10:00:00.000Z'));
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it.each<[string, string, object | undefined]>([
+        ['the whole history', '', undefined],
+        [
+          'a budget by its cost object and policy',
+          '&costObject=engineering&policy=policies%2Fcompany%2Fpro',
+          {
+            costObject: 'engineering',
+            policy: 'policies/company/pro',
+            breakdown: 'model',
+          },
+        ],
+        [
+          'a budget by its instance id',
+          '&budget=engineering%2Falice',
+          { budget: 'engineering/alice', breakdown: 'model' },
+        ],
+      ])(
+        'reads the range for %s and sends its dates only as the window bounds',
+        async (_label, budgetQuery, budget) => {
+          const base = adas();
+          setLogHandler((recorded) =>
+            recorded.path === '/v1/queries/entities/schema/dial_usage_log'
+              ? ok({
+                  fields: [
+                    { name: 'deployment' },
+                    { name: 'budget_cost_object' },
+                    { name: 'budget_assignment' },
+                    { name: 'budget_policy' },
+                    { name: 'budget_outcome' },
+                  ],
+                })
+              : base(recorded),
+          );
+
+          const response = await request(app?.getHttpServer())
+            .get(`${HISTORY_PATH}?from=2026-11-27&to=2026-12-03${budgetQuery}`)
+            .expect(200);
+
+          expect(response.headers['cache-control']).toBe('private, no-store');
+          expect(response.body).toMatchObject({
+            available: true,
+            totals: { spend: 0.25, requests: 2 },
+          });
+          expect(response.body.period).toEqual({
+            kind: 'range',
+            from: '2026-11-27T00:00:00.000Z',
+            to: '2026-12-03T10:00:00.000Z',
+          });
+          expect(response.body.budget).toEqual(budget);
+          expect(
+            (response.body.daily as { date: string }[]).map(({ date }) => date),
+          ).toEqual([
+            '2026-11-27',
+            '2026-11-28',
+            '2026-11-29',
+            '2026-11-30',
+            '2026-12-01',
+            '2026-12-02',
+            '2026-12-03',
+          ]);
+
+          const executed = analytics.requests.filter(
+            (recorded) => recorded.path === '/v1/queries/execute',
+          );
+          expect(executed.length).toBeGreaterThan(0);
+          for (const recorded of executed) {
+            const { filter } = recorded.body as {
+              filter: { args: { args: unknown[] }[] };
+            };
+            expect(filter.args.slice(0, 2).map(({ args }) => args[1])).toEqual([
+              {
+                type: 'value',
+                value_type: 'timestamp',
+                value: String(Date.parse('2026-11-27T00:00:00.000Z')),
+              },
+              {
+                type: 'value',
+                value_type: 'timestamp',
+                value: String(Date.parse('2026-12-03T10:00:00.000Z')),
+              },
+            ]);
+            expect(JSON.stringify(recorded.body)).not.toMatch(
+              /2026-11-27|2026-12-03/,
+            );
+          }
+        },
+      );
     });
 
     it('answers budget_unsupported when ADAS has no budget columns', async () => {

@@ -30,8 +30,8 @@ const TURNS_DESCRIPTION =
 
 /**
  * The window of a sessions response: the period or the one date the request
- * named, and its bounds. Its own schema, so the history's
- * `UsageHistoryWindowDto` keeps a required `name`.
+ * named, and its bounds. Its own schema: the history's
+ * `UsageHistoryWindowDto` has a range of dates instead of one date.
  */
 export class UsageSessionsWindowDto {
   @ApiPropertyOptional({

@@ -206,8 +206,9 @@ describe('useConversationListBridge', () => {
     it('persists immediately and navigates when firstMessage is present', async () => {
       const overlay = makeOverlay();
       mockUseOptionalOverlay.mockReturnValue(overlay);
+      /* chat-api returns the new conversation's body id, with a plain title. */
       mockApiCreateConversation.mockResolvedValue({
-        id: 'new-conv',
+        id: 'bkt/gpt-4o__New conversation__u',
         name: 'New conversation',
         updatedAt: 2000,
       } as never);
@@ -226,13 +227,14 @@ describe('useConversationListBridge', () => {
       );
       expect(mockSaveConversation).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith(
-        expect.stringContaining('new-conv'),
+        expect.stringContaining('gpt-4o__New%20conversation__u'),
         expect.anything(),
       );
       expect(mockRefreshConversations).toHaveBeenCalledOnce();
+      /* The list's id shape, so the host can match it against getConversations. */
       expect(response).toEqual({
         conversation: {
-          id: 'new-conv',
+          id: 'conversations/bkt/gpt-4o__New%20conversation__u',
           title: 'New conversation',
           updatedAt: 2000,
           isPinned: false,

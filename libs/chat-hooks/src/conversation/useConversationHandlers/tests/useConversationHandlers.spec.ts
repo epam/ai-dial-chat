@@ -269,6 +269,29 @@ describe('useConversationHandlers', () => {
 
       expect(result.current.startStream).not.toHaveBeenCalled();
     });
+
+    it('clears custom_fields of the regenerated answer so a stale configuration does not survive', () => {
+      const conversation = makeConversation({
+        messages: [
+          { role: 'user' as never, content: 'hi', timestamp: 't' },
+          {
+            role: 'assistant' as never,
+            content: 'old',
+            timestamp: 't',
+            custom_fields: { configuration: { deep_research: false } },
+          } as never,
+        ],
+      });
+      const { result } = renderHook(() => useHarness({ conversation }));
+
+      act(() => result.current.handlers.handleRegenerateMessage(1));
+
+      expect(result.current.conversation?.messages[1]).toMatchObject({
+        content: '',
+        custom_content: undefined,
+        custom_fields: undefined,
+      });
+    });
   });
 
   describe('handleConfirmDelete', () => {

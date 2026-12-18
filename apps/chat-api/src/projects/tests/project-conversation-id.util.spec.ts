@@ -16,12 +16,12 @@ import { parseProjectId } from '../utils/project-id.util';
 describe('parseProjectConversationLocator', () => {
   it('parses a nested project path and the conversation file', () => {
     const parsed = parseProjectConversationLocator(
-      'projects/a1b2c3/marketing/q4/conversations/gpt-4o__Summary__1b2c',
+      'projects/a1b2c3/marketing/q4/.conversations/gpt-4o__Summary__1b2c',
     );
 
     expect(parsed).toEqual({
       locator:
-        'projects/a1b2c3/marketing/q4/conversations/gpt-4o__Summary__1b2c',
+        'projects/a1b2c3/marketing/q4/.conversations/gpt-4o__Summary__1b2c',
       project: expect.objectContaining({
         id: 'projects/a1b2c3/marketing/q4',
         bucket: 'a1b2c3',
@@ -29,7 +29,7 @@ describe('parseProjectConversationLocator', () => {
         name: 'q4',
       }),
       name: 'gpt-4o__Summary__1b2c',
-      filePath: 'conversations/gpt-4o__Summary__1b2c',
+      filePath: '.conversations/gpt-4o__Summary__1b2c',
     });
   });
 
@@ -50,16 +50,16 @@ describe('parseProjectConversationLocator', () => {
       'dial-chathub-v2-anthropic.claude-haiku-4-5-20251001-v1:0__hey__243cbd90-00e0-424c-8400-b01b41786e82';
 
     const parsed = parseProjectConversationLocator(
-      `projects/a1b2c3/hey/conversations/${name}`,
+      `projects/a1b2c3/hey/.conversations/${name}`,
     );
 
     expect(parsed?.name).toBe(name);
-    expect(parsed?.filePath).toBe(`conversations/${name}`);
+    expect(parsed?.filePath).toBe(`.conversations/${name}`);
   });
 
   it('accepts a project folder that is itself named conversations', () => {
     const parsed = parseProjectConversationLocator(
-      'projects/a1b2c3/conversations/conversations/x',
+      'projects/a1b2c3/conversations/.conversations/x',
     );
 
     expect(parsed?.project.id).toBe('projects/a1b2c3/conversations');
@@ -67,20 +67,39 @@ describe('parseProjectConversationLocator', () => {
   });
 
   it.each([
-    ['a nested conversation path', 'projects/a1b2c3/q4/conversations/a/b'],
-    ['traversal', 'projects/a1b2c3/q4/conversations/..'],
-    ['an empty name', 'projects/a1b2c3/q4/conversations/'],
-    ['a missing project', 'projects/a1b2c3/conversations/x'],
+    ['a nested conversation path', 'projects/a1b2c3/q4/.conversations/a/b'],
+    ['traversal', 'projects/a1b2c3/q4/.conversations/..'],
+    ['an empty name', 'projects/a1b2c3/q4/.conversations/'],
+    ['a missing project', 'projects/a1b2c3/.conversations/x'],
     ['a top-level conversation', 'conversations/a1b2c3/x'],
-    ['traversal in the project path', 'projects/a1b2c3/../conversations/x'],
-    ['a backslash', 'projects/a1b2c3/q4/conversations/a\\b'],
-    ['a control character', 'projects/a1b2c3/q4/conversations/a\u0001'],
-    ['a percent sign', 'projects/a1b2c3/q4/conversations/a%2Fb'],
-    ['a reserved name', 'projects/a1b2c3/q4/conversations/.dial-resource'],
+    ['traversal in the project path', 'projects/a1b2c3/../.conversations/x'],
+    ['a backslash', 'projects/a1b2c3/q4/.conversations/a\\b'],
+    ['a control character', 'projects/a1b2c3/q4/.conversations/a\u0001'],
+    ['a percent sign', 'projects/a1b2c3/q4/.conversations/a%2Fb'],
+    ['a reserved name', 'projects/a1b2c3/q4/.conversations/.dial-resource'],
     ['the context folder', 'projects/a1b2c3/q4/context/x'],
   ])('rejects %s', (_label, value) => {
     expect(parseProjectConversationLocator(value)).toBeNull();
     expect(isProjectConversationLocator(value)).toBe(false);
+  });
+
+  it('rejects the former conversations folder without an alias', () => {
+    const locator = 'projects/a1b2c3/q4/conversations/x';
+
+    expect(parseProjectConversationLocator(locator)).toBeNull();
+    expect(isProjectConversationLocator(locator)).toBe(false);
+    expect(
+      fromStrippedProjectConversationPath('a1b2c3/q4/conversations/x'),
+    ).toBeNull();
+  });
+
+  it('keeps an earlier hidden-folder segment in the project path', () => {
+    const parsed = parseProjectConversationLocator(
+      'projects/a1b2c3/.conversations/team/.conversations/x',
+    );
+
+    expect(parsed?.project.id).toBe('projects/a1b2c3/.conversations/team');
+    expect(parsed?.filePath).toBe('.conversations/x');
   });
 
   it('rejects a non-string', () => {
@@ -141,12 +160,12 @@ describe('parseProjectConversationLocator', () => {
 });
 
 describe('stripped completion paths', () => {
-  const locator = 'projects/a1b2c3/q4/conversations/x';
+  const locator = 'projects/a1b2c3/q4/.conversations/x';
 
   it('strips and restores the projects/ prefix', () => {
     const stripped = stripProjectConversationLocator(locator);
 
-    expect(stripped).toBe('a1b2c3/q4/conversations/x');
+    expect(stripped).toBe('a1b2c3/q4/.conversations/x');
     expect(fromStrippedProjectConversationPath(stripped)?.locator).toBe(
       locator,
     );

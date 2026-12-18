@@ -42,7 +42,7 @@ export enum ROUTES {
   ProjectEdit = '/projects/edit/:bucket/*',
   /**
    * Route pattern for a conversation stored inside a project; the splat is
-   * `{projectPath…}/conversations/{name}`. Build a URL with
+   * `{projectPath…}/.conversations/{name}`. Build a URL with
    * `getProjectConversationRoute`.
    */
   ProjectChat = '/projects/chat/:bucket/*',

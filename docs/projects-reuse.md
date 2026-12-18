@@ -46,6 +46,22 @@ so the host maps each to its own message.
 
 ## What stays in the host
 
+Project chat IDs use `projects/{bucket}/{projectPath}/.conversations/{name}`.
+Hosts can import the shared `PROJECT_CONVERSATIONS_SEGMENT` from
+`@epam/ai-dial-chat-hooks/utils` when building project-chat routes.
+The configured requests recognise only that terminal folder; the former
+`conversations/` folder is not an alias and is not migrated. The host keeps
+its existing stream base path and route builders. The project data source
+still polls for updates and marks viewed chats through the host's serialized
+writer; the folder convention does not change that behavior.
+
+The former convention shipped in 1.3.x and 1.4.x behind `PROJECTS_ENABLED`.
+Switching an existing deployment intentionally removes those chats from the
+project-chat list and count and makes their old links unavailable. It does not
+move or delete their files, stored IDs or viewed-state keys. The files remain
+available through Core and the project ZIP download. Upgrade the BFF,
+frontend and reusable hooks together; this is not a migration-compatible rollout.
+
 DIAL Chat does not currently expose Publish in the project page or the pinned
 project sidebar menu. Both entry points omit it until project publishing is
 supported, and the page has no unreachable publish-panel state or import.

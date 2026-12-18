@@ -47,7 +47,7 @@ const chat = (
   n: number,
   overrides: Partial<ProjectConversationItemDto> = {},
 ): ProjectConversationItemDto => ({
-  id: `${projectId}/conversations/c${n}`,
+  id: `${projectId}/.conversations/c${n}`,
   name: `c${n}`,
   title: `Chat ${n}`,
   updatedAt: 100,
@@ -162,7 +162,7 @@ describe('usePinnedProjectChats', () => {
       it('lists the open chat past the newest ones in the last slot', async () => {
         listProjectConversations.mockResolvedValue({ items: chats(P, 12) });
         const { result } = renderPinned([P], {
-          activeConversationId: `${P}/conversations/c12`,
+          activeConversationId: `${P}/.conversations/c12`,
         });
         await loaded(result);
 
@@ -178,7 +178,7 @@ describe('usePinnedProjectChats', () => {
       it('leaves the list as it is when the open chat is among the newest', async () => {
         listProjectConversations.mockResolvedValue({ items: chats(P, 12) });
         const { result } = renderPinned([P], {
-          activeConversationId: `${P}/conversations/c3`,
+          activeConversationId: `${P}/.conversations/c3`,
         });
         await loaded(result);
 
@@ -195,7 +195,7 @@ describe('usePinnedProjectChats', () => {
 
         rerender({
           projectIds: [P],
-          opts: { ...initial, activeConversationId: `${P}/conversations/c11` },
+          opts: { ...initial, activeConversationId: `${P}/.conversations/c11` },
         });
         expect(result.current.projects[0].chats[9].title).toBe('Chat 11');
 

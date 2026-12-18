@@ -233,7 +233,7 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-share` \*
 - `@epam/ai-dial-skill-editor` \*
 - `@epam/ai-dial-source-panel` \*
-- `@epam/ai-dial-ui-kit` ^0.17.7
+- `@epam/ai-dial-ui-kit` ^0.17.10
 - `@epam/ai-dial-usage-dashboard` \*
 - `@modelcontextprotocol/sdk` ^1.32.2
 - `@epam/pdf-highlighter-kit` ^0.0.23
@@ -504,6 +504,17 @@ const ProjectsPage = () => {
   // …
 };
 ```
+
+Project chat IDs use `projects/{bucket}/{projectPath}/.conversations/{name}`.
+`PROJECT_CONVERSATIONS_SEGMENT` from `@epam/ai-dial-chat-hooks/utils` is the
+shared `.conversations` segment for host route helpers and the configured
+project client. The legacy root entry also exports it, preserving parity
+between the root barrel and scoped entry points; new host imports use `/utils`.
+`splitProjectConversationId` recognises only the terminal `.conversations`
+folder, keeping earlier project-path segments intact. There is no alias or
+migration for the former `conversations/` folder. Configured API operations
+keep their existing names and endpoint paths; the host still supplies clients,
+route builders and stream configuration.
 
 `useProjects` keeps the list current while it is mounted when the client
 offers `watchProjects` (`createProjectsApiClient` always does). After a
@@ -2019,7 +2030,7 @@ const ToolsMenu = ({ params }: { params: UseToolsMenuParams }) => {
 | `selectedDeploymentConfiguration` | `DeploymentConfigurationSchema \| null` | JSON-schema for the selected deployment; `null` yields an empty menu.          |
 | `toolIcon`                        | `ReactNode`                             | Icon element rendered on every tool item. Defaults to `null`.                  |
 
-**Returns** (`UseToolsMenuResult`): `{ toolsMenuItems: ToolMenuItem[], onToolToggle, toolConfigurationValue: Record<string, boolean>, restoreToolConfiguration }` — `restoreToolConfiguration` re-applies a persisted tool-config record (e.g. from the last user message) on conversation load.
+**Returns** (`UseToolsMenuResult`): `{ toolsMenuItems: ToolMenuItem[], onToolToggle, toolConfigurationValue: Record<string, boolean>, restoreToolConfiguration }` — `restoreToolConfiguration(record, forDeployment?)` re-applies a persisted tool-config record (e.g. from the last user message) on conversation load. Toggle state is derived during render from the schema defaults plus an overrides record bound to a deployment id: a deployment change resets to defaults with no effect, and a restore recorded for the newly selected deployment applies as soon as that id is current — the conversation load calls `restoreSelectedItemId` and `restoreToolConfiguration` in the same batched update. With `forDeployment` the restore _replaces_ the overrides (schema defaults plus the given values, `undefined` meaning none); without it (live `custom_fields` sync) it _merges_.
 
 ### useShareRecipientsCount
 
@@ -2413,7 +2424,7 @@ When the transport reports a `StreamInterruptedError` — the connection was los
 
 **A lost generation after a reload.** When a page loads a conversation whose last message is the empty placeholder and `resumeIfAwaitingGeneration` finds nothing producing it (attach is unavailable and the stored copy is still the placeholder after the watch opens), the hook stops treating the chat as generating: `isStreaming` and `canStopStreaming` become `false`, so Regenerate, edit and sending work at once, and the message shows `generationInterruptedMessage` as its `streamErrorMessage`. This is display-only: the hook does not save the conversation. The watch keeps running up to its 5-minute bound, so an answer that is saved meanwhile replaces the message, and a generation the user starts on the path takes over. It does not apply while attach is serving a generation, to a pending background message, or when the page holds a partial answer to keep. Because the stored placeholder is unchanged, a reload runs the same check again. A generation running on another instance cannot be told apart from a lost one, so the text says the response may have been interrupted.
 
-Also exports the standalone `getConversationPath` (strips a conversation id's bucket segment and decodes it) and `isAwaitingGenerationResume` (the placeholder-detection predicate the hook is built on, which also returns `true` for a pending background message and for a live `foregroundGeneration` marker — another tab, device or participant generating the answer) for hosts that need the same checks outside the hook.
+Also exports the standalone `getConversationPath` (strips a conversation id's bucket segment and decodes the rest exactly once; pass an encoded id — a list, route or create id — never one that is already decoded, or a name that literally contains `%2F` changes) and `isAwaitingGenerationResume` (the placeholder-detection predicate the hook is built on, which also returns `true` for a pending background message and for a live `foregroundGeneration` marker — another tab, device or participant generating the answer) for hosts that need the same checks outside the hook.
 
 `generationPersistenceErrorMessage?: string` supplies a host-translated warning
 when the server reports a failed terminal save or a terminal reload still
@@ -3621,7 +3632,7 @@ const { items, isLoading, path, onPathChange, onSearchFiles, searchResults } =
 
 **Parameters** (`UseDialFileListingOptions`): `filesApi`, `bucket`, `rootLabel`, `activeTab` are required; `onNotification`, `isActive` (default `true`; while `false` the hook issues no `DialFilesApi` call and reports `isLoading: false`), and `sessionKey` (a change resets cache and navigation exactly like an `activeTab` change) are optional.
 
-**Returns** (`UseDialFileListingResult`): `items`, `isLoading`, `error`, `path`/`folderPath`/`onPathChange`, `retry`, search (`onSearchFiles`/`isSearching`/`searchResults`/`clearSearchResults`), tree state (`expandedPaths`/`loadedPaths`/`onExpandedPathsChange`), folder-popup preload state, `sharedWithMeIds`/`sharedByMePaths`/`currentFolder`, and the cache-ownership seam other sub-hooks consume (`cache`, `listingPermissionsCache`, `sharedRootMetaRef`, `setFolderPath`, `invalidateFolders`, `mergeCreatedFolder`, `bumpRetry`).
+**Returns** (`UseDialFileListingResult`): `items`, `isLoading`, `error`, `path`/`folderPath`/`onPathChange`, `retry`, search (`onSearchFiles`/`isSearching`/`searchResults`/`clearSearchResults`; `bumpRetry` re-runs the active search so results reflect a finished mutation), tree state (`expandedPaths`/`loadedPaths`/`onExpandedPathsChange`), folder-popup preload state, `sharedWithMeIds`/`sharedByMePaths`/`currentFolder`, and the cache-ownership seam other sub-hooks consume (`cache`, `listingPermissionsCache`, `sharedRootMetaRef`, `setFolderPath`, `invalidateFolders`, `mergeCreatedFolder`, `bumpRetry`).
 
 `loadedPaths` includes both expanded outer-tree folders and destination-popup folders whose listings are present in the cache. `folderPopupLoadingPaths` contains destination-popup folders whose listings are still being fetched.
 
@@ -4983,6 +4994,40 @@ import { getLastDeploymentId } from '@epam/ai-dial-chat-hooks';
 getLastDeploymentId(conversation.messages); // string | null
 ```
 
+### getToolConfigurationFromCustomFields / getLatestToolConfiguration / getCustomFieldsToolSyncKey
+
+Let a DIAL app drive a tools-menu toggle from an assistant message's `custom_fields.configuration` dictionary. `getToolConfigurationFromCustomFields(configuration)` returns the boolean values keyed by property name; non-boolean values are ignored, and filtering by the deployment's declared tool ids happens at the application site (`restoreToolConfiguration` / `toolIds`), so a schema that is still loading cannot drop a value. `getLatestToolConfiguration(messages)` returns the last user message's `configuration_value` overlaid by the `custom_fields.configuration` values of the assistant messages after it, for restoring a (re-)loaded conversation. `getCustomFieldsToolSyncKey(conversationId, messages, toolIds)` returns the last assistant message's values restricted to the given tool ids plus a key that changes only when those values do, so a host applies each app value once and keeps a later user toggle.
+
+```ts
+import {
+  getCustomFieldsToolSyncKey,
+  getLatestToolConfiguration,
+  getToolConfigurationFromCustomFields,
+} from '@epam/ai-dial-chat-hooks';
+
+getToolConfigurationFromCustomFields({ deep_research: true }); // { deep_research: true }
+
+restoreToolConfiguration(getLatestToolConfiguration(conversation.messages));
+
+const sync = getCustomFieldsToolSyncKey(conversationId, conversation.messages, [
+  'deep_research',
+]);
+if (sync && sync.key !== appliedKeyRef.current) {
+  appliedKeyRef.current = sync.key;
+  restoreToolConfiguration(sync.values);
+}
+```
+
+### isChatMessageInputDisabledByFormSchema / isChatMessageInputDisabledByLastMessage
+
+Whether free-text input is disabled by a message-level flag. `isChatMessageInputDisabledByFormSchema(schema)` reads `dial:chatMessageInputDisabled === true` off a single `form_schema` top level; `isChatMessageInputDisabledByLastMessage(messages)` applies it to the conversation's LAST message only when that message is an assistant message — each agent reply re-arms or lifts the block, and a non-assistant last message (or an empty conversation) never disables the input. The deployment-configuration flag of the same name governs the welcome screen only.
+
+```ts
+import { isChatMessageInputDisabledByLastMessage } from '@epam/ai-dial-chat-hooks';
+
+isChatMessageInputDisabledByLastMessage(conversation.messages); // boolean
+```
+
 ### getEffectiveDeploymentIds
 
 `getEffectiveDeploymentIds(messages, initialModelId?)` returns, index for index, the deployment each message ran on: its own `deploymentId`, otherwise the model set by the latest preceding `model_changed` status message, otherwise `initialModelId`. One linear pass. Available from the root and `./conversation`.
@@ -4991,32 +5036,6 @@ getLastDeploymentId(conversation.messages); // string | null
 import { getEffectiveDeploymentIds } from '@epam/ai-dial-chat-hooks/conversation';
 
 const deploymentIds = getEffectiveDeploymentIds(messages, initialModelId);
-```
-
-### getToolConfigurationFromFormSchema / getLatestToolConfiguration / getFormSchemaToolSyncKey
-
-Let a DIAL app drive a tools-menu toggle from an assistant message's `custom_content.form_schema`. A property counts when it carries a boolean `default`, or, with no `default`, a `oneOf` with exactly one entry whose `const` is a boolean. `getToolConfigurationFromFormSchema` returns those values keyed by property name. `getLatestToolConfiguration` returns the last user message's `configuration_value` overlaid by the `form_schema` values of the assistant messages after it, for restoring a (re-)loaded conversation. `getFormSchemaToolSyncKey` returns the last assistant message's values restricted to the given tool ids plus a key that changes only when those values do, so a host applies each app value once and keeps a later user toggle.
-
-```ts
-import {
-  getFormSchemaToolSyncKey,
-  getLatestToolConfiguration,
-  getToolConfigurationFromFormSchema,
-} from '@epam/ai-dial-chat-hooks';
-
-getToolConfigurationFromFormSchema({
-  properties: { deep_research: { type: 'boolean', default: false } },
-}); // { deep_research: false }
-
-restoreToolConfiguration(getLatestToolConfiguration(conversation.messages));
-
-const sync = getFormSchemaToolSyncKey(conversationId, conversation.messages, [
-  'deep_research',
-]);
-if (sync && sync.key !== appliedKeyRef.current) {
-  appliedKeyRef.current = sync.key;
-  restoreToolConfiguration(sync.values);
-}
 ```
 
 ### getTimeOfDayGreeting
@@ -7285,15 +7304,15 @@ const panelActiveConversationId = useActiveConversationSync({
 
 **Parameters** (`UseActiveConversationSyncParams`):
 
-| Name                     | Type                                         | Description                                                                                   |
-| ------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `activeConversationId`   | `string \| undefined`                        | The app's currently active conversation (context-space).                                      |
-| `items`                  | `ConversationListItemDto[]`                  | Raw DTOs from the API.                                                                        |
-| `refreshConversations`   | `() => Promise<void>`                        | Called when the active conversation is not found in `items`.                                  |
-| `markConversationViewed` | `(id: string) => Promise<void>`              | Called with the matching raw DTO id when the active conversation or matched identity changes. |
-| `conversationIdsMatch`   | `(a: string, b: string) => boolean`          | Equality predicate for context-space ids.                                                     |
-| `toPanelConversationId`  | `(id: string) => string`                     | Maps a DTO `id` to the panel-space identifier.                                                |
-| `shouldMarkViewed`       | `(item: ConversationListItemDto) => boolean` | Optional. Whether the matched active conversation is marked viewed; defaults to every one.    |
+| Name                     | Type                                         | Description                                                                                                                          |
+| ------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `activeConversationId`   | `string \| undefined`                        | The app's currently active conversation (context-space).                                                                             |
+| `items`                  | `ConversationListItemDto[]`                  | Raw DTOs from the API.                                                                                                               |
+| `refreshConversations`   | `() => Promise<void>`                        | Called when the active conversation is not found in `items`.                                                                         |
+| `markConversationViewed` | `(id: string) => Promise<void>`              | Called with the matching raw DTO id when the active conversation or matched identity changes.                                        |
+| `conversationIdsMatch`   | `(a: string, b: string) => boolean`          | Equality predicate for context-space ids: each DTO `id` is matched against `activeConversationId`, never against the panel-space id. |
+| `toPanelConversationId`  | `(id: string) => string`                     | Maps a DTO `id` to the panel-space identifier.                                                                                       |
+| `shouldMarkViewed`       | `(item: ConversationListItemDto) => boolean` | Optional. Whether the matched active conversation is marked viewed; defaults to every one.                                           |
 
 **Returns**: `string | undefined` — the panel-space id to highlight.
 

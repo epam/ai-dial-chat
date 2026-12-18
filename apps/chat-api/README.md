@@ -139,7 +139,6 @@ storage-failure case. See [architecture](../../docs/architecture.md#sse-streamin
 - 🗄️ In-memory caching (5-minute TTL)
 - 🔒 Security headers (helmet middleware)
 - 🗜️ Brotli/gzip for JSON responses of 1 KB and more; SSE streams, ranged responses, proxied files and static assets go out uncompressed
-- 🚦 Rate limiting (100 req/min default, per-endpoint overrides)
 - 📊 Request metrics logging
 - 🔭 OpenTelemetry traces, logs, and Prometheus-compatible metrics (opt-in, see [Observability](#observability))
 
@@ -1143,12 +1142,15 @@ resulting context set.
 
 ### Project conversations
 
-A project conversation is the file `conversations/{name}` inside the project,
+A project conversation is the file `.conversations/{name}` inside the project,
 with the body and the `{deploymentKey}__{title}__{uuid}` name of a top-level
 conversation (`deploymentKey` is the deployment id with `/`, `\` and `%` made
-`_`, so a custom application's id stays one file name); its id is `projects/{bucket}/{projectPath}/conversations/{name}`.
-All routes are gated by `features.projectsEnabled`; writes and completions are
-refused with `403` before any Core call outside the caller's own bucket.
+`_`, so a custom application's id stays one file name); its id is `projects/{bucket}/{projectPath}/.conversations/{name}`.
+All routes are gated by `features.projectsEnabled`. Conversation writes, title
+generation and completions require project ownership or shared `WRITE` access;
+view-only recipients and organization projects cannot perform these operations.
+Any reader may list/read chats, resolve listed titles and mark conversations
+viewed. DIAL Core authorizes reads with the caller's token.
 
 | Method and path                                              | Handler                         | What it does                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1755,13 +1757,37 @@ DIAL Core pays the call from that budget. Without the header nothing is sent and
 ### Usage history (DIAL Analytics)
 
 `GET /api/v1/user/usage/history?period=today|week|month` returns the signed-in user's own spend and request history
-for the current UTC day, ISO week (Monday start) or month, from the window start to the request time. The data comes
+for the current UTC day, ISO week (Monday start) or month, from the window start to the request time. With
+`from=YYYY-MM-DD&to=YYYY-MM-DD` instead it covers a range of UTC dates (see "Date range" below). The data comes
 from DIAL Analytics (ADAS). Root spans that reached a deployment (`parent_deployment IS NULL` and `deployment <> ''`)
 are counted, so a call chain counts once with its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists
 the top 10 root deployments by spend plus an `other` remainder. Entries without spend come after every entry with
 spend and never take a top 10 place from one: a real deployment named `other` that joins the remainder leaves its place
 to the next deployment only when that one has spend. `byClient` is present only when the
 `usage_client_identity` enrichment is visible to the caller. Money is in USD, rounded to 6 decimals.
+
+**Date range.** `GET /api/v1/user/usage/history?from=2026-11-27&to=2026-12-03` covers whole UTC dates, both inclusive, so
+a client can show the last seven days across a month boundary. A request names exactly one of `period` and the pair, and a
+budget works with either. The answer has the shape and the rules of a `period` answer.
+
+- **Bounds.** `from` is not after `to`, `to` is not after the current UTC date, `from` is not before the first day of the
+  previous UTC month, and the range holds at most 31 dates. Seven dates that end today always fit. So do 30, except on
+  1 March of a common year. The earliest `from` is that of `date` on the sessions route: chat-api cannot read how long
+  ADAS keeps rows, and a range past that would answer zeros. The limit of 31 dates keeps every per-day query within the
+  page a full month needs. Any other range is a `400` before any ADAS call.
+- **Window.** It runs from 00:00:00.000Z of `from` to the midnight after `to`, or to the request time when `to` is the
+  current date. `daily` lists every date of the range, zero-filled.
+- **Echo.** The body has `period: { "kind": "range", "from", "to" }`, without `name`; a `period` answer has `name` and no
+  `kind`. The parameter `to` is an inclusive date, while `period.to` is the exclusive end of the window, so for a past range
+  it is the midnight after the last date.
+- **ADAS work.** The queries, the steps and the number of calls are those of a `period` request, with other window bounds,
+  on the rollup and on the usage log.
+- **Older versions.** A chat-api without ranges answers `400`: its messages say that `from` and `to` should not exist, and
+  that `period` must be one of its values. A `400` about a malformed budget names only `budget`, `costObject` or `policy`,
+  and a well-formed budget the user does not have is not a `400`. So a client that sends a range within the bounds and a
+  well-formed budget can take a `400` as "no ranges here" and ask for a `period`. It should try the range again on the
+  next page load, since a client clock ahead of the server around UTC midnight gets a `400` too. Before `1.4.15` the
+  `budget` parameter does not exist either, so there the request for a `period` needs `costObject` with `policy`.
 
 **Spend per client per day.** Whenever `byClient` is present, every `daily` entry also has `byClient`: that day's spend
 per client type, over the same rows. When `byClient` lists at most 10 client types, the keys are its `client` names.
@@ -2246,7 +2272,7 @@ apps/chat-api/src/
 ```
 
 Each domain folder follows the same NestJS layout: a thin controller carrying
-`@ApiTags` / `@ApiOperation` / `@ApiResponse` / `@Throttle`, a service holding the
+`@ApiTags` / `@ApiOperation` / `@ApiResponse`, a service holding the
 logic with `Logger` and `ConfigService` injected, DTO classes with
 `class-validator` and `@ApiProperty` metadata, and co-located `*.spec.ts` tests.
 
@@ -2263,7 +2289,7 @@ The API returns appropriate HTTP status codes:
 | `404`  | Resource Not Found                                                  |
 | `413`  | Payload Too Large (upload exceeds the configured byte limit)        |
 | `422`  | Unprocessable Entity (archive/skill upload fails entry limits)      |
-| `429`  | Too Many Requests (throttled)                                       |
+| `429`  | Too Many Requests (DIAL Core quota, or a full bounded local queue)  |
 | `502`  | Bad Gateway (external service error)                                |
 | `503`  | Service Unavailable (timeout, unreachable, or unconfigured feature) |
 
@@ -2441,7 +2467,7 @@ so the chat accepts it only from its own iframe's window and clamps it.
 - **Session Security**: Encrypted session cookie, `HttpOnly` + `Secure` + `SameSite=Lax`, `__Host-` prefixed when host-scoped, with CSRF protection on state-changing requests
 - **Security Headers**: Helmet middleware with CSP, HSTS, and other security headers; `script-src` permits WebAssembly compilation for the OOXML attachment viewer without permitting JavaScript `eval`, and both `frame-ancestors` and `frame-src` are driven by `ALLOWED_IFRAME_ORIGINS`. `Referrer-Policy` is set to `strict-origin-when-cross-origin` (Helmet's `no-referrer` default is overridden) so that origins the chat app embeds in an iframe — e.g. the MCP app sandbox — still receive a `Referer` header to validate against their own host allowlist. Local HTTP smoke mode (`AUTH_COOKIE_SECURE=false`) disables HSTS and CSP `upgrade-insecure-requests`
 - **CORS Configuration**: Restricted to configured origin with credentials support
-- **Rate Limiting**: Throttling to prevent abuse (100 req/min default, customizable per endpoint)
+- **Rate Limiting**: chat-api applies none of its own. DIAL Core's limits apply and surface as `429`; only a few bounded local queues, such as content sources, answer `429` themselves
 - **Secret Hygiene**: Tokens, refresh tokens, and cookie payloads are never logged
 
 ### Performance
@@ -2489,8 +2515,7 @@ classification, versioning and upload-verification rules.
 
 Tests are co-located as `*.spec.ts` next to the source — `@nestjs/testing` for
 units, `supertest` for e2e. A domain's tests cover the happy path, every thrown
-exception, validation rejections (including path traversal), and the rate-limit
-boundary.
+exception, and validation rejections (including path traversal).
 
 A test that depends on an environment variable stubs it with `vi.stubEnv` in a
 scoped `describe` whose `afterEach` calls `vi.unstubAllEnvs()`: NestJS
@@ -2707,7 +2732,7 @@ processors, no additional listening port, and no outbound network calls for tele
 - **Prometheus endpoint**: when the `prometheus` metrics exporter is selected, a dedicated,
   unauthenticated HTTP listener starts (default `127.0.0.1:9464`, path `/metrics`), entirely
   independent of the main application port — no new business-API route, no interaction with
-  `helmet`/CORS/rate limiting. The listener defaults to loopback-only since it has no
+  `helmet`/CORS. The listener defaults to loopback-only since it has no
   authentication of its own; a scrape agent running in the same pod/container (e.g. a sidecar)
   reaches it via `localhost`, not the pod's external IP. Set `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`
   only when the scraper genuinely runs outside the container's network namespace, and rely on a

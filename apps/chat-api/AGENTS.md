@@ -339,7 +339,7 @@ parseInt(value, 10))` + `@IsNumber()`.
   in `AppModule`. The app MUST fail fast at boot if env validation fails (already wired
   via `validation.ts`).
 - New required secret? Add the field, document it in `apps/chat-api/README.md`, and add
-  a placeholder line to `.env.example` (do not commit real secrets).
+  a placeholder line to `apps/chat-api/.env.template` (do not commit real secrets).
 - Per-request data (auth principal, request id, …) belongs on `request` via guards /
   middleware, **not** on a service or global state.
 

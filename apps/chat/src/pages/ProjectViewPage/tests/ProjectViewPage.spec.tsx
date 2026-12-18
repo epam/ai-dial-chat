@@ -877,7 +877,7 @@ describe('ProjectViewPage', () => {
     expect(deleteProject).toHaveBeenCalledWith(PROJECT_ID, '"cv1"');
   });
 
-  it('confirms the delete in a side panel with the catalog copy', async () => {
+  it('confirms the delete of a project without chats in a side panel with the catalog copy', async () => {
     renderAt();
     await screen.findByRole('heading', { level: 1, name: 'q4' });
 
@@ -899,6 +899,67 @@ describe('ProjectViewPage', () => {
       BasicI18nKeys.ConsequenceCannotBeUndone,
     ]);
   });
+
+  it('says first that the project chats are deleted with it', async () => {
+    vi.mocked(getProject).mockResolvedValue(details({ conversationCount: 2 }));
+    renderAt();
+    await screen.findByRole('heading', { level: 1, name: 'q4' });
+
+    const menu = await openMenu();
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: ButtonsI18nKeys.Delete }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: ButtonsI18nKeys.Delete,
+    });
+
+    expect(
+      within(drawer)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      ProjectsI18nKeys.ActionsDeleteChatsConsequence,
+      CatalogI18nKeys.DetailsDeleteConsequenceSharedConfigurations,
+      CatalogI18nKeys.DetailsDeleteConsequenceUsersLoseAccess,
+      BasicI18nKeys.ConsequenceCannotBeUndone,
+    ]);
+  });
+
+  /* The watch is unavailable in this suite, so only the re-read on open can see chats changed since load. */
+  it.each([
+    ['names the chats created since the page loaded', 0, 1, true],
+    ['leaves out the chats line once the only chat was deleted', 1, 0, false],
+  ])(
+    '%s in the delete confirmation without a watch',
+    async (_name, loadedCount, currentCount, hasChatsLine) => {
+      vi.mocked(getProject)
+        .mockResolvedValueOnce(details({ conversationCount: loadedCount }))
+        .mockResolvedValue(details({ conversationCount: currentCount }));
+      renderAt();
+      await screen.findByRole('heading', { level: 1, name: 'q4' });
+
+      const menu = await openMenu();
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: ButtonsI18nKeys.Delete }),
+      );
+      const drawer = await screen.findByRole('dialog', {
+        name: ButtonsI18nKeys.Delete,
+      });
+
+      expect(getProject).toHaveBeenCalledTimes(2);
+      await waitFor(() =>
+        expect(
+          within(drawer)
+            .getAllByRole('listitem')
+            .some(
+              (item) =>
+                item.textContent ===
+                ProjectsI18nKeys.ActionsDeleteChatsConsequence,
+            ),
+        ).toBe(hasChatsLine),
+      );
+    },
+  );
 
   it('fills the main column with the project chats', async () => {
     renderAt();
@@ -1157,7 +1218,8 @@ describe('ProjectViewPage', () => {
       within(dialog).getByRole('button', { name: ButtonsI18nKeys.Delete }),
     );
 
-    await waitFor(() => expect(getProject).toHaveBeenCalledTimes(2));
+    /* The load, the re-read when the confirmation opens, and the reload after the conflict. */
+    await waitFor(() => expect(getProject).toHaveBeenCalledTimes(3));
     expect(showNotificationMock).toHaveBeenCalled();
   });
 

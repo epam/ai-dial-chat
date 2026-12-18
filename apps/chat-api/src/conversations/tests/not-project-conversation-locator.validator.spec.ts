@@ -7,8 +7,8 @@ import { SendCompletionDto } from '../dto/send-completion.dto';
 import { StopCompletionDto } from '../dto/stop-completion.dto';
 import { WatchConversationBodyDto } from '../dto/watch-conversation.dto';
 
-const LOCATOR = 'projects/a1b2c3/support-quality/conversations/gpt-4o__Hi__1';
-const STRIPPED_LOCATOR = 'a1b2c3/support-quality/conversations/gpt-4o__Hi__1';
+const LOCATOR = 'projects/a1b2c3/support-quality/.conversations/gpt-4o__Hi__1';
+const STRIPPED_LOCATOR = 'a1b2c3/support-quality/.conversations/gpt-4o__Hi__1';
 const GENERATION_ID = 'cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8';
 
 const pathErrors = <T extends object>(

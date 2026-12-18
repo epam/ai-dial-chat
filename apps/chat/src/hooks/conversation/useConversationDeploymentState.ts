@@ -1,5 +1,4 @@
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
-import { getQuickAppConversationStarters } from '@epam/ai-dial-chat-hooks/conversation';
 import { useMemo } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useModelSelectorLabels } from '../../hooks/conversation/useModelSelectorLabels';
@@ -28,7 +27,6 @@ export const useConversationDeploymentState = ({
     items,
     selectedItemId,
     setSelectedItemId,
-    selectedDeploymentConfiguration,
     isLoading,
     error,
     toolsets,
@@ -96,20 +94,6 @@ export const useConversationDeploymentState = ({
     [fixedModel],
   );
 
-  const hasQuickAppStarters = useMemo(
-    () =>
-      getQuickAppConversationStarters(selectedDeployment?.conversationStarters)
-        .starters.length > 0,
-    [selectedDeployment?.conversationStarters],
-  );
-
-  const isInputDisabled = useMemo(
-    () =>
-      !hasQuickAppStarters &&
-      !!selectedDeploymentConfiguration?.isChatMessageInputDisabled,
-    [hasQuickAppStarters, selectedDeploymentConfiguration],
-  );
-
   const modelSelectorLabels = useModelSelectorLabels({
     isLoading,
     error,
@@ -127,7 +111,6 @@ export const useConversationDeploymentState = ({
     usageDeploymentId,
     deploymentItems,
     fixedDeploymentItems,
-    isInputDisabled,
     modelSelectorLabels,
   };
 };

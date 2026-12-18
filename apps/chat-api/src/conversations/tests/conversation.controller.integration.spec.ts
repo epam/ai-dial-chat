@@ -148,6 +148,81 @@ describe('ConversationController (integration)', () => {
     await app.close();
   });
 
+  /*
+   * The controllers over the real conversation services, with only the
+   * DIAL Core client left to stub: proves what path DIAL Core receives.
+   */
+  const createRealServiceApp = async (): Promise<INestApplication> => {
+    const configService = {
+      get: vi.fn((key: string) => {
+        if (key === 'DIAL_CORE_URL') return 'http://localhost:3000';
+        if (key === 'DIAL_API_KEY') return 'test-api-key';
+        return undefined;
+      }),
+    };
+
+    const realModule: TestingModule = await Test.createTestingModule({
+      controllers: [
+        ConversationController,
+        ConversationGenerationController,
+        ConversationTitlesController,
+      ],
+      providers: [
+        ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
+        { provide: ConfigService, useValue: configService },
+        DialClientService,
+        ConversationService,
+        ConversationPersistenceService,
+        ProjectConversationStore,
+        ConversationListingService,
+        ConversationTitleCacheService,
+        ConversationTitlesService,
+        ConversationTitleStreamService,
+        ConversationLifecycleService,
+        PublishedFolderAttachmentsService,
+        { provide: CACHE_MANAGER, useValue: { get: vi.fn(), set: vi.fn() } },
+        ConversationStreamingService,
+        ForegroundDeferredWrites,
+        UserConfigService,
+        ScheduledTaskUnreadService,
+        ConversationReadStateService,
+        ConversationGenerationService,
+        ChatCompletionsAdapter,
+        GenerationApiSelector,
+        ResponsesAdapter,
+        CoreResponsesClient,
+        BackgroundGenerationService,
+        {
+          provide: ConversationNamingService,
+          useValue: { maybeRenameAfterFirstReply: vi.fn() },
+        },
+        {
+          provide: DeploymentsService,
+          useValue: { getDeploymentDetails: vi.fn() },
+        },
+        {
+          provide: FeatureFlagsService,
+          useValue: { isEnabled: vi.fn().mockResolvedValue(false) },
+        },
+      ],
+    }).compile();
+
+    const realApp = realModule.createNestApplication();
+    realApp.use(
+      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
+        req.user = TEST_USER;
+        req.authSource = AuthSource.Cookie;
+        next();
+      },
+    );
+    realApp.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
+    await realApp.init();
+    return realApp;
+  };
+
   describe('POST /conversations/titles', () => {
     const id = 'conversations/test-bucket/gpt-4o__Original';
 
@@ -349,73 +424,7 @@ describe('ConversationController (integration)', () => {
     });
 
     it('returns 201 with a valid conversation shape from the real service', async () => {
-      const configService = {
-        get: vi.fn((key: string) => {
-          if (key === 'DIAL_CORE_URL') return 'http://localhost:3000';
-          if (key === 'DIAL_API_KEY') return 'test-api-key';
-          return undefined;
-        }),
-      };
-
-      const realModule: TestingModule = await Test.createTestingModule({
-        controllers: [
-          ConversationController,
-          ConversationGenerationController,
-          ConversationTitlesController,
-        ],
-        providers: [
-          ConversationCompletionsResponder,
-          generationCredentialsTestProvider,
-          { provide: ConfigService, useValue: configService },
-          DialClientService,
-          ConversationService,
-          ConversationPersistenceService,
-          ProjectConversationStore,
-          ConversationListingService,
-          ConversationTitleCacheService,
-          ConversationTitlesService,
-          ConversationTitleStreamService,
-          ConversationLifecycleService,
-          PublishedFolderAttachmentsService,
-          { provide: CACHE_MANAGER, useValue: { get: vi.fn(), set: vi.fn() } },
-          ConversationStreamingService,
-          ForegroundDeferredWrites,
-          UserConfigService,
-          ScheduledTaskUnreadService,
-          ConversationReadStateService,
-          ConversationGenerationService,
-          ChatCompletionsAdapter,
-          GenerationApiSelector,
-          ResponsesAdapter,
-          CoreResponsesClient,
-          BackgroundGenerationService,
-          {
-            provide: ConversationNamingService,
-            useValue: { maybeRenameAfterFirstReply: vi.fn() },
-          },
-          {
-            provide: DeploymentsService,
-            useValue: { getDeploymentDetails: vi.fn() },
-          },
-          {
-            provide: FeatureFlagsService,
-            useValue: { isEnabled: vi.fn().mockResolvedValue(false) },
-          },
-        ],
-      }).compile();
-
-      const realApp = realModule.createNestApplication();
-      realApp.use(
-        (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-          req.user = TEST_USER;
-          req.authSource = AuthSource.Cookie;
-          next();
-        },
-      );
-      realApp.useGlobalPipes(
-        new ValidationPipe({ whitelist: true, transform: true }),
-      );
-      await realApp.init();
+      const realApp = await createRealServiceApp();
 
       vi.spyOn(
         realApp.get(DialClientService).client,
@@ -1275,6 +1284,86 @@ describe('ConversationController (integration)', () => {
         realGenerationService.onModuleDestroy();
         await conflictApp.close();
       }
+    });
+  });
+
+  describe('real service — plain conversation paths', () => {
+    /*
+     * The front-end sends a plain path (decoded once from the listed id);
+     * DIAL Core must receive it encoded exactly once.
+     */
+    let realApp: INestApplication;
+    let dialClient: DialClientService['client'];
+    const storedConversation = {
+      id: 'test-bucket/gpt-4o__My chat__r2',
+      folderId: 'test-bucket',
+      name: 'My chat',
+      model: { id: 'gpt-4o' },
+      messages: [],
+    };
+
+    beforeEach(async () => {
+      realApp = await createRealServiceApp();
+      dialClient = realApp.get(DialClientService).client;
+      vi.spyOn(dialClient, 'getConversation').mockResolvedValue({
+        data: storedConversation,
+        response: new Response(null, { headers: { etag: '"v1"' } }),
+      } as never);
+      vi.spyOn(dialClient, 'saveConversation').mockResolvedValue({
+        data: {},
+        response: new Response(null),
+      } as never);
+    });
+
+    afterEach(async () => {
+      await realApp.close();
+    });
+
+    it('reads a title with literal percent escapes at its path encoded once', async () => {
+      await request(realApp.getHttpServer())
+        .get(
+          `/conversations?path=${encodeURIComponent('test-bucket/gpt-4o__50%25 done%2FQ1__r1')}`,
+        )
+        .expect(200);
+
+      expect(dialClient.getConversation).toHaveBeenCalledWith(
+        'test-bucket',
+        'gpt-4o__50%2525%20done%252FQ1__r1',
+        expect.any(Object),
+      );
+    });
+
+    it('saves a title with a space at its path encoded once', async () => {
+      await request(realApp.getHttpServer())
+        .put(`/conversations?path=${encodeURIComponent('gpt-4o__My chat__r2')}`)
+        .send({ conversation: storedConversation })
+        .expect(200);
+
+      expect(dialClient.saveConversation).toHaveBeenCalledWith(
+        'test-bucket',
+        'gpt-4o__My%20chat__r2',
+        expect.any(Object),
+      );
+    });
+
+    it('renames a title with a space at its path encoded once', async () => {
+      await request(realApp.getHttpServer())
+        .patch(
+          `/conversations?path=${encodeURIComponent('gpt-4o__My chat__r2')}`,
+        )
+        .send({ newTitle: 'Renamed' })
+        .expect(200);
+
+      expect(dialClient.getConversation).toHaveBeenCalledWith(
+        'test-bucket',
+        'gpt-4o__My%20chat__r2',
+        expect.any(Object),
+      );
+      expect(dialClient.saveConversation).toHaveBeenCalledWith(
+        'test-bucket',
+        'gpt-4o__My%20chat__r2',
+        expect.any(Object),
+      );
     });
   });
 });
