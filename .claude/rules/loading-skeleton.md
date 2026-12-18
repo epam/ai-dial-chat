@@ -42,8 +42,8 @@ This repo adds:
   `getSkeletonRevealClassName`) — never a literal timer value — and query roles
   and accessible names, not kit DOM. `ConversationList.spec.tsx`
   (`libs/conversation-panel`) is the reference.
-- **Tracking.** A skeleton for a surface on the spec's pending list removes it
-  from that list in the same change.
+- **Tracking.** A skeleton for a surface on the spec's pending list updates
+  that surface's own spec and removes it from the list in the same change.
 
 The `ui-kit-review` scanner reports the usual misses in a diff (or the whole
 repo with `--all`): a spinner or nothing for loading data, an ungated empty

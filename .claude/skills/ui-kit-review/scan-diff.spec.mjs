@@ -219,3 +219,77 @@ describe('ui-kit-review scan-diff loading-state signals', () => {
     ]);
   });
 });
+
+/* The `--pr` path: a diff between two revisions, read at the head while HEAD
+   lacks the file, still sees the unchanged lines around an added one. */
+describe('ui-kit-review scan-diff --base with --head', () => {
+  const PANEL = 'libs/demo/src/Panel.tsx';
+  const BEFORE = `export const Panel = ({ isLoading }) => {
+  const { showSkeleton } = useSkeletonTiming(isLoading);
+  return (
+    <Dropdown
+      renderOverlay={() => (
+        <Suspense>
+          <PanelBody />
+        </Suspense>
+      )}
+    />
+  );
+};
+`;
+  const AFTER = BEFORE.replace('<Suspense>', '<Suspense fallback={null}>')
+    .replace('<PanelBody />', '<PanelBody />\n          {isLoading && <Spinner ariaLabel="x" />}');
+  let hits;
+
+  before(() => {
+    root = mkdtempSync(join(tmpdir(), 'ui-kit-review-head-'));
+    mkdirSync(join(root, dirname(PANEL)), { recursive: true });
+    const commit = (content) => {
+      writeFileSync(join(root, PANEL), content);
+      git('add', '.');
+      git(
+        '-c',
+        'user.name=fixture',
+        '-c',
+        'user.email=fixture@example.com',
+        'commit',
+        '-q',
+        '-m',
+        'fixture',
+      );
+      return git('rev-parse', 'HEAD').toString().trim();
+    };
+    git('init', '-q');
+    const base = commit(BEFORE);
+    const head = commit(AFTER);
+    /* HEAD moves to a commit without the file, so only a read at --head finds it. */
+    git('rm', '-q', PANEL);
+    git(
+      '-c',
+      'user.name=fixture',
+      '-c',
+      'user.email=fixture@example.com',
+      'commit',
+      '-q',
+      '-m',
+      'drop',
+    );
+    hits = parseHits(
+      execFileSync(
+        process.execPath,
+        [scanner, '--base', base, '--head', head],
+        { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      ),
+    );
+  });
+
+  after(() => rmSync(root, { recursive: true, force: true }));
+
+  it('reads the overlay around an added fallback={null} at the head', () => {
+    assert.deepEqual(hits.get('null-fallback-in-overlay'), ['Panel.tsx:6']);
+  });
+
+  it('sees the unchanged timed skeleton beside an added spinner', () => {
+    assert.equal(hits.get('spinner-for-loading'), undefined);
+  });
+});

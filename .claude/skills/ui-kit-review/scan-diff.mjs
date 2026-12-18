@@ -6,7 +6,8 @@
  *
  *   node .claude/skills/ui-kit-review/scan-diff.mjs              # working tree vs HEAD
  *   node .claude/skills/ui-kit-review/scan-diff.mjs --base origin/development
- *   node .claude/skills/ui-kit-review/scan-diff.mjs --pr 1234    # needs `gh`
+ *   node .claude/skills/ui-kit-review/scan-diff.mjs --base origin/development --head <rev>
+ *   node .claude/skills/ui-kit-review/scan-diff.mjs --pr 1234    # needs `gh`; fetches the PR head
  *   node .claude/skills/ui-kit-review/scan-diff.mjs --all        # every tracked file at HEAD
  */
 import { execFileSync } from 'node:child_process';
@@ -208,17 +209,40 @@ const readKitTypography = () => {
 };
 
 const parseArgs = (argv) => {
-  const args = { base: null, pr: null, all: false };
+  const args = { base: null, head: null, pr: null, all: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--base') args.base = argv[(i += 1)];
+    else if (argv[i] === '--head') args.head = argv[(i += 1)];
     else if (argv[i] === '--pr') args.pr = argv[(i += 1)];
     else if (argv[i] === '--all') args.all = true;
   }
   return args;
 };
 
-const readDiff = ({ base, pr, all }) => {
-  const options = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 };
+const GIT_OPTIONS = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 };
+
+/* A PR is scanned as `--base origin/<base> --head <head sha>`: `gh` names the
+   two refs and `git fetch` brings the head commit in, so the loading checks
+   read unchanged lines at the PR head exactly as `--base` reads them at HEAD. */
+const resolvePullRequest = (args) => {
+  if (!args.pr) return args;
+  const { baseRefName, headRefOid } = JSON.parse(
+    execFileSync(
+      'gh',
+      ['pr', 'view', args.pr, '--json', 'baseRefName,headRefOid'],
+      GIT_OPTIONS,
+    ),
+  );
+  execFileSync(
+    'git',
+    ['fetch', '--quiet', 'origin', baseRefName, `pull/${args.pr}/head`],
+    { ...GIT_OPTIONS, stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  return { ...args, base: `origin/${baseRefName}`, head: headRefOid };
+};
+
+const readDiff = ({ base, head, all }) => {
+  const options = GIT_OPTIONS;
   if (all) {
     /* HEAD against the empty tree reports every tracked line as added. */
     const emptyTree = execFileSync(
@@ -232,10 +256,7 @@ const readDiff = ({ base, pr, all }) => {
       options,
     );
   }
-  if (pr) {
-    return execFileSync('gh', ['pr', 'diff', pr], options);
-  }
-  const range = base ? [`${base}...HEAD`] : ['HEAD'];
+  const range = base ? [`${base}...${head ?? 'HEAD'}`] : ['HEAD'];
   return execFileSync('git', ['diff', '--unified=0', ...range], options);
 };
 
@@ -272,15 +293,14 @@ const SKELETON_SHORTCUT_RE = /\b(?:paragraph|showTitle|avatar|color)=/;
 
 /* Returns a reader for whole files at the revision the diff's `+` lines come
    from, so a check can read the unchanged lines around an added one at the
-   same line numbers: the working tree for the default diff, `HEAD` for
-   `--base` and `--all`, and nothing for `--pr` (its head is not checked out). */
-const createFileReader = ({ base, pr, all }) => {
+   same line numbers: the working tree for the default diff, `--head` (the
+   fetched PR head under `--pr`, otherwise `HEAD`) for `--base` and `--all`. */
+const createFileReader = ({ base, head, all }) => {
   const cache = new Map();
   const read = (path) => {
-    if (pr) return null;
     if (base || all) {
       try {
-        return execFileSync('git', ['show', `HEAD:${path}`], {
+        return execFileSync('git', ['show', `${head ?? 'HEAD'}:${path}`], {
           encoding: 'utf8',
           maxBuffer: 64 * 1024 * 1024,
           stdio: ['ignore', 'pipe', 'ignore'],
@@ -525,7 +545,7 @@ const scan = (diff, typography, readFileLines) => {
 };
 
 const main = () => {
-  const args = parseArgs(process.argv.slice(2));
+  const args = resolvePullRequest(parseArgs(process.argv.slice(2)));
   const typography = readKitTypography();
   const hits = scan(readDiff(args), typography, createFileReader(args));
 

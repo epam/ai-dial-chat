@@ -16,7 +16,7 @@ candidate, not a finding.
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Local        | uncommitted changes (`git diff HEAD`) — the default                                                                                |
 | Branch       | the branch against its base, `--base origin/development`                                                                           |
-| Pull request | only when the user gives a PR number or URL — `--pr <n>` (uses the `gh` CLI)                                                       |
+| Pull request | only when the user gives a PR number or URL — `--pr <n>` (`gh` names the base and head; the head is fetched and read in full)      |
 | Whole repo   | an audit of all code, not a change — `--all` (every tracked line at `HEAD`; commit or stash first, uncommitted edits are not seen) |
 
 Review comments on GitHub are written in English, and are posted only when
@@ -27,7 +27,7 @@ the user explicitly asks; otherwise the report goes to the chat.
 1. **Collect candidates.** Run the scanner over the added lines:
 
    ```sh
-   node .claude/skills/ui-kit-review/scan-diff.mjs [--base <ref> | --pr <n> | --all]
+   node .claude/skills/ui-kit-review/scan-diff.mjs [--base <ref> [--head <rev>] | --pr <n> | --all]
    ```
 
    It groups hits by signal (table below) and flags any `dial-*-text` class

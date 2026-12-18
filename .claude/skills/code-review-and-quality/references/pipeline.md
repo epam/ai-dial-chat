@@ -64,7 +64,7 @@ Fail the pipeline for:
 - A requirement of an existing `openspec/specs/*/spec.md` broken by the diff without a delta spec that modifies or removes it (see the Existing-spec conformance gate in `SKILL.md`).
 - API/OpenAPI/generated-client contract mismatch.
 - Hand-authored `libs/*` leaking host/external integration details.
-- A confirmed `lib-theming` or `i18n-strings` finding, a `ui-kit-review` loading finding, or a `ui-kit-review` typography finding in `libs/*`, on an added line, and a new surface that renders server data without its skeleton (see the Architecture axis in `SKILL.md`).
+- A confirmed `lib-theming` or `i18n-strings` finding, a `ui-kit-review` loading finding (one of the signals the Architecture axis lists), or a `ui-kit-review` typography finding in `libs/*`, on an added line, and a new surface that renders server data without its skeleton (see the Architecture axis in `SKILL.md`).
 - Security, authz, secret exposure, data loss, or broken public contract risks.
 - `npm run validate:docs` failure, or a lib's public API changing without its README, when the diff touches `libs/*/src/index.ts`, any README, or `docs/**`.
 
