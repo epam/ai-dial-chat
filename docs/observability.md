@@ -201,16 +201,6 @@ Routes are matched templates or `unmatched`; unmatched is not synonymous with 40
 bounded to GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, or `unknown`. No raw URLs or user IDs
 are labels.
 
-`http_server_request_duration` has one source, the `dial-chat-api` scope (`MetricsInterceptor`).
-`@opentelemetry/instrumentation-http` always records a histogram with the same name, so the SDK
-drops it with a metric view (`buildMetricViews` in `apps/chat-api/src/telemetry/otel-sdk.ts`).
-That library series covered requests rejected before Nest interceptors run (unmatched routes,
-guard rejections); count those with `dial_chat_http_response_duration`. The instrumentation still
-exports `http_client_request_duration_{bucket,sum,count}` for outbound Node `http`/`https` calls,
-labelled `http_request_method`, `server_address`, `server_port`, `network_protocol_version` and
-`http_response_status_code` (plus `error_type` on failures), scope
-`@opentelemetry/instrumentation-http`.
-
 | Transport outcome         | Meaning                                                  |
 | ------------------------- | -------------------------------------------------------- |
 | `completed`               | Response emitted `finish`, including 4xx/5xx.            |
@@ -232,6 +222,24 @@ pipeline errors. It omits guard/static responses, and its timing and error statu
 from transport measurements. Do not merge the two populations.
 See [transport instruments](../apps/chat-api/src/telemetry/http-lifecycle-metrics.ts) and the
 [handler interceptor](../apps/chat-api/src/common/interceptors/metrics.interceptor.ts).
+
+### HTTP duration sources
+
+`http_server_request_duration` has one source, the `dial-chat-api` scope (`MetricsInterceptor`).
+`@opentelemetry/instrumentation-http` always records a histogram with the same name, so the SDK
+drops it with a metric view (`buildMetricViews` in `apps/chat-api/src/telemetry/otel-sdk.ts`).
+That library series covered requests rejected before Nest interceptors run (unmatched routes,
+guard rejections); count those with `dial_chat_http_response_duration`.
+
+`http_client_request_duration_{bucket,sum,count}` measures outbound calls and has two disjoint
+scopes. Filter on both, or on neither, for total outbound latency:
+
+| Scope                                   | Outbound calls                                                                      | Application labels                                                                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@opentelemetry/instrumentation-undici` | `fetch`, which carries DIAL Core and the other first-party upstream calls           | `http_request_method`, `server_address`, `server_port`, `url_scheme`, `network_protocol_version`, `http_response_status_code`, `error_type` |
+| `@opentelemetry/instrumentation-http`   | Node `http`/`https`, for example `openid-client` OIDC discovery and token exchanges | `http_request_method`, `server_address`, `server_port`, `network_protocol_version`, `http_response_status_code`, `error_type`               |
+
+`error_type` appears only on failed calls.
 
 ### Request timing attribution
 

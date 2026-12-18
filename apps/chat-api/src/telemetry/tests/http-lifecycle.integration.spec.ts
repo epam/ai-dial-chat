@@ -24,6 +24,7 @@ import { metrics } from '@opentelemetry/api';
 import {
   MeterProvider,
   MetricReader,
+  type Histogram,
   type MetricData,
 } from '@opentelemetry/sdk-metrics';
 import { IsString } from 'class-validator';
@@ -59,6 +60,13 @@ const collectDataPoints = async (name: string) => {
     .filter((metric) => metric.descriptor.name === name)
     .flatMap<MetricData['dataPoints'][number]>((metric) => metric.dataPoints);
 };
+
+/* Recordings across histogram points: each point's `count` is how many times it was recorded. */
+const recordedCount = (dataPoints: MetricData['dataPoints'][number][]) =>
+  dataPoints.reduce(
+    (total, point) => total + (point.value as Histogram).count,
+    0,
+  );
 
 /* Always rejects — stands in for auth/CSRF/feature-flag/rate-limit guards (Requirement 1's
  * "guard rejection" scenario), all of which run before a Nest interceptor ever sees the request. */
@@ -216,12 +224,12 @@ describe('http-lifecycle', () => {
       const durationPoints = await collectDataPoints(
         'dial.chat.http.response.duration',
       );
-      const point = durationPoints.find(
+      const points = durationPoints.filter(
         (candidate) =>
           candidate.attributes['dial.chat.http.outcome'] === 'completed' &&
           candidate.attributes['http.response.status_code'] === 403,
       );
-      expect(point).toBeDefined();
+      expect(recordedCount(points)).toBe(1);
     });
 
     it('observes a request whose body exceeds the configured size limit', async () => {
@@ -250,13 +258,13 @@ describe('http-lifecycle', () => {
       const durationPoints = await collectDataPoints(
         'dial.chat.http.response.duration',
       );
-      const point = durationPoints.find(
+      const points = durationPoints.filter(
         (candidate) =>
           candidate.attributes['dial.chat.http.outcome'] === 'completed' &&
           candidate.attributes['http.route'] === 'unmatched' &&
           candidate.attributes['http.response.status_code'] === 404,
       );
-      expect(point).toBeDefined();
+      expect(recordedCount(points)).toBe(1);
     });
 
     it('leaves a successful request untouched (status, body, and headers unaffected by instrumentation)', async () => {

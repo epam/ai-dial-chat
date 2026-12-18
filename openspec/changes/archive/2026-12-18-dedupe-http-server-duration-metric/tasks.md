@@ -82,3 +82,16 @@ Rules for chat-api work: `apps/chat-api/AGENTS.md`.
   twice). The comment now says when each source records (interceptor `tap` vs. span close on
   `finish`), and the scrape also waits for supertest's own client point.
   - Verification: `npm run test:file -- apps/chat-api/src/telemetry/tests/http-metric-dedup.integration.spec.ts`.
+- [x] 4.3 `http.client.request.duration` has two disjoint sources. `UndiciInstrumentation`
+  (0.33.0) records it for `fetch` under `@opentelemetry/instrumentation-undici`, next to
+  `instrumentation-http` for Node `http`/`https`. The delta spec ("No duplicate HTTP metric
+  sources": description and emitter list) and the new `docs/observability.md` section "HTTP
+  duration sources" name both scopes.
+- [x] 4.4 The "rejected before the interceptor" scenario is now tested.
+  `http-metric-dedup.integration.spec.ts` sends a guard-rejected (`403`) and an unmatched (`404`)
+  request and asserts that no `http_server_request_duration` series has those statuses; this test
+  also fails without the view. `http-lifecycle.integration.spec.ts` asserts that the guard and
+  unmatched cases record exactly `1` on `dial.chat.http.response.duration` instead of `find`.
+- [x] 4.5 The count test is renamed to "records the routed request once on the dial-chat-api
+  histogram", which is what it checks.
+  - Verification: `npm run test:file -- apps/chat-api/src/telemetry/tests/http-metric-dedup.integration.spec.ts apps/chat-api/src/telemetry/tests/http-lifecycle.integration.spec.ts apps/chat-api/src/telemetry/tests/otel-sdk-runtime.spec.ts apps/chat-api/src/telemetry/tests/trace-propagation.spec.ts`.

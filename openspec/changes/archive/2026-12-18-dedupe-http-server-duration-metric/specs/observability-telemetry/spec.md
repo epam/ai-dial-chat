@@ -46,7 +46,10 @@ applies the `DROP` aggregation to the instrument `http.server.request.duration` 
 `@opentelemetry/instrumentation-http`, selecting by both meter name and instrument name so the
 application's own histogram of the same name is kept. The view SHALL NOT drop any other
 instrument of that meter: its `http.client.request.duration` histogram, and the instrumentation's
-spans and trace propagation, stay as they are.
+spans and trace propagation, stay as they are. `http.client.request.duration` has two disjoint
+sources, both kept: `@opentelemetry/instrumentation-http` for outbound calls through Node's
+`http`/`https` client (for example `openid-client`), and `@opentelemetry/instrumentation-undici`
+for outbound `fetch` calls, which carry the DIAL Core and other first-party upstream traffic.
 
 Neither `http.server.request.duration` nor the `dial.chat.http.*` instrument family
 (`requests.started`, `requests.active`, `response.duration` — see the `bff-http-lifecycle-metrics`
@@ -86,8 +89,9 @@ existence SHALL NOT be read as violating this requirement: it exists alongside
 - **THEN** it receives a metric view that selects meter `@opentelemetry/instrumentation-http` and
   instrument `http.server.request.duration` with the `DROP` aggregation
 - **AND** the only HTTP-duration emitters in the application are `MetricsInterceptor`, the
-  `dial.chat.http.*` instrument family, and the instrumentation's `http.client.request.duration`
-  for outbound calls
+  `dial.chat.http.*` instrument family, and `http.client.request.duration` for outbound calls
+  from `@opentelemetry/instrumentation-http` (Node `http`/`https`) and
+  `@opentelemetry/instrumentation-undici` (`fetch`)
 
 #### Scenario: dial.chat.http.* coexists without duplicating http.server.request.duration
 - **WHEN** metrics are enabled and a request completes

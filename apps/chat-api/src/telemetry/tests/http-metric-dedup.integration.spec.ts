@@ -1,7 +1,16 @@
 import http from 'http';
 import net from 'net';
 import type { AddressInfo } from 'net';
-import { Controller, Get, INestApplication, Module } from '@nestjs/common';
+import {
+  CanActivate,
+  Controller,
+  ForbiddenException,
+  Get,
+  INestApplication,
+  Injectable,
+  Module,
+  UseGuards,
+} from '@nestjs/common';
 import { APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 import { metrics } from '@opentelemetry/api';
 import type { PrometheusExporter } from '@opentelemetry/exporter-prometheus';
@@ -41,13 +50,30 @@ const getUpstream = (port: number): Promise<void> =>
 const samplesOf = (body: string, family: string): string[] =>
   body.split('\n').filter((line) => line.startsWith(`${family}_`));
 
+const hasClientPoint = (body: string, port: number, status: number) =>
+  samplesOf(body, 'http_client_request_duration').some(
+    (line) =>
+      line.includes(`server_port="${port}"`) &&
+      line.includes(`http_response_status_code="${status}"`),
+  );
+
+/* Stands in for the auth, CSRF and feature-flag guards, which all run before any interceptor. */
+@Injectable()
+class RejectingGuard implements CanActivate {
+  canActivate(): boolean {
+    throw new ForbiddenException('rejected by guard');
+  }
+}
+
 /*
  * End-to-end proof of the `observability-telemetry` requirement "No duplicate HTTP metric
  * sources": a real `HttpInstrumentation`, the production `MetricsInterceptor` registered as
  * `APP_INTERCEPTOR` (as `app.module.ts` does) and the production Prometheus reader share one
  * `MeterProvider` built with `buildMetricViews()`. One inbound request whose handler makes one
  * outbound Node `http` call must leave `http_server_request_duration` from `MetricsInterceptor`
- * alone, while the instrumentation's `http_client_request_duration` stays.
+ * alone, while the instrumentation's `http_client_request_duration` stays. A guard-rejected request
+ * and a request to a path that matches no route never reach the interceptor, so they must leave
+ * no `http_server_request_duration` point at all.
  */
 describe('HTTP server duration metric deduplication', () => {
   let app: INestApplication;
@@ -103,6 +129,12 @@ describe('HTTP server duration metric deduplication', () => {
         await getUpstream(upstreamPort);
         return { ok: true };
       }
+
+      @Get('guarded')
+      @UseGuards(RejectingGuard)
+      guarded() {
+        return { ok: true };
+      }
     }
 
     @Module({
@@ -116,23 +148,27 @@ describe('HTTP server duration metric deduplication', () => {
     await app.listen(0, '127.0.0.1');
 
     await request(app.getHttpServer()).get('/ping').expect(200, { ok: true });
+    await request(app.getHttpServer()).get('/ping/guarded').expect(403);
+    await request(app.getHttpServer()).get('/does-not-exist').expect(404);
 
     /*
      * The two sources record at different moments. `MetricsInterceptor` records in its RxJS
      * `tap` when the handler's observable emits or errors, before the response is written. The
      * instrumentation records when an HTTP span closes: the inbound server point (the one the view
      * drops) on the response's `finish`, and a client point when the client has read the response.
-     * Waiting for the client point of supertest's own request, which can only close after the
-     * server's response finished, makes the scrape below come after every point this request can
-     * produce. Waiting for the interceptor point and the upstream client point keeps those
-     * assertions from racing as well.
+     * Waiting for the client points of supertest's own requests (200, 403, 404), which can only
+     * close after the server's response finished, makes the scrape below come after every point
+     * these requests can produce. Waiting for the interceptor point and the upstream client point
+     * keeps those assertions from racing as well.
      */
     const appPort = (app.getHttpServer().address() as AddressInfo).port;
     await vi.waitFor(async () => {
       const body = await scrape();
       expect(body).toContain('http_route="/ping"');
       expect(body).toContain(`server_port="${upstreamPort}"`);
-      expect(body).toContain(`server_port="${appPort}"`);
+      for (const status of [200, 403, 404]) {
+        expect(hasClientPoint(body, appPort, status)).toBe(true);
+      }
     });
   });
 
@@ -165,7 +201,7 @@ describe('HTTP server duration metric deduplication', () => {
     ).toHaveLength(1);
   });
 
-  it('records exactly one http_server_request_duration point for the request', async () => {
+  it('records the routed request once on the dial-chat-api histogram', async () => {
     const body = await scrape();
     const pingCounts = samplesOf(body, 'http_server_request_duration').filter(
       (line) =>
@@ -175,6 +211,20 @@ describe('HTTP server duration metric deduplication', () => {
 
     expect(pingCounts).toHaveLength(1);
     expect(pingCounts[0]).toMatch(/\s1$/);
+  });
+
+  it('records no http_server_request_duration point for requests rejected before the interceptor', async () => {
+    const body = await scrape();
+    const rejectedSamples = samplesOf(
+      body,
+      'http_server_request_duration',
+    ).filter(
+      (line) =>
+        line.includes('http_response_status_code="403"') ||
+        line.includes('http_response_status_code="404"'),
+    );
+
+    expect(rejectedSamples).toEqual([]);
   });
 
   it('keeps the instrumentation http_client_request_duration for outbound calls', async () => {
