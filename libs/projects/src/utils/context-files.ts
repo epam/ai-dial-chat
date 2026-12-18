@@ -23,6 +23,16 @@ export interface ContextFileLimits {
   maxFiles?: number;
 }
 
+/** Options of {@link checkContextFiles}: the limits, plus the files a content check already failed. */
+export interface ContextFileCheckOptions extends ContextFileLimits {
+  /**
+   * Incoming files whose content does not match their extension, as
+   * {@link findInvalidContentFiles} resolves them. Each is rejected with
+   * `InvalidContent` and uses up none of the count or capacity.
+   */
+  invalidContent?: ReadonlySet<File>;
+}
+
 /** One rejected incoming file. */
 export interface RejectedContextFile {
   name: string;
@@ -80,8 +90,11 @@ const getRejection = (
   takenNames: Set<string>,
   runningTotal: number,
   fileCount: number,
-  limits: ContextFileLimits,
+  limits: ContextFileCheckOptions,
 ): ContextFileRejection | null => {
+  if (limits.invalidContent?.has(file)) {
+    return ContextFileRejection.InvalidContent;
+  }
   if (
     validateProjectName(file.name) != null ||
     file.name.trim() !== file.name
@@ -107,12 +120,14 @@ const getRejection = (
  * that cannot, with the same rules `POST /api/v1/projects` enforces: an
  * allowed extension, the per-file size, the running total against the
  * capacity, a unique name (against `existing` and earlier files in the same
- * batch), and a valid DIAL name. Pure — the caller appends `accepted`.
+ * batch), and a valid DIAL name. A file in `invalidContent` is rejected
+ * first, before any limit, so it never uses up the budget of the files after
+ * it. Pure — the caller appends `accepted`.
  */
 export const checkContextFiles = (
   incoming: File[],
   existing: ProjectContextFile[],
-  limits: ContextFileLimits,
+  limits: ContextFileCheckOptions,
 ): ContextFileCheck => {
   const takenNames = new Set(existing.map((attachment) => attachment.name));
   let runningTotal = getContextFilesSize(existing);
@@ -161,24 +176,13 @@ const CONTENT_CHECKS: Record<string, (bytes: Uint8Array) => boolean> = {
   csv: (bytes) => !bytes.includes(0),
 };
 
-/* `Blob.arrayBuffer` is missing in some environments (older jsdom), so fall back to `FileReader`. */
-const readBytes = async (blob: Blob): Promise<Uint8Array> => {
-  if (typeof blob.arrayBuffer === 'function') {
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(blob);
-  });
-};
-
 const hasValidContent = async (file: File): Promise<boolean> => {
   const check = CONTENT_CHECKS[getFileExtension(file.name)];
   if (!check) return true;
   try {
-    return check(await readBytes(file.slice(0, CONTENT_SNIFF_BYTES)));
+    return check(
+      new Uint8Array(await file.slice(0, CONTENT_SNIFF_BYTES).arrayBuffer()),
+    );
   } catch {
     return false;
   }

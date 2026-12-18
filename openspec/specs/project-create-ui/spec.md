@@ -49,7 +49,7 @@ The page maps outcomes as follows:
 - **`400 invalid-name`:** `errors.name` is set to the matching client message.
 - **`400`/`413` with a file code** (`unsupported-file-type`, `file-too-large`, `capacity-exceeded`, `invalid-file-name`, `duplicate-file-name`): the page sets `errors.context`. `too-many-files` maps to `projects.create.errors.tooManyFiles`.
 
-  `getProjectFormError(code, { field, allowedExtensions })` (`libs/chat-hooks/src/project/project-form-errors.ts`) SHALL return `fileName` and `fileRejection: ContextFileRejection` (from `@epam/ai-dial-projects`) when all of the following hold:
+  `getProjectFormError(code, { field, allowedExtensions })` (`libs/chat-hooks/src/project/project-form-errors.ts`) SHALL return `file: { name: string; rejection: ContextFileRejection }` (`ContextFileRejection` from `@epam/ai-dial-projects`) when all of the following hold:
   - `code` is `unsupported-file-type`, `file-too-large`, `invalid-file-name` or `duplicate-file-name`;
   - `field` is a non-empty string other than `'name'`.
 
@@ -59,7 +59,7 @@ The page maps outcomes as follows:
   - `invalid-file-name` maps to `InvalidName`.
   - `duplicate-file-name` maps to `Duplicate`.
 
-  With a `fileName`, the page sets `errors.context` to `labels.fileRejections[fileRejection](fileName)`, the same per-file message the client pre-check shows, and sets `errors.contextFileName` to `fileName`. Without one (`capacity-exceeded`, or a response with no `field`), `errors.context` is set to `projects.create.errors.filesRejected` and `errors.contextFileName` stays unset.
+  Both pages turn the failure into form errors with one app helper, `getProjectCreateFormErrors(code, { field, allowedExtensions }, labels.fileRejections, t)` (`apps/chat/src/utils/project-create-errors.ts`), which returns `ProjectCreateFormErrors`, or `null` for a toast. With a `file`, it sets `errors.context` to `labels.fileRejections[file.rejection](file.name)`, the same per-file message the client pre-check shows, and `errors.contextFileName` to `file.name`. Without one (`capacity-exceeded`, or a response with no `field`), `errors.context` is set to `projects.create.errors.filesRejected` and `errors.contextFileName` stays unset.
 
   The client pre-check (`checkContextFiles` and `findInvalidContentFiles`) already rejects these files before submit, so the server path is a fallback.
 - **Any other failure** (`403`, `502`, `503`, network): `showErrorNotification` with `projects.create.toast.error`. The form keeps its state.
@@ -317,8 +317,8 @@ Files from every source go through two checks, in this order:
    - `.xlsx`: the first four bytes are `50 4B 03 04`;
    - `.csv`: the first 8 KiB contain no NUL byte, so an empty CSV passes.
 
-   The extension is compared case-insensitively. Any other extension passes, and a file that cannot be read is reported as invalid. Each returned file is rejected with `ContextFileRejection.InvalidContent` and is not passed to the next check.
-2. **`checkContextFiles(remaining, contextFiles, { allowedExtensions, maxFiles, maxFileBytes, maxTotalBytes })`**, run against the context files current when the content check resolves, not those at the time of the drop. The helper stays synchronous and returns `{ accepted: Attachment[]; rejected: { name: string; reason: ContextFileRejection }[] }`.
+   The extension is compared case-insensitively. Any other extension passes, and a file that cannot be read is reported as invalid.
+2. **`checkContextFiles(incoming, contextFiles, { allowedExtensions, maxFiles, maxFileBytes, maxTotalBytes, invalidContent })`**, run against the context files current when the content check resolves, not those at the time of the drop. `invalidContent` is the set the content check returned: each of its files is rejected with `ContextFileRejection.InvalidContent` before any other rule, and uses up none of the count or capacity. The helper stays synchronous and returns `{ accepted: Attachment[]; rejected: { name: string; reason: ContextFileRejection }[] }`.
 
 The members of `ContextFileRejection` are `TooManyFiles = 'too-many-files'`, `UnsupportedType = 'unsupported-type'`, `TooLarge = 'too-large'`, `CapacityExceeded = 'capacity-exceeded'`, `Duplicate = 'duplicate'`, `InvalidName = 'invalid-name'` and `InvalidContent = 'invalid-content'`.
 

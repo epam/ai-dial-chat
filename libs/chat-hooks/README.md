@@ -685,10 +685,10 @@ a file rejection is about. `getProjectFormError(code, { field,
 allowedExtensions })` maps a failure to the form `field` and `reason` it
 belongs to, or `null` for a toast. For `unsupported-file-type`,
 `file-too-large`, `invalid-file-name` and `duplicate-file-name` with a named
-file it also returns `fileName` and `fileRejection` (a `ContextFileRejection`
-from `@epam/ai-dial-projects`; an `unsupported-file-type` whose extension is in
-`allowedExtensions` is `InvalidContent`, since the BFF then rejected the
-content). The host formats the message, sets `errors.context` and
+file it also returns `file: { name, rejection }` (`ProjectFormErrorFile`;
+`rejection` is a `ContextFileRejection` from `@epam/ai-dial-projects`; an
+`unsupported-file-type` whose extension is in `allowedExtensions` is
+`InvalidContent`, since the BFF then rejected the content). The host formats the message, sets `errors.context` and
 `errors.contextFileName`, and the form marks that file's card.
 
 ```ts
@@ -700,12 +700,12 @@ if (!outcome.isCreated && !outcome.isAborted) {
     field: outcome.field,
     allowedExtensions,
   });
-  if (formError?.fileName && formError.fileRejection) {
+  if (formError?.file) {
     setErrors({
-      context: labels.fileRejections[formError.fileRejection]?.(
-        formError.fileName,
+      context: labels.fileRejections[formError.file.rejection]?.(
+        formError.file.name,
       ),
-      contextFileName: formError.fileName,
+      contextFileName: formError.file.name,
     });
   }
 }

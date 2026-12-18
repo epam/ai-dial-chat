@@ -40,6 +40,7 @@ import {
   Suspense,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -125,7 +126,8 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   const contextFilesRef = useRef(contextFiles);
   const isMountedRef = useRef(true);
 
-  useEffect(() => {
+  /* A layout effect, so a check that resolves before passive effects flush still sees the host's latest list. */
+  useLayoutEffect(() => {
     contextFilesRef.current = contextFiles;
   }, [contextFiles]);
 
@@ -192,30 +194,18 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
       name,
     ) ?? name;
 
-  /* Content first, so an invalid file never uses up the budget of the files after it. */
+  /* The content check runs first; `checkContextFiles` rejects its failures before any limit. */
   const addFilesAsync = async (incoming: File[]) => {
     const invalid = new Set(await findInvalidContentFiles(incoming));
     if (!isMountedRef.current) return;
 
     const current = contextFilesRef.current;
-    const { accepted, rejected: limitRejections } = checkContextFiles(
-      incoming.filter((file) => !invalid.has(file)),
-      current,
-      { allowedExtensions, maxFiles, maxFileBytes, maxTotalBytes },
-    );
-    const acceptedFiles = new Set(
-      accepted.map((attachment) => attachment.file),
-    );
-    const pendingLimitRejections = [...limitRejections];
-    const rejected = incoming.flatMap((file): RejectedContextFile[] => {
-      if (invalid.has(file)) {
-        return [
-          { name: file.name, reason: ContextFileRejection.InvalidContent },
-        ];
-      }
-      if (acceptedFiles.has(file)) return [];
-      const rejection = pendingLimitRejections.shift();
-      return rejection ? [rejection] : [];
+    const { accepted, rejected } = checkContextFiles(incoming, current, {
+      allowedExtensions,
+      maxFiles,
+      maxFileBytes,
+      maxTotalBytes,
+      invalidContent: invalid,
     });
 
     setRejections(rejected);

@@ -622,6 +622,40 @@ describe('ProjectCreateForm', () => {
       );
     });
 
+    it('appends a pending check to the list left after a card is removed', async () => {
+      const [first, second] = stageFiles([
+        makeFile('first.csv', 10),
+        makeFile('second.csv', 10),
+      ]);
+      let resolveRead: (buffer: ArrayBuffer) => void = () => undefined;
+      const pending = makeFile('pending.pdf', 10);
+      vi.spyOn(pending, 'slice').mockReturnValue({
+        arrayBuffer: () =>
+          new Promise<ArrayBuffer>((resolve) => {
+            resolveRead = resolve;
+          }),
+      } as Blob);
+      const { props, rerender } = renderForm({
+        contextFiles: [first, second],
+      });
+
+      await userEvent.upload(getDropzoneInput(), pending);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Remove first.csv' }),
+      );
+      expect(props.onContextFilesChange).toHaveBeenLastCalledWith([second]);
+      rerender(<ProjectCreateForm {...props} contextFiles={[second]} />);
+
+      resolveRead(new Uint8Array(SIGNATURES.pdf).buffer);
+
+      await waitFor(() =>
+        expect(props.onContextFilesChange).toHaveBeenLastCalledWith([
+          second,
+          expect.objectContaining({ name: 'pending.pdf', file: pending }),
+        ]),
+      );
+    });
+
     describe('a host error that names a file', () => {
       const MESSAGE = "bad.pdf: the file content doesn't match its format";
 

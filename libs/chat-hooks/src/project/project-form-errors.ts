@@ -16,6 +16,14 @@ export enum ProjectFormErrorField {
   Context = 'context',
 }
 
+/** The context file a rejection names, and why the form would reject it. */
+export interface ProjectFormErrorFile {
+  /** The rejected context file's name, from the BFF's `field`. */
+  name: string;
+  /** Why that file was rejected, in the form's own terms. */
+  rejection: ContextFileRejection;
+}
+
 /** Where a rejected create or edit request's message goes on the project form. */
 export interface ProjectFormError {
   /** Field the message is shown under. */
@@ -23,9 +31,7 @@ export interface ProjectFormError {
   /** Why the request was rejected; the host resolves the message. */
   reason: ProjectFormErrorReason;
   /** The context file the rejection names, when the BFF named one. */
-  fileName?: string;
-  /** Why that file was rejected, in the form's own terms; set together with `fileName`. */
-  fileRejection?: ContextFileRejection;
+  file?: ProjectFormErrorFile;
 }
 
 /** What the BFF said a rejection is about, and the extensions the form allows. */
@@ -121,6 +127,6 @@ export const getProjectFormError = (
     ? getFileRejection(code, fileName, allowedExtensions)
     : undefined;
   return fileName && fileRejection
-    ? { ...error, fileName, fileRejection }
+    ? { ...error, file: { name: fileName, rejection: fileRejection } }
     : error;
 };

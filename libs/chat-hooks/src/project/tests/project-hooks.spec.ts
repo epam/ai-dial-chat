@@ -906,8 +906,7 @@ describe('getProjectFormError', () => {
       ).toEqual({
         field: ProjectFormErrorField.Context,
         reason: ProjectFormErrorReason.FilesRejected,
-        fileName: field,
-        fileRejection,
+        file: { name: field, rejection: fileRejection },
       });
     },
   );

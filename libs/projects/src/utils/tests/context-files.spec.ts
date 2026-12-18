@@ -169,6 +169,25 @@ describe('checkContextFiles', () => {
 
     expect(accepted[0].id).not.toBe(accepted[1].id);
   });
+
+  it('rejects a content failure first, in drop order, without using up the count or capacity', () => {
+    const bad = makeFile('bad name.pdf', 10);
+
+    const { accepted, rejected } = checkContextFiles(
+      [bad, makeFile('a.csv', 10), makeFile('b.csv', 10), makeFile('c.csv', 1)],
+      [],
+      { ...limits, maxFiles: 3, invalidContent: new Set([bad]) },
+    );
+
+    expect(accepted.map((attachment) => attachment.name)).toEqual([
+      'a.csv',
+      'b.csv',
+    ]);
+    expect(rejected).toEqual([
+      { name: 'bad name.pdf', reason: ContextFileRejection.InvalidContent },
+      { name: 'c.csv', reason: ContextFileRejection.CapacityExceeded },
+    ]);
+  });
 });
 
 const stored = (name: string, size: number): StoredProjectContextFile => ({
