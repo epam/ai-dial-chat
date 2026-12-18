@@ -446,7 +446,7 @@ const App: FC = () => {
                 element={
                   <RouteErrorBoundary>
                     <Suspense fallback={<RouteFallback />}>
-                      <CatalogView />
+                      <CatalogView isFullWidth />
                     </Suspense>
                   </RouteErrorBoundary>
                 }

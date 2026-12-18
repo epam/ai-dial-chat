@@ -275,6 +275,9 @@ the full width. `isFullWidth` removes that cap:
 <Catalog items={catalogItems} favorites={favoriteItems} isFullWidth />
 ```
 
+`apps/chat` sets it on the `/catalog` page; the catalog picker modals keep the
+cap, since the modal itself is at most 1200 px wide.
+
 The 32 px side padding stays either way; only the centered cap goes. Because
 the column count is derived from the container's width, the wider container
 also yields more card columns (4 instead of 3 once the grid area passes
@@ -1214,6 +1217,19 @@ import { Favorites } from '@epam/ai-dial-catalog';
 ### FavoriteCard
 
 A single favorite tile, exported for hosts composing their own favorites layout.
+It shows the entity type, the name on one line and the version on one line
+below it, with the star at the end of the version row. It does not render
+`item.lastUsed`.
+
+### AppIdentity
+
+The logo + name block shared by `Card` and `FavoriteCard`. The name always takes
+the full row; the version, `lastUsed` and `lastUsedTrailing` share the meta row
+below it, the version on one line and truncated with a tooltip. `size`
+`DeploymentSize.SM` wraps the name onto at most two lines and
+`DeploymentSize.LG` keeps it on one; both show the full name in a tooltip once
+it is clipped. `type` is optional: without it no type label is drawn, which is
+how the Browse `Card` renders (the Featured chip still follows the active tab).
 
 A clickable `FavoriteCard` (and the browse-grid `Card`) stays an unroled
 `<article>`: the pointer clicks the card itself, and keyboard and

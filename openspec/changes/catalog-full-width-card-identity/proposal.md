@@ -1,0 +1,42 @@
+## Why
+
+On wide screens the catalog's cards and list sit in a 1180 px column with empty
+gutters, while the favorites strip above already spans the row. On the cards
+themselves the version shares the name's line (66:34), so long names and long
+versions both get cut, and the type label repeats what the active tab already
+says. Favorites cards spend their meta row on a last-used time nobody reads.
+
+## What Changes
+
+- `/catalog` renders `CatalogView` with `isFullWidth`: the card grid and the
+  list view span the content area. Picker modals keep the cap.
+- `AppIdentity`: the name always takes the whole row; the version moves to the
+  meta row below it in both sizes, one line, truncated with a tooltip. `type`
+  becomes optional (no label when omitted). Size `sm` wraps the name onto two
+  lines, size `lg` keeps it on one (`Highlight` with `maxLines={1}`).
+- Browse `Card`: no type label (the Featured chip still follows the active
+  tab); name up to two lines, version below on one.
+- `FavoriteCard`: type label stays; name and version one line each; no
+  last-used time; `lastUsedClassName` removed from `FavoriteCardProps`.
+
+## Capabilities
+
+### New Capabilities
+
+- `catalog-browse-layout`: full-width Browse content on the catalog page and
+  the name/version layout of Browse and Favorites cards.
+
+### Modified Capabilities
+
+- `catalog-interface-classification`: the Browse grid card no longer draws a
+  type label; the list row and Featured chip still follow the active tab.
+- `catalog-model-selector`: the comparison with `AppIdentity` now describes
+  the version-below-name layout.
+
+## Impact
+
+- `libs/catalog`: `AppIdentity`, `Card`, `FavoriteCard`, tests, README.
+- `apps/chat/src/app/app.tsx`: one prop on the `/catalog` route.
+- Public API: `AppIdentityProps.type` optional (non-breaking);
+  `FavoriteCardProps.lastUsedClassName` removed (nothing in the repo passed it).
+- No new strings, colors or server data, so no i18n, theming or skeleton change.
