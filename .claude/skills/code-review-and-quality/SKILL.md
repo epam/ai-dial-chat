@@ -138,7 +138,7 @@ review is the only gate.
 - README code fences name only symbols that exist, with the required props present, the right value types, and imports from the package that actually exports the name (`CatalogEntityType` is `@epam/ai-dial-chat-shared`, not `@epam/ai-dial-catalog`).
 - Prose describes what the code does today, not an intended capability. A claimed feature the component lacks is `required`, not a nit — readers act on it.
 - Structural additions (lib, app, backend domain, context, route, `ApiEndpoints` entry) update `docs/architecture.md`; new or removed environment variables update `apps/chat-api/README.md` **and** `.env.template`.
-- Deleting a doc means fixing every link to it, including the `dial-docs` skill index.
+- Deleting a doc means fixing every link to it, including its row in the `docs/README.md` index (`npm run validate:docs` checks the index).
 - See `.claude/rules/docs.md` for the same-change update matrix and the drift classes already found here.
 
 ## Repo-specific routing
@@ -159,7 +159,7 @@ Use the repository skills and rules as the source of truth before applying gener
 | UI kit components                                                                     | `.claude/skills/ui-kit-review/SKILL.md`; use the `@epam/ai-dial-ui-kit` MCP tools before recommending raw HTML primitives                                                   |
 | Responsive / mobile parity                                                            | `.claude/skills/responsive-design/SKILL.md`                                                                                                                                 |
 | MCP App adapters (`libs/mcp-apps/src/adapters/**`, `libs/chat-hooks/src/mcp-apps/**`) | `.claude/rules/mcp-apps-adapters.md` — kind-specific code stays in its adapter, no adapter imports another, the conformance suite has a sample and `docs/mcp-apps.md` a row |
-| READMEs, `docs/**`, lib public API                                                    | `.claude/rules/docs.md` plus `npm run validate:docs`; use the `dial-docs` skill to find the authoritative doc                                                               |
+| READMEs, `docs/**`, lib public API                                                    | `.claude/rules/docs.md` plus `npm run validate:docs`; `docs/README.md` indexes the authoritative docs                                                                       |
 | CI status                                                                             | the PR's GitHub Actions checks (`gh pr checks <n>`); cite the run for the current head SHA, not an older one                                                                |
 
 Do not import generic standards that conflict with these repo rules. For example, do not require a new REST response envelope, direct frontend REST helpers, raw HTML controls, or a generic project structure when local conventions say otherwise.
