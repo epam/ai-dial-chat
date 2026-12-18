@@ -93,8 +93,8 @@ jobs:
         run: npm run validate:agent-docs:test
       - name: Test the loading-skeleton scanner
         run: npm run loading-skeleton:scan:test
-      - name: Test the i18n-strings scanner
-        run: npm run i18n-strings:scan:test
+      - name: Test the i18n validator
+        run: npm run validate:i18n:test
       - name: Test the ui-kit-review scanner
         run: npm run ui-kit-review:scan:test
       - name: Validate agent configuration
@@ -109,6 +109,11 @@ jobs:
       - name: Validate apps do not re-declare lib enums
         if: ${{ !cancelled() }}
         run: npm run validate:lib-duplicates
+      # Source-only: untranslated user-visible text, lib labels the app never
+      # fills, duplicate en.json values (allowlist: scripts/i18n.allow.json).
+      - name: Validate user-visible strings are translated
+        if: ${{ !cancelled() }}
+        run: npm run validate:i18n
       - name: Test spec-reference and spec-impact scripts
         if: ${{ !cancelled() }}
         run: npm run validate:specs:test

@@ -1,14 +1,21 @@
 #!/usr/bin/env node
 /*
- * Lists user-visible text that does not go through translation: in libs/*,
+ * Finds user-visible text that does not go through translation: in libs/*,
  * text that is not a `*Labels` prop with an English default; in apps/chat,
- * text that is not `t()` with a key from `translation-keys.ts`. It only
- * finds candidates — every hit still has to be read in context (see SKILL.md).
+ * text that is not `t()` with a key from `translation-keys.ts`; plus lib label
+ * fields the app never fills and English text repeated under two en.json keys.
+ * The rules are in `.claude/rules/all-tsx.md` "User-visible strings go
+ * through i18n".
  *
- *   node .claude/skills/i18n-strings/scan.mjs                    # all libs + apps/chat
- *   node .claude/skills/i18n-strings/scan.mjs catalog chat       # some libs, `chat` = apps/chat
- *   node .claude/skills/i18n-strings/scan.mjs --base origin/development
- *   node .claude/skills/i18n-strings/scan.mjs --json
+ *   node scripts/validate-i18n.mjs --check                 # PR gate (npm run validate:i18n)
+ *   node scripts/validate-i18n.mjs                         # list all libs + apps/chat
+ *   node scripts/validate-i18n.mjs catalog chat            # some libs, `chat` = apps/chat
+ *   node scripts/validate-i18n.mjs --base origin/development
+ *   node scripts/validate-i18n.mjs --json
+ *
+ * --check fails on any finding missing from scripts/i18n.allow.json, and on an
+ * entry there without a `reason`; an entry that matches nothing is a warning.
+ * Tests: node --test scripts/validate-i18n.spec.mjs
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -24,6 +31,7 @@ const SKIPPED_LIBS = new Set(['chat-api-client']);
 
 const args = process.argv.slice(2);
 const isJson = args.includes('--json');
+const isCheck = args.includes('--check');
 const baseIndex = args.indexOf('--base');
 const base = baseIndex === -1 ? null : args[baseIndex + 1];
 const scopeFilter = args.filter(
@@ -342,7 +350,69 @@ if (isAppInScope) {
   }
 }
 
-if (isJson) {
+const ALLOWLIST = join(ROOT, 'scripts', 'i18n.allow.json');
+
+/* An entry names a finding without its line, which moves on every edit. A
+   duplicate's detail lists its keys, so a new key with the same text is new. */
+const findingId = ({ signal, file, detail }) => `${signal} ${file} ${detail}`;
+
+const HOW_TO_FIX = `
+Fix each one per .claude/rules/all-tsx.md "User-visible strings go through i18n":
+  lib text            → a *Labels field with an English default, threaded to the component
+  lib label unfilled  → the app passes it, built with t() (build*Labels(t) or a useMemo)
+  app text / raw key  → t(<Namespace>I18nKeys.<Member>) plus the en.json entry
+  duplicate en.json   → reuse ButtonsI18nKeys or the existing key
+Add it to scripts/i18n.allow.json with a reason only when it is not a defect:
+text a user never sees (test id, log, URL, code), a brand name (DIAL),
+a machine-facing error read by an integrator, a label the app fills under
+another name or a component the app never renders, or a context-specific
+word whose translation can differ by place (a filter "Shared" vs a folder
+"Shared") — never a generic button or action label.`;
+
+const check = () => {
+  const { entries = [] } = existsSync(ALLOWLIST)
+    ? JSON.parse(readFileSync(ALLOWLIST, 'utf8'))
+    : {};
+  const allowed = new Map(entries.map((entry) => [findingId(entry), entry]));
+  const used = new Set();
+  const errors = [];
+  for (const entry of entries) {
+    if (!entry.reason?.trim()) {
+      errors.push(`allowlist entry has no reason: ${findingId(entry)}`);
+    }
+  }
+  const fresh = report.filter((finding) => {
+    const id = findingId(finding);
+    if (!allowed.has(id)) return true;
+    used.add(id);
+    return false;
+  });
+  for (const f of fresh) {
+    errors.push(`${f.file}:${f.line}  ${f.signal}  ${f.detail}`);
+  }
+  for (const [id] of allowed) {
+    if (!used.has(id)) {
+      console.warn(
+        `warning: allowlist entry matches nothing — remove it: ${id}`,
+      );
+    }
+  }
+  if (errors.length > 0) {
+    console.error(
+      `\ni18n validation failed (${errors.length} problem(s)):\n\n${errors
+        .map((e) => `  ${e}`)
+        .join('\n')}\n${HOW_TO_FIX}\n`,
+    );
+    process.exit(1);
+  }
+  console.log(
+    `i18n validation passed (${report.length} finding(s), all in scripts/i18n.allow.json).`,
+  );
+};
+
+if (isCheck) {
+  check();
+} else if (isJson) {
   console.log(JSON.stringify(report, null, 2));
 } else if (report.length === 0) {
   console.log('No candidates.');

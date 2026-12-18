@@ -31,7 +31,7 @@ State the mapping briefly, including any part the kit does not cover. Do not add
 ## 3. Build
 
 - When the screen renders server-loaded data, build its skeleton in the same change (`loading-skeleton` skill).
-- Every visible string and accessible name goes through i18n (`i18n-strings` skill).
+- Every visible string and accessible name goes through i18n (`.claude/rules/all-tsx.md`, `npm run validate:i18n`).
 - Put tests next to the code you changed — in the lib or in `apps/chat`.
 
 ## 4. Verify

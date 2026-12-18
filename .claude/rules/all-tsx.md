@@ -187,4 +187,8 @@ The MCP server (`node_modules/@epam/ai-dial-ui-kit/dist/mcp-server.cjs`) reads t
 
 ## User-visible strings go through i18n
 
-Every user-visible string — `aria-label`, `title`, `placeholder`, `alt` and visible text alike — is translated. In apps use `t()` with a key from `translation-keys.ts`; in libs take it from a field of the component's `*Labels` prop with an English default (see `libs.md` "No i18n inside libs"). A text-labelled kit button needs no `aria-label` field at all (`a11y.md`). Audit with the `i18n-strings` skill.
+Every user-visible string — `aria-label`, `title`, `placeholder`, `alt` and visible text alike — is translated. In apps use `t()` with a key from `translation-keys.ts`; in libs take it from a field of the component's `*Labels` prop with an English default (see `libs.md` "No i18n inside libs"). A text-labelled kit button needs no `aria-label` field at all (`a11y.md`).
+
+- A string with values in it is a formatter (`(count: number) => string`) or a template with named placeholders the lib fills (`'Version {version}'`) — never English assembled from fragments, because word order differs by language.
+- `apps/chat` passes **every** `*Labels` field of a lib component it renders, built with `t()` (a `build*Labels(t)` helper or a `useMemo` next to the render); a field it leaves out shows the English default to every user.
+- `npm run validate:i18n` (PR gate, `scripts/validate-i18n.mjs`) checks all of this: JSX and attribute literals, raw `t('…')` keys, i18next in a lib, lib labels the app never fills, and English text repeated under two `en.json` keys. A failure prints how to fix each finding. Add one to `scripts/i18n.allow.json` only with a `reason` it is not a defect — and remove an entry once its finding is fixed. List candidates for a scope with `node scripts/validate-i18n.mjs <lib|chat>`, or only this branch with `--base origin/development`.
