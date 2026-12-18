@@ -7,7 +7,7 @@
  * The rules are in `.claude/rules/all-tsx.md` "User-visible strings go
  * through i18n".
  *
- *   node scripts/validate-i18n.mjs --check                 # PR gate (npm run validate:i18n)
+ *   node scripts/validate-i18n.mjs --check                 # npm run validate:i18n; runs before `nx lint` of @epam/chat
  *   node scripts/validate-i18n.mjs                         # list all libs + apps/chat
  *   node scripts/validate-i18n.mjs catalog chat            # some libs, `chat` = apps/chat
  *   node scripts/validate-i18n.mjs --base origin/development

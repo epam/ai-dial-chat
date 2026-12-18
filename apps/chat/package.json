@@ -27,7 +27,8 @@
       },
       "lint": {
         "dependsOn": [
-          "typecheck"
+          "typecheck",
+          "validate-i18n"
         ]
       },
       "test-oauth-browser": {
@@ -35,6 +36,12 @@
         "options": {
           "cwd": "apps/chat",
           "command": "node --test browser-tests/toolset-oauth-popup.browser.spec.mjs"
+        }
+      },
+      "validate-i18n": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node scripts/validate-i18n.mjs --check"
         }
       }
     },
