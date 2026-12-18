@@ -29,4 +29,11 @@ Slicing strategy: one vertical slice — lib layout, then the app route, then do
   - Verification: `npm exec nx test @epam/ai-dial-catalog`; browser at 390, 1440, 1920, 2560 px.
 - [x] 4.5 README and delta specs (`catalog-favorites-strip`, `catalog-loading-state`, `catalog-browse-layout`).
 
+## 5. Other card pages
+
+- [x] 5.1 `Projects`: content column capped at 1600 px, grid `auto-fill` with a 372 px minimum.
+- [x] 5.2 `ScheduledTasks`: page column capped at `gridLayout.maxWidth`; defaults 1600 px and 372 px.
+- [x] 5.3 READMEs and delta specs (`projects-page-ui`, `scheduled-tasks-page-ui`).
+  - Verification: `npm exec nx run-many -t test,typecheck,lint -p @epam/ai-dial-projects @epam/ai-dial-scheduled-tasks`; browser at 1920 and 2560 px.
+
 - [ ] 3.3 Slice check: `npm run verify:changed`

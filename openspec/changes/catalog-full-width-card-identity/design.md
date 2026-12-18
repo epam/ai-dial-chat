@@ -48,3 +48,13 @@ it. `AppIdentity` is the identity block shared by the Browse `Card` and
 9. **`useFavColumns` measures the strip** through an optional ref and a
    `ResizeObserver` (window width without one), so the sidebar state and the
    1600 px cap are taken into account.
+
+## Follow-up: other card pages
+
+10. **Projects and Scheduled tasks follow the catalog**: one centred 1600 px
+    column for heading, toolbar and cards, and a 372 px minimum card width.
+    Both are lib defaults (`Projects` had a hardcoded 1116 px cap and three
+    columns; `ScheduledTaskCardGrid` already took `gridLayout`, so only its
+    defaults change and a host can still override them). There is no
+    standalone artifacts page in this repo: project outputs render inside the
+    748 px project view column, not a card grid, so nothing changes there.

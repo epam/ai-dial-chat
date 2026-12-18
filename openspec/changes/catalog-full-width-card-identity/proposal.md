@@ -40,8 +40,13 @@ says. Favorites cards spend their meta row on a last-used time nobody reads.
   360 px minimum card width.
 - `catalog-loading-state`: full-width placeholder columns follow the 372 px
   minimum instead of a four-column layout.
+- `projects-page-ui`, `scheduled-tasks-page-ui`: 1600 px column and 372 px
+  minimum card width.
 - `catalog-model-selector`: the comparison with `AppIdentity` now describes
   the version-below-name layout.
+
+- `Projects` and `Scheduled tasks` pages follow the same layout: a 1600 px
+  centred column and a 372 px minimum card width (lib defaults).
 
 ## Impact
 
