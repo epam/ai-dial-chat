@@ -1,7 +1,6 @@
 import {
   getScheduledTasksLoginRetryState,
   isSchedulerConsentMissing,
-  OfflineCredentialsGateStatus,
   resolveScheduledTasksLoginBannerState,
 } from '@epam/ai-dial-chat-hooks/offline-credentials';
 import {
@@ -29,8 +28,6 @@ import {
   ScheduledTasksI18nKeys,
 } from '../../constants/translation-keys';
 import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
-import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
-import { useScheduledTaskBudgetRepair } from '../../hooks/budgets/useScheduledTaskBudgetRepair';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useOfflineCredentialsAuth } from '../../hooks/offlineCredentials/useOfflineCredentialsAuth';
 import { useOfflineCredentialsGate } from '../../hooks/offlineCredentials/useOfflineCredentialsGate';
@@ -82,25 +79,12 @@ const ScheduledTasksPage: FC = () => {
   const {
     status: credentialsStatus,
     connect,
-    connected,
     schedulerServiceConsent,
     refetch: refetchCredentials,
   } = useOfflineCredentialsGate();
   const { isLoggingIn, loginOutcome, logIn } = useOfflineCredentialsAuth({
     connect,
     refetch: refetchCredentials,
-  });
-  const { budgets } = useUserBudgetsContext();
-
-  /* Default tasks left pending by a Settings save are repaired once the scheduler can be written: checked, connected, consent present, and a choice of budgets to follow. */
-  useScheduledTaskBudgetRepair({
-    isEnabled:
-      isEnabled &&
-      credentialsStatus !== OfflineCredentialsGateStatus.Checking &&
-      connected &&
-      !isSchedulerConsentMissing(schedulerServiceConsent) &&
-      budgets.length > 1,
-    onRepaired: refetch,
   });
 
   /*

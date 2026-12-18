@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { SchedulerConsentService } from '../../external-services/scheduler-consent.service';
 import type { UserBudgetsResponseDto } from '../../user-budgets/dto/user-budgets-response.dto';
-import { ScheduledTaskBudgetResolverService } from '../scheduled-task-budget-resolver.service';
+import { UserBudgetsService } from '../../user-budgets/user-budgets.service';
 import { ScheduledTaskBudgetsService } from '../scheduled-task-budgets.service';
 import { ScheduledTaskCompletionService } from '../scheduled-task-completion.service';
 import { ScheduledTaskPreconditionsService } from '../scheduled-task-preconditions.service';
@@ -68,15 +68,16 @@ export const makeCacheManager = () => {
 };
 
 /**
- * Builds the `UserBudgetsService` stand-in the budget resolver reads from.
+ * Builds a real `UserBudgetsService` whose DIAL Core read is a mock, so the
+ * held check runs as in production.
  * @param held - budget ids the caller holds
  * @param defaultBudget - DIAL Core's `defaultBudget`
  */
 export const makeUserBudgets = (
   held: string[] = [],
   defaultBudget: string | null = null,
-) => ({
-  getUserBudgets: vi.fn().mockResolvedValue({
+) => {
+  const getUserBudgets = vi.fn().mockResolvedValue({
     autoBudgetSelection: false,
     budgetMandatory: false,
     defaultBudget,
@@ -85,35 +86,16 @@ export const makeUserBudgets = (
       costObject: budget.split('/')[0],
       default: budget === defaultBudget,
     })),
-  } satisfies Partial<UserBudgetsResponseDto>),
-});
-
-/**
- * Builds the `UserConfigService` stand-in that holds the `budgets` section.
- * @param scheduledTasksDefault - stored scheduled-tasks default
- * @param scheduledTasksSyncPending - stored pending-repair flag
- */
-export const makeUserConfig = (
-  scheduledTasksDefault: string | null = null,
-  scheduledTasksSyncPending = false,
-) => {
-  const budgets = { scheduledTasksDefault, scheduledTasksSyncPending };
-  return {
-    readConfig: vi.fn().mockImplementation(() => Promise.resolve({ budgets })),
-    updateBudgets: vi
-      .fn()
-      .mockImplementation((changes: Record<string, unknown>) => {
-        Object.assign(budgets, changes);
-        return Promise.resolve({ ...budgets });
-      }),
-  };
+  } satisfies Partial<UserBudgetsResponseDto>);
+  return Object.assign(new UserBudgetsService({} as never), {
+    getUserBudgets,
+  });
 };
 
 /**
  * Builds a `ScheduledTasksService` and its real collaborators from the five
  * inputs, in the order, the service's constructor took before it was split,
- * and optional budgets and user-config stand-ins (no budget held, no stored
- * default by default), so every
+ * and an optional budgets stand-in (no budget held by default), so every
  * spec wires the facade in one place.
  */
 export const createScheduledTasksService = (
@@ -122,8 +104,7 @@ export const createScheduledTasksService = (
   cacheManager: unknown,
   deploymentsService: unknown,
   schedulerConsentService: unknown,
-  userBudgets: unknown = makeUserBudgets(),
-  userConfig: unknown = makeUserConfig(),
+  userBudgets: UserBudgetsService = makeUserBudgets(),
 ): ScheduledTasksService => {
   const upstream = new SchedulerUpstreamClient(
     dialClient,
@@ -135,10 +116,6 @@ export const createScheduledTasksService = (
     deploymentsService as never,
     upstream,
   );
-  const resolver = new ScheduledTaskBudgetResolverService(
-    userBudgets as never,
-    userConfig as never,
-  );
   return new ScheduledTasksService(
     dialClient,
     upstream,
@@ -146,13 +123,12 @@ export const createScheduledTasksService = (
     completion,
     new ScheduledTaskRunsService(upstream, cacheManager as never),
     preconditions,
-    resolver,
+    userBudgets,
     new ScheduledTaskBudgetsService(
       upstream,
       completion,
-      resolver,
       preconditions,
-      userConfig as never,
+      userBudgets,
     ),
     cacheManager as never,
   );

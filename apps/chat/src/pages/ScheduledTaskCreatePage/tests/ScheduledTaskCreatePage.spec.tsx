@@ -30,8 +30,10 @@ import {
 } from '../../../context/tests/app-config-context-mock';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
 import {
+  buildUserBudgetsValue,
   holdBudgets,
   makeBudget,
+  useUserBudgetsContext,
 } from '../../../context/tests/user-budgets-context-mock';
 import { UnsavedChangesProvider } from '../../../context/UnsavedChangesContext';
 import { renderWithLeaveGuard } from '../../../hooks/unsaved-changes/tests/render-with-leave-guard';
@@ -147,11 +149,8 @@ vi.mock('../../../context/ThemeContext', () => ({
 }));
 
 const createScheduledTaskMock = vi.fn();
-const getScheduledTaskBudgetSummaryMock = vi.fn();
 vi.mock('../../../server-api/scheduled-tasks.api', () => ({
   createScheduledTask: (...args: unknown[]) => createScheduledTaskMock(...args),
-  getScheduledTaskBudgetSummary: (...args: unknown[]) =>
-    getScheduledTaskBudgetSummaryMock(...args),
 }));
 
 vi.mock(
@@ -638,11 +637,6 @@ describe('ScheduledTaskCreatePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     holdBudgets([]);
-    getScheduledTaskBudgetSummaryMock.mockResolvedValue({
-      defaultBudget: null,
-      effectiveDefaultBudget: null,
-      syncPending: false,
-    });
     useFeatureFlagMock.mockReturnValue(true);
     useDeploymentsMock.mockReturnValue({
       items: [
@@ -1315,16 +1309,12 @@ describe('ScheduledTaskCreatePage', () => {
       expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
         'budget',
       );
-      expect(getScheduledTaskBudgetSummaryMock).not.toHaveBeenCalled();
     });
 
-    it('lists the budgets in order, names the Default from the summary and submits Default as null', async () => {
-      holdBudgets([personal, teamA]);
-      getScheduledTaskBudgetSummaryMock.mockResolvedValue({
-        defaultBudget: 'PRJ/team-a',
-        effectiveDefaultBudget: 'PRJ/team-a',
-        syncPending: false,
-      });
+    it('lists the budgets in order, names the Default from the Chats budget and submits Default as null', async () => {
+      useUserBudgetsContext.mockReturnValue(
+        buildUserBudgetsValue([personal, teamA], 'PRJ/team-a'),
+      );
       createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
       renderAtRoute('/scheduled-tasks/new');
       await fillValidForm();
@@ -1342,8 +1332,6 @@ describe('ScheduledTaskCreatePage', () => {
       );
 
       expect(createScheduledTaskMock.mock.calls[0][0].budget).toBeNull();
-      /* The light read: no task count, so the BFF makes no Scheduler call. */
-      expect(getScheduledTaskBudgetSummaryMock).toHaveBeenCalledWith(false);
     });
 
     it('submits the picked budget id', async () => {
@@ -1365,44 +1353,7 @@ describe('ScheduledTaskCreatePage', () => {
       );
     });
 
-    it('marks the field loading until the summary answers', async () => {
-      holdBudgets([personal, teamA]);
-      let resolveSummary: (value: unknown) => void = () => undefined;
-      getScheduledTaskBudgetSummaryMock.mockReturnValue(
-        new Promise((resolve) => {
-          resolveSummary = resolve;
-        }),
-      );
-      renderAtRoute('/scheduled-tasks/new');
-
-      expect(readGroup().isLoading).toBe(true);
-      /* The other fields stay usable while the summary loads. */
-      fireEvent.change(screen.getByRole('textbox', { name: 'displayName' }), {
-        target: { value: 'Daily summary' },
-      });
-      await act(async () => {
-        resolveSummary({
-          defaultBudget: null,
-          effectiveDefaultBudget: 'ORG/personal',
-          syncPending: false,
-        });
-      });
-
-      await waitFor(() => expect(readGroup().isLoading).toBe(false));
-      expect(readGroup().defaultBudget).toBe('ORG/personal');
-    });
-
-    it('keeps the field, with an unnamed Default, when the summary fails', async () => {
-      holdBudgets([personal, teamA]);
-      getScheduledTaskBudgetSummaryMock.mockRejectedValue(new Error('down'));
-      renderAtRoute('/scheduled-tasks/new');
-
-      await waitFor(() => expect(readGroup().isLoading).toBe(false));
-      expect(readGroup().defaultBudget).toBeNull();
-      expect(readGroup().options).toHaveLength(2);
-    });
-
-    it('shows one budget read-only, reads no summary and submits Default', async () => {
+    it('shows one budget read-only and submits Default', async () => {
       holdBudgets([personal]);
       createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
       renderAtRoute('/scheduled-tasks/new');
@@ -1414,7 +1365,6 @@ describe('ScheduledTaskCreatePage', () => {
       );
 
       expect(createScheduledTaskMock.mock.calls[0][0].budget).toBeNull();
-      expect(getScheduledTaskBudgetSummaryMock).not.toHaveBeenCalled();
     });
 
     it('shows the localized field error when the BFF refuses the budget', async () => {

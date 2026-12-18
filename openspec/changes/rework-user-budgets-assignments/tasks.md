@@ -18,31 +18,31 @@ once at the end of the change and `npm run verify:full` once before the PR.
 
 ## 6. BFF: task budget in `properties.dial`
 
-- [ ] 6.1 `scheduled-tasks.mapper.ts`: write `properties.dial = { budget, create_conversation: true }` and keep
+- [x] 6.1 `scheduled-tasks.mapper.ts`: write `properties.dial = { budget, create_conversation: true }` and keep
   `properties.create_conversation: true`; an explicit budget also sets `extra_headers["X-DIAL-BUDGET"]`, Default
   (`null`) removes it; carry the stored `metadata` over unchanged (no budget mark). Read the task budget per D3
   (`dial` object → its `budget`; `dial` absent or `null` → header explicit, none Default) into `budget` only;
   remove `budgetFollowsDefault` from `ScheduledTaskDto`. Verification: mapper spec covers explicit, Default, legacy
   header, legacy none, `dial: null`, list item, and that `metadata` round-trips untouched.
-- [ ] 6.2 Remove `scheduled-task-budget-mark.ts` and `scheduled-task-budget-resolver.service.ts`; add
+- [x] 6.2 Remove `scheduled-task-budget-mark.ts` and `scheduled-task-budget-resolver.service.ts`; add
   `UserBudgetsService.assertBudgetsHeld(accessToken, ids)` (reads Core budgets only when `ids` is non-empty; throws
   the `scheduledTaskBudgetNotHeld`-style `400` with the caller's field). Create/update: `null`/absent on create →
   Default; absent on update → keep the stored budget (copy a legacy header into `dial`, keep the header).
   Verification: service spec covers create Default, create explicit, explicit not held, update without `budget` on a
   legacy task (header kept, `dial.budget` set, no Core call), explicit → Default (header removed), and the existing
   re-pause cases; `user-budgets.service.spec.ts` covers the helper.
-- [ ] 6.3 `scheduled-task-budgets.service.ts`, DTOs and controller: remove the summary route
+- [x] 6.3 `scheduled-task-budgets.service.ts`, DTOs and controller: remove the summary route
   (`GET /scheduled-tasks/budgets`) and its DTO; list → `{ tasks: [{ id, displayName, budget }] }`; save → body
   `{ tasks }` (1–500) only — drop `defaultBudget`, follower rewrites, `syncPending`, the `{}` repair path, its consent
   special case and the `UserConfigService` dependency; rewrite body per 6.1; re-pause via `putSchedule`; response
   `{ updated, repauseFailed, failed: [{ id, code }] }` with codes `signInRequired | upstreamError` (a re-pause
   failure is in `updated` and `repauseFailed`, not in `failed`). Verification: budgets service spec and the controller
   integration spec updated (200/400/401/403, route order, re-pause failure).
-- [ ] 6.4 Run `npm run openapi` and `npm run openapi:check`, build and lint `chat-api-client`; update
+- [x] 6.4 Run `npm run openapi` and `npm run openapi:check`, build and lint `chat-api-client`; update
   `apps/chat/src/server-api/scheduled-tasks.api.ts` wrappers and their spec (no summary wrapper).
-- [ ] 6.5 Docs: `apps/chat-api/README.md` and `docs/architecture.md` scheduled-tasks rows (no snapshot, no repair,
+- [x] 6.5 Docs: `apps/chat-api/README.md` and `docs/architecture.md` scheduled-tasks rows (no snapshot, no repair,
   no summary). Verification: `npm run validate:docs`.
-- [ ] 6.6 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, `npm exec nx typecheck chat`.
+- [x] 6.6 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, `npm exec nx typecheck chat`.
 
 ## 7. BFF: user-config `chat.budget` / `scheduler.budget`
 

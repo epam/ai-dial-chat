@@ -17,7 +17,6 @@ import {
   makeExternalServices,
   makeSchedulerConsent,
   makeUserBudgets,
-  makeUserConfig,
 } from './scheduled-tasks.fixtures';
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -647,6 +646,7 @@ describe('ScheduledTasksService', () => {
     expect(sentBody.service_id).toBe('my-oauth-service');
     expect(sentBody.properties).toMatchObject({
       create_conversation: true,
+      dial: { budget: null, create_conversation: true },
       extra_headers: {},
       retry: null,
       timeout: null,
@@ -691,13 +691,11 @@ describe('ScheduledTasksService', () => {
         ['PRJ/team-a', 'PRJ/team-b', 'ORG/personal'],
         'ORG/personal',
       ),
-      userConfig = makeUserConfig(),
     }: {
       stored?: Record<string, unknown>;
       runs?: Record<string, unknown>[];
       pauseFails?: boolean;
       userBudgets?: ReturnType<typeof makeUserBudgets>;
-      userConfig?: ReturnType<typeof makeUserConfig>;
     } = {}) => {
       const schedule = { ...baseSchedule, ...stored };
       fetchMock.mockImplementation((url: string, init: RequestInit) => {
@@ -723,7 +721,6 @@ describe('ScheduledTasksService', () => {
         { resolveDeploymentItem: vi.fn() } as never,
         makeSchedulerConsent() as never,
         userBudgets,
-        userConfig,
       );
       return { service, userBudgets, cacheManager };
     };
@@ -740,7 +737,7 @@ describe('ScheduledTasksService', () => {
       fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/pause'));
 
     describe('create', () => {
-      it('stores an explicit budget with the explicit mark and keeps the Scheduler call free of the header', async () => {
+      it('writes an explicit budget to dial and extra_headers and keeps the Scheduler call free of the header', async () => {
         const { service } = makeService();
 
         await service.createScheduledTask('user-1', 'token', {
@@ -749,65 +746,49 @@ describe('ScheduledTasksService', () => {
         });
 
         const { body, headers } = sentCall('POST');
+        expect(body.properties.dial).toEqual({
+          budget: 'PRJ/team-a',
+          create_conversation: true,
+        });
+        expect(body.properties.create_conversation).toBe(true);
         expect(body.properties.extra_headers).toEqual({
           'X-DIAL-BUDGET': 'PRJ/team-a',
         });
-        expect(body.metadata).toEqual({ dial_chat_budget: 'explicit' });
+        expect(body).not.toHaveProperty('metadata');
         expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
       });
 
-      it('stores the resolved Default budget with the default mark when the body omits budget', async () => {
-        const { service } = makeService();
+      it.each([
+        ['omits budget', taskBody],
+        ['has budget null', { ...taskBody, budget: null }],
+      ])(
+        'writes Default without a header or a Core read when the body %s',
+        async (_name, createBody) => {
+          const { service, userBudgets } = makeService();
 
-        await service.createScheduledTask('user-1', 'token', taskBody);
+          await service.createScheduledTask('user-1', 'token', createBody);
 
-        const { body } = sentCall('POST');
-        expect(body.properties.extra_headers).toEqual({
-          'X-DIAL-BUDGET': 'ORG/personal',
-        });
-        expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
-      });
+          const { body } = sentCall('POST');
+          expect(body.properties.dial).toEqual({
+            budget: null,
+            create_conversation: true,
+          });
+          expect(body.properties.extra_headers).toEqual({});
+          expect(body).not.toHaveProperty('metadata');
+          expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
+        },
+      );
 
-      it('resolves Default to the stored tasks default from the user config', async () => {
-        const { service } = makeService({
-          userConfig: makeUserConfig('PRJ/team-b'),
-        });
-
-        await service.createScheduledTask(
-          'user-1',
-          'token',
-          taskBody,
-          'bucket',
+      it('creates a Default task while DIAL Core budgets are unreachable', async () => {
+        const userBudgets = makeUserBudgets();
+        userBudgets.getUserBudgets.mockRejectedValue(
+          new BadGatewayException('DIAL Core returned an error response'),
         );
-
-        expect(sentCall('POST').body.properties.extra_headers).toEqual({
-          'X-DIAL-BUDGET': 'PRJ/team-b',
-        });
-      });
-
-      it('falls back to the Core default when the stored tasks default is revoked', async () => {
-        const { service } = makeService({
-          userConfig: makeUserConfig('PRJ/old'),
-        });
+        const { service } = makeService({ userBudgets });
 
         await service.createScheduledTask('user-1', 'token', taskBody);
 
-        expect(sentCall('POST').body.properties.extra_headers).toEqual({
-          'X-DIAL-BUDGET': 'ORG/personal',
-        });
-      });
-
-      it('stores an empty header object when nothing resolves', async () => {
-        const { service } = makeService({ userBudgets: makeUserBudgets() });
-
-        await service.createScheduledTask('user-1', 'token', {
-          ...taskBody,
-          budget: null,
-        });
-
-        const { body } = sentCall('POST');
-        expect(body.properties.extra_headers).toEqual({});
-        expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
+        expect(sentCall('POST').body.properties.dial.budget).toBeNull();
       });
 
       it('refuses a budget the caller does not hold before any Scheduler call', async () => {
@@ -819,14 +800,17 @@ describe('ScheduledTasksService', () => {
             budget: 'PRJ/other',
           }),
         ).rejects.toMatchObject({
-          response: { code: ScheduledTaskErrorCode.BudgetNotHeld },
+          response: {
+            code: ScheduledTaskErrorCode.BudgetNotHeld,
+            field: 'budget',
+          },
         });
 
         expect(fetchMock).not.toHaveBeenCalled();
         expect(cacheManager.set).not.toHaveBeenCalled();
       });
 
-      it('does not write the schedule when the DIAL Core budget read fails', async () => {
+      it('does not write the schedule when the DIAL Core budget read fails for an explicit budget', async () => {
         const userBudgets = makeUserBudgets();
         userBudgets.getUserBudgets.mockRejectedValue(
           new BadGatewayException('DIAL Core returned an error response'),
@@ -834,7 +818,10 @@ describe('ScheduledTasksService', () => {
         const { service } = makeService({ userBudgets });
 
         await expect(
-          service.createScheduledTask('user-1', 'token', taskBody),
+          service.createScheduledTask('user-1', 'token', {
+            ...taskBody,
+            budget: 'PRJ/team-a',
+          }),
         ).rejects.toBeInstanceOf(BadGatewayException);
 
         expect(fetchMock).not.toHaveBeenCalled();
@@ -842,15 +829,18 @@ describe('ScheduledTasksService', () => {
     });
 
     describe('update budget', () => {
-      it('refreshes the stored budget and mark when the body carries budget', async () => {
+      const storedExplicit = (budget: string) => ({
+        metadata: { other: 'x' },
+        properties: {
+          ...baseSchedule.properties,
+          dial: { budget, create_conversation: true },
+          extra_headers: { 'X-DIAL-BUDGET': budget },
+        },
+      });
+
+      it('writes the body budget to dial and extra_headers and carries metadata over', async () => {
         const { service } = makeService({
-          stored: {
-            metadata: { dial_chat_budget: 'default', other: 'x' },
-            properties: {
-              ...baseSchedule.properties,
-              extra_headers: { 'X-DIAL-BUDGET': 'ORG/personal' },
-            },
-          },
+          stored: storedExplicit('ORG/personal'),
         });
 
         await service.updateScheduledTask('user-1', 'token', 'sched_123', {
@@ -859,33 +849,18 @@ describe('ScheduledTasksService', () => {
         });
 
         const { body, headers } = sentCall('PUT');
+        expect(body.properties.dial.budget).toBe('PRJ/team-b');
         expect(body.properties.extra_headers).toEqual({
           'X-DIAL-BUDGET': 'PRJ/team-b',
         });
-        expect(body.metadata).toEqual({
-          dial_chat_budget: 'explicit',
-          other: 'x',
-        });
+        expect(body.metadata).toEqual({ other: 'x' });
         expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
       });
 
-      it('resolves a null body budget to the stored tasks default on update', async () => {
-        const { service } = makeService({
-          userConfig: makeUserConfig('PRJ/team-b'),
+      it('moves an explicit task to Default and removes the header when the body budget is null', async () => {
+        const { service, userBudgets } = makeService({
+          stored: storedExplicit('PRJ/team-a'),
         });
-
-        await service.updateScheduledTask('user-1', 'token', 'sched_123', {
-          ...taskBody,
-          budget: null,
-        });
-
-        expect(sentCall('PUT').body.properties.extra_headers).toEqual({
-          'X-DIAL-BUDGET': 'PRJ/team-b',
-        });
-      });
-
-      it('moves a task to Default when the body budget is null', async () => {
-        const { service } = makeService();
 
         await service.updateScheduledTask('user-1', 'token', 'sched_123', {
           ...taskBody,
@@ -893,19 +868,38 @@ describe('ScheduledTasksService', () => {
         });
 
         const { body } = sentCall('PUT');
-        expect(body.properties.extra_headers).toEqual({
-          'X-DIAL-BUDGET': 'ORG/personal',
-        });
-        expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
+        expect(body.properties.dial.budget).toBeNull();
+        expect(body.properties.extra_headers).toEqual({});
+        expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
       });
 
-      it('keeps the stored budget and mark, and reads no DIAL Core budgets, when the body omits budget', async () => {
+      it('keeps the stored dial budget and reads no DIAL Core budgets when the body omits budget', async () => {
         const { service, userBudgets } = makeService({
+          stored: storedExplicit('PRJ/team-a'),
+        });
+
+        await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          taskBody,
+        );
+
+        const { body } = sentCall('PUT');
+        expect(body.properties.dial.budget).toBe('PRJ/team-a');
+        expect(body.properties.extra_headers).toEqual({
+          'X-DIAL-BUDGET': 'PRJ/team-a',
+        });
+        expect(body.metadata).toEqual({ other: 'x' });
+        expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
+      });
+
+      it('keeps a stored Default task on Default when the body omits budget', async () => {
+        const { service } = makeService({
           stored: {
-            metadata: { dial_chat_budget: 'default', other: 'x' },
             properties: {
               ...baseSchedule.properties,
-              extra_headers: { 'X-DIAL-BUDGET': 'PRJ/team-a' },
+              dial: { budget: null, create_conversation: true },
             },
           },
         });
@@ -918,36 +912,16 @@ describe('ScheduledTasksService', () => {
         );
 
         const { body } = sentCall('PUT');
-        expect(body.properties.extra_headers).toEqual({
-          'X-DIAL-BUDGET': 'PRJ/team-a',
-        });
-        expect(body.metadata).toEqual({
-          dial_chat_budget: 'default',
-          other: 'x',
-        });
-        expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
-      });
-
-      it('keeps an empty snapshot and writes the Default mark for a legacy task without a budget', async () => {
-        const { service } = makeService();
-
-        await service.updateScheduledTask(
-          'user-1',
-          'token',
-          'sched_123',
-          taskBody,
-        );
-
-        const { body } = sentCall('PUT');
+        expect(body.properties.dial.budget).toBeNull();
         expect(body.properties.extra_headers).toEqual({});
-        expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
       });
 
       it.each(['X-DIAL-BUDGET', 'x-dial-budget'])(
-        'keeps a legacy header stored as %s as an explicit budget',
+        'copies a legacy header stored as %s into dial.budget and keeps the header',
         async (storedName) => {
-          const { service } = makeService({
+          const { service, userBudgets } = makeService({
             stored: {
+              metadata: { other: 'x' },
               properties: {
                 ...baseSchedule.properties,
                 extra_headers: { [storedName]: 'PRJ/team-a' },
@@ -963,12 +937,33 @@ describe('ScheduledTasksService', () => {
           );
 
           const { body } = sentCall('PUT');
+          expect(body.properties.dial).toEqual({
+            budget: 'PRJ/team-a',
+            create_conversation: true,
+          });
           expect(body.properties.extra_headers).toEqual({
             'X-DIAL-BUDGET': 'PRJ/team-a',
           });
-          expect(body.metadata).toEqual({ dial_chat_budget: 'explicit' });
+          expect(body.metadata).toEqual({ other: 'x' });
+          expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
         },
       );
+
+      it('writes Default for a legacy task with neither dial nor a header', async () => {
+        const { service } = makeService();
+
+        await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          taskBody,
+        );
+
+        const { body } = sentCall('PUT');
+        expect(body.properties.dial.budget).toBeNull();
+        expect(body.properties.extra_headers).toEqual({});
+        expect(body).not.toHaveProperty('metadata');
+      });
 
       it('refuses a budget the caller does not hold without a Scheduler write', async () => {
         const { service } = makeService();

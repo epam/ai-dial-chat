@@ -1,6 +1,5 @@
 import { ScheduledTaskBudgetFailureCode } from '@epam/ai-dial-chat-api-client';
 import {
-  buildTaskBudgetSavePayloads,
   findPickedPackage,
   reconcilePackageDraft,
   resolveTasksDefaultDraft,
@@ -33,7 +32,6 @@ import { useSettingsTabConfig } from '../../hooks/useSettingsTabConfig';
 import BudgetAssignmentsTab from '../../pages/SettingsPage/BudgetAssignmentsTab/BudgetAssignmentsTab';
 import { ScheduledTasksRowAccess } from '../../types/budget-assignments';
 import { SettingsSurface, SettingsTabs } from '../../types/settings-tabs';
-import { sendTaskBudgetPayloads } from '../../utils/scheduled-task-budgets';
 import PreferencesFields from '../Settings/PreferencesFields/PreferencesFields';
 
 interface Props {
@@ -88,15 +86,9 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   const [chatsDraft, setChatsDraft] = useState<string | null>(selectedBudget);
   /* `undefined` while the Scheduled tasks row is untouched, so it keeps following the stored default or Chats. */
   const [tasksDraft, setTasksDraft] = useState<string | undefined>(undefined);
-  /* The tasks default the BFF stored during this session, which replaces the summary's value without waiting for a new read. */
-  const [savedTasksDefault, setSavedTasksDefault] = useState<
-    string | null | undefined
-  >(undefined);
   const previousSelectedBudgetRef = useRef(selectedBudget);
   const isSavingRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
-  /* Set once the Chats PUT succeeded and cleared once the scheduled-tasks save did, so a retry does not repeat the PUT. */
-  const isFollowerMovePendingRef = useRef(false);
   const [theme, setThemeDraft] = useState(storedTheme);
   const [language, setLanguageDraft] = useState(storedLanguage);
   const [keyboard, setKeyboardDraft] = useState<SendOnEnter>(storedKeyboard);
@@ -130,13 +122,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     );
   }, [budgets, selectedBudget]);
 
-  const storedTasksDefault =
-    savedTasksDefault !== undefined
-      ? savedTasksDefault
-      : (scheduledTasks.summary?.defaultBudget ?? null);
-  const heldStoredTasksDefault = findPickedPackage(budgets, storedTasksDefault)
-    ? storedTasksDefault
-    : null;
+  const storedTasksDefault = scheduledTasks.summary?.defaultBudget ?? null;
   const tasksValue = resolveTasksDefaultDraft({
     draft: tasksDraft,
     storedDefault: storedTasksDefault,
@@ -145,10 +131,6 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   });
   const isChatsChanged =
     hasSeveralBudgets && chatsDraft != null && chatsDraft !== selectedBudget;
-  const isTasksChanged =
-    isTasksRowEnabled &&
-    tasksDraft !== undefined &&
-    tasksDraft !== heldStoredTasksDefault;
   const isTasksEditable =
     scheduledTasks.access === ScheduledTasksRowAccess.Editable;
   const isTaskListShown = isTaskListOpen && isTasksEditable;
@@ -178,7 +160,6 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
       if (isChatsChanged) {
         try {
           await saveDefaultBudget(chatsDraft);
-          isFollowerMovePendingRef.current = true;
         } catch {
           showErrorNotification({
             message: t(SettingsI18nKeys.BudgetsSaveError),
@@ -186,55 +167,32 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           return;
         }
       }
-      if (isTasksRowEnabled) {
-        const defaultChange =
-          isTasksEditable && isTasksChanged ? tasksDraft : undefined;
-        const payloads = buildTaskBudgetSavePayloads(
-          defaultChange,
-          isTasksEditable ? taskChanges : [],
-        );
-        if (
-          payloads.length === 0 &&
-          (isFollowerMovePendingRef.current || isTasksChanged)
-        ) {
-          payloads.push({});
+      if (isTasksRowEnabled && isTasksEditable && taskChanges.length > 0) {
+        let response;
+        try {
+          response = await saveScheduledTaskBudgets({ tasks: taskChanges });
+        } catch {
+          showErrorNotification({
+            message: t(SettingsI18nKeys.BudgetsSaveError),
+          });
+          return;
         }
-        if (payloads.length > 0) {
-          const outcome = await sendTaskBudgetPayloads(
-            saveScheduledTaskBudgets,
-            payloads,
-          );
+        applySavedTaskDrafts(response.updated);
+        if (response.failed.length > 0) {
           if (
-            defaultChange !== undefined &&
-            outcome.defaultBudget !== undefined
+            response.failed.some(
+              (failure) =>
+                failure.code === ScheduledTaskBudgetFailureCode.SignInRequired,
+            )
           ) {
-            setSavedTasksDefault(outcome.defaultBudget);
+            scheduledTasks.reload();
           }
-          applySavedTaskDrafts(outcome.updated);
-          if (outcome.error !== undefined) {
-            showErrorNotification({
-              message: t(SettingsI18nKeys.BudgetsSaveError),
-            });
-            return;
-          }
-          if (isTasksEditable && outcome.failed.length > 0) {
-            if (
-              outcome.failed.some(
-                (failure) =>
-                  failure.code ===
-                  ScheduledTaskBudgetFailureCode.SignInRequired,
-              )
-            ) {
-              scheduledTasks.reload();
-            }
-            showErrorNotification({
-              message: t(SettingsI18nKeys.BudgetsPartialSaveError, {
-                count: outcome.failed.length,
-              }),
-            });
-            return;
-          }
-          isFollowerMovePendingRef.current = false;
+          showErrorNotification({
+            message: t(SettingsI18nKeys.BudgetsPartialSaveError, {
+              count: response.failed.length,
+            }),
+          });
+          return;
         }
       }
     } finally {
@@ -267,9 +225,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     storedIsCelebrationEnabled,
     setIsCelebrationEnabled,
     chatsDraft,
-    tasksDraft,
     isChatsChanged,
-    isTasksChanged,
     isTasksEditable,
     isTasksRowEnabled,
     saveDefaultBudget,

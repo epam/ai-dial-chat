@@ -67,28 +67,34 @@ the endpoints `apps/chat` consumes.
 
 ## Scheduled task budgets
 
-Three routes, declared before the `:scheduleId` routes, all `Cache-Control: private, no-store`. The budget a task
-runs on is stored in its schedule (`properties.extra_headers["X-DIAL-BUDGET"]` plus `metadata.dial_chat_budget`
-`default` or `explicit`); the scheduled-tasks default lives in the user config (`budgets.scheduledTasksDefault`,
-`budgets.scheduledTasksSyncPending`, config version stays 7, written only by the save route).
+Two routes, declared before the `:scheduleId` routes, both `Cache-Control: private, no-store`. A task's budget is
+stored in its schedule as `properties.dial = { budget, create_conversation: true }` (`budget` is a budget id, or
+`null` for Default) next to the deprecated `properties.create_conversation: true`. An explicit budget is also written
+as `properties.extra_headers["X-DIAL-BUDGET"]`, which the current DIAL Scheduler forwards; Default writes no such
+header and leaves the choice to the Scheduler, which resolves it per run. The BFF never resolves Default itself, writes
+no budget mark into `metadata` and never rewrites a schedule because a default changed. The write rules are in
+`buildBudgetProperties` of `scheduled-tasks.mapper.ts`.
 
-- `GET /api/v1/scheduled-tasks/budgets` returns `defaultBudget` (stored, may be revoked), `effectiveDefaultBudget`
-  (stored when held, else Core's default when held, else `null`), `syncPending` and, with `includeTaskCount=true`,
-  `taskCount` of the live schedules. Without `includeTaskCount` it makes no DIAL Scheduler call.
-- `GET /api/v1/scheduled-tasks/budgets/tasks` returns one entry per live schedule (`id`, `displayName`, `budget`,
-  `budgetFollowsDefault`) and `effectiveDefaultBudget`. A schedule that cannot be read fails the request.
-- `PUT /api/v1/scheduled-tasks/budgets` stores `defaultBudget` when present, then rewrites the live schedules it
-  affects: every task in `tasks` and every other Default follower whose header differs from the effective default.
-  Paused tasks are paused again. The answer is `{ defaultBudget, syncPending, updated, failed }`; `failed[].code` is
-  `signInRequired` (Scheduler 403), `signInStateUnknown` (5xx), `notFound` (404, 409 or not a live schedule),
-  `repauseFailed` or `upstreamError`. With no admin consent a body with changes gets `403`
-  `scheduledTaskAdminConsentRequired`, and an empty body only sets `syncPending`. Budgets the caller does not hold
-  get `400` `scheduledTaskBudgetNotHeld`. At most 500 `tasks` per request.
+Reading a task (`budget` of `ScheduledTaskDto`, absent on list items): an object `properties.dial` decides (its string
+`budget` is explicit, anything else is Default); without it an `X-DIAL-BUDGET` entry of `extra_headers`, in any letter
+case, is the explicit budget and no entry is Default (`readTaskBudget`). `budget: null` is the only Default marker.
+An update without `budget` keeps the stored budget (a legacy header is copied into `dial.budget` and kept) and reads
+no DIAL Core budgets; an explicit budget in a body is checked with `UserBudgetsService.assertBudgetsHeld`
+(`400` `scheduledTaskBudgetNotHeld`).
+
+- `GET /api/v1/scheduled-tasks/budgets/tasks` returns `{ tasks: [{ id, displayName, budget }] }`, one entry per live
+  schedule, `budget: null` for Default. A schedule that cannot be read fails the request.
+- `PUT /api/v1/scheduled-tasks/budgets` takes `{ tasks: [{ id, budget }] }` (1 to 500 entries, `budget` an id or
+  `null`) and rewrites only those schedules; paused ones are paused again. The answer is
+  `{ updated, repauseFailed, failed }`: a task whose re-pause failed is in `updated` and `repauseFailed`, and
+  `failed[].code` is `signInRequired` (Scheduler 403) or `upstreamError` (anything else, including a deleted or
+  finished schedule). Without admin consent the route answers `403` `scheduledTaskAdminConsentRequired`; a budget the
+  caller does not hold answers `400` `scheduledTaskBudgetNotHeld`.
 
 "Live" means not deleted and not finished (a fired one-time task, or a recurring one whose window has closed). The
 list is read in pages of 100 by offset, schedules are read and rewritten at most 4 at a time
 (`mapWithConcurrency`), and a rewrite rebuilds the Scheduler body from the stored schedule with only the budget
-header and mark changed and `properties.url` removed.
+fields changed, `metadata` carried over unchanged and `properties.url` removed.
 
 ## Scheduled task application consent and upstream errors
 
@@ -1762,7 +1768,7 @@ DIAL Core pays the call from that budget. Without the header nothing is sent and
   | `POST /api/v1/conversations/generate-title`, `POST /api/v1/projects/:id/conversations/:conversationName/generate-title`                   | Chat Completions to the naming model                                                                        |
   | `POST /api/v1/toolsets/:toolsetName/mcp-app-tool-call`, `GET /api/v1/toolsets/mcp-apps/tools`, `GET /api/v1/toolsets/mcp-apps/tool-names` | every MCP proxy call of the request (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`) |
 
-- **Scheduled task routes ignore it.** `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` neither validate nor forward the header (the browser still attaches the Chats pick to every request). The task's budget is the body field `budget` (`null` follows Default): the BFF checks that the caller holds it (`400` `scheduledTaskBudgetNotHeld` otherwise) or resolves Default to the effective scheduled-tasks default (the user-config `budgets.scheduledTasksDefault` when still held, else Core's `defaultBudget` when held, else none), and stores the result in the schedule's `properties.extra_headers` as `{ "X-DIAL-BUDGET": "<budget>" }` (`{}` when none resolves) with `metadata.dial_chat_budget` set to `default` or `explicit`. An update without `budget` keeps the stored budget and mark and makes no DIAL Core budgets call; an update of a paused task pauses it again (`repauseFailed: true` in the 200 body when that fails).
+- **Scheduled task routes ignore it.** `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` neither validate nor forward the header (the browser still attaches the Chats pick to every request). The task's budget is the body field `budget` (`null` follows Default): the BFF checks that the caller holds an explicit one (`400` `scheduledTaskBudgetNotHeld` otherwise) and stores it in the schedule's `properties.dial.budget` and `properties.extra_headers` (`{ "X-DIAL-BUDGET": "<budget>" }`); Default stores `dial.budget: null` and no header. An update without `budget` keeps the stored budget and makes no DIAL Core budgets call; an update of a paused task pauses it again (`repauseFailed: true` in the 200 body when that fails).
 - **Calls that never carry it:** attach, stop, replay, cancel and delete of a background response; the MCP App
   resource read (`GET /api/v1/toolsets/:toolsetName/mcp-app-resource`); resource, file, publication and catalog
   reads; and the automatic rename after the first reply, which runs without a browser request under

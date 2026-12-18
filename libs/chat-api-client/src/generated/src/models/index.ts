@@ -3873,7 +3873,7 @@ export interface CreateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds.
+   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.
    * @type {string}
    * @memberof CreateScheduledTaskBodyDto
    */
@@ -4158,17 +4158,11 @@ export interface CreatedScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties.
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
    * @type {string}
    * @memberof CreatedScheduledTaskDto
    */
   budget?: string | null;
-  /**
-   * True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items.
-   * @type {boolean}
-   * @memberof CreatedScheduledTaskDto
-   */
-  budgetFollowsDefault?: boolean;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -9785,17 +9779,11 @@ export interface SaveConversationBodyDto {
  */
 export interface SaveScheduledTaskBudgetsRequestDto {
   /**
-   * Absent leaves the stored scheduled-tasks default unchanged; `null` clears it; a string sets it to a budget the caller holds.
-   * @type {string}
-   * @memberof SaveScheduledTaskBudgetsRequestDto
-   */
-  defaultBudget?: string | null;
-  /**
-   * Tasks whose budget changes. At most 500 entries per request.
+   * Tasks whose budget changes, 1 to 500 per request.
    * @type {Array<ScheduledTaskBudgetChoiceDto>}
    * @memberof SaveScheduledTaskBudgetsRequestDto
    */
-  tasks?: Array<ScheduledTaskBudgetChoiceDto>;
+  tasks: Array<ScheduledTaskBudgetChoiceDto>;
 }
 /**
  *
@@ -9804,23 +9792,17 @@ export interface SaveScheduledTaskBudgetsRequestDto {
  */
 export interface SaveScheduledTaskBudgetsResponseDto {
   /**
-   * The stored scheduled-tasks default after the save.
-   * @type {string}
-   * @memberof SaveScheduledTaskBudgetsResponseDto
-   */
-  defaultBudget: string | null;
-  /**
-   * The stored pending-repair flag after the save: true while Default tasks could not be rewritten.
-   * @type {boolean}
-   * @memberof SaveScheduledTaskBudgetsResponseDto
-   */
-  syncPending: boolean;
-  /**
-   * Schedules written and, when needed, paused again.
+   * Schedules whose budget was written, including one whose re-pause then failed.
    * @type {Array<string>}
    * @memberof SaveScheduledTaskBudgetsResponseDto
    */
   updated: Array<string>;
+  /**
+   * The subset of `updated` that was paused and is active now because pausing it again failed. Their budget is saved.
+   * @type {Array<string>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  repauseFailed: Array<string>;
   /**
    *
    * @type {Array<ScheduledTaskBudgetFailureDto>}
@@ -9885,7 +9867,7 @@ export interface ScheduledTaskBudgetChoiceDto {
    */
   id: string;
   /**
-   * `null` makes the task follow Default; a string pins it to a budget the caller holds.
+   * `null` makes the task follow the Scheduled tasks default; a string pins it to a budget the caller holds.
    * @type {string}
    * @memberof ScheduledTaskBudgetChoiceDto
    */
@@ -9893,14 +9875,11 @@ export interface ScheduledTaskBudgetChoiceDto {
 }
 
 /**
- *
+ * `signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.
  * @export
  */
 export const ScheduledTaskBudgetFailureCode = {
   SignInRequired: 'signInRequired',
-  SignInStateUnknown: 'signInStateUnknown',
-  NotFound: 'notFound',
-  RepauseFailed: 'repauseFailed',
   UpstreamError: 'upstreamError',
 } as const;
 export type ScheduledTaskBudgetFailureCode =
@@ -9919,7 +9898,7 @@ export interface ScheduledTaskBudgetFailureDto {
    */
   id: string;
   /**
-   *
+   * `signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.
    * @type {ScheduledTaskBudgetFailureCode}
    * @memberof ScheduledTaskBudgetFailureDto
    */
@@ -9945,17 +9924,11 @@ export interface ScheduledTaskBudgetItemDto {
    */
   displayName: string;
   /**
-   * The `X-DIAL-BUDGET` value the schedule stores, or `null`.
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default.
    * @type {string}
    * @memberof ScheduledTaskBudgetItemDto
    */
   budget: string | null;
-  /**
-   * True when the task follows Default.
-   * @type {boolean}
-   * @memberof ScheduledTaskBudgetItemDto
-   */
-  budgetFollowsDefault: boolean;
 }
 /**
  *
@@ -9964,48 +9937,11 @@ export interface ScheduledTaskBudgetItemDto {
  */
 export interface ScheduledTaskBudgetListDto {
   /**
-   * The budget a Default task is written with now, or `null`.
-   * @type {string}
-   * @memberof ScheduledTaskBudgetListDto
-   */
-  effectiveDefaultBudget: string | null;
-  /**
    *
    * @type {Array<ScheduledTaskBudgetItemDto>}
    * @memberof ScheduledTaskBudgetListDto
    */
   tasks: Array<ScheduledTaskBudgetItemDto>;
-}
-/**
- *
- * @export
- * @interface ScheduledTaskBudgetSummaryDto
- */
-export interface ScheduledTaskBudgetSummaryDto {
-  /**
-   * The stored scheduled-tasks default, unchanged. It may name a budget the caller no longer holds.
-   * @type {string}
-   * @memberof ScheduledTaskBudgetSummaryDto
-   */
-  defaultBudget: string | null;
-  /**
-   * The budget a Default task is written with now: the stored default when held, else DIAL Core's default when held, else `null`.
-   * @type {string}
-   * @memberof ScheduledTaskBudgetSummaryDto
-   */
-  effectiveDefaultBudget: string | null;
-  /**
-   * True while Default tasks could not be moved to the current default because DIAL Scheduler could not be written.
-   * @type {boolean}
-   * @memberof ScheduledTaskBudgetSummaryDto
-   */
-  syncPending: boolean;
-  /**
-   * Number of live schedules (not deleted, not finished). Present only with `includeTaskCount=true`.
-   * @type {number}
-   * @memberof ScheduledTaskBudgetSummaryDto
-   */
-  taskCount?: number;
 }
 /**
  *
@@ -10116,17 +10052,11 @@ export interface ScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties.
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
    * @type {string}
    * @memberof ScheduledTaskDto
    */
   budget?: string | null;
-  /**
-   * True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items.
-   * @type {boolean}
-   * @memberof ScheduledTaskDto
-   */
-  budgetFollowsDefault?: boolean;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -12360,7 +12290,7 @@ export interface UpdateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds.
+   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.
    * @type {string}
    * @memberof UpdateScheduledTaskBodyDto
    */
@@ -12513,17 +12443,11 @@ export interface UpdatedScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties.
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
    * @type {string}
    * @memberof UpdatedScheduledTaskDto
    */
   budget?: string | null;
-  /**
-   * True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items.
-   * @type {boolean}
-   * @memberof UpdatedScheduledTaskDto
-   */
-  budgetFollowsDefault?: boolean;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}

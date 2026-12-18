@@ -493,10 +493,7 @@ export const mapScheduledTaskDtoToFormValues = (
   dto: ScheduledTaskDto,
 ): ScheduledTaskDtoMappingResult => {
   const mapped = mapScheduleFields(dto);
-  if (
-    !mapped.ok ||
-    (dto.budget === undefined && dto.budgetFollowsDefault === undefined)
-  ) {
+  if (!mapped.ok || dto.budget === undefined) {
     return mapped;
   }
   return {

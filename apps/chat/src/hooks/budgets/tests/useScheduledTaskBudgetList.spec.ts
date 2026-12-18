@@ -12,16 +12,12 @@ const item = (id: string) => ({
   id,
   displayName: `Task ${id}`,
   budget: null,
-  budgetFollowsDefault: true,
 });
 
 describe('useScheduledTaskBudgetList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.list.mockResolvedValue({
-      effectiveDefaultBudget: null,
-      tasks: [item('t1'), item('t2')],
-    });
+    mocks.list.mockResolvedValue({ tasks: [item('t1'), item('t2')] });
   });
 
   it('reads nothing while disabled', () => {
@@ -91,7 +87,7 @@ describe('useScheduledTaskBudgetList', () => {
 
     rerender({ isEnabled: false });
     await act(async () => {
-      resolve({ effectiveDefaultBudget: null, tasks: [item('late')] });
+      resolve({ tasks: [item('late')] });
     });
 
     expect(result.current.tasks).toEqual([]);

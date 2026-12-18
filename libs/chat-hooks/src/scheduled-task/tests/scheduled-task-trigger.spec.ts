@@ -636,19 +636,13 @@ describe('scheduled-task budget mapping', () => {
   });
 
   it('hydrates Default for a task that follows Default', () => {
-    expect(
-      mapValues(
-        oneTimeDto({ budget: 'PRJ/team-a', budgetFollowsDefault: true }),
-      ).budget,
-    ).toBeNull();
+    expect(mapValues(oneTimeDto({ budget: null })).budget).toBeNull();
   });
 
   it('hydrates the budget id of an explicit task', () => {
-    expect(
-      mapValues(
-        oneTimeDto({ budget: 'ORG/personal', budgetFollowsDefault: false }),
-      ).budget,
-    ).toBe('ORG/personal');
+    expect(mapValues(oneTimeDto({ budget: 'ORG/personal' })).budget).toBe(
+      'ORG/personal',
+    );
   });
 
   it('leaves the budget unset for a DTO without budget fields', () => {

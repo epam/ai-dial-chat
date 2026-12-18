@@ -9,7 +9,6 @@ import {
   createScheduledTask,
   deleteScheduledTask,
   getScheduledTask,
-  getScheduledTaskBudgetSummary,
   getScheduledTaskRun,
   listScheduledTaskBudgets,
   listScheduledTaskRuns,
@@ -232,50 +231,11 @@ describe('scheduled-tasks.api', () => {
     expect(result).toEqual(run);
   });
 
-  it('getScheduledTaskBudgetSummary makes the light read by default', async () => {
-    const summary = {
-      defaultBudget: 'PRJ/team-a',
-      effectiveDefaultBudget: 'PRJ/team-a',
-      syncPending: false,
-    };
-    const spy = vi
-      .spyOn(scheduledTasksApi, 'getScheduledTaskBudgetSummary')
-      .mockResolvedValue(summary);
-
-    const result = await getScheduledTaskBudgetSummary();
-
-    expect(spy).toHaveBeenCalledWith({}, undefined);
-    expect(result).toEqual(summary);
-  });
-
-  it('getScheduledTaskBudgetSummary asks for the task count and forwards an AbortSignal', async () => {
-    const summary = {
-      defaultBudget: null,
-      effectiveDefaultBudget: null,
-      syncPending: false,
-      taskCount: 3,
-    };
-    const spy = vi
-      .spyOn(scheduledTasksApi, 'getScheduledTaskBudgetSummary')
-      .mockResolvedValue(summary);
-    const signal = new AbortController().signal;
-
-    const result = await getScheduledTaskBudgetSummary(true, signal);
-
-    expect(spy).toHaveBeenCalledWith({ includeTaskCount: true }, { signal });
-    expect(result).toEqual(summary);
-  });
-
   it('listScheduledTaskBudgets delegates to the normal generated method and forwards an AbortSignal', async () => {
     const list = {
-      effectiveDefaultBudget: 'PRJ/team-a',
       tasks: [
-        {
-          id: 'sched_1',
-          displayName: 'Daily summary',
-          budget: 'PRJ/team-a',
-          budgetFollowsDefault: true,
-        },
+        { id: 'sched_1', displayName: 'Daily summary', budget: 'PRJ/team-a' },
+        { id: 'sched_2', displayName: 'Weekly digest', budget: null },
       ],
     };
     const spy = vi
@@ -291,18 +251,14 @@ describe('scheduled-tasks.api', () => {
 
   it('saveScheduledTaskBudgets delegates with the request body wrapped', async () => {
     const response = {
-      defaultBudget: 'PRJ/team-a',
-      syncPending: false,
       updated: ['sched_2'],
+      repauseFailed: [],
       failed: [],
     };
     const spy = vi
       .spyOn(scheduledTasksApi, 'saveScheduledTaskBudgets')
       .mockResolvedValue(response);
-    const body = {
-      defaultBudget: 'PRJ/team-a',
-      tasks: [{ id: 'sched_2', budget: null }],
-    };
+    const body = { tasks: [{ id: 'sched_2', budget: null }] };
 
     const result = await saveScheduledTaskBudgets(body);
 

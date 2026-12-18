@@ -11,27 +11,12 @@ import {
   useAppConfig as useAppConfigMock,
   useFeatureFlag as useFeatureFlagMock,
 } from '../../../context/tests/app-config-context-mock';
-import {
-  holdBudgets,
-  makeBudget,
-} from '../../../context/tests/user-budgets-context-mock';
 import ScheduledTasksPage from '../ScheduledTasksPage';
 
 vi.mock(
   '../../../context/AppConfigContext',
   async () => import('../../../context/tests/app-config-context-mock'),
 );
-
-vi.mock(
-  '../../../context/UserBudgetsContext',
-  async () => import('../../../context/tests/user-budgets-context-mock'),
-);
-
-const useScheduledTaskBudgetRepairMock = vi.fn();
-vi.mock('../../../hooks/budgets/useScheduledTaskBudgetRepair', () => ({
-  useScheduledTaskBudgetRepair: (options: unknown) =>
-    useScheduledTaskBudgetRepairMock(options),
-}));
 
 const refetchMock = vi.fn();
 const setSearchQueryMock = vi.fn();
@@ -249,7 +234,6 @@ describe('ScheduledTasksPage', () => {
       refetch: refetchCredentialsMock,
     });
     useOfflineCredentialsAuthMock.mockReturnValue(makeAuthResult());
-    holdBudgets([makeBudget('ORG/personal'), makeBudget('PRJ/team-a')]);
   });
 
   it('renders a fallback instead of NotFound while app config is still loading', () => {
@@ -821,73 +805,5 @@ describe('ScheduledTasksPage — header typography', () => {
     expect(
       screen.getByText('subtitleClass:dial-small-text !mt-0.5'),
     ).toBeTruthy();
-  });
-
-  describe('budget repair', () => {
-    beforeEach(() => {
-      useFeatureFlagMock.mockReturnValue(true);
-    });
-
-    const lastRepairOptions = () =>
-      useScheduledTaskBudgetRepairMock.mock.lastCall?.[0] as {
-        isEnabled: boolean;
-        onRepaired: () => void;
-      };
-
-    const connectedGate = (overrides: Record<string, unknown> = {}) =>
-      useOfflineCredentialsGateMock.mockReturnValue({
-        status: 'hidden',
-        connect: undefined,
-        connected: true,
-        schedulerServiceConsent: 'signed_in',
-        refetch: refetchCredentialsMock,
-        ...overrides,
-      });
-
-    it('is enabled for a connected user with consent and two budgets', () => {
-      connectedGate();
-      renderScheduledTasksPage();
-
-      expect(lastRepairOptions().isEnabled).toBe(true);
-    });
-
-    it('refetches the list when a repair rewrote schedules', () => {
-      connectedGate();
-      renderScheduledTasksPage();
-
-      lastRepairOptions().onRepaired();
-
-      expect(refetchMock).toHaveBeenCalledOnce();
-    });
-
-    it.each([
-      ['the user is not connected', { connected: false, status: 'available' }],
-      ['the status check is still running', { status: 'checking' }],
-      [
-        'the administrator consent is missing',
-        { schedulerServiceConsent: 'signed_out' },
-      ],
-    ])('is not enabled while %s', (_name, overrides) => {
-      connectedGate(overrides);
-      renderScheduledTasksPage();
-
-      expect(lastRepairOptions().isEnabled).toBe(false);
-    });
-
-    it('is not enabled with a single budget', () => {
-      connectedGate();
-      holdBudgets([makeBudget('ORG/personal')]);
-      renderScheduledTasksPage();
-
-      expect(lastRepairOptions().isEnabled).toBe(false);
-    });
-
-    it('is not enabled while the Scheduled Tasks feature is off', () => {
-      connectedGate();
-      useFeatureFlagMock.mockReturnValue(false);
-      renderScheduledTasksPage();
-
-      expect(lastRepairOptions().isEnabled).toBe(false);
-    });
   });
 });

@@ -110,12 +110,9 @@ vi.mock('../../../context/ThemeContext', () => ({
 
 const getScheduledTaskMock = vi.fn();
 const updateScheduledTaskMock = vi.fn();
-const getScheduledTaskBudgetSummaryMock = vi.fn();
 vi.mock('../../../server-api/scheduled-tasks.api', () => ({
   getScheduledTask: (scheduleId: string) => getScheduledTaskMock(scheduleId),
   updateScheduledTask: (...args: unknown[]) => updateScheduledTaskMock(...args),
-  getScheduledTaskBudgetSummary: (...args: unknown[]) =>
-    getScheduledTaskBudgetSummaryMock(...args),
 }));
 
 const getApiErrorStatusMock = vi.fn();
@@ -602,11 +599,6 @@ describe('ScheduledTaskEditPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     holdBudgets([]);
-    getScheduledTaskBudgetSummaryMock.mockResolvedValue({
-      defaultBudget: null,
-      effectiveDefaultBudget: null,
-      syncPending: false,
-    });
     useFeatureFlagMock.mockReturnValue(true);
     useDeploymentsMock.mockReturnValue({
       items: [
@@ -1351,7 +1343,6 @@ describe('ScheduledTaskEditPage', () => {
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
         budget: 'ORG/personal',
-        budgetFollowsDefault: false,
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1369,8 +1360,7 @@ describe('ScheduledTaskEditPage', () => {
       holdBudgets([personal, teamA]);
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
-        budget: 'PRJ/team-a',
-        budgetFollowsDefault: true,
+        budget: null,
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1388,7 +1378,6 @@ describe('ScheduledTaskEditPage', () => {
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
         budget: 'ORG/personal',
-        budgetFollowsDefault: false,
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1410,7 +1399,6 @@ describe('ScheduledTaskEditPage', () => {
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
         budget: 'ORG/personal',
-        budgetFollowsDefault: false,
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1432,7 +1420,6 @@ describe('ScheduledTaskEditPage', () => {
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
         budget: 'PRJ/old',
-        budgetFollowsDefault: false,
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1450,7 +1437,6 @@ describe('ScheduledTaskEditPage', () => {
       getScheduledTaskMock.mockResolvedValue({
         ...baseTask,
         budget: 'ORG/personal',
-        budgetFollowsDefault: false,
       });
       updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
       renderEditPage();
@@ -1461,7 +1447,6 @@ describe('ScheduledTaskEditPage', () => {
       );
 
       expect(lastUpdateBody()).not.toHaveProperty('budget');
-      expect(getScheduledTaskBudgetSummaryMock).not.toHaveBeenCalled();
     });
   });
 

@@ -2571,23 +2571,9 @@ describe('ScheduledTaskDetailPage — completed state', () => {
         ),
       );
 
-    it('shows the Default budget with its title, cost object and neutral icon', async () => {
+    it('reads Default alone when the task follows Default', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ budget: 'PRJ/team-a', budgetFollowsDefault: true });
-      await screen.findByText('displayName:Daily summary');
-
-      expect(readBudget()).toMatchObject({
-        title: 'Team A',
-        costObject: 'PRJ',
-        icon: 'neutral',
-        prefix: SettingsI18nKeys.BudgetsDefaultOption,
-        suffix: '',
-      });
-    });
-
-    it('reads Default alone when the task follows Default but no budget resolves', async () => {
-      holdBudgets([personal, teamA]);
-      loadTask({ budget: null, budgetFollowsDefault: true });
+      loadTask({ budget: null });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toEqual({
@@ -2596,19 +2582,9 @@ describe('ScheduledTaskDetailPage — completed state', () => {
       });
     });
 
-    it('shows the raw id inside Default when the default budget is no longer held', async () => {
-      holdBudgets([personal, teamA]);
-      loadTask({ budget: 'PRJ/old', budgetFollowsDefault: true });
-      await screen.findByText('displayName:Daily summary');
-
-      const budget = readBudget();
-      expect(budget).toMatchObject({ title: 'PRJ/old', icon: 'neutral' });
-      expect(budget).not.toHaveProperty('costObject');
-    });
-
     it('shows an explicit held budget with a tinted icon and its cost object', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ budget: 'ORG/personal', budgetFollowsDefault: false });
+      loadTask({ budget: 'ORG/personal' });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toMatchObject({
@@ -2620,14 +2596,14 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('shows an explicit budget the user no longer holds as its raw id only', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ budget: 'PRJ/old', budgetFollowsDefault: false });
+      loadTask({ budget: 'PRJ/old' });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toEqual({ title: 'PRJ/old' });
     });
 
     it('passes no budget when the user holds none', async () => {
-      loadTask({ budget: 'ORG/personal', budgetFollowsDefault: false });
+      loadTask({ budget: 'ORG/personal' });
       await screen.findByText('displayName:Daily summary');
 
       expect(screen.getByText('budget:null')).toBeTruthy();
@@ -2643,7 +2619,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('passes the translated field label to the view', async () => {
       holdBudgets([personal]);
-      loadTask({ budget: 'ORG/personal', budgetFollowsDefault: false });
+      loadTask({ budget: 'ORG/personal' });
 
       expect(
         await screen.findByText(

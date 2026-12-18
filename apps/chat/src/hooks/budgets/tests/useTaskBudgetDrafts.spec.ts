@@ -9,12 +9,10 @@ import { useTaskBudgetDrafts } from '../useTaskBudgetDrafts';
 const task = (
   id: string,
   budget: string | null,
-  budgetFollowsDefault = budget === null,
 ): ScheduledTaskBudgetItemDto => ({
   id,
   displayName: `Task ${id}`,
   budget,
-  budgetFollowsDefault,
 });
 
 const held = (...ids: string[]) =>

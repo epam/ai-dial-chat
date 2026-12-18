@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createScheduledTasksService,
@@ -8,19 +7,21 @@ import {
   makeExternalServices,
   makeSchedulerConsent,
   makeUserBudgets,
-  makeUserConfig,
 } from './scheduled-tasks.fixtures';
 
-const HELD = ['PRJ/team-a', 'PRJ/team-b', 'PRJ/research', 'ORG/personal'];
-const BUCKET = 'bucket';
+const HELD = ['PRJ/team-a', 'PRJ/team-b', 'ORG/personal'];
 const SIGNED_OUT = makeExternalServices({
   authenticationType: 'DIAL_NATIVE',
   appLevelAuthStatus: 'SIGNED_OUT',
 });
 
 interface SentBody {
-  properties: { extra_headers: Record<string, string>; [key: string]: unknown };
-  metadata: Record<string, string>;
+  properties: {
+    dial: Record<string, unknown>;
+    extra_headers: Record<string, string>;
+    [key: string]: unknown;
+  };
+  metadata?: Record<string, unknown>;
   [key: string]: unknown;
 }
 
@@ -30,13 +31,13 @@ interface FakeSchedule {
   nextRunTime?: string | null;
   isDeleted?: boolean;
   headers?: Record<string, string>;
-  mark?: string;
+  dial?: Record<string, unknown> | null;
   runs?: Record<string, unknown>[];
   getStatus?: number;
   putStatus?: number;
   pauseStatus?: number;
   properties?: Record<string, unknown>;
-  metadata?: Record<string, unknown>;
+  metadata?: Record<string, unknown> | null;
   description?: string;
 }
 
@@ -44,16 +45,13 @@ const ACTIVE = '2027-01-01T09:00:00.000Z';
 const CRON = { cron: { fields: { minute: '0' } } };
 const DATE = { date: '2027-06-01T09:00:00.000Z' };
 
-const follower = (
+const task = (
   id: string,
-  budget?: string,
   overrides: Partial<FakeSchedule> = {},
 ): FakeSchedule => ({
   id,
   trigger: CRON,
   nextRunTime: ACTIVE,
-  headers: budget ? { 'X-DIAL-BUDGET': budget } : {},
-  mark: 'default',
   ...overrides,
 });
 
@@ -61,20 +59,20 @@ const explicit = (
   id: string,
   budget: string,
   overrides: Partial<FakeSchedule> = {},
-): FakeSchedule => ({
-  id,
-  trigger: CRON,
-  nextRunTime: ACTIVE,
-  headers: { 'X-DIAL-BUDGET': budget },
-  mark: 'explicit',
-  ...overrides,
-});
+): FakeSchedule =>
+  task(id, {
+    dial: { budget, create_conversation: true },
+    headers: { 'X-DIAL-BUDGET': budget },
+    ...overrides,
+  });
+
+const dflt = (id: string, overrides: Partial<FakeSchedule> = {}) =>
+  task(id, { dial: { budget: null, create_conversation: true }, ...overrides });
 
 const fired = (id: string): FakeSchedule => ({
   id,
   trigger: DATE,
   nextRunTime: null,
-  mark: 'default',
   runs: [
     {
       id: 'run_1',
@@ -94,14 +92,12 @@ const detailOf = (schedule: FakeSchedule) => ({
   timezone: 'Europe/Berlin',
   next_run_time: schedule.nextRunTime ?? null,
   is_deleted: schedule.isDeleted ?? false,
-  metadata: {
-    ...(schedule.mark ? { dial_chat_budget: schedule.mark } : {}),
-    ...schedule.metadata,
-  },
+  ...(schedule.metadata !== undefined ? { metadata: schedule.metadata } : {}),
   properties: {
     target_type: 'chat_completion',
     api_version: '2024-10-21',
     create_conversation: true,
+    ...(schedule.dial !== undefined ? { dial: schedule.dial } : {}),
     retry: { attempts: 3 },
     timeout: 30,
     extra_headers: schedule.headers ?? {},
@@ -169,7 +165,7 @@ const makeScheduler = (schedules: FakeSchedule[]) => {
         if (schedule.putStatus) return respond({}, schedule.putStatus);
         const sent = body as SentBody;
         schedule.headers = sent.properties.extra_headers;
-        schedule.mark = sent.metadata.dial_chat_budget;
+        schedule.dial = sent.properties.dial;
         schedule.nextRunTime = ACTIVE;
         return respond(detailOf(schedule));
       }
@@ -190,20 +186,14 @@ const makeScheduler = (schedules: FakeSchedule[]) => {
 const setup = ({
   schedules = [] as FakeSchedule[],
   held = HELD,
-  coreDefault = 'ORG/personal' as string | null,
-  storedDefault = null as string | null,
-  isPending = false,
   externalServices,
 }: {
   schedules?: FakeSchedule[];
   held?: string[];
-  coreDefault?: string | null;
-  storedDefault?: string | null;
-  isPending?: boolean;
   externalServices?: ReturnType<typeof makeExternalServices>;
 } = {}) => {
   const scheduler = makeScheduler(schedules);
-  const userConfig = makeUserConfig(storedDefault, isPending);
+  const userBudgets = makeUserBudgets(held, 'ORG/personal');
   const cacheManager = makeCacheManager();
   const service = createScheduledTasksService(
     makeDialClient(scheduler.fetchCore),
@@ -211,10 +201,9 @@ const setup = ({
     cacheManager as never,
     { resolveDeploymentItem: vi.fn() } as never,
     makeSchedulerConsent(externalServices) as never,
-    makeUserBudgets(held, coreDefault),
-    userConfig,
+    userBudgets,
   );
-  return { service, scheduler, userConfig, cacheManager, schedules };
+  return { service, scheduler, userBudgets, cacheManager, schedules };
 };
 
 const putOf = (scheduler: ReturnType<typeof makeScheduler>, id: string) =>
@@ -234,137 +223,56 @@ const isInvalidated = (cacheManager: ReturnType<typeof makeCacheManager>) =>
     ([key]) => key === 'scheduled-tasks:list-epoch:user-1',
   );
 
-describe('ScheduledTaskBudgetsService: summary', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('answers the stored default, the effective default and the live task count', async () => {
-    const { service } = setup({
-      storedDefault: 'PRJ/team-a',
-      schedules: [
-        ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => follower(id)),
-        fired('once_1'),
-        fired('once_2'),
-        { ...follower('gone'), isDeleted: true },
-      ],
-    });
-
-    expect(
-      await service.getScheduledTaskBudgetSummary('token', BUCKET, true),
-    ).toEqual({
-      defaultBudget: 'PRJ/team-a',
-      effectiveDefaultBudget: 'PRJ/team-a',
-      syncPending: false,
-      taskCount: 6,
-    });
-  });
-
-  it('keeps a revoked stored default as stored and resolves the effective one to the Core default', async () => {
-    const { service } = setup({ storedDefault: 'PRJ/old' });
-
-    expect(
-      await service.getScheduledTaskBudgetSummary('token', BUCKET),
-    ).toEqual({
-      defaultBudget: 'PRJ/old',
-      effectiveDefaultBudget: 'ORG/personal',
-      syncPending: false,
-    });
-  });
-
-  it('answers null for both defaults when nothing resolves and reports the pending flag', async () => {
-    const { service } = setup({ coreDefault: null, isPending: true });
-
-    expect(
-      await service.getScheduledTaskBudgetSummary('token', BUCKET),
-    ).toEqual({
-      defaultBudget: null,
-      effectiveDefaultBudget: null,
-      syncPending: true,
-    });
-  });
-
-  it('makes no DIAL Scheduler call without the task count', async () => {
-    const { service, scheduler } = setup({ schedules: [follower('a')] });
-
-    const summary = await service.getScheduledTaskBudgetSummary(
-      'token',
-      BUCKET,
-    );
-
-    expect(summary).not.toHaveProperty('taskCount');
-    expect(scheduler.fetchCore).not.toHaveBeenCalled();
-  });
-
-  it('pages the list by offset until a short page', async () => {
-    const schedules = Array.from({ length: 101 }, (_, index) =>
-      follower(`s${index}`),
-    );
-    const { service, scheduler } = setup({ schedules });
-
-    const summary = await service.getScheduledTaskBudgetSummary(
-      'token',
-      BUCKET,
-      true,
-    );
-
-    expect(summary.taskCount).toBe(101);
-    expect(
-      scheduler.callsOf('GET').filter((call) => call.path === '(list)'),
-    ).toHaveLength(2);
-  });
-});
-
 describe('ScheduledTaskBudgetsService: task list', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('lists the live tasks in list order with their budgets', async () => {
-    const { service } = setup({
-      storedDefault: 'PRJ/team-a',
+  it('lists the live tasks in list order with their budgets, null for Default, and reads no DIAL Core budgets', async () => {
+    const { service, userBudgets } = setup({
       schedules: [
-        follower('s1', 'PRJ/team-a'),
+        dflt('s1'),
         explicit('s2', 'ORG/personal'),
-        explicit('s3', 'PRJ/team-b'),
+        task('s3', { headers: { 'x-dial-budget': 'PRJ/team-b' } }),
+        task('s4'),
       ],
     });
 
-    expect(await service.listScheduledTaskBudgets('token', BUCKET)).toEqual({
-      effectiveDefaultBudget: 'PRJ/team-a',
+    expect(await service.listScheduledTaskBudgets('token')).toEqual({
       tasks: [
-        {
-          id: 's1',
-          displayName: 'Task s1',
-          budget: 'PRJ/team-a',
-          budgetFollowsDefault: true,
-        },
-        {
-          id: 's2',
-          displayName: 'Task s2',
-          budget: 'ORG/personal',
-          budgetFollowsDefault: false,
-        },
-        {
-          id: 's3',
-          displayName: 'Task s3',
-          budget: 'PRJ/team-b',
-          budgetFollowsDefault: false,
-        },
+        { id: 's1', displayName: 'Task s1', budget: null },
+        { id: 's2', displayName: 'Task s2', budget: 'ORG/personal' },
+        { id: 's3', displayName: 'Task s3', budget: 'PRJ/team-b' },
+        { id: 's4', displayName: 'Task s4', budget: null },
       ],
     });
+    expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
+  });
+
+  it('pages the list by offset until a short page', async () => {
+    const schedules = Array.from({ length: 101 }, (_, index) =>
+      dflt(`s${index}`),
+    );
+    const { service, scheduler } = setup({ schedules });
+
+    const { tasks } = await service.listScheduledTaskBudgets('token');
+
+    expect(tasks).toHaveLength(101);
+    expect(
+      scheduler.callsOf('GET').filter((call) => call.path === '(list)'),
+    ).toHaveLength(2);
   });
 
   it('drops a fired one-time task and a deleted one without reading them', async () => {
     const { service, scheduler } = setup({
       schedules: [
-        follower('live'),
+        dflt('live'),
         fired('once'),
-        { ...follower('gone'), isDeleted: true },
+        { ...dflt('gone'), isDeleted: true },
       ],
     });
 
-    const { tasks } = await service.listScheduledTaskBudgets('token', BUCKET);
+    const { tasks } = await service.listScheduledTaskBudgets('token');
 
     expect(tasks.map(({ id }) => id)).toEqual(['live']);
     expect(scheduler.calls.map((call) => call.path)).not.toContain('once');
@@ -376,22 +284,20 @@ describe('ScheduledTaskBudgetsService: task list', () => {
 
   it('lists a one-time task that was paused before it fired', async () => {
     const { service } = setup({
-      schedules: [
-        { ...follower('once'), trigger: DATE, nextRunTime: null, runs: [] },
-      ],
+      schedules: [{ ...dflt('once'), trigger: DATE, nextRunTime: null }],
     });
 
-    const { tasks } = await service.listScheduledTaskBudgets('token', BUCKET);
+    const { tasks } = await service.listScheduledTaskBudgets('token');
 
     expect(tasks.map(({ id }) => id)).toEqual(['once']);
   });
 
   it('lists a paused recurring task whose window is still open', async () => {
     const { service } = setup({
-      schedules: [follower('cron', undefined, { nextRunTime: null })],
+      schedules: [dflt('cron', { nextRunTime: null })],
     });
 
-    const { tasks } = await service.listScheduledTaskBudgets('token', BUCKET);
+    const { tasks } = await service.listScheduledTaskBudgets('token');
 
     expect(tasks.map(({ id }) => id)).toEqual(['cron']);
   });
@@ -399,17 +305,17 @@ describe('ScheduledTaskBudgetsService: task list', () => {
   it('drops a recurring task whose window has closed', async () => {
     const { service } = setup({
       schedules: [
-        follower('expired', undefined, {
+        dflt('expired', {
           nextRunTime: null,
           trigger: {
             cron: { fields: { minute: '0' }, end_date: '2020-01-01T00:00:00Z' },
           },
         }),
-        follower('live'),
+        dflt('live'),
       ],
     });
 
-    const { tasks } = await service.listScheduledTaskBudgets('token', BUCKET);
+    const { tasks } = await service.listScheduledTaskBudgets('token');
 
     expect(tasks.map(({ id }) => id)).toEqual(['live']);
   });
@@ -417,27 +323,20 @@ describe('ScheduledTaskBudgetsService: task list', () => {
   it('fails the whole request when one schedule cannot be read', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { service } = setup({
-      schedules: [
-        follower('ok'),
-        follower('broken', undefined, { getStatus: 500 }),
-      ],
+      schedules: [dflt('ok'), dflt('broken', { getStatus: 500 })],
     });
 
     await expect(
-      service.listScheduledTaskBudgets('token', BUCKET),
-    ).rejects.toMatchObject({
-      status: 502,
-    });
+      service.listScheduledTaskBudgets('token'),
+    ).rejects.toMatchObject({ status: 502 });
   });
 
   it('reads at most four schedules at once', async () => {
     const { service, scheduler } = setup({
-      schedules: Array.from({ length: 12 }, (_, index) =>
-        follower(`s${index}`),
-      ),
+      schedules: Array.from({ length: 12 }, (_, index) => dflt(`s${index}`)),
     });
 
-    await service.listScheduledTaskBudgets('token', BUCKET);
+    await service.listScheduledTaskBudgets('token');
 
     expect(scheduler.maxInFlight()).toBeLessThanOrEqual(4);
     expect(scheduler.maxInFlight()).toBeGreaterThan(1);
@@ -449,431 +348,112 @@ describe('ScheduledTaskBudgetsService: save', () => {
     vi.restoreAllMocks();
   });
 
-  it('rewrites the followers when the tasks default changes and leaves explicit tasks alone', async () => {
-    const { service, scheduler, userConfig, cacheManager } = setup({
-      storedDefault: 'PRJ/team-a',
-      schedules: [
-        follower('sched_1', 'PRJ/team-a'),
-        explicit('sched_2', 'ORG/personal'),
-      ],
+  const save = (
+    service: ReturnType<typeof setup>['service'],
+    tasks: { id: string; budget: string | null }[],
+  ) => service.saveScheduledTaskBudgets('user-1', 'token', { tasks });
+
+  it('writes an explicit budget to dial and the header and answers the per-task result', async () => {
+    const { service, scheduler, cacheManager } = setup({
+      schedules: [dflt('sched_2')],
     });
 
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        defaultBudget: 'PRJ/research',
-      },
-    );
+    const result = await save(service, [
+      { id: 'sched_2', budget: 'PRJ/team-a' },
+    ]);
 
     expect(result).toEqual({
-      defaultBudget: 'PRJ/research',
-      syncPending: false,
-      updated: ['sched_1'],
+      updated: ['sched_2'],
+      repauseFailed: [],
       failed: [],
     });
-    expect(userConfig.updateBudgets).toHaveBeenCalledWith(
-      { scheduledTasksDefault: 'PRJ/research' },
-      'token',
-      BUCKET,
-    );
-    expect(sentBodyOf(scheduler, 'sched_1').properties.extra_headers).toEqual({
-      'X-DIAL-BUDGET': 'PRJ/research',
+    const sent = sentBodyOf(scheduler, 'sched_2');
+    expect(sent.properties.dial).toEqual({
+      budget: 'PRJ/team-a',
+      create_conversation: true,
     });
-    expect(sentBodyOf(scheduler, 'sched_1').metadata.dial_chat_budget).toBe(
-      'default',
-    );
-    expect(putOf(scheduler, 'sched_2')).toBeUndefined();
+    expect(sent.properties.create_conversation).toBe(true);
+    expect(sent.properties.extra_headers).toEqual({
+      'X-DIAL-BUDGET': 'PRJ/team-a',
+    });
     expect(isInvalidated(cacheManager)).toBe(true);
   });
 
-  it('moves the followers to the Core default for an empty body while no tasks default is stored', async () => {
-    const { service, scheduler } = setup({
-      coreDefault: 'PRJ/team-a',
+  it('resets a task to Default: null dial budget, budget header removed, other headers kept, no Core read', async () => {
+    const { service, scheduler, userBudgets } = setup({
       schedules: [
-        follower('s1', 'ORG/personal'),
-        follower('s2', 'PRJ/team-a'),
-        follower('s3'),
-        explicit('s4', 'ORG/personal'),
+        explicit('sched_2', 'ORG/personal', {
+          headers: { 'X-DIAL-BUDGET': 'ORG/personal', 'X-Trace': '1' },
+        }),
       ],
     });
 
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {},
-    );
-
-    expect(result.updated.sort()).toEqual(['s1', 's3']);
-    expect(sentBodyOf(scheduler, 's1').properties.extra_headers).toEqual({
-      'X-DIAL-BUDGET': 'PRJ/team-a',
-    });
-  });
-
-  it('writes an explicit change of one task with the explicit mark', async () => {
-    const { service, scheduler } = setup({
-      schedules: [explicit('sched_2', 'ORG/personal')],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        tasks: [{ id: 'sched_2', budget: 'PRJ/team-a' }],
-      },
-    );
+    const result = await save(service, [{ id: 'sched_2', budget: null }]);
 
     expect(result.updated).toEqual(['sched_2']);
     const sent = sentBodyOf(scheduler, 'sched_2');
-    expect(sent.properties.extra_headers).toEqual({
-      'X-DIAL-BUDGET': 'PRJ/team-a',
-    });
-    expect(sent.metadata.dial_chat_budget).toBe('explicit');
+    expect(sent.properties.dial.budget).toBeNull();
+    expect(sent.properties.extra_headers).toEqual({ 'X-Trace': '1' });
+    expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
   });
 
-  it('resets a task to Default with the effective default', async () => {
+  it('removes a legacy budget header stored in lower case when resetting', async () => {
     const { service, scheduler } = setup({
-      schedules: [explicit('sched_2', 'PRJ/team-a')],
+      schedules: [task('s1', { headers: { 'x-dial-budget': 'ORG/personal' } })],
     });
 
-    await service.saveScheduledTaskBudgets('user-1', 'token', BUCKET, {
-      tasks: [{ id: 'sched_2', budget: null }],
-    });
+    await save(service, [{ id: 's1', budget: null }]);
 
-    const sent = sentBodyOf(scheduler, 'sched_2');
-    expect(sent.properties.extra_headers).toEqual({
-      'X-DIAL-BUDGET': 'ORG/personal',
-    });
-    expect(sent.metadata.dial_chat_budget).toBe('default');
+    expect(sentBodyOf(scheduler, 's1').properties.extra_headers).toEqual({});
   });
 
-  it('clears the stored default with null and moves followers to the Core default', async () => {
-    const { service, userConfig, scheduler } = setup({
-      storedDefault: 'PRJ/team-a',
-      schedules: [follower('s1', 'PRJ/team-a')],
+  it('checks all explicit budgets with one Core read', async () => {
+    const { service, userBudgets } = setup({
+      schedules: [dflt('a'), dflt('b'), dflt('c')],
     });
 
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        defaultBudget: null,
-      },
-    );
-
-    expect(result.defaultBudget).toBeNull();
-    expect(userConfig.updateBudgets).toHaveBeenCalledWith(
-      { scheduledTasksDefault: null },
-      'token',
-      BUCKET,
-    );
-    expect(sentBodyOf(scheduler, 's1').properties.extra_headers).toEqual({
-      'X-DIAL-BUDGET': 'ORG/personal',
-    });
-  });
-
-  it('reports a Scheduler 403 as signInRequired, writes the others, and sets the pending flag', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { service, userConfig } = setup({
-      storedDefault: 'PRJ/team-a',
-      schedules: [
-        follower('ok', 'PRJ/team-a'),
-        follower('blocked', 'PRJ/team-a', { putStatus: 403 }),
-      ],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        defaultBudget: 'PRJ/research',
-      },
-    );
-
-    expect(result.updated).toEqual(['ok']);
-    expect(result.failed).toEqual([{ id: 'blocked', code: 'signInRequired' }]);
-    expect(result.syncPending).toBe(true);
-    expect(userConfig.updateBudgets).toHaveBeenLastCalledWith(
-      { scheduledTasksSyncPending: true },
-      'token',
-      BUCKET,
-    );
-  });
-
-  it.each([
-    [502, 'signInStateUnknown'],
-    [404, 'notFound'],
-    [409, 'notFound'],
-    [400, 'upstreamError'],
-  ])('maps a Scheduler %i on the PUT to %s', async (status, code) => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { service } = setup({
-      schedules: [explicit('s1', 'ORG/personal', { putStatus: status })],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        tasks: [{ id: 's1', budget: 'PRJ/team-a' }],
-      },
-    );
-
-    expect(result.failed).toEqual([{ id: 's1', code }]);
-    expect(result.updated).toEqual([]);
-  });
-
-  it('does not set the pending flag for a failure that is not a sign-in problem', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { service, userConfig } = setup({
-      schedules: [explicit('s1', 'ORG/personal', { putStatus: 404 })],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        tasks: [{ id: 's1', budget: 'PRJ/team-a' }],
-      },
-    );
-
-    expect(result.syncPending).toBe(false);
-    expect(userConfig.updateBudgets).not.toHaveBeenCalled();
-  });
-
-  it('keeps a paused recurring task paused after the rewrite', async () => {
-    const { service, scheduler } = setup({
-      storedDefault: 'PRJ/team-a',
-      schedules: [follower('paused', 'PRJ/team-a', { nextRunTime: null })],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        defaultBudget: 'PRJ/research',
-      },
-    );
-
-    expect(result.updated).toEqual(['paused']);
-    const order = scheduler.calls
-      .filter((call) => call.method !== 'GET')
-      .map((call) => `${call.method} ${call.path}`);
-    expect(order).toEqual(['PUT paused', 'POST paused/pause']);
-  });
-
-  it('reports repauseFailed when the task could not be paused again, and still counts the write', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { service, cacheManager } = setup({
-      storedDefault: 'PRJ/team-a',
-      schedules: [
-        follower('paused', 'PRJ/team-a', {
-          nextRunTime: null,
-          pauseStatus: 502,
-        }),
-      ],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        defaultBudget: 'PRJ/research',
-      },
-    );
-
-    expect(result.failed).toEqual([{ id: 'paused', code: 'repauseFailed' }]);
-    expect(result.updated).toEqual([]);
-    expect(isInvalidated(cacheManager)).toBe(true);
-  });
-
-  it('never calls the Scheduler for a fired one-time task', async () => {
-    const { service, scheduler } = setup({
-      storedDefault: 'PRJ/team-a',
-      schedules: [fired('once')],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        defaultBudget: 'PRJ/research',
-      },
-    );
-
-    expect(result.updated).toEqual([]);
-    expect(scheduler.calls.filter((call) => call.path === 'once')).toEqual([]);
-    expect(scheduler.callsOf('PUT')).toEqual([]);
-  });
-
-  it('reports a named task that is not a live schedule as notFound', async () => {
-    const { service } = setup({ schedules: [fired('once')] });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        tasks: [
-          { id: 'once', budget: 'PRJ/team-a' },
-          { id: 'missing', budget: null },
-        ],
-      },
-    );
-
-    expect(result.failed).toEqual([
-      { id: 'once', code: 'notFound' },
-      { id: 'missing', code: 'notFound' },
+    await save(service, [
+      { id: 'a', budget: 'PRJ/team-a' },
+      { id: 'b', budget: 'PRJ/team-a' },
+      { id: 'c', budget: 'PRJ/team-b' },
     ]);
+
+    expect(userBudgets.getUserBudgets).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a default the caller does not hold and writes nothing', async () => {
-    const { service, scheduler, userConfig, cacheManager } = setup({
-      schedules: [follower('s1', 'ORG/personal')],
-    });
-
-    await expect(
-      service.saveScheduledTaskBudgets('user-1', 'token', BUCKET, {
-        defaultBudget: 'PRJ/other',
-      }),
-    ).rejects.toMatchObject({
-      response: { code: 'scheduledTaskBudgetNotHeld' },
-    });
-
-    expect(userConfig.updateBudgets).not.toHaveBeenCalled();
-    expect(scheduler.fetchCore).not.toHaveBeenCalled();
-    expect(isInvalidated(cacheManager)).toBe(false);
-  });
-
-  it('refuses a task budget the caller does not hold before writing anything', async () => {
-    const { service, scheduler, userConfig } = setup({
-      schedules: [explicit('s1', 'ORG/personal')],
-    });
-
-    await expect(
-      service.saveScheduledTaskBudgets('user-1', 'token', BUCKET, {
-        defaultBudget: 'PRJ/team-a',
-        tasks: [{ id: 's1', budget: 'PRJ/other' }],
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-
-    expect(userConfig.updateBudgets).not.toHaveBeenCalled();
-    expect(scheduler.fetchCore).not.toHaveBeenCalled();
-  });
-
-  it('answers 403 for a body with changes when the administrator consent is missing', async () => {
-    const { service, scheduler, userConfig } = setup({
-      externalServices: SIGNED_OUT,
-      schedules: [follower('s1')],
-    });
-
-    await expect(
-      service.saveScheduledTaskBudgets('user-1', 'token', BUCKET, {
-        defaultBudget: 'PRJ/team-a',
-      }),
-    ).rejects.toMatchObject({
-      response: { code: 'scheduledTaskAdminConsentRequired' },
-    });
-
-    expect(scheduler.fetchCore).not.toHaveBeenCalled();
-    expect(userConfig.updateBudgets).not.toHaveBeenCalled();
-  });
-
-  it('records the pending repair for an empty body when the administrator consent is missing', async () => {
-    const { service, scheduler, userConfig, cacheManager } = setup({
-      externalServices: SIGNED_OUT,
-      storedDefault: 'PRJ/team-a',
-      schedules: [follower('s1')],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {},
-    );
-
-    expect(result).toEqual({
-      defaultBudget: 'PRJ/team-a',
-      syncPending: true,
-      updated: [],
-      failed: [],
-    });
-    expect(userConfig.updateBudgets).toHaveBeenCalledWith(
-      { scheduledTasksSyncPending: true },
-      'token',
-      BUCKET,
-    );
-    expect(scheduler.fetchCore).not.toHaveBeenCalled();
-    expect(isInvalidated(cacheManager)).toBe(false);
-  });
-
-  it('clears the pending flag when a later empty save repairs every stale follower', async () => {
-    const { service, userConfig } = setup({
-      isPending: true,
-      coreDefault: 'PRJ/team-a',
-      schedules: [follower('s1', 'ORG/personal')],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {},
-    );
-
-    expect(result.syncPending).toBe(false);
-    expect(result.updated).toEqual(['s1']);
-    expect(userConfig.updateBudgets).toHaveBeenLastCalledWith(
-      { scheduledTasksSyncPending: false },
-      'token',
-      BUCKET,
-    );
-  });
-
-  it('keeps the pending flag when a failure remains that is not a sign-in problem', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { service, userConfig } = setup({
-      isPending: true,
-      coreDefault: 'PRJ/team-a',
-      schedules: [follower('s1', 'ORG/personal', { putStatus: 409 })],
-    });
-
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {},
-    );
-
-    expect(result.syncPending).toBe(true);
-    expect(userConfig.updateBudgets).not.toHaveBeenCalled();
-  });
-
-  it('strips the legacy url and keeps every other stored field and metadata key', async () => {
+  it('writes only the named tasks', async () => {
     const { service, scheduler } = setup({
-      coreDefault: 'PRJ/team-a',
+      schedules: [dflt('sched_1'), dflt('sched_2'), dflt('sched_3')],
+    });
+
+    await save(service, [{ id: 'sched_2', budget: 'PRJ/team-a' }]);
+
+    expect(scheduler.callsOf('PUT').map((call) => call.path)).toEqual([
+      'sched_2',
+    ]);
+    expect(scheduler.callsOf('GET').map((call) => call.path)).not.toContain(
+      '(list)',
+    );
+  });
+
+  it('strips the legacy url and keeps every other stored field, header and metadata key', async () => {
+    const { service, scheduler } = setup({
       schedules: [
-        follower('s1', 'ORG/personal', {
+        explicit('s1', 'ORG/personal', {
           description: 'Weekly',
           metadata: { other: 'x' },
           headers: { 'X-DIAL-BUDGET': 'ORG/personal', 'X-Custom': 'keep' },
-          properties: { url: 'http://legacy/chat' },
+          properties: { url: 'http://legacy/chat', unmodelled: { a: 1 } },
+          dial: {
+            budget: 'ORG/personal',
+            create_conversation: true,
+            future: 'kept',
+          },
         }),
       ],
     });
 
-    await service.saveScheduledTaskBudgets('user-1', 'token', BUCKET, {});
+    await save(service, [{ id: 's1', budget: 'PRJ/team-a' }]);
 
     const sent = sentBodyOf(scheduler, 's1');
     expect(sent.properties).not.toHaveProperty('url');
@@ -883,93 +463,210 @@ describe('ScheduledTaskBudgetsService: save', () => {
       description: 'Weekly',
       trigger: CRON,
       timezone: 'Europe/Berlin',
-      metadata: { dial_chat_budget: 'default', other: 'x' },
+      metadata: { other: 'x' },
       properties: {
         target_type: 'chat_completion',
         api_version: '2024-10-21',
         create_conversation: true,
+        dial: {
+          budget: 'PRJ/team-a',
+          create_conversation: true,
+          future: 'kept',
+        },
         retry: { attempts: 3 },
         timeout: 30,
         extra_headers: { 'X-Custom': 'keep', 'X-DIAL-BUDGET': 'PRJ/team-a' },
         payload: { stream: true, messages: [], model: 'model' },
+        unmodelled: { a: 1 },
       },
     });
   });
 
-  it('writes at most four schedules at once', async () => {
-    const { service, scheduler } = setup({
-      coreDefault: 'PRJ/team-a',
-      schedules: Array.from({ length: 12 }, (_, index) =>
-        follower(`s${index}`, 'ORG/personal'),
-      ),
+  it('sends no metadata when the stored schedule has none', async () => {
+    const { service, scheduler } = setup({ schedules: [dflt('s1')] });
+
+    await save(service, [{ id: 's1', budget: 'PRJ/team-a' }]);
+
+    expect(sentBodyOf(scheduler, 's1')).not.toHaveProperty('metadata');
+  });
+
+  it('reports a Scheduler 403 as signInRequired and writes the others', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { service } = setup({
+      schedules: [dflt('ok'), dflt('blocked', { putStatus: 403 })],
     });
 
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {},
+    const result = await save(service, [
+      { id: 'ok', budget: 'PRJ/team-a' },
+      { id: 'blocked', budget: 'PRJ/team-a' },
+    ]);
+
+    expect(result.updated).toEqual(['ok']);
+    expect(result.failed).toEqual([{ id: 'blocked', code: 'signInRequired' }]);
+  });
+
+  it.each([502, 404, 409, 400])(
+    'maps a Scheduler %i on the PUT to upstreamError',
+    async (status) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const { service } = setup({
+        schedules: [dflt('s1', { putStatus: status })],
+      });
+
+      const result = await save(service, [{ id: 's1', budget: 'PRJ/team-a' }]);
+
+      expect(result.failed).toEqual([{ id: 's1', code: 'upstreamError' }]);
+      expect(result.updated).toEqual([]);
+    },
+  );
+
+  it('maps a Scheduler 403 on the GET to signInRequired', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { service, scheduler } = setup({
+      schedules: [dflt('s1', { getStatus: 403 })],
+    });
+
+    const result = await save(service, [{ id: 's1', budget: null }]);
+
+    expect(result.failed).toEqual([{ id: 's1', code: 'signInRequired' }]);
+    expect(scheduler.callsOf('PUT')).toEqual([]);
+  });
+
+  it('keeps a paused recurring task paused after the rewrite', async () => {
+    const { service, scheduler } = setup({
+      schedules: [dflt('paused', { nextRunTime: null })],
+    });
+
+    const result = await save(service, [
+      { id: 'paused', budget: 'PRJ/team-a' },
+    ]);
+
+    expect(result).toEqual({
+      updated: ['paused'],
+      repauseFailed: [],
+      failed: [],
+    });
+    const order = scheduler.calls
+      .filter((call) => call.method !== 'GET')
+      .map((call) => `${call.method} ${call.path}`);
+    expect(order).toEqual(['PUT paused', 'POST paused/pause']);
+  });
+
+  it('reports a failed re-pause in updated and repauseFailed, not in failed, and invalidates the cache', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { service, cacheManager } = setup({
+      schedules: [dflt('paused', { nextRunTime: null, pauseStatus: 502 })],
+    });
+
+    const result = await save(service, [
+      { id: 'paused', budget: 'PRJ/team-a' },
+    ]);
+
+    expect(result).toEqual({
+      updated: ['paused'],
+      repauseFailed: ['paused'],
+      failed: [],
+    });
+    expect(isInvalidated(cacheManager)).toBe(true);
+  });
+
+  it('never writes a fired one-time task and reports it as upstreamError', async () => {
+    const { service, scheduler } = setup({ schedules: [fired('once')] });
+
+    const result = await save(service, [{ id: 'once', budget: 'PRJ/team-a' }]);
+
+    expect(result.updated).toEqual([]);
+    expect(result.failed).toEqual([{ id: 'once', code: 'upstreamError' }]);
+    expect(scheduler.callsOf('PUT')).toEqual([]);
+  });
+
+  it('never writes a deleted task and reports a missing one as upstreamError', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { service, scheduler } = setup({
+      schedules: [{ ...dflt('gone'), isDeleted: true }],
+    });
+
+    const result = await save(service, [
+      { id: 'gone', budget: null },
+      { id: 'missing', budget: null },
+    ]);
+
+    expect(result.failed).toEqual([
+      { id: 'gone', code: 'upstreamError' },
+      { id: 'missing', code: 'upstreamError' },
+    ]);
+    expect(scheduler.callsOf('PUT')).toEqual([]);
+  });
+
+  it('does not invalidate the list cache when nothing was written', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { service, cacheManager } = setup({
+      schedules: [dflt('s1', { putStatus: 400 })],
+    });
+
+    await save(service, [{ id: 's1', budget: null }]);
+
+    expect(isInvalidated(cacheManager)).toBe(false);
+  });
+
+  it('refuses a budget the caller does not hold and writes nothing', async () => {
+    const { service, scheduler, cacheManager } = setup({
+      schedules: [dflt('s1'), dflt('s2')],
+    });
+
+    await expect(
+      save(service, [
+        { id: 's1', budget: 'PRJ/team-a' },
+        { id: 's2', budget: 'PRJ/other' },
+      ]),
+    ).rejects.toMatchObject({
+      response: { code: 'scheduledTaskBudgetNotHeld', field: 'budget' },
+    });
+
+    expect(scheduler.fetchCore).not.toHaveBeenCalled();
+    expect(isInvalidated(cacheManager)).toBe(false);
+  });
+
+  it('answers 403 scheduledTaskAdminConsentRequired and writes nothing when the consent is missing', async () => {
+    const { service, scheduler, userBudgets } = setup({
+      externalServices: SIGNED_OUT,
+      schedules: [dflt('s1')],
+    });
+
+    await expect(
+      save(service, [{ id: 's1', budget: 'PRJ/team-a' }]),
+    ).rejects.toMatchObject({
+      response: { code: 'scheduledTaskAdminConsentRequired' },
+    });
+
+    expect(scheduler.fetchCore).not.toHaveBeenCalled();
+    expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
+  });
+
+  it('writes at most four schedules at once', async () => {
+    const { service, scheduler } = setup({
+      schedules: Array.from({ length: 12 }, (_, index) => dflt(`s${index}`)),
+    });
+
+    const result = await save(
+      service,
+      Array.from({ length: 12 }, (_, index) => ({
+        id: `s${index}`,
+        budget: 'PRJ/team-a',
+      })),
     );
 
     expect(result.updated).toHaveLength(12);
     expect(scheduler.maxInFlight()).toBeLessThanOrEqual(4);
   });
 
-  it('reports a schedule that cannot be read while planning and sets the pending flag for a sign-in failure', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { service } = setup({
-      coreDefault: 'PRJ/team-a',
-      schedules: [
-        follower('ok', 'ORG/personal'),
-        follower('broken', 'ORG/personal', { getStatus: 500 }),
-      ],
-    });
+  it('is safe to repeat: a second identical save writes the same absolute value', async () => {
+    const { service, scheduler } = setup({ schedules: [dflt('s1')] });
 
-    const result = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {},
-    );
+    await save(service, [{ id: 's1', budget: 'PRJ/team-a' }]);
+    await save(service, [{ id: 's1', budget: 'PRJ/team-a' }]);
 
-    expect(result.updated).toEqual(['ok']);
-    expect(result.failed).toEqual([
-      { id: 'broken', code: 'signInStateUnknown' },
-    ]);
-    expect(result.syncPending).toBe(true);
-  });
-
-  it('is safe to repeat: a second identical save writes nothing', async () => {
-    const { service, scheduler } = setup({
-      storedDefault: 'PRJ/team-a',
-      schedules: [follower('s1', 'PRJ/team-a')],
-    });
-
-    await service.saveScheduledTaskBudgets('user-1', 'token', BUCKET, {
-      defaultBudget: 'PRJ/research',
-    });
-    const putsAfterFirst = scheduler.callsOf('PUT').length;
-    const second = await service.saveScheduledTaskBudgets(
-      'user-1',
-      'token',
-      BUCKET,
-      {
-        defaultBudget: 'PRJ/research',
-      },
-    );
-
-    expect(putsAfterFirst).toBe(1);
-    expect(second.updated).toEqual([]);
-    expect(scheduler.callsOf('PUT')).toHaveLength(1);
-  });
-
-  it('does not invalidate the list cache when nothing was written', async () => {
-    const { service, cacheManager } = setup({
-      schedules: [follower('s1', 'ORG/personal')],
-    });
-
-    await service.saveScheduledTaskBudgets('user-1', 'token', BUCKET, {});
-
-    expect(isInvalidated(cacheManager)).toBe(false);
+    const [first, second] = scheduler.callsOf('PUT');
+    expect(second.body).toEqual(first.body);
   });
 });

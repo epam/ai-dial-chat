@@ -111,25 +111,17 @@ export class ScheduledTaskDto {
   })
   @IsOptional()
   skillUrls?: string[];
+
   @ApiPropertyOptional({
     type: String,
     nullable: true,
     example: 'PRJ/team-a',
     description:
-      'The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties.',
+      "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.",
   })
   @IsOptional()
   @IsString()
   budget?: string | null;
-
-  @ApiPropertyOptional({
-    example: false,
-    description:
-      'True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items.',
-  })
-  @IsOptional()
-  @IsBoolean()
-  budgetFollowsDefault?: boolean;
 
   @ApiPropertyOptional({
     example: true,

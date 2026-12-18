@@ -1,4 +1,3 @@
-import type { ScheduledTaskBudgetSummaryDto } from '@epam/ai-dial-chat-api-client';
 import {
   getScheduledTasksLoginRetryState,
   isSchedulerConsentMissing,
@@ -7,14 +6,17 @@ import {
   resolveScheduledTasksLoginBannerState,
   type ScheduledTasksLoginBannerState,
 } from '@epam/ai-dial-chat-hooks/offline-credentials';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveScheduledTaskBudgets } from '../../server-api/scheduled-tasks.api';
 import { ScheduledTasksRowAccess } from '../../types/budget-assignments';
 import { OFFLINE_CREDENTIALS_LOGIN_ANNOUNCEMENT_KEYS } from '../../utils/offline-credentials-announcements';
 import { useOfflineCredentialsAuth } from '../offlineCredentials/useOfflineCredentialsAuth';
 import { useOfflineCredentialsGate } from '../offlineCredentials/useOfflineCredentialsGate';
-import { useScheduledTaskBudgetSummary } from './useScheduledTaskBudgetSummary';
+import {
+  useScheduledTaskBudgetSummary,
+  type ScheduledTaskBudgetSummary,
+} from './useScheduledTaskBudgetSummary';
 
 /** Inputs of `useScheduledTasksBudgetAssignment`. */
 export interface ScheduledTasksBudgetAssignmentOptions {
@@ -27,7 +29,7 @@ export interface ScheduledTasksBudgetAssignment {
   /** What the row can do right now. */
   access: ScheduledTasksRowAccess;
   /** The summary last read; `undefined` until one succeeds. */
-  summary: ScheduledTaskBudgetSummaryDto | undefined;
+  summary: ScheduledTaskBudgetSummary | undefined;
   /** Number of live scheduled tasks; `0` while unknown. */
   taskCount: number;
   /** Whether the administrator's consent for the scheduler is missing. */
@@ -38,15 +40,15 @@ export interface ScheduledTasksBudgetAssignment {
   liveAnnouncement: string;
   /** Starts the sign-in; `undefined` when no offline OAuth client is available. */
   onLogIn: (() => void) | undefined;
-  /** Saves the tasks default and the per-task choices; an empty body only repairs Default tasks. */
+  /** Saves the per-task choices. */
   saveBudgets: typeof saveScheduledTaskBudgets;
   /** Reads the offline-credentials status and the summary again. */
   reload: () => void;
 }
 
 /**
- * Reads the Scheduled tasks summary and the scheduler access for the Settings dialog, derives
- * what the row can do, and repairs Default tasks left pending once the row is editable.
+ * Reads the Scheduled tasks summary and the scheduler access for the Settings dialog and derives
+ * what the row can do.
  * @param options - whether the row exists for this user
  */
 export const useScheduledTasksBudgetAssignment = ({
@@ -65,9 +67,6 @@ export const useScheduledTasksBudgetAssignment = ({
     reload: reloadSummary,
   } = useScheduledTaskBudgetSummary({ includeTaskCount: true, isEnabled });
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
-  const repairedSummaryRef = useRef<ScheduledTaskBudgetSummaryDto | undefined>(
-    undefined,
-  );
 
   useEffect(() => {
     setLiveAnnouncement(
@@ -113,18 +112,6 @@ export const useScheduledTasksBudgetAssignment = ({
     }
     return ScheduledTasksRowAccess.Editable;
   }, [isLoading, summaryError, taskCount, isLimitedAccess, loginBannerState]);
-
-  useEffect(() => {
-    if (
-      access !== ScheduledTasksRowAccess.Editable ||
-      !summary?.syncPending ||
-      repairedSummaryRef.current === summary
-    ) {
-      return;
-    }
-    repairedSummaryRef.current = summary;
-    void saveScheduledTaskBudgets({}).catch(() => undefined);
-  }, [access, summary]);
 
   const onLogIn = gate.connect ? logIn : undefined;
   const { refetch: refetchStatus } = gate;

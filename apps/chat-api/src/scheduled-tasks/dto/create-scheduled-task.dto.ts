@@ -114,7 +114,7 @@ export class CreateScheduledTaskBodyDto {
     maxLength: BUDGET_MAX_LENGTH,
     pattern: BUDGET_PATTERN.source,
     description:
-      'Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds.',
+      'Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.',
   })
   @ValidateIf((_object, value) => value != null)
   @IsBudgetId()

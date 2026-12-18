@@ -43,10 +43,8 @@ export interface DefaultOptionTemplateParts {
 
 /** The part of a task a selector draft is derived from. */
 export interface TaskBudgetSource {
-  /** The `X-DIAL-BUDGET` value the task stores, or `null`. */
+  /** The task's explicit budget, or `null` when it follows Default. */
   budget?: string | null;
-  /** Whether the task follows Default. */
-  budgetFollowsDefault?: boolean;
 }
 
 /** Inputs of {@link resolveTasksDefaultDraft}. */
@@ -96,13 +94,11 @@ export const describeBudget = (
 };
 
 /**
- * Returns the selector draft of a task: `null` (Default) when it follows Default or holds no budget, else its budget id.
+ * Returns the selector draft of a task: `null` (Default) when it holds no explicit budget, else its budget id.
  * @param task - the budget fields of the task DTO
  */
 export const toTaskBudgetDraft = (task: TaskBudgetSource): string | null =>
-  task.budgetFollowsDefault === true || task.budget == null
-    ? null
-    : task.budget;
+  task.budget ?? null;
 
 /**
  * Returns the value the Scheduled tasks row shows: the user's pick, else the stored default when still held, else the Chats draft, the same chain the BFF resolves.

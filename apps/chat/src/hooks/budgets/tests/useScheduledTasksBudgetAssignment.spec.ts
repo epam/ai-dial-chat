@@ -1,4 +1,3 @@
-import type { ScheduledTaskBudgetSummaryDto } from '@epam/ai-dial-chat-api-client';
 import {
   OfflineCredentialsGateStatus,
   OfflineCredentialsLoginOutcomeType,
@@ -8,6 +7,7 @@ import {
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScheduledTasksRowAccess } from '../../../types/budget-assignments';
+import { type ScheduledTaskBudgetSummary } from '../useScheduledTaskBudgetSummary';
 import { useScheduledTasksBudgetAssignment } from '../useScheduledTasksBudgetAssignment';
 
 const mocks = vi.hoisted(() => ({
@@ -45,15 +45,14 @@ vi.mock('../../../server-api/scheduled-tasks.api', () => ({
 }));
 
 const summaryOf = (
-  overrides: Partial<ScheduledTaskBudgetSummaryDto> = {},
-): ScheduledTaskBudgetSummaryDto =>
+  overrides: Partial<ScheduledTaskBudgetSummary> = {},
+): ScheduledTaskBudgetSummary =>
   ({
     defaultBudget: null,
     effectiveDefaultBudget: null,
-    syncPending: false,
     taskCount: 0,
     ...overrides,
-  }) as ScheduledTaskBudgetSummaryDto;
+  }) as ScheduledTaskBudgetSummary;
 
 const setState = ({
   status = OfflineCredentialsGateStatus.Hidden,
@@ -66,7 +65,7 @@ const setState = ({
 }: {
   status?: OfflineCredentialsGateStatus;
   consent?: SchedulerServiceConsentStatus;
-  summary?: ScheduledTaskBudgetSummaryDto | undefined;
+  summary?: ScheduledTaskBudgetSummary | undefined;
   isSummaryLoading?: boolean;
   error?: Error;
   loginOutcome?: OfflineCredentialsLoginOutcomeType;
@@ -272,61 +271,6 @@ describe('useScheduledTasksBudgetAssignment', () => {
       render();
 
       expect(mocks.reloadSummary).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('automatic repair', () => {
-    it('sends an empty save once, in the background, when the summary reports a pending sync and the row is editable', () => {
-      setState({ summary: summaryOf({ syncPending: true, taskCount: 2 }) });
-
-      const { rerender } = render();
-      rerender({ isEnabled: true });
-
-      expect(mocks.save).toHaveBeenCalledExactlyOnceWith({});
-    });
-
-    it('sends nothing when no sync is pending', () => {
-      render();
-
-      expect(mocks.save).not.toHaveBeenCalled();
-    });
-
-    it('sends nothing while the row is read-only', () => {
-      setState({
-        status: OfflineCredentialsGateStatus.Available,
-        summary: summaryOf({ syncPending: true, taskCount: 2 }),
-      });
-
-      render();
-
-      expect(mocks.save).not.toHaveBeenCalled();
-    });
-
-    it('sends nothing while disabled', () => {
-      setState({ summary: undefined });
-
-      render(false);
-
-      expect(mocks.save).not.toHaveBeenCalled();
-    });
-
-    it('ignores a failed repair', async () => {
-      mocks.save.mockRejectedValue(new Error('502'));
-      setState({ summary: summaryOf({ syncPending: true }) });
-
-      expect(() => render()).not.toThrow();
-      await Promise.resolve();
-      expect(mocks.save).toHaveBeenCalledOnce();
-    });
-
-    it('runs again for a fresh summary that still reports a pending sync', () => {
-      setState({ summary: summaryOf({ syncPending: true }) });
-      const { rerender } = render();
-
-      setState({ summary: summaryOf({ syncPending: true }) });
-      rerender({ isEnabled: true });
-
-      expect(mocks.save).toHaveBeenCalledTimes(2);
     });
   });
 });

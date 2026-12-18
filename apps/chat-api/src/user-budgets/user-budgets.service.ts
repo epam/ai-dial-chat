@@ -1,4 +1,9 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import {
   extractDialErrorMessage,
   handleDialFetchError,
@@ -10,6 +15,7 @@ import {
   describeUpstreamErrorBodyForLog,
 } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
+import { ScheduledTaskErrorCode } from '../scheduled-tasks/types/scheduled-task-error-code.enum';
 import type { DefaultBudgetResponseDto } from './dto/default-budget-response.dto';
 import type { UserBudgetsResponseDto } from './dto/user-budgets-response.dto';
 
@@ -52,6 +58,32 @@ export class UserBudgetsService {
       }
       return handleDialFetchError(err, 'get user budgets', this.logger, 0);
     }
+  }
+
+  /**
+   * Refuses budget ids the caller does not hold. Reads DIAL Core's budget list
+   * only when there is an id to check, so a Core outage does not block a
+   * request that names none. A failing read is mapped as `getUserBudgets` does.
+   * @param accessToken - session access token sent as the upstream bearer
+   * @param ids - explicit `<costObject>/<id>` budgets a request names
+   * @param field - request field reported in the `400` body
+   */
+  async assertBudgetsHeld(
+    accessToken: string,
+    ids: string[],
+    field = 'budget',
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    const { budgets } = await this.getUserBudgets(accessToken);
+    const held = new Set(budgets.map(({ budget }) => budget));
+    if (ids.every((id) => held.has(id))) return;
+    throw new BadRequestException({
+      statusCode: 400,
+      error: 'Bad Request',
+      code: ScheduledTaskErrorCode.BudgetNotHeld,
+      field,
+      message: 'The selected budget is not available to you.',
+    });
   }
 
   /**

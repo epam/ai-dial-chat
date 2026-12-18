@@ -28,7 +28,7 @@ const STORED_SCHEDULE = {
   display_name: TASK.displayName,
   trigger: TASK.trigger,
   next_run_time: TASK.trigger.date,
-  metadata: { dial_chat_budget: 'default', other: 'x' },
+  metadata: { other: 'x' },
   properties: {
     extra_headers: { 'X-DIAL-BUDGET': 'PRJ/team-a' },
     payload: {
@@ -110,10 +110,13 @@ describe('scheduled task routes: task budget (integration)', () => {
       .expect(201);
 
     const { body, headers } = upstreamCall('POST');
+    expect(body.properties.dial).toEqual({
+      budget: 'PRJ/team-a',
+      create_conversation: true,
+    });
     expect(body.properties.extra_headers).toEqual({
       'X-DIAL-BUDGET': 'PRJ/team-a',
     });
-    expect(body.metadata).toEqual({ dial_chat_budget: 'explicit' });
     expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
     expect(userBudgets.getUserBudgets).toHaveBeenCalledWith('test-token');
   });
@@ -131,20 +134,32 @@ describe('scheduled task routes: task budget (integration)', () => {
       .expect(200);
   });
 
-  it('resolves a null or omitted budget on create to the Core default with the default mark', async () => {
+  it('writes Default on create for a null or omitted budget without reading DIAL Core budgets', async () => {
     await request(app.getHttpServer())
       .post('/api/v1/scheduled-tasks')
       .send({ ...TASK, budget: null })
       .expect(201);
+    await request(app.getHttpServer())
+      .post('/api/v1/scheduled-tasks')
+      .send(TASK)
+      .expect(201);
 
-    const { body } = upstreamCall('POST');
-    expect(body.properties.extra_headers).toEqual({
-      'X-DIAL-BUDGET': 'ORG/personal',
+    const posts = fetchCore.mock.calls.filter(
+      ([, init]) => (init as RequestInit).method === 'POST',
+    );
+    expect(posts).toHaveLength(2);
+    posts.forEach(([, init]) => {
+      const { properties } = JSON.parse((init as RequestInit).body as string);
+      expect(properties.dial).toEqual({
+        budget: null,
+        create_conversation: true,
+      });
+      expect(properties.extra_headers).toEqual({});
     });
-    expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
+    expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
   });
 
-  it('refreshes the stored budget on update when the body carries one', async () => {
+  it('writes the body budget on update and carries the metadata over', async () => {
     await request(app.getHttpServer())
       .put('/api/v1/scheduled-tasks/sched_123')
       .set('X-DIAL-BUDGET', 'ORG/personal')
@@ -152,13 +167,14 @@ describe('scheduled task routes: task budget (integration)', () => {
       .expect(200);
 
     const { body } = upstreamCall('PUT');
+    expect(body.properties.dial.budget).toBe('PRJ/team-b');
     expect(body.properties.extra_headers).toEqual({
       'X-DIAL-BUDGET': 'PRJ/team-b',
     });
-    expect(body.metadata).toEqual({ dial_chat_budget: 'explicit', other: 'x' });
+    expect(body.metadata).toEqual({ other: 'x' });
   });
 
-  it('keeps the stored budget and mark on update without a body budget, ignoring the header and reading no DIAL Core budgets', async () => {
+  it('keeps the stored legacy budget on update without a body budget, ignoring the header and reading no DIAL Core budgets', async () => {
     await request(app.getHttpServer())
       .put('/api/v1/scheduled-tasks/sched_123')
       .set('X-DIAL-BUDGET', 'ORG/personal')
@@ -166,10 +182,11 @@ describe('scheduled task routes: task budget (integration)', () => {
       .expect(200);
 
     const { body } = upstreamCall('PUT');
+    expect(body.properties.dial.budget).toBe('PRJ/team-a');
     expect(body.properties.extra_headers).toEqual({
       'X-DIAL-BUDGET': 'PRJ/team-a',
     });
-    expect(body.metadata).toEqual({ dial_chat_budget: 'default', other: 'x' });
+    expect(body.metadata).toEqual({ other: 'x' });
     expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
   });
 

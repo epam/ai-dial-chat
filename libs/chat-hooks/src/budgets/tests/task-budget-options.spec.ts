@@ -71,9 +71,6 @@ describe('describeBudget', () => {
 
 describe('toTaskBudgetDraft', () => {
   it.each([
-    [{ budget: 'PRJ/team-a', budgetFollowsDefault: true }, null],
-    [{ budget: null, budgetFollowsDefault: true }, null],
-    [{ budget: 'PRJ/team-a', budgetFollowsDefault: false }, 'PRJ/team-a'],
     [{ budget: 'PRJ/team-a' }, 'PRJ/team-a'],
     [{ budget: null }, null],
     [{}, null],

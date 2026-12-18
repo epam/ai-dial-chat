@@ -6,7 +6,6 @@ import type {
   SaveScheduledTaskBudgetsRequestDto,
   SaveScheduledTaskBudgetsResponseDto,
   ScheduledTaskBudgetListDto,
-  ScheduledTaskBudgetSummaryDto,
   ScheduledTaskRunDto,
   ScheduledTaskDto,
   UpdateScheduledTaskBodyDto,
@@ -75,22 +74,6 @@ export const listScheduledTaskRuns = (
   schedulerClient.listScheduledTaskRuns(request);
 
 /**
- * Reads the scheduled-tasks budget summary. Without `includeTaskCount` the
- * BFF makes no DIAL Scheduler call, so the light read works during a
- * Scheduler outage.
- * @param includeTaskCount - also count the live schedules
- * @param signal - aborts the request
- */
-export const getScheduledTaskBudgetSummary = (
-  includeTaskCount = false,
-  signal?: AbortSignal,
-): Promise<ScheduledTaskBudgetSummaryDto> =>
-  scheduledTasksApi.getScheduledTaskBudgetSummary(
-    includeTaskCount ? { includeTaskCount } : {},
-    signal ? { signal } : undefined,
-  );
-
-/**
  * Lists the budget of every live scheduled task.
  * @param signal - aborts the request
  */
@@ -100,8 +83,8 @@ export const listScheduledTaskBudgets = (
   scheduledTasksApi.listScheduledTaskBudgets(signal ? { signal } : undefined);
 
 /**
- * Saves the scheduled-tasks default and the per-task budget choices.
- * @param body - requested default and task choices; `{}` only repairs Default tasks
+ * Saves the budget of the named scheduled tasks; no other task is written.
+ * @param body - the changed tasks, each with an explicit budget or `null` for Default
  */
 export const saveScheduledTaskBudgets = (
   body: SaveScheduledTaskBudgetsRequestDto,

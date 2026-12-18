@@ -41,8 +41,6 @@ import {
   SaveScheduledTaskBudgetsRequestDto,
   SaveScheduledTaskBudgetsResponseDto,
   ScheduledTaskBudgetListDto,
-  ScheduledTaskBudgetSummaryDto,
-  ScheduledTaskBudgetSummaryQueryDto,
 } from './dto/scheduled-task-budgets.dto';
 import { ScheduledTaskRunDto } from './dto/scheduled-task-run.dto';
 import { ScheduledTaskValidationErrorDto } from './dto/scheduled-task-validation-error.dto';
@@ -134,8 +132,9 @@ export class ScheduledTasksController {
     description:
       'Creates a DIAL Scheduler schedule that runs a chat completion on the given model ' +
       'and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. ' +
-      'The body `budget` (`null` follows Default) is resolved by the BFF and stored in the ' +
-      "schedule's `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. " +
+      'The body `budget` (`null` follows the Scheduled tasks default) is stored in `properties.dial.budget`, ' +
+      'and for an explicit budget also in the `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` ' +
+      'request header is ignored. ' +
       'Invalidates the scheduled tasks list cache on success.',
   })
   @ApiBody({ type: CreateScheduledTaskBodyDto })
@@ -187,70 +186,14 @@ export class ScheduledTasksController {
     );
   }
 
-  @Get('budgets')
-  @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({
-    operationId: 'getScheduledTaskBudgetSummary',
-    summary: 'Read the scheduled tasks budget summary',
-    description:
-      'Returns the stored scheduled-tasks default budget, the effective default (the stored one when ' +
-      "the caller still holds it, else DIAL Core's own default when held, else none), the pending-repair " +
-      'flag and, with `includeTaskCount=true`, the number of live schedules. Without `includeTaskCount` ' +
-      'the route makes no DIAL Scheduler call. Not cached.',
-  })
-  @ApiQuery({
-    name: 'includeTaskCount',
-    required: false,
-    type: Boolean,
-    description: 'Also count the live schedules (reads DIAL Scheduler).',
-  })
-  @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
-  @ApiResponse({
-    status: 200,
-    description: 'Budget summary',
-    type: ScheduledTaskBudgetSummaryDto,
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Invalid includeTaskCount query parameter',
-    type: ScheduledTaskValidationErrorDto,
-  })
-  @ApiResponse({ status: 401, description: 'Not authenticated' })
-  @ApiResponse({
-    status: 403,
-    description:
-      'The scheduledTasksEnabled feature is not enabled for this user',
-  })
-  @ApiResponse({
-    status: 502,
-    description: 'DIAL Core or DIAL Scheduler returned an error response',
-    type: ScheduledTaskValidationErrorDto,
-  })
-  @ApiResponse({
-    status: 503,
-    description:
-      'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
-  })
-  getScheduledTaskBudgetSummary(
-    @Req() req: Request,
-    @Query() query: ScheduledTaskBudgetSummaryQueryDto,
-  ): Promise<ScheduledTaskBudgetSummaryDto> {
-    const { at, bucket } = req.user as SessionUser;
-    return this.scheduledTasksService.getScheduledTaskBudgetSummary(
-      at,
-      bucket,
-      query.includeTaskCount,
-    );
-  }
-
   @Get('budgets/tasks')
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     operationId: 'listScheduledTaskBudgets',
     summary: 'List the budget of every live scheduled task',
     description:
-      'Returns one entry per live schedule (not deleted, not finished) with the budget it stores and ' +
-      'whether it follows Default, plus the effective default. A schedule that cannot be read fails ' +
+      'Returns one entry per live schedule (not deleted, not finished) with its explicit budget, or ' +
+      '`null` when it follows the Scheduled tasks default. A schedule that cannot be read fails ' +
       'the whole request; no partial list is returned. Not cached.',
   })
   @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
@@ -278,8 +221,8 @@ export class ScheduledTasksController {
   listScheduledTaskBudgets(
     @Req() req: Request,
   ): Promise<ScheduledTaskBudgetListDto> {
-    const { at, bucket } = req.user as SessionUser;
-    return this.scheduledTasksService.listScheduledTaskBudgets(at, bucket);
+    const { at } = req.user as SessionUser;
+    return this.scheduledTasksService.listScheduledTaskBudgets(at);
   }
 
   @Put('budgets')
@@ -287,13 +230,11 @@ export class ScheduledTasksController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     operationId: 'saveScheduledTaskBudgets',
-    summary: 'Save the scheduled tasks default budget and task budgets',
+    summary: 'Save the budget of the named scheduled tasks',
     description:
-      'Stores the scheduled-tasks default budget when `defaultBudget` is present, then rewrites the ' +
-      'live schedules it affects: every task named in `tasks` and every other task that follows Default ' +
-      'with a different budget. Paused tasks stay paused. A partial failure answers 200 with the ' +
-      'schedules in `failed`. An empty body repairs Default tasks left behind earlier; without ' +
-      'administrator consent it only records that a repair is pending.',
+      'Rewrites only the live schedules named in `tasks` with the given budget (`null` follows the ' +
+      'Scheduled tasks default). Paused tasks stay paused; one that could not be paused again is in ' +
+      '`updated` and `repauseFailed`. A partial failure answers 200 with the schedules in `failed`.',
   })
   @ApiBody({ type: SaveScheduledTaskBudgetsRequestDto })
   @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
@@ -312,7 +253,7 @@ export class ScheduledTasksController {
   @ApiResponse({
     status: 403,
     description:
-      'Feature disabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent and the body has changes (code scheduledTaskAdminConsentRequired)',
+      'Feature disabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent (code scheduledTaskAdminConsentRequired)',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({
@@ -329,13 +270,8 @@ export class ScheduledTasksController {
     @Req() req: Request,
     @Body() body: SaveScheduledTaskBudgetsRequestDto,
   ): Promise<SaveScheduledTaskBudgetsResponseDto> {
-    const { sub, at, bucket } = req.user as SessionUser;
-    return this.scheduledTasksService.saveScheduledTaskBudgets(
-      sub,
-      at,
-      bucket,
-      body,
-    );
+    const { sub, at } = req.user as SessionUser;
+    return this.scheduledTasksService.saveScheduledTaskBudgets(sub, at, body);
   }
 
   @Get(':scheduleId')

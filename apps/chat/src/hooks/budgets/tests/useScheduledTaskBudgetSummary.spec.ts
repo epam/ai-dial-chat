@@ -1,65 +1,98 @@
-import type { ScheduledTaskBudgetSummaryDto } from '@epam/ai-dial-chat-api-client';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getScheduledTaskBudgetSummary } from '../../../server-api/scheduled-tasks.api';
+import {
+  buildUserBudgetsValue,
+  makeBudget,
+  useUserBudgetsContext,
+} from '../../../context/tests/user-budgets-context-mock';
 import { useScheduledTaskBudgetSummary } from '../useScheduledTaskBudgetSummary';
 
+const mocks = vi.hoisted(() => ({ list: vi.fn() }));
+
+vi.mock(
+  '../../../context/UserBudgetsContext',
+  async () => import('../../../context/tests/user-budgets-context-mock'),
+);
 vi.mock('../../../server-api/scheduled-tasks.api', () => ({
-  getScheduledTaskBudgetSummary: vi.fn(),
+  listScheduledTaskBudgets: () => mocks.list(),
 }));
 
-const SUMMARY: ScheduledTaskBudgetSummaryDto = {
-  defaultBudget: 'PRJ/team-a',
-  effectiveDefaultBudget: 'PRJ/team-a',
-  syncPending: false,
-};
+const personal = makeBudget('ORG/personal');
+const teamA = makeBudget('PRJ/team-a');
+
+const holdWithPick = (pick: string | null) =>
+  useUserBudgetsContext.mockReturnValue(
+    buildUserBudgetsValue([personal, teamA], pick),
+  );
 
 describe('useScheduledTaskBudgetSummary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    holdWithPick('PRJ/team-a');
+    mocks.list.mockResolvedValue({
+      tasks: [
+        { id: 't1', displayName: 'One', budget: null },
+        { id: 't2', displayName: 'Two', budget: 'ORG/personal' },
+      ],
+    });
   });
 
-  it('makes the light read by default and reports the summary', async () => {
-    vi.mocked(getScheduledTaskBudgetSummary).mockResolvedValue(SUMMARY);
-
+  it('answers at once, without a request, with the held Chats budget as the effective default', () => {
     const { result } = renderHook(() => useScheduledTaskBudgetSummary());
 
-    expect(result.current.isLoading).toBe(true);
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.summary).toBe(SUMMARY);
-    expect(result.current.error).toBeUndefined();
-    expect(getScheduledTaskBudgetSummary).toHaveBeenCalledWith(false);
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.summary).toEqual({
+      defaultBudget: null,
+      effectiveDefaultBudget: 'PRJ/team-a',
+    });
+    expect(mocks.list).not.toHaveBeenCalled();
   });
 
-  it('asks for the task count when requested', async () => {
-    vi.mocked(getScheduledTaskBudgetSummary).mockResolvedValue({
-      ...SUMMARY,
-      taskCount: 6,
-    });
+  it('has no effective default when the Chats budget is not held or not set', () => {
+    holdWithPick('PRJ/old');
+    expect(
+      renderHook(() => useScheduledTaskBudgetSummary()).result.current.summary
+        ?.effectiveDefaultBudget,
+    ).toBeNull();
 
+    holdWithPick(null);
+    expect(
+      renderHook(() => useScheduledTaskBudgetSummary()).result.current.summary
+        ?.effectiveDefaultBudget,
+    ).toBeNull();
+  });
+
+  it('counts the live tasks from the per-task list when asked', async () => {
     const { result } = renderHook(() =>
       useScheduledTaskBudgetSummary({ includeTaskCount: true }),
     );
 
-    await waitFor(() => expect(result.current.summary?.taskCount).toBe(6));
-    expect(getScheduledTaskBudgetSummary).toHaveBeenCalledWith(true);
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.summary).toBeUndefined();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.summary?.taskCount).toBe(2);
+    expect(result.current.error).toBeUndefined();
   });
 
   it('reads nothing while disabled', () => {
     const { result } = renderHook(() =>
-      useScheduledTaskBudgetSummary({ isEnabled: false }),
+      useScheduledTaskBudgetSummary({
+        includeTaskCount: true,
+        isEnabled: false,
+      }),
     );
 
     expect(result.current.isLoading).toBe(false);
-    expect(getScheduledTaskBudgetSummary).not.toHaveBeenCalled();
+    expect(result.current.summary).toBeUndefined();
+    expect(mocks.list).not.toHaveBeenCalled();
   });
 
   it('reports a failure as an error and clears the loading flag', async () => {
-    vi.mocked(getScheduledTaskBudgetSummary).mockRejectedValue(
-      new Error('down'),
-    );
+    mocks.list.mockRejectedValue(new Error('down'));
 
-    const { result } = renderHook(() => useScheduledTaskBudgetSummary());
+    const { result } = renderHook(() =>
+      useScheduledTaskBudgetSummary({ includeTaskCount: true }),
+    );
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.error?.message).toBe('down');
@@ -67,64 +100,23 @@ describe('useScheduledTaskBudgetSummary', () => {
   });
 
   it('wraps a rejection that is not an Error', async () => {
-    vi.mocked(getScheduledTaskBudgetSummary).mockRejectedValue('nope');
+    mocks.list.mockRejectedValue('nope');
 
-    const { result } = renderHook(() => useScheduledTaskBudgetSummary());
+    const { result } = renderHook(() =>
+      useScheduledTaskBudgetSummary({ includeTaskCount: true }),
+    );
 
     await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
   });
 
   it('reads again on reload', async () => {
-    vi.mocked(getScheduledTaskBudgetSummary).mockResolvedValue(SUMMARY);
-    const { result } = renderHook(() => useScheduledTaskBudgetSummary());
+    const { result } = renderHook(() =>
+      useScheduledTaskBudgetSummary({ includeTaskCount: true }),
+    );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     act(() => result.current.reload());
 
-    await waitFor(() =>
-      expect(getScheduledTaskBudgetSummary).toHaveBeenCalledTimes(2),
-    );
-  });
-
-  it('never writes the state of a read that was superseded', async () => {
-    let resolveFirst: (value: ScheduledTaskBudgetSummaryDto) => void = () =>
-      undefined;
-    vi.mocked(getScheduledTaskBudgetSummary)
-      .mockReturnValueOnce(
-        new Promise((resolve) => {
-          resolveFirst = resolve;
-        }),
-      )
-      .mockResolvedValueOnce({ ...SUMMARY, effectiveDefaultBudget: 'ORG/new' });
-    const { result, rerender } = renderHook(
-      ({ includeTaskCount }) =>
-        useScheduledTaskBudgetSummary({ includeTaskCount }),
-      { initialProps: { includeTaskCount: false } },
-    );
-
-    rerender({ includeTaskCount: true });
-    await waitFor(() =>
-      expect(result.current.summary?.effectiveDefaultBudget).toBe('ORG/new'),
-    );
-    await act(async () => resolveFirst(SUMMARY));
-
-    expect(result.current.summary?.effectiveDefaultBudget).toBe('ORG/new');
-  });
-
-  it('never writes state after unmount', async () => {
-    let resolveRead: (value: ScheduledTaskBudgetSummaryDto) => void = () =>
-      undefined;
-    vi.mocked(getScheduledTaskBudgetSummary).mockReturnValue(
-      new Promise((resolve) => {
-        resolveRead = resolve;
-      }),
-    );
-    const { unmount } = renderHook(() => useScheduledTaskBudgetSummary());
-
-    unmount();
-
-    await expect(
-      act(async () => resolveRead(SUMMARY)),
-    ).resolves.toBeUndefined();
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2));
   });
 });

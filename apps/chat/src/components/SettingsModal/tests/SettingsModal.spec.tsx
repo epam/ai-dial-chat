@@ -41,7 +41,6 @@ const mocks = vi.hoisted(() => ({
       id: string;
       displayName: string;
       budget: string | null;
-      budgetFollowsDefault: boolean;
     }[],
     isLoading: false,
     hasError: false,
@@ -750,89 +749,8 @@ describe('SettingsModal', () => {
       const lastTasksOptions = () =>
         mocks.tasksAssignmentOptions.mock.lastCall?.[0];
 
-      it('sends only the tasks default when only the Scheduled tasks row changed', async () => {
+      it('saves only the Chats budget, with no scheduled-tasks request, after a Chats change', async () => {
         holdPackages();
-        const onClose = vi.fn();
-        render(<SettingsModal onClose={onClose} />);
-
-        fireEvent.click(
-          screen.getByRole('button', { name: 'pick tasks team a' }),
-        );
-        clickSave();
-
-        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-        expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
-        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith({
-          defaultBudget: 'PRJ/team-a',
-        });
-      });
-
-      it('moves Default tasks with an empty body after a Chats change, Chats first', async () => {
-        holdPackages();
-        const calls: string[] = [];
-        mocks.saveDefaultBudget.mockImplementation(async () => {
-          calls.push('chats');
-        });
-        mocks.saveScheduledTaskBudgets.mockImplementation(async () => {
-          calls.push('tasks');
-          return {
-            defaultBudget: null,
-            syncPending: false,
-            updated: [],
-            failed: [],
-          };
-        });
-        const onClose = vi.fn();
-        render(<SettingsModal onClose={onClose} />);
-
-        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
-        clickSave();
-
-        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-        expect(calls).toEqual(['chats', 'tasks']);
-        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledWith({});
-      });
-
-      it('sends the Chats PUT once and the follower move again when the move failed', async () => {
-        holdPackages();
-        mocks.saveScheduledTaskBudgets
-          .mockRejectedValueOnce(new Error('502'))
-          .mockResolvedValue({
-            defaultBudget: null,
-            syncPending: false,
-            updated: [],
-            failed: [],
-          });
-        const onClose = vi.fn();
-        const { rerender } = render(<SettingsModal onClose={onClose} />);
-
-        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
-        clickSave();
-        await waitFor(() =>
-          expect(mocks.showError).toHaveBeenCalledWith({
-            message: SettingsI18nKeys.BudgetsSaveError,
-          }),
-        );
-        expect(onClose).not.toHaveBeenCalled();
-
-        mocks.selectedBudget = 'PRJ/team-a';
-        const onCloseAfterRetry = vi.fn();
-        rerender(<SettingsModal onClose={onCloseAfterRetry} />);
-        clickSave();
-
-        await waitFor(() => expect(onCloseAfterRetry).toHaveBeenCalledOnce());
-        expect(mocks.saveDefaultBudget).toHaveBeenCalledOnce();
-        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledTimes(2);
-        expect(mocks.saveScheduledTaskBudgets).toHaveBeenLastCalledWith({});
-      });
-
-      it('sends an empty body, not the draft, while the Scheduled tasks row is read-only', async () => {
-        holdPackages();
-        mocks.tasksAssignment = {
-          ...mocks.tasksAssignment,
-          access: ScheduledTasksRowAccess.ReadOnlyLogin,
-          taskCount: 3,
-        };
         const onClose = vi.fn();
         render(<SettingsModal onClose={onClose} />);
 
@@ -841,28 +759,28 @@ describe('SettingsModal', () => {
 
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
         expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
-        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith(
-          {},
-        );
+        expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
       });
 
-      it('sends an empty body while the row is still loading', async () => {
-        holdPackages();
-        mocks.tasksAssignment = {
-          ...mocks.tasksAssignment,
-          access: ScheduledTasksRowAccess.Loading,
-        };
-        const onClose = vi.fn();
-        render(<SettingsModal onClose={onClose} />);
+      it.each([
+        ['read-only', ScheduledTasksRowAccess.ReadOnlyLogin],
+        ['still loading', ScheduledTasksRowAccess.Loading],
+      ])(
+        'sends no scheduled-tasks request while the row is %s',
+        async (_name, access) => {
+          holdPackages();
+          mocks.tasksAssignment = { ...mocks.tasksAssignment, access };
+          const onClose = vi.fn();
+          render(<SettingsModal onClose={onClose} />);
 
-        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
-        clickSave();
+          fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+          clickSave();
 
-        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith(
-          {},
-        );
-      });
+          await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+          expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
+          expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
+        },
+      );
 
       it('sends no scheduled-tasks request when the Chats save fails', async () => {
         holdPackages();
@@ -879,12 +797,16 @@ describe('SettingsModal', () => {
       it('applies no preference and stays open when the scheduled-tasks save fails', async () => {
         holdPackages();
         mocks.saveScheduledTaskBudgets.mockRejectedValue(new Error('502'));
+        mocks.list = {
+          tasks: [{ id: 't1', displayName: 'Task t1', budget: null }],
+          isLoading: false,
+          hasError: false,
+        };
         const onClose = vi.fn();
         render(<SettingsModal onClose={onClose} />);
 
-        fireEvent.click(
-          screen.getByRole('button', { name: 'pick tasks team a' }),
-        );
+        fireEvent.click(screen.getByRole('button', { name: 'open task list' }));
+        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
         fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
         fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
         clickSave();
@@ -970,18 +892,16 @@ describe('SettingsModal', () => {
         id,
         displayName: `Task ${id}`,
         budget,
-        budgetFollowsDefault: budget === null,
       });
       const answer = (
         overrides: Partial<{
-          defaultBudget: string | null;
           updated: string[];
+          repauseFailed: string[];
           failed: { id: string; code: string }[];
         }> = {},
       ) => ({
-        defaultBudget: null,
-        syncPending: false,
         updated: [],
+        repauseFailed: [],
         failed: [],
         ...overrides,
       });
@@ -1135,23 +1055,6 @@ describe('SettingsModal', () => {
         expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
       });
 
-      it('sends the default and the tasks together, in one request', async () => {
-        const onClose = vi.fn();
-        render(<SettingsModal onClose={onClose} />);
-        openList();
-        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
-        fireEvent.click(
-          screen.getByRole('button', { name: 'pick tasks team a' }),
-        );
-        clickSave();
-
-        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith({
-          defaultBudget: 'PRJ/team-a',
-          tasks: [{ id: 't1', budget: 'PRJ/team-a' }],
-        });
-      });
-
       it('leaves out a task whose draft was set back to its loaded value', async () => {
         const onClose = vi.fn();
         render(<SettingsModal onClose={onClose} />);
@@ -1164,32 +1067,6 @@ describe('SettingsModal', () => {
         expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith({
           tasks: [{ id: 't2', budget: null }],
         });
-      });
-
-      it('splits 501 changed tasks into requests of 500 and 1, the first carrying the default', async () => {
-        mocks.list = {
-          tasks: Array.from({ length: 501 }, (_, index) =>
-            listItem(`task-${index}`, 'ORG/personal'),
-          ),
-          isLoading: false,
-          hasError: false,
-        };
-        const onClose = vi.fn();
-        render(<SettingsModal onClose={onClose} />);
-        openList();
-        fireEvent.click(screen.getByRole('button', { name: 'reset tasks' }));
-        fireEvent.click(
-          screen.getByRole('button', { name: 'pick tasks team a' }),
-        );
-        clickSave();
-
-        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-        const bodies = mocks.saveScheduledTaskBudgets.mock.calls.map(
-          ([body]) => body as { defaultBudget?: string; tasks: unknown[] },
-        );
-        expect(bodies.map((body) => body.tasks.length)).toEqual([500, 1]);
-        expect(bodies[0].defaultBudget).toBe('PRJ/team-a');
-        expect('defaultBudget' in bodies[1]).toBe(false);
       });
 
       describe('partial failure', () => {
@@ -1258,36 +1135,7 @@ describe('SettingsModal', () => {
           });
         });
 
-        it('keeps the stored default and does not resend it after a partial save', async () => {
-          mocks.saveScheduledTaskBudgets.mockResolvedValue(
-            answer({
-              defaultBudget: 'PRJ/team-a',
-              updated: ['t1'],
-              failed: [{ id: 't2', code: 'upstreamError' }],
-            }),
-          );
-          const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
-          changeBoth();
-          fireEvent.click(
-            screen.getByRole('button', { name: 'pick tasks team a' }),
-          );
-          clickSave();
-          await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
-
-          const onCloseAfterRetry = vi.fn();
-          mocks.saveScheduledTaskBudgets.mockResolvedValue(
-            answer({ defaultBudget: 'PRJ/team-a', updated: ['t2'] }),
-          );
-          rerender(<SettingsModal onClose={onCloseAfterRetry} />);
-          clickSave();
-
-          await waitFor(() => expect(onCloseAfterRetry).toHaveBeenCalledOnce());
-          expect(mocks.saveScheduledTaskBudgets).toHaveBeenLastCalledWith({
-            tasks: [{ id: 't2', budget: null }],
-          });
-        });
-
-        it('reads the status and the summary again when a failure asks for a sign-in', async () => {
+        it('reads the status again when a failure asks for a sign-in', async () => {
           mocks.saveScheduledTaskBudgets.mockResolvedValue(
             answer({
               updated: [],
@@ -1309,59 +1157,10 @@ describe('SettingsModal', () => {
           await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
           expect(mocks.tasksReload).not.toHaveBeenCalled();
         });
-
-        it('treats a failed list from an editable follower move as partial too', async () => {
-          mocks.saveScheduledTaskBudgets.mockResolvedValue(
-            answer({ failed: [{ id: 't1', code: 'upstreamError' }] }),
-          );
-          const onClose = vi.fn();
-          render(<SettingsModal onClose={onClose} />);
-
-          fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
-          clickSave();
-
-          await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
-          expect(onClose).not.toHaveBeenCalled();
-        });
-
-        it('treats the expected failures of a read-only follower move as success', async () => {
-          mocks.saveScheduledTaskBudgets.mockResolvedValue(
-            answer({ failed: [{ id: 't1', code: 'signInRequired' }] }),
-          );
-          mocks.tasksAssignment = {
-            ...mocks.tasksAssignment,
-            access: ScheduledTasksRowAccess.ReadOnlyLogin,
-            taskCount: 2,
-          };
-          const onClose = vi.fn();
-          render(<SettingsModal onClose={onClose} />);
-
-          fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
-          clickSave();
-
-          await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-          expect(mocks.showError).not.toHaveBeenCalled();
-        });
       });
 
-      it('applies what earlier requests did and shows the save error when a later one throws', async () => {
-        mocks.list = {
-          tasks: Array.from({ length: 501 }, (_, index) =>
-            listItem(`task-${index}`, 'ORG/personal'),
-          ),
-          isLoading: false,
-          hasError: false,
-        };
-        mocks.saveScheduledTaskBudgets
-          .mockResolvedValueOnce(
-            answer({
-              updated: Array.from(
-                { length: 500 },
-                (_, index) => `task-${index}`,
-              ),
-            }),
-          )
-          .mockRejectedValueOnce(new Error('502'));
+      it('keeps the drafts and shows the save error when the request throws', async () => {
+        mocks.saveScheduledTaskBudgets.mockRejectedValue(new Error('502'));
         const onClose = vi.fn();
         render(<SettingsModal onClose={onClose} />);
         openList();
@@ -1374,7 +1173,7 @@ describe('SettingsModal', () => {
           }),
         );
         expect(onClose).not.toHaveBeenCalled();
-        expect(taskValue('task-0')).toBe('default');
+        expect(taskValue('t2')).toBe('default');
       });
 
       it('returns a task draft to its loaded value when the drafted budget is withdrawn', () => {

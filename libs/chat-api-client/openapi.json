@@ -10522,7 +10522,7 @@
         "tags": ["scheduled-tasks"]
       },
       "post": {
-        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. The body `budget` (`null` follows Default) is resolved by the BFF and stored in the schedule's `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. Invalidates the scheduled tasks list cache on success.",
+        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. The body `budget` (`null` follows the Scheduled tasks default) is stored in `properties.dial.budget`, and for an explicit budget also in the `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. Invalidates the scheduled tasks list cache on success.",
         "operationId": "createScheduledTask",
         "parameters": [],
         "requestBody": {
@@ -10637,221 +10637,9 @@
         "tags": ["scheduled-tasks"]
       }
     },
-    "/api/v1/scheduled-tasks/budgets": {
-      "get": {
-        "description": "Returns the stored scheduled-tasks default budget, the effective default (the stored one when the caller still holds it, else DIAL Core's own default when held, else none), the pending-repair flag and, with `includeTaskCount=true`, the number of live schedules. Without `includeTaskCount` the route makes no DIAL Scheduler call. Not cached.",
-        "operationId": "getScheduledTaskBudgetSummary",
-        "parameters": [
-          {
-            "name": "includeTaskCount",
-            "required": false,
-            "in": "query",
-            "description": "Also count the live schedules (reads DIAL Scheduler).",
-            "schema": {
-              "example": true,
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Budget summary",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskBudgetSummaryDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid includeTaskCount query parameter",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated"
-          },
-          "403": {
-            "description": "The scheduledTasksEnabled feature is not enabled for this user"
-          },
-          "404": {
-            "description": "DIAL Core resource not found"
-          },
-          "409": {
-            "description": "DIAL Core reported a conflict with the current resource state",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "DIAL Core rejected the payload as too large",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "DIAL Core could not process the request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "DIAL Core rate-limited the request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "DIAL Core or DIAL Scheduler returned an error response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured"
-          }
-        },
-        "summary": "Read the scheduled tasks budget summary",
-        "tags": ["scheduled-tasks"]
-      },
-      "put": {
-        "description": "Stores the scheduled-tasks default budget when `defaultBudget` is present, then rewrites the live schedules it affects: every task named in `tasks` and every other task that follows Default with a different budget. Paused tasks stay paused. A partial failure answers 200 with the schedules in `failed`. An empty body repairs Default tasks left behind earlier; without administrator consent it only records that a repair is pending.",
-        "operationId": "saveScheduledTaskBudgets",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveScheduledTaskBudgetsRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Save result with the per-task outcome",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SaveScheduledTaskBudgetsResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid body, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated"
-          },
-          "403": {
-            "description": "Feature disabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent and the body has changes (code scheduledTaskAdminConsentRequired)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "DIAL Core resource not found"
-          },
-          "409": {
-            "description": "DIAL Core reported a conflict with the current resource state",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "DIAL Core rejected the payload as too large",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "DIAL Core could not process the request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "DIAL Core rate-limited the request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "DIAL Core or DIAL Scheduler returned an error response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured"
-          }
-        },
-        "summary": "Save the scheduled tasks default budget and task budgets",
-        "tags": ["scheduled-tasks"]
-      }
-    },
     "/api/v1/scheduled-tasks/budgets/tasks": {
       "get": {
-        "description": "Returns one entry per live schedule (not deleted, not finished) with the budget it stores and whether it follows Default, plus the effective default. A schedule that cannot be read fails the whole request; no partial list is returned. Not cached.",
+        "description": "Returns one entry per live schedule (not deleted, not finished) with its explicit budget, or `null` when it follows the Scheduled tasks default. A schedule that cannot be read fails the whole request; no partial list is returned. Not cached.",
         "operationId": "listScheduledTaskBudgets",
         "parameters": [],
         "responses": {
@@ -10939,6 +10727,116 @@
           }
         },
         "summary": "List the budget of every live scheduled task",
+        "tags": ["scheduled-tasks"]
+      }
+    },
+    "/api/v1/scheduled-tasks/budgets": {
+      "put": {
+        "description": "Rewrites only the live schedules named in `tasks` with the given budget (`null` follows the Scheduled tasks default). Paused tasks stay paused; one that could not be paused again is in `updated` and `repauseFailed`. A partial failure answers 200 with the schedules in `failed`.",
+        "operationId": "saveScheduledTaskBudgets",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveScheduledTaskBudgetsRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save result with the per-task outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveScheduledTaskBudgetsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Feature disabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent (code scheduledTaskAdminConsentRequired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DIAL Core could not process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "DIAL Core or DIAL Scheduler returned an error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured"
+          }
+        },
+        "summary": "Save the budget of the named scheduled tasks",
         "tags": ["scheduled-tasks"]
       }
     },
@@ -23942,12 +23840,7 @@
             "type": "string",
             "nullable": true,
             "example": "PRJ/team-a",
-            "description": "The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties."
-          },
-          "budgetFollowsDefault": {
-            "type": "boolean",
-            "example": false,
-            "description": "True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items."
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
           },
           "repauseFailed": {
             "type": "boolean",
@@ -24100,7 +23993,7 @@
             "example": "PRJ/team-a",
             "maxLength": 256,
             "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-            "description": "Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds."
+            "description": "Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds."
           }
         },
         "required": ["displayName", "trigger", "model", "prompt"]
@@ -24185,12 +24078,7 @@
             "type": "string",
             "nullable": true,
             "example": "PRJ/team-a",
-            "description": "The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties."
-          },
-          "budgetFollowsDefault": {
-            "type": "boolean",
-            "example": false,
-            "description": "True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items."
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
           },
           "repauseFailed": {
             "type": "boolean",
@@ -24199,38 +24087,6 @@
           }
         },
         "required": ["id", "displayName", "trigger"]
-      },
-      "ScheduledTaskBudgetSummaryDto": {
-        "type": "object",
-        "properties": {
-          "defaultBudget": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 256,
-            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-            "example": "PRJ/team-a",
-            "description": "The stored scheduled-tasks default, unchanged. It may name a budget the caller no longer holds."
-          },
-          "effectiveDefaultBudget": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 256,
-            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-            "example": "PRJ/team-a",
-            "description": "The budget a Default task is written with now: the stored default when held, else DIAL Core's default when held, else `null`."
-          },
-          "syncPending": {
-            "type": "boolean",
-            "example": false,
-            "description": "True while Default tasks could not be moved to the current default because DIAL Scheduler could not be written."
-          },
-          "taskCount": {
-            "type": "number",
-            "example": 6,
-            "description": "Number of live schedules (not deleted, not finished). Present only with `includeTaskCount=true`."
-          }
-        },
-        "required": ["defaultBudget", "effectiveDefaultBudget", "syncPending"]
       },
       "ScheduledTaskBudgetItemDto": {
         "type": "object",
@@ -24249,27 +24105,14 @@
             "maxLength": 256,
             "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
             "example": "PRJ/team-a",
-            "description": "The `X-DIAL-BUDGET` value the schedule stores, or `null`."
-          },
-          "budgetFollowsDefault": {
-            "type": "boolean",
-            "example": true,
-            "description": "True when the task follows Default."
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default."
           }
         },
-        "required": ["id", "displayName", "budget", "budgetFollowsDefault"]
+        "required": ["id", "displayName", "budget"]
       },
       "ScheduledTaskBudgetListDto": {
         "type": "object",
         "properties": {
-          "effectiveDefaultBudget": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 256,
-            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-            "example": "PRJ/team-a",
-            "description": "The budget a Default task is written with now, or `null`."
-          },
           "tasks": {
             "type": "array",
             "items": {
@@ -24277,7 +24120,7 @@
             }
           }
         },
-        "required": ["effectiveDefaultBudget", "tasks"]
+        "required": ["tasks"]
       },
       "ScheduledTaskBudgetChoiceDto": {
         "type": "object",
@@ -24293,7 +24136,7 @@
             "maxLength": 256,
             "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
             "example": "ORG/personal",
-            "description": "`null` makes the task follow Default; a string pins it to a budget the caller holds."
+            "description": "`null` makes the task follow the Scheduled tasks default; a string pins it to a budget the caller holds."
           }
         },
         "required": ["id", "budget"]
@@ -24301,33 +24144,22 @@
       "SaveScheduledTaskBudgetsRequestDto": {
         "type": "object",
         "properties": {
-          "defaultBudget": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 256,
-            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-            "example": "PRJ/team-a",
-            "description": "Absent leaves the stored scheduled-tasks default unchanged; `null` clears it; a string sets it to a budget the caller holds."
-          },
           "tasks": {
+            "minItems": 1,
             "maxItems": 500,
-            "description": "Tasks whose budget changes. At most 500 entries per request.",
+            "description": "Tasks whose budget changes, 1 to 500 per request.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ScheduledTaskBudgetChoiceDto"
             }
           }
-        }
+        },
+        "required": ["tasks"]
       },
       "ScheduledTaskBudgetFailureCode": {
         "type": "string",
-        "enum": [
-          "signInRequired",
-          "signInStateUnknown",
-          "notFound",
-          "repauseFailed",
-          "upstreamError"
-        ]
+        "enum": ["signInRequired", "upstreamError"],
+        "description": "`signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished."
       },
       "ScheduledTaskBudgetFailureDto": {
         "type": "object",
@@ -24338,6 +24170,7 @@
           },
           "code": {
             "example": "signInRequired",
+            "description": "`signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ScheduledTaskBudgetFailureCode"
@@ -24350,22 +24183,17 @@
       "SaveScheduledTaskBudgetsResponseDto": {
         "type": "object",
         "properties": {
-          "defaultBudget": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 256,
-            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-            "example": "PRJ/team-a",
-            "description": "The stored scheduled-tasks default after the save."
-          },
-          "syncPending": {
-            "type": "boolean",
-            "example": false,
-            "description": "The stored pending-repair flag after the save: true while Default tasks could not be rewritten."
-          },
           "updated": {
             "example": ["sched_2", "sched_5"],
-            "description": "Schedules written and, when needed, paused again.",
+            "description": "Schedules whose budget was written, including one whose re-pause then failed.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repauseFailed": {
+            "example": [],
+            "description": "The subset of `updated` that was paused and is active now because pausing it again failed. Their budget is saved.",
             "type": "array",
             "items": {
               "type": "string"
@@ -24378,7 +24206,7 @@
             }
           }
         },
-        "required": ["defaultBudget", "syncPending", "updated", "failed"]
+        "required": ["updated", "repauseFailed", "failed"]
       },
       "ScheduledTaskRunDto": {
         "type": "object",
@@ -24508,7 +24336,7 @@
             "example": "PRJ/team-a",
             "maxLength": 256,
             "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-            "description": "Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds."
+            "description": "Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds."
           }
         },
         "required": ["displayName", "trigger", "model", "prompt"]
@@ -24593,12 +24421,7 @@
             "type": "string",
             "nullable": true,
             "example": "PRJ/team-a",
-            "description": "The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties."
-          },
-          "budgetFollowsDefault": {
-            "type": "boolean",
-            "example": false,
-            "description": "True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items."
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
           },
           "repauseFailed": {
             "type": "boolean",

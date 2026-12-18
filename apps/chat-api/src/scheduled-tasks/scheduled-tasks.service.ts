@@ -4,6 +4,7 @@ import type { Cache } from 'cache-manager';
 import { redactStackForLog } from '../common/utils/log-safe';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
+import { UserBudgetsService } from '../user-budgets/user-budgets.service';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
 import type { ListScheduledTaskRunsQueryDto } from './dto/list-scheduled-task-runs-query.dto';
 import type { ListScheduledTaskRunsResponseDto } from './dto/list-scheduled-task-runs.dto';
@@ -13,13 +14,10 @@ import type {
   SaveScheduledTaskBudgetsRequestDto,
   SaveScheduledTaskBudgetsResponseDto,
   ScheduledTaskBudgetListDto,
-  ScheduledTaskBudgetSummaryDto,
 } from './dto/scheduled-task-budgets.dto';
 import type { ScheduledTaskRunDto } from './dto/scheduled-task-run.dto';
 import type { ScheduledTaskDto } from './dto/scheduled-task.dto';
 import type { UpdateScheduledTaskBodyDto } from './dto/update-scheduled-task.dto';
-import { readStoredTaskBudget } from './scheduled-task-budget-mark';
-import { ScheduledTaskBudgetResolverService } from './scheduled-task-budget-resolver.service';
 import { ScheduledTaskBudgetsService } from './scheduled-task-budgets.service';
 import { ScheduledTaskCompletionService } from './scheduled-task-completion.service';
 import { ScheduledTaskPreconditionsService } from './scheduled-task-preconditions.service';
@@ -33,6 +31,7 @@ import {
   extractScheduleListPagination,
   fromUpstreamRun,
   fromUpstreamSchedule,
+  readTaskBudget,
   toUpstreamSchedulePayload,
   type UpstreamScheduleResponse,
   type UpstreamScheduleRun,
@@ -57,7 +56,7 @@ export class ScheduledTasksService {
     private readonly completion: ScheduledTaskCompletionService,
     private readonly runs: ScheduledTaskRunsService,
     private readonly preconditions: ScheduledTaskPreconditionsService,
-    private readonly budgetResolver: ScheduledTaskBudgetResolverService,
+    private readonly userBudgets: UserBudgetsService,
     private readonly budgets: ScheduledTaskBudgetsService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
@@ -125,16 +124,13 @@ export class ScheduledTasksService {
   ): Promise<ScheduledTaskDto> {
     await this.preconditions.assertSchedulerConsent(accessToken);
     await this.preconditions.validateConfiguration(body, accessToken, bucket);
-    const taskBudget = await this.budgetResolver.resolveForWrite(
-      accessToken,
-      bucket,
-      body.budget,
-    );
+    const budget = body.budget ?? null;
+    await this.assertBudgetHeld(accessToken, budget);
     const payload = toUpstreamSchedulePayload(
       body,
       this.dialClient.dialApiVersion,
       this.upstream.getSchedulerServiceId(),
-      taskBudget,
+      budget,
     );
 
     const result = await this.upstream.request(
@@ -219,23 +215,18 @@ export class ScheduledTasksService {
       bucket,
     );
     /*
-     * A body without `budget` keeps the budget and mark the task holds and
-     * reads no DIAL Core budgets, so a Core outage does not block an edit.
+     * A body without `budget` keeps the budget the task holds and reads no
+     * DIAL Core budgets, so a Core outage does not block an edit.
      */
-    const taskBudget =
-      body.budget === undefined
-        ? readStoredTaskBudget(savedUpstream)
-        : await this.budgetResolver.resolveForWrite(
-            accessToken,
-            bucket,
-            body.budget,
-          );
+    const budget =
+      body.budget === undefined ? readTaskBudget(savedUpstream) : body.budget;
+    await this.assertBudgetHeld(accessToken, body.budget ?? null);
     const wasPaused = await this.completion.resolveIsPaused(saved, accessToken);
     const payload = toUpstreamSchedulePayload(
       effectiveBody,
       this.dialClient.dialApiVersion,
       serviceId,
-      taskBudget,
+      budget,
       savedUpstream.metadata,
     );
 
@@ -252,6 +243,21 @@ export class ScheduledTasksService {
     return repauseFailed
       ? { ...updated, repauseFailed: true }
       : { ...updated, isActive: false, nextRunTime: undefined };
+  }
+
+  /**
+   * Refuses an explicit budget the caller does not hold; `null` reads nothing.
+   * @param accessToken - the caller's DIAL Core token
+   * @param budget - explicit budget a body names, or `null` for Default
+   */
+  private assertBudgetHeld(
+    accessToken: string,
+    budget: string | null,
+  ): Promise<void> {
+    return this.userBudgets.assertBudgetsHeld(
+      accessToken,
+      budget === null ? [] : [budget],
+    );
   }
 
   /**
@@ -354,30 +360,20 @@ export class ScheduledTasksService {
 
     await this.listCache.invalidate(userSub);
   }
-  async getScheduledTaskBudgetSummary(
-    accessToken: string,
-    bucket: string,
-    includeTaskCount = false,
-  ): Promise<ScheduledTaskBudgetSummaryDto> {
-    return this.budgets.getSummary(accessToken, bucket, includeTaskCount);
-  }
 
   async listScheduledTaskBudgets(
     accessToken: string,
-    bucket: string,
   ): Promise<ScheduledTaskBudgetListDto> {
-    return this.budgets.listTaskBudgets(accessToken, bucket);
+    return this.budgets.listTaskBudgets(accessToken);
   }
 
   async saveScheduledTaskBudgets(
     userSub: string,
     accessToken: string,
-    bucket: string,
     body: SaveScheduledTaskBudgetsRequestDto,
   ): Promise<SaveScheduledTaskBudgetsResponseDto> {
     const { response, hasWritten } = await this.budgets.saveBudgets(
       accessToken,
-      bucket,
       body,
     );
     if (hasWritten) await this.listCache.invalidate(userSub);

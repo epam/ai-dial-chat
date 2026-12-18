@@ -1,10 +1,11 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  buildUserBudgetsValue,
   holdBudgets,
   makeBudget,
+  useUserBudgetsContext,
 } from '../../../context/tests/user-budgets-context-mock';
-import { getScheduledTaskBudgetSummary } from '../../../server-api/scheduled-tasks.api';
 import { useScheduledTaskBudgetField } from '../useScheduledTaskBudgetField';
 
 vi.mock(
@@ -12,32 +13,27 @@ vi.mock(
   async () => import('../../../context/tests/user-budgets-context-mock'),
 );
 
-vi.mock('../../../server-api/scheduled-tasks.api', () => ({
-  getScheduledTaskBudgetSummary: vi.fn(),
-}));
-
 const personal = makeBudget('ORG/personal', 'Personal');
 const teamA = makeBudget('PRJ/team-a', 'Team A');
+
+const holdWithPick = (pick: string | null) =>
+  useUserBudgetsContext.mockReturnValue(
+    buildUserBudgetsValue([personal, teamA], pick),
+  );
 
 describe('useScheduledTaskBudgetField', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     holdBudgets([]);
-    vi.mocked(getScheduledTaskBudgetSummary).mockResolvedValue({
-      defaultBudget: null,
-      effectiveDefaultBudget: 'PRJ/team-a',
-      syncPending: false,
-    });
   });
 
-  it('builds no group for a user who holds no budget and reads no summary', () => {
+  it('builds no group for a user who holds no budget', () => {
     const { result } = renderHook(() => useScheduledTaskBudgetField());
 
     expect(result.current).toBeUndefined();
-    expect(getScheduledTaskBudgetSummary).not.toHaveBeenCalled();
   });
 
-  it('builds a read-only group for one budget without reading the summary', () => {
+  it('builds a read-only group for one budget', () => {
     holdBudgets([personal]);
 
     const { result } = renderHook(() => useScheduledTaskBudgetField());
@@ -48,11 +44,10 @@ describe('useScheduledTaskBudgetField', () => {
       title: 'Personal',
       costObject: 'ORG',
     });
-    expect(getScheduledTaskBudgetSummary).not.toHaveBeenCalled();
   });
 
-  it('lists several budgets in order and marks the group loading until the summary answers', async () => {
-    holdBudgets([personal, teamA]);
+  it('lists several budgets in order and names the held Chats budget as the default', () => {
+    holdWithPick('PRJ/team-a');
 
     const { result } = renderHook(() => useScheduledTaskBudgetField());
 
@@ -60,41 +55,21 @@ describe('useScheduledTaskBudgetField', () => {
       'ORG/personal',
       'PRJ/team-a',
     ]);
-    expect(result.current?.isLoading).toBe(true);
-    await waitFor(() => expect(result.current?.isLoading).toBe(false));
+    expect(result.current?.isLoading).toBe(false);
     expect(result.current?.defaultBudget?.id).toBe('PRJ/team-a');
-    expect(getScheduledTaskBudgetSummary).toHaveBeenCalledWith(false);
   });
 
-  it('leaves the default unnamed when the effective default is not a listed budget', async () => {
-    holdBudgets([personal, teamA]);
-    vi.mocked(getScheduledTaskBudgetSummary).mockResolvedValue({
-      defaultBudget: 'PRJ/old',
-      effectiveDefaultBudget: null,
-      syncPending: false,
-    });
+  it('leaves the default unnamed when the Chats budget is not a listed budget', () => {
+    holdWithPick('PRJ/old');
 
     const { result } = renderHook(() => useScheduledTaskBudgetField());
 
-    await waitFor(() => expect(result.current?.isLoading).toBe(false));
-    expect(result.current?.defaultBudget).toBeUndefined();
-  });
-
-  it('keeps the field usable with an unnamed default when the summary fails', async () => {
-    holdBudgets([personal, teamA]);
-    vi.mocked(getScheduledTaskBudgetSummary).mockRejectedValue(
-      new Error('down'),
-    );
-
-    const { result } = renderHook(() => useScheduledTaskBudgetField());
-
-    await waitFor(() => expect(result.current?.isLoading).toBe(false));
     expect(result.current?.defaultBudget).toBeUndefined();
     expect(result.current?.options).toHaveLength(2);
   });
 
   it('splits the translated Default option around the budget name and fills the labels', () => {
-    holdBudgets([personal, teamA]);
+    holdWithPick(null);
 
     const { result } = renderHook(() => useScheduledTaskBudgetField());
 
@@ -105,12 +80,12 @@ describe('useScheduledTaskBudgetField', () => {
     });
   });
 
-  it('returns the same group while nothing it depends on changes', async () => {
-    holdBudgets([personal, teamA]);
+  it('returns the same group while nothing it depends on changes', () => {
+    const value = buildUserBudgetsValue([personal, teamA], 'PRJ/team-a');
+    useUserBudgetsContext.mockReturnValue(value);
     const { result, rerender } = renderHook(() =>
       useScheduledTaskBudgetField(),
     );
-    await waitFor(() => expect(result.current?.isLoading).toBe(false));
     const first = result.current;
 
     rerender();

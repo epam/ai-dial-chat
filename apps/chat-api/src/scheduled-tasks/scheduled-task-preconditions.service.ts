@@ -36,7 +36,11 @@ export class ScheduledTaskPreconditionsService {
    * status Core does not report leaves the decision to DIAL Scheduler itself.
    */
   async assertSchedulerConsent(accessToken: string): Promise<void> {
-    if (await this.isSchedulerConsentMissing(accessToken)) {
+    const consent =
+      await this.schedulerConsentService.getSchedulerServiceConsent(
+        accessToken,
+      );
+    if (consent === SchedulerServiceConsentStatus.SignedOut) {
       this.logger.warn(
         `Scheduler service "${this.upstream.getSchedulerServiceId()}" has no application consent; rejecting the operation`,
       );
@@ -48,19 +52,6 @@ export class ScheduledTaskPreconditionsService {
           "A DIAL administrator must approve this application's access before you can continue.",
       });
     }
-  }
-
-  /**
-   * Tells whether the Scheduler's application consent is revoked, without
-   * throwing. Fails open like `assertSchedulerConsent`.
-   * @param accessToken - the caller's DIAL Core token
-   */
-  async isSchedulerConsentMissing(accessToken: string): Promise<boolean> {
-    const consent =
-      await this.schedulerConsentService.getSchedulerServiceConsent(
-        accessToken,
-      );
-    return consent === SchedulerServiceConsentStatus.SignedOut;
   }
 
   async validateConfiguration(

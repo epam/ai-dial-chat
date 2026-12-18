@@ -2,8 +2,10 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import type { CreateScheduledTaskBodyDto } from '../dto/create-scheduled-task.dto';
 import {
+  buildBudgetProperties,
   fromUpstreamRun,
   fromUpstreamSchedule,
+  readTaskBudget,
   toUpstreamSchedulePayload,
   type UpstreamScheduleResponse,
   type UpstreamScheduleRun,
@@ -111,11 +113,11 @@ describe('toUpstreamSchedulePayload', () => {
       service_id: SCHEDULER_SERVICE_ID,
       trigger: { date: '2026-07-24T09:00:00.000Z' },
       timezone: 'UTC',
-      metadata: { dial_chat_budget: 'default' },
       properties: {
         target_type: 'chat_completion',
         api_version: DIAL_API_VERSION,
         create_conversation: true,
+        dial: { budget: null, create_conversation: true },
         extra_headers: {},
         retry: null,
         timeout: null,
@@ -129,7 +131,7 @@ describe('toUpstreamSchedulePayload', () => {
     expect(upstream.properties).not.toHaveProperty('url');
   });
 
-  describe('budget in extra_headers and metadata', () => {
+  describe('budget in dial, extra_headers and metadata', () => {
     const body: CreateScheduledTaskBodyDto = {
       displayName: 'Daily summary',
       trigger: { date: '2026-07-24T09:00:00.000Z' },
@@ -137,120 +139,163 @@ describe('toUpstreamSchedulePayload', () => {
       prompt: 'Summarize my inbox',
     };
     const build = (
-      taskBudget?: Parameters<typeof toUpstreamSchedulePayload>[3],
+      budget?: string | null,
       storedMetadata?: Record<string, unknown> | null,
     ) =>
       toUpstreamSchedulePayload(
         body,
         DIAL_API_VERSION,
         SCHEDULER_SERVICE_ID,
-        taskBudget,
+        budget,
         storedMetadata,
       );
 
-    it('writes an explicit budget with the explicit mark', () => {
-      const upstream = build({ budget: 'PRJ/team-a', followsDefault: false });
+    it('writes an explicit budget to dial and to the X-DIAL-BUDGET header', () => {
+      const { properties } = build('PRJ/team-a');
 
-      expect(upstream.properties.extra_headers).toEqual({
+      expect(properties.dial).toEqual({
+        budget: 'PRJ/team-a',
+        create_conversation: true,
+      });
+      expect(properties.create_conversation).toBe(true);
+      expect(properties.extra_headers).toEqual({
         'X-DIAL-BUDGET': 'PRJ/team-a',
       });
-      expect(upstream.metadata).toEqual({ dial_chat_budget: 'explicit' });
     });
 
-    it('writes a resolved Default budget with the default mark', () => {
-      const upstream = build({ budget: 'ORG/personal', followsDefault: true });
+    it.each([null, undefined])(
+      'writes Default (%s) with a null dial budget and no header',
+      (budget) => {
+        const { properties } = build(budget);
 
-      expect(upstream.properties.extra_headers).toEqual({
-        'X-DIAL-BUDGET': 'ORG/personal',
+        expect(properties.dial).toEqual({
+          budget: null,
+          create_conversation: true,
+        });
+        expect(properties.extra_headers).toEqual({});
+      },
+    );
+
+    it('sends no metadata when none is stored', () => {
+      expect(build('PRJ/team-a')).not.toHaveProperty('metadata');
+      expect(build('PRJ/team-a', null)).not.toHaveProperty('metadata');
+    });
+
+    it('carries the stored metadata over unchanged, with no budget mark', () => {
+      expect(build('PRJ/team-a', { other: 'x' }).metadata).toEqual({
+        other: 'x',
       });
-      expect(upstream.metadata).toEqual({ dial_chat_budget: 'default' });
+    });
+  });
+
+  describe('buildBudgetProperties', () => {
+    it('keeps other stored headers and replaces a budget header of any letter case', () => {
+      const { extra_headers } = buildBudgetProperties('PRJ/team-b', undefined, {
+        'x-dial-budget': 'PRJ/team-a',
+        'X-Trace': '1',
+      });
+
+      expect(extra_headers).toEqual({
+        'X-Trace': '1',
+        'X-DIAL-BUDGET': 'PRJ/team-b',
+      });
     });
 
-    it('writes an empty object when nothing resolves', () => {
-      const upstream = build({ followsDefault: true });
+    it('removes a stored budget header for Default and keeps the others', () => {
+      const { extra_headers } = buildBudgetProperties(null, undefined, {
+        'X-DIAL-BUDGET': 'PRJ/team-a',
+        'X-Trace': '1',
+      });
 
-      expect(upstream.properties.extra_headers).toEqual({});
-      expect(upstream.metadata).toEqual({ dial_chat_budget: 'default' });
+      expect(extra_headers).toEqual({ 'X-Trace': '1' });
     });
 
-    it('carries the stored metadata over and changes only the mark', () => {
-      const upstream = build(
-        { budget: 'PRJ/team-a', followsDefault: false },
-        { dial_chat_budget: 'default', other: 'x' },
+    it('keeps the other keys of a stored dial object', () => {
+      const { dial } = buildBudgetProperties(
+        'PRJ/team-a',
+        { budget: 'ORG/personal', retries: 2 },
+        undefined,
       );
 
-      expect(upstream.metadata).toEqual({
-        dial_chat_budget: 'explicit',
-        other: 'x',
+      expect(dial).toEqual({
+        budget: 'PRJ/team-a',
+        create_conversation: true,
+        retries: 2,
       });
     });
 
     it.each([null, 'text', ['a']])(
-      'ignores a stored metadata value that is not an object: %j',
-      (stored) => {
-        expect(
-          build({ followsDefault: true }, stored as never).metadata,
-        ).toEqual({ dial_chat_budget: 'default' });
+      'ignores a stored dial value that is not an object: %j',
+      (storedDial) => {
+        expect(buildBudgetProperties(null, storedDial).dial).toEqual({
+          budget: null,
+          create_conversation: true,
+        });
       },
     );
   });
 
-  describe('fromUpstreamSchedule budget fields', () => {
-    const detail = (
-      extraHeaders: Record<string, string>,
-      metadata?: Record<string, unknown> | null,
-    ) => ({
+  describe('readTaskBudget and fromUpstreamSchedule budget', () => {
+    const detail = (properties: Record<string, unknown>) => ({
       id: 'sched_1',
       display_name: 'Daily summary',
       trigger: { date: '2026-07-24T09:00:00.000Z' },
-      metadata,
-      properties: { extra_headers: extraHeaders },
+      properties,
     });
 
-    it('maps an explicit budget', () => {
-      expect(
-        fromUpstreamSchedule(
-          detail(
-            { 'X-DIAL-BUDGET': 'PRJ/team-a' },
-            { dial_chat_budget: 'explicit' },
-          ),
-        ),
-      ).toMatchObject({ budget: 'PRJ/team-a', budgetFollowsDefault: false });
-    });
+    it('reads an explicit dial budget', () => {
+      const upstream = detail({
+        dial: { budget: 'PRJ/team-a', create_conversation: true },
+        extra_headers: { 'X-DIAL-BUDGET': 'PRJ/team-a' },
+      });
 
-    it('maps a Default follower that holds a resolved budget', () => {
-      expect(
-        fromUpstreamSchedule(
-          detail(
-            { 'x-dial-budget': 'ORG/personal' },
-            { dial_chat_budget: 'default' },
-          ),
-        ),
-      ).toMatchObject({ budget: 'ORG/personal', budgetFollowsDefault: true });
-    });
-
-    it('treats a legacy task without a mark and without a header as following Default', () => {
-      expect(fromUpstreamSchedule(detail({}))).toMatchObject({
-        budget: null,
-        budgetFollowsDefault: true,
+      expect(readTaskBudget(upstream)).toBe('PRJ/team-a');
+      expect(fromUpstreamSchedule(upstream)).toMatchObject({
+        budget: 'PRJ/team-a',
       });
     });
 
-    it('treats a legacy task without a mark but with a header as explicit', () => {
+    it('reads a null dial budget as Default even when a header is stored', () => {
       expect(
-        fromUpstreamSchedule(detail({ 'X-DIAL-BUDGET': 'PRJ/team-a' })),
-      ).toMatchObject({ budget: 'PRJ/team-a', budgetFollowsDefault: false });
-    });
-
-    it('falls back to the legacy rule for an unknown mark value', () => {
-      expect(
-        fromUpstreamSchedule(
-          detail({ 'X-DIAL-BUDGET': 'PRJ/team-a' }, { dial_chat_budget: 'x' }),
+        readTaskBudget(
+          detail({
+            dial: { budget: null },
+            extra_headers: { 'X-DIAL-BUDGET': 'PRJ/team-a' },
+          }),
         ),
-      ).toMatchObject({ budget: 'PRJ/team-a', budgetFollowsDefault: false });
+      ).toBeNull();
     });
 
-    it('omits both fields for a list item, which has no properties', () => {
+    it('reads a dial object without a budget key as Default', () => {
+      expect(readTaskBudget(detail({ dial: {} }))).toBeNull();
+    });
+
+    it.each(['X-DIAL-BUDGET', 'x-dial-budget'])(
+      'reads a legacy header stored as %s when dial is absent',
+      (name) => {
+        expect(
+          readTaskBudget(detail({ extra_headers: { [name]: 'ORG/personal' } })),
+        ).toBe('ORG/personal');
+      },
+    );
+
+    it('reads a legacy header when dial is null', () => {
+      expect(
+        readTaskBudget(
+          detail({
+            dial: null,
+            extra_headers: { 'X-DIAL-BUDGET': 'ORG/personal' },
+          }),
+        ),
+      ).toBe('ORG/personal');
+    });
+
+    it('reads Default for a legacy task with neither dial nor a header', () => {
+      expect(readTaskBudget(detail({ extra_headers: {} }))).toBeNull();
+      expect(readTaskBudget(detail({}))).toBeNull();
+    });
+
+    it('omits budget for a list item, which has no properties', () => {
       const task = fromUpstreamSchedule({
         id: 'sched_1',
         display_name: 'Daily summary',

@@ -1,11 +1,10 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
-  IsBoolean,
   IsDefined,
-  IsOptional,
   IsString,
   Matches,
   ValidateIf,
@@ -30,61 +29,10 @@ const BUDGET_SCHEMA = {
   pattern: BUDGET_PATTERN.source,
 } as const;
 
-/** Why one schedule of a budget save was not (fully) written. */
+/** Why one schedule of a budget save was not written. */
 export enum ScheduledTaskBudgetFailureCode {
   SignInRequired = 'signInRequired',
-  SignInStateUnknown = 'signInStateUnknown',
-  NotFound = 'notFound',
-  RepauseFailed = 'repauseFailed',
   UpstreamError = 'upstreamError',
-}
-
-export class ScheduledTaskBudgetSummaryQueryDto {
-  @ApiPropertyOptional({
-    description:
-      "When true the summary also counts the caller's live schedules, which reads DIAL Scheduler. Without it the route makes no DIAL Scheduler call.",
-    example: true,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ value }: { value: unknown }) => {
-    if (value === 'true') return true;
-    if (value === 'false') return false;
-    return value;
-  })
-  includeTaskCount?: boolean;
-}
-
-export class ScheduledTaskBudgetSummaryDto {
-  @ApiProperty({
-    ...BUDGET_SCHEMA,
-    example: 'PRJ/team-a',
-    description:
-      'The stored scheduled-tasks default, unchanged. It may name a budget the caller no longer holds.',
-  })
-  defaultBudget!: string | null;
-
-  @ApiProperty({
-    ...BUDGET_SCHEMA,
-    example: 'PRJ/team-a',
-    description:
-      "The budget a Default task is written with now: the stored default when held, else DIAL Core's default when held, else `null`.",
-  })
-  effectiveDefaultBudget!: string | null;
-
-  @ApiProperty({
-    example: false,
-    description:
-      'True while Default tasks could not be moved to the current default because DIAL Scheduler could not be written.',
-  })
-  syncPending!: boolean;
-
-  @ApiPropertyOptional({
-    example: 6,
-    description:
-      'Number of live schedules (not deleted, not finished). Present only with `includeTaskCount=true`.',
-  })
-  taskCount?: number;
 }
 
 export class ScheduledTaskBudgetItemDto {
@@ -97,25 +45,13 @@ export class ScheduledTaskBudgetItemDto {
   @ApiProperty({
     ...BUDGET_SCHEMA,
     example: 'PRJ/team-a',
-    description: 'The `X-DIAL-BUDGET` value the schedule stores, or `null`.',
+    description:
+      "The task's explicit budget, or `null` when it follows the Scheduled tasks default.",
   })
   budget!: string | null;
-
-  @ApiProperty({
-    example: true,
-    description: 'True when the task follows Default.',
-  })
-  budgetFollowsDefault!: boolean;
 }
 
 export class ScheduledTaskBudgetListDto {
-  @ApiProperty({
-    ...BUDGET_SCHEMA,
-    example: 'PRJ/team-a',
-    description: 'The budget a Default task is written with now, or `null`.',
-  })
-  effectiveDefaultBudget!: string | null;
-
   @ApiProperty({ type: () => [ScheduledTaskBudgetItemDto] })
   tasks!: ScheduledTaskBudgetItemDto[];
 }
@@ -133,7 +69,7 @@ export class ScheduledTaskBudgetChoiceDto {
     ...BUDGET_SCHEMA,
     example: 'ORG/personal',
     description:
-      '`null` makes the task follow Default; a string pins it to a budget the caller holds.',
+      '`null` makes the task follow the Scheduled tasks default; a string pins it to a budget the caller holds.',
   })
   @ValidateIf((_object, value) => value !== null)
   @IsDefined()
@@ -142,27 +78,18 @@ export class ScheduledTaskBudgetChoiceDto {
 }
 
 export class SaveScheduledTaskBudgetsRequestDto {
-  @ApiPropertyOptional({
-    ...BUDGET_SCHEMA,
-    example: 'PRJ/team-a',
-    description:
-      'Absent leaves the stored scheduled-tasks default unchanged; `null` clears it; a string sets it to a budget the caller holds.',
-  })
-  @ValidateIf((_object, value) => value != null)
-  @IsBudgetId()
-  defaultBudget?: string | null;
-
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: () => [ScheduledTaskBudgetChoiceDto],
+    minItems: 1,
     maxItems: SAVE_BUDGETS_MAX_TASKS,
-    description: 'Tasks whose budget changes. At most 500 entries per request.',
+    description: 'Tasks whose budget changes, 1 to 500 per request.',
   })
-  @IsOptional()
   @IsArray()
+  @ArrayMinSize(1)
   @ArrayMaxSize(SAVE_BUDGETS_MAX_TASKS)
   @ValidateNested({ each: true })
   @Type(() => ScheduledTaskBudgetChoiceDto)
-  tasks?: ScheduledTaskBudgetChoiceDto[];
+  tasks!: ScheduledTaskBudgetChoiceDto[];
 }
 
 export class ScheduledTaskBudgetFailureDto {
@@ -173,31 +100,28 @@ export class ScheduledTaskBudgetFailureDto {
     enum: ScheduledTaskBudgetFailureCode,
     enumName: 'ScheduledTaskBudgetFailureCode',
     example: ScheduledTaskBudgetFailureCode.SignInRequired,
+    description:
+      '`signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.',
   })
   code!: ScheduledTaskBudgetFailureCode;
 }
 
 export class SaveScheduledTaskBudgetsResponseDto {
   @ApiProperty({
-    ...BUDGET_SCHEMA,
-    example: 'PRJ/team-a',
-    description: 'The stored scheduled-tasks default after the save.',
-  })
-  defaultBudget!: string | null;
-
-  @ApiProperty({
-    example: false,
+    type: [String],
+    example: ['sched_2', 'sched_5'],
     description:
-      'The stored pending-repair flag after the save: true while Default tasks could not be rewritten.',
+      'Schedules whose budget was written, including one whose re-pause then failed.',
   })
-  syncPending!: boolean;
+  updated!: string[];
 
   @ApiProperty({
     type: [String],
-    example: ['sched_2', 'sched_5'],
-    description: 'Schedules written and, when needed, paused again.',
+    example: [],
+    description:
+      'The subset of `updated` that was paused and is active now because pausing it again failed. Their budget is saved.',
   })
-  updated!: string[];
+  repauseFailed!: string[];
 
   @ApiProperty({ type: () => [ScheduledTaskBudgetFailureDto] })
   failed!: ScheduledTaskBudgetFailureDto[];
