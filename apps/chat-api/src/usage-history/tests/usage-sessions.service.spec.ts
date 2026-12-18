@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { gateAnalyticsCalls } from '../../dial/tests/analytics-call-gate';
 import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
@@ -13,6 +14,7 @@ import {
 } from '../../dial/tests/fake-analytics.server';
 import type { UsageBudgetRequest } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { ANALYTICS_REQUEST_CONCURRENCY } from '../usage-analytics';
 import { UsageSessionsService } from '../usage-sessions.service';
 
 const TOKEN = 'session-token-for-sessions';
@@ -796,10 +798,7 @@ describe('UsageSessionsService', () => {
 
     describe('call concurrency', () => {
       /* Five dates of 700 pairs each: five day-bounds ranges beside the MCP count. */
-      const busyMonth = (
-        onQuery: (inFlight: number) => void = () => undefined,
-        stepThreeMs = 50,
-      ) => {
+      const busyMonth = () => {
         vi.setSystemTime(new Date('2026-12-05T10:00:00.000Z'));
         const base = adas({
           queries: {
@@ -811,18 +810,10 @@ describe('UsageSessionsService', () => {
             ),
           },
         });
-        let inFlight = 0;
-        return async (request: RecordedRequest): Promise<FakeResponse> => {
-          if (request.path !== QUERY_PATH) return base(request);
-          inFlight += 1;
-          onQuery(inFlight);
-          const doc = docOf(request.body);
-          const isStepThree = doc === 'bounds' || doc === 'mcp';
-          await new Promise((resolve) =>
-            setTimeout(resolve, isStepThree ? stepThreeMs : 10),
-          );
-          inFlight -= 1;
-          if (doc !== 'bounds') return base(request);
+        return (request: RecordedRequest): FakeResponse => {
+          if (request.path !== QUERY_PATH || docOf(request.body) !== 'bounds') {
+            return base(request);
+          }
           /* The example pair of 2026-12-02 only for the range that holds that date. */
           return JSON.stringify(request.body).includes(
             `"${Date.parse('2026-12-02T00:00:00.000Z')}"`,
@@ -835,15 +826,28 @@ describe('UsageSessionsService', () => {
         };
       };
 
-      it('never has more than four ADAS calls of one request in flight', async () => {
-        let peak = 0;
-        analytics.setHandler(
-          busyMonth((inFlight) => {
-            peak = Math.max(peak, inFlight);
-          }),
-        );
+      /* The busy month with each query held: step 3 for `stepThreeMs`, the others 10 ms. */
+      const slowBusyMonth = (stepThreeMs = 50) => {
+        const answer = busyMonth();
+        return async (request: RecordedRequest): Promise<FakeResponse> => {
+          if (request.path === QUERY_PATH) {
+            const doc = docOf(request.body);
+            const isStepThree = doc === 'bounds' || doc === 'mcp';
+            await new Promise((resolve) =>
+              setTimeout(resolve, isStepThree ? stepThreeMs : 10),
+            );
+          }
+          return answer(request);
+        };
+      };
 
-        const result = await sessions(UsageHistoryPeriod.Month);
+      it('never has more than four ADAS calls of one request in flight', async () => {
+        const gate = gateAnalyticsCalls(analyticsCalls, busyMonth());
+        analytics.setHandler(gate.handler);
+
+        const pending = sessions(UsageHistoryPeriod.Month);
+        const inFlight = await gate.drain(pending);
+        const result = await pending;
 
         expect(result).toMatchObject({
           available: true,
@@ -859,7 +863,10 @@ describe('UsageSessionsService', () => {
           'bounds',
           'mcp',
         ]);
-        expect(peak).toBe(4);
+        expect(Math.max(...inFlight)).toBeLessThanOrEqual(
+          ANALYTICS_REQUEST_CONCURRENCY,
+        );
+        expect(inFlight).toContain(ANALYTICS_REQUEST_CONCURRENCY);
       });
 
       it('does not time a read out while it waits for a slot', async () => {
@@ -867,7 +874,7 @@ describe('UsageSessionsService', () => {
          * With ANALYTICS_TIMEOUT_MS at 1000, the last two reads wait 600 ms for
          * a slot and then take 600 ms themselves.
          */
-        analytics.setHandler(busyMonth(() => undefined, 600));
+        analytics.setHandler(slowBusyMonth(600));
 
         await expect(sessions(UsageHistoryPeriod.Month)).resolves.toMatchObject(
           { available: true },
@@ -876,23 +883,23 @@ describe('UsageSessionsService', () => {
       });
 
       it('gives each request its own four slots', async () => {
-        let peak = 0;
-        analytics.setHandler(
-          busyMonth((inFlight) => {
-            peak = Math.max(peak, inFlight);
-          }),
+        const gate = gateAnalyticsCalls(analyticsCalls, busyMonth());
+        analytics.setHandler(gate.handler);
+
+        const inFlight = await gate.drain(
+          Promise.all([
+            sessions(UsageHistoryPeriod.Month),
+            sessions(UsageHistoryPeriod.Month),
+          ]),
         );
 
-        await Promise.all([
-          sessions(UsageHistoryPeriod.Month),
-          sessions(UsageHistoryPeriod.Month),
-        ]);
-
-        expect(peak).toBeGreaterThan(4);
+        expect(Math.max(...inFlight)).toBeGreaterThan(
+          ANALYTICS_REQUEST_CONCURRENCY,
+        );
       });
 
       it('passes the slot of a failed read to the next one', async () => {
-        const base = busyMonth();
+        const base = slowBusyMonth();
         analytics.setHandler(async (request) => {
           const answer = await base(request);
           return request.path === QUERY_PATH && docOf(request.body) === 'bounds'
