@@ -1,0 +1,476 @@
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EnvironmentVariables } from '../../config/environment.config';
+import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
+import {
+  type FakeAnalyticsServer,
+  startFakeAnalytics,
+} from '../../dial/tests/fake-analytics.server';
+import type { UsageBudgetRequest } from '../queries/usage-history.queries';
+import { UsageHistoryPeriod } from '../types/usage-history-period';
+import type { UsageSessionsSpan } from '../types/usage-sessions-span';
+import { UsageSessionsService } from '../usage-sessions.service';
+import {
+  NOW,
+  sessionsAdasWithCalls,
+  TOKEN,
+  type UsageCall,
+} from './usage-history-service.fixtures';
+
+/*
+ * Which calls a session counts, read through the real service from the same
+ * calls held as log rows and as `user_sessions_daily` rows
+ * (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D4, D5, D8).
+ */
+describe('usage sessions sources', () => {
+  let analytics: FakeAnalyticsServer;
+  let analyticsCalls: ReturnType<typeof trackAnalyticsCalls>;
+
+  const service = () =>
+    new UsageSessionsService(
+      new DialAnalyticsClientService(
+        new ConfigService<EnvironmentVariables>({ ANALYTICS_TIMEOUT_MS: 1000 }),
+      ),
+    );
+
+  const MONTH_SPAN: UsageSessionsSpan = { period: UsageHistoryPeriod.Month };
+
+  const sessionsOf = (
+    source: 'rollup' | 'log',
+    calls: readonly UsageCall[],
+    budget?: UsageBudgetRequest,
+    span: UsageSessionsSpan = MONTH_SPAN,
+  ) => {
+    analytics.setHandler(sessionsAdasWithCalls(source, calls));
+    return service().getUsageSessions(TOKEN, span, budget);
+  };
+
+  /* The same calls through both sources, the log first. */
+  const bothSources = async (
+    calls: readonly UsageCall[],
+    budget?: UsageBudgetRequest,
+    span: UsageSessionsSpan = MONTH_SPAN,
+  ) => [
+    await sessionsOf('log', calls, budget, span),
+    await sessionsOf('rollup', calls, budget, span),
+  ];
+
+  /* A priced `gpt-4o` call of session `s1`, one turn of its own. */
+  const call = (time: string, changes: Partial<UsageCall> = {}): UsageCall => ({
+    time: `2026-11-02T${time}.000Z`,
+    deployment: 'gpt-4o',
+    price: 0.25,
+    session: 's1',
+    sessionSource: 'chat_id',
+    trace: `t-${time}`,
+    ...changes,
+  });
+
+  beforeEach(async () => {
+    analyticsCalls = trackAnalyticsCalls();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    analytics = await startFakeAnalytics(sessionsAdasWithCalls('log', []));
+    vi.stubEnv('ANALYTICS_URL', analytics.url);
+    vi.stubEnv('ANALYTICS_TIMEOUT_MS', undefined);
+    for (const level of ['log', 'debug', 'warn', 'error'] as const) {
+      vi.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
+    }
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    await analyticsCalls.settled();
+    await analytics.close();
+    vi.restoreAllMocks();
+  });
+
+  describe('on both sources', () => {
+    const POLICY = {
+      costObject: 'engineering',
+      policy: 'policies/company/pro',
+    };
+    const OTHER = { costObject: 'engineering', policy: 'policies/company/max' };
+    const ALICE = 'engineering/alice';
+    const SELF_APPLYING = 'policies/company/pro';
+
+    /* One call at a day and time of November 2026. */
+    const at = (
+      day: number,
+      time: string,
+      changes: Partial<UsageCall> = {},
+    ): UsageCall => ({
+      ...call(time, changes),
+      time: `2026-11-0${day}T${time}.000Z`,
+    });
+
+    /*
+     * Calls ADAS 0.24 or later ingested, so every model call is `llm_call`, with
+     * each rollup row's first and last call a model call: the two sources then
+     * agree on every figure (spec "Same sessions on both sources").
+     */
+    const CALLS: UsageCall[] = [
+      /* Session s1: one turn over two days and two budgets, the assignment's policy changed. */
+      at(1, '23:50:00', {
+        trace: 't1',
+        budget: POLICY,
+        assignment: ALICE,
+        outcome: 'paid',
+      }),
+      at(2, '00:10:00', {
+        trace: 't1',
+        budget: OTHER,
+        assignment: ALICE,
+        outcome: 'paid',
+        price: 0.5,
+      }),
+      at(2, '00:20:00', { trace: 't2', promptTokens: 1000, cachedTokens: 400 }),
+      /* An application's own row between two model calls of its row key. */
+      at(2, '00:15:00', {
+        trace: 't2',
+        deployment: 'applications/my-app',
+        price: undefined,
+      }),
+      at(2, '00:16:00', {
+        trace: 't2',
+        kind: 'mcp',
+        deployment: 'toolset',
+        price: undefined,
+        mcpMethod: 'tools/call',
+      }),
+      at(2, '00:17:00', {
+        trace: 't2',
+        kind: 'mcp',
+        deployment: 'toolset',
+        price: undefined,
+        mcpMethod: 'initialize',
+      }),
+      /* Session s2: a failed call, a refused call and a self-applying budget. */
+      at(2, '09:00:00', {
+        session: 's2',
+        trace: 't3',
+        budget: { costObject: 'engineering', policy: SELF_APPLYING },
+        outcome: 'paid',
+        price: 0.1,
+      }),
+      at(2, '09:05:00', {
+        session: 's2',
+        trace: 't4',
+        price: undefined,
+        failed: true,
+        promptTokens: 300,
+      }),
+      at(2, '09:10:00', {
+        session: 's2',
+        trace: 't5',
+        price: undefined,
+        failed: true,
+        budget: POLICY,
+        outcome: 'exhausted',
+      }),
+      /* Session s3: MCP calls only. */
+      at(2, '10:00:00', {
+        session: 's3',
+        kind: 'mcp',
+        deployment: 'toolset',
+        price: undefined,
+        mcpMethod: 'tools/call',
+      }),
+      /* Calls without a session. */
+      at(1, '12:00:00', { session: undefined, trace: 't6', price: 0.03 }),
+      at(2, '12:00:00', {
+        session: undefined,
+        trace: 't7',
+        price: undefined,
+        failed: true,
+      }),
+      /* Another caller's session. */
+      at(2, '13:00:00', { session: 's9', userHash: 'someone-else' }),
+    ];
+
+    it.each<[string, UsageBudgetRequest | undefined]>([
+      ['the user', undefined],
+      ['a budget named by its policy', POLICY],
+      ['a budget whose policy changed, by its instance', { budget: ALICE }],
+      [
+        'a budget without an assignment, by its instance',
+        { budget: SELF_APPLYING },
+      ],
+    ])('gives equal bodies for %s, for the month', async (_label, budget) => {
+      const [log, rollup] = await bothSources(CALLS, budget);
+
+      expect(log.available).toBe(true);
+      expect(rollup).toEqual(log);
+    });
+
+    it.each(['2026-11-01', '2026-11-02'])(
+      'gives equal bodies for the date %s',
+      async (date) => {
+        const [log, rollup] = await bothSources(CALLS, undefined, { date });
+
+        expect(log.available).toBe(true);
+        expect(rollup).toEqual(log);
+      },
+    );
+
+    it('counts a turn over two days and two budgets once, and lists no session of MCP calls only', async () => {
+      const [, rollup] = await bothSources(CALLS);
+
+      expect(rollup).toMatchObject({
+        totals: { sessions: 2, turns: 5, requests: 6, spend: 1.1 },
+        withoutSession: { requests: 2, spend: 0.03 },
+        daily: [
+          { date: '2026-11-01', sessions: 1 },
+          { date: '2026-11-02', sessions: 2 },
+          { date: '2026-11-03', sessions: 0 },
+        ],
+      });
+      expect(rollup.sessions).toEqual([
+        expect.objectContaining({
+          id: 's2',
+          turns: 3,
+          requests: 3,
+          spend: 0.1,
+          promptTokens: 0,
+        }),
+        expect.objectContaining({
+          id: 's1',
+          turns: 2,
+          requests: 3,
+          spend: 1,
+          promptTokens: 1000,
+          cachedPromptTokens: 400,
+          mcpCalls: 1,
+        }),
+      ]);
+    });
+
+    it('narrows a policy budget to its paid calls, its self-applying ones included', async () => {
+      const [, rollup] = await bothSources(CALLS, POLICY);
+
+      expect(rollup).toMatchObject({
+        totals: { sessions: 2, turns: 2, requests: 2, spend: 0.35 },
+        sessions: [
+          { id: 's2', requests: 1, mcpCalls: 0 },
+          { id: 's1', requests: 1, spend: 0.25, mcpCalls: 1 },
+        ],
+      });
+    });
+
+    describe('where the sources differ on purpose', () => {
+      it('widens the times on the rollup by the other calls of a counted row', async () => {
+        const calls = [
+          at(2, '09:00:00', {
+            deployment: 'applications/my-app',
+            price: undefined,
+          }),
+          at(2, '09:00:10', {}),
+        ];
+
+        const [log, rollup] = await bothSources(calls);
+
+        expect(log.sessions?.[0].firstRequestAt).toBe(
+          '2026-11-02T09:00:10.000Z',
+        );
+        expect(rollup.sessions?.[0].firstRequestAt).toBe(
+          '2026-11-02T09:00:00.000Z',
+        );
+        expect(rollup.daily?.[1]).toEqual({
+          date: '2026-11-02',
+          sessions: 1,
+          durationMs: 10000,
+        });
+      });
+
+      it('names a session by the client that started its chain on the rollup', async () => {
+        const calls = [
+          at(2, '09:00:00', {}),
+          at(2, '09:01:00', {
+            parent: 'applications/my-app',
+            client: 'claudecode',
+            chatId: 'conversations/c1',
+          }),
+        ];
+
+        const [log, rollup] = await bothSources(calls);
+
+        expect(log.sessions?.[0].client).toBe('claudecode');
+        expect(rollup.sessions?.[0].client).toBe('chat');
+        expect({ ...rollup, sessions: undefined }).toEqual({
+          ...log,
+          sessions: undefined,
+        });
+      });
+
+      it('lists on the log only a session of priced Messages calls ingested before they were labelled', async () => {
+        const calls = [
+          at(2, '09:00:00', {
+            kind: '',
+            client: 'claudecode',
+            sessionSource: 'x-claude-code-session-id',
+            price: 0.1,
+          }),
+        ];
+
+        const [log, rollup] = await bothSources(calls);
+
+        expect(log.sessions?.map((session) => session.id)).toEqual(['s1']);
+        expect(rollup.sessions).toEqual([]);
+      });
+
+      it("adds such a call's spend on the rollup only when its row has a counted call", async () => {
+        const calls = [
+          at(2, '09:00:00', { kind: '', price: 0.1, trace: 't1' }),
+          at(2, '09:05:00', { trace: 't2' }),
+        ];
+
+        const [log, rollup] = await bothSources(calls);
+
+        expect(log.sessions?.[0]).toMatchObject({
+          requests: 2,
+          turns: 2,
+          spend: 0.35,
+        });
+        expect(rollup.sessions?.[0]).toMatchObject({
+          requests: 1,
+          turns: 1,
+          spend: 0.35,
+        });
+      });
+    });
+  });
+
+  describe('on the log', () => {
+    it('counts failed and refused model calls as requests and turns, without spend', async () => {
+      const result = await sessionsOf('log', [
+        call('09:00:00'),
+        call('09:05:00', { price: undefined, failed: true }),
+        call('09:10:00', {
+          price: undefined,
+          failed: true,
+          budget: { costObject: 'engineering', policy: 'policies/pro' },
+          outcome: 'exhausted',
+        }),
+      ]);
+
+      expect(result).toMatchObject({
+        available: true,
+        totals: { sessions: 1, turns: 3, requests: 3, spend: 0.25 },
+        sessions: [
+          {
+            id: 's1',
+            turns: 3,
+            requests: 3,
+            spend: 0.25,
+            firstRequestAt: '2026-11-02T09:00:00.000Z',
+            lastRequestAt: '2026-11-02T09:10:00.000Z',
+          },
+        ],
+      });
+    });
+
+    it('counts no row that is not a model call, and lists no session made only of them', async () => {
+      const result = await sessionsOf('log', [
+        call('09:00:00'),
+        call('10:00:00', {
+          session: 's2',
+          deployment: 'applications/my-app',
+          price: undefined,
+        }),
+        call('10:01:00', {
+          session: 's2',
+          deployment: 'applications/my-app',
+          price: undefined,
+          failed: true,
+        }),
+        call('10:02:00', {
+          session: 's2',
+          deployment: 'toolset',
+          kind: 'mcp',
+          mcpMethod: 'tools/call',
+          price: undefined,
+        }),
+        call('10:03:00', {
+          session: 's2',
+          kind: 'route',
+          price: undefined,
+        }),
+        call('10:04:00', {
+          session: 's2',
+          kind: 'count_tokens',
+          price: undefined,
+          failed: true,
+        }),
+      ]);
+
+      expect(result).toMatchObject({
+        available: true,
+        totals: { sessions: 1, turns: 1, requests: 1, spend: 0.25 },
+        withoutSession: { requests: 0, spend: 0 },
+      });
+      expect(result.sessions?.map((session) => session.id)).toEqual(['s1']);
+    });
+
+    it('adds the tokens of priced calls only, not those a failed call reported', async () => {
+      const result = await sessionsOf('log', [
+        call('09:00:00', { promptTokens: 1000, cachedTokens: 900 }),
+        call('09:05:00', {
+          price: undefined,
+          failed: true,
+          promptTokens: 300,
+          cachedTokens: 200,
+        }),
+        call('09:06:00', {
+          kind: 'embedding',
+          price: 0.01,
+          promptTokens: 5000,
+        }),
+      ]);
+
+      expect(result.sessions?.[0]).toMatchObject({
+        requests: 3,
+        promptTokens: 1000,
+        cachedPromptTokens: 900,
+      });
+    });
+
+    it('counts a priced Messages call ingested before ADAS labelled it llm_call', async () => {
+      const result = await sessionsOf('log', [
+        call('09:00:00', {
+          deployment: 'anthropic.claude',
+          kind: '',
+          client: 'claudecode',
+          sessionSource: 'x-claude-code-session-id',
+          price: 0.1,
+        }),
+      ]);
+
+      expect(result).toMatchObject({
+        available: true,
+        sessions: [{ id: 's1', requests: 1, turns: 1, spend: 0.1 }],
+      });
+    });
+
+    it('counts every row a budget paid for, failed ones included', async () => {
+      const budget = { costObject: 'engineering', policy: 'policies/pro' };
+      const paid = { budget, outcome: 'paid' as const };
+      const result = await sessionsOf(
+        'log',
+        [
+          call('09:00:00', paid),
+          call('09:05:00', { ...paid, price: undefined, failed: true }),
+          call('09:10:00'),
+        ],
+        budget,
+      );
+
+      expect(result).toMatchObject({
+        available: true,
+        totals: { sessions: 1, turns: 2, requests: 2, spend: 0.25 },
+      });
+    });
+  });
+});

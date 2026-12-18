@@ -79,7 +79,7 @@ const errorsWith =
     }));
   };
 
-describe.each(['1.0.0', '1.1.0', '1.2.0'])(
+describe.each(['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'])(
   'managed-config %s contract',
   (version) => {
     const fixtures = fixturesOf(version);
@@ -480,6 +480,105 @@ describe('managed-config 1.2.0 welcome text, File Manager and usage limits', () 
         errorsOf(payload(value)).length,
         JSON.stringify(value),
       ).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('managed-config 1.4.0 account menu', () => {
+  const fixtures = fixturesOf('1.4.0');
+  const artifact = artifactOf('1.4.0');
+  const previous = artifactOf('1.3.0');
+  const errorsOf = errorsWith(createStudioAjv().compile(artifact.schema));
+  const schema = artifact.schema as {
+    properties: {
+      config: { properties: Record<string, JsonNode> };
+      features: { properties: Record<string, JsonNode> };
+    };
+  };
+  const previousSchema = previous.schema as typeof schema;
+  const ACCOUNT_MENU_KEYS = [
+    'accountMenu.applications',
+    'accountMenu.resources',
+  ];
+
+  it('exports the 1.3.0 keys, the two account menu lists and the same feature', () => {
+    expect(Object.keys(schema.properties.config.properties).sort()).toEqual(
+      [
+        ...Object.keys(previousSchema.properties.config.properties),
+        ...ACCOUNT_MENU_KEYS,
+      ].sort(),
+    );
+    expect(schema.properties.features).toEqual(
+      previousSchema.properties.features,
+    );
+  });
+
+  it('keeps the definitions and semantic constraints of 1.3.0', () => {
+    expect(artifact.schema['$defs']).toEqual(previous.schema['$defs']);
+    expect(artifact.schema['dial:semanticConstraints']).toEqual(
+      previous.schema['dial:semanticConstraints'],
+    );
+  });
+
+  it('keeps every earlier key definition unchanged', () => {
+    for (const [key, definition] of Object.entries(
+      previousSchema.properties.config.properties,
+    )) {
+      expect(schema.properties.config.properties[key], key).toEqual(definition);
+    }
+  });
+
+  it('allows twenty entries per list', () => {
+    for (const key of ACCOUNT_MENU_KEYS) {
+      expect(schema.properties.config.properties[key]['maxItems']).toBe(20);
+    }
+  });
+
+  it('lets only applications carry opensInNewTab', () => {
+    const members = (key: string) =>
+      Object.keys(
+        (
+          schema.properties.config.properties[key]['items'] as {
+            properties: Record<string, unknown>;
+          }
+        ).properties,
+      ).sort();
+    expect(members('accountMenu.applications')).toEqual([
+      'href',
+      'icon',
+      'label',
+      'opensInNewTab',
+    ]);
+    expect(members('accountMenu.resources')).toEqual(['href', 'icon', 'label']);
+  });
+
+  it('fits the representative publication', () => {
+    const fixture = fixtures.valid.find(
+      (candidate) => candidate.name === 'the representative publication',
+    );
+    const { config } = fixture?.payload as {
+      config: Record<string, unknown[]>;
+    };
+    expect(config['accountMenu.applications']).toHaveLength(3);
+    expect(config['accountMenu.resources']).toHaveLength(3);
+  });
+
+  it('fits both lists at their maximum within the payload limit on their own', () => {
+    const fixture = fixtures.valid.find(
+      (candidate) =>
+        candidate.name === 'the account menu lists at their maximum',
+    );
+    expect(errorsOf(fixture?.payload)).toEqual([]);
+    expect(canonicalByteLength(fixture?.payload)).toBeLessThanOrEqual(
+      MAX_MANAGED_PAYLOAD_BYTES,
+    );
+  });
+
+  it('names no environment variable in the operator text', () => {
+    for (const key of ACCOUNT_MENU_KEYS) {
+      expect(
+        JSON.stringify(schema.properties.config.properties[key]),
+      ).not.toMatch(/[A-Z]{3,}_[A-Z_]{3,}/);
     }
   });
 });

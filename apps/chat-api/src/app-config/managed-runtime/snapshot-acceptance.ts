@@ -3,6 +3,7 @@ import chatSchemaArtifact100 from '../../../managed-config-schema/ai-dial-chat-1
 import chatSchemaArtifact110 from '../../../managed-config-schema/ai-dial-chat-1.1.0.json';
 import chatSchemaArtifact120 from '../../../managed-config-schema/ai-dial-chat-1.2.0.json';
 import chatSchemaArtifact130 from '../../../managed-config-schema/ai-dial-chat-1.3.0.json';
+import chatSchemaArtifact140 from '../../../managed-config-schema/ai-dial-chat-1.4.0.json';
 import {
   canonicalByteLength,
   canonicalSha256,
@@ -37,6 +38,7 @@ const BUNDLED_ARTIFACTS: readonly SchemaArtifact[] = [
   chatSchemaArtifact110 as SchemaArtifact,
   chatSchemaArtifact120 as SchemaArtifact,
   chatSchemaArtifact130 as SchemaArtifact,
+  chatSchemaArtifact140 as SchemaArtifact,
 ];
 
 /** Validates a `ai-dial-chat` payload against one exact supported schema version. */

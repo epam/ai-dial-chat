@@ -1064,7 +1064,8 @@ describe('ProjectViewPage', () => {
       screen.findByRole('region', { name: ProjectsI18nKeys.OutputsTitle });
     const outputs = (...names: string[]) => ({
       items: names.map((name, index) => ({
-        name,
+        name: name.slice(name.lastIndexOf('/') + 1),
+        path: name,
         updatedAt: names.length - index,
       })),
     });
@@ -1153,45 +1154,107 @@ describe('ProjectViewPage', () => {
       expect(await findOutputs()).toBeTruthy();
     });
 
-    it('opens an output in the canvas through the artifact locator and selects only its card', async () => {
-      vi.mocked(getProject).mockResolvedValue(
-        details({ contextFiles: [{ name: 'report.pdf', size: 10 }] }),
+    it.each(['report.pdf', 'run-1/report.pdf'])(
+      'opens output %s through its full artifact locator and selects only its card',
+      async (name) => {
+        vi.mocked(getProject).mockResolvedValue(
+          details({ contextFiles: [{ name: 'report.pdf', size: 10 }] }),
+        );
+        vi.mocked(listProjectArtifacts).mockResolvedValue(outputs(name));
+        renderAt();
+        const region = await findOutputs();
+        const outputCard = within(region).getByRole('button', {
+          name: ProjectsI18nKeys.ViewOpenFile,
+        });
+        const detailsPanel = screen.getByRole('complementary', {
+          name: ProjectsI18nKeys.ViewDetails,
+        });
+        const contextCard = within(detailsPanel).getByRole('button', {
+          name: ProjectsI18nKeys.ViewOpenFile,
+        });
+
+        await userEvent.click(outputCard);
+
+        await waitFor(() =>
+          expect(screen.getByLabelText('canvas').textContent).toBe(
+            `${PROJECT_ID}::artifacts/${name}`,
+          ),
+        );
+        await waitFor(() =>
+          expect(previewResolvers.resolvePdfContent).toHaveBeenCalledOnce(),
+        );
+        expect(
+          previewResolvers.resolvePdfContent.mock.calls[0][0],
+        ).toMatchObject({
+          name: name.slice(name.lastIndexOf('/') + 1),
+          url: `${PROJECT_ID}/files/artifacts/${name}`,
+        });
+        await waitFor(() =>
+          expect(outputCard.getAttribute('aria-pressed')).toBe('true'),
+        );
+        expect(contextCard.getAttribute('aria-pressed')).toBe('false');
+        expect(detailsPanel.className).not.toContain('desktop:w-[488px]');
+        expect(triggerBrowserDownload).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps previews of equal basenames in different folders distinct', async () => {
+      vi.mocked(listProjectArtifacts).mockResolvedValue(
+        outputs('run-1/report.pdf', 'run-2/report.pdf'),
       );
-      vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
       renderAt();
       const region = await findOutputs();
-      const outputCard = within(region).getByRole('button', {
+      const cards = within(region).getAllByRole('button', {
         name: ProjectsI18nKeys.ViewOpenFile,
       });
-      const detailsPanel = screen.getByRole('complementary', {
-        name: ProjectsI18nKeys.ViewDetails,
-      });
-      const contextCard = within(detailsPanel).getByRole('button', {
-        name: ProjectsI18nKeys.ViewOpenFile,
-      });
+      expect(cards).toHaveLength(2);
+      const [firstCard, secondCard] = cards;
 
-      await userEvent.click(outputCard);
-
+      await userEvent.click(firstCard);
       await waitFor(() =>
         expect(screen.getByLabelText('canvas').textContent).toBe(
-          `${PROJECT_ID}::artifacts/report.pdf`,
+          `${PROJECT_ID}::artifacts/run-1/report.pdf`,
+        ),
+      );
+      await userEvent.click(secondCard);
+      await waitFor(() =>
+        expect(screen.getByLabelText('canvas').textContent).toBe(
+          `${PROJECT_ID}::artifacts/run-2/report.pdf`,
         ),
       );
       await waitFor(() =>
-        expect(previewResolvers.resolvePdfContent).toHaveBeenCalledOnce(),
+        expect(previewResolvers.resolvePdfContent).toHaveBeenCalledTimes(2),
       );
-      expect(previewResolvers.resolvePdfContent.mock.calls[0][0]).toMatchObject(
+      expect(previewResolvers.resolvePdfContent.mock.calls[1][0]).toMatchObject(
         {
           name: 'report.pdf',
-          url: `${PROJECT_ID}/files/artifacts/report.pdf`,
+          url: `${PROJECT_ID}/files/artifacts/run-2/report.pdf`,
         },
       );
       await waitFor(() =>
-        expect(outputCard.getAttribute('aria-pressed')).toBe('true'),
+        expect(secondCard.getAttribute('aria-pressed')).toBe('true'),
       );
-      expect(contextCard.getAttribute('aria-pressed')).toBe('false');
-      expect(detailsPanel.className).not.toContain('desktop:w-[488px]');
-      expect(triggerBrowserDownload).not.toHaveBeenCalled();
+      expect(firstCard.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('displays only real filenames for long task output paths and legacy responses', async () => {
+      const prefix =
+        '3f9c2a7e5b1d4e8f9a6c0d2b7e4f1a85/task/8d2e6b1f4a9c47e3b5d0f8a2c6e91b47';
+      vi.mocked(listProjectArtifacts).mockResolvedValue({
+        items: [
+          { name: `${prefix}/work/test_presentation.json` },
+          {
+            name: 'test_presentation.pptx',
+            path: `${prefix}/outputs/r1/test_presentation.pptx`,
+          },
+        ],
+      });
+      renderAt();
+      const region = await findOutputs();
+      expect(within(region).getAllByText('test_presentation')).toHaveLength(2);
+      expect(
+        within(region).queryByText(`${prefix}/work/test_presentation`),
+      ).toBeNull();
     });
 
     it('downloads an output from its card through the artifact route without opening it', async () => {

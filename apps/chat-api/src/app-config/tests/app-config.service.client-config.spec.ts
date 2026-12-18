@@ -279,8 +279,8 @@ describe('AppConfigService', () => {
       ]);
       expect(result.config.maxAttachmentFileSizeBytes).toBe(536_870_912);
       expect(result.config.usageLimitsWarningThresholdPercent).toBe(75);
-      expect(result.config.projectContextFileMaxBytes).toBe(1_048_576);
-      expect(result.config.projectContextTotalMaxBytes).toBe(10_485_760);
+      expect(result.config.projectContextFileMaxBytes).toBe(5_242_880);
+      expect(result.config.projectContextTotalMaxBytes).toBe(66_060_288);
       expect(result.config.projectContextAllowedExtensions).toEqual([
         'csv',
         'pdf',

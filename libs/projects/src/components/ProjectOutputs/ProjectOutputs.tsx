@@ -26,7 +26,7 @@ import styles from './ProjectOutputs.module.scss';
 const DEFAULT_PREVIEW_LIMIT = 6;
 
 const toDisplayAttachment = (item: ProjectOutputItem): DisplayAttachment => ({
-  id: item.name,
+  id: item.id ?? item.name,
   name: item.name,
   contentType: item.contentType,
   type: getAttachmentTypeFromMime(item.contentType),
@@ -37,6 +37,7 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   items,
   onOpenOutput,
   onDownloadOutput,
+  selectedOutputId,
   selectedOutputName,
   hasError = false,
   onRetry,
@@ -147,15 +148,19 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
               )}
             >
               {visibleItems.map((item) => (
-                <li key={item.name} className="shrink-0">
+                <li key={item.id ?? item.name} className="shrink-0">
                   <AttachmentCard
                     attachment={toDisplayAttachment(item)}
                     onClick={onOpenOutput}
                     onDownload={onDownloadOutput}
-                    isSelected={item.name === selectedOutputName}
+                    isSelected={
+                      selectedOutputId != null
+                        ? (item.id ?? item.name) === selectedOutputId
+                        : item.name === selectedOutputName
+                    }
                     labels={{
-                      clickLabel: openOutputLabel(item.name),
-                      downloadLabel: downloadOutputLabel(item.name),
+                      clickLabel: openOutputLabel(item.name, item.id),
+                      downloadLabel: downloadOutputLabel(item.name, item.id),
                     }}
                   />
                 </li>

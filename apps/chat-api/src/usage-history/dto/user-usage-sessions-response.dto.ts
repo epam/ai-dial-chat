@@ -9,11 +9,16 @@ import { USAGE_DATE_PATTERN } from '../usage-period';
  */
 
 const COUNTED_ROWS =
-  "Counted rows are the caller's priced model calls of the window (a `deployment_price`, as DIAL " +
-  'Core writes it for a call that cost something) at every depth of the call chain, with a session ' +
-  'id from the `usage_client_identity` enrichment of DIAL Analytics; narrowed to a budget, only the calls ' +
-  'that budget paid for. Application, router, MCP and route rows, failed and refused calls, and ' +
-  'calls to a model without pricing carry no price and are not counted.';
+  "Counted rows are the caller's model calls of the window at every depth of the call chain, with " +
+  'a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a ' +
+  '`deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding ' +
+  'calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed ' +
+  'to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, ' +
+  'route and token-count rows are not model calls and are not counted. Every figure comes from the ' +
+  "`user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's " +
+  'columns, and from the usage log otherwise. The rollup does not count a priced call without a ' +
+  'budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses ' +
+  'calls ingested before DIAL Analytics 0.24.0) as a request or a turn.';
 
 const SPEND_DESCRIPTION =
   'Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 ' +
@@ -21,9 +26,9 @@ const SPEND_DESCRIPTION =
   "which sums root spans' chain-inclusive `total_price`.";
 
 const REQUESTS_DESCRIPTION =
-  'Number of counted rows: model calls, including those an application or router made and ' +
-  'embedding calls. The usage history counts a user request to an application once; here each ' +
-  'model call it made counts.';
+  'Number of counted rows: model calls, including those an application or router made, ' +
+  'embedding calls, and failed and refused calls, which add no spend. The usage history counts a ' +
+  'user request to an application once; here each model call it made counts.';
 
 const TURNS_DESCRIPTION =
   'Number of distinct turns (`trace_id`) with a counted row.';
@@ -131,7 +136,7 @@ export class UsageSessionsWithoutSessionDto {
     type: 'integer',
     minimum: 0,
     description:
-      'Number of priced model calls of the window, in the same scope, that have no session id: ' +
+      'Number of counted model calls of the window, in the same scope, that have no session id: ' +
       'from clients that send no conversation or session id, model calls an application made ' +
       'below a coding-agent session (DIAL Core does not pass the harness header on), and calls ' +
       'ingested in the last minute or so, which the enrichment has not reached yet.',
@@ -171,7 +176,9 @@ export class UsageSessionsDailyEntryDto {
       'Time in sessions on that date, in milliseconds: for each session counted on that date, the ' +
       'time from its first to its last counted request on that date (pauses included), summed over ' +
       'those sessions. It covers every session of the window, not only the listed ones; a session ' +
-      'active across midnight adds its span on each date, never the gap across midnight.',
+      'active across midnight adds its span on each date, never the gap across midnight. Read from ' +
+      'the rollup, the span covers every call other than MCP calls of the rollup rows the session ' +
+      'counts, so it can be a little longer.',
     example: 8731698,
   })
   durationMs!: number;
@@ -201,7 +208,9 @@ export class UsageSessionEntryDto {
       'Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, ' +
       '`claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the ' +
       "session's rows, so a session whose hops are labelled `chat` and a harness reads as the " +
-      'harness; `unknown` when the enrichment has no value.',
+      'harness; `unknown` when the enrichment has no value. Read from the `user_sessions_daily` ' +
+      'rollup, it is the largest client that started a chain (`root_client_type`): a nested call ' +
+      'with a conversation id reads `chat`, or `scheduler` for a scheduled task.',
     example: 'claudecode',
   })
   client!: string;
@@ -211,7 +220,9 @@ export class UsageSessionEntryDto {
     description:
       "`request_time` of the session's earliest counted row in the window, ISO-8601 UTC with " +
       'milliseconds. A session that started before the window (with `date`, before that date) ' +
-      'starts here at its first request in the window.',
+      'starts here at its first request in the window. Read from the rollup, it is the earliest ' +
+      'call other than an MCP call of the rollup rows the session counts, such as the own call of ' +
+      'an application that shares a row with its model call, so it can be a little earlier.',
     example: '2026-12-02T08:11:03.120Z',
   })
   firstRequestAt!: string;
@@ -222,7 +233,8 @@ export class UsageSessionEntryDto {
       "`request_time` of the session's latest counted row in the window (with `date`, on that " +
       'date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores ' +
       'a call minutes after it is made, and the enrichment adds about a minute, so newer calls ' +
-      'may exist.',
+      'may exist; the rollup adds up to 5 minutes more. Read from the rollup, it is the latest ' +
+      'call other than an MCP call of the rollup rows the session counts, so it can be a little later.',
     example: '2026-12-02T09:58:41.007Z',
   })
   lastRequestAt!: string;
@@ -250,13 +262,15 @@ export class UsageSessionEntryDto {
     type: 'integer',
     minimum: 0,
     description:
-      "Prompt (input) tokens of the session's counted rows other than embedding calls, including " +
+      "Prompt (input) tokens of the session's priced rows other than embedding calls, including " +
       'the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them ' +
       'the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / ' +
       'promptTokens` is the cache hit rate, a lower bound when a provider reports no cache ' +
       'counters. Applications are not counted on top of their models. Present on every session ' +
-      "only when the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, " +
-      '`cached_prompt_tokens` and `event_kind`; absent otherwise, not zero-filled.',
+      "only when the caller's DIAL Analytics schema of the source lists the token columns: " +
+      '`prompt_tokens`, `cached_prompt_tokens` and `event_kind` on the usage log, ' +
+      '`prompt_tokens` and `cached_prompt_tokens` on the `user_sessions_daily` rollup; absent ' +
+      'otherwise, not zero-filled.',
     example: 2840000,
   })
   promptTokens?: number;
@@ -278,13 +292,15 @@ export class UsageSessionEntryDto {
     description:
       "Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that " +
       'date) that carried this ' +
-      "session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, " +
+      "session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call` " +
+      '(on the `user_sessions_daily` rollup, the sum of its `mcp_tool_calls`), ' +
       'whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) ' +
       'are not counted, and neither is a call whose request DIAL Analytics could not read the ' +
       'method from. MCP calls carry no budget, so this is never narrowed to one: a session ' +
       "can show tool calls that no budget paid for. Present on every session only when the caller's " +
-      'DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count ' +
-      'was read; absent otherwise, not zero-filled.',
+      'DIAL Analytics schema of the source lists its columns (`event_kind` and `mcp_method` on the ' +
+      'usage log, `mcp_tool_calls` on the rollup) and the count was read; absent otherwise, not ' +
+      'zero-filled.',
     example: 14,
   })
   mcpCalls?: number;
@@ -311,7 +327,7 @@ export class UserUsageSessionsResponseDto {
     description:
       'Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. ' +
       "`forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage " +
-      'log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network ' +
+      'log or the `user_sessions_daily` rollup it has, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network ' +
       "error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL " +
       'Analytics schema of the usage log does not list the session columns (the recommended ' +
       "catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a " +
@@ -353,7 +369,7 @@ export class UserUsageSessionsResponseDto {
   @ApiPropertyOptional({
     type: () => UsageSessionsWithoutSessionDto,
     description:
-      'Present only when `available` is `true`. The priced model calls of the window that no ' +
+      'Present only when `available` is `true`. The counted model calls of the window that no ' +
       'session lists, so a client can say what the list leaves out.',
   })
   withoutSession?: UsageSessionsWithoutSessionDto;

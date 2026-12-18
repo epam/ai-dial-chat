@@ -3,6 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import {
+  gateAnalyticsCalls,
+  type ReleaseOrder,
+} from '../../dial/tests/analytics-call-gate';
 import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
@@ -11,9 +15,11 @@ import {
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { ANALYTICS_REQUEST_CONCURRENCY } from '../usage-analytics';
 import { UsageHistoryService } from '../usage-history.service';
 import {
   adas,
+  adasWithCalls,
   BUDGET,
   BUDGET_INSTANCE,
   executed,
@@ -21,6 +27,7 @@ import {
   type HourlyAdasScript,
   HOURLY_SCHEMA_PATH,
   hourlyAdas,
+  hourlyRootClientSchemaWithout,
   hourlySchemaWithout,
   LOG_SCHEMA_PATH,
   NOW,
@@ -34,6 +41,7 @@ import {
   SCHEMA_WITH_ROOT,
   TOKEN,
   TOKEN_COLUMNS,
+  type UsageCall,
   withTokenColumns,
 } from './usage-history-service.fixtures';
 
@@ -449,6 +457,127 @@ describe('UsageHistoryService', () => {
         'schema of user_usage_hourly does not list cache_creation_tokens',
       );
     });
+    /* The client field the combined client document groups by. */
+    const clientFieldOfH2 = (): string | undefined => {
+      const request = analytics.requests.find(
+        (candidate) =>
+          candidate.path === '/v1/queries/execute' &&
+          queryKind(candidate.body) === 'combinedClients',
+      );
+      const body = request?.body as
+        { select: { expr: { name?: string }; as: string }[] } | undefined;
+      return body?.select.find((column) => column.as === 'usage_client')?.expr
+        .name;
+    };
+
+    it('groups byClient by root_client_type when the rollup schema lists it', async () => {
+      analytics.setHandler(
+        hourlyAdas({ hourlySchema: hourlyRootClientSchemaWithout() }),
+      );
+
+      const body = await history();
+
+      expect(body).toMatchObject({
+        available: true,
+        byClient: [{ client: 'chat' }],
+      });
+      expect(clientFieldOfH2()).toBe('root_client_type');
+    });
+
+    it('keeps byClient with only the root client column', async () => {
+      analytics.setHandler(
+        hourlyAdas({
+          hourlySchema: hourlyRootClientSchemaWithout('client_type'),
+        }),
+      );
+
+      const body = await history();
+
+      expect(body).toHaveProperty('byClient');
+      expect(clientFieldOfH2()).toBe('root_client_type');
+      expect(warnSpy()).not.toHaveBeenCalled();
+    });
+
+    it('groups by client_type without the root client column', async () => {
+      await history();
+
+      expect(clientFieldOfH2()).toBe('client_type');
+    });
+
+    /* A chat request to an application that called a model, which the enrichment labels `claudecode`. */
+    const ROOT_CLIENT_CALLS: UsageCall[] = [
+      {
+        time: '2026-11-02T10:00:00.000Z',
+        deployment: 'my-app',
+        client: 'chat',
+        chatId: 'conversations/c1',
+      },
+      {
+        time: '2026-11-02T10:00:01.000Z',
+        deployment: 'gpt-4o',
+        root: 'my-app',
+        parent: 'my-app',
+        client: 'claudecode',
+        chatId: 'conversations/c1',
+        price: 0.25,
+      },
+    ];
+
+    it('counts a nested call under the client that started the request', async () => {
+      analytics.setHandler(
+        adasWithCalls(
+          'rollup',
+          ROOT_CLIENT_CALLS,
+          hourlyRootClientSchemaWithout(),
+        ),
+      );
+
+      await expect(history()).resolves.toMatchObject({
+        available: true,
+        byClient: [{ client: 'chat', spend: 0.25, requests: 1 }],
+        daily: expect.arrayContaining([
+          expect.objectContaining({
+            date: '2026-11-02',
+            byClient: { chat: 0.25 },
+          }),
+        ]),
+      });
+    });
+
+    it("counts a budget's paid nested call under the root client on the rollup and under its own client on the log", async () => {
+      const paidCalls = ROOT_CLIENT_CALLS.map((call) =>
+        call.parent === undefined
+          ? call
+          : { ...call, budget: BUDGET, outcome: 'paid' as const },
+      );
+
+      analytics.setHandler(
+        adasWithCalls('rollup', paidCalls, hourlyRootClientSchemaWithout()),
+      );
+      const rollup = await budgetHistory();
+      analytics.setHandler(adasWithCalls('log', paidCalls));
+      const log = await budgetHistory();
+
+      expect(rollup).toMatchObject({
+        byClient: [{ client: 'chat', spend: 0.25, requests: 1 }],
+      });
+      expect(log).toMatchObject({
+        byClient: [{ client: 'claudecode', spend: 0.25, requests: 1 }],
+      });
+    });
+
+    it("counts it under its own row's client without the root client column", async () => {
+      analytics.setHandler(adasWithCalls('rollup', ROOT_CLIENT_CALLS));
+
+      const body = await history();
+
+      expect(body.byClient).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ client: 'claudecode', spend: 0.25 }),
+          expect.objectContaining({ client: 'chat', spend: 0, requests: 1 }),
+        ]),
+      );
+    });
   });
 
   describe('call concurrency', () => {
@@ -465,26 +594,37 @@ describe('UsageHistoryService', () => {
      * and token totals are still in flight, so the per-day model, without-root
      * and served-by queries become ready at once.
      */
-    const slowLog = (onQuery: (inFlight: number) => void, slowStep3Ms = 50) => {
-      let inFlight = 0;
-      const base = adas({
+    const rootNestedLog = () =>
+      adas({
         schema: withTokenColumns(SCHEMA_WITH_ROOT, [
           'usage_client_identity.client_type',
           ...TOKEN_COLUMNS,
         ]),
         queries: ROOT_QUERIES,
       });
+
+    /* How long a query takes in `slowLog`; a schema read answers at once. */
+    const delayOf = (request: RecordedRequest, slowStep3Ms = 50): number =>
+      request.path === '/v1/queries/execute'
+        ? (DELAY_MS[queryKind(request.body)] ?? slowStep3Ms)
+        : 0;
+
+    /* The root_nested log with each query held for its `delayOf`. */
+    const slowLog = (slowStep3Ms = 50) => {
+      const base = rootNestedLog();
       return async (request: RecordedRequest): Promise<FakeResponse> => {
-        if (request.path !== '/v1/queries/execute') return base(request);
-        inFlight += 1;
-        onQuery(inFlight);
-        const kind = queryKind(request.body);
-        await new Promise((resolve) =>
-          setTimeout(resolve, DELAY_MS[kind] ?? slowStep3Ms),
-        );
-        inFlight -= 1;
+        const delay = delayOf(request, slowStep3Ms);
+        if (delay > 0) {
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
         return base(request);
       };
+    };
+
+    /* The held request `slowLog` would answer first. */
+    const fastestFirst: ReleaseOrder = (held) => {
+      const delays = held.map((request) => delayOf(request));
+      return delays.indexOf(Math.min(...delays));
     };
 
     const useRootNested = () => {
@@ -494,17 +634,15 @@ describe('UsageHistoryService', () => {
 
     it('never has more than four ADAS calls of one request in flight', async () => {
       useRootNested();
-      let peak = 0;
-      analytics.setHandler(
-        slowLog((inFlight) => {
-          peak = Math.max(peak, inFlight);
-        }),
-      );
+      const gate = gateAnalyticsCalls(analyticsCalls, rootNestedLog());
+      analytics.setHandler(gate.handler);
 
-      await expect(budgetHistory()).resolves.toMatchObject({
+      const pending = budgetHistory();
+      const inFlight = await gate.drain(pending, fastestFirst);
+
+      await expect(pending).resolves.toMatchObject({
         available: true,
       });
-
       expect(executed(analytics)).toEqual(
         expect.arrayContaining([
           'dailyModels',
@@ -513,7 +651,10 @@ describe('UsageHistoryService', () => {
           'dailyClients',
         ]),
       );
-      expect(peak).toBe(4);
+      expect(Math.max(...inFlight)).toBeLessThanOrEqual(
+        ANALYTICS_REQUEST_CONCURRENCY,
+      );
+      expect(inFlight).toContain(ANALYTICS_REQUEST_CONCURRENCY);
     });
 
     it('does not time a call out while it waits for a slot', async () => {
@@ -522,7 +663,7 @@ describe('UsageHistoryService', () => {
        * With ANALYTICS_TIMEOUT_MS at 1000, the third step-3 query waits about
        * 600 ms for a slot and then takes 600 ms itself.
        */
-      analytics.setHandler(slowLog(() => undefined, 600));
+      analytics.setHandler(slowLog(600));
 
       await expect(budgetHistory()).resolves.toMatchObject({
         available: true,
@@ -531,16 +672,17 @@ describe('UsageHistoryService', () => {
     });
 
     it('gives each request its own four slots', async () => {
-      let peak = 0;
-      analytics.setHandler(
-        slowLog((inFlight) => {
-          peak = Math.max(peak, inFlight);
-        }),
+      const gate = gateAnalyticsCalls(analyticsCalls, rootNestedLog());
+      analytics.setHandler(gate.handler);
+
+      const inFlight = await gate.drain(
+        Promise.all([history(), history()]),
+        fastestFirst,
       );
 
-      await Promise.all([history(), history()]);
-
-      expect(peak).toBeGreaterThan(4);
+      expect(Math.max(...inFlight)).toBeGreaterThan(
+        ANALYTICS_REQUEST_CONCURRENCY,
+      );
     });
   });
 });
