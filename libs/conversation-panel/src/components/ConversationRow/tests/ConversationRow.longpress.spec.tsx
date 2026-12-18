@@ -169,7 +169,12 @@ describe('ConversationRow — long-press', () => {
 
   it('does not report a long-press on a nested row', () => {
     const { onLongPress } = renderRow({
-      nesting: { position: 1, setSize: 2, isLast: false },
+      nesting: {
+        posInSet: 1,
+        setSize: 2,
+        isFirstNested: true,
+        isLastNested: false,
+      },
     });
 
     holdRow();
