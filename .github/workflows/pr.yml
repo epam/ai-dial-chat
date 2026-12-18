@@ -93,8 +93,6 @@ jobs:
         run: npm run validate:agent-docs:test
       - name: Test the loading-skeleton scanner
         run: npm run loading-skeleton:scan:test
-      - name: Test the i18n validator
-        run: npm run validate:i18n:test
       - name: Test the ui-kit-review scanner
         run: npm run ui-kit-review:scan:test
       - name: Validate agent configuration
@@ -109,11 +107,6 @@ jobs:
       - name: Validate apps do not re-declare lib enums
         if: ${{ !cancelled() }}
         run: npm run validate:lib-duplicates
-      # Source-only: untranslated user-visible text, lib labels the app never
-      # fills, duplicate en.json values (allowlist: scripts/i18n.allow.json).
-      - name: Validate user-visible strings are translated
-        if: ${{ !cancelled() }}
-        run: npm run validate:i18n
       - name: Test spec-reference and spec-impact scripts
         if: ${{ !cancelled() }}
         run: npm run validate:specs:test
@@ -222,6 +215,14 @@ jobs:
       - name: Typecheck all projects
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm exec nx run-many -- -t typecheck --all
+      - name: Test the i18n validator
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run validate:i18n:test
+      # Untranslated user-visible text, lib labels the app never fills and
+      # duplicate en.json values (allowlist: scripts/i18n.allow.json).
+      - name: Validate user-visible strings are translated
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run validate:i18n
 
   # Validates that the extra images (apps/mcp-app-sandbox and the BFF-only
   # apps/chat-api/Dockerfile) build, mirroring the `docker` job of node_pr.yml (build and
