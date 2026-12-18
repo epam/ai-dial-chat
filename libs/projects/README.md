@@ -442,7 +442,7 @@ A project's outputs, the files the agents of its chats saved under the project's
 - **Layout.** A `<section>` named by its `<h2>` (`labels.title`, default `'Outputs'`), then one `AttachmentCard` per item: the same 100×100 file cards as the Details panel's context, with the name and the type icon.
 - **Preview row.** The first `previewLimit` items (default `6`) render in one row that scrolls horizontally inside its column at every width, so the page itself never scrolls sideways.
 - **See all.** When there are more items, a See all link (`labels.seeAllLabel(count)`, default `` `See all (${count})` ``, with `aria-expanded` and `aria-controls`) expands the section in place into a wrapping grid of every item. Show less (`labels.showLessLabel`, default `'Show less'`) collapses it again. A new `items` array keeps the expanded state.
-- **Identity and opening.** `name` is the displayed filename; optional `id` is opaque identity (defaults to `name`) used for keys and `onOpenOutput`. `selectedOutputId` selects by identity (`aria-pressed`) and takes precedence over legacy `selectedOutputName` selection. Equal filenames can have distinct ids. Each card is named `labels.openOutputLabel(name, id?)` (default `` `Preview ${name}` ``); the host may include identity context in that accessible label without changing visible names.
+- **Identity and opening.** `name` is the displayed filename; optional `id` is opaque identity (defaults to `name`) used for keys and `onOpenOutput`. `selectedOutputName` selects by that same identity (`aria-pressed`), retaining the existing prop name and name-only fallback. Equal filenames can have distinct ids. Each card is named `labels.openOutputLabel(name, id?)` (default `` `Preview ${name}` ``); the host may include identity context in that accessible label without changing visible names.
 - **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing; the host decides.
 - **Empty.** When `items` is empty and `hasError` is `false`, it renders no section, only an empty visually hidden live region, so render it unconditionally and let it decide.
 - **Error.** `hasError` shows `labels.errorLabel` (default `'Could not load outputs'`), announced through that always-mounted live region, plus a Retry button (`labels.retryLabel`, default `'Retry'`) when `onRetry` is set. When `hasError` clears after Retry, focus moves to the section heading.
@@ -456,7 +456,7 @@ import { ProjectOutputs } from '@epam/ai-dial-projects';
     { id: 'output-2', name: 'report.pdf', contentType: 'application/pdf' },
   ]}
   onOpenOutput={(id) => {}}
-  selectedOutputId={undefined}
+  selectedOutputName="output-2"
   previewLimit={6}
   labels={{
     title: 'Outputs',

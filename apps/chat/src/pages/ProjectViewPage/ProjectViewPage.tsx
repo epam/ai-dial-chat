@@ -204,7 +204,7 @@ const ProjectViewPage: FC = () => {
   );
   const {
     selectedCardId,
-    selectedOutputName: selectedOutputId,
+    selectedOutputName,
     selectedContextFileId,
     onContextFileClick: handleContextFileClick,
     onContextFileDownload: handleContextFileDownload,
@@ -342,7 +342,7 @@ const ProjectViewPage: FC = () => {
                 <ProjectOutputs
                   items={outputItems}
                   onOpenOutput={handleOpenOutput}
-                  selectedOutputId={selectedOutputId}
+                  selectedOutputName={selectedOutputName}
                   hasError={artifacts.hasError}
                   onRetry={artifacts.retry}
                   labels={outputsLabels}

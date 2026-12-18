@@ -617,8 +617,8 @@ Edit project and project view pages share, the project analogue of
 `resolveContextAttachment(cardId)`, plus `resolveOutputAttachment(id)` where
 outputs are shown. It derives `selectedCardId`, `selectedContextFileId` and
 `selectedOutputName` (the output identity, retained under its legacy property
-name; pass it as `ProjectOutputs.selectedOutputId`) from the canvas, so there is no second state to keep in
-step, and returns `onContextFileClick`, `onOutputClick`,
+name; pass it as `ProjectOutputs.selectedOutputName`) from the canvas, so there
+is no second state to keep in step, and returns `onContextFileClick`, `onOutputClick`,
 `onContextFileDownload(cardId)` and `closeIfRemoved(cards)`.
 `onContextFileDownload` passes the card's resolved attachment to
 `downloadProjectFileAttachment` with the optional `resolveDownloadUrl` option;

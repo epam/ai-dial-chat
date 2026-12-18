@@ -54,9 +54,12 @@ describe('project output cards', () => {
       PROJECT_ID,
       toLocator,
     );
-    expect(attachment).toMatchObject({
+    expect(attachment).toEqual({
       id: 'run-2/report.pdf',
       name: 'report.pdf',
+      contentType: 'application/pdf',
+      type: AttachmentType.File,
+      status: RequestStatus.Idle,
       url: 'projects/b/q4/locator/run-2/report.pdf',
     });
     expect(toLocator).toHaveBeenCalledWith(PROJECT_ID, 'run-2/report.pdf');

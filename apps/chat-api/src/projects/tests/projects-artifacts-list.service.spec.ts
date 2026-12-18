@@ -18,8 +18,9 @@ const failure = (status: number) => ({
   response: new Response(null, { status }),
 });
 
-const file = (name: string, updatedAt?: number, author = 'Jane Doe') => ({
-  name,
+const file = (path: string, updatedAt?: number, author = 'Jane Doe') => ({
+  name: path.slice(path.lastIndexOf('/') + 1),
+  url: artifactUrl(path),
   nodeType: 'ITEM',
   author,
   ...(updatedAt != null ? { updatedAt } : {}),
@@ -89,7 +90,9 @@ describe('ProjectArtifactsListService', () => {
 
   it('omits the time and author when Core sends none', async () => {
     const { service } = makeService([
-      listing([{ name: 'raw.bin', nodeType: 'ITEM' }]),
+      listing([
+        { name: 'raw.bin', url: artifactUrl('raw.bin'), nodeType: 'ITEM' },
+      ]),
     ]);
 
     const result = await service.listArtifacts(PROJECT, 'token', 'a1b2c3');
@@ -138,6 +141,7 @@ describe('ProjectArtifactsListService', () => {
         listing([
           {
             ...file('report.pdf'),
+            url: undefined,
             parentPath: `${PROJECT.path}/files/artifacts/${folder}/run-1`,
           },
         ]),
@@ -158,6 +162,7 @@ describe('ProjectArtifactsListService', () => {
       listing([
         {
           ...file('report.pdf'),
+          url: undefined,
           parentPath: `${PROJECT.path}/files/artifacts/files/run-1`,
         },
       ]),
@@ -229,28 +234,33 @@ describe('ProjectArtifactsListService', () => {
     expect(result.items.map((item) => item.path)).toEqual(['report.v2.pdf']);
   });
 
-  it('filters name-only hidden paths and keeps visible name-only nested paths', async () => {
-    const { service } = makeService([
-      listing([
-        file('.env'),
-        file('run-1/.cache/report.pdf'),
-        file('run-1/report.v2.pdf'),
-      ]),
-    ]);
+  it.each([
+    'report.pdf',
+    'run-1/report.pdf',
+    '.env',
+    'run-1/.cache/report.pdf',
+  ])(
+    'omits metadata without a locator rather than inventing an identity for %s',
+    async (name) => {
+      const { service } = makeService([
+        listing([
+          { name, nodeType: 'ITEM' },
+          { name, url: undefined, parentPath: null, nodeType: 'ITEM' },
+        ]),
+      ]);
 
-    const result = await service.listArtifacts(PROJECT, 'token', 'a1b2c3');
+      const result = await service.listArtifacts(PROJECT, 'token', 'a1b2c3');
 
-    expect(result.items.map((item) => item.path)).toEqual([
-      'run-1/report.v2.pdf',
-    ]);
-  });
+      expect(result.items).toEqual([]);
+    },
+  );
 
   it.each([
     `${PROJECT.path}/files/artifacts/run-1`,
     `${PROJECT.path}/files/artifacts/run-1/`,
   ])('preserves ancestry from the plain parent path %s', async (parentPath) => {
     const { service } = makeService([
-      listing([{ ...file('report v2.pdf'), parentPath }]),
+      listing([{ ...file('report v2.pdf'), url: undefined, parentPath }]),
     ]);
 
     const result = await service.listArtifacts(PROJECT, 'token', 'a1b2c3');
@@ -265,6 +275,7 @@ describe('ProjectArtifactsListService', () => {
       listing([
         {
           ...file('report.pdf'),
+          url: undefined,
           parentPath: `${PROJECT.path}/files/artifacts`,
         },
       ]),
@@ -280,6 +291,7 @@ describe('ProjectArtifactsListService', () => {
       listing([
         {
           ...file('report.pdf'),
+          url: undefined,
           parentPath: `${PROJECT.path}/files/artifacts/run-1/.cache`,
         },
       ]),
@@ -366,7 +378,7 @@ describe('ProjectArtifactsListService', () => {
     'omits an out-of-scope parent without a basename fallback: %s',
     async (parentPath) => {
       const { service } = makeService([
-        listing([{ ...file('report.pdf'), parentPath }]),
+        listing([{ ...file('report.pdf'), url: undefined, parentPath }]),
       ]);
 
       await expect(
@@ -382,6 +394,7 @@ describe('ProjectArtifactsListService', () => {
       listing([
         {
           ...file('report%20v2.pdf'),
+          url: undefined,
           parentPath: `${PROJECT.path}/files/artifacts/run-1`,
         },
         file('run-1/report%20v2.pdf'),
