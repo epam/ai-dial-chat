@@ -59,9 +59,7 @@ export interface ProjectOutputsProps {
   items: ProjectOutputItem[];
   /** Called with `item.id ?? item.name` when the user activates its card; the host decides what that opens. */
   onOpenOutput: (id: string) => void;
-  /** Identity of the selected output; takes precedence over `selectedOutputName`. No card is selected when both are unset. */
-  selectedOutputId?: string;
-  /** Legacy display-name selection, used only when `selectedOutputId` is unset. */
+  /** Identity (`item.id ?? item.name`) of the selected output, retained under its legacy property name. No card is selected when unset. */
   selectedOutputName?: string;
   /** Shows the error text, and the retry action when `onRetry` is set, instead of the cards; focus moves to the heading when it clears after a retry. Defaults to `false`. */
   hasError?: boolean;

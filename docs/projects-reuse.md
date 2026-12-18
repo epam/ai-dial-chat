@@ -49,7 +49,7 @@ For Outputs, use `useProjectArtifacts` and `mapProjectArtifactsToOutputs` from
 artifact-relative `path`; the mapper preserves `path ?? name` as opaque card
 `id` and displays only the basename, including for older name-only responses.
 `ProjectOutputs` receives those items and an identity-based `onOpenOutput`.
-Pass the preview hook's existing `selectedOutputName` as `selectedOutputId`;
+Pass the preview hook's `selectedOutputName` directly as `selectedOutputName`;
 the attachment builder uses identity for the host locator and display name
 for the canvas header/download filename. Distinct nested outputs can share a
 display name without sharing selection or download targets. The optional
