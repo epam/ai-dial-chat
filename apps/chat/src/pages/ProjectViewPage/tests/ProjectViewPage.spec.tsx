@@ -1256,6 +1256,30 @@ describe('ProjectViewPage', () => {
         within(region).queryByText(`${prefix}/work/test_presentation`),
       ).toBeNull();
     });
+
+    it('downloads an output from its card through the artifact route without opening it', async () => {
+      vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
+      const anchorClick = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+      renderAt();
+      const region = await findOutputs();
+
+      await userEvent.click(
+        within(region).getByRole('button', {
+          name: ProjectsI18nKeys.CreateContextDownload,
+        }),
+      );
+
+      expect(anchorClick).toHaveBeenCalledOnce();
+      const anchor = anchorClick.mock.contexts[0] as HTMLAnchorElement;
+      expect(anchor.getAttribute('href')).toBe(
+        `/api/v1/projects/${encodeURIComponent(PROJECT_ID)}/artifacts/report.pdf`,
+      );
+      expect(anchor.download).toBe('report.pdf');
+      expect(screen.getByLabelText('canvas').textContent).toBe('closed');
+      anchorClick.mockRestore();
+    });
   });
 
   it('reloads the project when a delete loses to a concurrent change', async () => {
