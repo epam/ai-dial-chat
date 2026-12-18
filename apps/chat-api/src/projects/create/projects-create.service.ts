@@ -43,7 +43,9 @@ const CSV_SNIFF_BYTES = 8192;
 /* Content signatures for the built-in types. Any other operator-configured
  * extension is checked by extension only. CSV has no magic number, so its
  * check only rejects binary content (a NUL byte in the first 8 KiB); any
- * text-like buffer passes. */
+ * text-like buffer passes. The project form applies the same rules when a
+ * file is added (`findInvalidContentFiles` in
+ * `libs/projects/src/utils/context-files.ts`); change both together. */
 const SIGNATURE_CHECKS: Record<string, (buffer: Buffer) => boolean> = {
   pdf: (buffer) => buffer.subarray(0, 5).toString('latin1') === '%PDF-',
   xlsx: (buffer) =>
