@@ -52,6 +52,7 @@
 //
 // Exit 0 = clean. Exit 1 = problems listed on stderr.
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 
@@ -785,25 +786,63 @@ const checkSingleCopy = (src, file) => {
 
 const DOCS_INDEX = 'docs/README.md';
 
+/* Paths git ignores, so a contributor's local drafts under docs/ are not reported. */
+const gitIgnoredPaths = (paths) => {
+  if (paths.length === 0) return new Set();
+  const result = spawnSync('git', ['check-ignore', '--stdin'], {
+    input: paths.join('\n'),
+    encoding: 'utf8',
+  });
+  if (result.error || result.status > 1) return new Set();
+  return new Set(
+    result.stdout
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((path) => path.replaceAll('\\', '/')),
+  );
+};
+
 /*
- * A doc counts as indexed when the index links the file itself or a folder
- * that holds it (`auth/auth-diagrams/` covers that folder's README).
+ * Link targets in the first cell of the index's table rows, as repo-relative
+ * paths. Prose links and commented-out rows do not index a doc, and a link to
+ * docs/ itself is rejected, because it would cover every doc.
+ */
+const readIndexedTargets = () => {
+  const rows = readFileSync(DOCS_INDEX, 'utf8')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/\r?\n/)
+    .filter((line) => /^\s*\|/.test(line) && !/^\s*\|[\s|:-]+\|\s*$/.test(line));
+  const targets = [];
+  for (const row of rows) {
+    const firstCell = row.trim().slice(1).split(/(?<!\\)\|/)[0] ?? '';
+    for (const [, target] of firstCell.matchAll(/\]\(([^)#\s]+)/g)) {
+      if (/^[a-z]+:/i.test(target)) continue;
+      const path = relative('.', resolve('docs', target)).split(/[\\/]/).join('/');
+      if (path === 'docs' || path === '') {
+        fail(DOCS_INDEX, `"${target}" links docs/ itself — link a doc or one of its folders`);
+        continue;
+      }
+      targets.push(path);
+    }
+  }
+  return targets;
+};
+
+/*
+ * A doc counts as indexed when the first cell of an index row links the file
+ * itself or a folder that holds it (`auth/auth-diagrams/` covers that
+ * folder's README). Git-ignored docs are local drafts and are skipped.
  */
 const checkDocsIndex = () => {
   if (!existsSync(DOCS_INDEX)) {
     fail(DOCS_INDEX, 'missing — it is the index of every doc under docs/');
     return;
   }
-  const linked = [
-    ...readFileSync(DOCS_INDEX, 'utf8').matchAll(/\]\(([^)#\s]+)/g),
-  ]
-    .map(([, target]) => target)
-    .filter((target) => !/^[a-z]+:/i.test(target))
-    .map((target) =>
-      relative('.', resolve('docs', target)).split(/[\\/]/).join('/'),
-    );
-  for (const doc of listMarkdown('docs')) {
-    if (doc === DOCS_INDEX) continue;
+  const linked = readIndexedTargets();
+  const docs = listMarkdown('docs').filter((doc) => doc !== DOCS_INDEX);
+  const ignored = gitIgnoredPaths(docs);
+  for (const doc of docs) {
+    if (ignored.has(doc)) continue;
     const isLinked = linked.some(
       (target) => doc === target || doc.startsWith(`${target}/`),
     );
