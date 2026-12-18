@@ -5,7 +5,11 @@ import {
   projectMonthSpend,
   type PackageCardData,
 } from '@epam/ai-dial-chat-hooks/usage-limits';
-import { mapBudgetsToOptions } from '@epam/ai-dial-chat-hooks/usage-limits';
+import {
+  DEFAULT_OPTION_NAME_PLACEHOLDER,
+  mapBudgetsToOptions,
+  splitDefaultOptionTemplate,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import { formatCost, pickAvatarColor } from '@epam/ai-dial-chat-shared';
 import {
   BudgetAssignments,
@@ -15,12 +19,18 @@ import {
   type BudgetCardItem,
   type BudgetCardListLabels,
   type BudgetScheduledTasksRow,
+  type TaskBudgetListLabels,
+  type TaskBudgetRow,
+  TaskBudgetList,
 } from '@epam/ai-dial-settings-panel';
 import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
 import { memo, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useHref } from 'react-router';
 import ScheduledTasksAccessBanner from '../../../components/ScheduledTasksAccessBanner/ScheduledTasksAccessBanner';
+import { getScheduledTaskDetailRoute } from '../../../constants/routes';
 import {
+  ButtonsI18nKeys,
   SettingsI18nKeys,
   UsageI18nKeys,
 } from '../../../constants/translation-keys';
@@ -29,6 +39,41 @@ import type { ScheduledTasksBudgetAssignment } from '../../../hooks/budgets/useS
 import { useModelNameResolver } from '../../../hooks/catalog/useModelNameResolver';
 import { useLanguage } from '../../../hooks/language/useLanguage';
 import { ScheduledTasksRowAccess } from '../../../types/budget-assignments';
+
+/** A scheduled task of the per-task view, with its drafted budget. */
+export interface TaskBudgetDraftRow {
+  /** The task id. */
+  id: string;
+  /** The task name. */
+  name: string;
+  /** The drafted budget id, or `null` for Default. */
+  value: string | null;
+}
+
+/** What the per-task view shows and reports. */
+export interface TaskListView {
+  /** Whether the view replaces the Assignments view. */
+  isOpen: boolean;
+  /** The tasks with their drafts. */
+  tasks: TaskBudgetDraftRow[];
+  /** The budget id the Default option stands for, or `null` when none resolves. */
+  defaultBudgetId: string | null;
+  /** Whether the list is loading. */
+  isLoading: boolean;
+  /** Whether the last load failed. */
+  hasError: boolean;
+  /** Called with the task id and the picked budget id, `null` meaning Default. */
+  onTaskChange: (taskId: string, budgetId: string | null) => void;
+  /** Called when the user resets every task to Default. */
+  onResetToDefault: () => void;
+  /** Called when the user goes back to the Assignments view. */
+  onBack: () => void;
+  /** Called when the user asks for the list again after a failure. */
+  onRetry: () => void;
+}
+
+/** Stands in for the task id while the router builds the detail route, so one `useHref` serves every row. */
+const TASK_ID_PLACEHOLDER = 'task-id-placeholder';
 
 interface Props {
   /** The drafted Chats budget id, or `null` when none is picked. */
@@ -47,6 +92,8 @@ interface Props {
   onScheduledTasksChange: (budget: string) => void;
   /** Called when the user activates "Change for each task". */
   onOpenTaskList?: () => void;
+  /** The per-task view. */
+  taskList: TaskListView;
 }
 
 /**
@@ -63,12 +110,14 @@ const BudgetAssignmentsTab: FC<Props> = ({
   scheduledTasksValue,
   onScheduledTasksChange,
   onOpenTaskList,
+  taskList,
 }) => {
   const { t } = useTranslation() as {
     t: (key: string, params?: Record<string, unknown>) => string;
   };
   const { budgets } = useUserBudgetsContext();
   const { language: activeLocale } = useLanguage();
+  const detailHref = useHref(getScheduledTaskDetailRoute(TASK_ID_PLACEHOLDER));
 
   const resolveModelName = useModelNameResolver();
 
@@ -246,6 +295,63 @@ const BudgetAssignmentsTab: FC<Props> = ({
       caption,
     ],
   );
+
+  const taskRows = useMemo(
+    (): TaskBudgetRow[] =>
+      taskList.tasks.map((task) => ({
+        id: task.id,
+        name: task.name,
+        value: task.value,
+        taskHref: new URL(
+          detailHref.replace(TASK_ID_PLACEHOLDER, encodeURIComponent(task.id)),
+          window.location.origin,
+        ).href,
+      })),
+    [taskList.tasks, detailHref],
+  );
+  const defaultBudgetOption = useMemo(
+    () => options.find((option) => option.id === taskList.defaultBudgetId),
+    [options, taskList.defaultBudgetId],
+  );
+  const taskListLabels = useMemo((): TaskBudgetListLabels => {
+    const { prefix, suffix } = splitDefaultOptionTemplate(
+      t(SettingsI18nKeys.BudgetsDefaultOption, {
+        name: DEFAULT_OPTION_NAME_PLACEHOLDER,
+      }),
+    );
+    return {
+      title: t(SettingsI18nKeys.BudgetsBudgetForEachTask),
+      back: t(SettingsI18nKeys.BudgetsBackToAssignments),
+      changedCount: (changed, total) =>
+        t(SettingsI18nKeys.BudgetsChangedCount, { changed, total }),
+      resetToDefault: t(SettingsI18nKeys.BudgetsResetToDefault),
+      openTask: (name) => t(SettingsI18nKeys.BudgetsOpenTask, { name }),
+      defaultOptionPrefix: prefix,
+      defaultOptionSuffix: suffix,
+      defaultOptionNone: t(SettingsI18nKeys.BudgetsDefaultOptionNone),
+      loadingLabel: t(SettingsI18nKeys.BudgetsTasksLoading),
+      errorText: t(SettingsI18nKeys.BudgetsTasksLoadError),
+      retry: t(ButtonsI18nKeys.Retry),
+      emptyText: t(SettingsI18nKeys.BudgetsTasksEmpty),
+    };
+  }, [t]);
+
+  if (taskList.isOpen && !isSingleBudget) {
+    return (
+      <TaskBudgetList
+        options={options}
+        defaultBudget={defaultBudgetOption}
+        tasks={taskRows}
+        isLoading={taskList.isLoading}
+        hasError={taskList.hasError}
+        onTaskChange={taskList.onTaskChange}
+        onResetToDefault={taskList.onResetToDefault}
+        onBack={taskList.onBack}
+        onRetry={taskList.onRetry}
+        labels={taskListLabels}
+      />
+    );
+  }
 
   const banner = hasBanner ? (
     <ScheduledTasksAccessBanner

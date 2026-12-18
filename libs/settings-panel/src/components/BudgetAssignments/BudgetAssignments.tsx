@@ -10,7 +10,6 @@ import {
   DIAL_KIT_ICON_STROKE,
   ElementSize,
   LinkButton,
-  Select,
   Skeleton,
   SkeletonShimmer,
   SkeletonTone,
@@ -19,7 +18,6 @@ import {
   SKELETON_BAR_HEIGHT,
   SKELETON_BAR_WIDTHS,
   useSkeletonTiming,
-  type SelectOption,
 } from '@epam/ai-dial-ui-kit';
 import { IconPencil } from '@tabler/icons-react';
 import { memo, useId, useMemo, type FC, type ReactNode } from 'react';
@@ -30,6 +28,7 @@ import type {
   BudgetAssignmentsTypography,
   BudgetOption,
 } from '../../models/budget-assignments-props';
+import { BudgetSelect } from '../BudgetSelect/BudgetSelect';
 import styles from './BudgetAssignments.module.scss';
 
 const DEFAULT_LABELS: Required<BudgetAssignmentsLabels> = {
@@ -54,7 +53,6 @@ interface RowProps {
   value: string | null;
   isReadOnly: boolean;
   options: BudgetOption[];
-  selectOptions: SelectOption[];
   labelColors: BudgetOptionLabelColors;
   typography: Required<BudgetAssignmentsTypography>;
   selectBudgetLabel: string;
@@ -71,7 +69,6 @@ const AssignmentRow: FC<RowProps> = ({
   value,
   isReadOnly,
   options,
-  selectOptions,
   labelColors,
   typography,
   selectBudgetLabel,
@@ -82,6 +79,9 @@ const AssignmentRow: FC<RowProps> = ({
 }) => {
   const labelId = useId();
   const held = value == null ? undefined : options.find((o) => o.id === value);
+  const handleChange = (budgetId: string | null) => {
+    if (budgetId != null) onChange(budgetId);
+  };
 
   const renderValue = (): ReactNode => {
     if (valueSlot) return valueSlot;
@@ -100,16 +100,15 @@ const AssignmentRow: FC<RowProps> = ({
       );
     }
     return (
-      <Select
+      <BudgetSelect
         ariaLabel={label}
-        size={ElementSize.Small}
-        options={selectOptions}
-        value={value ?? undefined}
-        customSelectedValue={value != null && !held ? value : undefined}
+        options={options}
+        value={value}
+        onChange={handleChange}
         placeholder={selectBudgetLabel}
-        onChange={(next) => onChange(next as string)}
-        className="w-auto min-w-0"
-        fieldClassName={styles.selector}
+        labelColors={labelColors}
+        valueClassName={typography.valueClassName}
+        costObjectClassName={typography.costObjectClassName}
       />
     );
   };
@@ -182,27 +181,6 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
     }),
     [valueColor, costObjectColor],
   );
-  const { valueClassName, costObjectClassName } = typography;
-
-  const selectOptions = useMemo(
-    (): SelectOption[] =>
-      options.map((option) => ({
-        value: option.id,
-        label: `${option.title} ${option.costObject}`,
-        labelNode: (
-          <BudgetOptionLabel
-            title={option.title}
-            costObject={option.costObject}
-            icon={BudgetOptionIcon.Tinted}
-            iconTint={option.iconTint}
-            colors={labelColors}
-            titleClassName={valueClassName}
-            costObjectClassName={costObjectClassName}
-          />
-        ),
-      })),
-    [options, labelColors, valueClassName, costObjectClassName],
-  );
 
   const { showPlaceholder, showSkeleton, placeholderClassName } =
     useSkeletonTiming(Boolean(scheduledTasks?.isLoading));
@@ -229,7 +207,7 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
     '--sp-budget-assignments-title': colors?.titleColor,
     '--sp-budget-assignments-caption': colors?.captionColor,
     '--sp-budget-assignments-divider': colors?.rowDivider,
-    '--sp-budget-assignments-open': colors?.selectorOpenBackground,
+    '--sp-budget-select-open': colors?.selectorOpenBackground,
   });
 
   const link =
@@ -275,7 +253,6 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
           value={chats.value}
           isReadOnly={Boolean(chats.isReadOnly)}
           options={options}
-          selectOptions={selectOptions}
           labelColors={labelColors}
           typography={typography}
           selectBudgetLabel={labels.selectBudget}
@@ -287,7 +264,6 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
             value={scheduledTasks.value}
             isReadOnly={Boolean(scheduledTasks.isReadOnly)}
             options={options}
-            selectOptions={selectOptions}
             labelColors={labelColors}
             typography={typography}
             selectBudgetLabel={labels.selectBudget}

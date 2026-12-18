@@ -2,8 +2,10 @@ import type { UserBudgetDto } from '@epam/ai-dial-chat-api-client';
 import { pickAvatarColor } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
 import {
+  buildTaskBudgetSavePayloads,
   DEFAULT_OPTION_NAME_PLACEHOLDER,
   describeBudget,
+  MAX_TASK_BUDGET_CHOICES,
   mapBudgetsToOptions,
   resolveTasksDefaultDraft,
   splitDefaultOptionTemplate,
@@ -143,5 +145,67 @@ describe('splitDefaultOptionTemplate', () => {
       prefix: 'Default',
       suffix: '',
     });
+  });
+});
+
+describe('buildTaskBudgetSavePayloads', () => {
+  const makeChanges = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `t${index}`,
+      budget: index % 2 === 0 ? 'ORG/personal' : null,
+    }));
+
+  it('builds nothing when neither the default nor a task changed', () => {
+    expect(buildTaskBudgetSavePayloads(undefined, [])).toEqual([]);
+  });
+
+  it('sends only the default when no task changed', () => {
+    expect(buildTaskBudgetSavePayloads('PRJ/team-a', [])).toEqual([
+      { defaultBudget: 'PRJ/team-a' },
+    ]);
+  });
+
+  it('keeps a cleared default, which is not the same as an unchanged one', () => {
+    expect(buildTaskBudgetSavePayloads(null, [])).toEqual([
+      { defaultBudget: null },
+    ]);
+  });
+
+  it('sends only the tasks when the default did not change, null meaning Default', () => {
+    expect(
+      buildTaskBudgetSavePayloads(undefined, [
+        { id: 't1', budget: 'ORG/personal' },
+        { id: 't2', budget: null },
+      ]),
+    ).toEqual([
+      {
+        tasks: [
+          { id: 't1', budget: 'ORG/personal' },
+          { id: 't2', budget: null },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps 500 choices in one request', () => {
+    const payloads = buildTaskBudgetSavePayloads(
+      undefined,
+      makeChanges(MAX_TASK_BUDGET_CHOICES),
+    );
+
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0].tasks).toHaveLength(500);
+  });
+
+  it('splits 501 choices into two requests of 500 and 1, the first carrying the default', () => {
+    const payloads = buildTaskBudgetSavePayloads(
+      'PRJ/team-a',
+      makeChanges(MAX_TASK_BUDGET_CHOICES + 1),
+    );
+
+    expect(payloads.map((payload) => payload.tasks?.length)).toEqual([500, 1]);
+    expect(payloads[0].defaultBudget).toBe('PRJ/team-a');
+    expect('defaultBudget' in payloads[1]).toBe(false);
+    expect(payloads[1].tasks?.[0].id).toBe('t500');
   });
 });

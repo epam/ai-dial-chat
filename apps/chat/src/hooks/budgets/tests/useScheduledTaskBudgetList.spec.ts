@@ -1,0 +1,99 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useScheduledTaskBudgetList } from '../useScheduledTaskBudgetList';
+
+const mocks = vi.hoisted(() => ({ list: vi.fn() }));
+
+vi.mock('../../../server-api/scheduled-tasks.api', () => ({
+  listScheduledTaskBudgets: () => mocks.list(),
+}));
+
+const item = (id: string) => ({
+  id,
+  displayName: `Task ${id}`,
+  budget: null,
+  budgetFollowsDefault: true,
+});
+
+describe('useScheduledTaskBudgetList', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.list.mockResolvedValue({
+      effectiveDefaultBudget: null,
+      tasks: [item('t1'), item('t2')],
+    });
+  });
+
+  it('reads nothing while disabled', () => {
+    const { result } = renderHook(() =>
+      useScheduledTaskBudgetList({ isEnabled: false }),
+    );
+
+    expect(mocks.list).not.toHaveBeenCalled();
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.tasks).toEqual([]);
+  });
+
+  it('is loading from the render that enables it, then holds the tasks in the answer order', async () => {
+    const { result, rerender } = renderHook(
+      ({ isEnabled }) => useScheduledTaskBudgetList({ isEnabled }),
+      { initialProps: { isEnabled: false } },
+    );
+
+    rerender({ isEnabled: true });
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.hasError).toBe(false);
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.tasks.map((task) => task.id)).toEqual(['t1', 't2']);
+  });
+
+  it('reads once and reuses the list across re-renders while it stays enabled', async () => {
+    const { result, rerender } = renderHook(() =>
+      useScheduledTaskBudgetList({ isEnabled: true }),
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    rerender();
+
+    expect(mocks.list).toHaveBeenCalledOnce();
+  });
+
+  it('reports a failure and reads again on retry', async () => {
+    mocks.list.mockRejectedValueOnce(new Error('502'));
+    const { result } = renderHook(() =>
+      useScheduledTaskBudgetList({ isEnabled: true }),
+    );
+    await waitFor(() => expect(result.current.hasError).toBe(true));
+    expect(result.current.isLoading).toBe(false);
+
+    act(() => result.current.retry());
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.hasError).toBe(false);
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.hasError).toBe(false);
+    expect(result.current.tasks).toHaveLength(2);
+    expect(mocks.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores an answer that arrives after the hook is disabled', async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    mocks.list.mockReturnValue(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    const { result, rerender } = renderHook(
+      ({ isEnabled }) => useScheduledTaskBudgetList({ isEnabled }),
+      { initialProps: { isEnabled: true } },
+    );
+
+    rerender({ isEnabled: false });
+    await act(async () => {
+      resolve({ effectiveDefaultBudget: null, tasks: [item('late')] });
+    });
+
+    expect(result.current.tasks).toEqual([]);
+  });
+});

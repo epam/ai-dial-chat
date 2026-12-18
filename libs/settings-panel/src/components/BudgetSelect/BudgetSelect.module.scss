@@ -1,0 +1,17 @@
+/*
+ * A compact, borderless trigger: the kit field's border, fill and shadow are cleared and the
+ * open list tints the trigger. The doubled class keeps this ahead of the field's own utilities.
+ */
+.selector.selector {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 0.5rem;
+
+  &:has([aria-expanded='true']) {
+    background: var(
+      --sp-budget-select-open,
+      var(--bg-accent-primary-alpha, #5976e91a)
+    );
+  }
+}

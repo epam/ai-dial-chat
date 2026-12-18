@@ -1,4 +1,6 @@
+import { ScheduledTaskBudgetFailureCode } from '@epam/ai-dial-chat-api-client';
 import {
+  buildTaskBudgetSavePayloads,
   findPickedPackage,
   reconcilePackageDraft,
   resolveTasksDefaultDraft,
@@ -19,7 +21,9 @@ import {
 import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
+import { useScheduledTaskBudgetList } from '../../hooks/budgets/useScheduledTaskBudgetList';
 import { useScheduledTasksBudgetAssignment } from '../../hooks/budgets/useScheduledTasksBudgetAssignment';
+import { useTaskBudgetDrafts } from '../../hooks/budgets/useTaskBudgetDrafts';
 import { useCelebrationPreference } from '../../hooks/celebration/useCelebrationPreference';
 import { useDefaultAgentPreference } from '../../hooks/default-agent/useDefaultAgentPreference';
 import { useKeyboardShortcutPreference } from '../../hooks/keyboard-shortcut/useKeyboardShortcutPreference';
@@ -29,6 +33,7 @@ import { useSettingsTabConfig } from '../../hooks/useSettingsTabConfig';
 import BudgetAssignmentsTab from '../../pages/SettingsPage/BudgetAssignmentsTab/BudgetAssignmentsTab';
 import { ScheduledTasksRowAccess } from '../../types/budget-assignments';
 import { SettingsSurface, SettingsTabs } from '../../types/settings-tabs';
+import { sendTaskBudgetPayloads } from '../../utils/scheduled-task-budgets';
 import PreferencesFields from '../Settings/PreferencesFields/PreferencesFields';
 
 interface Props {
@@ -66,6 +71,8 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   const [activeId, setActiveId] = useState<string>(
     items[0]?.id ?? SettingsTabs.Preferences,
   );
+  const [isTaskListOpen, setIsTaskListOpen] = useState(false);
+  const [hasOpenedTaskList, setHasOpenedTaskList] = useState(false);
   const isScheduledTasksEnabled = useFeatureFlag('scheduledTasksEnabled');
   const hasSeveralBudgets = budgets.length > 1;
   const isTasksRowEnabled = isScheduledTasksEnabled && hasSeveralBudgets;
@@ -73,9 +80,18 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     isEnabled: isTasksRowEnabled,
   });
   const { saveBudgets: saveScheduledTaskBudgets } = scheduledTasks;
+  const taskList = useScheduledTaskBudgetList({
+    isEnabled: hasOpenedTaskList && isTasksRowEnabled,
+  });
+  const taskDrafts = useTaskBudgetDrafts({ tasks: taskList.tasks, budgets });
+  const { changes: taskChanges, applySaved: applySavedTaskDrafts } = taskDrafts;
   const [chatsDraft, setChatsDraft] = useState<string | null>(selectedBudget);
   /* `undefined` while the Scheduled tasks row is untouched, so it keeps following the stored default or Chats. */
   const [tasksDraft, setTasksDraft] = useState<string | undefined>(undefined);
+  /* The tasks default the BFF stored during this session, which replaces the summary's value without waiting for a new read. */
+  const [savedTasksDefault, setSavedTasksDefault] = useState<
+    string | null | undefined
+  >(undefined);
   const previousSelectedBudgetRef = useRef(selectedBudget);
   const isSavingRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -114,7 +130,10 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     );
   }, [budgets, selectedBudget]);
 
-  const storedTasksDefault = scheduledTasks.summary?.defaultBudget ?? null;
+  const storedTasksDefault =
+    savedTasksDefault !== undefined
+      ? savedTasksDefault
+      : (scheduledTasks.summary?.defaultBudget ?? null);
   const heldStoredTasksDefault = findPickedPackage(budgets, storedTasksDefault)
     ? storedTasksDefault
     : null;
@@ -132,6 +151,13 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     tasksDraft !== heldStoredTasksDefault;
   const isTasksEditable =
     scheduledTasks.access === ScheduledTasksRowAccess.Editable;
+  const isTaskListShown = isTaskListOpen && isTasksEditable;
+
+  const handleOpenTaskList = useCallback(() => {
+    setHasOpenedTaskList(true);
+    setIsTaskListOpen(true);
+  }, []);
+  const handleCloseTaskList = useCallback(() => setIsTaskListOpen(false), []);
 
   useEffect(() => {
     const first = items[0];
@@ -160,22 +186,55 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           return;
         }
       }
-      if (
-        isTasksRowEnabled &&
-        (isFollowerMovePendingRef.current || isTasksChanged)
-      ) {
-        try {
-          await saveScheduledTaskBudgets(
-            isTasksEditable && isTasksChanged
-              ? { defaultBudget: tasksDraft }
-              : {},
+      if (isTasksRowEnabled) {
+        const defaultChange =
+          isTasksEditable && isTasksChanged ? tasksDraft : undefined;
+        const payloads = buildTaskBudgetSavePayloads(
+          defaultChange,
+          isTasksEditable ? taskChanges : [],
+        );
+        if (
+          payloads.length === 0 &&
+          (isFollowerMovePendingRef.current || isTasksChanged)
+        ) {
+          payloads.push({});
+        }
+        if (payloads.length > 0) {
+          const outcome = await sendTaskBudgetPayloads(
+            saveScheduledTaskBudgets,
+            payloads,
           );
+          if (
+            defaultChange !== undefined &&
+            outcome.defaultBudget !== undefined
+          ) {
+            setSavedTasksDefault(outcome.defaultBudget);
+          }
+          applySavedTaskDrafts(outcome.updated);
+          if (outcome.error !== undefined) {
+            showErrorNotification({
+              message: t(SettingsI18nKeys.BudgetsSaveError),
+            });
+            return;
+          }
+          if (isTasksEditable && outcome.failed.length > 0) {
+            if (
+              outcome.failed.some(
+                (failure) =>
+                  failure.code ===
+                  ScheduledTaskBudgetFailureCode.SignInRequired,
+              )
+            ) {
+              scheduledTasks.reload();
+            }
+            showErrorNotification({
+              message: t(SettingsI18nKeys.BudgetsPartialSaveError, {
+                count: outcome.failed.length,
+              }),
+            });
+            return;
+          }
           isFollowerMovePendingRef.current = false;
-        } catch {
-          showErrorNotification({
-            message: t(SettingsI18nKeys.BudgetsSaveError),
-          });
-          return;
         }
       }
     } finally {
@@ -215,6 +274,9 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     isTasksRowEnabled,
     saveDefaultBudget,
     saveScheduledTaskBudgets,
+    taskChanges,
+    applySavedTaskDrafts,
+    scheduledTasks,
     showErrorNotification,
     t,
     onClose,
@@ -260,6 +322,18 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           scheduledTasks={scheduledTasks}
           scheduledTasksValue={tasksValue}
           onScheduledTasksChange={setTasksDraft}
+          onOpenTaskList={handleOpenTaskList}
+          taskList={{
+            isOpen: isTaskListShown,
+            tasks: taskDrafts.rows,
+            defaultBudgetId: tasksValue,
+            isLoading: taskList.isLoading,
+            hasError: taskList.hasError,
+            onTaskChange: taskDrafts.setTaskDraft,
+            onResetToDefault: taskDrafts.resetToDefault,
+            onBack: handleCloseTaskList,
+            onRetry: taskList.retry,
+          }}
         />
       )}
       {isPreferences && (

@@ -838,6 +838,15 @@
       "summaryLoadError": "Could not load scheduled tasks.",
       "followersPendingCaption": "Tasks on Default switch to the new budget when scheduled tasks are available again.",
       "saveError": "Could not save the budget assignments. Try again.",
+      "budgetForEachTask": "Budget for each task",
+      "changedCount": "{{changed}}/{{total}} changed",
+      "resetToDefault": "Reset to default",
+      "openTask": "Open {{name}} in a new tab",
+      "backToAssignments": "Back to budget assignments",
+      "tasksLoading": "Loading scheduled tasks",
+      "tasksLoadError": "Could not load scheduled tasks.",
+      "tasksEmpty": "No scheduled tasks to assign.",
+      "partialSaveError": "Could not update {{count}} scheduled tasks. Try again.",
       "defaultOption": "Default ({{name}})",
       "defaultOptionNone": "Default"
     }

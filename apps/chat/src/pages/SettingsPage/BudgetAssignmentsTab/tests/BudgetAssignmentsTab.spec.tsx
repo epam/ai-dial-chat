@@ -1,6 +1,7 @@
 import type { UserBudgetDto } from '@epam/ai-dial-chat-api-client';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import {
   afterEach,
   beforeAll,
@@ -17,7 +18,9 @@ import {
 import { createDeploymentsContextValue } from '../../../../context/tests/deployments-context-mock';
 import type { ScheduledTasksBudgetAssignment } from '../../../../hooks/budgets/useScheduledTasksBudgetAssignment';
 import { ScheduledTasksRowAccess } from '../../../../types/budget-assignments';
-import BudgetAssignmentsTab from '../BudgetAssignmentsTab';
+import BudgetAssignmentsTab, {
+  type TaskListView,
+} from '../BudgetAssignmentsTab';
 
 const mocks = vi.hoisted(() => ({
   budgets: [] as UserBudgetDto[],
@@ -144,6 +147,22 @@ const buildTasks = (
   liveAnnouncement: '',
   onLogIn: undefined,
   saveBudgets: vi.fn(),
+  reload: vi.fn(),
+  ...overrides,
+});
+
+const buildTaskList = (
+  overrides: Partial<TaskListView> = {},
+): TaskListView => ({
+  isOpen: false,
+  tasks: [],
+  defaultBudgetId: null,
+  isLoading: false,
+  hasError: false,
+  onTaskChange: vi.fn(),
+  onResetToDefault: vi.fn(),
+  onBack: vi.fn(),
+  onRetry: vi.fn(),
   ...overrides,
 });
 
@@ -153,6 +172,8 @@ interface RenderOptions {
   isScheduledTasksEnabled?: boolean;
   scheduledTasks?: ScheduledTasksBudgetAssignment;
   scheduledTasksValue?: string | null;
+  taskList?: TaskListView;
+  basename?: string;
 }
 
 const renderTab = ({
@@ -161,6 +182,8 @@ const renderTab = ({
   isScheduledTasksEnabled = true,
   scheduledTasks = buildTasks(),
   scheduledTasksValue = 'ORG/personal',
+  taskList = buildTaskList(),
+  basename,
 }: RenderOptions = {}) => {
   const handlers = {
     onChatsChange: vi.fn(),
@@ -168,14 +191,20 @@ const renderTab = ({
     onOpenTaskList: vi.fn(),
   };
   const view = render(
-    <BudgetAssignmentsTab
-      chatsValue={chatsValue}
-      isChatsChanged={isChatsChanged}
-      isScheduledTasksEnabled={isScheduledTasksEnabled}
-      scheduledTasks={scheduledTasks}
-      scheduledTasksValue={scheduledTasksValue}
-      {...handlers}
-    />,
+    <MemoryRouter
+      basename={basename}
+      initialEntries={basename ? [basename] : undefined}
+    >
+      <BudgetAssignmentsTab
+        chatsValue={chatsValue}
+        isChatsChanged={isChatsChanged}
+        isScheduledTasksEnabled={isScheduledTasksEnabled}
+        scheduledTasks={scheduledTasks}
+        scheduledTasksValue={scheduledTasksValue}
+        taskList={taskList}
+        {...handlers}
+      />
+    </MemoryRouter>,
   );
   return { ...view, ...handlers };
 };
@@ -494,15 +523,18 @@ describe('BudgetAssignmentsTab', () => {
       expect(screen.queryByText(/switch to the new budget/)).toBeNull();
 
       rerender(
-        <BudgetAssignmentsTab
-          chatsValue="ORG/personal"
-          isChatsChanged
-          isScheduledTasksEnabled
-          scheduledTasks={buildTasks({ taskCount: 3 })}
-          scheduledTasksValue="ORG/personal"
-          onChatsChange={vi.fn()}
-          onScheduledTasksChange={vi.fn()}
-        />,
+        <MemoryRouter>
+          <BudgetAssignmentsTab
+            chatsValue="ORG/personal"
+            isChatsChanged
+            isScheduledTasksEnabled
+            scheduledTasks={buildTasks({ taskCount: 3 })}
+            scheduledTasksValue="ORG/personal"
+            taskList={buildTaskList()}
+            onChatsChange={vi.fn()}
+            onScheduledTasksChange={vi.fn()}
+          />
+        </MemoryRouter>,
       );
       expect(screen.queryByText(/switch to the new budget/)).toBeNull();
     });
@@ -534,15 +566,18 @@ describe('BudgetAssignmentsTab', () => {
     const queryTasksSelector = () =>
       screen.queryByRole('combobox', { name: /Scheduled tasks/ });
     const renderTabWith = (scheduledTasks: ScheduledTasksBudgetAssignment) => (
-      <BudgetAssignmentsTab
-        chatsValue="ORG/personal"
-        isChatsChanged={false}
-        isScheduledTasksEnabled
-        scheduledTasks={scheduledTasks}
-        scheduledTasksValue="ORG/personal"
-        onChatsChange={vi.fn()}
-        onScheduledTasksChange={vi.fn()}
-      />
+      <MemoryRouter>
+        <BudgetAssignmentsTab
+          chatsValue="ORG/personal"
+          isChatsChanged={false}
+          isScheduledTasksEnabled
+          scheduledTasks={scheduledTasks}
+          scheduledTasksValue="ORG/personal"
+          taskList={buildTaskList()}
+          onChatsChange={vi.fn()}
+          onScheduledTasksChange={vi.fn()}
+        />
+      </MemoryRouter>
     );
 
     it('draws a skeleton announced as "Loading scheduled tasks budget" in the value slot and then the row', () => {
@@ -591,6 +626,205 @@ describe('BudgetAssignmentsTab', () => {
         loadingLabel: 'Loading scheduled tasks budget',
         querySettled: queryTasksSelector,
       });
+    });
+  });
+
+  describe('budget for each task view', () => {
+    const openList = (overrides: Partial<TaskListView> = {}) =>
+      buildTaskList({
+        isOpen: true,
+        defaultBudgetId: 'ORG/personal',
+        tasks: [
+          { id: 't1', name: 'Weekly Report', value: null },
+          { id: 'a/b c', name: 'Customer Feedback', value: 'PRJ/team-a' },
+          { id: 't3', name: 'Digest', value: null },
+        ],
+        ...overrides,
+      });
+
+    beforeEach(() => {
+      vi.useRealTimers();
+      mocks.budgets = [personal, team];
+    });
+
+    it('replaces the assignments with the view, keeping the title and the counter in English', () => {
+      renderTab({ taskList: openList() });
+
+      expect(
+        screen.getByRole('heading', { name: 'Budget for each task' }),
+      ).toBeTruthy();
+      expect(screen.getByText('1/3 changed')).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'Assignments' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Budgets' })).toBeNull();
+    });
+
+    it('shows the Assignments view while the view is closed', () => {
+      renderTab({ taskList: openList({ isOpen: false }) });
+
+      expect(screen.getByRole('heading', { name: 'Assignments' })).toBeTruthy();
+      expect(
+        screen.queryByRole('heading', { name: 'Budget for each task' }),
+      ).toBeNull();
+    });
+
+    it('names the Default option after the current tasks default', () => {
+      renderTab({ taskList: openList({ defaultBudgetId: 'ORG/personal' }) });
+
+      expect(
+        screen
+          .getByRole('combobox', { name: /Weekly Report/ })
+          .getAttribute('aria-label'),
+      ).toContain('Default (Personal ORG)');
+    });
+
+    it('names the Default option without a budget when none resolves', () => {
+      renderTab({ taskList: openList({ defaultBudgetId: null }) });
+
+      const label = screen
+        .getByRole('combobox', { name: /Weekly Report/ })
+        .getAttribute('aria-label');
+      expect(label).toContain('Default');
+      expect(label).not.toContain('(');
+    });
+
+    it('links every row to its task page with an absolute URL, in a new tab, encoding the id', () => {
+      renderTab({ taskList: openList() });
+
+      const link = screen.getByRole('link', {
+        name: 'Open Customer Feedback in a new tab',
+      });
+      expect(link.getAttribute('href')).toBe(
+        `${window.location.origin}/scheduled-tasks/a%2Fb%20c`,
+      );
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    });
+
+    it('keeps the router basename in the link', () => {
+      renderTab({ taskList: openList(), basename: '/chat' });
+
+      expect(
+        screen
+          .getByRole('link', { name: 'Open Weekly Report in a new tab' })
+          .getAttribute('href'),
+      ).toBe(`${window.location.origin}/chat/scheduled-tasks/t1`);
+    });
+
+    it('reports a pick, a reset and the back control', async () => {
+      const taskList = openList();
+      renderTab({ taskList });
+
+      await userEvent.click(
+        screen.getByRole('combobox', { name: /Weekly Report/ }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: /^Team A/ }),
+      );
+      expect(taskList.onTaskChange).toHaveBeenCalledExactlyOnceWith(
+        't1',
+        'PRJ/team-a',
+      );
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Reset to default' }),
+      );
+      expect(taskList.onResetToDefault).toHaveBeenCalledOnce();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Back to budget assignments' }),
+      );
+      expect(taskList.onBack).toHaveBeenCalledOnce();
+    });
+
+    it('reads 0/N changed with Reset disabled when every task is on Default', () => {
+      renderTab({
+        taskList: openList({
+          tasks: [
+            { id: 't1', name: 'Weekly Report', value: null },
+            { id: 't2', name: 'Digest', value: null },
+          ],
+        }),
+      });
+
+      expect(screen.getByText('0/2 changed')).toBeTruthy();
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Reset to default',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true);
+    });
+
+    it('draws a row skeleton announced as "Loading scheduled tasks" while the list loads, then the rows', () => {
+      vi.useFakeTimers();
+      const loading = openList({ isLoading: true, tasks: [] });
+      const loaded = openList();
+      const view = (taskList: TaskListView) => (
+        <MemoryRouter>
+          <BudgetAssignmentsTab
+            chatsValue="ORG/personal"
+            isChatsChanged={false}
+            isScheduledTasksEnabled
+            scheduledTasks={buildTasks({ taskCount: 3 })}
+            scheduledTasksValue="ORG/personal"
+            taskList={taskList}
+            onChatsChange={vi.fn()}
+            onScheduledTasksChange={vi.fn()}
+          />
+        </MemoryRouter>
+      );
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(view(loading)),
+        settle: ({ rerender }) => rerender(view(loaded)),
+        loadingLabel: 'Loading scheduled tasks',
+        querySettled: () => screen.queryAllByRole('listitem')[0] ?? null,
+      });
+      expect(
+        screen.getByRole('heading', { name: 'Budget for each task' }),
+      ).toBeTruthy();
+    });
+
+    it('draws no skeleton when the list arrives within the delay', () => {
+      vi.useFakeTimers();
+      const view = (taskList: TaskListView) => (
+        <MemoryRouter>
+          <BudgetAssignmentsTab
+            chatsValue="ORG/personal"
+            isChatsChanged={false}
+            isScheduledTasksEnabled
+            scheduledTasks={buildTasks({ taskCount: 3 })}
+            scheduledTasksValue="ORG/personal"
+            taskList={taskList}
+            onChatsChange={vi.fn()}
+            onScheduledTasksChange={vi.fn()}
+          />
+        </MemoryRouter>
+      );
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () =>
+          render(view(openList({ isLoading: true, tasks: [] }))),
+        settle: ({ rerender }) => rerender(view(openList())),
+        loadingLabel: 'Loading scheduled tasks',
+        querySettled: () => screen.queryAllByRole('listitem')[0] ?? null,
+      });
+    });
+
+    it('shows the load error with a Retry that asks again', async () => {
+      const taskList = openList({ hasError: true, tasks: [] });
+      renderTab({ taskList });
+
+      expect(screen.getByText('Could not load scheduled tasks.')).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(taskList.onRetry).toHaveBeenCalledOnce();
+    });
+
+    it('shows the empty text when no task is left', () => {
+      renderTab({ taskList: openList({ tasks: [] }) });
+
+      expect(screen.getByText('No scheduled tasks to assign.')).toBeTruthy();
     });
   });
 

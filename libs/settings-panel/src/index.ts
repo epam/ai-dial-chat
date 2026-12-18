@@ -58,3 +58,12 @@ export type {
   BudgetScheduledTasksRow,
 } from './models/budget-assignments-props';
 export { BudgetStatus } from './types/budget-status';
+export { TaskBudgetList } from './components/TaskBudgetList/TaskBudgetList';
+export type {
+  TaskBudgetListColors,
+  TaskBudgetListLabels,
+  TaskBudgetListProps,
+  TaskBudgetListStyles,
+  TaskBudgetListTypography,
+  TaskBudgetRow,
+} from './models/task-budget-list-props';

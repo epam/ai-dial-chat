@@ -33,6 +33,19 @@ const mocks = vi.hoisted(() => ({
     taskCount: 0,
   },
   tasksAssignmentOptions: vi.fn(),
+  tasksReload: vi.fn(),
+  listOptions: vi.fn(),
+  listRetry: vi.fn(),
+  list: {
+    tasks: [] as {
+      id: string;
+      displayName: string;
+      budget: string | null;
+      budgetFollowsDefault: boolean;
+    }[],
+    isLoading: false,
+    hasError: false,
+  },
 }));
 
 vi.mock('react-i18next', () => ({
@@ -144,7 +157,15 @@ vi.mock('../../../hooks/budgets/useScheduledTasksBudgetAssignment', () => ({
     return {
       ...mocks.tasksAssignment,
       saveBudgets: (body: unknown) => mocks.saveScheduledTaskBudgets(body),
+      reload: mocks.tasksReload,
     };
+  },
+}));
+
+vi.mock('../../../hooks/budgets/useScheduledTaskBudgetList', () => ({
+  useScheduledTaskBudgetList: (options: unknown) => {
+    mocks.listOptions(options);
+    return { ...mocks.list, retry: mocks.listRetry };
   },
 }));
 
@@ -158,12 +179,26 @@ vi.mock(
       isChatsChanged,
       onChatsChange,
       onScheduledTasksChange,
+      onOpenTaskList,
+      taskList,
     }: {
       chatsValue: string | null;
       scheduledTasksValue: string | null;
       isChatsChanged: boolean;
       onChatsChange: (budget: string) => void;
       onScheduledTasksChange: (budget: string) => void;
+      onOpenTaskList: () => void;
+      taskList: {
+        isOpen: boolean;
+        tasks: { id: string; name: string; value: string | null }[];
+        defaultBudgetId: string | null;
+        isLoading: boolean;
+        hasError: boolean;
+        onTaskChange: (taskId: string, budgetId: string | null) => void;
+        onResetToDefault: () => void;
+        onBack: () => void;
+        onRetry: () => void;
+      };
     }) => (
       <div>
         <span aria-label="draft chats">{chatsValue ?? 'none'}</span>
@@ -173,6 +208,27 @@ vi.mock(
         <button onClick={() => onScheduledTasksChange('PRJ/team-a')}>
           pick tasks team a
         </button>
+        <button onClick={onOpenTaskList}>open task list</button>
+        <span aria-label="task list open">{String(taskList.isOpen)}</span>
+        <span aria-label="task list default">
+          {taskList.defaultBudgetId ?? 'none'}
+        </span>
+        <span aria-label="task list loading">{String(taskList.isLoading)}</span>
+        <span aria-label="task list error">{String(taskList.hasError)}</span>
+        {taskList.tasks.map((task) => (
+          <span key={task.id} aria-label={`task ${task.id}`}>
+            {task.value ?? 'default'}
+          </span>
+        ))}
+        <button onClick={() => taskList.onTaskChange('t1', 'PRJ/team-a')}>
+          set t1 team a
+        </button>
+        <button onClick={() => taskList.onTaskChange('t2', null)}>
+          set t2 default
+        </button>
+        <button onClick={taskList.onResetToDefault}>reset tasks</button>
+        <button onClick={taskList.onBack}>back from tasks</button>
+        <button onClick={taskList.onRetry}>retry tasks</button>
       </div>
     ),
   }),
@@ -273,7 +329,7 @@ describe('SettingsModal', () => {
     mocks.saveScheduledTaskBudgets.mockResolvedValue({
       defaultBudget: null,
       syncPending: false,
-      updated: 0,
+      updated: [],
       failed: [],
     });
     mocks.tasksAssignment = {
@@ -281,6 +337,7 @@ describe('SettingsModal', () => {
       summary: undefined,
       taskCount: 0,
     };
+    mocks.list = { tasks: [], isLoading: false, hasError: false };
   });
 
   it('opens as a dialog named Settings', () => {
@@ -721,7 +778,7 @@ describe('SettingsModal', () => {
           return {
             defaultBudget: null,
             syncPending: false,
-            updated: 0,
+            updated: [],
             failed: [],
           };
         });
@@ -743,7 +800,7 @@ describe('SettingsModal', () => {
           .mockResolvedValue({
             defaultBudget: null,
             syncPending: false,
-            updated: 0,
+            updated: [],
             failed: [],
           });
         const onClose = vi.fn();
@@ -902,6 +959,448 @@ describe('SettingsModal', () => {
         );
         finish();
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      });
+    });
+
+    describe('per-task budgets', () => {
+      const listItem = (
+        id: string,
+        budget: string | null = null,
+      ): (typeof mocks.list.tasks)[number] => ({
+        id,
+        displayName: `Task ${id}`,
+        budget,
+        budgetFollowsDefault: budget === null,
+      });
+      const answer = (
+        overrides: Partial<{
+          defaultBudget: string | null;
+          updated: string[];
+          failed: { id: string; code: string }[];
+        }> = {},
+      ) => ({
+        defaultBudget: null,
+        syncPending: false,
+        updated: [],
+        failed: [],
+        ...overrides,
+      });
+      const openList = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'open task list' }));
+      const taskValue = (id: string) =>
+        screen.getByLabelText(`task ${id}`).textContent;
+
+      beforeEach(() => {
+        holdPackages();
+        mocks.list = {
+          tasks: [listItem('t1'), listItem('t2', 'ORG/personal')],
+          isLoading: false,
+          hasError: false,
+        };
+      });
+
+      it('reads the list only after the view is first opened and keeps it for the session', () => {
+        const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+        expect(mocks.listOptions).toHaveBeenLastCalledWith({
+          isEnabled: false,
+        });
+        expect(screen.getByLabelText('task list open').textContent).toBe(
+          'false',
+        );
+
+        openList();
+        expect(mocks.listOptions).toHaveBeenLastCalledWith({ isEnabled: true });
+        expect(screen.getByLabelText('task list open').textContent).toBe(
+          'true',
+        );
+
+        fireEvent.click(
+          screen.getByRole('button', { name: 'back from tasks' }),
+        );
+        expect(screen.getByLabelText('task list open').textContent).toBe(
+          'false',
+        );
+        expect(mocks.listOptions).toHaveBeenLastCalledWith({ isEnabled: true });
+        rerender(<SettingsModal onClose={vi.fn()} />);
+        expect(mocks.listOptions).toHaveBeenLastCalledWith({ isEnabled: true });
+      });
+
+      it('never reads the list while the Scheduled Tasks feature is off', () => {
+        mocks.isScheduledTasksEnabled = false;
+        render(<SettingsModal onClose={vi.fn()} />);
+
+        openList();
+
+        expect(mocks.listOptions).toHaveBeenLastCalledWith({
+          isEnabled: false,
+        });
+      });
+
+      it('names the Default option after the current tasks default draft', () => {
+        render(<SettingsModal onClose={vi.fn()} />);
+        openList();
+
+        expect(screen.getByLabelText('task list default').textContent).toBe(
+          'ORG/personal',
+        );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'pick tasks team a' }),
+        );
+        expect(screen.getByLabelText('task list default').textContent).toBe(
+          'PRJ/team-a',
+        );
+      });
+
+      it('starts every row from the loaded value, Default for a task that follows it', () => {
+        render(<SettingsModal onClose={vi.fn()} />);
+        openList();
+
+        expect(taskValue('t1')).toBe('default');
+        expect(taskValue('t2')).toBe('ORG/personal');
+      });
+
+      it('keeps the drafts when going back and reopening the view, with no new read', () => {
+        render(<SettingsModal onClose={vi.fn()} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
+
+        fireEvent.click(
+          screen.getByRole('button', { name: 'back from tasks' }),
+        );
+        openList();
+
+        expect(taskValue('t1')).toBe('PRJ/team-a');
+        expect(mocks.listRetry).not.toHaveBeenCalled();
+      });
+
+      it('keeps the drafts while another tab is shown', () => {
+        render(<SettingsModal onClose={vi.fn()} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+        fireEvent.click(
+          screen.getByRole('tab', { name: 'Budget Assignments' }),
+        );
+
+        expect(taskValue('t1')).toBe('PRJ/team-a');
+      });
+
+      it('resets every task draft to Default', () => {
+        render(<SettingsModal onClose={vi.fn()} />);
+        openList();
+
+        fireEvent.click(screen.getByRole('button', { name: 'reset tasks' }));
+
+        expect(taskValue('t1')).toBe('default');
+        expect(taskValue('t2')).toBe('default');
+      });
+
+      it('passes retry to the list and shows its loading and error state', () => {
+        mocks.list = { tasks: [], isLoading: true, hasError: false };
+        const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+        openList();
+        expect(screen.getByLabelText('task list loading').textContent).toBe(
+          'true',
+        );
+
+        mocks.list = { tasks: [], isLoading: false, hasError: true };
+        rerender(<SettingsModal onClose={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'retry tasks' }));
+
+        expect(screen.getByLabelText('task list error').textContent).toBe(
+          'true',
+        );
+        expect(mocks.listRetry).toHaveBeenCalledOnce();
+      });
+
+      it('sends exactly the changed tasks, null meaning Default', async () => {
+        mocks.saveScheduledTaskBudgets.mockResolvedValue(
+          answer({ updated: ['t1', 't2'] }),
+        );
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
+        fireEvent.click(screen.getByRole('button', { name: 'set t2 default' }));
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith({
+          tasks: [
+            { id: 't1', budget: 'PRJ/team-a' },
+            { id: 't2', budget: null },
+          ],
+        });
+        expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
+      });
+
+      it('sends the default and the tasks together, in one request', async () => {
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
+        fireEvent.click(
+          screen.getByRole('button', { name: 'pick tasks team a' }),
+        );
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith({
+          defaultBudget: 'PRJ/team-a',
+          tasks: [{ id: 't1', budget: 'PRJ/team-a' }],
+        });
+      });
+
+      it('leaves out a task whose draft was set back to its loaded value', async () => {
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
+        fireEvent.click(screen.getByRole('button', { name: 'reset tasks' }));
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith({
+          tasks: [{ id: 't2', budget: null }],
+        });
+      });
+
+      it('splits 501 changed tasks into requests of 500 and 1, the first carrying the default', async () => {
+        mocks.list = {
+          tasks: Array.from({ length: 501 }, (_, index) =>
+            listItem(`task-${index}`, 'ORG/personal'),
+          ),
+          isLoading: false,
+          hasError: false,
+        };
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'reset tasks' }));
+        fireEvent.click(
+          screen.getByRole('button', { name: 'pick tasks team a' }),
+        );
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        const bodies = mocks.saveScheduledTaskBudgets.mock.calls.map(
+          ([body]) => body as { defaultBudget?: string; tasks: unknown[] },
+        );
+        expect(bodies.map((body) => body.tasks.length)).toEqual([500, 1]);
+        expect(bodies[0].defaultBudget).toBe('PRJ/team-a');
+        expect('defaultBudget' in bodies[1]).toBe(false);
+      });
+
+      describe('partial failure', () => {
+        beforeEach(() => {
+          mocks.saveScheduledTaskBudgets.mockResolvedValue(
+            answer({
+              updated: ['t1'],
+              failed: [{ id: 't2', code: 'upstreamError' }],
+            }),
+          );
+        });
+
+        const changeBoth = () => {
+          openList();
+          fireEvent.click(
+            screen.getByRole('button', { name: 'set t1 team a' }),
+          );
+          fireEvent.click(
+            screen.getByRole('button', { name: 'set t2 default' }),
+          );
+        };
+
+        it('stays open, shows the count, applies the updated task and keeps the failed draft', async () => {
+          const onClose = vi.fn();
+          render(<SettingsModal onClose={onClose} />);
+          changeBoth();
+          clickSave();
+
+          await waitFor(() =>
+            expect(mocks.showError).toHaveBeenCalledWith({
+              message: SettingsI18nKeys.BudgetsPartialSaveError,
+            }),
+          );
+          expect(onClose).not.toHaveBeenCalled();
+          expect(taskValue('t1')).toBe('PRJ/team-a');
+          expect(taskValue('t2')).toBe('default');
+        });
+
+        it('applies no preference while the save is partial', async () => {
+          render(<SettingsModal onClose={vi.fn()} />);
+          changeBoth();
+          fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+          fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
+          clickSave();
+
+          await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
+          expect(mocks.setTheme).not.toHaveBeenCalled();
+        });
+
+        it('resends only what is still changed when Save is pressed again', async () => {
+          const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+          changeBoth();
+          clickSave();
+          await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
+
+          mocks.saveScheduledTaskBudgets.mockResolvedValue(
+            answer({ updated: ['t2'] }),
+          );
+          const onCloseAfterRetry = vi.fn();
+          rerender(<SettingsModal onClose={onCloseAfterRetry} />);
+          clickSave();
+
+          await waitFor(() => expect(onCloseAfterRetry).toHaveBeenCalledOnce());
+          expect(mocks.saveScheduledTaskBudgets).toHaveBeenLastCalledWith({
+            tasks: [{ id: 't2', budget: null }],
+          });
+        });
+
+        it('keeps the stored default and does not resend it after a partial save', async () => {
+          mocks.saveScheduledTaskBudgets.mockResolvedValue(
+            answer({
+              defaultBudget: 'PRJ/team-a',
+              updated: ['t1'],
+              failed: [{ id: 't2', code: 'upstreamError' }],
+            }),
+          );
+          const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+          changeBoth();
+          fireEvent.click(
+            screen.getByRole('button', { name: 'pick tasks team a' }),
+          );
+          clickSave();
+          await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
+
+          const onCloseAfterRetry = vi.fn();
+          mocks.saveScheduledTaskBudgets.mockResolvedValue(
+            answer({ defaultBudget: 'PRJ/team-a', updated: ['t2'] }),
+          );
+          rerender(<SettingsModal onClose={onCloseAfterRetry} />);
+          clickSave();
+
+          await waitFor(() => expect(onCloseAfterRetry).toHaveBeenCalledOnce());
+          expect(mocks.saveScheduledTaskBudgets).toHaveBeenLastCalledWith({
+            tasks: [{ id: 't2', budget: null }],
+          });
+        });
+
+        it('reads the status and the summary again when a failure asks for a sign-in', async () => {
+          mocks.saveScheduledTaskBudgets.mockResolvedValue(
+            answer({
+              updated: [],
+              failed: [{ id: 't2', code: 'signInRequired' }],
+            }),
+          );
+          render(<SettingsModal onClose={vi.fn()} />);
+          changeBoth();
+          clickSave();
+
+          await waitFor(() => expect(mocks.tasksReload).toHaveBeenCalledOnce());
+        });
+
+        it('does not read them again for another failure', async () => {
+          render(<SettingsModal onClose={vi.fn()} />);
+          changeBoth();
+          clickSave();
+
+          await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
+          expect(mocks.tasksReload).not.toHaveBeenCalled();
+        });
+
+        it('treats a failed list from an editable follower move as partial too', async () => {
+          mocks.saveScheduledTaskBudgets.mockResolvedValue(
+            answer({ failed: [{ id: 't1', code: 'upstreamError' }] }),
+          );
+          const onClose = vi.fn();
+          render(<SettingsModal onClose={onClose} />);
+
+          fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+          clickSave();
+
+          await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
+          expect(onClose).not.toHaveBeenCalled();
+        });
+
+        it('treats the expected failures of a read-only follower move as success', async () => {
+          mocks.saveScheduledTaskBudgets.mockResolvedValue(
+            answer({ failed: [{ id: 't1', code: 'signInRequired' }] }),
+          );
+          mocks.tasksAssignment = {
+            ...mocks.tasksAssignment,
+            access: ScheduledTasksRowAccess.ReadOnlyLogin,
+            taskCount: 2,
+          };
+          const onClose = vi.fn();
+          render(<SettingsModal onClose={onClose} />);
+
+          fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+          clickSave();
+
+          await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+          expect(mocks.showError).not.toHaveBeenCalled();
+        });
+      });
+
+      it('applies what earlier requests did and shows the save error when a later one throws', async () => {
+        mocks.list = {
+          tasks: Array.from({ length: 501 }, (_, index) =>
+            listItem(`task-${index}`, 'ORG/personal'),
+          ),
+          isLoading: false,
+          hasError: false,
+        };
+        mocks.saveScheduledTaskBudgets
+          .mockResolvedValueOnce(
+            answer({
+              updated: Array.from(
+                { length: 500 },
+                (_, index) => `task-${index}`,
+              ),
+            }),
+          )
+          .mockRejectedValueOnce(new Error('502'));
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'reset tasks' }));
+        clickSave();
+
+        await waitFor(() =>
+          expect(mocks.showError).toHaveBeenCalledWith({
+            message: SettingsI18nKeys.BudgetsSaveError,
+          }),
+        );
+        expect(onClose).not.toHaveBeenCalled();
+        expect(taskValue('task-0')).toBe('default');
+      });
+
+      it('returns a task draft to its loaded value when the drafted budget is withdrawn', () => {
+        const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
+
+        mocks.budgets = [{ budget: 'ORG/personal' }, { budget: 'PRJ/team-b' }];
+        rerender(<SettingsModal onClose={vi.fn()} />);
+
+        expect(taskValue('t1')).toBe('default');
+      });
+
+      it('closes the view while the row is not editable', () => {
+        const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+        openList();
+
+        mocks.tasksAssignment = {
+          ...mocks.tasksAssignment,
+          access: ScheduledTasksRowAccess.ReadOnlyLogin,
+        };
+        rerender(<SettingsModal onClose={vi.fn()} />);
+
+        expect(screen.getByLabelText('task list open').textContent).toBe(
+          'false',
+        );
       });
     });
 

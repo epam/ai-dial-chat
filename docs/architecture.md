@@ -353,8 +353,10 @@ The Settings dialog (`components/SettingsModal/`) renders the same tabs through 
 and the Preferences column through `SettingsFieldGroup`, both from `@epam/ai-dial-settings-panel`;
 the Preferences draft and its Save/Cancel policy stay in the app. The Budget Assignments tab
 (`pages/SettingsPage/BudgetAssignmentsTab/`, dialog only) renders `BudgetCardList` and `BudgetAssignments`;
-`SettingsModal` owns the Chats and Scheduled tasks drafts and applies them on Save (Chats `PUT`, then
-`PUT /api/v1/scheduled-tasks/budgets`, then Preferences), reading the scheduler access and the summary through
+`SettingsModal` owns the Chats, Scheduled tasks and per-task drafts and applies them on Save (Chats `PUT`, then
+`PUT /api/v1/scheduled-tasks/budgets` in chunks of at most 500 tasks, then Preferences); its "Change for each task"
+view is `TaskBudgetList`, loaded once per dialog session by `useScheduledTaskBudgetList`. The Scheduled Tasks list
+page repairs Default tasks left pending through `useScheduledTaskBudgetRepair`, reading the scheduler access and the summary through
 `useScheduledTasksBudgetAssignment`. `ExtensionsTab` resolves its row
 with `resolveExtensionServiceRow` (`@epam/ai-dial-chat-hooks/offline-credentials`) and renders the
 action through `ExtensionServiceAction`, and shows the table's row skeleton while the gate checks.

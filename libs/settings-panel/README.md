@@ -31,6 +31,9 @@ Provides presentational, host-agnostic surfaces for a chat application's Setting
 - `BudgetAssignments`, the Assignments rows of the Budget Assignments tab: a Chats row and an optional Scheduled
   tasks row, each with a compact borderless selector or, when read-only, plain text; a "Change for each task"
   link, a caption and a loading bar on the Scheduled tasks row; and a banner slot above the heading.
+- `TaskBudgetList`, the "Budget for each task" view that "Change for each task" opens: a header with a back
+  control, a live "N/M changed" counter and a reset action, and one row per scheduled task with its name, a link
+  that opens the task in a new tab, and a budget selector whose first option is Default.
 
 ## Installation
 
@@ -283,6 +286,57 @@ renders above the heading. On a phone each row stacks the label above the value;
 (`'dial-h3-text'`), `rowLabelClassName` (`'dial-small-text'`), `valueClassName` (`'dial-small-text'`),
 `costObjectClassName` (`'dial-small-text'`) and `captionClassName` (`'dial-tiny-text'`).
 
+### TaskBudgetList
+
+```tsx
+import {
+  TaskBudgetList,
+  type TaskBudgetRow,
+} from '@epam/ai-dial-settings-panel';
+
+const tasks: TaskBudgetRow[] = [
+  {
+    id: 'task-1',
+    name: 'Weekly Report',
+    value: null,
+    taskHref: 'https://chat.example.com/scheduled-tasks/task-1',
+  },
+];
+
+<TaskBudgetList
+  options={options}
+  defaultBudget={options[0]}
+  tasks={tasks}
+  onTaskChange={(taskId, budgetId) => setDraft(taskId, budgetId)}
+  onResetToDefault={resetAll}
+  onBack={closeView}
+  onRetry={loadAgain}
+/>;
+```
+
+Each row's `value` is the drafted budget id, or `null` for the Default option; an id that is not in `options` is
+shown as its raw id with no icon. The selector is named by the task name; its options are first the Default option
+(`labels.defaultOptionPrefix` + the `defaultBudget` title and cost object in secondary text +
+`labels.defaultOptionSuffix`, or `labels.defaultOptionNone` when `defaultBudget` is omitted), then `options` in the
+given order. The row's link (`taskHref`, `target="_blank"`, `rel="noopener noreferrer"`, named by
+`labels.openTask(name)`) is hidden until the row is hovered or holds focus on desktop and always shown on a phone;
+the lib only renders the URL, the host builds it. Long task names wrap.
+
+The header shows the back control (named `labels.back`, mirrored in RTL), the title and the counter
+`labels.changedCount(changed, total)`, where `changed` counts rows whose `value` is not `null`. The counter sits in
+a kit `LiveRegion` that is always mounted, so a change is announced. `labels.resetToDefault` calls
+`onResetToDefault` and is disabled while `changed` is `0`. While `isLoading` the title and back control stay, the
+counter and reset action are hidden, and the rows are a kit `SkeletonListRows` timed by `useSkeletonTiming` and
+announced with `labels.loadingLabel` only once drawn. Once loading ends, `hasError` shows `labels.errorText` with a
+`labels.retry` button that calls `onRetry`; no tasks shows `labels.emptyText`.
+
+`styles.colors` (`TaskBudgetListColors`) takes `titleColor` (`--text-primary`), `counterColor`
+(`--text-secondary`), `taskNameColor` and `valueColor` (`--text-primary`), `costObjectColor`
+(`--text-secondary`), `rowDivider` (`--stroke-tertiary`), `rowHoverBackground` (`--bg-layer-base`) and
+`selectorOpenBackground` (`--bg-accent-primary-alpha`). `styles.typography` (`TaskBudgetListTypography`) takes
+`titleClassName` (`'dial-h3-text'`) and `counterClassName`, `taskNameClassName`, `valueClassName` and
+`costObjectClassName` (all `'dial-small-text'`).
+
 ### SettingsDialog and SettingsFieldGroup
 
 ```tsx
@@ -369,6 +423,11 @@ keeps a visible edge until the kit's overlay draws its own border.
 - `BudgetAssignmentsLabels` — `{ title?, chats?, scheduledTasks?, changeForEachTask?, selectBudget?, loadingLabel? }`
 - `BudgetAssignmentsStyles` — `{ colors?, typography? }`
 - `BudgetAssignmentsColors`, `BudgetAssignmentsTypography` — the fields listed under `BudgetAssignments`
+- `TaskBudgetRow` — `{ id, name, value, taskHref }`
+- `TaskBudgetListProps` — `{ options, defaultBudget?, tasks, isLoading?, hasError?, onTaskChange, onResetToDefault, onBack, onRetry, labels?, styles?, className? }`
+- `TaskBudgetListLabels` — `{ title?, back?, changedCount?, resetToDefault?, openTask?, defaultOptionPrefix?, defaultOptionSuffix?, defaultOptionNone?, loadingLabel?, errorText?, retry?, emptyText? }`; `changedCount` and `openTask` are functions
+- `TaskBudgetListStyles` — `{ colors?, typography? }`
+- `TaskBudgetListColors`, `TaskBudgetListTypography` — the fields listed under `TaskBudgetList`
 
 ## Constants
 

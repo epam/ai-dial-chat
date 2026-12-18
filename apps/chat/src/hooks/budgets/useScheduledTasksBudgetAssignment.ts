@@ -7,7 +7,7 @@ import {
   resolveScheduledTasksLoginBannerState,
   type ScheduledTasksLoginBannerState,
 } from '@epam/ai-dial-chat-hooks/offline-credentials';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveScheduledTaskBudgets } from '../../server-api/scheduled-tasks.api';
 import { ScheduledTasksRowAccess } from '../../types/budget-assignments';
@@ -40,6 +40,8 @@ export interface ScheduledTasksBudgetAssignment {
   onLogIn: (() => void) | undefined;
   /** Saves the tasks default and the per-task choices; an empty body only repairs Default tasks. */
   saveBudgets: typeof saveScheduledTaskBudgets;
+  /** Reads the offline-credentials status and the summary again. */
+  reload: () => void;
 }
 
 /**
@@ -125,6 +127,11 @@ export const useScheduledTasksBudgetAssignment = ({
   }, [access, summary]);
 
   const onLogIn = gate.connect ? logIn : undefined;
+  const { refetch: refetchStatus } = gate;
+  const reload = useCallback(() => {
+    void refetchStatus();
+    reloadSummary();
+  }, [refetchStatus, reloadSummary]);
 
   return useMemo(
     () => ({
@@ -136,6 +143,7 @@ export const useScheduledTasksBudgetAssignment = ({
       liveAnnouncement,
       onLogIn,
       saveBudgets: saveScheduledTaskBudgets,
+      reload,
     }),
     [
       access,
@@ -145,6 +153,7 @@ export const useScheduledTasksBudgetAssignment = ({
       loginBannerState,
       liveAnnouncement,
       onLogIn,
+      reload,
     ],
   );
 };

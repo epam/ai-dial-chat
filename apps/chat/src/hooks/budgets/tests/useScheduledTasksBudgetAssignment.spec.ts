@@ -41,7 +41,7 @@ vi.mock('../useScheduledTaskBudgetSummary', () => ({
   },
 }));
 vi.mock('../../../server-api/scheduled-tasks.api', () => ({
-  saveScheduledTaskBudgets: (body: unknown) => mocks.save(body),
+  saveScheduledTaskBudgets: mocks.save,
 }));
 
 const summaryOf = (
@@ -236,6 +236,21 @@ describe('useScheduledTasksBudgetAssignment', () => {
       mocks.gate = { ...mocks.gate, connect: undefined };
 
       expect(render().result.current.onLogIn).toBeUndefined();
+    });
+  });
+
+  describe('reload', () => {
+    it('reads the offline-credentials status and the summary again', () => {
+      const { result } = render();
+
+      result.current.reload();
+
+      expect(mocks.gate.refetch).toHaveBeenCalledOnce();
+      expect(mocks.reloadSummary).toHaveBeenCalledOnce();
+    });
+
+    it('exposes the save call the dialog uses', () => {
+      expect(render().result.current.saveBudgets).toBe(mocks.save);
     });
   });
 

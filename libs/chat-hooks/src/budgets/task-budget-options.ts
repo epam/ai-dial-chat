@@ -133,3 +133,47 @@ export const splitDefaultOptionTemplate = (
     suffix: translated.slice(index + DEFAULT_OPTION_NAME_PLACEHOLDER.length),
   };
 };
+
+/** Most per-task choices one save request may carry; the BFF rejects more. */
+export const MAX_TASK_BUDGET_CHOICES = 500;
+
+/** One task whose budget draft differs from its loaded value. */
+export interface TaskBudgetChange {
+  /** The task id. */
+  id: string;
+  /** The drafted budget id, or `null` to make the task follow Default. */
+  budget: string | null;
+}
+
+/** A save request body for the scheduled-tasks budgets. */
+export interface TaskBudgetSavePayload {
+  /** The new scheduled-tasks default; present only when it changed. */
+  defaultBudget?: string | null;
+  /** The per-task choices of this request. */
+  tasks?: TaskBudgetChange[];
+}
+
+/**
+ * Splits the changes into save request bodies of at most {@link MAX_TASK_BUDGET_CHOICES} choices, the first carrying the new default when there is one.
+ * @param defaultBudget - the new scheduled-tasks default, or `undefined` when it did not change
+ * @param changes - the tasks whose draft differs from the loaded value
+ */
+export const buildTaskBudgetSavePayloads = (
+  defaultBudget: string | null | undefined,
+  changes: readonly TaskBudgetChange[],
+): TaskBudgetSavePayload[] => {
+  const payloads: TaskBudgetSavePayload[] = [];
+  for (
+    let start = 0;
+    start < changes.length;
+    start += MAX_TASK_BUDGET_CHOICES
+  ) {
+    payloads.push({
+      tasks: changes.slice(start, start + MAX_TASK_BUDGET_CHOICES),
+    });
+  }
+  if (defaultBudget === undefined) return payloads;
+  if (payloads.length === 0) return [{ defaultBudget }];
+  payloads[0] = { defaultBudget, ...payloads[0] };
+  return payloads;
+};
