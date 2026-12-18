@@ -146,10 +146,14 @@ export const buildConversationHistory = (
     if (truncated[userIndex]?.role === ConversationMessageRole.User) {
       const { configuration_value: _storedConfiguration, ...storedContent } =
         truncated[userIndex].custom_content ?? {};
-      const nextCustomContent = { ...storedContent };
-      if (configurationValue) {
-        nextCustomContent.configuration_value = configurationValue;
-      }
+      const nextCustomContent: NonNullable<
+        ConversationMessageDto['custom_content']
+      > = {
+        ...storedContent,
+        ...(configurationValue
+          ? { configuration_value: configurationValue }
+          : {}),
+      };
       truncated[userIndex] = {
         ...truncated[userIndex],
         custom_content:
