@@ -13,7 +13,9 @@ app-level wrapper in `apps/chat/src/server-api/`. The response is held by one ap
 - `defaultBudget` — the response's `defaultBudget` as received (`null` when Core sends `null`; tested with `== null`);
 - `selectedBudget` — the **Chats budget**: `chat.budget` from the user config (owned by `UserConfigContext`,
   capability `user-config-api`) when it names an entry of `budgets`, else `defaultBudget`. It is derived, not
-  stored; a stale `chat.budget` falls back to `defaultBudget`;
+  stored; a stale `chat.budget` falls back to `defaultBudget`. Until both the user config and the budget list have
+  loaded, the Chats budget is pending and `selectedBudget` is `null`, so no call carries `X-DIAL-BUDGET` (capability
+  `user-budget-header-forwarding`);
 - `budgetMandatory` — forwarded as received. The response's `autoBudgetSelection` is not held: no consumer
   reads it (see "Select-a-package state" in `conversation-input-usage-limit-banner`);
 - `costObject` — the response's top-level `costObject` when DIAL Core sends it (epam/ai-dial-core#2523), and
@@ -26,7 +28,6 @@ The context SHALL reload the list:
 - when the Settings dialog opens;
 - when the Usage page opens, and when a window the Usage page shows resets (see "Refresh at budget window
   resets" in `usage-spending-budgets`);
-- after a successful Save;
 - once after each model response completes. The app has no app-wide generation event, so the surfaces that own
   a stream report its end to the context: the conversation page (`apps/chat/src/pages/Conversation/Conversation.tsx`)
   and the application editor preview (`apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx`). They
@@ -35,7 +36,7 @@ The context SHALL reload the list:
 
 The BFF response is `Cache-Control: private, no-store`, and the client keeps no cache beyond the context value.
 A failed load SHALL keep the last value. On the first load, a failure leaves the list empty, so the feature
-stays off. A save of `chat.budget` changes `selectedBudget` as soon as `UserConfigContext` holds the saved value. `hasLoaded` and `loadError` change nothing for the Package tab, the user menu or the
+stays off. A save of `chat.budget` changes `selectedBudget` as soon as `UserConfigContext` holds the saved value; Save does not reload the list. `hasLoaded` and `loadError` change nothing for the Package tab, the user menu or the
 `X-DIAL-BUDGET` header; only the Usage page reads them, to tell a failed read from an empty list.
 
 #### Scenario: Pick loaded at startup
@@ -77,6 +78,11 @@ stays off. A save of `chat.budget` changes `selectedBudget` as soon as `UserConf
 
 - **WHEN** the user config has `chat.budget: "PRJ/old"`, which `budgets` does not list, and the response has `"defaultBudget": "PRJ/team-a"`
 - **THEN** `selectedBudget` is `PRJ/team-a`
+
+#### Scenario: Chats budget pending
+
+- **WHEN** the budget list has loaded with `"defaultBudget": "PRJ/team-a"` and the user config has not loaded yet
+- **THEN** `selectedBudget` is `null` until the user config loads
 
 ### Requirement: Package tab visibility and order
 
@@ -238,7 +244,9 @@ in the user config and saved with `PATCH /api/v1/user-config/budgets` (capabilit
 Below the cards the tab SHALL show the heading `settings.budgets.assignmentsTitle` ("Assignments") and these rows:
 
 - **Chats**, labelled `settings.budgets.chats` ("Chats"), always present;
-- **Scheduled tasks**, labelled `settings.budgets.scheduledTasks` ("Scheduled tasks"), present only while the Scheduled Tasks feature is on for the user (`useFeatureFlag('scheduledTasksEnabled')`, the existing `SCHEDULED_TASKS_ENABLED` / `SCHEDULED_TASKS_ENABLED_ROLES` gate) and not hidden by "Scheduled tasks assignment" (no admin consent and no tasks). No new flag is added.
+- **Scheduled tasks**, labelled `settings.budgets.scheduledTasks` ("Scheduled tasks"), present only while the Scheduled Tasks feature is on for the user (`useFeatureFlag('scheduledTasksEnabled')`, the existing `SCHEDULED_TASKS_ENABLED` / `SCHEDULED_TASKS_ENABLED_ROLES` gate). No new flag is added.
+
+Both rows render from data the app has already loaded (the user config and the budget list); they send no request of their own and have no loading skeleton.
 
 `SettingsModal` (`apps/chat/src/components/SettingsModal/SettingsModal.tsx`) owns three drafts for the dialog session: the Chats draft and the Scheduled tasks draft (each a budget id or `null` for Default, initially per "Chats assignment" and "Scheduled tasks assignment", read from `UserConfigContext`) and the per-task drafts (initially the loaded task choices). Moving between the tab, its per-task subview and other tabs keeps the drafts; Cancel, the close button and Escape discard them. Draft callbacks passed to the memoised lib components are stable (`useCallback`), and derived option lists are memoised (`useMemo`).
 
@@ -280,24 +288,17 @@ The Chats row SHALL edit `chat.budget` in the user config (capability `user-conf
 
 ### Requirement: Scheduled tasks assignment
 
-The Scheduled tasks row SHALL edit `scheduler.budget` in the user config, the Scheduled tasks default that DIAL Scheduler applies to tasks on Default. Its draft starts as the stored `scheduler.budget`, also when the user no longer holds it (then it shows its raw id as unavailable, so the user can pick another value); `null` shows the Default option. Saving the row writes only the user config, so it never needs DIAL Scheduler, consent or sign-in, and changes no schedule.
+The Scheduled tasks row SHALL edit `scheduler.budget` in the user config, the Scheduled tasks default that DIAL Scheduler applies to tasks on Default. Its draft starts as the stored `scheduler.budget`, also when the user no longer holds it (then it shows its raw id as unavailable, so the user can pick another value); an unset value shows the Default option. Saving the row writes only the user config, so it never needs DIAL Scheduler, consent or sign-in, and changes no schedule.
 
-While the Scheduled Tasks feature is on and the user holds two or more budgets, the tab SHALL load in parallel, when it opens:
-
-- the task count, `GET /api/v1/scheduled-tasks/budgets` (capability `scheduled-tasks-api`, `{ taskCount }`), through a wrapper in `apps/chat/src/server-api/scheduled-tasks.api.ts`;
-- the offline-credentials status already used by the Scheduled Tasks pages (`useOfflineCredentialsGate`), interpreted with the existing helpers `isSchedulerConsentMissing` and `resolveScheduledTasksLoginBannerState` exactly as `apps/chat/src/pages/ScheduledTasksPage/ScheduledTasksPage.tsx` does.
-
-**States** ("tasks" means `taskCount` > 0):
+**States:**
 
 | State | Row | "Change for each task" |
 | --- | --- | --- |
 | Scheduled Tasks feature off | no row (see "Assignments block and its draft state") | — |
-| No admin consent (`isSchedulerConsentMissing`) and no tasks | no row, no banner (the user cannot create tasks) | — |
-| Any other state (no consent with tasks, not connected, connected, status unavailable or unknown) | editable | shown when there are tasks |
+| One budget | read-only text (see "One budget") | not shown |
+| Two or more budgets | editable | always shown |
 
-**"Change for each task"** (`settings.budgets.changeForEachTask`, with an edit icon) opens the per-task subview; access to DIAL Scheduler only matters inside it (see "Budget for each task subview"). The tab shows no access banner next to the row.
-
-**Loading.** While the count or the status loads, the row's value SHALL be a kit skeleton bar with no selector and no link, announced through `SkeletonShimmer` with `settings.budgets.assignmentsLoading` ("Loading scheduled tasks budget"), timed with `useSkeletonTiming` (see `openspec/specs/loading-skeletons/spec.md`); the Chats row and the cards stay real. **Error:** when the count fails, the row is editable and the link is hidden; no error caption is shown, because the row's value comes from the user config.
+**"Change for each task"** (`settings.budgets.changeForEachTask`, with an edit icon) opens the per-task subview; access to DIAL Scheduler only matters inside it (see "Budget for each task subview"). The link does not depend on the number of tasks: a user without live tasks sees the subview's empty text. The tab shows no access banner next to the row.
 
 #### Scenario: Nothing stored
 
@@ -311,61 +312,51 @@ While the Scheduled Tasks feature is on and the user holds two or more budgets, 
 
 #### Scenario: Revoked stored tasks default
 
-- **WHEN** the user config holds `scheduler.budget: "PRJ/old"`, which the user no longer holds
+- **WHEN** the user config holds `scheduler.budget: "PRJ/old"`, which the user no longer holds, and the user holds two other budgets
 - **THEN** the row shows "PRJ/old" without an icon, the options do not include it, and the user can pick another value
 
 #### Scenario: Change only the tasks default without Scheduler access
 
-- **WHEN** the user is not connected to DIAL Scheduler, has 3 tasks, picks "Personal" in the row and saves
+- **WHEN** the user is not connected to DIAL Scheduler, picks "Personal" in the row and saves
 - **THEN** the app sends `PATCH /api/v1/user-config/budgets` with `{ "scheduler": "ORG/personal" }` and no DIAL Scheduler request
 
-#### Scenario: Link shown with tasks
+#### Scenario: Rows render without a request
 
-- **WHEN** `taskCount` is 6
-- **THEN** "Change for each task" is shown; with `taskCount` 0 it is not
+- **WHEN** the user with two budgets opens the tab
+- **THEN** both rows show their values at once, no scheduled-tasks request is sent, and no skeleton is shown in the rows
 
-#### Scenario: No admin consent and no tasks
+#### Scenario: Link shown without tasks
 
-- **WHEN** consent is missing and `taskCount` is 0
-- **THEN** the Assignments block shows only the Chats row and no banner
-
-#### Scenario: No admin consent with tasks
-
-- **WHEN** consent is missing and `taskCount` is 3
-- **THEN** the row is editable, no banner is shown next to it, and "Change for each task" is shown
-
-#### Scenario: Loading the row
-
-- **WHEN** the task count has not answered yet
-- **THEN** the row shows a skeleton announced as "Loading scheduled tasks budget", the Chats row is usable, and no link is shown until the load ends
-
-#### Scenario: Task count fails
-
-- **WHEN** `GET /api/v1/scheduled-tasks/budgets` answers `502`
-- **THEN** the row is editable with its stored value and "Change for each task" is hidden
+- **WHEN** the user holds two budgets, Scheduled Tasks is on, and the user has no scheduled task, or admin consent is missing
+- **THEN** "Change for each task" is shown; opening it shows the subview's empty text or its read-only state
 
 ### Requirement: One budget
 
-When the user holds exactly one budget, the Assignments rows SHALL show that budget as read-only text (icon, title, cost object), with no selectors, no "Change for each task" link and no scheduled-tasks requests. The Chats draft and the Scheduled tasks draft are not editable, so Save sends no budget request.
+When the user holds exactly one budget, the Assignments rows SHALL show that budget as read-only text (icon, title, cost object), with no selectors, no buttons and no "Change for each task" link, as the designer specified. The drafts are not editable. Save SHALL still clear a stored `chat.budget` or `scheduler.budget` that names a budget the user no longer holds, through the same `PATCH /api/v1/user-config/budgets` (with `null` for each such key), so neither Chat nor DIAL Scheduler keeps paying from a revoked budget; otherwise Save sends no budget request.
 
 #### Scenario: Single budget
 
-- **WHEN** the user holds only `ORG/personal` and Scheduled Tasks is on
+- **WHEN** the user holds only `ORG/personal`, the user config holds neither budget, and Scheduled Tasks is on
 - **THEN** both rows read "Personal ORG" as text, and Save on the tab sends no budget request
+
+#### Scenario: Single budget clears a stale stored value
+
+- **WHEN** the user holds only `ORG/personal` and the user config holds `scheduler.budget: "PRJ/old"` and `chat.budget: "ORG/personal"`
+- **THEN** Save sends `PATCH /api/v1/user-config/budgets` with `{ "scheduler": null }` and nothing for `chat`
 
 ### Requirement: Budget for each task subview
 
 "Change for each task" SHALL replace the tab body (the dialog rail and footer stay) with the subview:
 
 - a header with a back control (arrow icon, mirrored in RTL) that returns to the Assignments view keeping the drafts, the title `settings.budgets.budgetForEachTask` ("Budget for each task"), the counter `settings.budgets.changedCount` ("{{changed}}/{{total}} changed") and the action `settings.budgets.resetToDefault` ("Reset to default", with a reset icon);
-- one row per task of `GET /api/v1/scheduled-tasks/budgets/tasks` (capability `scheduled-tasks-api`), in its order: the task name (wrapping), and a selector at the end whose options are first the Default option — a neutral outline package icon and `settings.budgets.defaultOption` ("Default ({{name}})"), where `{{name}}` renders the Scheduled tasks default as in the mockup: the Scheduled tasks draft when the user holds it, else DIAL Core's `defaultBudget` when held, as its title followed by its cost object in secondary text, e.g. "Default (Team A PRJ)" (`settings.budgets.defaultOptionNone`, "Default", when neither applies). The app computes the name from `UserConfigContext`, the drafts and `UserBudgetsContext`, with no BFF call. The other options are the budgets as in the assignment selectors. A task's initial draft is Default when `budgetFollowsDefault` is `true`, else its `budget`; a budget the user no longer holds shows its raw id and is not offered.
+- one row per task of `GET /api/v1/scheduled-tasks/budgets/tasks` (capability `scheduled-tasks-api`), in its order: the task name (wrapping), and a selector at the end whose options are first the Default option — a neutral outline package icon and `settings.budgets.defaultOption` ("Default ({{name}})"), where `{{name}}` renders the Scheduled tasks default as in the mockup: the Scheduled tasks draft when the user holds it, else DIAL Core's `defaultBudget` when held, as its title followed by its cost object in secondary text, e.g. "Default (Team A PRJ)" (`settings.budgets.defaultOptionNone`, "Default", when neither applies). The app computes the name from `UserConfigContext`, the drafts and `UserBudgetsContext`, with no BFF call. The other options are the budgets as in the assignment selectors. A task's initial draft is its `budget` (`null` is Default); a budget the user no longer holds shows its raw id and is not offered.
 - On row hover and on focus within the row, an open-in-new-tab icon link after the task name opens the task's detail page in a new browser tab (`target="_blank"`, `rel="noopener noreferrer"`). The app passes an absolute URL built from `getScheduledTaskDetailRoute` through the router (`useHref`), so a router basename survives in the new tab; the lib only renders it. The drafts in the dialog are not affected.
 
 `{{changed}}` counts tasks whose draft is not Default; `{{total}}` counts the listed tasks. "Reset to default" sets every task draft to Default; it is disabled while `{{changed}}` is 0. Changes are drafts until Save.
 
-**Access.** Saving per-task choices needs DIAL Scheduler, so the subview SHALL be read-only — each task's value shown as text, no selectors, "Reset to default" hidden — with the existing `ScheduledTasksLimitedAccessBanner` (no action, no close) above the list when admin consent is missing, and with the existing `ScheduledTasksLoginBanner` (same sign-in flow) above the list when the user is not connected. After a successful sign-in through that banner the status is read again and the subview becomes editable. In every other state it is editable.
+**Access.** When it opens, the subview loads the task list and the offline-credentials status already used by the Scheduled Tasks pages (`useOfflineCredentialsGate`, interpreted with `isSchedulerConsentMissing` and `resolveScheduledTasksLoginBannerState` exactly as `apps/chat/src/pages/ScheduledTasksPage/ScheduledTasksPage.tsx` does). Saving per-task choices needs DIAL Scheduler, so the subview SHALL be read-only — each task's value shown as text, no selectors, "Reset to default" hidden — with the existing `ScheduledTasksLimitedAccessBanner` (no action, no close) above the list when admin consent is missing, and with the existing `ScheduledTasksLoginBanner` (same sign-in flow) above the list when the user is not connected. After a successful sign-in through that banner the status is read again and the subview becomes editable. In every other state, including a status that is unavailable or unknown, it is editable.
 
-The list is loaded once per dialog session, when the subview first opens; reopening it reuses the loaded list. **Loading:** the header stays real with the counter and "Reset to default" hidden and disabled; the rows are a kit skeleton list (`SkeletonListRows`) announced with `settings.budgets.tasksLoading` ("Loading scheduled tasks"), timed with `useSkeletonTiming`. **Error:** after loading ends with a failure, the body shows `settings.budgets.tasksLoadError` ("Could not load scheduled tasks.") with a Retry button (`ButtonsI18nKeys.Retry`); an empty list (all tasks finished or deleted meanwhile) shows `settings.budgets.tasksEmpty` ("No scheduled tasks to assign.").
+The list is loaded once per dialog session, when the subview first opens; reopening it reuses the loaded list. **Loading** (until both the list and the status have answered): the header stays real with the counter and "Reset to default" hidden and disabled; the rows are a kit skeleton list (`SkeletonListRows`) announced with `settings.budgets.tasksLoading` ("Loading scheduled tasks"), timed with `useSkeletonTiming`. **Error:** after loading ends with a failure, the body shows `settings.budgets.tasksLoadError` ("Could not load scheduled tasks.") with a Retry button (`ButtonsI18nKeys.Retry`); an empty list (no live tasks, for example a user who never created one) shows `settings.budgets.tasksEmpty` ("No scheduled tasks to assign.").
 
 #### Scenario: Counter and reset
 
@@ -411,14 +402,15 @@ The list is loaded once per dialog session, when the subview first opens; reopen
 
 While Budget Assignments is active the dialog footer SHALL show Cancel and Save, as for Preferences, and Save on either tab applies all drafts in this order:
 
-1. **Defaults**: when the Chats draft or the Scheduled tasks draft differs from its initial value, one `PATCH /api/v1/user-config/budgets` (capability `user-config-api`) carrying only the changed keys (`chat`, `scheduler`; `null` for Default). On any error the dialog stays open on all drafts and shows `settings.budgets.saveError` ("Could not save the budget assignments. Try again.", replacing the former `settings.packages.saveError`); nothing else is applied. On success `UserConfigContext` takes the returned values at once and they become the drafts' initial values, so a retry does not repeat the `PATCH`; `selectedBudget` follows the saved `chat.budget`.
-2. **Per task**, only when a per-task draft differs from its loaded value and the subview is editable: `PUT /api/v1/scheduled-tasks/budgets` (operation `saveScheduledTaskBudgets`) with `tasks` holding only the changed drafts (`budget: null` for Default; an untouched draft holding a revoked budget is not sent), split into requests of at most 500 entries.
-   - Every request answers `200` with an empty `failed`: done.
-   - A `200` with a non-empty `failed`: the dialog stays open; tasks in `updated` take their drafts as loaded values, the failed tasks keep their drafts, and the dialog shows `settings.budgets.partialSaveError` ("Could not update {{count}} scheduled tasks. Try again."). When a failure has `code: "signInRequired"`, the status is read again, so the login banner of the subview appears.
-   - Any error status: the dialog stays open on the drafts with `settings.budgets.saveError`; the defaults of step 1 stay saved.
-3. **Preferences**: applied only when steps 1 and 2 succeeded, then the dialog closes and `UserBudgetsContext` reloads.
+1. **Defaults**: when the Chats draft or the Scheduled tasks draft differs from its initial value (or, with one budget, a stored value is no longer held, see "One budget"), one `PATCH /api/v1/user-config/budgets` (capability `user-config-api`) carrying only those keys (`chat`, `scheduler`; `null` for Default). On any error the dialog stays open on all drafts and shows `settings.budgets.saveError` ("Could not save the budget assignments. Try again.", replacing the former `settings.packages.saveError`); nothing else is applied. On success `UserConfigContext` takes the returned `{ chat, scheduler }` at once and they become the drafts' initial values, so a retry does not repeat the `PATCH`; `selectedBudget` follows the saved `chat.budget`.
+2. **Per task**, only when a per-task draft differs from its loaded value and the subview is editable: one `PUT /api/v1/scheduled-tasks/budgets` (operation `saveScheduledTaskBudgets`) with `tasks` holding only the changed drafts (`budget: null` for Default; an untouched draft holding a revoked budget is not sent). The app does not split the request.
+   - Tasks in `updated` take their drafts as loaded values. When `repauseFailed` is not empty, those tasks are saved too, and the dialog shows a warning notification that they are active again.
+   - An empty `failed`: done.
+   - A non-empty `failed`: the dialog stays open, the failed tasks keep their drafts, and the dialog shows `settings.budgets.partialSaveError` ("Could not update {{count}} scheduled tasks. Try again."). When a failure has `code: "signInRequired"`, the access status is read again, so the login banner of the subview appears.
+   - Any error status (including `400` for more than 500 changed tasks): the dialog stays open on the drafts with `settings.budgets.saveError`; the defaults of step 1 stay saved.
+3. **Preferences**: applied only when steps 1 and 2 succeeded, then the dialog closes. `UserBudgetsContext` does not reload the budget list after Save.
 
-Changing a default never sends a per-task request: tasks on Default follow it through DIAL Scheduler. When no draft changed, Save applies Preferences and closes without a budget request. Settings SHALL NOT call `PUT /api/v1/user/budgets/default`. DIAL Core and Scheduler texts are never shown; errors go through the existing error notification (`useNotification`). Save is disabled while a save is in flight.
+Changing a default never sends a per-task request: tasks on Default follow it through DIAL Scheduler. When no draft changed and nothing stale must be cleared, Save applies Preferences and closes without a budget request. Settings SHALL NOT call `PUT /api/v1/user/budgets/default`. DIAL Core and Scheduler texts are never shown; errors go through the existing error notification (`useNotification`). Save is disabled while a save is in flight.
 
 #### Scenario: Change only the tasks default
 
@@ -428,7 +420,7 @@ Changing a default never sends a per-task request: tasks on Default follow it th
 #### Scenario: Change only Chats
 
 - **WHEN** the user changes Chats to "Personal" and saves
-- **THEN** the app sends `PATCH /api/v1/user-config/budgets` with `{ "chat": "ORG/personal" }` and no scheduled-tasks request
+- **THEN** the app sends `PATCH /api/v1/user-config/budgets` with `{ "chat": "ORG/personal" }`, no scheduled-tasks request, and no `GET /api/v1/user/budgets` after the save
 
 #### Scenario: Change both defaults
 
@@ -438,7 +430,12 @@ Changing a default never sends a per-task request: tasks on Default follow it th
 #### Scenario: Per-task changes
 
 - **WHEN** the user sets one task to "Personal" and resets another to Default in the subview and saves
-- **THEN** the body of `PUT /api/v1/scheduled-tasks/budgets` holds exactly those two entries, with `"budget": "ORG/personal"` and `"budget": null`, and no `PATCH` is sent when no default changed
+- **THEN** one `PUT /api/v1/scheduled-tasks/budgets` holds exactly those two entries, with `"budget": "ORG/personal"` and `"budget": null`, and no `PATCH` is sent when no default changed
+
+#### Scenario: Re-pause failure shows a warning
+
+- **WHEN** the per-task save answers `200` with `updated: ["sched_7"]`, `repauseFailed: ["sched_7"]` and an empty `failed`
+- **THEN** the dialog closes, `sched_7` keeps its new budget, and a warning notification says the task is active again
 
 #### Scenario: Partial failure keeps the dialog open
 

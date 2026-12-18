@@ -54,7 +54,9 @@ not block this change, so the design works with both Scheduler versions without 
 Chat no longer changes the DIAL Core default. `PUT /api/v1/user/budgets/default` stays (deprecated) for other
 hosts; Settings stops calling it. `UserBudgetsContext` derives the Chats budget as `chat.budget` if still held,
 else Core's `defaultBudget`, and keeps attaching it as `X-DIAL-BUDGET` to Chat's own calls; the user-menu caption
-shows it.
+shows it. Until both the user config and the budget list have loaded, the Chats budget is pending and Chat's calls
+carry no header, so an early call never goes out on the Core default while `chat.budget` names another budget (the
+user config already loads at start-up, so the wait is short).
 
 *Alternatives:* keep Chats as the Core default (the first version of this change) — rejected by #10305: other
 clients would follow the Chat pick, and the Scheduler's last fallback would move with it.
@@ -68,11 +70,15 @@ only `scheduler.budget`, so nesting buys nothing for it; a v7 BFF reading a v8 f
 pins and installed lists and could lose them on its next write; and nesting changes the shape of
 `GET /api/v1/user-config` for every reader.
 
-`migrateConfig` already spreads the stored object (`...obj`), so unknown top-level keys such as `scheduler` survive
-Chat's writes; the change keeps that behaviour and covers it with a test.
+`migrateConfig` already spreads the stored object (`...obj`), so unknown top-level keys survive Chat's writes; the
+change keeps that behaviour and covers it with a test. The two new objects are treated the same way: Chat reads
+only their `budget` key and writes by spreading the stored object and setting only `budget`, so any other sub-key
+(a future Scheduler key, say) survives. Chat never creates `chat` or `scheduler` in a file that lacks them except to
+store a value, and clearing removes the `budget` key, because #10305 defines a missing key as "not set".
 
 `PATCH /api/v1/user-config/budgets` takes `{ chat?: string | null, scheduler?: string | null }` (`null` clears),
-validates `<costObject>/<id>` and refuses a budget the user does not hold (`400`), as #10305 specifies.
+validates `<costObject>/<id>` and refuses a budget the user does not hold (`400`), as #10305 specifies. It answers
+`{ chat, scheduler }`, which `UserConfigContext` applies; nothing else reloads.
 
 ### D3. A task's budget: `properties.dial`, plus the header for an explicit budget
 
@@ -105,9 +111,10 @@ is harmless.
   copies its value into `properties.dial.budget` and keeps the header, so nothing it is charged to changes.
 - `budget?: string | null` on create/update bodies; the incoming global `X-DIAL-BUDGET` is ignored on those routes
   (the browser keeps attaching the Chats budget to every request). Update without `budget` keeps the stored budget.
-- An explicit budget must be held (`scheduledTaskBudgetNotHeld`, field `budget`); the BFF reads the user's budgets
-  through `UserBudgetsService.getUserBudgets` only when the body carries an explicit budget, so a Core outage does
-  not block an ordinary edit.
+- An explicit budget must be held (`scheduledTaskBudgetNotHeld`, field `budget`). One helper,
+  `UserBudgetsService.assertBudgetsHeld(accessToken, ids)`, serves create/update, the per-task save and the
+  user-config `PATCH`; it reads the user's budgets only when there is an explicit id to check, so a Core outage does
+  not block an ordinary edit. The first version's `ScheduledTaskBudgetResolverService` is removed.
 - Every BFF `PUT` carries the stored `metadata` over unchanged (the Scheduler replaces it on `PUT`) and removes the
   legacy `properties.url`, as the update route does today.
 
@@ -117,8 +124,11 @@ Paused = a `cron` schedule with no `next_run_time` whose window is open, or a `d
 `next_run_time` that has not run yet, read from the schedule loaded before the `PUT`. After a successful `PUT` of a
 paused task the BFF calls the existing pause upstream (`SchedulerUpstreamClient.putSchedule`, shared by the update
 route and the per-task save). When the re-pause fails, the update route answers `200` with `isActive: true` and
-`repauseFailed: true`, and the edit page shows `scheduledTasks.edit.repauseFailed`; the per-task save reports
-`repauseFailed` per task. A fired one-time task is not paused, so editing it with a new date activates it, as today.
+`repauseFailed: true`, and the edit page shows `scheduledTasks.edit.repauseFailed`. The per-task save treats it the
+same way: the budget was written, so the task goes to `updated` and also to a `repauseFailed` id list that the app
+shows as a warning. Reporting it as a failure would keep the draft, and a retry would then see an active task, skip
+the re-pause and report success, leaving the task silently active. A fired one-time task is not paused, so editing
+it with a new date activates it, as today.
 
 ### D6. Per-task budgets endpoints
 
@@ -126,45 +136,52 @@ New collaborator `apps/chat-api/src/scheduled-tasks/scheduled-task-budgets.servi
 
 - **Live schedules** = all list pages (offset paging; the upstream `next` link points at the Scheduler's own base
   path) minus deleted and finished ones (`ScheduledTaskCompletionService`, `isExpiredRecurring`).
-- `GET /api/v1/scheduled-tasks/budgets` → `{ taskCount }` (live schedules from the list pass only; it drives the
-  "Change for each task" link).
-- `GET /api/v1/scheduled-tasks/budgets/tasks` → `{ tasks: [{ id, displayName, budget, budgetFollowsDefault }] }`
-  from a Scheduler GET per live schedule (list items carry no `properties`), at most 4 in flight
+- `GET /api/v1/scheduled-tasks/budgets/tasks` → `{ tasks: [{ id, displayName, budget }] }` (`budget: null` =
+  follows Default) from a Scheduler GET per live schedule (list items carry no `properties`), at most 4 in flight
   (`mapWithConcurrency`, extracted from `files-archive-download.service.ts`).
-- `PUT /api/v1/scheduled-tasks/budgets` with `{ tasks: [{ id, budget: string | null }] }` (max 500) rewrites only
-  the named tasks: held check → for each task GET → `PUT` with the D3 budget fields → re-pause (D5) → answer
-  `{ updated, failed: [{ id, code }] }`. Codes: `signInRequired` (Scheduler `403`), `signInStateUnknown` (`502`),
-  `notFound` (`404`, or `409` for a schedule deleted meanwhile), `repauseFailed`, `upstreamError`. The body is
-  rebuilt from the stored schedule field by field, so fields the chat does not model survive.
+- `PUT /api/v1/scheduled-tasks/budgets` with `{ tasks: [{ id, budget: string | null }] }` (1–500 entries; the client
+  sends one request with the changed rows only) rewrites only the named tasks: held check → for each task GET → `PUT`
+  with the D3 budget fields → re-pause (D5) → answer `{ updated, repauseFailed, failed: [{ id, code }] }`. Codes:
+  `signInRequired` (Scheduler `403`, the one the app acts on) and `upstreamError` (anything else, including a task
+  deleted meanwhile). The body is rebuilt from the stored schedule field by field, so fields the chat does not model
+  survive.
+
+The first version's summary endpoint (`GET /api/v1/scheduled-tasks/budgets`) is removed: its default, effective
+default and pending flag are gone, and the task count it kept only hid the "Change for each task" link (D7). The
+task DTO's `budgetFollowsDefault` is removed too: it always equals `budget === null`.
 
 No follower rewrites, no pending flag: a change of the Scheduled tasks default needs no schedule write.
 
 ### D7. Settings: Save and access states
 
-Save order: (1) `PATCH /api/v1/user-config/budgets` with the changed Chats and Scheduled tasks defaults; (2) the
-per-task save, in chunks of 500, only when per-task drafts changed; (3) Preferences. A failure in (1) keeps the
-dialog open with every draft; a partial failure in (2) keeps it open, applies `updated` and keeps the failed drafts.
+Save order: (1) `PATCH /api/v1/user-config/budgets` with the changed Chats and Scheduled tasks defaults; (2) one
+per-task save with the changed per-task drafts, only when there are any; (3) Preferences. A failure in (1) keeps the
+dialog open with every draft; a partial failure in (2) keeps it open, applies `updated` and keeps the failed drafts;
+`repauseFailed` ids are applied and shown as a warning (`settings.budgets.repauseWarning`). With one budget the rows are text (designer: no selectors
+and no buttons), so a stored `chat.budget` or `scheduler.budget` the user no longer holds is cleared by Save through
+the same `PATCH`; otherwise the Scheduler would keep paying from a revoked budget.
 
-The Scheduled tasks default is a user-config value, so changing it never needs the Scheduler:
+The Scheduled tasks default is a user-config value, so changing it never needs the Scheduler, and the row needs no
+server load of its own:
 
-- feature off → no Scheduled tasks row;
-- no admin consent and no tasks → no row (the user cannot create tasks);
-- otherwise the row is editable;
-- the "Change for each task" link shows when `taskCount > 0`; inside the subview, saving needs the Scheduler: with
-  no consent the subview is read-only with `ScheduledTasksLimitedAccessBanner`, when not connected read-only with
+- feature off → no Scheduled tasks row; one budget → text, no link;
+- otherwise the row is editable and "Change for each task" is always shown (the mockups show it; a user with no
+  live tasks sees the subview's empty text);
+- the subview loads the task list and the Scheduler access status when it opens; saving needs the Scheduler, so
+  with no consent it is read-only with `ScheduledTasksLimitedAccessBanner`, and when not connected read-only with
   `ScheduledTasksLoginBanner`.
 
-### D8. UI composition (unchanged from the first version)
+### D8. UI composition
 
 - `libs/settings-panel`: read-only `BudgetCardList`/`BudgetCard`, `BudgetAssignments` (rows, compact `BudgetSelect`,
-  read-only text, link, banner slot, row skeleton), `TaskBudgetList` (back, counter via `LiveRegion`, Reset to
-  default, rows with an open-in-new-tab link from a host `taskHref`, error/empty states, `SkeletonListRows`).
+  read-only text, link), `TaskBudgetList` (back, counter via `LiveRegion`, Reset to default, banner slot, rows with
+  an open-in-new-tab link from a host `taskHref`, error/empty states, `SkeletonListRows`).
 - `libs/chat-shared`: `BudgetOptionLabel`, shared by `settings-panel` and `scheduled-tasks`.
 - `libs/scheduled-tasks`: optional `budget` prop group on `ScheduledTaskCreateForm` (like `timezone`) and a Budget
   row in `ScheduledTaskDetailsSection` and its skeleton.
 - `libs/chat-hooks` (`budgets/`): pure helpers (`mapBudgetsToOptions`, `toTaskBudgetDraft`,
-  `splitDefaultOptionTemplate`, `buildTaskBudgetSavePayloads`, and a resolver of the Scheduled tasks default for
-  display).
+  `splitDefaultOptionTemplate`, and a resolver of the Scheduled tasks default for display); the first version's
+  chunking helper is removed.
 - "Default (X)" on a task (form, detail page, per-task subview) names the Scheduled tasks default:
   `scheduler.budget` (the draft in Settings) if held, else Core's `defaultBudget` if held, else "Default" without a
   name. On the two Settings rows, "Default (X)" names their own fallback, the Core default. The app computes both
@@ -175,30 +192,40 @@ The Scheduled tasks default is a user-config value, so changing it never needs t
 
 | Surface | Source(s) | Skeleton | Error / empty |
 | --- | --- | --- | --- |
-| Scheduled tasks row | user-config + `taskCount` + offline-credentials status | one bar in the value slot; link hidden | row editable, link hidden |
-| Per-task subview | `GET .../budgets/tasks` | `SkeletonListRows`; header real, counter/reset hidden | error + Retry; empty text |
+| Assignments rows | user-config + budgets (already loaded by the app) | none of their own | — |
+| Per-task subview | `GET .../budgets/tasks` + offline-credentials status | `SkeletonListRows`; header real, counter/reset hidden | error + Retry; empty text |
 | Form Budget field | user-config + budgets (Default option name) | one bar in the field slot | Default option without a name |
 | Detail Budget row | task GET (existing) | one more row in the existing detail skeleton | row absent |
 
 ### D10. Smaller rules
 
 - **One budget → the task stores Default**, so it follows the Scheduled tasks default when a second budget appears.
-- **Revoked budget → shown as its raw id**, not offered as an option; a stale `scheduler.budget` is shown as
-  unavailable so the user can re-pick (#10305), and a stale `chat.budget` falls back to the Core default.
+- **Revoked budget → shown as its raw id**, not offered as an option; with several budgets a stale
+  `scheduler.budget` is shown as unavailable so the user can re-pick (#10305), and a stale `chat.budget` falls back
+  to the Core default; with one budget Save clears a stale value (D7).
 - **Finished tasks are neither listed nor rewritten.**
-- **"package" becomes "budget"** wherever the user reads it, composer banner included (keys unchanged).
+- **"package" becomes "budget"** wherever the user reads it, composer banner included (keys unchanged), and in spec
+  and scenario names.
 
 ## Risks / Trade-offs
 
 - [Default tasks on the current Scheduler run without a budget] → release dependency: Chat with this change needs
   the planned Scheduler for Default tasks; explicit budgets and untouched legacy tasks keep working. Stated in the
   PR and release notes.
+- [Untouched legacy tasks on the planned Scheduler] → such a task has a header and no `properties.dial`. If the
+  planned Scheduler treats a missing `dial` as "no budget" and still forwards `extra_headers`, it keeps its budget,
+  as the UI shows (explicit). If the Scheduler set its own `X-DIAL-BUDGET` over `extra_headers`, the run would pay
+  from another budget than the UI shows. Open question for the Scheduler team (#10306 asks it too); it does not
+  block this change, and saving the task once removes the ambiguity.
 - [The planned Scheduler differs from #10306] → only `properties.dial` and `scheduler.budget` are relied on, both
   fixed by the issues; the explicit header keeps explicit budgets working either way.
 - [Partial per-task save] → per-task `failed`, dialog stays open, idempotent retry.
+- [More than 500 changed tasks in one save] → the BFF refuses with `400`; unlikely for "Reset to default" on real
+  accounts, and the error is shown.
 - [Scheduler `PUT` side effects beyond pause] → the body is rebuilt from the stored schedule; tests assert a
   round-trip keeps every stored field.
-- [Route clash `GET /scheduled-tasks/budgets` vs `/:scheduleId`] → budget routes are declared first.
+- [Route clash `PUT /scheduled-tasks/budgets` and `GET .../budgets/tasks` vs `/:scheduleId`] → budget routes are
+  declared first.
 
 ## Migration Plan
 

@@ -9,7 +9,7 @@ the former `PackageSelector`/`PackageCard` pick group:
 
 - `BudgetCardList` (with the `BudgetCard` it renders): the read-only budget cards;
 - `BudgetAssignments`: the Assignments rows (Chats, Scheduled tasks), their compact selectors (each with a Default
-  option the host names) or read-only text, the "Change for each task" link and the value skeleton;
+  option the host names) or read-only text, and the "Change for each task" link; it has no loading skeleton of its own;
 - `TaskBudgetList`: the "Budget for each task" subview, with a read-only mode and a banner slot the host fills with
   its access banner;
 

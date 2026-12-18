@@ -62,7 +62,7 @@ The app (`ScheduledTaskCreatePage`, `ScheduledTaskEditPage` through their shared
 - **One budget**: the field renders read-only, showing that budget (icon, title, cost object); the value is `null` (Default), so the task follows the Scheduled tasks default when a second budget appears.
 - **Several budgets**: a kit 2.0 `Select` labelled `scheduledTasks.form.budgetLabel` ("Budget"), required, placed in the Details column after "Date and time". Its first option is Default: a neutral outline package icon and `settings.budgets.defaultOption` ("Default ({{name}})"), where `{{name}}` renders the Scheduled tasks default as in the mockup — its title followed by its cost object in secondary text, e.g. "Default (Team A PRJ)"; with no resolved default the option reads `settings.budgets.defaultOptionNone` ("Default"). The other options are the budgets in DIAL Core's order: a tinted package icon (`pickAvatarColor` keyed by the budget id), the title (`displayName`, else the id) and the cost object in secondary text.
 
-Initial value: Default on create. On edit, Default when the task's `budgetFollowsDefault` is `true`, else the task's `budget` (a legacy task whose only budget is an `X-DIAL-BUDGET` header shows that budget, capability `scheduled-tasks-api`). A `budget` the user no longer holds SHALL be shown as its raw id (no icon, no cost object) and SHALL NOT be offered as an option; the user can pick another value, and saving without a change keeps it (the edit body omits `budget` when the value is unchanged).
+Initial value: Default on create. On edit, the task's `budget` (`null` is Default; a legacy task whose only budget is an `X-DIAL-BUDGET` header shows that budget, capability `scheduled-tasks-api`). A `budget` the user no longer holds SHALL be shown as its raw id (no icon, no cost object) and SHALL NOT be offered as an option; the user can pick another value, and saving without a change keeps it (the edit body omits `budget` when the value is unchanged).
 
 **Loading and errors.** While the user config or the budgets list has not loaded yet, the field SHALL render a kit skeleton bar in the field slot with its label real, announced with `scheduledTasks.form.budgetLoading` ("Loading budgets") through the form's `budget.labels.loadingLabel` (English default) and timed with `useSkeletonTiming`; the other fields stay usable and submit is not blocked (an untouched field submits `budget: null` on create and omits `budget` on edit). When the user config failed to load, the field renders normally and the Default option is named from DIAL Core's `defaultBudget` alone, or reads `settings.budgets.defaultOptionNone` ("Default") when that is not held either.
 
@@ -97,8 +97,8 @@ RTL: logical properties only; the package icon is symmetric and not mirrored. Ac
 
 #### Scenario: Edit hydrates the stored choice
 
-- **WHEN** the edited task has `budget: "ORG/personal"` and `budgetFollowsDefault: false`
-- **THEN** the field shows "Personal"; when it has `budgetFollowsDefault: true`, the field shows the Default option
+- **WHEN** the edited task has `budget: "ORG/personal"`
+- **THEN** the field shows "Personal"; when it has `budget: null`, the field shows the Default option
 
 #### Scenario: Revoked budget on edit
 

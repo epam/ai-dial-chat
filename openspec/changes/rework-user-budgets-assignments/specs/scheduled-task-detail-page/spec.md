@@ -6,9 +6,9 @@
 
 The Details section of the detail page (`ScheduledTaskDetailsSection` in `libs/scheduled-tasks`) SHALL show a "Budget" row, labelled `scheduledTasks.detail.budgetLabel` ("Budget"), after the Repeats row, when the host passes a budget value. The lib receives the prepared display only — title, optional cost object, an icon kind (`default` or a tint pair) and labels — and knows nothing of DIAL Core.
 
-The app (`ScheduledTaskDetailPage`) SHALL build the value from the task's `budget` and `budgetFollowsDefault` (capability `scheduled-tasks-api`), `UserBudgetsContext` and `UserConfigContext`, with no budgets endpoint call:
+The app (`ScheduledTaskDetailPage`) SHALL build the value from the task's `budget` (capability `scheduled-tasks-api`), `UserBudgetsContext` and `UserConfigContext`, with no budgets endpoint call:
 
-- `budgetFollowsDefault: true`: a neutral outline package icon and `settings.budgets.defaultOption` ("Default ({{name}})"), where `{{name}}` renders the Scheduled tasks default — `scheduler.budget` from the user config when the user holds it, else DIAL Core's `defaultBudget` when held — as its title followed by its cost object in secondary text, resolved by the same helper as the task form; when neither resolves, `settings.budgets.defaultOptionNone` ("Default");
+- `budget: null` (Default): a neutral outline package icon and `settings.budgets.defaultOption` ("Default ({{name}})"), where `{{name}}` renders the Scheduled tasks default — `scheduler.budget` from the user config when the user holds it, else DIAL Core's `defaultBudget` when held — as its title followed by its cost object in secondary text, resolved by the same helper as the task form; when neither resolves, `settings.budgets.defaultOptionNone` ("Default");
 - explicit and held: a tinted package icon (`pickAvatarColor` keyed by the budget id), the title and the cost object in secondary text;
 - explicit and not held: the raw budget id, no icon and no cost object.
 
@@ -16,7 +16,7 @@ The row SHALL be absent when the user holds no budget (`budgets` empty) or the t
 
 #### Scenario: Default budget row
 
-- **WHEN** the task has `budget: null`, `budgetFollowsDefault: true`, the user config has `scheduler.budget: "PRJ/team-a"`, and the user holds `PRJ/team-a` titled "Team A" in cost object "PRJ"
+- **WHEN** the task has `budget: null`, the user config has `scheduler.budget: "PRJ/team-a"`, and the user holds `PRJ/team-a` titled "Team A" in cost object "PRJ"
 - **THEN** the Details section shows "Budget" with "Default (Team A PRJ)", the cost object in secondary text
 
 #### Scenario: Default budget row without a resolvable name
@@ -26,7 +26,7 @@ The row SHALL be absent when the user holds no budget (`budgets` empty) or the t
 
 #### Scenario: Explicit budget row
 
-- **WHEN** the task has `budget: "ORG/personal"`, `budgetFollowsDefault: false`, and the user holds it as "Personal" in cost object "ORG"
+- **WHEN** the task has `budget: "ORG/personal"` and the user holds it as "Personal" in cost object "ORG"
 - **THEN** the row shows "Personal" with "ORG" in secondary text
 
 #### Scenario: Revoked budget

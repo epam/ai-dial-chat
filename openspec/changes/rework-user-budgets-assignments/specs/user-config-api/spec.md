@@ -35,11 +35,13 @@ interface SkillsConfig {
 }
 
 interface ChatConfig {
-  budget: string | null; // budget id for Chat's own DIAL Core calls; null = DIAL Core default
+  budget?: string; // budget id for Chat's own DIAL Core calls; missing = DIAL Core default
+  [key: string]: unknown; // other sub-keys are kept as stored
 }
 
 interface SchedulerConfig {
-  budget: string | null; // Scheduled tasks default, read by DIAL Scheduler; null = DIAL Core default
+  budget?: string; // Scheduled tasks default, read by DIAL Scheduler; missing = DIAL Core default
+  [key: string]: unknown; // other sub-keys (for example future Scheduler keys) are kept as stored
 }
 
 interface UserConfig {
@@ -50,8 +52,8 @@ interface UserConfig {
   deployments: DeploymentsConfig;
   prompts: PromptsConfig;
   skills: SkillsConfig;
-  chat: ChatConfig;
-  scheduler: SchedulerConfig;
+  chat?: ChatConfig;
+  scheduler?: SchedulerConfig;
   legacyMigrationDone?: boolean; // internal flag, see below
 }
 ```
@@ -63,8 +65,10 @@ Any other failed read SHALL NOT fall back to the default: a non-ok status other 
 The default:
 
 ```json
-{ "version": 7, "conversations": { "pinnedIds": [] }, "projects": { "pinnedIds": [] }, "toolsets": { "installed": [] }, "deployments": { "installed": [], "selectedId": null }, "prompts": { "installed": [] }, "skills": { "installed": [] }, "chat": { "budget": null }, "scheduler": { "budget": null } }
+{ "version": 7, "conversations": { "pinnedIds": [] }, "projects": { "pinnedIds": [] }, "toolsets": { "installed": [] }, "deployments": { "installed": [], "selectedId": null }, "prompts": { "installed": [] }, "skills": { "installed": [] } }
 ```
+
+The default config has no `chat` and no `scheduler` object.
 
 `migrateConfig(raw, userBucket)` upgrades any stored value to the current v7 shape:
 
@@ -74,7 +78,7 @@ The default:
   - `projects.pinnedIds` is read when present, and is `[]` otherwise, so a v6 file gains an empty `projects` section;
   - `deployments.selectedId` is kept only when it is a string (else `null`);
   - a bare (non-`prompts/`-prefixed) `prompts.installed` entry is qualified as `prompts/{userBucket}/{entry}`;
-  - `chat.budget` and `scheduler.budget` are kept only when they are strings, and are `null` otherwise, so a v7 file written before these sections reads as unset without being rewritten for that alone; `scheduler` is a fixed path that DIAL Scheduler reads, so it stays top-level (the config is not nested under `chat`);
+  - `chat` and `scheduler` are kept when they are objects, with every sub-key unchanged except a `budget` that is not a string, which is dropped (unset); a non-object value is dropped; a missing object stays missing, so a v7 file written before these sections reads as unset and is written back without them. Chat reads only `budget` from them. `scheduler` is a fixed path that DIAL Scheduler reads, so it stays top-level (the config is not nested under `chat`);
   - `legacyMigrationDone` is kept only when `true`;
   - `version` is set to 7;
   - every other top-level key is carried through unchanged, so a section a newer BFF version wrote survives a rollback to this one and the next write-back keeps it. A key written by another component (for example DIAL Scheduler) survives every write of this BFF the same way. The known sections above always win over a stored value of the same key.
@@ -135,12 +139,12 @@ The default:
 #### Scenario: v7 file without budget sections reads as unset
 
 - **WHEN** the stored v7 config has no `chat` and no `scheduler` key
-- **THEN** the returned config has `"chat": { "budget": null }` and `"scheduler": { "budget": null }`, and the file is not rewritten for that alone
+- **THEN** both budgets read as unset, the file is not rewritten for that alone, and a later pin write uploads a config that still has no `chat` and no `scheduler` key
 
 #### Scenario: Stored Scheduled tasks default is read
 
-- **WHEN** the stored config has `"scheduler": { "budget": "PRJ/team-a" }` and `"chat": { "budget": 7 }`
-- **THEN** the returned config has `scheduler.budget: "PRJ/team-a"` and `chat.budget: null`
+- **WHEN** the stored config has `"scheduler": { "budget": "PRJ/team-a", "retries": 2 }` and `"chat": { "budget": 7 }`
+- **THEN** the returned config has `scheduler` `{ "budget": "PRJ/team-a", "retries": 2 }` and `chat` without `budget`
 
 #### Scenario: Unknown top-level key survives a write
 
@@ -149,7 +153,7 @@ The default:
 
 ### Requirement: GET /api/v1/user-config returns the full user configuration in the current shape
 
-`UserConfigController` SHALL expose `GET /api/v1/user-config`, returning HTTP 200 with the current `UserConfig` object (version 7, documented as `UserConfigDto`) for the authenticated user. The handler calls `userConfigService.readConfig(at, bucket)` and returns the result directly. `UserConfigDto` gains `projects: ProjectsConfigDto` (`pinnedIds: string[]`, with `@ApiProperty`), `chat: ChatConfigDto` and `scheduler: SchedulerConfigDto` (each `budget: string | null`, nullable `@ApiProperty`; see "User config holds the Chats and Scheduled tasks budgets"). Top-level keys the BFF does not model are stored and written back but are not part of `UserConfigDto`.
+`UserConfigController` SHALL expose `GET /api/v1/user-config`, returning HTTP 200 with the current `UserConfig` object (version 7, documented as `UserConfigDto`) for the authenticated user. The handler calls `userConfigService.readConfig(at, bucket)` and returns the result directly. `UserConfigDto` gains `projects: ProjectsConfigDto` (`pinnedIds: string[]`, with `@ApiProperty`), optional `chat: ChatConfigDto` and `scheduler: SchedulerConfigDto` (each with an optional `budget: string`, `@ApiPropertyOptional`; see "User config holds the Chats and Scheduled tasks budgets"). Sub-keys other than `budget` are stored and written back but are not part of the DTOs. Top-level keys the BFF does not model are stored and written back but are not part of `UserConfigDto`.
 
 Response body shape:
 
@@ -162,8 +166,7 @@ Response body shape:
   "deployments": { "installed": [], "selectedId": null },
   "prompts": { "installed": [] },
   "skills": { "installed": [] },
-  "chat": { "budget": "ORG/personal" },
-  "scheduler": { "budget": null }
+  "chat": { "budget": "ORG/personal" }
 }
 ```
 
@@ -176,40 +179,40 @@ Error codes:
 #### Scenario: Returns the stored config
 
 - **WHEN** `GET /api/v1/user-config` is called
-- **THEN** the response is 200 with body `{ "version": 7, "conversations": { "pinnedIds": [...] }, "projects": { "pinnedIds": [...] }, "toolsets": { "installed": [...] }, "deployments": { "installed": [...], "selectedId": ... }, "prompts": { "installed": [...] }, "skills": { "installed": [...] }, "chat": { "budget": ... }, "scheduler": { "budget": ... } }`
+- **THEN** the response is 200 with body `{ "version": 7, "conversations": { "pinnedIds": [...] }, "projects": { "pinnedIds": [...] }, "toolsets": { "installed": [...] }, "deployments": { "installed": [...], "selectedId": ... }, "prompts": { "installed": [...] }, "skills": { "installed": [...] } }`, plus `chat` and `scheduler` when the stored config has them
 
 ## ADDED Requirements
 
 ### Requirement: User config holds the Chats and Scheduled tasks budgets
 
-`UserConfig` SHALL carry two top-level objects:
+`UserConfig` SHALL carry two optional top-level objects, of which Chat reads and writes only the `budget` key:
 
-- `chat: { budget: string | null }` — the budget Chat's own DIAL Core calls are charged to (the Chats budget of capability `settings-package-tab`); `null` means the DIAL Core default;
-- `scheduler: { budget: string | null }` — the Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default; `null` means DIAL Scheduler falls back to the DIAL Core default at run time. The path `scheduler.budget` is the contract with DIAL Scheduler and SHALL NOT move.
+- `chat.budget` — the budget Chat's own DIAL Core calls are charged to (the Chats budget of capability `settings-package-tab`); missing means the DIAL Core default;
+- `scheduler.budget` — the Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default; missing means DIAL Scheduler falls back to the DIAL Core default at run time. The path `scheduler.budget` is the contract with DIAL Scheduler and SHALL NOT move.
 
-Both are additive: the config `version` stays 7 and a missing object reads as `{ "budget": null }`. A stored value MAY name a budget the user no longer holds; readers resolve it against DIAL Core's budgets (a stale `chat.budget` falls back to the DIAL Core default, a stale `scheduler.budget` is shown as unavailable in Settings).
+Both are additive: the config `version` stays 7, and a missing object or a missing `budget` key reads as unset. Chat SHALL write a `budget` by spreading the stored object and setting only `budget`, so any other sub-key survives; SHALL clear it by removing the `budget` key; and SHALL NOT add either object to a file that lacks it except to store a value. A stored value MAY name a budget the user no longer holds; readers resolve it against DIAL Core's budgets (see `settings-package-tab`).
 
-On the client, `UserConfigContext` (`apps/chat/src/context/UserConfigContext.tsx`) owns both values as loaded by `GET /api/v1/user-config`, and applies the values returned by "PATCH /api/v1/user-config/budgets sets the Chats and Scheduled tasks budgets" after a successful save, without a reload.
+On the client, `UserConfigContext` (`apps/chat/src/context/UserConfigContext.tsx`) owns both values as loaded by `GET /api/v1/user-config`, and applies the `{ chat, scheduler }` answer of "PATCH /api/v1/user-config/budgets sets the Chats and Scheduled tasks budgets" after a successful save; nothing else is reloaded.
 
 #### Scenario: Old config without the objects
 
 - **WHEN** the stored `.client_data/.user-config.json` has neither `chat` nor `scheduler`
-- **THEN** `GET /api/v1/user-config` returns `"chat": { "budget": null }` and `"scheduler": { "budget": null }`, and the file is not rewritten for it
+- **THEN** both budgets read as unset, `GET /api/v1/user-config` returns neither key, and the file is not rewritten for it
 
 #### Scenario: Client sees a saved value
 
 - **WHEN** the budgets `PATCH` answers `200 { "chat": "ORG/personal", "scheduler": "PRJ/team-a" }`
-- **THEN** `UserConfigContext` holds `chat.budget: "ORG/personal"` and `scheduler.budget: "PRJ/team-a"` without a new `GET /api/v1/user-config`
+- **THEN** `UserConfigContext` holds `chat.budget: "ORG/personal"` and `scheduler.budget: "PRJ/team-a"` without a new `GET /api/v1/user-config` or `GET /api/v1/user/budgets`
 
 ### Requirement: PATCH /api/v1/user-config/budgets sets the Chats and Scheduled tasks budgets
 
 `UserConfigController` SHALL expose `PATCH /api/v1/user-config/budgets` (operationId `updateUserConfigBudgets`, normal generated method), session-authenticated and CSRF-protected like every state-changing route, not gated by `ENABLED_FEATURES`. The body is `{ "chat"?: string | null, "scheduler"?: string | null }`:
 
-- an absent key leaves that value unchanged; `null` clears it; a string sets it;
+- an absent key leaves that value unchanged; `null` removes the `budget` key of that object (other sub-keys stay); a string sets `budget` by spreading the stored object (creating the object when the file lacks it);
 - a string SHALL match the `X-DIAL-BUDGET` value rule of capability `user-budget-header-forwarding` (one string of at most 256 characters, `<costObject>/<id>`, no `%`); unknown properties are rejected; a violation answers `400` before any DIAL Core call;
-- when the body sets a string, the BFF SHALL read the caller's budgets once through `UserBudgetsService.getUserBudgets` with the session token, and answer `400` when a given budget is not in the caller's `budgets`; when that read fails, the error is mapped as the `user` routes do; in both cases nothing is written. A body that only clears or omits values reads no budgets.
+- when the body sets a string, the BFF SHALL check the given ids with one `UserBudgetsService.assertBudgetsHeld` call (the helper shared with capability `scheduled-tasks-api`, which reads the caller's budgets with the session token) and answer `400` when one is not in the caller's `budgets`; when that read fails, the error is mapped as the `user` routes do; in both cases nothing is written. A body that only clears or omits values reads no budgets.
 
-On success the service reads the current config, changes only `chat.budget` and/or `scheduler.budget`, writes the whole file back (every other section and every unknown top-level key unchanged), and answers `200` with both stored values:
+On success the service reads the current config, changes only `chat.budget` and/or `scheduler.budget`, writes the whole file back (every other section, every other sub-key and every unknown top-level key unchanged), and answers `200` with both stored values, `null` for an unset one:
 
 ```json
 { "chat": "ORG/personal", "scheduler": null }
@@ -230,7 +233,7 @@ A failed config read or write answers the mapped error status and leaves the sto
 #### Scenario: Clear a value
 
 - **WHEN** the body is `{ "scheduler": null }`
-- **THEN** the stored `scheduler.budget` is `null`, the response carries `"scheduler": null`, and no DIAL Core budgets read is made
+- **THEN** the stored `scheduler` object has no `budget` key, the response carries `"scheduler": null`, and no DIAL Core budgets read is made
 
 #### Scenario: Malformed value
 
@@ -246,3 +249,8 @@ A failed config read or write answers the mapped error status and leaves the sto
 
 - **WHEN** the stored config has a top-level `"workflow": { "mode": "x" }` and the body is `{ "chat": "ORG/personal" }`
 - **THEN** the written config still has `"workflow": { "mode": "x" }` and every other section unchanged
+
+#### Scenario: Other sub-keys of scheduler survive
+
+- **WHEN** the stored config has `"scheduler": { "budget": "PRJ/team-a", "retries": 2 }` and the body is `{ "scheduler": "ORG/personal" }`, then later `{ "scheduler": null }`
+- **THEN** the stored `scheduler` is first `{ "budget": "ORG/personal", "retries": 2 }`, then `{ "retries": 2 }`

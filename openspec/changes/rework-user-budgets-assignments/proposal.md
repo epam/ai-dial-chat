@@ -19,7 +19,8 @@ need this to keep project work on the project budget without moving their chats 
     default, and a hover/focus link that opens the task in a new browser tab;
   - with one budget there are no selectors, only text; with no budgets the tab is withheld (as today);
   - Scheduler access only gates the per-task subview (read-only with the existing limited-access or login banner);
-    the two defaults are user-config values and are always editable when the row is shown.
+    the two defaults are user-config values and are always editable when the row is shown; "Change for each task"
+    is always shown with two or more budgets.
 - **One Save**: both defaults go to a new `PATCH /api/v1/user-config/budgets`; changed per-task choices go to a new
   BFF endpoint that rewrites only those tasks. Settings stops changing the DIAL Core default
   (`PUT /api/v1/user/budgets/default` stays for other hosts).
@@ -58,8 +59,8 @@ None. The behaviour extends existing capabilities.
 - `settings-package-tab`: "Budget Assignments" — read-only cards, Chats and Scheduled tasks defaults, per-task
   subview, one Save, access states, loading skeletons.
 - `scheduled-tasks-api`: create/update take `budget` from the body and write `properties.dial` (+ the header for an
-  explicit budget); GET returns the task budget; updates keep `metadata` and re-pause; new endpoints for the task
-  count, the per-task list and the per-task save.
+  explicit budget); GET returns the task budget; updates keep `metadata` and re-pause; new endpoints for the
+  per-task list and the per-task save.
 - `user-budget-header-forwarding`: the scheduled-tasks routes no longer use the incoming header; Chat's header comes
   from `chat.budget`.
 - `user-config-api`: `chat.budget` and `scheduler.budget`, the budgets `PATCH`, unknown keys preserved.
