@@ -36,6 +36,8 @@ class RejectingSessionGuard implements CanActivate {
 
 const SESSIONS_PATH = '/api/v1/user/usage/sessions';
 const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+/* The sessions rollup's schema read: `404`, the caller has none. */
+const ROLLUP_SCHEMA_PATH = '/v1/queries/entities/schema/user_sessions_daily';
 const QUERY_PATH = '/v1/queries/execute';
 const BUDGET_QUERY = 'costObject=engineering&policy=policies%2Fcompany%2Fpro';
 
@@ -100,6 +102,9 @@ const SCHEMA = ok({
     { name: 'usage_client_identity.client_type' },
     { name: 'trace_id' },
     { name: 'deployment_price' },
+    { name: 'event_kind' },
+    { name: 'success' },
+    { name: 'deployment' },
     { name: 'budget_cost_object' },
     { name: 'budget_policy' },
     { name: 'budget_outcome' },
@@ -109,6 +114,7 @@ const SCHEMA = ok({
 
 /* A caller with one Codex session on the Monday of the week. */
 const adas = (recorded: RecordedRequest): FakeResponse => {
+  if (recorded.path === ROLLUP_SCHEMA_PATH) return { status: 404 };
   if (recorded.path === SCHEMA_PATH) return SCHEMA;
   const groupBy = (recorded.body as { group_by: string[] }).group_by;
   const [group] = groupBy;
@@ -314,7 +320,8 @@ describe('UserUsageSessionsController (integration)', () => {
       ],
       truncated: false,
     });
-    expect(analytics.requests).toHaveLength(5);
+    /* The rollup schema read (404), the log schema read and four queries. */
+    expect(analytics.requests).toHaveLength(6);
     for (const recorded of analytics.requests) {
       expect(recorded.headers.authorization).toBe('Bearer test-access-token');
     }
@@ -461,11 +468,12 @@ describe('UserUsageSessionsController (integration)', () => {
   });
 
   it('answers sessions_unsupported with no-store when ADAS has no session columns', async () => {
-    analytics.setHandler((recorded) =>
-      recorded.path === SCHEMA_PATH
+    analytics.setHandler((recorded) => {
+      if (recorded.path === ROLLUP_SCHEMA_PATH) return { status: 404 };
+      return recorded.path === SCHEMA_PATH
         ? ok({ fields: [{ name: 'deployment' }] })
-        : { status: 500 },
-    );
+        : { status: 500 };
+    });
     configureAnalytics(analytics.url);
     app = await buildApp();
 
@@ -479,6 +487,7 @@ describe('UserUsageSessionsController (integration)', () => {
     });
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+      ROLLUP_SCHEMA_PATH,
       SCHEMA_PATH,
     ]);
   });

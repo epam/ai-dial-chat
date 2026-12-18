@@ -14,6 +14,7 @@ import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { UsageHistoryService } from '../usage-history.service';
 import {
   adas,
+  adasWithCalls,
   BUDGET,
   BUDGET_INSTANCE,
   executed,
@@ -21,6 +22,7 @@ import {
   type HourlyAdasScript,
   HOURLY_SCHEMA_PATH,
   hourlyAdas,
+  hourlyRootClientSchemaWithout,
   hourlySchemaWithout,
   LOG_SCHEMA_PATH,
   NOW,
@@ -34,6 +36,7 @@ import {
   SCHEMA_WITH_ROOT,
   TOKEN,
   TOKEN_COLUMNS,
+  type UsageCall,
   withTokenColumns,
 } from './usage-history-service.fixtures';
 
@@ -447,6 +450,127 @@ describe('UsageHistoryService', () => {
       expect(warnSpy()).toHaveBeenCalledOnce();
       expect(linesAt(2)).toContain(
         'schema of user_usage_hourly does not list cache_creation_tokens',
+      );
+    });
+    /* The client field the combined client document groups by. */
+    const clientFieldOfH2 = (): string | undefined => {
+      const request = analytics.requests.find(
+        (candidate) =>
+          candidate.path === '/v1/queries/execute' &&
+          queryKind(candidate.body) === 'combinedClients',
+      );
+      const body = request?.body as
+        { select: { expr: { name?: string }; as: string }[] } | undefined;
+      return body?.select.find((column) => column.as === 'usage_client')?.expr
+        .name;
+    };
+
+    it('groups byClient by root_client_type when the rollup schema lists it', async () => {
+      analytics.setHandler(
+        hourlyAdas({ hourlySchema: hourlyRootClientSchemaWithout() }),
+      );
+
+      const body = await history();
+
+      expect(body).toMatchObject({
+        available: true,
+        byClient: [{ client: 'chat' }],
+      });
+      expect(clientFieldOfH2()).toBe('root_client_type');
+    });
+
+    it('keeps byClient with only the root client column', async () => {
+      analytics.setHandler(
+        hourlyAdas({
+          hourlySchema: hourlyRootClientSchemaWithout('client_type'),
+        }),
+      );
+
+      const body = await history();
+
+      expect(body).toHaveProperty('byClient');
+      expect(clientFieldOfH2()).toBe('root_client_type');
+      expect(warnSpy()).not.toHaveBeenCalled();
+    });
+
+    it('groups by client_type without the root client column', async () => {
+      await history();
+
+      expect(clientFieldOfH2()).toBe('client_type');
+    });
+
+    /* A chat request to an application that called a model, which the enrichment labels `claudecode`. */
+    const ROOT_CLIENT_CALLS: UsageCall[] = [
+      {
+        time: '2026-11-02T10:00:00.000Z',
+        deployment: 'my-app',
+        client: 'chat',
+        chatId: 'conversations/c1',
+      },
+      {
+        time: '2026-11-02T10:00:01.000Z',
+        deployment: 'gpt-4o',
+        root: 'my-app',
+        parent: 'my-app',
+        client: 'claudecode',
+        chatId: 'conversations/c1',
+        price: 0.25,
+      },
+    ];
+
+    it('counts a nested call under the client that started the request', async () => {
+      analytics.setHandler(
+        adasWithCalls(
+          'rollup',
+          ROOT_CLIENT_CALLS,
+          hourlyRootClientSchemaWithout(),
+        ),
+      );
+
+      await expect(history()).resolves.toMatchObject({
+        available: true,
+        byClient: [{ client: 'chat', spend: 0.25, requests: 1 }],
+        daily: expect.arrayContaining([
+          expect.objectContaining({
+            date: '2026-11-02',
+            byClient: { chat: 0.25 },
+          }),
+        ]),
+      });
+    });
+
+    it("counts a budget's paid nested call under the root client on the rollup and under its own client on the log", async () => {
+      const paidCalls = ROOT_CLIENT_CALLS.map((call) =>
+        call.parent === undefined
+          ? call
+          : { ...call, budget: BUDGET, outcome: 'paid' as const },
+      );
+
+      analytics.setHandler(
+        adasWithCalls('rollup', paidCalls, hourlyRootClientSchemaWithout()),
+      );
+      const rollup = await budgetHistory();
+      analytics.setHandler(adasWithCalls('log', paidCalls));
+      const log = await budgetHistory();
+
+      expect(rollup).toMatchObject({
+        byClient: [{ client: 'chat', spend: 0.25, requests: 1 }],
+      });
+      expect(log).toMatchObject({
+        byClient: [{ client: 'claudecode', spend: 0.25, requests: 1 }],
+      });
+    });
+
+    it("counts it under its own row's client without the root client column", async () => {
+      analytics.setHandler(adasWithCalls('rollup', ROOT_CLIENT_CALLS));
+
+      const body = await history();
+
+      expect(body.byClient).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ client: 'claudecode', spend: 0.25 }),
+          expect.objectContaining({ client: 'chat', spend: 0, requests: 1 }),
+        ]),
       );
     });
   });

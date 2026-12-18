@@ -63,7 +63,7 @@ const documentsOf = (
   budget: UsageBudget | undefined,
 ): Record<string, UsageQuery> => ({
   dailyGroups: buildDailyGroupsQuery(window, budget),
-  dailyClients: buildDailyClientsQuery(window, budget),
+  dailyClients: buildDailyClientsQuery(window, budget, HOURLY_SOURCE),
   ...(isRootNestedBreakdown(budget, HOURLY_SOURCE)
     ? { servedModels: buildServedModelsQuery(window, budget) }
     : {}),
