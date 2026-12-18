@@ -6,52 +6,29 @@ description: Audit and fix user-visible text that skips translation — JSX text
 # i18n strings
 
 Every string a user reads or hears is translated. Libs never translate; they
-expose the text as props with English defaults, and the app fills every one of
-them through `t()`.
+expose the text as `*Labels` fields with English defaults, and the app fills
+every one of them through `t()`.
 
 ## The rule
 
-**In `libs/*`:**
+The rules are already written down — read them, this skill does not repeat them:
 
-- Every user-visible string — JSX text, a heading or title, `aria-label`,
-  `title`, `placeholder`, `alt`, a tooltip, an empty state, an error or a
-  notification — comes from a `labels` prop (`*Labels`, or a `*Texts` /
-  `*AriaLabels` group) with an English default:
+- libs: `.claude/rules/libs.md` "No i18n inside libs" and "Every declared prop
+  must be read" (a label field reaches the component that renders it);
+- app keys: `.claude/rules/all-ts.md` "i18n translation keys" and "Avoid
+  duplicate translation values";
+- both: `.claude/rules/all-tsx.md` "User-visible strings go through i18n".
 
-  ```tsx
-  export interface ShareDialogLabels {
-    /** Dialog title. Defaults to `'Share'`. */
-    title?: string;
-    /** Accessible name of the close button. Defaults to `'Close'`. */
-    closeAriaLabel?: string;
-  }
-
-  <h2 className={titleClassName}>{labels?.title ?? 'Share'}</h2>
-  <IconButton aria-label={labels?.closeAriaLabel ?? 'Close'} />
-  ```
+Two points they leave out:
 
 - A string with values in it is a formatter (`(count: number) => string`) or a
-  template with named placeholders the lib fills (`'Version {version}'`) — never
-  English assembled from fragments, because word order differs by language.
-- The lib never imports `react-i18next` / `i18next` and never reads the
-  language (`.claude/rules/libs.md` "No i18n inside libs").
-- Every label field is forwarded to the component that renders it
-  (`libs.md` "Every declared prop must be read").
-
-**In `apps/chat`:**
-
-- Every string is `t(SomeI18nKeys.Member)`: the key is declared in a string
-  enum (one module per namespace under `apps/chat/src/constants/i18n-keys/`,
-  imported through the `translation-keys.ts` barrel) and in
-  `apps/chat/src/i18n/locales/en.json` in the same change — never a raw
-  `t('a.b')` key and never a literal (`.claude/rules/all-ts.md`).
-- Every `*Labels` field of a lib component the app renders is passed, built
-  with `t()` — usually in a `build*Labels(t)` helper or a `useMemo` next to the
-  render. A field the app leaves out shows the lib's English default to every
+  template with named placeholders the lib fills (`'Version {version}'`) —
+  never English assembled from fragments, because word order differs by
+  language.
+- `apps/chat` passes **every** `*Labels` field of a lib component it renders,
+  built with `t()` (usually a `build*Labels(t)` helper or a `useMemo` next to
+  the render). A field it leaves out shows the lib's English default to every
   user, whatever their language.
-- Reuse a generic key (`ButtonsI18nKeys.Cancel`, `.Save`, `.Copy`) before
-  adding a feature-scoped duplicate (`all-ts.md` "Avoid duplicate translation
-  values").
 
 ## Inputs
 
