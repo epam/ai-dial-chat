@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { gateAnalyticsCalls } from '../../dial/tests/analytics-call-gate';
 import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
@@ -12,6 +13,7 @@ import {
 } from '../../dial/tests/fake-analytics.server';
 import type { UsageQuery } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { ANALYTICS_REQUEST_CONCURRENCY } from '../usage-analytics';
 import { UsageSessionsService } from '../usage-sessions.service';
 import {
   LOG_SCHEMA_PATH,
@@ -370,14 +372,8 @@ describe('UsageSessionsService on the sessions rollup', () => {
           })),
         },
       };
-      let inFlight = 0;
-      let most = 0;
       const full = withFullSessionBounds(answering({ daily: BUSY_DAILY }));
-      analytics.setHandler(async (request) => {
-        inFlight += 1;
-        most = Math.max(most, inFlight);
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        inFlight -= 1;
+      const gate = gateAnalyticsCalls(analyticsCalls, (request) => {
         const response = full(request);
         /* The ranges hold no rows: only the number of calls matters here. */
         return request.path === QUERY_PATH &&
@@ -386,10 +382,17 @@ describe('UsageSessionsService on the sessions rollup', () => {
           ? { status: 200, body: { rows: [] } }
           : response;
       });
+      analytics.setHandler(gate.handler);
 
-      await expect(sessions()).resolves.toMatchObject({ available: true });
+      const result = sessions();
+      const inFlight = await gate.drain(result);
+
+      await expect(result).resolves.toMatchObject({ available: true });
       expect(docs().filter((doc) => doc === 'bounds')).toHaveLength(6);
-      expect(most).toBe(4);
+      expect(Math.max(...inFlight)).toBeLessThanOrEqual(
+        ANALYTICS_REQUEST_CONCURRENCY,
+      );
+      expect(inFlight).toContain(ANALYTICS_REQUEST_CONCURRENCY);
     });
 
     it('answers a date with 1000 sessions unavailable after the daily series, with no range read', async () => {
