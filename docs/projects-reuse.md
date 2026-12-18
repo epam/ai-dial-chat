@@ -44,6 +44,18 @@ passes `enabled`. `useProjectActions` reports failures as a
 `ProjectActionError` and `getProjectFormError` as a `ProjectFormErrorReason`,
 so the host maps each to its own message.
 
+For Outputs, use `useProjectArtifacts` and `mapProjectArtifactsToOutputs` from
+`@epam/ai-dial-chat-hooks/project`. The BFF returns basename `name` and full
+artifact-relative `path`; the mapper preserves `path ?? name` as opaque card
+`id` and displays only the basename, including for older name-only responses.
+`ProjectOutputs` receives those items and an identity-based `onOpenOutput`.
+Pass the preview hook's existing `selectedOutputName` as `selectedOutputId`;
+the attachment builder uses identity for the host locator and display name
+for the canvas header/download filename. Distinct nested outputs can share a
+display name without sharing selection or download targets. The optional
+`openOutputLabel(name, id)` lets the host add translated path context to the
+accessible name. The presentation library interprets neither paths nor routes.
+
 ## What stays in the host
 
 Project chat IDs use `projects/{bucket}/{projectPath}/.conversations/{name}`.

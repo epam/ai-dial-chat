@@ -8190,11 +8190,17 @@ export interface OrgUnitsResponseDto {
  */
 export interface ProjectArtifactItemDto {
   /**
-   * File name under the project `artifacts/` folder.
+   * File basename for display, without its containing folders.
    * @type {string}
    * @memberof ProjectArtifactItemDto
    */
   name: string;
+  /**
+   * Full path relative to the project artifacts folder, used for downloads and identity; no segment starts with a dot. Always returned by this BFF; optional for older-server compatibility.
+   * @type {string}
+   * @memberof ProjectArtifactItemDto
+   */
+  path?: string;
   /**
    * Last update time, in epoch milliseconds.
    * @type {number}
@@ -8215,7 +8221,7 @@ export interface ProjectArtifactItemDto {
  */
 export interface ProjectArtifactListResponseDto {
   /**
-   * Files directly under `artifacts/`, newest first; nested paths are not listed.
+   * Visible files at every depth under artifacts, newest first; dotfiles and files inside dot-folders are excluded.
    * @type {Array<ProjectArtifactItemDto>}
    * @memberof ProjectArtifactListResponseDto
    */
