@@ -86,8 +86,13 @@ export const ConversationList: FC<ConversationListProps> = memo(
     onActionMenuOpen,
     onMoveConversation,
     onVisibleConversationIdsChange,
+    onMatchingConversationIdsChange,
     pinnedProjects,
     groupLimits,
+    isSelectionMode = false,
+    selectedIds,
+    onToggleSelected,
+    onRowLongPress,
     styles,
     id,
     className,
@@ -269,6 +274,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
     const cssVars = buildCssVars({
       '--cp-item-hover': colors?.itemHover,
       '--cp-item-active': colors?.itemActive,
+      '--cp-item-selected': colors?.itemSelected,
       '--cp-text': colors?.text,
       '--cp-text-secondary': colors?.textSecondary,
       '--cp-drop-zone-ring': colors?.dropZoneRing,
@@ -351,6 +357,14 @@ export const ConversationList: FC<ConversationListProps> = memo(
         retainedId,
       ],
     );
+
+    const matchingIds = useMemo(
+      () => filteredItems.map((item) => item.id),
+      [filteredItems],
+    );
+    useEffect(() => {
+      onMatchingConversationIdsChange?.(matchingIds);
+    }, [matchingIds, onMatchingConversationIdsChange]);
 
     const visibleProjects = useMemo(
       () =>
@@ -690,6 +704,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
         onDragOver: handleDragOver,
         onDragLeave: handleDragLeave,
         onDrop: handleDrop,
+        isSelectionMode,
+        selectedIds,
+        onToggleSelected,
+        onRowLongPress,
       }),
       [
         virtualRows,
@@ -732,6 +750,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
         handleDragOver,
         handleDragLeave,
         handleDrop,
+        isSelectionMode,
+        selectedIds,
+        onToggleSelected,
+        onRowLongPress,
       ],
     );
 

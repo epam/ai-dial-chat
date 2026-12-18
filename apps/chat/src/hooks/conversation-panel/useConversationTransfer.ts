@@ -82,21 +82,43 @@ export const useConversationTransfer = () => {
     [],
   );
 
+  const getExportSuccessMessage = useCallback(
+    (event: ConversationTransferSuccessEvent): string => {
+      if (event.count != null) {
+        return t(ConversationExportI18nKeys.SuccessSelected, {
+          count: event.count,
+        });
+      }
+      if (event.titles?.length) {
+        return t(ConversationExportI18nKeys.SuccessSingle, {
+          title: event.titles[0],
+        });
+      }
+      return t(ConversationExportI18nKeys.SuccessAll);
+    },
+    [t],
+  );
+
   const handleExportSuccess = useCallback(
     (event: ConversationTransferSuccessEvent) => {
       showSuccessNotification({
         title: t(ConversationExportI18nKeys.SuccessTitle),
-        message: event.titles?.length
-          ? t(ConversationExportI18nKeys.SuccessSingle, {
-              title: event.titles[0],
-            })
-          : t(ConversationExportI18nKeys.SuccessAll),
+        message: getExportSuccessMessage(event),
       });
     },
-    [showSuccessNotification, t],
+    [showSuccessNotification, getExportSuccessMessage, t],
   );
   const handleExportWarning = useCallback(
     (event: ConversationTransferWarningEvent) => {
+      if (event.code === ConversationTransferWarningCode.ConversationSkipped) {
+        showWarningNotification({
+          message: t(ConversationExportI18nKeys.WarningConversationsSkipped, {
+            names: formatTransferNameList(event.names ?? [], t),
+            count: event.names?.length ?? 0,
+          }),
+        });
+        return;
+      }
       if (event.code !== ConversationTransferWarningCode.AttachmentSkipped) {
         return;
       }
@@ -125,6 +147,7 @@ export const useConversationTransfer = () => {
     jobs: exportJobs,
     exportSingle,
     exportAll,
+    exportSelected,
     cancelJob: cancelExportJob,
     dismissAll: dismissAllExports,
   } = useConversationExport({
@@ -268,8 +291,13 @@ export const useConversationTransfer = () => {
     () =>
       toTransferQueueItems(exportJobs, {
         getErrorMessage: (code) => t(getExportErrorKey(code)),
-        getWarningMessage: () =>
-          t(ConversationExportI18nKeys.WarningAttachmentSkipped),
+        getWarningMessage: (code, names) =>
+          code === ConversationTransferWarningCode.ConversationSkipped
+            ? t(ConversationExportI18nKeys.WarningConversationsSkipped, {
+                names: formatTransferNameList(names ?? [], t),
+                count: names?.length ?? 0,
+              })
+            : t(ConversationExportI18nKeys.WarningAttachmentSkipped),
       }),
     [exportJobs, t],
   );
@@ -290,6 +318,7 @@ export const useConversationTransfer = () => {
 
   return {
     exportSingle,
+    exportSelected,
     handleExportAll,
     handleImportClick,
     importFileInputRef,

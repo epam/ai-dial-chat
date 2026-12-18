@@ -930,12 +930,13 @@ the key on the arrow keys only move the caret, as in any other textarea.
 
 `hide-conversation-export` removes conversation export from the UI: the
 Export entry (with its "with attachments" / "without attachments" submenu) on
-every conversation's row menu, and "Export all" in the conversations panel
-menu. Import and Delete all stay. It hides the entry points only — it does
-not block the export API.
+every conversation's row menu, "Export all" in the conversations panel
+menu, and the Export action of the panel's select mode. Select, Import and
+Delete all stay, and so does the select-mode Delete action. It hides the entry
+points only — it does not block the export API.
 
 `hide-conversation-import` removes the Import entry from the conversations
-panel menu. Export all and Delete all stay. Like the export key, it hides the
+panel menu. Select, Export all and Delete all stay. Like the export key, it hides the
 entry point only — it does not block the import API.
 
 `hide-settings-page` removes Settings: the Settings entry in the sidebar's

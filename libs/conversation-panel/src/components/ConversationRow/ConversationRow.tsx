@@ -4,6 +4,8 @@ import {
   mergeClasses,
 } from '@epam/ai-dial-chat-shared';
 import {
+  Button,
+  CheckboxBox,
   DIAL_ICON_SIZE,
   Highlight,
   Skeleton,
@@ -11,7 +13,16 @@ import {
   SkeletonVariant,
   type DropdownItem,
 } from '@epam/ai-dial-ui-kit';
-import { memo, useCallback, useMemo, type DragEvent, type FC } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  type DragEvent,
+  type FC,
+  type PointerEvent,
+} from 'react';
+import { CONVERSATION_PANEL_CLASS } from '../../constants/public-class-names';
+import { useLongPress } from '../../hooks/useLongPress';
 import { useRowActions } from '../../hooks/useRowActions';
 import { ConversationItem } from '../../models/panel-props';
 import type { NestedRowPosition } from '../../models/pinned-projects';
@@ -85,7 +96,28 @@ export interface ConversationRowProps {
     targetGroupKey: FilterTab,
     afterId: string | null,
   ) => void;
+  /** Renders the row as a checkbox toggle: no link, no actions menu, no drag-and-drop. Defaults to `false`. */
+  isSelectionMode?: boolean;
+  /** Whether the row is selected; read only in select mode. Defaults to `false`. */
+  isSelected?: boolean;
+  /** Called with the conversation `id` when the row is toggled in select mode. */
+  onToggleSelected?: (id: string) => void;
+  /** Called with the conversation `id` when a touch stays on the row long enough to ask for select mode. Nothing is recognised when absent, in select mode and on a nested row. */
+  onLongPress?: (id: string) => void;
 }
+
+/*
+ * The ⋮ trigger sits inside the row's `li`, and its menu is portalled out of
+ * it yet still bubbles React events to it: neither may start the long-press.
+ */
+const isPressOnRowActions = (event: PointerEvent<Element>): boolean => {
+  const { target, currentTarget } = event;
+  return (
+    target instanceof Element &&
+    (target.closest('[data-row-actions]') != null ||
+      !currentTarget.contains(target))
+  );
+};
 
 const ConversationRowComponent: FC<ConversationRowProps> = ({
   item,
@@ -113,6 +145,10 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   onDragOver,
   onDragLeave,
   onDrop,
+  isSelectionMode = false,
+  isSelected = false,
+  onToggleSelected,
+  onLongPress,
 }) => {
   /* A host's new `getActions` (e.g. a landed revoke-count lookup) still
      refreshes an open menu. */
@@ -134,6 +170,20 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   );
 
   const isIndicator = variant === ConversationRowVariant.Indicator;
+
+  /*
+   * Called before the select-mode branch on purpose: the touch that starts
+   * select mode ends on this same row, now a checkbox, and its click must not
+   * toggle the row that was just picked.
+   */
+  const isLongPressEnabled =
+    onLongPress != null && !isSelectionMode && nesting == null;
+  const { handlers: longPressHandlers, cancel: cancelLongPress } = useLongPress(
+    {
+      onLongPress: isLongPressEnabled ? () => onLongPress(item.id) : undefined,
+      shouldIgnorePress: isPressOnRowActions,
+    },
+  );
 
   const renderAvatar = () => {
     if (item.leadingIcon) {
@@ -240,10 +290,63 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
       maxLines={1}
     />
   );
+  const rowLabel = item.hasDraft ? (
+    <span className="flex min-w-0 items-baseline gap-1">
+      {title}
+      <span
+        className={mergeClasses(
+          'shrink-0',
+          styles.draftLabel,
+          draftLabelClassName,
+        )}
+      >
+        {draftLabel}
+      </span>
+    </span>
+  ) : (
+    title
+  );
+
+  /* A checkbox toggle: selecting never navigates, and the actions menu and drag-and-drop are off. */
+  if (isSelectionMode) {
+    return (
+      <li
+        {...longPressHandlers}
+        aria-current={isActive ? 'page' : undefined}
+        className={mergeClasses('group/conversation relative', styles.row)}
+      >
+        <Button
+          role="checkbox"
+          aria-checked={isSelected}
+          onClick={() => onToggleSelected?.(item.id)}
+          iconBefore={
+            <span className="flex size-6 shrink-0 items-center justify-center">
+              <CheckboxBox isSelected={isSelected} />
+              {item.isUnread && (
+                <span className="sr-only">{unreadIndicatorLabel}</span>
+              )}
+            </span>
+          }
+          label={rowLabel}
+          textClassName="min-w-0 flex-1"
+          className={mergeClasses(
+            /* The 2px gap of the Indicator variant is sized for the dot; a checkbox box needs 8px before the title. */
+            'h-8 w-full justify-start gap-2 py-2 after:pointer-events-none',
+            isIndicator ? 'ps-2 pe-2' : 'ps-3 pe-3',
+            styles.item,
+            isIndicator && styles.itemIndicator,
+            isSelected && styles.itemSelected,
+            CONVERSATION_PANEL_CLASS.rowCheckbox,
+          )}
+        />
+      </li>
+    );
+  }
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <li
+      {...longPressHandlers}
       {...nestedRowProps}
       className={mergeClasses(
         'group/conversation relative',
@@ -255,7 +358,14 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
         isDragActive && !isDragging && !isDropAllowed && 'cursor-not-allowed',
       )}
       draggable={isDragEnabled || undefined}
-      onDragStart={isDragEnabled ? () => onDragStart?.(item.id) : undefined}
+      onDragStart={
+        isDragEnabled
+          ? () => {
+              cancelLongPress();
+              onDragStart?.(item.id);
+            }
+          : undefined
+      }
       onDragEnd={isDragEnabled ? onDragEnd : undefined}
       onDragOver={
         isDragEnabled
@@ -272,24 +382,7 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
         href={item.href}
         onSelect={() => onSelectConversation(item.id)}
         iconBefore={isIndicator ? leadingIndicator : avatar}
-        label={
-          item.hasDraft ? (
-            <span className="flex min-w-0 items-baseline gap-1">
-              {title}
-              <span
-                className={mergeClasses(
-                  'shrink-0',
-                  styles.draftLabel,
-                  draftLabelClassName,
-                )}
-              >
-                {draftLabel}
-              </span>
-            </span>
-          ) : (
-            title
-          )
-        }
+        label={rowLabel}
         iconAfter={unreadIndicator}
         textClassName="min-w-0 flex-1"
         aria-current={isActive ? 'page' : undefined}

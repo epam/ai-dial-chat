@@ -207,6 +207,7 @@ The hook SHALL behave as follows:
 - **Eviction.**
   - `deleteConversation` in `apps/chat/src/context/ConversationsContext.tsx` calls `store.remove(id)` after the API delete succeeds or reports the conversation not found.
   - `deleteAllConversations` calls `store.clear()` after it succeeds, keeping the drafts of the ids reported in `failed`.
+  - `deleteConversations` (select-mode bulk delete) calls `store.remove(id)` for every id it was given that is not reported in `failed`, so the drafts of the conversations that failed to delete are kept.
   - `apps/chat/src/components/LogoutConfirmation/LogoutConfirmationModal.tsx` calls `store.clear()` before `logout()`.
   - The overlay `DELETE_CONVERSATION` path reaches the same `deleteConversation`.
 

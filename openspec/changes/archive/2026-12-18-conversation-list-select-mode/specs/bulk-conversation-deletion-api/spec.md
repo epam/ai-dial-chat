@@ -1,0 +1,172 @@
+## MODIFIED Requirements
+
+### Requirement: POST /api/v1/conversations/deletions — delete selected owned conversations
+
+The backend SHALL expose `POST /api/v1/conversations/deletions` in `apps/chat-api/src/conversations/conversation.controller.ts` — a `@Post('deletions')` route on the existing conversations controller, not a separate top-level resource. The handler MUST be named `deleteConversations` so the generator produces an identically-named SDK method, MUST carry `@HttpCode(200)` (a `POST` would otherwise default to 201), and the controller MUST be versioned (`version: '1'`), annotated `@ApiTags('conversations')`, and delegate all logic to `ConversationService`, which forwards to `ConversationLifecycleService`.
+
+Request body validated by `DeleteConversationsBodyDto`:
+
+```ts
+class DeleteConversationsBodyDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  @MinLength(1, { each: true })
+  ids: string[]; // DIAL Core resource URLs: "conversations/{bucket}/{path}"
+}
+```
+
+On success the handler returns HTTP 200 with `ConversationDeletionResultDto`:
+
+```ts
+class ConversationDeletionFailureDto {
+  id: string;
+  code: string; // @IsIn / Swagger enum: 'NOT_FOUND' | 'FORBIDDEN' | 'UPSTREAM_ERROR' | 'UNKNOWN'
+}
+
+class ConversationDeletionResultDto {
+  requested: number;    // number of unique IDs in the request (after dedup)
+  deleted: number;      // successfully deleted from DIAL Core
+  alreadyAbsent: number; // IDs that returned 404 from DIAL Core (treated as success)
+  failed: ConversationDeletionFailureDto[]; // per-item failures with stable code
+}
+```
+
+The service SHALL:
+1. Deduplicate `ids` via `new Set(ids)`.
+2. For each unique ID, validate ownership (`isOwnedBySessionBucket`): the ID MUST start with `conversations/{sessionBucket}/` and its bucket-relative remainder MUST NOT contain a `..` segment. IDs that fail ownership validation collect immediately as `{ id, code: 'FORBIDDEN' }` without contacting DIAL Core.
+3. For each owned ID, extract the bucket-relative path (everything after `conversations/{sessionBucket}/`), decode each segment with `safeDecodeURIComponent` (IDs from the metadata listing are already URL-encoded, so this avoids double-encoding), and call `this.dialClient.client.deleteConversation(bucket, encodeDialResourcePath(path), { headers: getBearerAuthHeaders(token) })`.
+4. All DIAL Core calls run concurrently via `Promise.allSettled`.
+5. Classify each result: a fulfilled call with no `error` counts as `deleted`; an error with status 404 counts as `alreadyAbsent`; an error with status 403 collects as `FORBIDDEN`; any other error, or a rejected promise, is logged and collects as `UPSTREAM_ERROR`.
+6. For each successfully deleted conversation, fire a fire-and-forget `this.pinConversation(id, false, token, bucket)` (which delegates to `userConfigService.updatePin`) to drop the pin state; a rejection is only logged.
+7. Return `ConversationDeletionResultDto`. The service MUST NOT throw — all outcomes are encoded in the DTO.
+
+HTTP 200 is returned even when every item failed. The caller inspects `failed` to determine per-item outcomes.
+
+Generated-client impact:
+- OpenAPI operationId: `deleteConversations`
+- SDK method: `ConversationsApi.deleteConversations({ deleteConversationsBodyDto })`
+- Response type: `ConversationDeletionResultDto`
+- Frontend: `apps/chat/src/server-api/conversations.api.ts` wraps it as `deleteConversations(ids)` (normal, non-`Raw` method), consumed by `ConversationsContext.deleteConversations` for the conversation panel's select mode (see `conversation-bulk-actions`)
+
+Error codes:
+- `400 Bad Request` — `ids` is missing, empty array, exceeds 100, or any element is not a non-empty string
+- `401 Unauthorized` — missing or invalid session
+- `500 Internal Server Error` — unexpected error outside per-item handling
+
+#### Scenario: All owned IDs deleted successfully
+
+- **GIVEN** the user owns conversations `["conversations/b/id-1", "conversations/b/id-2"]`
+- **WHEN** `POST /api/v1/conversations/deletions` is called with `{ "ids": ["conversations/b/id-1", "conversations/b/id-2"] }` and DIAL Core deletes both
+- **THEN** the response is 200 with `{ requested: 2, deleted: 2, alreadyAbsent: 0, failed: [] }`
+
+#### Scenario: Duplicate IDs are deduplicated before processing
+
+- **GIVEN** the user owns conversation `"conversations/b/id-1"`
+- **WHEN** `POST /api/v1/conversations/deletions` is called with `{ "ids": ["conversations/b/id-1", "conversations/b/id-2", "conversations/b/id-1"] }` (id-1 duplicated; id-2 already absent from DIAL Core)
+- **THEN** the service deduplicates to 2 unique IDs; the response has `requested: 2`
+
+#### Scenario: Already-absent IDs are treated as success
+
+- **GIVEN** `"conversations/b/id-1"` no longer exists in DIAL Core (returns 404)
+- **WHEN** `POST /api/v1/conversations/deletions` is called with `{ "ids": ["conversations/b/id-1"] }`
+- **THEN** the response is 200 with `{ requested: 1, deleted: 0, alreadyAbsent: 1, failed: [] }`
+
+#### Scenario: Retrying the same request is idempotent
+
+- **GIVEN** a previous request deleted `"conversations/b/id-1"` successfully
+- **WHEN** the same request is sent again
+- **THEN** the response is 200 with `alreadyAbsent: 1` and `failed: []`
+
+#### Scenario: Empty IDs array returns 400
+
+- **WHEN** `POST /api/v1/conversations/deletions` is called with `{ "ids": [] }`
+- **THEN** the response is 400 with a validation error referencing `ids`
+
+#### Scenario: More than 100 IDs returns 400
+
+- **WHEN** `POST /api/v1/conversations/deletions` is called with 101 IDs
+- **THEN** the response is 400 with a validation error referencing `ids`
+
+#### Scenario: Missing body returns 400
+
+- **WHEN** `POST /api/v1/conversations/deletions` is called with no body
+- **THEN** the response is 400
+
+#### Scenario: Malformed IDs (non-string elements) returns 400
+
+- **WHEN** `POST /api/v1/conversations/deletions` is called with `{ "ids": [123] }`
+- **THEN** the response is 400 with a validation error
+
+#### Scenario: IDs from another user's bucket are rejected as FORBIDDEN
+
+- **GIVEN** the session bucket is `"my-bucket"` and the request contains `"conversations/other-bucket/id-1"`
+- **WHEN** `POST /api/v1/conversations/deletions` is called
+- **THEN** the response is 200 with `failed: [{ id: "conversations/other-bucket/id-1", code: "FORBIDDEN" }]` and no DIAL Core delete call is made for that ID
+
+#### Scenario: Shared conversation IDs are rejected as FORBIDDEN
+
+- **GIVEN** `"conversations/shared-bucket/id-1"` is shared with the user but not owned by them (different bucket)
+- **WHEN** the user sends this ID in the request
+- **THEN** the item appears in `failed` with `code: "FORBIDDEN"`
+
+#### Scenario: Public conversation IDs are rejected as FORBIDDEN
+
+- **GIVEN** `"conversations/public/id-1"` is a public conversation
+- **WHEN** the session bucket is `"my-bucket"` and the user sends `"conversations/public/id-1"`
+- **THEN** the item appears in `failed` with `code: "FORBIDDEN"`
+
+#### Scenario: Partial upstream failure returns 200 with mixed result
+
+- **GIVEN** the user owns `["conversations/b/id-1", "conversations/b/id-2"]` and DIAL Core deletes `id-1` but returns 5xx for `id-2`
+- **WHEN** `POST /api/v1/conversations/deletions` is called with both IDs
+- **THEN** the response is 200 with `{ requested: 2, deleted: 1, alreadyAbsent: 0, failed: [{ id: "conversations/b/id-2", code: "UPSTREAM_ERROR" }] }`
+
+#### Scenario: Complete upstream failure returns 200 with all items failed
+
+- **GIVEN** DIAL Core returns 5xx for every ID in the request
+- **WHEN** `POST /api/v1/conversations/deletions` is called with 3 IDs
+- **THEN** the response is 200 with `{ requested: 3, deleted: 0, alreadyAbsent: 0, failed: [<3 items with code UPSTREAM_ERROR>] }`
+
+#### Scenario: Pin state is cleaned up for deleted conversations
+
+- **GIVEN** `"conversations/b/id-1"` is successfully deleted from DIAL Core and was pinned
+- **WHEN** `POST /api/v1/conversations/deletions` is called
+- **THEN** `userConfigService.updatePin("conversations/b/id-1", false, ...)` is called (fire-and-forget; result does not affect the HTTP response)
+
+#### Scenario: Raw DIAL Core error details are not exposed
+
+- **GIVEN** DIAL Core returns an error response with a message containing bucket/token details
+- **WHEN** the item lands in `failed`
+- **THEN** the `ConversationDeletionFailureDto.code` is a stable application code (`UPSTREAM_ERROR`, `FORBIDDEN`, etc.) and no raw upstream message appears in the response body
+
+---
+
+### Requirement: Frontend wrappers in conversations.api.ts delegate to the generated client
+
+`apps/chat/src/server-api/conversations.api.ts` SHALL export two wrappers:
+
+- `deleteAllConversations(): Promise<ConversationDeletionResultDto>`, delegating to `conversationsApi.deleteAllConversations({ deleteAllConversationsBodyDto: { confirm: true } })`. `ConversationsContext` consumes it (as `apiDeleteAllConversations`) for the conversation panel menu.
+- `deleteConversations(ids: string[]): Promise<ConversationDeletionResultDto>`, delegating to `conversationsApi.deleteConversations({ deleteConversationsBodyDto: { ids } })`. `ConversationsContext.deleteConversations` consumes it (as `apiDeleteConversations`) for select-mode bulk delete. The wrapper itself does not chunk or deduplicate; the context sends at most 100 ids per call.
+
+The wrappers SHALL NOT call `base.ts` helpers or construct `/api/v1/...` strings directly.
+
+`apps/chat/src/server-api/api-client.ts` SHALL NOT change — the `conversationsApi` singleton already exists.
+
+#### Scenario: deleteAllConversations wrapper always sends confirm: true
+
+- **WHEN** `deleteAllConversations()` is called
+- **THEN** `conversationsApi.deleteAllConversations({ deleteAllConversationsBodyDto: { confirm: true } })` is called
+
+#### Scenario: deleteConversations wrapper forwards the ids
+
+- **WHEN** `deleteConversations(['conversations/b/id-1', 'conversations/b/id-2'])` is called
+- **THEN** `conversationsApi.deleteConversations({ deleteConversationsBodyDto: { ids: ['conversations/b/id-1', 'conversations/b/id-2'] } })` is called and its result is returned unchanged
+
+#### Scenario: No new base.ts endpoint entry
+
+- **WHEN** the wrapper is implemented
+- **THEN** `apps/chat/src/server-api/base.ts` does not gain a new `CONVERSATION_DELETIONS` constant or `del()`/`post()` call for the deletion endpoints
+
+---

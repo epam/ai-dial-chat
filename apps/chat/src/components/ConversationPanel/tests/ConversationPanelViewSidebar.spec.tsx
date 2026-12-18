@@ -207,6 +207,7 @@ vi.mock('@tabler/icons-react', () => ({
   IconDownload: () => null,
   IconFileArrowLeft: () => null,
   IconFileArrowRight: () => null,
+  IconListCheck: () => null,
   IconMessageCircle: () => null,
   IconPencilMinus: () => null,
   IconPin: () => null,
@@ -455,6 +456,7 @@ const mockCancelJob = vi.fn();
 const mockCancelImportJob = vi.fn();
 const mockExportSingle = vi.fn().mockResolvedValue(undefined);
 const mockExportAll = vi.fn().mockResolvedValue(undefined);
+const mockExportSelected = vi.fn().mockResolvedValue(undefined);
 const mockDismissJob = vi.fn();
 const mockRetryJob = vi.fn();
 const mockImportConversations = vi.fn().mockResolvedValue(undefined);
@@ -533,6 +535,7 @@ describe('ConversationPanelView', () => {
       jobs: [],
       exportSingle: mockExportSingle,
       exportAll: mockExportAll,
+      exportSelected: mockExportSelected,
       cancelJob: mockCancelJob,
       dismissJob: mockDismissJob,
       retryJob: mockRetryJob,

@@ -236,6 +236,7 @@ export const mockUiKit = async (importOriginal: ImportOriginal): ModuleMock => {
       items: Array<{
         key: string;
         label: ReactNode;
+        disabled?: boolean;
         onClick: () => void;
       }>;
     }) => {
@@ -247,7 +248,11 @@ export const mockUiKit = async (importOriginal: ImportOriginal): ModuleMock => {
           })}
           {isOpen &&
             items.map((item) => (
-              <button key={item.key} onClick={item.onClick}>
+              <button
+                key={item.key}
+                disabled={item.disabled}
+                onClick={item.onClick}
+              >
                 {item.label}
               </button>
             ))}
@@ -320,6 +325,7 @@ export const mockTablerIcons = () => ({
   IconDownload: () => null,
   IconFileArrowLeft: () => null,
   IconFileArrowRight: () => null,
+  IconListCheck: () => null,
   IconMessageCircle: () => null,
   IconPencilMinus: () => null,
   IconPin: () => null,

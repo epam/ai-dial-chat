@@ -277,9 +277,9 @@ When `item.iconTooltip` is provided and `item.isIconLoading` is `false` or `unde
 
 Row-level actions are wired in `ConversationPanelView` where `ConversationsContext` supplies the mutation methods.
 
-For owned, non-readonly conversations (`isReadonly: false`, `sharedWithMe: false`, `publishedWithMe: false`), `getActions` SHALL return, in order: `pin`/`unpin`, `rename`, `duplicate`, export (unless conversation export is hidden), `share` (only when `OverlayFeature.ConversationsSharing` is enabled; opens `ShareConversationPopoverContainer`), `publish` (when publishing is enabled and the conversation has no published folders) or `unpublish` (when publishing is enabled and it has published folders), `revoke-access` (when sharing is enabled and revoke is visible for the conversation), and `delete`.
+For owned, non-readonly conversations (`isReadonly: false`, `sharedWithMe: false`, `publishedWithMe: false`), `getActions` SHALL return, in order: `pin`/`unpin`, `rename`, `duplicate`, export (unless conversation export is hidden), `share` (only when `OverlayFeature.ConversationsSharing` is enabled; opens `ShareConversationPopoverContainer`), `publish` (when publishing is enabled and the conversation has no published folders) or `unpublish` (when publishing is enabled and it has published folders), `revoke-access` (when sharing is enabled and revoke is visible for the conversation), `select` ("Select"; turns select mode on with this row picked, and only for a row in the list the section selects from), and `delete`.
 
-Readonly conversations (readonly, shared-with-me, or published-with-me) SHALL receive `pin`/`unpin`, `duplicate`, and export (unless hidden); a shared-with-me row also gets `unshare` ("Remove from my list"). No `share` action is added for them.
+Readonly conversations (readonly, shared-with-me, or published-with-me) SHALL receive `pin`/`unpin`, `duplicate`, and export (unless hidden), and `select`; a shared-with-me row also gets `unshare` ("Remove from my list"). No `share` action is added for them.
 
 #### Scenario: Row actions trigger renders when getActions returns items
 
@@ -302,7 +302,7 @@ Readonly conversations (readonly, shared-with-me, or published-with-me) SHALL re
 
 - **GIVEN** a conversation row where `sharedWithMe` is `true`
 - **WHEN** the row's actions trigger is activated
-- **THEN** the dropdown includes pin/unpin, duplicate, export (unless hidden), and "Remove from my list"; no "Share" item is present
+- **THEN** the dropdown includes pin/unpin, duplicate, export (unless hidden), "Select" and "Remove from my list"; no "Share" item is present
 
 #### Scenario: Selecting Share opens the share popover
 
@@ -311,6 +311,12 @@ Readonly conversations (readonly, shared-with-me, or published-with-me) SHALL re
 - **THEN** `ShareConversationPopoverContainer` is rendered for that conversation
 
 ---
+
+#### Scenario: Select mode entry in the row menu
+
+- **GIVEN** a conversation row in the list the section selects from
+- **WHEN** the row's actions trigger is activated
+- **THEN** the dropdown includes a "Select" item above "Delete" (or above "Remove from my list" on a shared-with-me row), for an owned row and for a read-only row alike
 
 ### Requirement: Panel is responsive — persistent on desktop, drawer on mobile
 
@@ -849,6 +855,8 @@ Every label SHALL be a prop. The root SHALL carry the public class `dial-cp-list
 
 **RTL:** the controls use logical alignment, and no icon in the row is mirrored.
 
+**Select mode.** While `isSelectionMode` is set, the title button and the `actions` slot are replaced by the Select all checkbox, the selected count and an Exit selection button, as the `conversation-list-selection-mode` capability defines. The search toggle and filter trigger stay. Outside select mode the row is exactly as described above.
+
 #### Scenario: Search toggle moves focus into the field
 
 - **WHEN** the user activates the search toggle
@@ -858,6 +866,11 @@ Every label SHALL be a prop. The root SHALL carry the public class `dial-cp-list
 
 - **WHEN** the host passes no filter props
 - **THEN** no filter trigger renders
+
+#### Scenario: Select mode replaces the title and actions
+
+- **WHEN** `isSelectionMode` is set
+- **THEN** no title button and no `actions` content render, and the Select all checkbox, the count and the Exit selection button do
 
 ### Requirement: Rows offer an indicator variant
 
@@ -869,6 +882,8 @@ An `Indicator` row SHALL render:
 - no trailing unread dot.
 
 It SHALL still announce the visually hidden `unreadIndicatorLabel` when unread. Row and group-header heights SHALL follow the variant.
+
+In select mode (see `conversation-list-selection-mode`), an `Indicator` row of the main list shows the kit `CheckboxBox` in the 24px leading slot instead of the dot, and is a `role="checkbox"` button instead of a link. The semibold title and the visually hidden unread label stay, and the padding and heights below are unchanged. The gap between the checkbox box and the title is 8px (`gap-2`) instead of the 2px of the dot rows, so the 24px box does not touch the title.
 
 Per the Figma frame "Chat - Project - See all" (`ao2NXcmfF23QrZigbiHC8M`, node `17:14375`), an `Indicator` row SHALL have 8px inline padding on both sides (`ps-2`, and `pe-2` when it has no actions). The 24px dot slot therefore sits under the 8px-padded group label, and the title starts 34px from the row's inline start. While the actions trigger is shown, the end padding stays the `pe-9` that makes room for the trigger. `Avatar` rows keep `ps-3` and their current end padding. The other spacing of the sidebar already matches the design and SHALL stay as it is:
 
@@ -893,9 +908,16 @@ Per the Figma frame "Chat - Project - See all" (`ao2NXcmfF23QrZigbiHC8M`, node `
 - **WHEN** an `Indicator` row without actions renders
 - **THEN** its button has `ps-2` and `pe-2`, so the dot slot starts 8px from the row's inline start
 
+#### Scenario: Select mode swaps the dot for a checkbox
+
+- **WHEN** an unread `Indicator` row renders in select mode
+- **THEN** the leading slot shows a checkbox box instead of the dot, the title stays semibold, and the unread label is still announced
+
 ### Requirement: ConversationListSection joins the header and the list
 
 `@epam/ai-dial-conversation-panel` SHALL export `ConversationListSection`, which renders `ConversationListHeader` and an indicator-row `ConversationList` inside a `section` named by `labels.title`, and owns the search text, the search-open flag, the list-expanded flag and the active filter. It SHALL adopt `requestedFilter` whenever it changes, report the user's choice through `onFilterChange`, drop the filter trigger under `isFilterHidden`, remove `hiddenSources` from the list, render `headerActions` at the end of the header, merge `listClassName` onto the list root and carry the public class `dial-cp-list-section`. It SHALL NOT read feature keys, routes, i18n or session state.
+
+The section also owns the selected set of select mode, while the host owns the mode flag and the actions (`isSelectionMode`, `onSelectionModeChange`, `selectionActions`; see `conversation-list-selection-mode`). While select mode is active, `headerActions` is not rendered and the list is forced expanded; the previous expanded state comes back when the mode ends.
 
 #### Scenario: The section wires the header to the list
 
@@ -916,6 +938,13 @@ Per the Figma frame "Chat - Project - See all" (`ao2NXcmfF23QrZigbiHC8M`, node `
 
 - **WHEN** the list is collapsed and the user opens the search or types a query
 - **THEN** the list expands, so the filtered rows and the no-results state are visible
+
+#### Scenario: Select mode hides header actions and expands the list
+
+- **GIVEN** the list is collapsed
+- **WHEN** the host turns select mode on with at least one action
+- **THEN** the list is expanded and `headerActions` is not rendered
+- **AND** when the mode ends, the list is collapsed again and `headerActions` is back
 
 ### Requirement: Progressive conversation titles
 

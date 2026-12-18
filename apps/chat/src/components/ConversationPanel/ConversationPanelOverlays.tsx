@@ -21,6 +21,7 @@ import {
   ConversationPanelI18nKeys,
   ConversationUnpublishI18nKeys,
 } from '../../constants/translation-keys';
+import { useConversationBulkActions } from '../../hooks/conversation-panel/useConversationBulkActions';
 import { useConversationEditDialogs } from '../../hooks/conversation-panel/useConversationEditDialogs';
 import { useConversationSharingDialogs } from '../../hooks/conversation-panel/useConversationSharingDialogs';
 import { useConversationTransfer } from '../../hooks/conversation-panel/useConversationTransfer';
@@ -36,6 +37,7 @@ const PublishConversationPanelContainer = lazy(loadPublishConversationPanel);
 interface ConversationPanelOverlaysProps {
   transfer: ReturnType<typeof useConversationTransfer>;
   editDialogs: ReturnType<typeof useConversationEditDialogs>;
+  bulkDelete: ReturnType<typeof useConversationBulkActions>['bulkDelete'];
   sharingDialogs: ReturnType<typeof useConversationSharingDialogs>;
   deleteConfirmationLabels: ReturnType<typeof useDeleteConfirmationLabels>;
   pinnedProjectActionOverlay: ReturnType<
@@ -57,6 +59,7 @@ interface ConversationPanelOverlaysProps {
 const ConversationPanelOverlays: FC<ConversationPanelOverlaysProps> = ({
   transfer,
   editDialogs,
+  bulkDelete,
   sharingDialogs,
   deleteConfirmationLabels,
   pinnedProjectActionOverlay,
@@ -185,6 +188,23 @@ const ConversationPanelOverlays: FC<ConversationPanelOverlaysProps> = ({
         onClose={handleCloseDeleteDialog}
       >
         {deleteError && <ErrorMessageNotification message={deleteError} />}
+      </DeleteConfirmationDialog>
+
+      <DeleteConfirmationDialog
+        open={bulkDelete.isOpen}
+        title={bulkDelete.title}
+        names={bulkDelete.names}
+        isCountHidden
+        message={bulkDelete.message}
+        consequences={bulkDelete.consequences}
+        labels={bulkDelete.labels}
+        isLoading={bulkDelete.isRunning}
+        onConfirm={bulkDelete.onConfirm}
+        onClose={bulkDelete.onClose}
+      >
+        {bulkDelete.error && (
+          <ErrorMessageNotification message={bulkDelete.error} />
+        )}
       </DeleteConfirmationDialog>
 
       <UnpublishConfirmationDialog

@@ -4,7 +4,10 @@ import {
   RecipientsCountStatus,
   type RecipientsCountEntry,
 } from '../../../useShareRecipientsCount/useShareRecipientsCount';
-import { deriveConversationRowActionState } from '../deriveConversationRowActionState';
+import {
+  deriveConversationRowActionState,
+  isConversationReadonly,
+} from '../deriveConversationRowActionState';
 
 const resolvedRecipients = (count: number): RecipientsCountEntry => ({
   status: RecipientsCountStatus.Resolved,
@@ -67,5 +70,35 @@ describe('deriveConversationRowActionState', () => {
         status: RecipientsCountStatus.Unknown,
       }).isRevokeVisible,
     ).toBe(true);
+  });
+});
+
+describe('isConversationReadonly', () => {
+  it('is false for a conversation the user owns', () => {
+    expect(
+      isConversationReadonly({
+        sharedWithMe: false,
+        publishedWithMe: false,
+        isReadonly: false,
+      }),
+    ).toBe(false);
+  });
+
+  it.each([
+    { sharedWithMe: true, publishedWithMe: false, isReadonly: false },
+    { sharedWithMe: false, publishedWithMe: true, isReadonly: false },
+    { sharedWithMe: false, publishedWithMe: false, isReadonly: true },
+  ])(
+    'is true for a conversation that is read-only for the user: %j',
+    (item) => {
+      expect(isConversationReadonly(item)).toBe(true);
+    },
+  );
+
+  it('treats absent flags as not read-only', () => {
+    /* The DTO types the flags as required; a payload from an older backend may omit them. */
+    const itemWithoutFlags = {} as Parameters<typeof isConversationReadonly>[0];
+
+    expect(isConversationReadonly(itemWithoutFlags)).toBe(false);
   });
 });

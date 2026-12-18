@@ -14,6 +14,7 @@ export enum ExportFileNameKind {
   SingleConversation = 'chat_conversation',
   SingleConversationWithAttachments = 'chat_with_attachments',
   AllConversationsHistory = 'chat_conversations_history',
+  SelectedConversations = 'chat_selected_conversations',
 }
 
 /** Structured, translation-free error report for a transfer job. */
@@ -47,4 +48,6 @@ export interface ConversationTransferSuccessEvent {
   jobId: string;
   /** Conversation title(s) affected, when applicable. */
   titles?: string[];
+  /** How many conversations the delivered file holds, set by an export of picked conversations. */
+  count?: number;
 }

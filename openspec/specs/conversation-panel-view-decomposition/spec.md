@@ -3,7 +3,9 @@
 ## Purpose
 
 Which hook or component owns each flow of the conversation panel, the memo-boundary and `getActions`-stability constraints, and the rule that the view imports no server-api module.
+
 ## Requirements
+
 ### Requirement: Conversation panel concerns live in focused hooks and an overlay component
 
 `ConversationPanelView` (`apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx`) SHALL delegate its flows as follows:
@@ -14,7 +16,8 @@ Which hook or component owns each flow of the conversation panel, the memo-bound
 | `apps/chat/src/hooks/conversation-panel/useConversationEditDialogs.ts` | delete and rename confirm dialogs, their pending titles and confirm/close handlers, rename labels, AI title generation |
 | `apps/chat/src/hooks/conversation-panel/useConversationSharingDialogs.ts` | unshare, revoke and unpublish confirm dialogs, the selected unpublish folder, share-popup and publish-panel state, recipient counts (`shareApi`), publish history, and their confirm/close handlers (`discardSharedCatalogItem`, `revokeSharedAccess`, `unpublishConversation`) |
 | `apps/chat/src/hooks/conversation-panel/useConversationRowActions.tsx` | `getActions`, `handleActionMenuOpen`, `handleMoveConversation`, `rowActionsTriggerRef`, `panelActiveConversationIdRef` |
-| `apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx` | the overlays portalled to `document.body`: hidden import input, the `z-51` `TransferQueue` wrapper, the five dialogs, `PinnedProjectActionOverlays`, the rename popup, the share popup, the lazy publish panel |
+| `apps/chat/src/hooks/conversation-panel/useConversationBulkActions.tsx` | select mode: `isSelectionMode` and its handlers, the memoized `selectionActions` (Export, Delete), and the bulk delete confirm dialog with its confirm/close handlers, outcome notifications and navigation (see `conversation-bulk-actions`) |
+| `apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx` | the overlays portalled to `document.body`: hidden import input, the `z-51` `TransferQueue` wrapper, the five dialogs plus the bulk delete dialog, `PinnedProjectActionOverlays`, the rename popup, the share popup, the lazy publish panel |
 
 `ConversationPanelView.tsx` SHALL keep:
 
@@ -32,7 +35,7 @@ The split SHALL NOT change:
 - any prop, DOM node, portal target, i18n key, notification or navigation;
 - feature-flag gating or the order of upstream requests.
 
-It introduces no endpoint, cache, feature gate or telemetry.
+It introduces no endpoint, cache, feature gate or telemetry. (The select-mode hook added later by `conversation-bulk-actions` adds props, i18n keys and notifications of its own. The no-change rule above covers the split only.)
 
 #### Scenario: Existing panel specs pass unchanged
 
@@ -82,4 +85,3 @@ Splitting SHALL NOT drop, rename or weaken a case. The seven files together exec
 
 - **WHEN** a developer changes the revoke-access flow in `useConversationSharingDialogs`
 - **THEN** the view-level revoke cases are in `ConversationPanelView.sharing.spec.tsx`, and no spec file in the folder exceeds about 700 lines
-

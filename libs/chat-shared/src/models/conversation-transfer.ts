@@ -8,10 +8,11 @@ export enum ConversationTransferJobStatus {
   Canceled = 'canceled',
 }
 
-/** Whether a transfer job's subject is a single named conversation or the whole history. */
+/** Whether a transfer job's subject is a single named conversation, the whole history or a picked set of conversations. */
 export enum ConversationTransferSubjectKind {
   Single = 'single',
   All = 'all',
+  Selected = 'selected',
 }
 
 /** What a transfer job operates on — structured data, never pre-rendered translated text. */
@@ -23,7 +24,12 @@ export type ConversationTransferSubject =
       /** Folder breadcrumb the conversation originated from, if nested. */
       sourceBreadcrumb?: string;
     }
-  | { kind: ConversationTransferSubjectKind.All };
+  | { kind: ConversationTransferSubjectKind.All }
+  | {
+      kind: ConversationTransferSubjectKind.Selected;
+      /** How many conversations the user picked. */
+      count: number;
+    };
 
 /** Reason a transfer job failed. Translation-free; hosts map each member to their own copy. */
 export enum ConversationTransferErrorCode {
@@ -41,6 +47,8 @@ export enum ConversationTransferErrorCode {
  */
 export enum ConversationTransferWarningCode {
   AttachmentSkipped = 'attachmentSkipped',
+  /** Some of the picked conversations could not be read and are missing from the delivered file. */
+  ConversationSkipped = 'conversationSkipped',
 }
 
 /** What one unit of a transfer job's discoverable work represents. */

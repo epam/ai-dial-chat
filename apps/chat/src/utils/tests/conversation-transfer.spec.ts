@@ -1,8 +1,13 @@
+import { ConversationTransferErrorCode } from '@epam/ai-dial-chat-shared';
 import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConversationImportI18nKeys } from '../../constants/translation-keys';
+import {
+  ConversationExportI18nKeys,
+  ConversationImportI18nKeys,
+} from '../../constants/translation-keys';
 import {
   formatTransferNameList,
+  getExportFailureToastKey,
   TRANSFER_NAME_LIST_LIMIT,
 } from '../conversation-transfer';
 
@@ -56,5 +61,31 @@ describe('formatTransferNameList', () => {
         count: 7,
       },
     );
+  });
+});
+
+describe('getExportFailureToastKey', () => {
+  it('uses the generic message for a failure that names no conversation', () => {
+    expect(
+      getExportFailureToastKey(ConversationTransferErrorCode.NotFound, false),
+    ).toBe(ConversationExportI18nKeys.FailedAll);
+    expect(
+      getExportFailureToastKey(ConversationTransferErrorCode.Unknown, false),
+    ).toBe(ConversationExportI18nKeys.FailedAll);
+  });
+
+  it('names the conversation when the failure carries a title', () => {
+    expect(
+      getExportFailureToastKey(ConversationTransferErrorCode.Unknown, true),
+    ).toBe(ConversationExportI18nKeys.FailedSingle);
+  });
+
+  it('says the file is too large for a titled oversized export', () => {
+    expect(
+      getExportFailureToastKey(
+        ConversationTransferErrorCode.FileTooLarge,
+        true,
+      ),
+    ).toBe(ConversationExportI18nKeys.FailedSingleTooLarge);
   });
 });

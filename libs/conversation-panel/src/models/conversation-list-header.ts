@@ -1,6 +1,7 @@
 import type { FilterTab } from '@epam/ai-dial-chat-shared';
 import type { ReactNode } from 'react';
 import type { ConversationTypeFilter } from '../types/conversation-kind';
+import type { ConversationSelectionState } from './conversation-selection';
 import type { FilterLabels } from './panel-props';
 
 /** Localised labels for `ConversationListHeader`. */
@@ -17,6 +18,12 @@ export interface ConversationListHeaderLabels {
   filterLabels: FilterLabels;
   /** Description announced on the filter trigger while a filter is applied. Defaults to `'Filters applied'`. */
   filterActiveLabel?: string;
+  /** Accessible name of the Select all checkbox in select mode. Defaults to `'Select all'`. */
+  selectAllLabel?: string;
+  /** Builds the visible selected-count text of select mode. Defaults to `` (count) => `${count} selected` ``. */
+  selectedCountLabel?: (count: number) => string;
+  /** Accessible name of the button that leaves select mode. Defaults to `'Cancel selection'`. */
+  exitSelectionLabel?: string;
 }
 
 /** Color overrides for `ConversationListHeader`, applied as CSS custom properties on its root. */
@@ -77,8 +84,16 @@ export interface ConversationListHeaderProps {
   onTypeFilterChange?: (type: ConversationTypeFilter) => void;
   /** Filter options to omit from the menu (see `ConversationListProps.hiddenSources`). */
   hiddenSources?: FilterTab[];
-  /** Extra controls rendered after the filter trigger, e.g. an overflow menu. */
+  /** Extra controls rendered after the filter trigger, e.g. an overflow menu. Not rendered in select mode. */
   actions?: ReactNode;
+  /** Replaces the title and `actions` with Select all, the selected count and an Exit button. Defaults to `false`. */
+  isSelectionMode?: boolean;
+  /** State of the Select all checkbox and the count; read only in select mode. */
+  selectionState?: ConversationSelectionState;
+  /** Called when the Select all checkbox is activated. */
+  onToggleSelectAll?: () => void;
+  /** Called when the Exit selection button is activated. */
+  onExitSelection?: () => void;
   /** Color and typography overrides. */
   styles?: ConversationListHeaderStyles;
   /** Extra class name(s) merged onto the header root. */

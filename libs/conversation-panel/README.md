@@ -353,6 +353,127 @@ and `styles.header` / `styles.list` to the matching component. `listClassName`
 is merged onto the list root, for a host anchor. The section fills the height
 its parent gives it, with the list scrolling inside.
 
+### Select mode
+
+`ConversationListSection` can turn its rows into checkboxes so a user picks
+several conversations and runs a bulk action on them. The host owns the mode
+flag and passes the list of actions as a prop, so changing which actions exist
+means changing that array and nothing in this package. The library ships no
+default list: it cannot know what an action does, so without a non-empty
+`selectionActions` the section renders exactly as before.
+
+```tsx
+import { FilterTab } from '@epam/ai-dial-chat-shared';
+import {
+  ConversationListSection,
+  ConversationSelectionActionVariant,
+  type ConversationSelectionAction,
+} from '@epam/ai-dial-conversation-panel';
+import { useMemo, useState } from 'react';
+
+const [isSelecting, setIsSelecting] = useState(false);
+
+const selectionActions = useMemo<ConversationSelectionAction[]>(
+  () => [
+    {
+      key: 'export',
+      label: 'Export',
+      onAction: (items) => exportConversations(items.map(({ id }) => id)),
+    },
+    {
+      key: 'delete',
+      label: 'Delete',
+      variant: ConversationSelectionActionVariant.Danger,
+      isApplicable: (item) => item.source !== FilterTab.Shared,
+      onAction: (applicable, selected) =>
+        confirmDelete(applicable, selected.length - applicable.length),
+    },
+  ],
+  [],
+);
+
+<ConversationListSection
+  conversations={conversations}
+  labels={labels}
+  onSelectConversation={openConversation}
+  isSelectionMode={isSelecting}
+  onSelectionModeChange={setIsSelecting}
+  selectionActions={selectionActions}
+/>;
+```
+
+Here Delete applies only to conversations that are not shared with the user;
+Export applies to every selected row.
+
+While the mode is on:
+
+- The header shows a Select all checkbox (checked, mixed or unchecked), the
+  count and an Exit button. `headerActions` is not rendered and the list is
+  expanded; the previous state returns when the mode ends. Search and filter
+  stay, and Select all covers the rows the current search and filters show.
+- Each row of the main list is a `role="checkbox"` button that toggles on
+  click or Space and never opens the conversation. Row menus and drag-and-drop
+  are off, and pinned project rows are dimmed and inert.
+- A bar below the list renders each action as a kit `Button` (outlined; neutral
+  or danger by `variant`). Up to two actions sit side by side; with three or
+  more the first stays and the others go into a `More actions` menu. An action
+  is disabled when no selected row passes its `isApplicable`, with a tooltip
+  explaining why once rows are selected, and while `isLoading`.
+- The picked rows are kept while search or filters hide them, dropped when
+  they leave `conversations`, and cleared when the mode ends. The count always
+  includes hidden picks.
+- Escape and the Exit button call `onSelectionModeChange(false)`. Focus moves to
+  Select all on entry and back to the header title on exit. A polite live region
+  announces the count after each change.
+- The library never clears the selection or leaves the mode after an action; the
+  host does that by setting `isSelectionMode` to `false`.
+
+To start the mode with rows already picked, for example from a row's own menu,
+pass `initialSelectedIds` together with `isSelectionMode={true}`. The ids are
+applied once each time the mode turns on, before the first paint; changing the
+prop while the mode is on does nothing, an id missing from `conversations` is
+dropped, and leaving the mode empties the selection, so the next entry without
+ids starts with nothing picked. `onSelectionModeChange` has the signature
+`(isSelectionMode: boolean, initialSelectedIds?: string[]) => void`: Exit and
+Escape call it with `false` alone, and the host applies a `true` request by
+storing the ids and passing them back as `initialSelectedIds`.
+
+A long touch on a conversation row is a second way in, for touch screens. Outside
+select mode, a touch that stays on a row for 500 ms without moving more than
+10 px calls `onSelectionModeChange(true, [id])`, so a host that applies it as
+above starts the mode with that row picked. The gesture works only while the host
+could start the mode: `selectionActions` is non-empty, `isLoading` is not
+`true` and the mode is off. Touch pointers only: a held mouse button, a pen and
+a keyboard do nothing. The click or context menu the browser then sends for that
+touch is swallowed, so the held row neither opens nor shows its link menu, and
+the same touch cannot toggle the row it has just picked. A scroll, a tap or the
+start of a drag cancels the hold. The gesture is a shortcut: offer the same entry
+from the row's own menu with the callback above, and do not rely on it alone.
+Ctrl, Cmd and Shift clicks never enter select mode, because rows are links
+and those modifiers open them in a new tab or window.
+
+New labels (all optional, with English defaults): `selectAllLabel`
+(`'Select all'`), `selectedCountLabel` (a function of the count; default `'N selected'`),
+`exitSelectionLabel` (`'Cancel selection'`), `selectionActionsLabel`
+(`'Selection actions'`), `moreSelectionActionsLabel` (`'More actions'`) and
+`selectionActionUnavailableLabel` (`'Not available for the selected chats'`).
+`styles.list.colors.itemSelected` (`--cp-item-selected`, default
+`--bg-control-accent-alpha-active`) tints a selected row, and
+`styles.selectionBar.colors` sets the bar's `border` (`--cp-selection-bar-border`,
+default `--stroke-tertiary`) and `background` (`--cp-selection-bar-bg`,
+default `transparent`).
+
+`ConversationList` reports the ids it shows under the current search, filters and
+`hiddenSources` through `onMatchingConversationIdsChange(ids)`. Select all covers exactly
+those rows.
+
+`ConversationList` renders select mode too, for a host that composes it without
+`ConversationListSection`. It takes `isSelectionMode`, `selectedIds` (a
+`ReadonlySet<string>` of conversation ids) and `onToggleSelected(id)`, and the host
+keeps the selection itself. Its optional `onRowLongPress(id)` is the long-press
+callback described above; pass a stable function, as the list is memoized. The header, the Select all control and the action bar
+belong to the section.
+
 ### Pinned projects
 
 `pinnedProjects` (on `ConversationList`, `ConversationListSection` and
@@ -654,6 +775,8 @@ CONVERSATION_PANEL_CLASS.search; // 'dial-cp-search'
 | `dial-cp-list`            | The root of the list rendered by `ConversationList` |
 | `dial-cp-list-header`     | The row rendered by `ConversationListHeader`        |
 | `dial-cp-list-section`    | The root of `ConversationListSection`               |
+| `dial-cp-selection-bar`   | The select-mode action bar below the list           |
+| `dial-cp-row-checkbox`    | The checkbox button a row becomes in select mode    |
 
 The panel renders inside `SidebarPanel`, so `dial-sb-aside` and
 `dial-sb-header` from `@epam/ai-dial-sidebar` are available on the surrounding
@@ -724,6 +847,15 @@ ConversationRowVariant.Avatar; // 'avatar' — avatar or leadingIcon, trailing u
 ConversationRowVariant.Indicator; // 'indicator' — leading status dot, no avatar
 ```
 
+`ConversationSelectionActionVariant` is owned by this package:
+
+```tsx
+import { ConversationSelectionActionVariant } from '@epam/ai-dial-conversation-panel';
+
+ConversationSelectionActionVariant.Default; // 'default' — neutral outlined button
+ConversationSelectionActionVariant.Danger; // 'danger' — danger outlined button
+```
+
 ## Types
 
 ```tsx
@@ -749,6 +881,9 @@ import type {
   ConversationListSectionProps,
   ConversationListSectionLabels,
   ConversationListSectionStyles,
+  ConversationSelectionAction,
+  ConversationSelectionBarColors,
+  ConversationSelectionState,
   FilterLabels,
   PinnedProjectGroup,
   PinnedProjects,
@@ -762,6 +897,13 @@ import type {
 `activeProjectId?`, `conversationRowVariant?`, `isLoading?`, `loadingCount?`) are described under [Pinned projects](#pinned-projects) and the list's loading section.
 `ConversationGroupLimit` (`limit`, `isLimited`, `onToggle`) is described under
 [Group limits](#group-limits).
+
+`ConversationSelectionAction` (`key`, `label`, `icon?`, `variant?`, `isApplicable?`,
+`onAction`) is described under [Select mode](#select-mode).
+`ConversationSelectionState` (`selectedCount`, `isAllSelected`,
+`isPartiallySelected`, `isDisabled`) is what the section hands
+`ConversationListHeader` through `selectionState`, which a host composing the header
+itself passes together with `isSelectionMode`, `onToggleSelectAll` and `onExitSelection`.
 
 ### ConversationItem
 

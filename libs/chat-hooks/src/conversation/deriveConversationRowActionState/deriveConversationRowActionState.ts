@@ -27,6 +27,14 @@ export interface ConversationRowActionState {
   isUnpublishApplicable: boolean;
 }
 
+/** Returns `true` when the conversation is read-only for the user: explicitly read-only, shared with them, or published to them. Such a row offers no delete. */
+export const isConversationReadonly = (
+  item: Pick<
+    ConversationListItemDto,
+    'sharedWithMe' | 'publishedWithMe' | 'isReadonly'
+  >,
+): boolean => !!(item.isReadonly || item.sharedWithMe || item.publishedWithMe);
+
 /**
  * Derives the row-action visibility state for a single conversation item.
  *
@@ -48,11 +56,7 @@ export const deriveConversationRowActionState = (
   publishHistory: PublishHistoryEntry[] | undefined,
   recipients: RecipientsCountEntry,
 ): ConversationRowActionState => {
-  const isReadonly = !!(
-    item.isReadonly ||
-    item.sharedWithMe ||
-    item.publishedWithMe
-  );
+  const isReadonly = isConversationReadonly(item);
 
   /*
    * Deduplicated: history may list one entry per publication event, so a

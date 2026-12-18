@@ -1077,6 +1077,49 @@ describe('ConversationList', () => {
  * Virtual rows for `items`: 0 Pinned header, 1 c4, 2 My chats header, 3 c1,
  * 4 c2, 5 Shared header, 6 c3, 7 c5, 8 Organization header, 9 c6.
  */
+describe('ConversationList — matching conversation IDs', () => {
+  it('reports the ids the search and hidden sources leave, including a retained open chat', () => {
+    const onMatchingConversationIdsChange = vi.fn();
+    const props = {
+      ...BASE_PROPS,
+      activeConversationId: 'c1',
+      preserveActiveSearchResult: true,
+      searchQuery: 'chat',
+      hiddenSources: [FilterTab.Organization],
+      onMatchingConversationIdsChange,
+    };
+    const { rerender } = render(
+      <ConversationList {...props} conversations={items} />,
+    );
+
+    expect(onMatchingConversationIdsChange).toHaveBeenLastCalledWith([
+      'c1',
+      'c2',
+      'c3',
+      'c4',
+      'c5',
+    ]);
+
+    /* The open chat stops matching the query after a rename, but the list keeps its row. */
+    rerender(
+      <ConversationList
+        {...props}
+        conversations={items.map((item) =>
+          item.id === 'c1' ? { ...item, title: 'Current name' } : item,
+        )}
+      />,
+    );
+
+    expect(onMatchingConversationIdsChange).toHaveBeenLastCalledWith([
+      'c1',
+      'c2',
+      'c3',
+      'c4',
+      'c5',
+    ]);
+  });
+});
+
 describe('ConversationList — visible conversation IDs', () => {
   afterEach(() => {
     renderedRange.current = null;

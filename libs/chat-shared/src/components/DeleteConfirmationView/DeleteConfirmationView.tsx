@@ -51,6 +51,8 @@ export interface DeleteConfirmationViewProps {
   consequences?: string[];
   /** Palette of the identity card. Defaults to `undefined`, a neutral card; `ConfirmationPopupVariant.Danger` tints it red. */
   identityVariant?: ConfirmationPopupVariant;
+  /** Hides the identity card of a multi-item delete, for a host whose title or message already states the count. A single name still gets its card. Defaults to `false`. */
+  isCountHidden?: boolean;
   /** Maximum number of names listed for a multi-item delete. Defaults to `DELETE_CONFIRMATION_MAX_LISTED_NAMES` (10). */
   maxListedNames?: number;
   /** User-visible strings. */
@@ -73,6 +75,7 @@ export const DeleteConfirmationView: FC<DeleteConfirmationViewProps> = ({
   message,
   consequences = [],
   identityVariant,
+  isCountHidden = false,
   maxListedNames = DELETE_CONFIRMATION_MAX_LISTED_NAMES,
   labels,
   styles: stylesProp,
@@ -99,29 +102,33 @@ export const DeleteConfirmationView: FC<DeleteConfirmationViewProps> = ({
     />
   );
 
+  const renderIdentity = () => {
+    if (isCountHidden && !isSingle) return undefined;
+    if (identityVariant == null) {
+      return <ResourceSummary>{identityRow}</ResourceSummary>;
+    }
+    return (
+      <ConfirmationIdentityCard
+        variant={identityVariant}
+        styles={{
+          colors: {
+            background: viewColors.cardBackground,
+            dangerBackground: viewColors.cardDangerBackground,
+            dangerBorder: viewColors.cardDangerBorder,
+          },
+        }}
+      >
+        {identityRow}
+      </ConfirmationIdentityCard>
+    );
+  };
+
   return (
     <ConfirmationView
       variant={ConfirmationPopupVariant.Danger}
       messageClassName={messageClassName}
       styles={{ colors: viewColors }}
-      identity={
-        identityVariant == null ? (
-          <ResourceSummary>{identityRow}</ResourceSummary>
-        ) : (
-          <ConfirmationIdentityCard
-            variant={identityVariant}
-            styles={{
-              colors: {
-                background: viewColors.cardBackground,
-                dangerBackground: viewColors.cardDangerBackground,
-                dangerBorder: viewColors.cardDangerBorder,
-              },
-            }}
-          >
-            {identityRow}
-          </ConfirmationIdentityCard>
-        )
-      }
+      identity={renderIdentity()}
       message={message}
       details={
         listedNames.length > 0 && (
