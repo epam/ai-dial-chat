@@ -68,7 +68,7 @@ describe('buildManagedConfigSchema', () => {
     expect(schema['$schema']).toBe(
       'https://json-schema.org/draft/2020-12/schema',
     );
-    expect(schema['$id']).toBe('urn:dial:ai-dial-chat:managed-config:1.3.0');
+    expect(schema['$id']).toBe('urn:dial:ai-dial-chat:managed-config:1.4.0');
     expect(managedConfigSchemaId('2.3.4')).toBe(
       'urn:dial:ai-dial-chat:managed-config:2.3.4',
     );
@@ -88,7 +88,7 @@ describe('buildManagedConfigSchema', () => {
     }
   });
 
-  it('exports exactly the 1.2.0 managed keys and feature, in display order', () => {
+  it('exports exactly the 1.4.0 managed keys and feature, in display order', () => {
     const schema = generate();
     expect(Object.keys(propertiesOf(schema, 'config'))).toEqual([
       'announcement.title',
@@ -105,6 +105,8 @@ describe('buildManagedConfigSchema', () => {
       'fileManager.availableTabs',
       'usageLimits.warningThresholdPercent',
       'usageLimits.spendingLimitsMode',
+      'accountMenu.applications',
+      'accountMenu.resources',
     ]);
     expect(Object.keys(propertiesOf(schema, 'features'))).toEqual([
       'features.usageLimitsControl',
@@ -263,13 +265,13 @@ describe('buildManagedConfigSchema', () => {
     expect(index).toMatchObject({
       format: 'dial-managed-config-schema-index@1',
       appId: 'ai-dial-chat',
-      current: '1.3.0',
+      current: '1.4.0',
       supported: SUPPORTED_MANAGED_CONFIG_SCHEMA_VERSIONS,
     });
     expect(index.versions).toEqual([
       {
-        schemaVersion: '1.3.0',
-        file: 'ai-dial-chat-1.3.0.json',
+        schemaVersion: '1.4.0',
+        file: 'ai-dial-chat-1.4.0.json',
         schemaSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
         canonicalBytes: canonicalByteLength(artifact.schema),
       },

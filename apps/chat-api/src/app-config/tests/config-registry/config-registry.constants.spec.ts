@@ -352,8 +352,11 @@ const ENVIRONMENT_VARIABLE_NAMES: readonly string[] = [
 
 /* Schema 1.2.0 adds the welcome text, the File Manager tabs, the two usage
  * values and features.usageLimitsControl, the only managed feature, to the
- * 1.1.0 announcements, celebrations and onboarding tour. */
-const MANAGED_1_2_0_KEYS = [
+ * 1.1.0 announcements, celebrations and onboarding tour. Schema 1.4.0 adds the
+ * two account menu lists. */
+const MANAGED_1_4_0_KEYS = [
+  'accountMenu.applications',
+  'accountMenu.resources',
   'announcement.description',
   'announcement.items',
   'announcement.title',
@@ -408,9 +411,9 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('declares exactly the 58 known keys: 15 managed, 34 local-only and 9 eligible', () => {
-    expect(CONFIG_DEFINITIONS).toHaveLength(58);
-    expect(managed).toHaveLength(15);
+  it('declares exactly the 60 known keys: 17 managed, 34 local-only and 9 eligible', () => {
+    expect(CONFIG_DEFINITIONS).toHaveLength(60);
+    expect(managed).toHaveLength(17);
     expect(
       CONFIG_DEFINITIONS.filter((d) => localOnlyReasonOf(d) !== undefined),
     ).toHaveLength(34);
@@ -458,8 +461,8 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     }
   });
 
-  it('manages exactly the 1.2.0 keys', () => {
-    expect(managed.map((d) => d.key).sort()).toEqual(MANAGED_1_2_0_KEYS);
+  it('manages exactly the 1.4.0 keys', () => {
+    expect(managed.map((d) => d.key).sort()).toEqual(MANAGED_1_4_0_KEYS);
   });
 
   it('manages features.usageLimitsControl as the only managed feature', () => {

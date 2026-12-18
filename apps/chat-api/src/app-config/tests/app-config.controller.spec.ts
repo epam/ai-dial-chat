@@ -881,7 +881,7 @@ describe('AppConfigController managed configuration (integration)', () => {
         instanceId: 'chat-dev',
         state: 'fresh',
         revisionId: '20261120T095500000Z-0123456789abcdef',
-        schemaVersion: '1.3.0',
+        schemaVersion: '1.4.0',
         publishedAt: '2026-11-20T09:55:00.000Z',
       },
     });
@@ -891,6 +891,119 @@ describe('AppConfigController managed configuration (integration)', () => {
         ttl: 60_000,
       },
     ]);
+  });
+
+  describe('account menu lists', () => {
+    const APPLICATION = {
+      label: 'Application A',
+      href: 'https://app-a.example.com/',
+      icon: 'apps',
+      opensInNewTab: true,
+    };
+    const RESOURCE = {
+      label: 'Documentation',
+      href: 'https://docs.example.com/',
+    };
+    const ACTIVE = {
+      ...MANAGED,
+      MANAGED_CONFIG_MODE: 'active',
+      MANAGED_CONFIG_ACTIVE_KEYS:
+        'accountMenu.applications,accountMenu.resources',
+    };
+    const respondMenu = (fake: FakeReader) => {
+      fake.respondAlways(
+        'chat-dev',
+        candidate({
+          payload: {
+            config: {
+              'accountMenu.applications': [APPLICATION],
+              'accountMenu.resources': [RESOURCE],
+            },
+            features: {},
+          },
+        }),
+      );
+      fake.respondAlways('launchpad-dev', {
+        kind: RuntimeReadKind.Candidate,
+        body: LAUNCHPAD_BODY,
+      });
+    };
+
+    it('delivers the published lists inside customVariables for ai-dial-chat only', async () => {
+      const { server } = await buildManagedApp(ACTIVE, respondMenu);
+      const expected = {
+        launchpad: {
+          version: 1,
+          accountMenu: { applications: [APPLICATION], resources: [RESOURCE] },
+        },
+      };
+
+      const chat = await request(server)
+        .get('/v1/client-config?appId=ai-dial-chat')
+        .expect(200);
+      expect(chat.body.config.customVariables).toEqual(expected);
+
+      /* Like every managed key, the published value feeds only the
+       * ai-dial-chat application; another served identifier sees the
+       * environment and the defaults. */
+      const other = await request(server)
+        .get('/v1/client-config?appId=launchpad')
+        .expect(200);
+      expect(other.body.config.customVariables).toEqual({});
+    });
+
+    it('keeps the lists out of the response while the keys are not active', async () => {
+      const { server } = await buildManagedApp(
+        { ...ACTIVE, MANAGED_CONFIG_ACTIVE_KEYS: 'onboarding.hints' },
+        respondMenu,
+      );
+      const response = await request(server)
+        .get('/v1/client-config?appId=ai-dial-chat')
+        .expect(200);
+      expect(response.body.config.customVariables).toEqual({});
+    });
+
+    it('lets the environment list win and fills the other from the published value', async () => {
+      const environment = [
+        { label: 'From environment', href: 'https://env.example.com/' },
+      ];
+      const { server } = await buildManagedApp(
+        {
+          ...ACTIVE,
+          CUSTOM_CLIENT_VARIABLES: JSON.stringify({
+            supportUrl: 'https://example.com/help',
+            launchpad: {
+              version: 1,
+              accountMenu: { applications: environment },
+            },
+          }),
+        },
+        respondMenu,
+      );
+      const response = await request(server)
+        .get('/v1/client-config?appId=ai-dial-chat')
+        .expect(200);
+      expect(response.body.config.customVariables).toEqual({
+        supportUrl: 'https://example.com/help',
+        launchpad: {
+          version: 1,
+          accountMenu: { applications: environment, resources: [RESOURCE] },
+        },
+      });
+    });
+
+    it('returns the environment value unchanged when the managed mode is off', async () => {
+      const value = {
+        launchpad: { version: 1, accountMenu: { resources: [RESOURCE] } },
+      };
+      const { server } = await buildManagedApp({
+        CUSTOM_CLIENT_VARIABLES: JSON.stringify(value),
+      });
+      const response = await request(server)
+        .get('/v1/client-config?appId=ai-dial-chat')
+        .expect(200);
+      expect(response.body.config.customVariables).toEqual(value);
+    });
   });
 
   it('delivers the published tour in order, normalized like the environment value', async () => {

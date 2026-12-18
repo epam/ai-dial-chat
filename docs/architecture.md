@@ -409,8 +409,9 @@ build.
 The sidebar's user menu is the kit `UserMenu` (`@epam/ai-dial-ui-kit` 0.17.8+),
 fed by `useAccountMenu`: the header shows the name and email; the product and
 help link sections come from `customVariables.launchpad.accountMenu` in the
-client config (the contract shared with the other DIAL applications,
-parsed by `utils/account-menu.ts`; a link to Chat's own origin is skipped); then
+client config (the contract shared with the other DIAL applications, filled
+from `CUSTOM_CLIENT_VARIABLES` or from the managed `accountMenu.*` keys of
+schema 1.4.0, parsed by `utils/account-menu.ts`; a link to Chat's own origin is skipped); then
 Settings and Reset tour; then an Appearance submenu over the theme options
 (hidden with fewer than two themes or under `hide-user-settings`); then Log out.
 The language and keyboard-shortcut choices live only in Settings → Preferences,

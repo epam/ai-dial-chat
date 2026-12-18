@@ -36,7 +36,7 @@ The menu SHALL show, top to bottom: the kit's identity header (name and email); 
 
 ### Requirement: Product and help links come from the client config
 
-The contract is implemented by `toAccountMenuSections` (`apps/chat/src/utils/account-menu.ts`) and exposed as `useAppConfig().config.accountMenuSections`, SHALL read `customVariables.launchpad.accountMenu` of the client config (`CUSTOM_CLIENT_VARIABLES`, forwarded unchanged by the BFF), the same value the other DIAL applications read:
+The contract is implemented by `toAccountMenuSections` (`apps/chat/src/utils/account-menu.ts`) and exposed as `useAppConfig().config.accountMenuSections`, SHALL read `customVariables.launchpad.accountMenu` of the client config (`CUSTOM_CLIENT_VARIABLES`, forwarded by the BFF, which merges the managed `accountMenu.applications` and `accountMenu.resources` lists into it when managed config supplies them), the same value the other DIAL applications read:
 
 - Only `launchpad.version === 1` with an `accountMenu` object counts; anything else yields no links.
 - `applications` then `resources` become two sections; the first 20 valid entries of each list are kept and an invalid entry takes no place.
