@@ -119,6 +119,16 @@ i18n keys: `navigation.resetTour`
 
 The menu SHALL NOT offer language or Send-on-Enter submenus: both live only in Settings → Preferences, where the language row appears once a second locale ships. It SHALL NOT show the budget package caption under the name. `OverlayFeature.HideUserMenuIdentity` is deprecated and no longer changes the menu, because the kit always draws its header; the feature name remains accepted so existing overlay hosts keep working (see `ui-feature-toggles`).
 
+#### Scenario: Preferences-only choices and the budget caption are absent
+- **WHEN** a signed-in user opens the account menu
+- **THEN** no language or Send-on-Enter submenu is offered
+- **AND** no budget package caption is shown under the user's name
+
+#### Scenario: The deprecated identity feature leaves the header visible
+- **GIVEN** an overlay host supplies `hide-user-menu-identity` and the account menu is otherwise enabled
+- **WHEN** the user opens the account menu
+- **THEN** the kit's identity header is still shown
+
 ### Requirement: Logout confirmation modal
 
 `LogoutConfirmationModal` SHALL render a `ConfirmationPopup` with these props:

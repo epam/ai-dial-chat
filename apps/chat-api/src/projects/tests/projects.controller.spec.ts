@@ -565,8 +565,24 @@ describe('ProjectsController (integration)', () => {
     it('lists the outputs newest first with a no-store cache header', async () => {
       const outputs = {
         items: [
-          { name: 'summary.md', updatedAt: 300, author: 'Jane Doe' },
-          { name: 'report.pdf', updatedAt: 100, author: 'Jane Doe' },
+          {
+            name: 'summary.md',
+            path: 'run-1/summary.md',
+            updatedAt: 300,
+            author: 'Jane Doe',
+          },
+          {
+            name: 'summary.md',
+            path: 'run-2/summary.md',
+            updatedAt: 200,
+            author: 'Jane Doe',
+          },
+          {
+            name: 'report.pdf',
+            path: 'report.pdf',
+            updatedAt: 100,
+            author: 'Jane Doe',
+          },
         ],
       };
       artifactsListService.listArtifacts.mockResolvedValue(outputs);
@@ -585,14 +601,30 @@ describe('ProjectsController (integration)', () => {
       );
     });
 
-    it("lets a reader list the outputs of another user's project", async () => {
+    it('returns an empty no-store list when no visible artifacts remain', async () => {
       artifactsListService.listArtifacts.mockResolvedValue({ items: [] });
       app = await buildApp(service);
 
-      await request(app.getHttpServer())
+      const res = await request(app.getHttpServer())
+        .get(artifactsUrl(PROJECT_ID))
+        .expect(200);
+
+      expect(res.body).toEqual({ items: [] });
+      expect(res.headers['cache-control']).toBe('private, no-store');
+    });
+
+    it("lets a reader list the outputs of another user's project", async () => {
+      const outputs = {
+        items: [{ name: 'report.pdf', path: 'run-1/report.pdf' }],
+      };
+      artifactsListService.listArtifacts.mockResolvedValue(outputs);
+      app = await buildApp(service);
+
+      const res = await request(app.getHttpServer())
         .get(artifactsUrl(OTHER_USER_PROJECT_ID))
         .expect(200);
 
+      expect(res.body).toEqual(outputs);
       expect(artifactsListService.listArtifacts).toHaveBeenCalledWith(
         expect.objectContaining({ bucket: 'other-bucket' }),
         TEST_USER.at,
