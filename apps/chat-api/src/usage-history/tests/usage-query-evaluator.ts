@@ -9,8 +9,8 @@ import type {
  * Runs a usage query document over rows held in memory, so that a test shows
  * which calls a document counts instead of comparing its text. It knows only
  * what the history, totals and daily sessions documents use and throws on anything else. It
- * ignores `sort` and `page`: the mapper ranks the rows itself, and no test
- * fills a page (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D6).
+ * cuts the rows at `page.limit` and ignores `sort`: the mapper ranks the rows itself
+ * (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D6).
  */
 
 type Cell = string | number | Date | null;
@@ -23,12 +23,19 @@ const cellOf = (row: UsageRow, name: string): Cell => {
   return row[name];
 };
 
-/* The text ClickHouse `toString` gives; NULL stays NULL. */
+/*
+ * The text ClickHouse `toString` gives; NULL stays NULL. A decimal never has an
+ * exponent there, so a small sum is written out at the 12 digits ADAS stores.
+ */
 const toText = (cell: Cell): string | null => {
   if (cell === null) return null;
-  return cell instanceof Date
-    ? cell.toISOString().replace('T', ' ').replace('Z', '')
-    : String(cell);
+  if (cell instanceof Date) {
+    return cell.toISOString().replace('T', ' ').replace('Z', '');
+  }
+  const text = String(cell);
+  return typeof cell === 'number' && text.includes('e')
+    ? cell.toFixed(12)
+    : text;
 };
 
 const truncateToDay = (cell: Cell): Date | null => {

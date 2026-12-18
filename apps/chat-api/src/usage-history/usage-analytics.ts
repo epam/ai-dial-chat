@@ -353,7 +353,7 @@ export const chooseUsageSource = async (
   return { source: HOURLY_SOURCE, hourly };
 };
 
-/** The most ADAS calls one history or totals request keeps in flight (design D7). */
+/** The most ADAS calls one history, totals or sessions request keeps in flight (design D7). */
 export const ANALYTICS_REQUEST_CONCURRENCY = 4;
 
 /** Runs one request's ADAS calls, at most `limit` at a time. */

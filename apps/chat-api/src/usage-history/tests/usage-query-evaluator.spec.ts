@@ -173,6 +173,16 @@ describe('evaluateUsageQuery', () => {
     expect(run([ROWS[1]], { select })).toEqual([{ sum: null, max: null }]);
   });
 
+  it('writes a small decimal without an exponent', () => {
+    const select: UsageColumn[] = [
+      { expr: fn('to_string', fn('sum', field('price'))), as: 'sum' },
+    ];
+
+    expect(run([{ price: 4e-7 }], { select })).toEqual([
+      { sum: '0.000000400000' },
+    ]);
+  });
+
   it('answers one row for a global aggregate over no row, and none for a grouped one', () => {
     expect(run([], {})).toEqual([{ n: 0 }]);
     expect(
