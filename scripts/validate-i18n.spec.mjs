@@ -1,17 +1,21 @@
 /*
- * Fixture tests for scan.mjs: every signal fires on its pattern and stays
- * quiet on the translated or exempt variant.
- * Run: node --test .claude/skills/i18n-strings/scan.spec.mjs
+ * Fixture tests for validate-i18n.mjs: every signal fires on its pattern and
+ * stays quiet on the translated or exempt variant, and --check holds findings
+ * against scripts/i18n.allow.json.
+ * Run: node --test scripts/validate-i18n.spec.mjs
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const scanner = join(dirname(fileURLToPath(import.meta.url)), 'scan.mjs');
+const scanner = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'validate-i18n.mjs',
+);
 
 const FIXTURES = {
   'libs/demo/package.json': JSON.stringify({ name: '@epam/demo' }),
@@ -99,9 +103,9 @@ const git = (...args) =>
     { cwd: root, stdio: 'ignore' },
   );
 
-describe('i18n-strings scan.mjs', () => {
+describe('validate-i18n.mjs', () => {
   before(() => {
-    root = mkdtempSync(join(tmpdir(), 'i18n-strings-scan-'));
+    root = mkdtempSync(join(tmpdir(), 'validate-i18n-scan-'));
     for (const [path, content] of Object.entries(FIXTURES)) {
       mkdirSync(join(root, dirname(path)), { recursive: true });
       writeFileSync(join(root, path), content);
@@ -222,5 +226,91 @@ describe('i18n-strings scan.mjs', () => {
     } finally {
       rmSync(join(root, '.git'), { recursive: true, force: true });
     }
+  });
+});
+
+describe('validate-i18n.mjs --check', () => {
+  let checkRoot;
+
+  const runCheck = () => {
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [scanner, '--check'],
+      { cwd: checkRoot, encoding: 'utf8' },
+    );
+    return { status, out: `${stdout}${stderr}` };
+  };
+
+  const findings = () =>
+    JSON.parse(
+      execFileSync(process.execPath, [scanner, '--json'], {
+        cwd: checkRoot,
+        encoding: 'utf8',
+      }),
+    );
+
+  const writeAllowlist = (entries) =>
+    writeFileSync(
+      join(checkRoot, 'scripts/i18n.allow.json'),
+      JSON.stringify({ entries }),
+    );
+
+  const allowAll = () =>
+    findings().map(({ signal, file, detail }) => ({
+      signal,
+      file,
+      detail,
+      reason: 'fixture',
+    }));
+
+  before(() => {
+    checkRoot = mkdtempSync(join(tmpdir(), 'validate-i18n-check-'));
+    for (const [path, content] of Object.entries(FIXTURES)) {
+      mkdirSync(join(checkRoot, dirname(path)), { recursive: true });
+      writeFileSync(join(checkRoot, path), content);
+    }
+    mkdirSync(join(checkRoot, 'scripts'), { recursive: true });
+  });
+
+  after(() => rmSync(checkRoot, { recursive: true, force: true }));
+
+  it('passes when every finding is allowlisted with a reason', () => {
+    writeAllowlist(allowAll());
+    assert.equal(runCheck().status, 0);
+  });
+
+  it('fails on a finding missing from the allowlist, ignoring its line number', () => {
+    const [dropped, ...rest] = allowAll();
+    writeAllowlist(rest);
+    const { status, out } = runCheck();
+    assert.equal(status, 1);
+    assert.match(
+      out,
+      new RegExp(dropped.detail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+    );
+    assert.match(out, /i18n\.allow\.json with a reason only when/);
+  });
+
+  it('fails on an allowlist entry without a reason', () => {
+    const [first, ...rest] = allowAll();
+    writeAllowlist([{ ...first, reason: ' ' }, ...rest]);
+    const { status, out } = runCheck();
+    assert.equal(status, 1);
+    assert.match(out, /allowlist entry has no reason/);
+  });
+
+  it('warns on an entry that matches nothing, without failing', () => {
+    writeAllowlist([
+      ...allowAll(),
+      {
+        signal: 'jsx-literal-text',
+        file: 'gone.tsx',
+        detail: 'Gone',
+        reason: 'x',
+      },
+    ]);
+    const { status, out } = runCheck();
+    assert.equal(status, 0);
+    assert.match(out, /matches nothing — remove it/);
   });
 });

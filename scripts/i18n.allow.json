@@ -1,0 +1,1012 @@
+{
+  "entries": [
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"… and {{count}} more\": dialFileManager.deleteConfirmMoreItems, dialFileManager.unshareConfirmMoreItems",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{count}} item\": dialFileManager.deleteConfirmItemCount, skillEditor.folderPreview.itemCount",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{count}} items\": dialFileManager.deleteConfirmItemCount, skillEditor.folderPreview.itemCount",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{label}}: {{used}} of {{total}} used\": catalog.details.limits.progressAriaLabel, conversationInput.usageLimits.progressAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{name}} (unavailable)\": skillSelector.unavailableSkillName, scheduledTasks.unavailableModelName",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{used}} / {{total}}\": catalog.details.limits.value, conversationInput.usageLimits.value",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"\\\"{{name}}\\\" was removed from your list.\": catalog.details.unshare.success, conversationPanel.unshare.unshareSuccess",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"A folder cannot have the same name as its parent folder.\": conversationPublish.sameAsParentFolderNameError, projects.publish.sameAsParentFolderNameError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"A folder with this name already exists.\": conversationPublish.duplicateFolderNameError, projects.publish.duplicateFolderNameError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"A skill with this name already exists.\": skillEditor.error.nameConflict, skillArchiveImport.error.collision",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Access revoked\": catalog.details.revokeShare.successTitle, conversationPanel.revoke.revokeSuccessTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Active\": scheduledTasks.detail.activeWindowLabel, scheduledTasks.detail.activeStatusLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Add locale\": editor.locales.popupTitle, editor.locales.addLocaleLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"All\": conversationPanel.filter.all, dialFileManager.tab.all",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Allowed tools\": catalog.details.skill.allowedTools, toolsetEditor.settings.allowedToolsLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"API key\": api.apiKey, toolsetSignin.apiKeyLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"application\": publish.dependenciesEntityApplication, appsEditor.pendingTypeName",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Are you sure you want to delete <bold>{{name}}</bold>? This action is permanent and cannot be undone.\": catalog.details.delete.confirmMessage, conversationPanel.delete.confirmMessage, dialFileManager.deleteConfirmMessageSingle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Are you sure you want to log out?\": auth.logOutConfirmDescription, scheduledTasks.disconnect.confirmDescription",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Back\": buttons.back, onboardingTour.back",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Catalog\": navigation.catalog, deploymentSelector.browseCatalogLabel, promptSelector.browseLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Chat name\": conversationPanel.rename.renameInputPlaceholder, projects.chats.renameInputLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Choose which folder to unpublish \\\"{{name}}\\\" from. The request is submitted for admin approval.\": conversationUnpublish.selectFolderMessage, projects.unpublish.selectFolderMessage",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Clear all\": catalog.filter.clearAll, publishAccessRules.clearAllLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Click here to upload\": skillEditor.uploadDropZoneMobileLabel, skillArchiveImport.dialog.dropZoneMobileLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Completed\": conversationExport.succeededLabel, scheduledTasks.card.completedBadgeLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Configuration\": catalog.entityDetails.configurationTitle, scheduledTasks.create.configurationSectionTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Context\": projects.create.context.label, projects.view.context",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Created by\": catalog.details.prompt.author, catalog.details.skill.author",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Description\": extensions.descriptionColumnLabel, projects.view.description, scheduledTasks.create.descriptionLabel, editor.descriptionLabel, promptEditor.descriptionLabel, skillEditor.descriptionLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Details\": catalog.details.tabContent, promptSelector.detailsLabel, projects.view.details, scheduledTasks.create.detailsSectionTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Drag and drop it or click here to upload\": skillEditor.uploadDropZoneLabel, skillArchiveImport.dialog.dropZoneLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Enter API key\": toolsetEditor.auth.apiKeyPlaceholder, toolsetSignin.apiKeyPlaceholder",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Enter name\": editor.locales.namePlaceholder, toolsetEditor.general.namePlaceholder",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Failed to load the scheduled task\": scheduledTasks.detail.errorLabel, scheduledTasks.edit.loadErrorLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Failed to remove \\\"{{name}}\\\". Please try again.\": catalog.details.unshare.error, conversationPanel.unshare.unshareError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Failed to revoke access to \\\"{{name}}\\\". Please try again.\": catalog.details.revokeShare.error, conversationPanel.revoke.revokeError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Failed\": conversation.stages.failed, scheduledTasks.detail.statusError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Files\": catalog.details.skill.fileCount, dialFileManager.upload, skillEditor.filesHeading",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Folder name cannot be empty.\": conversationPublish.emptyFolderNameError, projects.publish.emptyFolderNameError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Folder name contains invalid characters.\": conversationPublish.invalidFolderNameError, projects.publish.invalidFolderNameError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Folder path\": catalog.folders.breadcrumbLabel, skillEditor.folderPreview.breadcrumbAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Folders\": catalog.folders.button, catalog.folders.treeLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Follows cost limit\": catalog.details.limits.followsCostLimit, usage.followsCostLimitLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Hide API key\": toolsetEditor.auth.hideApiKeyLabel, toolsetSignin.hideApiKey",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Instructions\": projects.create.instructions.label, projects.view.instructions, scheduledTasks.create.instructionsLabel, promptEditor.contentLabel, skillEditor.instructionsLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Language\": settings.language, editor.locales.languageLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Last updated\": catalog.details.prompt.updated, catalog.details.skill.updated",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Limited access.\": extensions.service.limitedAccessTooltipTitle, scheduledTasks.limitedAccessBanner.title",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Model\": scheduledTasks.conversationPanel.modelLabel, usage.modelTypeLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Name A-Z\": catalog.sorts.nameAZ, scheduledTasks.toolbar.sortNameAZ",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Name\": extensions.nameColumnLabel, projects.create.name.label, dialFileManager.sort.name, editor.nameLabel, editor.locales.nameLabel, promptEditor.nameLabel, skillEditor.nameLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"New project\": projects.page.newProject, projects.create.title",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"New task\": scheduledTasks.toolbar.createButtonLabel, scheduledTasks.create.pageTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Newest\": catalog.sorts.newest, projects.toolbar.sortNewest, scheduledTasks.toolbar.sortNewest",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"OAuth\": toolsetEditor.auth.typeOAuth, toolsetSignin.oauthBadgeGeneric",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Organization\": basic.organization, catalog.folder.public, projects.source.organization",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Parameters\": catalog.entityDetails.parameters, promptSelector.parametersLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Personal\": catalog.folder.personal, conversationPanel.filter.personal, projects.source.personal",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Pinned\": conversationPanel.filter.pinnedSection, projects.card.pinned",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Preview {{name}}\": projects.create.context.open, projects.view.openFile",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Preview is not supported for this file\": catalog.details.contentFileUnsupported, attachmentCanvas.unsupportedLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Projects\": navigation.projects, projects.page.title",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Prompt\": catalog.create.prompt, publish.dependenciesTypePrompt",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Prompts\": catalog.tab.prompts, promptSelector.addMenuLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Published folders\": catalog.details.unpublish.folderGroupAriaLabel, conversationUnpublish.folderGroupAriaLabel, projects.unpublish.folderGroupAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Removed from My List\": catalog.details.unshare.successTitle, conversationPanel.unshare.unshareSuccessTitle, dialFileManager.unshareSuccessTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Requesting unpublish…\": catalog.details.unpublish.requestingStatus, conversationUnpublish.requestingStatus, projects.unpublish.requestingStatus",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Resource\": catalog.details.api.resourceSection, toolsetEditor.auth.resourceLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Revoke access?\": catalog.details.revokeShare.confirmTitle, conversationPanel.revoke.revokeConfirmTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Running\": conversation.stages.running, scheduledTasks.detail.statusInProgress",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Saving in progress…\": appsEditor.savingOverlay, customApp.savingOverlay",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Scheduled tasks\": scheduledTasks.page.navLabel, scheduledTasks.page.title",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Search projects\": projects.toolbar.searchPlaceholder, projects.toolbar.searchAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Shared access to \\\"{{name}}\\\" was revoked.\": catalog.details.revokeShare.success, conversationPanel.revoke.revokeSuccess",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Shared\": conversationPanel.filter.shared, projects.source.shared, dialFileManager.tab.shared, dialFileManager.shared.rootFolder",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Show API key\": toolsetEditor.auth.showApiKeyLabel, toolsetSignin.showApiKey",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Show hidden path segments\": catalog.folders.showHiddenSegments, skillEditor.folderPreview.overflowAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Skill\": catalog.create.skill, publish.dependenciesTypeSkill, skillEditor.folderPreview.rootLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Skills\": catalog.tab.skills, skillSelector.addMenuLabel, scheduledTasks.create.skillLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Status\": scheduledTasks.detail.completedFieldLabel, usage.statusColumnLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"The login popup was blocked by your browser. Please allow popups for this site and try again.\": toolsetEditor.error.popupBlocked, toolsetSignin.errorPopupBlocked",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"The name is too long. Shorten it and try again.\": dialFileManager.folderNameTooLong, dialFileManager.renameNameTooLong",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"The name is too long\": projects.create.errors.nameTooLong, promptEditor.error.nameTooLong",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"The service is temporarily unavailable. Please try again.\": skillEditor.error.serviceUnavailable, skillArchiveImport.error.serviceUnavailable",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This field is required.\": publishAccessRules.requiredFieldError, promptEditor.error.required, skillEditor.error.required",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This folder is empty\": dialFileManager.empty, skillEditor.folderPreview.emptyTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This month\": conversationInput.usageLimits.periodMonth, usage.thisMonthTitle, usage.thisMonthPeriodDescription",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This task's schedule can't be edited here yet.\": scheduledTasks.edit.invalidScheduleLabel, scheduledTasks.edit.unsupportedTriggerMessage",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This week\": conversationInput.usageLimits.periodWeek, usage.thisWeekTitle, usage.thisWeekPeriodDescription",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Today\": conversationInput.usageLimits.periodDay, usage.todayTitle, usage.todayPeriodDescription",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Token limits\": catalog.details.limits.tokenGroup, conversationInput.usageLimits.tokenGroup",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Tools\": catalog.details.tabTools, tools.menuTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Toolset\": catalog.create.toolset, publish.dependenciesTypeToolset",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Unavailable\": deploymentSelector.unavailableLabel, usage.unavailableBadgeLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Unpublish \\\"{{name}}\\\" from \\\"{{folder}}\\\"? The request is submitted for admin approval.\": conversationUnpublish.confirmMessage, projects.unpublish.confirmMessage",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Upload files\": projects.create.context.dropOverlayTitle, skillEditor.uploadDropZoneAriaLabel, skillEditor.dropOverlayTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Usage\": basic.usage, usage.pageTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Version may only contain letters, digits, dots, underscores, plus signs and hyphens, up to 64 characters; it cannot end with a dot, contain two underscores in a row, or start with an underscore\": toolsetEditor.general.versionInvalid, resourceSavePanel.versionInvalid",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-canvas/src/components/PdfContent/PdfContent.tsx",
+      "detail": "PdfContentLabels.hideThumbnailsLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-canvas/src/components/PdfContent/PdfContent.tsx",
+      "detail": "PdfContentLabels.pageNumberLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-canvas/src/components/PdfContent/PdfContent.tsx",
+      "detail": "PdfContentLabels.showThumbnailsLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-canvas/src/components/PdfContent/PdfContent.tsx",
+      "detail": "PdfContentLabels.thumbnailsLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/hooks/useClipboardPaste.ts",
+      "detail": "UseClipboardPasteLabels.pastedTextName",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/hooks/useClipboardPaste.ts",
+      "detail": "UseClipboardPasteLabels.screenshotName",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-card.ts",
+      "detail": "AttachmentCardLabels.openInNewTabLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-card.ts",
+      "detail": "AttachmentCardLabels.genericErrorLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-card.ts",
+      "detail": "AttachmentTypeLabels.imageLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-card.ts",
+      "detail": "AttachmentTypeLabels.pastedLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-card.ts",
+      "detail": "AttachmentTypeLabels.promptLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-file-row.ts",
+      "detail": "FileAttachmentLabels.errorReasonLabels",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-file-row.ts",
+      "detail": "FileAttachmentLabels.genericErrorLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-file-row.ts",
+      "detail": "FileAttachmentLabels.openInNewTabLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-file-row.ts",
+      "detail": "FileAttachmentLabels.sizeLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-group.ts",
+      "detail": "AttachmentGroupLabels.getHeaderLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-group.ts",
+      "detail": "AttachmentGroupLabels.openInNewTabLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/builder-form/src/models/builder-form-actions-props.ts",
+      "detail": "BuilderFormActionsLabels.submitButtonLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/components/AddOnCatalogModal/AddOnCatalogModal.tsx",
+      "detail": "AddOnCatalogModalLabels.selectAll",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/components/AddOnCatalogModal/AddOnCatalogModal.tsx",
+      "detail": "AddOnCatalogModalLabels.selectRow",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/components/AddOnListItem/AddOnListItem.tsx",
+      "detail": "AddOnListItemLabels.credentialsBadge",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/components/CatalogPickerModal/CatalogPickerModal.tsx",
+      "detail": "CatalogPickerModalLabels.appliedTopics",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/components/CatalogPickerModal/CatalogPickerModal.tsx",
+      "detail": "CatalogPickerModalLabels.failedToLoad",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/components/CatalogPickerModal/CatalogPickerModal.tsx",
+      "detail": "CatalogPickerModalLabels.formatRemoveTopic",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/components/CatalogPickerModal/CatalogPickerModal.tsx",
+      "detail": "CatalogPickerModalLabels.sortUpdated",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-data.ts",
+      "detail": "ToolsLabels.annotationKey",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-data.ts",
+      "detail": "ToolsLabels.annotationValue",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-data.ts",
+      "detail": "ToolsLabels.inputName",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-data.ts",
+      "detail": "ToolsLabels.inputRequired",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-data.ts",
+      "detail": "ToolsLabels.inputType",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.backToDetailsAriaLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.copyLinkFailedLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.copyLinkLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.entityTypeLabels",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.limitReachedLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.limitRunningLowLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.linkCopiedLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.overviewNoLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.overviewYesLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.tabAboutLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.tabOverviewLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/catalog/src/models/item-details-props.ts",
+      "detail": "ItemDetailsTexts.tabPricingLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/chat-shared/src/components/MarkdownRenderer/Table/table-serialization.ts",
+      "detail": "MarkdownTableActionLabels.downloadCsvLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/chat-shared/src/file-manager/labels.ts",
+      "detail": "FileManagerDestinationPanelLabels.copyHeading",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/chat-shared/src/file-manager/labels.ts",
+      "detail": "FileManagerDestinationPanelLabels.getCopyTitle",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/chat-shared/src/file-manager/labels.ts",
+      "detail": "FileManagerDestinationPanelLabels.getMoveTitle",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/chat-shared/src/file-manager/labels.ts",
+      "detail": "FileManagerDestinationPanelLabels.moveButtonLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/chat-shared/src/file-manager/labels.ts",
+      "detail": "FileManagerDestinationPanelLabels.moveHeading",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/chat-shared/src/file-manager/labels.ts",
+      "detail": "FileManagerDestinationPanelLabels.sourceFolderTooltip",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/conversation-messages/src/components/MessageBubble/StatusMessageBubble.tsx",
+      "detail": "StatusMessageBubbleLabels.bodyText",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/conversation-messages/src/models/message-bubble.ts",
+      "detail": "MarkdownContentLabels.tableDownloadFilename",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/conversation-messages/src/models/message-bubble.ts",
+      "detail": "MessageBubbleLabels.attachmentRetryLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/conversation-messages/src/models/message-bubble.ts",
+      "detail": "UserMessageBubbleLabels.deploymentIconFallbackLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/conversation-panel/src/models/panel-props.ts",
+      "detail": "ConversationPanelLabels.newChatLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
+      "detail": "PromptEditorLabels.folderCreateLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
+      "detail": "PromptEditorLabels.folderDeleteConfirmMessage",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
+      "detail": "PromptEditorLabels.folderDeleteConfirmTitle",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
+      "detail": "PromptEditorLabels.folderDeleteLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
+      "detail": "PromptEditorLabels.folderEmptyState",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
+      "detail": "PromptEditorLabels.folderNameLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
+      "detail": "PromptEditorLabels.folderRenameLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
+      "detail": "PromptEditorLabels.folderRootOption",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/scheduled-tasks/src/models/scheduled-task-conversation-banner-props.ts",
+      "detail": "ScheduledTaskConversationBannerLabels.taskDeletedLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/scheduled-tasks/src/models/scheduled-task-detail-view-props.ts",
+      "detail": "ScheduledTaskDetailViewLabels.historyLoadMoreErrorLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/scheduled-tasks/src/models/scheduled-task-history-section-props.ts",
+      "detail": "ScheduledTaskHistorySectionLabels.historyLoadMoreErrorLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/share/src/models/share-popover-props.ts",
+      "detail": "SharePopoverLabels.nestedItemsNote",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/skill-editor/src/models/skill-editor-props.ts",
+      "detail": "SkillEditorLabels.selectedFileHeading",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/toolset-editor/src/models/auth-section-props.ts",
+      "detail": "AuthSectionLabels.clientSecretHintPlaceholder",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "literal-text-field",
+      "file": "apps/chat/src/hooks/conversation/useConversationListBridge.ts",
+      "detail": "message: 'Conversation name must not be blank.'",
+      "reason": "Machine-facing overlay protocol error (code INVALID_ARGUMENT) read by the integrator, never rendered."
+    }
+  ]
+}
