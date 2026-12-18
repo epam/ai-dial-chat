@@ -26,11 +26,7 @@ export const useOrchestratorModelSync = ({
   const restoredIdRef = useRef<string | null>(null);
 
   return useCallback(
-    (
-      id: string,
-      messages: Message[],
-      deploymentId?: string,
-    ) => {
+    (id: string, messages: Message[], deploymentId?: string) => {
       if (restoredIdRef.current === id) return;
       restoredIdRef.current = id;
       const configurationValue = getLatestOrchestratorModelSelection(messages);

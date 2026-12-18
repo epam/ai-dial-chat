@@ -20,9 +20,7 @@ const configuration = {
 };
 
 describe('useDeploymentOrchestratorModelOptions', () => {
-  const mockGetDeploymentConfiguration = vi.mocked(
-    getDeploymentConfiguration,
-  );
+  const mockGetDeploymentConfiguration = vi.mocked(getDeploymentConfiguration);
 
   beforeEach(() => {
     vi.clearAllMocks();

@@ -40,8 +40,7 @@ const overlayMocks = vi.hoisted(() => ({
 }));
 const deploymentSelectorMocks = vi.hoisted(() => ({
   onSelectOrchestratorModel: undefined as
-    | ((itemId: string, modelId: string) => void)
-    | undefined,
+    ((itemId: string, modelId: string) => void) | undefined,
 }));
 
 vi.mock('../../../context/ThemeContext', async (importOriginal) => ({
@@ -658,10 +657,7 @@ describe('ConversationRoute', () => {
 
     renderRoute();
     act(() => {
-      deploymentSelectorMocks.onSelectOrchestratorModel?.(
-        'gpt-4o',
-        'model-b',
-      );
+      deploymentSelectorMocks.onSelectOrchestratorModel?.('gpt-4o', 'model-b');
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Send' }));
 

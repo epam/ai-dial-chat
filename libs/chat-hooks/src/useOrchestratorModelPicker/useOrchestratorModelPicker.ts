@@ -93,7 +93,9 @@ export const useOrchestratorModelPicker = (
   const storedModelIsValid =
     storedModelId != null &&
     (selectedDeploymentConfiguration == null ||
-      orchestratorModelOptions.some((option) => option.const === storedModelId));
+      orchestratorModelOptions.some(
+        (option) => option.const === storedModelId,
+      ));
 
   /* Once the schema has loaded, discard a restored/preset id it does not offer. */
   if (
@@ -105,11 +107,10 @@ export const useOrchestratorModelPicker = (
     setSelection({ deploymentId: selectedItemId });
   }
 
-  const selectedModelId = storedModelIsValid
-    ? storedModelId
-    : defaultSelection;
+  const selectedModelId = storedModelIsValid ? storedModelId : defaultSelection;
   const exposedSelectedOrchestratorModelId =
-    selectedDeploymentConfiguration == null || orchestratorModelOptions.length > 0
+    selectedDeploymentConfiguration == null ||
+    orchestratorModelOptions.length > 0
       ? selectedModelId
       : undefined;
 
@@ -165,7 +166,10 @@ export const useOrchestratorModelPicker = (
     (): Record<'orchestrator_model', string> | undefined =>
       exposedSelectedOrchestratorModelId == null
         ? undefined
-        : { [ORCHESTRATOR_MODEL_PROPERTY_KEY]: exposedSelectedOrchestratorModelId },
+        : {
+            [ORCHESTRATOR_MODEL_PROPERTY_KEY]:
+              exposedSelectedOrchestratorModelId,
+          },
     [exposedSelectedOrchestratorModelId],
   );
 

@@ -33,7 +33,9 @@ export const withToolConfiguration = (
     }),
   };
 
-  return Object.keys(nextCustomContent).length > 0 ? nextCustomContent : undefined;
+  return Object.keys(nextCustomContent).length > 0
+    ? nextCustomContent
+    : undefined;
 };
 
 /** Whether two `custom_content.skills` lists differ (compared by url, in order). */

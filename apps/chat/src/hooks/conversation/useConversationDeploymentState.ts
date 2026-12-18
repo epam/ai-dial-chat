@@ -84,11 +84,7 @@ export const useConversationDeploymentState = ({
           features,
         }),
       ),
-    [
-      items,
-      language,
-      resolveCatalogIconUrl,
-    ],
+    [items, language, resolveCatalogIconUrl],
   );
 
   const fixedDeploymentItems = useMemo(

@@ -194,7 +194,7 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
   (the current pick); opening the chevron (hover or click on desktop, a tap on
   phones) lists every option via `EntityIdentity`, with the current pick
   marked. Choosing an option calls `onSelectOrchestratorModel?.(itemId,
-  modelId)` and closes both the submenu and parent panel. The active option is
+modelId)` and closes both the submenu and parent panel. The active option is
   announced as a `menuitemradio` with `aria-checked`. On phones the submenu
   replaces the row list with a stacked view with a back control; focus moves to
   Back when it opens and returns to the originating row's chevron.

@@ -1001,7 +1001,9 @@ describe('DeploymentSelectorPanel — "Use with" stacked view (phone)', () => {
     renderPanel([multiModelItem], { onSelectOrchestratorModel, onClose });
 
     await user.click(screen.getByRole('button', { name: 'Use with' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Model A' }));
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: 'Model A' }),
+    );
 
     expect(onSelectOrchestratorModel).toHaveBeenCalledWith(
       'agent-47',

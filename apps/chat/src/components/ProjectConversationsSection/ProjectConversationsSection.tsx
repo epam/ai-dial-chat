@@ -188,11 +188,7 @@ const ProjectConversationsSection: FC<Props> = ({
           inputAttachmentTypes,
         }),
       ),
-    [
-      deployments,
-      language,
-      resolveCatalogIconUrl,
-    ],
+    [deployments, language, resolveCatalogIconUrl],
   );
 
   /* The chat page renders from this instead of waiting for the project details, which read the whole project. */

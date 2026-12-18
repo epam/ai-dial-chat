@@ -572,7 +572,6 @@ describe('useModelSelector — orchestrator model submenu', () => {
       'model-b',
     );
     expect(onRequestClose).toHaveBeenCalledOnce();
-
   });
 
   it('closes the model submenu on Escape', async () => {

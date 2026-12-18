@@ -327,9 +327,9 @@ describe('ConversationStreamingService', () => {
         CompletionMode.ContinueLastUser,
       );
 
-      expect(sendSpy.mock.calls[0][1].body.custom_fields?.configuration).toEqual(
-        { orchestrator_model: 'agent-a-model' },
-      );
+      expect(
+        sendSpy.mock.calls[0][1].body.custom_fields?.configuration,
+      ).toEqual({ orchestrator_model: 'agent-a-model' });
     });
 
     it('does not reuse a previous form configuration on a new message', async () => {

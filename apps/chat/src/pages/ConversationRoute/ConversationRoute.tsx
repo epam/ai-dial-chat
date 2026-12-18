@@ -364,11 +364,7 @@ const ConversationRoute: FC = () => {
           inputAttachmentTypes,
         }),
       ),
-    [
-      items,
-      language,
-      resolveCatalogIconUrl,
-    ],
+    [items, language, resolveCatalogIconUrl],
   );
 
   const {

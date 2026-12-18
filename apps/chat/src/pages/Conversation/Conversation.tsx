@@ -486,7 +486,10 @@ export const ConversationPage: FC<Props> = ({
   }, [conversationId, getExitRoute, navigate, removeConversationFromList]);
 
   const completionConfigurationValue = useMemo(
-    () => ({ ...toolConfigurationValue, ...orchestratorModelConfigurationValue }),
+    () => ({
+      ...toolConfigurationValue,
+      ...orchestratorModelConfigurationValue,
+    }),
     [toolConfigurationValue, orchestratorModelConfigurationValue],
   );
 

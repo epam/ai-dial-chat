@@ -153,8 +153,7 @@ export const useConversationLoader = ({
          */
         const lastDeploymentId = getLastDeploymentId(result.messages);
         const modelToSelect =
-          lastDeploymentId ??
-          (result.assistantModelId || result.model.id);
+          lastDeploymentId ?? (result.assistantModelId || result.model.id);
         /*
          * restoreSelectedItemId normalises a short reference (e.g.
          * `toggle_button_2`) to the catalog id (`applications/<bucket>/...`).
