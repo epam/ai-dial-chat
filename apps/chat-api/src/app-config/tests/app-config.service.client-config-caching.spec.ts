@@ -196,13 +196,13 @@ describe('AppConfigService', () => {
         'projects.contextFileMaxBytes',
         'projectContextFileMaxBytes',
         0,
-        1_048_576,
+        5_242_880,
       ],
       [
         'projects.contextTotalMaxBytes',
         'projectContextTotalMaxBytes',
         '5',
-        10_485_760,
+        66_060_288,
       ],
       [
         'projects.contextAllowedExtensions',

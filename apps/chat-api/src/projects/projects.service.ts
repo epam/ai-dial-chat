@@ -74,7 +74,7 @@ const DELETE_TIMEOUT_MS = 30_000;
 /** Deadline shared by the metadata and archive reads of one project. */
 const PROJECT_READ_TIMEOUT_MS = 30_000;
 const CREATE_CONTEXT = 'projects.createProject';
-/* Longer than the listing deadline: a create can carry 10 MiB of context. */
+/* Longer than the listing deadline: a create can carry 63 MiB of context by default. */
 const PROJECT_CREATE_TIMEOUT_MS = 60_000;
 const PROJECTS_URL_PREFIX = 'projects';
 /** Deadline shared by every Core call of one listing request. */

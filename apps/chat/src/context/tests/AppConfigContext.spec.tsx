@@ -841,13 +841,13 @@ describe('AppConfigContext', () => {
         },
       }) as unknown as ClientConfigResponseDto;
 
-    it('defaults to 1 MiB, 10 MiB and csv, pdf, xlsx before the config loads', () => {
+    it('defaults to 5 MiB, 63 MiB and csv, pdf, xlsx before the config loads', () => {
       mockGetClientConfig.mockReturnValue(new Promise(() => undefined));
       const { result } = renderHook(() => useAppConfig(), { wrapper });
 
-      expect(result.current.config.projectContextFileMaxBytes).toBe(1_048_576);
+      expect(result.current.config.projectContextFileMaxBytes).toBe(5_242_880);
       expect(result.current.config.projectContextTotalMaxBytes).toBe(
-        10_485_760,
+        66_060_288,
       );
       expect(result.current.config.projectContextAllowedExtensions).toEqual([
         'csv',
@@ -891,9 +891,9 @@ describe('AppConfigContext', () => {
         expect(result.current.status).toBe(UserConfigStatus.Ready),
       );
 
-      expect(result.current.config.projectContextFileMaxBytes).toBe(1_048_576);
+      expect(result.current.config.projectContextFileMaxBytes).toBe(5_242_880);
       expect(result.current.config.projectContextTotalMaxBytes).toBe(
-        10_485_760,
+        66_060_288,
       );
       expect(result.current.config.projectContextAllowedExtensions).toEqual([
         'csv',
@@ -935,7 +935,7 @@ describe('AppConfigContext', () => {
         expect(result.current.status).toBe(UserConfigStatus.Error),
       );
 
-      expect(result.current.config.projectContextFileMaxBytes).toBe(1_048_576);
+      expect(result.current.config.projectContextFileMaxBytes).toBe(5_242_880);
     });
   });
 
@@ -1616,8 +1616,8 @@ describe('AppConfigContext config mapping', () => {
           "pdf",
           "xlsx",
         ],
-        "projectContextFileMaxBytes": 1048576,
-        "projectContextTotalMaxBytes": 10485760,
+        "projectContextFileMaxBytes": 5242880,
+        "projectContextTotalMaxBytes": 66060288,
         "publicationFilterSources": [
           "title",
           "role",
@@ -1680,9 +1680,9 @@ describe('AppConfigContext config mapping', () => {
           "pdf",
           "xlsx",
         ],
-        "projectContextFileMaxBytes": 1048576,
+        "projectContextFileMaxBytes": 5242880,
         "projectContextMaxFiles": undefined,
-        "projectContextTotalMaxBytes": 10485760,
+        "projectContextTotalMaxBytes": 66060288,
         "publicationFilterSources": [
           "title",
           "role",
@@ -1797,9 +1797,9 @@ describe('AppConfigContext config mapping', () => {
           "pdf",
           "xlsx",
         ],
-        "projectContextFileMaxBytes": 1048576,
+        "projectContextFileMaxBytes": 5242880,
         "projectContextMaxFiles": null,
-        "projectContextTotalMaxBytes": 10485760,
+        "projectContextTotalMaxBytes": 66060288,
         "publicationFilterSources": [
           "title",
           "role",

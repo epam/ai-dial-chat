@@ -480,14 +480,14 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
   {
     key: 'projects.contextFileMaxBytes',
     variable: 'PROJECT_CONTEXT_FILE_MAX_BYTES',
-    typedDefault: '1048576',
+    typedDefault: '5242880',
     nonDefault: '2048',
   },
   {
     key: 'projects.contextTotalMaxBytes',
     variable: 'PROJECT_CONTEXT_TOTAL_MAX_BYTES',
-    typedDefault: '10485760',
-    nonDefault: '4194304',
+    typedDefault: '66060288',
+    nonDefault: '33554432',
   },
   {
     key: 'projects.contextAllowedExtensions',
