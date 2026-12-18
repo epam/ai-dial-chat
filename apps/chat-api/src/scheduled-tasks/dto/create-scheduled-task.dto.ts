@@ -12,6 +12,10 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  BUDGET_MAX_LENGTH,
+  BUDGET_PATTERN,
+} from '../../common/utils/budget-header';
 import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import {
   ENTITY_INSTRUCTIONS_MAX_LENGTH,
@@ -101,6 +105,21 @@ export class CreateScheduledTaskBodyDto {
   @IsString()
   @MaxLength(500)
   description?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'PRJ/team-a',
+    maxLength: BUDGET_MAX_LENGTH,
+    pattern: BUDGET_PATTERN.source,
+    description:
+      'Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds.',
+  })
+  @ValidateIf((_object, value) => value != null)
+  @IsString()
+  @MaxLength(BUDGET_MAX_LENGTH)
+  @Matches(BUDGET_PATTERN)
+  budget?: string | null;
 }
 
 export class CreatedScheduledTaskDto extends ScheduledTaskDto {}

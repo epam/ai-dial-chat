@@ -1,6 +1,8 @@
 import { vi } from 'vitest';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { SchedulerConsentService } from '../../external-services/scheduler-consent.service';
+import type { UserBudgetsResponseDto } from '../../user-budgets/dto/user-budgets-response.dto';
+import { ScheduledTaskBudgetResolverService } from '../scheduled-task-budget-resolver.service';
 import { ScheduledTaskCompletionService } from '../scheduled-task-completion.service';
 import { ScheduledTaskPreconditionsService } from '../scheduled-task-preconditions.service';
 import { ScheduledTaskRunsService } from '../scheduled-task-runs.service';
@@ -65,9 +67,31 @@ export const makeCacheManager = () => {
 };
 
 /**
+ * Builds the `UserBudgetsService` stand-in the budget resolver reads from.
+ * @param held - budget ids the caller holds
+ * @param defaultBudget - DIAL Core's `defaultBudget`
+ */
+export const makeUserBudgets = (
+  held: string[] = [],
+  defaultBudget: string | null = null,
+) => ({
+  getUserBudgets: vi.fn().mockResolvedValue({
+    autoBudgetSelection: false,
+    budgetMandatory: false,
+    defaultBudget,
+    budgets: held.map((budget) => ({
+      budget,
+      costObject: budget.split('/')[0],
+      default: budget === defaultBudget,
+    })),
+  } satisfies Partial<UserBudgetsResponseDto>),
+});
+
+/**
  * Builds a `ScheduledTasksService` and its real collaborators from the five
  * inputs, in the order, the service's constructor took before it was split,
- * so every spec wires the facade in one place.
+ * and an optional budgets stand-in (holding no budget by default), so every
+ * spec wires the facade in one place.
  */
 export const createScheduledTasksService = (
   dialClient: DialClientService,
@@ -75,6 +99,7 @@ export const createScheduledTasksService = (
   cacheManager: unknown,
   deploymentsService: unknown,
   schedulerConsentService: unknown,
+  userBudgets: unknown = makeUserBudgets(),
 ): ScheduledTasksService => {
   const upstream = new SchedulerUpstreamClient(
     dialClient,
@@ -91,6 +116,7 @@ export const createScheduledTasksService = (
       deploymentsService as never,
       upstream,
     ),
+    new ScheduledTaskBudgetResolverService(userBudgets as never),
     cacheManager as never,
   );
 };

@@ -3853,6 +3853,12 @@ export interface CreateScheduledTaskBodyDto {
    * @memberof CreateScheduledTaskBodyDto
    */
   description?: string;
+  /**
+   * Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds.
+   * @type {string}
+   * @memberof CreateScheduledTaskBodyDto
+   */
+  budget?: string | null;
 }
 /**
  *
@@ -4132,6 +4138,24 @@ export interface CreatedScheduledTaskDto {
    * @memberof CreatedScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties.
+   * @type {string}
+   * @memberof CreatedScheduledTaskDto
+   */
+  budget?: string | null;
+  /**
+   * True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items.
+   * @type {boolean}
+   * @memberof CreatedScheduledTaskDto
+   */
+  budgetFollowsDefault?: boolean;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof CreatedScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**
@@ -9887,6 +9911,24 @@ export interface ScheduledTaskDto {
    * @memberof ScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties.
+   * @type {string}
+   * @memberof ScheduledTaskDto
+   */
+  budget?: string | null;
+  /**
+   * True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items.
+   * @type {boolean}
+   * @memberof ScheduledTaskDto
+   */
+  budgetFollowsDefault?: boolean;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof ScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**
@@ -9909,6 +9951,7 @@ export const ScheduledTaskErrorCode = {
     'scheduledTaskInstructionsOrSkillRequired',
   ScheduledTaskDeploymentUnavailable: 'scheduledTaskDeploymentUnavailable',
   ScheduledTaskAdminConsentRequired: 'scheduledTaskAdminConsentRequired',
+  ScheduledTaskBudgetNotHeld: 'scheduledTaskBudgetNotHeld',
 } as const;
 export type ScheduledTaskErrorCode =
   (typeof ScheduledTaskErrorCode)[keyof typeof ScheduledTaskErrorCode];
@@ -12112,6 +12155,12 @@ export interface UpdateScheduledTaskBodyDto {
    * @memberof UpdateScheduledTaskBodyDto
    */
   description?: string;
+  /**
+   * Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds.
+   * @type {string}
+   * @memberof UpdateScheduledTaskBodyDto
+   */
+  budget?: string | null;
 }
 /**
  *
@@ -12259,6 +12308,24 @@ export interface UpdatedScheduledTaskDto {
    * @memberof UpdatedScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties.
+   * @type {string}
+   * @memberof UpdatedScheduledTaskDto
+   */
+  budget?: string | null;
+  /**
+   * True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items.
+   * @type {boolean}
+   * @memberof UpdatedScheduledTaskDto
+   */
+  budgetFollowsDefault?: boolean;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof UpdatedScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**

@@ -111,6 +111,7 @@ describe('toUpstreamSchedulePayload', () => {
       service_id: SCHEDULER_SERVICE_ID,
       trigger: { date: '2026-07-24T09:00:00.000Z' },
       timezone: 'UTC',
+      metadata: { dial_chat_budget: 'default' },
       properties: {
         target_type: 'chat_completion',
         api_version: DIAL_API_VERSION,
@@ -128,26 +129,138 @@ describe('toUpstreamSchedulePayload', () => {
     expect(upstream.properties).not.toHaveProperty('url');
   });
 
-  it('stores the picked budget in extra_headers, and an empty object without one', () => {
+  describe('budget in extra_headers and metadata', () => {
     const body: CreateScheduledTaskBodyDto = {
       displayName: 'Daily summary',
       trigger: { date: '2026-07-24T09:00:00.000Z' },
       model: 'gpt-4.1-mini-2025-04-14',
       prompt: 'Summarize my inbox',
     };
-
-    expect(
+    const build = (
+      taskBudget?: Parameters<typeof toUpstreamSchedulePayload>[3],
+      storedMetadata?: Record<string, unknown> | null,
+    ) =>
       toUpstreamSchedulePayload(
         body,
         DIAL_API_VERSION,
         SCHEDULER_SERVICE_ID,
-        'PRJ/team-a',
-      ).properties.extra_headers,
-    ).toEqual({ 'X-DIAL-BUDGET': 'PRJ/team-a' });
-    expect(
-      toUpstreamSchedulePayload(body, DIAL_API_VERSION, SCHEDULER_SERVICE_ID)
-        .properties.extra_headers,
-    ).toEqual({});
+        taskBudget,
+        storedMetadata,
+      );
+
+    it('writes an explicit budget with the explicit mark', () => {
+      const upstream = build({ budget: 'PRJ/team-a', followsDefault: false });
+
+      expect(upstream.properties.extra_headers).toEqual({
+        'X-DIAL-BUDGET': 'PRJ/team-a',
+      });
+      expect(upstream.metadata).toEqual({ dial_chat_budget: 'explicit' });
+    });
+
+    it('writes a resolved Default budget with the default mark', () => {
+      const upstream = build({ budget: 'ORG/personal', followsDefault: true });
+
+      expect(upstream.properties.extra_headers).toEqual({
+        'X-DIAL-BUDGET': 'ORG/personal',
+      });
+      expect(upstream.metadata).toEqual({ dial_chat_budget: 'default' });
+    });
+
+    it('writes an empty object when nothing resolves', () => {
+      const upstream = build({ followsDefault: true });
+
+      expect(upstream.properties.extra_headers).toEqual({});
+      expect(upstream.metadata).toEqual({ dial_chat_budget: 'default' });
+    });
+
+    it('carries the stored metadata over and changes only the mark', () => {
+      const upstream = build(
+        { budget: 'PRJ/team-a', followsDefault: false },
+        { dial_chat_budget: 'default', other: 'x' },
+      );
+
+      expect(upstream.metadata).toEqual({
+        dial_chat_budget: 'explicit',
+        other: 'x',
+      });
+    });
+
+    it.each([null, 'text', ['a']])(
+      'ignores a stored metadata value that is not an object: %j',
+      (stored) => {
+        expect(
+          build({ followsDefault: true }, stored as never).metadata,
+        ).toEqual({ dial_chat_budget: 'default' });
+      },
+    );
+  });
+
+  describe('fromUpstreamSchedule budget fields', () => {
+    const detail = (
+      extraHeaders: Record<string, string>,
+      metadata?: Record<string, unknown> | null,
+    ) => ({
+      id: 'sched_1',
+      display_name: 'Daily summary',
+      trigger: { date: '2026-07-24T09:00:00.000Z' },
+      metadata,
+      properties: { extra_headers: extraHeaders },
+    });
+
+    it('maps an explicit budget', () => {
+      expect(
+        fromUpstreamSchedule(
+          detail(
+            { 'X-DIAL-BUDGET': 'PRJ/team-a' },
+            { dial_chat_budget: 'explicit' },
+          ),
+        ),
+      ).toMatchObject({ budget: 'PRJ/team-a', budgetFollowsDefault: false });
+    });
+
+    it('maps a Default follower that holds a resolved budget', () => {
+      expect(
+        fromUpstreamSchedule(
+          detail(
+            { 'x-dial-budget': 'ORG/personal' },
+            { dial_chat_budget: 'default' },
+          ),
+        ),
+      ).toMatchObject({ budget: 'ORG/personal', budgetFollowsDefault: true });
+    });
+
+    it('treats a legacy task without a mark and without a header as following Default', () => {
+      expect(fromUpstreamSchedule(detail({}))).toMatchObject({
+        budget: null,
+        budgetFollowsDefault: true,
+      });
+    });
+
+    it('treats a legacy task without a mark but with a header as explicit', () => {
+      expect(
+        fromUpstreamSchedule(detail({ 'X-DIAL-BUDGET': 'PRJ/team-a' })),
+      ).toMatchObject({ budget: 'PRJ/team-a', budgetFollowsDefault: false });
+    });
+
+    it('falls back to the legacy rule for an unknown mark value', () => {
+      expect(
+        fromUpstreamSchedule(
+          detail({ 'X-DIAL-BUDGET': 'PRJ/team-a' }, { dial_chat_budget: 'x' }),
+        ),
+      ).toMatchObject({ budget: 'PRJ/team-a', budgetFollowsDefault: false });
+    });
+
+    it('omits both fields for a list item, which has no properties', () => {
+      const task = fromUpstreamSchedule({
+        id: 'sched_1',
+        display_name: 'Daily summary',
+        trigger: { date: '2026-07-24T09:00:00.000Z' },
+        trigger_type: 'date',
+      });
+
+      expect(task).not.toHaveProperty('budget');
+      expect(task).not.toHaveProperty('budgetFollowsDefault');
+    });
   });
 
   it('builds the fixed body for a cron trigger', () => {

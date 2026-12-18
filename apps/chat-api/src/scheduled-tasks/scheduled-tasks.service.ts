@@ -1,7 +1,6 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
-import { findBudgetHeader } from '../common/utils/header-value';
 import { redactStackForLog } from '../common/utils/log-safe';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
@@ -13,6 +12,8 @@ import type { ListScheduledTasksResponseDto } from './dto/list-scheduled-tasks.d
 import type { ScheduledTaskRunDto } from './dto/scheduled-task-run.dto';
 import type { ScheduledTaskDto } from './dto/scheduled-task.dto';
 import type { UpdateScheduledTaskBodyDto } from './dto/update-scheduled-task.dto';
+import { readStoredTaskBudget } from './scheduled-task-budget-mark';
+import { ScheduledTaskBudgetResolverService } from './scheduled-task-budget-resolver.service';
 import { ScheduledTaskCompletionService } from './scheduled-task-completion.service';
 import { ScheduledTaskPreconditionsService } from './scheduled-task-preconditions.service';
 import { ScheduledTaskRunsService } from './scheduled-task-runs.service';
@@ -49,6 +50,7 @@ export class ScheduledTasksService {
     private readonly completion: ScheduledTaskCompletionService,
     private readonly runs: ScheduledTaskRunsService,
     private readonly preconditions: ScheduledTaskPreconditionsService,
+    private readonly budgetResolver: ScheduledTaskBudgetResolverService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
 
@@ -112,15 +114,18 @@ export class ScheduledTasksService {
     accessToken: string,
     body: CreateScheduledTaskBodyDto,
     bucket = '',
-    budget?: string,
   ): Promise<ScheduledTaskDto> {
     await this.preconditions.assertSchedulerConsent(accessToken);
     await this.preconditions.validateConfiguration(body, accessToken, bucket);
+    const taskBudget = await this.budgetResolver.resolveForWrite(
+      accessToken,
+      body.budget,
+    );
     const payload = toUpstreamSchedulePayload(
       body,
       this.dialClient.dialApiVersion,
       this.upstream.getSchedulerServiceId(),
-      budget,
+      taskBudget,
     );
 
     const result = await this.upstream.request(
@@ -186,7 +191,6 @@ export class ScheduledTasksService {
     scheduleId: string,
     body: UpdateScheduledTaskBodyDto,
     bucket = '',
-    budget?: string,
   ): Promise<ScheduledTaskDto> {
     const serviceId = this.upstream.getSchedulerServiceId();
     await this.preconditions.assertSchedulerConsent(accessToken);
@@ -195,13 +199,6 @@ export class ScheduledTasksService {
       scheduleId,
     );
     const saved = fromUpstreamSchedule(savedUpstream);
-    /*
-     * An update without the header keeps the package the task already holds: the
-     * client sends none while its package list is not loaded, and that must not
-     * erase the snapshot.
-     */
-    const effectiveBudget =
-      budget ?? findBudgetHeader(savedUpstream.properties?.extra_headers);
     const effectiveBody = {
       ...body,
       skillUrls:
@@ -212,11 +209,21 @@ export class ScheduledTasksService {
       accessToken,
       bucket,
     );
+    /*
+     * A body without `budget` keeps the budget and mark the task holds and
+     * reads no DIAL Core budgets, so a Core outage does not block an edit.
+     */
+    const taskBudget =
+      body.budget === undefined
+        ? readStoredTaskBudget(savedUpstream)
+        : await this.budgetResolver.resolveForWrite(accessToken, body.budget);
+    const wasPaused = await this.completion.resolveIsPaused(saved, accessToken);
     const payload = toUpstreamSchedulePayload(
       effectiveBody,
       this.dialClient.dialApiVersion,
       serviceId,
-      effectiveBudget,
+      taskBudget,
+      savedUpstream.metadata,
     );
 
     const result = await this.upstream.request(
@@ -227,8 +234,35 @@ export class ScheduledTasksService {
       payload,
     );
 
+    /*
+     * The Scheduler re-registers the job on every PUT, which drops a pause.
+     * A failed re-pause leaves the applied update in place, so it is reported
+     * in the 200 body instead of failing the request.
+     */
+    let repauseFailed = false;
+    if (wasPaused) {
+      try {
+        await this.upstream.request(
+          this.upstream.scheduleActionUrl(scheduleId, ScheduleAction.Pause),
+          'POST',
+          accessToken,
+          `re-pause scheduled task "${scheduleId}"`,
+        );
+      } catch (err) {
+        repauseFailed = true;
+        this.logger.warn(
+          `Updated scheduled task "${scheduleId}" but could not pause it again; it is active.`,
+          redactStackForLog(err),
+        );
+      }
+    }
+
     await this.listCache.invalidate(userSub);
-    return fromUpstreamSchedule(result);
+    const updated = fromUpstreamSchedule(result);
+    if (!wasPaused) return updated;
+    return repauseFailed
+      ? { ...updated, repauseFailed: true }
+      : { ...updated, isActive: false, nextRunTime: undefined };
   }
 
   /**

@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   Header,
-  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -28,11 +27,6 @@ import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
-import {
-  ApiBudgetHeader,
-  assertValidOptionalBudget,
-  BUDGET_HEADER,
-} from '../common/utils/budget-header';
 import {
   CreateScheduledTaskBodyDto,
   CreatedScheduledTaskDto,
@@ -133,10 +127,11 @@ export class ScheduledTasksController {
     description:
       'Creates a DIAL Scheduler schedule that runs a chat completion on the given model ' +
       'and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. ' +
+      'The body `budget` (`null` follows Default) is resolved by the BFF and stored in the ' +
+      "schedule's `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. " +
       'Invalidates the scheduled tasks list cache on success.',
   })
   @ApiBody({ type: CreateScheduledTaskBodyDto })
-  @ApiBudgetHeader()
   @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
   @ApiResponse({
     status: 201,
@@ -146,7 +141,7 @@ export class ScheduledTasksController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — missing or invalid fields, or invalid X-DIAL-BUDGET header',
+      'Validation error — missing or invalid fields, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
@@ -175,7 +170,6 @@ export class ScheduledTasksController {
   createScheduledTask(
     @Req() req: Request,
     @Body() body: CreateScheduledTaskBodyDto,
-    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<CreatedScheduledTaskDto> {
     const { sub, at, bucket } = req.user as SessionUser;
     return this.scheduledTasksService.createScheduledTask(
@@ -183,7 +177,6 @@ export class ScheduledTasksController {
       at,
       body,
       bucket,
-      assertValidOptionalBudget(budgetHeader),
     );
   }
 
@@ -561,11 +554,11 @@ export class ScheduledTasksController {
     summary: 'Update a scheduled task',
     description:
       'Updates an existing DIAL Scheduler schedule for the authenticated session user. ' +
-      'Omitting skillUrls preserves saved references; [] removes them. ' +
+      'Omitting skillUrls preserves saved references; [] removes them. Omitting `budget` keeps the stored budget. ' +
+      'A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. ' +
       'Invalidates the scheduled tasks list cache on success.',
   })
   @ApiBody({ type: UpdateScheduledTaskBodyDto })
-  @ApiBudgetHeader()
   @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
   @ApiResponse({
     status: 200,
@@ -575,7 +568,7 @@ export class ScheduledTasksController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — invalid scheduleId, body fields or X-DIAL-BUDGET header',
+      'Validation error — invalid scheduleId or body fields, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
@@ -606,7 +599,6 @@ export class ScheduledTasksController {
     @Req() req: Request,
     @Param() params: GetScheduledTaskDto,
     @Body() body: UpdateScheduledTaskBodyDto,
-    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<UpdatedScheduledTaskDto> {
     const { sub, at, bucket } = req.user as SessionUser;
     return this.scheduledTasksService.updateScheduledTask(
@@ -615,7 +607,6 @@ export class ScheduledTasksController {
       params.scheduleId,
       body,
       bucket,
-      assertValidOptionalBudget(budgetHeader),
     );
   }
 

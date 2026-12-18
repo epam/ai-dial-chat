@@ -16,6 +16,7 @@ import {
   makeDialClient,
   makeExternalServices,
   makeSchedulerConsent,
+  makeUserBudgets,
 } from './scheduled-tasks.fixtures';
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -33,6 +34,7 @@ describe('scheduled task skill persistence and validation', () => {
       id: 'task',
       display_name: body.displayName,
       trigger: body.trigger,
+      next_run_time: '2026-12-01T09:00:00Z',
       properties: {
         payload: {
           model: body.model,
@@ -653,38 +655,73 @@ describe('ScheduledTasksService', () => {
     expect(sentBody.properties).not.toHaveProperty('url');
   });
 
-  describe('budget snapshot in extra_headers', () => {
+  describe('task budget and re-pause', () => {
     const taskBody = {
       displayName: 'Daily summary',
       trigger: { date: '2026-07-24T09:00:00.000Z' },
       model: 'gpt-4.1-mini-2025-04-14',
       prompt: 'Summarize my inbox',
     };
-    const makeService = () => {
-      fetchMock.mockImplementation(() =>
-        Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              id: 'sched_123',
-              display_name: 'Daily summary',
-              trigger: taskBody.trigger,
-              properties: {
-                payload: {
-                  model: taskBody.model,
-                  messages: [{ role: 'user', content: taskBody.prompt }],
-                },
-              },
-            }),
-        }),
-      );
-      return createScheduledTasksService(
+    const ACTIVE_RUN_TIME = '2026-07-24T09:00:00.000Z';
+    const baseSchedule = {
+      id: 'sched_123',
+      display_name: 'Daily summary',
+      trigger: taskBody.trigger,
+      next_run_time: ACTIVE_RUN_TIME,
+      properties: {
+        extra_headers: {},
+        payload: {
+          model: taskBody.model,
+          messages: [{ role: 'user', content: taskBody.prompt }],
+        },
+      },
+    };
+    const cronTrigger = { cron: { fields: { minute: '0' } } };
+    const ok = (body: unknown) => ({
+      ok: true,
+      json: () => Promise.resolve(body),
+    });
+
+    const makeService = ({
+      stored = {},
+      runs = [],
+      pauseFails = false,
+      userBudgets = makeUserBudgets(
+        ['PRJ/team-a', 'PRJ/team-b', 'ORG/personal'],
+        'ORG/personal',
+      ),
+    }: {
+      stored?: Record<string, unknown>;
+      runs?: Record<string, unknown>[];
+      pauseFails?: boolean;
+      userBudgets?: ReturnType<typeof makeUserBudgets>;
+    } = {}) => {
+      const schedule = { ...baseSchedule, ...stored };
+      fetchMock.mockImplementation((url: string, init: RequestInit) => {
+        if (url.includes('/runs?'))
+          return Promise.resolve(ok({ results: runs }));
+        if (url.endsWith('/pause')) {
+          return Promise.resolve(
+            pauseFails
+              ? { ok: false, status: 502, json: () => Promise.resolve({}) }
+              : ok({}),
+          );
+        }
+        if (init.method === 'GET') return Promise.resolve(ok(schedule));
+        return Promise.resolve(
+          ok({ ...schedule, next_run_time: ACTIVE_RUN_TIME }),
+        );
+      });
+      const cacheManager = makeCacheManager();
+      const service = createScheduledTasksService(
         makeDialClient(fetchMock),
         makeConfigService('scheduler-app') as never,
-        makeCacheManager() as never,
+        cacheManager as never,
         { resolveDeploymentItem: vi.fn() } as never,
         makeSchedulerConsent() as never,
+        userBudgets,
       );
+      return { service, userBudgets, cacheManager };
     };
     const sentCall = (method: string) => {
       const call = fetchMock.mock.calls.find(
@@ -695,87 +732,135 @@ describe('ScheduledTasksService', () => {
         headers: call[1].headers as Record<string, string>,
       };
     };
+    const pauseCalls = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/pause'));
 
-    it('stores the pick on create and keeps the Scheduler call itself free of the header', async () => {
-      const service = makeService();
+    describe('create', () => {
+      it('stores an explicit budget with the explicit mark and keeps the Scheduler call free of the header', async () => {
+        const { service } = makeService();
 
-      await service.createScheduledTask(
-        'user-1',
-        'token',
-        taskBody,
-        '',
-        'PRJ/team-a',
-      );
+        await service.createScheduledTask('user-1', 'token', {
+          ...taskBody,
+          budget: 'PRJ/team-a',
+        });
 
-      const { body, headers } = sentCall('POST');
-      expect(body.properties.extra_headers).toEqual({
-        'X-DIAL-BUDGET': 'PRJ/team-a',
+        const { body, headers } = sentCall('POST');
+        expect(body.properties.extra_headers).toEqual({
+          'X-DIAL-BUDGET': 'PRJ/team-a',
+        });
+        expect(body.metadata).toEqual({ dial_chat_budget: 'explicit' });
+        expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
       });
-      expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
-    });
 
-    it('stores an empty object on create without a pick', async () => {
-      const service = makeService();
+      it('stores the resolved Default budget with the default mark when the body omits budget', async () => {
+        const { service } = makeService();
 
-      await service.createScheduledTask('user-1', 'token', taskBody);
+        await service.createScheduledTask('user-1', 'token', taskBody);
 
-      expect(sentCall('POST').body.properties.extra_headers).toEqual({});
-    });
-
-    it('refreshes the snapshot on update', async () => {
-      const service = makeService();
-
-      await service.updateScheduledTask(
-        'user-1',
-        'token',
-        'sched_123',
-        taskBody,
-        '',
-        'PRJ/team-b',
-      );
-
-      const { body, headers } = sentCall('PUT');
-      expect(body.properties.extra_headers).toEqual({
-        'X-DIAL-BUDGET': 'PRJ/team-b',
+        const { body } = sentCall('POST');
+        expect(body.properties.extra_headers).toEqual({
+          'X-DIAL-BUDGET': 'ORG/personal',
+        });
+        expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
       });
-      expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
-    });
 
-    it('keeps an empty snapshot on update without a pick when the task holds none', async () => {
-      const service = makeService();
+      it('stores an empty header object when nothing resolves', async () => {
+        const { service } = makeService({ userBudgets: makeUserBudgets() });
 
-      await service.updateScheduledTask(
-        'user-1',
-        'token',
-        'sched_123',
-        taskBody,
-      );
+        await service.createScheduledTask('user-1', 'token', {
+          ...taskBody,
+          budget: null,
+        });
 
-      expect(sentCall('PUT').body.properties.extra_headers).toEqual({});
-    });
+        const { body } = sentCall('POST');
+        expect(body.properties.extra_headers).toEqual({});
+        expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
+      });
 
-    it.each(['X-DIAL-BUDGET', 'x-dial-budget'])(
-      'keeps the saved package stored under %s on update without a pick',
-      async (storedName) => {
-        const service = makeService();
-        fetchMock.mockImplementation(() =>
-          Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                id: 'sched_123',
-                display_name: 'Daily summary',
-                trigger: taskBody.trigger,
-                properties: {
-                  extra_headers: { [storedName]: 'PRJ/team-a' },
-                  payload: {
-                    model: taskBody.model,
-                    messages: [{ role: 'user', content: taskBody.prompt }],
-                  },
-                },
-              }),
+      it('refuses a budget the caller does not hold before any Scheduler call', async () => {
+        const { service, cacheManager } = makeService();
+
+        await expect(
+          service.createScheduledTask('user-1', 'token', {
+            ...taskBody,
+            budget: 'PRJ/other',
           }),
+        ).rejects.toMatchObject({
+          response: { code: ScheduledTaskErrorCode.BudgetNotHeld },
+        });
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(cacheManager.set).not.toHaveBeenCalled();
+      });
+
+      it('does not write the schedule when the DIAL Core budget read fails', async () => {
+        const userBudgets = makeUserBudgets();
+        userBudgets.getUserBudgets.mockRejectedValue(
+          new BadGatewayException('DIAL Core returned an error response'),
         );
+        const { service } = makeService({ userBudgets });
+
+        await expect(
+          service.createScheduledTask('user-1', 'token', taskBody),
+        ).rejects.toBeInstanceOf(BadGatewayException);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('update budget', () => {
+      it('refreshes the stored budget and mark when the body carries budget', async () => {
+        const { service } = makeService({
+          stored: {
+            metadata: { dial_chat_budget: 'default', other: 'x' },
+            properties: {
+              ...baseSchedule.properties,
+              extra_headers: { 'X-DIAL-BUDGET': 'ORG/personal' },
+            },
+          },
+        });
+
+        await service.updateScheduledTask('user-1', 'token', 'sched_123', {
+          ...taskBody,
+          budget: 'PRJ/team-b',
+        });
+
+        const { body, headers } = sentCall('PUT');
+        expect(body.properties.extra_headers).toEqual({
+          'X-DIAL-BUDGET': 'PRJ/team-b',
+        });
+        expect(body.metadata).toEqual({
+          dial_chat_budget: 'explicit',
+          other: 'x',
+        });
+        expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
+      });
+
+      it('moves a task to Default when the body budget is null', async () => {
+        const { service } = makeService();
+
+        await service.updateScheduledTask('user-1', 'token', 'sched_123', {
+          ...taskBody,
+          budget: null,
+        });
+
+        const { body } = sentCall('PUT');
+        expect(body.properties.extra_headers).toEqual({
+          'X-DIAL-BUDGET': 'ORG/personal',
+        });
+        expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
+      });
+
+      it('keeps the stored budget and mark, and reads no DIAL Core budgets, when the body omits budget', async () => {
+        const { service, userBudgets } = makeService({
+          stored: {
+            metadata: { dial_chat_budget: 'default', other: 'x' },
+            properties: {
+              ...baseSchedule.properties,
+              extra_headers: { 'X-DIAL-BUDGET': 'PRJ/team-a' },
+            },
+          },
+        });
 
         await service.updateScheduledTask(
           'user-1',
@@ -784,11 +869,207 @@ describe('ScheduledTasksService', () => {
           taskBody,
         );
 
-        expect(sentCall('PUT').body.properties.extra_headers).toEqual({
+        const { body } = sentCall('PUT');
+        expect(body.properties.extra_headers).toEqual({
           'X-DIAL-BUDGET': 'PRJ/team-a',
         });
-      },
-    );
+        expect(body.metadata).toEqual({
+          dial_chat_budget: 'default',
+          other: 'x',
+        });
+        expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
+      });
+
+      it('keeps an empty snapshot and writes the Default mark for a legacy task without a budget', async () => {
+        const { service } = makeService();
+
+        await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          taskBody,
+        );
+
+        const { body } = sentCall('PUT');
+        expect(body.properties.extra_headers).toEqual({});
+        expect(body.metadata).toEqual({ dial_chat_budget: 'default' });
+      });
+
+      it.each(['X-DIAL-BUDGET', 'x-dial-budget'])(
+        'keeps a legacy header stored as %s as an explicit budget',
+        async (storedName) => {
+          const { service } = makeService({
+            stored: {
+              properties: {
+                ...baseSchedule.properties,
+                extra_headers: { [storedName]: 'PRJ/team-a' },
+              },
+            },
+          });
+
+          await service.updateScheduledTask(
+            'user-1',
+            'token',
+            'sched_123',
+            taskBody,
+          );
+
+          const { body } = sentCall('PUT');
+          expect(body.properties.extra_headers).toEqual({
+            'X-DIAL-BUDGET': 'PRJ/team-a',
+          });
+          expect(body.metadata).toEqual({ dial_chat_budget: 'explicit' });
+        },
+      );
+
+      it('refuses a budget the caller does not hold without a Scheduler write', async () => {
+        const { service } = makeService();
+
+        await expect(
+          service.updateScheduledTask('user-1', 'token', 'sched_123', {
+            ...taskBody,
+            budget: 'PRJ/other',
+          }),
+        ).rejects.toMatchObject({
+          response: { code: ScheduledTaskErrorCode.BudgetNotHeld },
+        });
+
+        expect(
+          fetchMock.mock.calls.every(([, init]) => init.method === 'GET'),
+        ).toBe(true);
+      });
+    });
+
+    describe('re-pause after update', () => {
+      it('keeps a paused recurring task paused', async () => {
+        const { service } = makeService({
+          stored: { trigger: cronTrigger, next_run_time: null },
+        });
+
+        const updated = await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          { ...taskBody, trigger: cronTrigger },
+        );
+
+        const methods = fetchMock.mock.calls.map(
+          ([url, init]) => `${init.method} ${String(url).split('/').at(-1)}`,
+        );
+        expect(methods).toEqual([
+          'GET sched_123',
+          'PUT sched_123',
+          'POST pause',
+        ]);
+        expect(updated).toMatchObject({ isActive: false });
+        expect(updated.nextRunTime).toBeUndefined();
+        expect(updated.repauseFailed).toBeUndefined();
+      });
+
+      it('keeps a paused pending one-time task paused', async () => {
+        const { service } = makeService({
+          stored: { next_run_time: null },
+          runs: [],
+        });
+
+        const updated = await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          taskBody,
+        );
+
+        expect(pauseCalls()).toHaveLength(1);
+        expect(updated.isActive).toBe(false);
+      });
+
+      it('does not pause a recurring task whose activity window has closed', async () => {
+        const { service } = makeService({
+          stored: {
+            trigger: {
+              cron: {
+                fields: { minute: '0' },
+                end_date: '2020-01-01T00:00:00Z',
+              },
+            },
+            next_run_time: null,
+          },
+        });
+
+        await service.updateScheduledTask('user-1', 'token', 'sched_123', {
+          ...taskBody,
+          trigger: cronTrigger,
+        });
+
+        expect(pauseCalls()).toHaveLength(0);
+      });
+
+      it('does not pause a fired one-time task and activates it', async () => {
+        const { service } = makeService({
+          stored: { next_run_time: null },
+          runs: [
+            {
+              id: 'run_1',
+              status: 'success',
+              start_time: '2026-07-24T09:00:00Z',
+              end_time: '2026-07-24T09:00:05Z',
+            },
+          ],
+        });
+
+        const updated = await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          taskBody,
+        );
+
+        expect(pauseCalls()).toHaveLength(0);
+        expect(updated.isActive).toBe(true);
+      });
+
+      it('does not pause an active task and makes no runs call', async () => {
+        const { service } = makeService();
+
+        const updated = await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          taskBody,
+        );
+
+        expect(pauseCalls()).toHaveLength(0);
+        expect(
+          fetchMock.mock.calls.some(([url]) => String(url).includes('/runs?')),
+        ).toBe(false);
+        expect(updated.isActive).toBe(true);
+      });
+
+      it('answers 200 with isActive true and repauseFailed when the pause fails, and still invalidates the list cache', async () => {
+        const warnSpy = vi
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        const { service, cacheManager } = makeService({
+          stored: { trigger: cronTrigger, next_run_time: null },
+          pauseFails: true,
+        });
+
+        const updated = await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          { ...taskBody, trigger: cronTrigger },
+        );
+
+        expect(updated).toMatchObject({ isActive: true, repauseFailed: true });
+        expect(cacheManager.set).toHaveBeenCalledWith(
+          'scheduled-tasks:list-epoch:user-1',
+          1,
+          24 * 60 * 60 * 1000,
+        );
+        expect(warnSpy).toHaveBeenCalled();
+      });
+    });
   });
 
   it('throws ServiceUnavailableException on create when SCHEDULER_SERVICE_ID is unset', async () => {

@@ -19,6 +19,11 @@ import {
 } from './dto/scheduled-task-run.dto';
 import type { ScheduledTaskDto } from './dto/scheduled-task.dto';
 import { ScheduleTriggerType } from './dto/scheduled-task.dto';
+import {
+  buildBudgetMetadata,
+  readStoredTaskBudget,
+  type TaskBudget,
+} from './scheduled-task-budget-mark';
 
 export const DEFAULT_SCHEDULE_TIMEZONE = 'UTC';
 
@@ -43,6 +48,7 @@ interface UpstreamSchedulePayload {
    * production and update this comment once confirmed.
    */
   description?: string;
+  metadata: Record<string, unknown>;
   properties: {
     target_type: 'chat_completion';
     api_version: string;
@@ -87,6 +93,8 @@ export interface UpstreamScheduleResponse {
    */
   model?: string;
   is_deleted?: boolean;
+  /** Free-form schedule data; the Scheduler replaces it on every `PUT`. */
+  metadata?: Record<string, unknown> | null;
   properties?: {
     /** Headers the Scheduler adds to each run; carries the `X-DIAL-BUDGET` snapshot. */
     extra_headers?: Record<string, string>;
@@ -159,22 +167,32 @@ const toUpstreamTrigger = (
   };
 };
 
+/**
+ * Builds the Scheduler write body for a create or an update.
+ * @param body - validated task body
+ * @param dialApiVersion - `api-version` the run sends to DIAL Core
+ * @param serviceId - configured Scheduler service id
+ * @param taskBudget - the budget header value and mark to write; no budget following Default when omitted
+ * @param storedMetadata - `metadata` of the schedule loaded before an update, carried over
+ */
 export const toUpstreamSchedulePayload = (
   body: CreateScheduledTaskBodyDto,
   dialApiVersion: string,
   serviceId: string,
-  budget?: string,
+  taskBudget: TaskBudget = { followsDefault: true },
+  storedMetadata?: Record<string, unknown> | null,
 ): UpstreamSchedulePayload => ({
   display_name: body.displayName,
   service_id: serviceId,
   trigger: toUpstreamTrigger(body.trigger),
   timezone: body.timezone ?? DEFAULT_SCHEDULE_TIMEZONE,
   ...(body.description ? { description: body.description } : {}),
+  metadata: buildBudgetMetadata(storedMetadata, taskBudget.followsDefault),
   properties: {
     target_type: 'chat_completion',
     api_version: dialApiVersion,
     create_conversation: true,
-    extra_headers: buildBudgetHeaders(budget),
+    extra_headers: buildBudgetHeaders(taskBudget.budget),
     retry: null,
     timeout: null,
     payload: {
@@ -236,6 +254,21 @@ const deriveTriggerType = (
   return upstream.trigger_type as ScheduleTriggerType | undefined;
 };
 
+/*
+ * List items carry neither `properties` nor `metadata`, so the budget fields
+ * are left out for them rather than reported as a made-up "no budget".
+ */
+const mapStoredBudget = (
+  upstream: UpstreamScheduleResponse,
+): Pick<ScheduledTaskDto, 'budget' | 'budgetFollowsDefault'> => {
+  if (upstream.properties == null) return {};
+  const stored = readStoredTaskBudget(upstream);
+  return {
+    budget: stored.budget ?? null,
+    budgetFollowsDefault: stored.followsDefault,
+  };
+};
+
 export const fromUpstreamSchedule = (
   upstream: UpstreamScheduleResponse,
 ): ScheduledTaskDto => ({
@@ -267,6 +300,7 @@ export const fromUpstreamSchedule = (
     upstream.properties?.payload?.messages?.[0]?.custom_content?.skills?.map(
       (skill) => skill.url,
     ) ?? (upstream.properties?.payload ? [] : undefined),
+  ...mapStoredBudget(upstream),
 });
 
 export interface UpstreamScheduleRun {

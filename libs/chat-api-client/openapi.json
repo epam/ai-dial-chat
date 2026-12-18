@@ -10522,22 +10522,9 @@
         "tags": ["scheduled-tasks"]
       },
       "post": {
-        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. Invalidates the scheduled tasks list cache on success.",
+        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. The body `budget` (`null` follows Default) is resolved by the BFF and stored in the schedule's `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. Invalidates the scheduled tasks list cache on success.",
         "operationId": "createScheduledTask",
-        "parameters": [
-          {
-            "name": "X-DIAL-BUDGET",
-            "in": "header",
-            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 256,
-              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-              "example": "PRJ/team-a"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -10560,7 +10547,7 @@
             }
           },
           "400": {
-            "description": "Validation error — missing or invalid fields, or invalid X-DIAL-BUDGET header",
+            "description": "Validation error — missing or invalid fields, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10755,7 +10742,7 @@
         "tags": ["scheduled-tasks"]
       },
       "put": {
-        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. Invalidates the scheduled tasks list cache on success.",
+        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. Omitting `budget` keeps the stored budget. A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.",
         "operationId": "updateScheduledTask",
         "parameters": [
           {
@@ -10767,18 +10754,6 @@
               "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "example": "sched_123",
               "type": "string"
-            }
-          },
-          {
-            "name": "X-DIAL-BUDGET",
-            "in": "header",
-            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 256,
-              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
-              "example": "PRJ/team-a"
             }
           }
         ],
@@ -10804,7 +10779,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid scheduleId, body fields or X-DIAL-BUDGET header",
+            "description": "Validation error — invalid scheduleId or body fields, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)",
             "content": {
               "application/json": {
                 "schema": {
@@ -23636,6 +23611,22 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties."
+          },
+          "budgetFollowsDefault": {
+            "type": "boolean",
+            "example": false,
+            "description": "True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]
@@ -23685,7 +23676,8 @@
           "scheduledTaskSkillUnsupported",
           "scheduledTaskInstructionsOrSkillRequired",
           "scheduledTaskDeploymentUnavailable",
-          "scheduledTaskAdminConsentRequired"
+          "scheduledTaskAdminConsentRequired",
+          "scheduledTaskBudgetNotHeld"
         ]
       },
       "ScheduledTaskValidationErrorDto": {
@@ -23775,6 +23767,14 @@
           "description": {
             "type": "string",
             "example": "Summarizes unread inbox items every morning"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "description": "Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds."
           }
         },
         "required": ["displayName", "trigger", "model", "prompt"]
@@ -23854,6 +23854,22 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties."
+          },
+          "budgetFollowsDefault": {
+            "type": "boolean",
+            "example": false,
+            "description": "True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]
@@ -23979,6 +23995,14 @@
           "description": {
             "type": "string",
             "example": "Summarizes unread inbox items every morning"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "description": "Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds."
           }
         },
         "required": ["displayName", "trigger", "model", "prompt"]
@@ -24058,6 +24082,22 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The `X-DIAL-BUDGET` value stored in the schedule, `null` when it holds none. Absent on list items, which carry no stored properties."
+          },
+          "budgetFollowsDefault": {
+            "type": "boolean",
+            "example": false,
+            "description": "True when the task follows Default (the scheduled-tasks default budget), false when it is pinned to its own budget. Absent on list items."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]

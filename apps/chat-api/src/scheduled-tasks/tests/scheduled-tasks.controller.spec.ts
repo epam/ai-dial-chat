@@ -280,7 +280,6 @@ describe('ScheduledTasksController (integration)', () => {
           saved.id,
           expect.objectContaining({ skillUrls: saved.skillUrls }),
           TEST_USER.bucket,
-          undefined,
         );
       },
     );
@@ -366,7 +365,6 @@ describe('ScheduledTasksController (integration)', () => {
           TEST_USER.at,
           expect.objectContaining({ prompt: '', skillUrls }),
           TEST_USER.bucket,
-          undefined,
         );
       },
     );
@@ -384,7 +382,6 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(validCreateBody),
         TEST_USER.bucket,
-        undefined,
       );
     });
 
@@ -484,7 +481,6 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(body),
         TEST_USER.bucket,
-        undefined,
       );
     });
 
@@ -507,7 +503,6 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(body),
         TEST_USER.bucket,
-        undefined,
       );
     });
 
@@ -534,7 +529,6 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(body),
         TEST_USER.bucket,
-        undefined,
       );
     });
 
@@ -595,7 +589,6 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(body),
         TEST_USER.bucket,
-        undefined,
       );
     });
 
@@ -973,7 +966,6 @@ describe('ScheduledTasksController (integration)', () => {
         'sched_123',
         expect.objectContaining(validCreateBody),
         TEST_USER.bucket,
-        undefined,
       );
     });
 
