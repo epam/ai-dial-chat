@@ -8,8 +8,14 @@ says. Favorites cards spend their meta row on a last-used time nobody reads.
 
 ## What Changes
 
-- `/catalog` renders `CatalogView` with `isFullWidth`: the card grid and the
-  list view span the content area. Picker modals keep the cap.
+- `/catalog` renders `CatalogView` with `isFullWidth`. Full width now means a
+  centered 1600 px column for the heading and all content (favorites, toolbar,
+  tabs, grid, list) — the whole screen at 1920 px, no stretching beyond.
+- Columns come from a minimum card width instead of breakpoints: 372 px for
+  Browse cards (full width only), 360 px for Favorites (measured on the strip,
+  not the window). At 1920 px: 3 card columns, 4 Favorites columns; on the
+  smallest phone one column with no minimum. Picker modals keep the 1180 px
+  cap and the fixed grid breakpoints.
 - `AppIdentity`: the name always takes the whole row; the version moves to the
   meta row below it in both sizes, one line, truncated with a tooltip. `type`
   becomes optional (no label when omitted). Size `sm` wraps the name onto two
@@ -30,12 +36,18 @@ says. Favorites cards spend their meta row on a last-used time nobody reads.
 
 - `catalog-interface-classification`: the Browse grid card no longer draws a
   type label; the list row and Featured chip still follow the active tab.
+- `catalog-favorites-strip`: Favorites columns follow the strip width and a
+  360 px minimum card width.
+- `catalog-loading-state`: full-width placeholder columns follow the 372 px
+  minimum instead of a four-column layout.
 - `catalog-model-selector`: the comparison with `AppIdentity` now describes
   the version-below-name layout.
 
 ## Impact
 
-- `libs/catalog`: `AppIdentity`, `Card`, `FavoriteCard`, tests, README.
+- `libs/catalog`: `AppIdentity`, `Card`, `FavoriteCard`, `Catalog` (content
+  column), `getColumnCount`, `useFavColumns` (optional container ref), tests,
+  README.
 - `apps/chat/src/app/app.tsx`: one prop on the `/catalog` route.
 - Public API: `AppIdentityProps.type` optional (non-breaking);
   `FavoriteCardProps.lastUsedClassName` removed (nothing in the repo passed it).

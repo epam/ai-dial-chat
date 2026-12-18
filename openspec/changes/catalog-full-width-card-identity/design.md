@@ -27,4 +27,24 @@ it. `AppIdentity` is the identity block shared by the Browse `Card` and
 - Height: removing the type line (≈20 px) offsets the version line, so a
   two-line name plus version fits the old identity height and `CARD_HEIGHT`
   stays 248.
-- Very wide screens get four wide cards; adding a fifth column is out of scope.
+- Above 1920 px the 1600 px cap leaves side gutters by design, so cards never
+  stretch.
+
+## Follow-up: 1600 px column and minimum card widths
+
+6. **Cap the content column, not the scroller.** `Catalog` wraps the scroll
+   body's children in a column (`CONTENT_COLUMN_CLASS`) that takes
+   `FULL_WIDTH_CONTENT_CAP_CLASS` (`mx-auto max-w-[1600px]`) when full width,
+   and the heading row takes the same cap; the scrollbar stays at the edge.
+7. **Columns from a minimum width**: `floor((w + gap) / (min + gap))`, at least
+   one. 372 px for Browse cards and 360 px for Favorites give 3 and 4 columns
+   at 1920 px (content 1520–1536 px). A single column below the minimum is the
+   designer's "no min width on mobile".
+8. **Pickers keep the breakpoints for the grid.** At ≤1200 px modal width a
+   372 px minimum would drop them from 3 to 2 columns; the min-width rule is
+   tied to `isFullWidth`. Favorites use 360 px everywhere — their one-line
+   name needs the width, and the old window-based 4 columns were too narrow
+   inside a modal.
+9. **`useFavColumns` measures the strip** through an optional ref and a
+   `ResizeObserver` (window width without one), so the sidebar state and the
+   1600 px cap are taken into account.

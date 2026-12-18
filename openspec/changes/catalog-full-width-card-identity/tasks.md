@@ -11,7 +11,7 @@ Slicing strategy: one vertical slice — lib layout, then the app route, then do
 ## 2. Full width (`apps/chat`)
 
 - [x] 2.1 `/catalog` route renders `<CatalogView isFullWidth />` in `apps/chat/src/app/app.tsx`.
-  - Verification: browser check at 1920 px (four columns, no gutters) and 390 px.
+  - Verification: browser check at 1920 px and 390 px (column counts in section 4).
 
 ## 3. Docs and verification
 
@@ -19,4 +19,14 @@ Slicing strategy: one vertical slice — lib layout, then the app route, then do
   - Verification: `npm run validate:docs`
 - [x] 3.2 Delta specs for `catalog-interface-classification` and `catalog-model-selector`; new `catalog-browse-layout`.
   - Verification: `npm run validate:specs`
+
+## 4. 1600 px column and minimum card widths
+
+- [x] 4.1 `Catalog`: content column + heading capped at 1600 px with `isFullWidth`; constants in `catalog-layout.ts` and `virtual-grid.ts`.
+- [x] 4.2 `getColumnCount(width, isFullWidth)` with the 372 px minimum; `useScrollVirtualizer` passes `isFullWidth`.
+- [x] 4.3 `useFavColumns(containerRef?)` with the 360 px minimum; `Favorites` and `FavoritesSkeleton` pass their section ref.
+- [x] 4.4 Tests: `utils/tests/card-grid.spec.ts`, `utils/tests/use-fav-columns.spec.tsx`, updated `CardGridSkeleton.spec.tsx` and `Favorites.spec.tsx`.
+  - Verification: `npm exec nx test @epam/ai-dial-catalog`; browser at 390, 1440, 1920, 2560 px.
+- [x] 4.5 README and delta specs (`catalog-favorites-strip`, `catalog-loading-state`, `catalog-browse-layout`).
+
 - [ ] 3.3 Slice check: `npm run verify:changed`

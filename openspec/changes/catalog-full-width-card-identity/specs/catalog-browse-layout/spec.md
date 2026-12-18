@@ -1,15 +1,25 @@
 ## ADDED Requirements
 
-### Requirement: The catalog page renders Browse content at full width
+### Requirement: The catalog page renders its content in a 1600 px column
 
-The `/catalog` route in `apps/chat/src/app/app.tsx` SHALL render `CatalogView` with `isFullWidth`, so the Browse card grid and list view span the content area instead of the centered column capped at 1180 px (`RESULTS_WIDTH_CAP_CLASS` in `libs/catalog/src/constants/catalog-layout.ts`). The 32 px side padding stays. The column count keeps following the container width through `getColumnCount`, so a wide screen shows four card columns once the grid area reaches the four-column threshold. The catalog picker modals (`CatalogPicker`, the skill selector overlay) SHALL keep the cap: the modal is at most 1200 px wide.
+The `/catalog` route in `apps/chat/src/app/app.tsx` SHALL render `CatalogView` with `isFullWidth`. With `isFullWidth`, `Catalog` SHALL cap its heading row and the whole content column inside the scroll body — Favorites, toolbar, tabs, card grid and list view — at a centered 1600 px (`FULL_WIDTH_CONTENT_CAP_CLASS` in `libs/catalog/src/constants/catalog-layout.ts`) instead of capping only the Browse results at 1180 px (`RESULTS_WIDTH_CAP_CLASS`). The scroll container itself stays full width, so its scrollbar stays at the page edge. The 32 px side padding stays.
 
-#### Scenario: A wide screen fills the row
+The card grid SHALL show as many columns of at least 372 px (`CARD_MIN_WIDTH`), 20 px apart, as fit (`getColumnCount` with `isFullWidth`), and the Favorites grid as many columns of at least 360 px, 20 px apart, as fit in the strip. Below one minimum width a single column takes the whole width, so the smallest phone shows one card per row. At a 1920 px viewport the content fills the area beside the navigation sidebar with three card columns and four Favorites columns; wider viewports keep the 1600 px column centered.
 
-- **GIVEN** a desktop viewport 1920 px wide
+The catalog picker modals (`CatalogPicker`, the skill selector overlay) SHALL keep the 1180 px results cap and the fixed grid breakpoints: the modal is at most 1200 px wide.
+
+#### Scenario: A 1920 px screen
+
+- **GIVEN** a desktop viewport 1920 px wide with the navigation sidebar expanded
 - **WHEN** the user opens `/catalog`
-- **THEN** the card grid spans the content area beside the navigation sidebar with four columns and no empty gutters
+- **THEN** the content spans the area beside the sidebar, with four Favorites columns and three card columns
 - **AND** the list view spans the same width
+
+#### Scenario: A wider screen keeps a centered column
+
+- **GIVEN** a desktop viewport 2560 px wide
+- **WHEN** the user opens `/catalog`
+- **THEN** the heading, Favorites, toolbar, tabs and results sit in a centered column at most 1600 px wide
 
 #### Scenario: Pickers keep the cap
 
