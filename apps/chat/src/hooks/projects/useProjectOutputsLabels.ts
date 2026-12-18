@@ -19,6 +19,8 @@ export const useProjectOutputsLabels = (): ProjectOutputsLabels => {
       seeAllLabel: (count) => t(ProjectsI18nKeys.OutputsSeeAll, { count }),
       showLessLabel: t(ButtonsI18nKeys.ShowLess),
       openOutputLabel: (name) => t(ProjectsI18nKeys.ViewOpenFile, { name }),
+      downloadOutputLabel: (name) =>
+        t(ProjectsI18nKeys.CreateContextDownload, { name }),
       errorLabel: t(ProjectsI18nKeys.OutputsError),
       retryLabel: t(ButtonsI18nKeys.Retry),
     }),

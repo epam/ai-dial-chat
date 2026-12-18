@@ -666,11 +666,12 @@ The page always renders `ProjectOutputs` once the project is loaded, and passes 
 | --- | --- |
 | `items` | `ProjectOutputItem[]` (`{ name: string; contentType: string }`), in display order. The lib does not sort. |
 | `onOpenOutput` | `(name: string) => void`, called when a card is activated. The host decides what opens. |
+| `onDownloadOutput` | optional `(name: string) => void`, called from a card's download button. The cards show no download button when omitted. The host decides how the file downloads. |
 | `selectedOutputName` | optional `string`: the card that renders selected. |
 | `hasError` | optional `boolean`, default `false`: renders the error text and the retry action instead of cards. |
 | `onRetry` | optional `() => void`: the retry action, hidden when omitted. |
 | `previewLimit` | optional `number`, default `6`: the cards shown before "See all". |
-| `labels` | optional `ProjectOutputsLabels`: `title`, `seeAllLabel(count)`, `showLessLabel`, `openOutputLabel(name)`, `errorLabel`, `retryLabel`, each optional with an English default. |
+| `labels` | optional `ProjectOutputsLabels`: `title`, `seeAllLabel(count)`, `showLessLabel`, `openOutputLabel(name)`, `downloadOutputLabel(name)` (default `Download {name}`), `errorLabel`, `retryLabel`, each optional with an English default. |
 | `styles` | optional `ProjectOutputsStyles` (`colors`, `typography`). |
 
 Rendering:
@@ -679,7 +680,7 @@ Rendering:
 - **Section.** Otherwise it renders a `<section aria-labelledby>` whose `<h2>` is `labels.title`, styled with `typography.titleClassName`, default `'dial-body-semi-text'`. This is the same level as the Chats heading.
 - **Cards.** The first `previewLimit` items render as a `<ul>` of `AttachmentCard`s from `@epam/ai-dial-attachment-input`, the same 100×100 cards as the Details panel's context files, with 8 px gaps (`gap-2`).
   - Each card is a `DisplayAttachment` with `id: name`, `status: RequestStatus.Idle` and `type: getAttachmentTypeFromMime(contentType)`.
-  - It takes `onClick` → `onOpenOutput`, `isSelected` when `name === selectedOutputName`, and `labels.clickLabel = openOutputLabel(name)`.
+  - It takes `onClick` → `onOpenOutput`, `onDownload` → `onDownloadOutput`, `isSelected` when `name === selectedOutputName`, `labels.clickLabel = openOutputLabel(name)` and `labels.downloadLabel = downloadOutputLabel(name)`, so a card downloads the way a context file card does.
   - A card offers no rename, delete or upload action, and the section has no add control.
 - **Collapsed row.** The row is `flex-nowrap` with `overflow-x-auto` at every width, inside a `min-w-0` container, so only the row scrolls.
 - **See all.** When `items.length > previewLimit`, a kit `LinkButton` after the heading reads `seeAllLabel(items.length)`. Activating it renders every item in a wrapping (`flex-wrap`) list, and the button then reads `showLessLabel` and collapses again.
@@ -716,6 +717,11 @@ Rendering:
 - **WHEN** the user activates the card named `Preview report.pdf`
 - **THEN** `onOpenOutput` is called with `report.pdf`
 
+#### Scenario: Downloading an output
+
+- **WHEN** `onDownloadOutput` is set and the user activates the button named `Download report.pdf`
+- **THEN** `onDownloadOutput` is called with `report.pdf`, and `onOpenOutput` is not called
+
 #### Scenario: Selected card
 
 - **WHEN** `selectedOutputName` is `report.pdf`
@@ -742,6 +748,8 @@ Rendering:
 
 - `attachment = toStoredProjectFileAttachment({ id: name, name, contentType }, projectId)`, whose `url` is the output locator `{projectId}/files/artifacts/{name}` with every segment percent-encoded, from `toProjectArtifactUrl` in `apps/chat/src/utils/dial-file.ts`;
 - `key = toProjectPreviewKey(projectId, 'artifacts/' + name)`. A context file name cannot contain `/`, so an output and a context file with the same name are never the same preview and never both render selected.
+
+Its `onDownloadOutput(name)` is `onOutputDownload` from `useProjectFilePreview`, which passes the same attachment to `downloadProjectFileAttachment` with `resolveProjectFileDownloadUrl`, as a context card's download button does. It downloads the file from the artifacts route below without opening the canvas.
 
 The shared `toStoredProjectFileAttachment` (`libs/chat-hooks/src/project/project-file-preview.ts`, exported from `@epam/ai-dial-chat-hooks/project`) SHALL take the locator builder for the folder as a required parameter, so that context and output cards share it; `apps/chat/src/utils/project-file-preview.ts` binds it to the app's locator builders.
 

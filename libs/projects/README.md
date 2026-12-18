@@ -441,7 +441,8 @@ A project's outputs, the files the agents of its chats saved under the project's
 - **Preview row.** The first `previewLimit` items (default `6`) render in one row that scrolls horizontally inside its column at every width, so the page itself never scrolls sideways.
 - **See all.** When there are more items, a See all link (`labels.seeAllLabel(count)`, default `` `See all (${count})` ``, with `aria-expanded` and `aria-controls`) expands the section in place into a wrapping grid of every item. Show less (`labels.showLessLabel`, default `'Show less'`) collapses it again. A new `items` array keeps the expanded state.
 - **Opening.** Activating a card calls `onOpenOutput` with the file name. The card whose name equals `selectedOutputName` renders selected (`aria-pressed`). Each card is named `labels.openOutputLabel(name)` (default `` `Preview ${name}` ``).
-- **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing; the host decides.
+- **Downloading.** When `onDownloadOutput` is set, each card shows a download button named `labels.downloadOutputLabel(name)` (default `` `Download ${name}` ``) that calls `onDownloadOutput` with the file name without opening the file.
+- **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing itself; the host decides.
 - **Empty.** When `items` is empty and `hasError` is `false`, it renders no section, only an empty visually hidden live region, so render it unconditionally and let it decide.
 - **Error.** `hasError` shows `labels.errorLabel` (default `'Could not load outputs'`), announced through that always-mounted live region, plus a Retry button (`labels.retryLabel`, default `'Retry'`) when `onRetry` is set. When `hasError` clears after Retry, focus moves to the section heading.
 
@@ -454,6 +455,7 @@ import { ProjectOutputs } from '@epam/ai-dial-projects';
     { name: 'report.pdf', contentType: 'application/pdf' },
   ]}
   onOpenOutput={(name) => {}}
+  onDownloadOutput={(name) => {}}
   selectedOutputName={undefined}
   previewLimit={6}
   labels={{
@@ -461,6 +463,7 @@ import { ProjectOutputs } from '@epam/ai-dial-projects';
     seeAllLabel: (count) => `See all (${count})`,
     showLessLabel: 'Show less',
     openOutputLabel: (name) => `Preview ${name}`,
+    downloadOutputLabel: (name) => `Download ${name}`,
     errorLabel: 'Could not load outputs',
     retryLabel: 'Retry',
   }}

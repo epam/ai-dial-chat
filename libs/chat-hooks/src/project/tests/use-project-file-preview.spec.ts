@@ -232,6 +232,31 @@ describe('useProjectFilePreview', () => {
     });
   });
 
+  describe('onOutputDownload', () => {
+    it('downloads the attachment the host resolves for the output through the host resolver', () => {
+      const resolveDownloadUrl = vi.fn();
+      const { result } = render({ resolveDownloadUrl });
+
+      result.current.onOutputDownload('deck.pptx');
+
+      expect(resolveOutputAttachment).toHaveBeenCalledWith('deck.pptx');
+      expect(downloadProjectFileAttachment).toHaveBeenCalledWith(
+        attachment('deck.pptx'),
+        resolveDownloadUrl,
+      );
+      expect(openAttachment).not.toHaveBeenCalled();
+      expect(closeCanvas).not.toHaveBeenCalled();
+    });
+
+    it('does nothing where outputs are not shown', () => {
+      const { result } = render({ resolveOutputAttachment: undefined });
+
+      result.current.onOutputDownload('deck.pptx');
+
+      expect(downloadProjectFileAttachment).not.toHaveBeenCalled();
+    });
+  });
+
   describe('callback identity', () => {
     it('keeps its callbacks across re-renders with unchanged inputs', () => {
       const { result, rerender } = render({ attachmentId: key('a.csv') });
