@@ -91,6 +91,7 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   onFieldChange,
   contextFiles,
   onContextFilesChange,
+  onContextFilesRejected,
   onContextFileClick,
   onContextFileDownload,
   selectedContextFileId,
@@ -164,9 +165,19 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
         PROJECT_INSTRUCTIONS_MAX_LENGTH,
       )
     : undefined;
+  const contextError = errors.context;
+  /* The newly added file a host context error names renders as a rejected card. */
+  const rejectedFileId = contextError
+    ? contextFiles.find(
+        (file) =>
+          !isStoredContextFile(file) && file.name === errors.contextFileName,
+      )?.id
+    : undefined;
   const isCreateDisabled =
     nameCheck != null ||
     hasHostNameError ||
+    /* Saving again with the file the host rejected would fail the same way. */
+    rejectedFileId != null ||
     isInstructionsTooLong ||
     isSubmitting ||
     isRefining;
@@ -208,16 +219,20 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
       invalidContent: invalid,
     });
 
-    setRejections(rejected);
+    const rejectionMessages = rejected.map(rejectionMessage);
+    /* A host that shows rejections as notifications owns them: the drop zone keeps no error for a file that is not in the list. */
+    setRejections(onContextFilesRejected ? [] : rejected);
     if (accepted.length > 0) {
       const next = [...current, ...accepted];
       contextFilesRef.current = next;
       onContextFilesChange(next);
     }
+    if (rejectionMessages.length > 0)
+      onContextFilesRejected?.(rejectionMessages);
     setStatusMessage(
       [
         accepted.length > 0 ? labels.filesAddedStatus(accepted.length) : '',
-        ...rejected.map(rejectionMessage),
+        ...(onContextFilesRejected ? [] : rejectionMessages),
       ]
         .filter(Boolean)
         .join(' '),
@@ -239,8 +254,8 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
 
   const handleRemoveFile = (id: string) => {
     const removed = contextFiles.find((file) => file.id === id);
+    /* Removing a file does not touch the rejections: they are about files that never joined the list. */
     onContextFilesChange(contextFiles.filter((file) => file.id !== id));
-    setRejections([]);
     if (removed) setStatusMessage(labels.fileRemovedStatus(removed.name));
   };
 
@@ -276,14 +291,6 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
     '--pcf-dropzone-bg': colors?.dropZoneBackground,
   });
   const refinementLabels = labels.refinement;
-  const contextError = errors.context;
-  /* The newly added file a host context error names renders as a rejected card. */
-  const rejectedFileId = contextError
-    ? contextFiles.find(
-        (file) =>
-          !isStoredContextFile(file) && file.name === errors.contextFileName,
-      )?.id
-    : undefined;
   /* The kit drop zone draws its error in the error color, below the area, and links it to the file input. */
   const dropZoneError = [...rejections.map(rejectionMessage), contextError]
     .filter(Boolean)
@@ -473,7 +480,7 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
               errorText={dropZoneError || undefined}
               className={styles.dropZone}
             />
-            {/* Mounted before a host context error arrives, so it is announced; the drop zone shows it. Client rejections go through the status region. */}
+            {/* Mounted before a host context error arrives, so it is announced; the drop zone shows it. Client rejections go to `onContextFilesRejected`, or else through the status region. */}
             <LiveRegion
               visuallyHidden
               politeness={LiveRegionPoliteness.Assertive}

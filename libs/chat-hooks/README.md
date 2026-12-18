@@ -669,7 +669,7 @@ Edit project forms. Pass `{ mode: ProjectDraftMode.Create }`, or
 (or `null` while it loads). It returns `values`, `contextFiles`, `errors` and
 `setErrors` (for a rejection the host maps to a field), `onFieldChange` (a name
 change clears the name error), `onContextFilesChange` (clears the context
-error), `isDirty`, `isSeeded`, `removedFileNames` and `newFiles`. In edit mode
+error, unless it names a newly added file that is still in the list), `isDirty`, `isSeeded`, `removedFileNames` and `newFiles`. In edit mode
 the draft seeds itself from the project once per `contentVersion`, so a reload
 after a conflict replaces it and a re-render never does; it is neither seeded
 nor dirty until a project arrives. In create mode it is dirty once a field is

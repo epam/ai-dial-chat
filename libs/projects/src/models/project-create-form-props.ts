@@ -163,6 +163,13 @@ export interface ProjectCreateFormProps {
   contextFiles: ProjectContextFile[];
   /** Called with the next context file list after an add or a remove. */
   onContextFilesChange: (files: ProjectContextFile[]) => void;
+  /**
+   * Called after an add with one message per rejected file, each naming the file and the reason
+   * (`labels.fileRejections`), so the host can show them as notifications. When set, the drop zone shows
+   * no rejection error and the status region announces only the accepted files. When omitted, the
+   * rejections show as the drop zone's error until the next add.
+   */
+  onContextFilesRejected?: (messages: string[]) => void;
   /** Called with a card's `ProjectContextFile.id` when the user activates it; the cards are not clickable when omitted. */
   onContextFileClick?: (id: string) => void;
   /** Called with a card's `ProjectContextFile.id` from its download button; the cards show no download button when omitted. */

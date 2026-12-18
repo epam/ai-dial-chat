@@ -32,6 +32,7 @@ import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachme
 import { projectsClient } from '../../hooks/projects/projects-client';
 import { useProjectCreateFormLabels } from '../../hooks/projects/useProjectCreateFormLabels';
 import { useProjectFileManagerPicker } from '../../hooks/projects/useProjectFileManagerPicker';
+import { useProjectFileRejectionNotifications } from '../../hooks/projects/useProjectFileRejectionNotifications';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { ROUTES } from '../../types/routes';
@@ -106,6 +107,7 @@ const ProjectCreatePage: FC = () => {
   });
 
   const { create, isSubmitting } = useCreateProject(projectsClient);
+  const handleContextFilesRejected = useProjectFileRejectionNotifications();
   const picker = useProjectFileManagerPicker(user?.bucket, contextFiles, {
     maxFileBytes,
     maxTotalBytes,
@@ -192,6 +194,7 @@ const ProjectCreatePage: FC = () => {
         onFieldChange={handleFieldChange}
         contextFiles={contextFiles}
         onContextFilesChange={handleContextFilesChange}
+        onContextFilesRejected={handleContextFilesRejected}
         onContextFileClick={handleContextFileClick}
         onContextFileDownload={handleContextFileDownload}
         selectedContextFileId={selectedContextFileId}
