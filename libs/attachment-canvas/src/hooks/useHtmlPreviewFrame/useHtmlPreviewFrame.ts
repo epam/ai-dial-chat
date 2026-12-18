@@ -63,9 +63,13 @@ export const useHtmlPreviewFrame = ({
   const isSizeReportingOn = sizeLimits != null;
   const minHeight = sizeLimits?.minHeight;
   const maxHeight = sizeLimits?.maxHeight;
-  const [reportedHeight, setReportedHeight] = useState<number | undefined>(
-    undefined,
-  );
+  /* Stored with the HTML it was reported for, so a new HTML drops the old
+   * height at render time instead of through an effect that can run after a
+   * size message and wipe it. */
+  const [reported, setReported] = useState<
+    { html: string | undefined; height: number } | undefined
+  >(undefined);
+  const reportedHeight = reported?.html === html ? reported?.height : undefined;
 
   const postRenderMessage = useCallback(() => {
     const frameWindow = iframeRef.current?.contentWindow;
@@ -90,10 +94,6 @@ export const useHtmlPreviewFrame = ({
   }, [iframeRef, html, isSizeReportingOn]);
 
   useEffect(() => {
-    setReportedHeight(undefined);
-  }, [html]);
-
-  useEffect(() => {
     if (!isSizeReportingOn) return;
     const handleMessage = (event: MessageEvent): void => {
       const frameWindow = iframeRef.current?.contentWindow;
@@ -109,11 +109,11 @@ export const useHtmlPreviewFrame = ({
       ) {
         return;
       }
-      setReportedHeight(Math.ceil(height));
+      setReported({ html, height: Math.ceil(height) });
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [iframeRef, isSizeReportingOn]);
+  }, [iframeRef, html, isSizeReportingOn]);
 
   if (minHeight == null || maxHeight == null) {
     return { postRenderMessage, frameStyle: undefined };
