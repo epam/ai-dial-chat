@@ -64,4 +64,32 @@ export default [
       ],
     },
   },
+  {
+    /* The launcher is plain CommonJS that Node runs as `dist/main.js` (design D2). */
+    files: ['launcher/**/*.js'],
+    languageOptions: { sourceType: 'commonjs' },
+  },
+  {
+    /*
+     * `src` ships as a native ES module bundle (`dist/app.mjs`), where the CommonJS
+     * globals do not exist. Specs, test fixtures and the swc-node generator scripts
+     * still run as CommonJS.
+     */
+    files: ['src/**/*.ts'],
+    ignores: [
+      'src/**/*.spec.ts',
+      'src/**/tests/**',
+      'src/openapi-spec.ts',
+      'src/managed-config-schema.ts',
+    ],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...['__dirname', '__filename', 'require'].map((name) => ({
+          name,
+          message: `\`${name}\` does not exist in the ES module bundle; use import.meta.dirname, import.meta.filename or an import.`,
+        })),
+      ],
+    },
+  },
 ];

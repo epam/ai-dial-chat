@@ -17,6 +17,9 @@ import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import { UsageSessionsUnavailableReason } from './types/usage-sessions-unavailable-reason';
 import {
+  ANALYTICS_REQUEST_CONCURRENCY,
+  type AnalyticsCallLimiter,
+  createAnalyticsCallLimiter,
   describeAnalyticsOutcome,
   describeMissingBudgetColumns,
   discoverSessionSchema,
@@ -46,6 +49,13 @@ import {
   type SessionPage,
   type SessionTotals,
 } from './usage-sessions.mapper';
+
+/* What every ADAS call of one sessions request needs. */
+interface SessionsCaller {
+  accessToken: string;
+  /* At most ANALYTICS_REQUEST_CONCURRENCY calls of this request in flight. */
+  limiter: AnalyticsCallLimiter;
+}
 
 const unavailable = (
   reason: UsageSessionsUnavailableReason,
@@ -84,6 +94,8 @@ const resolveSpanWindow = (span: UsageSessionsSpan, now: Date): UsageWindow =>
  * predicate and failure mapping: every failure becomes an `available: false`
  * body with a reason, and the page, totals and daily series are returned
  * together or not at all. See openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md (D6).
+ * It keeps at most four ADAS calls in flight, as the other usage routes do
+ * (openspec/changes/archive/2026-12-17-reduce-usage-history-queries/design.md, D6).
  */
 @Injectable()
 export class UsageSessionsService {
@@ -108,6 +120,10 @@ export class UsageSessionsService {
       return unavailable(UsageSessionsUnavailableReason.NotConfigured);
     }
     const window = resolveSpanWindow(span, new Date());
+    const caller: SessionsCaller = {
+      accessToken,
+      limiter: createAnalyticsCallLimiter(ANALYTICS_REQUEST_CONCURRENCY),
+    };
 
     /*
      * Step 1: every query names a `usage_client_identity` field, so the schema
@@ -117,7 +133,9 @@ export class UsageSessionsService {
     let discovery: SessionSchemaDiscovery;
     try {
       discovery = discoverSessionSchema(
-        await readUsageSchema(this.analytics, accessToken),
+        await caller.limiter.run(() =>
+          readUsageSchema(this.analytics, accessToken),
+        ),
         budget,
       );
     } catch (error) {
@@ -165,11 +183,11 @@ export class UsageSessionsService {
     try {
       const [pageBody, totalsBody, dailyBody] = await Promise.all([
         this.runQuery(
-          accessToken,
+          caller,
           buildSessionPageQuery(window, budget, { tokens: hasTokens }),
         ),
-        this.runQuery(accessToken, buildSessionTotalsQuery(window, budget)),
-        this.runQuery(accessToken, buildSessionDailyQuery(window, budget)),
+        this.runQuery(caller, buildSessionTotalsQuery(window, budget)),
+        this.runQuery(caller, buildSessionDailyQuery(window, budget)),
       ]);
       page = mapSessionPage(pageBody, window, hasTokens);
       totals = mapSessionTotals(totalsBody);
@@ -206,11 +224,11 @@ export class UsageSessionsService {
     const sessionIds = page.sessions.map((session) => session.id);
     const mcpCalls =
       hasMcp && sessionIds.length > 0
-        ? this.queryMcpCalls(accessToken, subject, window, sessionIds)
+        ? this.queryMcpCalls(caller, subject, window, sessionIds)
         : Promise.resolve(undefined);
     let durations: Map<string, number>;
     try {
-      durations = await this.queryDayBounds(accessToken, budget, ranges);
+      durations = await this.queryDayBounds(caller, budget, ranges);
     } catch (error) {
       /* S1-S3 have run the own-rows filter, so a 400 here is not `forbidden`. */
       return unavailable(
@@ -238,11 +256,12 @@ export class UsageSessionsService {
   }
 
   /*
-   * The time in sessions per date: every planned range at once, mapped
-   * together. Rejects on any failed read or unexpected row.
+   * The time in sessions per date: every planned range, as many at once as the
+   * limiter lets through, mapped together. Rejects on any failed read or
+   * unexpected row.
    */
   private async queryDayBounds(
-    accessToken: string,
+    caller: SessionsCaller,
     budget: UsageBudgetRequest | undefined,
     ranges: readonly UsageWindow[],
   ): Promise<Map<string, number>> {
@@ -250,7 +269,7 @@ export class UsageSessionsService {
       ranges.map(async (range) => ({
         range,
         body: await this.runQuery(
-          accessToken,
+          caller,
           buildSessionDayBoundsQuery(range, budget),
         ),
       })),
@@ -291,7 +310,7 @@ export class UsageSessionsService {
    * read as `forbidden` (design D6).
    */
   private async queryMcpCalls(
-    accessToken: string,
+    caller: SessionsCaller,
     subject: string,
     window: UsageInterval,
     sessionIds: readonly string[],
@@ -299,7 +318,7 @@ export class UsageSessionsService {
     try {
       return mapMcpCalls(
         await this.runQuery(
-          accessToken,
+          caller,
           buildSessionMcpCallsQuery(window, sessionIds),
         ),
         sessionIds,
@@ -315,9 +334,9 @@ export class UsageSessionsService {
   }
 
   private runQuery(
-    accessToken: string,
+    { accessToken, limiter }: SessionsCaller,
     query: UsageQuery,
   ): Promise<StructuredQueryResultDto> {
-    return runUsageQuery(this.analytics, accessToken, query);
+    return limiter.run(() => runUsageQuery(this.analytics, accessToken, query));
   }
 }

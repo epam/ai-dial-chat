@@ -27,10 +27,14 @@ import {
   OWN_ROWS,
   type QueryKind,
   queryKind,
+  ROOT_QUERIES,
   rows,
   SCHEMA_WITH_ASSIGNMENT,
   SCHEMA_WITH_BUDGET,
+  SCHEMA_WITH_ROOT,
   TOKEN,
+  TOKEN_COLUMNS,
+  withTokenColumns,
 } from './usage-history-service.fixtures';
 
 /*
@@ -195,26 +199,19 @@ describe('UsageHistoryService', () => {
       ).toEqual(new Set(['user_usage_hourly']));
     });
 
-    /* Ranked rows that name both groups: a budget's deployment, the history's root. */
-    const RANKED_QUERIES: HourlyAdasScript['queries'] = {
-      ranking: rows({
-        deployment: 'gpt-4o',
-        root_deployment: 'gpt-4o',
-        usage_spend: '1.75',
-        usage_spend_rank: 1.75,
-        usage_requests: 42,
-      }),
-      dailyModels: rows({
+    /* A row that names both groups: a budget's deployment, the history's root. */
+    const NAMED_QUERIES: HourlyAdasScript['queries'] = {
+      combinedGroups: rows({
         usage_day: '2026-11-02 00:00:00',
         deployment: 'gpt-4o',
         root_deployment: 'gpt-4o',
-        usage_spend: '1.5',
-        usage_requests: 30,
+        usage_spend: '1.75',
+        usage_requests: 42,
       }),
     };
 
     it('reads a budget instance from the rollup when its schema lists the assignment', async () => {
-      analytics.setHandler(hourlyAdas({ queries: RANKED_QUERIES }));
+      analytics.setHandler(hourlyAdas({ queries: NAMED_QUERIES }));
 
       await expect(
         service.getUsageHistory(
@@ -232,7 +229,7 @@ describe('UsageHistoryService', () => {
 
     it('reads only a budget instance from the log when the rollup has no assignment', async () => {
       const log = adas({ schema: SCHEMA_WITH_ASSIGNMENT });
-      const rollup = hourlyAdas({ queries: RANKED_QUERIES });
+      const rollup = hourlyAdas({ queries: NAMED_QUERIES });
       analytics.setHandler((request) => {
         if (request.path === HOURLY_SCHEMA_PATH) {
           return hourlySchemaWithout('budget_assignment');
@@ -337,7 +334,7 @@ describe('UsageHistoryService', () => {
 
     it.each<[string, HourlyAdasScript]>([
       ['schema read', { hourlySchema: { status: 403 } }],
-      ['query', { queries: { daily: { status: 403 } } }],
+      ['query', { queries: { combinedGroups: { status: 403 } } }],
     ])(
       'names the rollup, not the log, in the grant hint of a refused %s',
       async (_, script) => {
@@ -384,26 +381,27 @@ describe('UsageHistoryService', () => {
         byModel: { 'my-app': 1.5, unattributed: 0 },
         byClient: { chat: 1.5 },
       });
-      expect(executed(analytics)).toContain('unattributed');
+      expect(executed(analytics)).toContain('combinedGroups');
     });
 
     it('counts the calls a budget paid for in budget scope', async () => {
-      const deploymentRanking = rows({
-        deployment: 'gpt-4o',
-        usage_spend: '1.75',
-        usage_spend_rank: 1.75,
-        usage_requests: 50,
-      });
       analytics.setHandler(
         hourlyAdas({
           queries: {
-            ranking: deploymentRanking,
-            dailyModels: rows({
-              usage_day: '2026-11-02 00:00:00',
-              deployment: 'gpt-4o',
-              usage_spend: '1.5',
-              usage_requests: 30,
-            }),
+            combinedGroups: rows(
+              {
+                usage_day: '2026-11-02 00:00:00',
+                deployment: 'gpt-4o',
+                usage_spend: '1.5',
+                usage_requests: 30,
+              },
+              {
+                usage_day: '2026-11-03 00:00:00',
+                deployment: 'gpt-4o',
+                usage_spend: '0.25',
+                usage_requests: 20,
+              },
+            ),
           },
         }),
       );
@@ -430,7 +428,7 @@ describe('UsageHistoryService', () => {
 
       expect(body).toMatchObject({ available: true });
       expect(body).not.toHaveProperty('byClient');
-      expect(executed(analytics)).not.toContain('clients');
+      expect(executed(analytics)).not.toContain('combinedClients');
       expect(warnSpy()).not.toHaveBeenCalled();
     });
 
@@ -462,20 +460,19 @@ describe('UsageHistoryService', () => {
     };
 
     /*
-     * The rollup in root_nested: the daily totals and ranking answer fast
-     * while the client split and token totals are still in flight, so the
-     * per-day model, without-root and served-by queries become ready at once.
+     * The log in root_nested, as the rollup's combined queries fit the four
+     * slots: the daily totals and ranking answer fast while the client split
+     * and token totals are still in flight, so the per-day model, without-root
+     * and served-by queries become ready at once.
      */
-    const slowRollup = (
-      onQuery: (inFlight: number) => void,
-      slowStep3Ms = 50,
-    ) => {
+    const slowLog = (onQuery: (inFlight: number) => void, slowStep3Ms = 50) => {
       let inFlight = 0;
-      const base = hourlyAdas({
-        queries: {
-          dailyModels: rows(),
-          servedBy: rows(),
-        },
+      const base = adas({
+        schema: withTokenColumns(SCHEMA_WITH_ROOT, [
+          'usage_client_identity.client_type',
+          ...TOKEN_COLUMNS,
+        ]),
+        queries: ROOT_QUERIES,
       });
       return async (request: RecordedRequest): Promise<FakeResponse> => {
         if (request.path !== '/v1/queries/execute') return base(request);
@@ -499,7 +496,7 @@ describe('UsageHistoryService', () => {
       useRootNested();
       let peak = 0;
       analytics.setHandler(
-        slowRollup((inFlight) => {
+        slowLog((inFlight) => {
           peak = Math.max(peak, inFlight);
         }),
       );
@@ -525,7 +522,7 @@ describe('UsageHistoryService', () => {
        * With ANALYTICS_TIMEOUT_MS at 1000, the third step-3 query waits about
        * 600 ms for a slot and then takes 600 ms itself.
        */
-      analytics.setHandler(slowRollup(() => undefined, 600));
+      analytics.setHandler(slowLog(() => undefined, 600));
 
       await expect(budgetHistory()).resolves.toMatchObject({
         available: true,
@@ -536,7 +533,7 @@ describe('UsageHistoryService', () => {
     it('gives each request its own four slots', async () => {
       let peak = 0;
       analytics.setHandler(
-        slowRollup((inFlight) => {
+        slowLog((inFlight) => {
           peak = Math.max(peak, inFlight);
         }),
       );

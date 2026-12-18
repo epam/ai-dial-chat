@@ -3,13 +3,21 @@ import type {
   FakeResponse,
   RecordedRequest,
 } from '../../dial/tests/fake-analytics.server';
-import type { UsageQuery } from '../queries/usage-history.queries';
+import {
+  COMBINED_PAGE_LIMIT,
+  type UsageQuery,
+} from '../queries/usage-history.queries';
 import { evaluateUsageQuery, type UsageRow } from './usage-query-evaluator';
 
 export const TOKEN = 'session-token-for-history';
 export const NOW = new Date('2026-11-03T10:00:00.000Z');
 
+/* The combined documents of the rollup: H1, H2 and H3. */
+export type CombinedQueryKind =
+  'combinedGroups' | 'combinedClients' | 'combinedModels';
+
 export type QueryKind =
+  | CombinedQueryKind
   | 'daily'
   | 'ranking'
   | 'dailyModels'
@@ -21,11 +29,13 @@ export type QueryKind =
 
 /*
  * Tells the fixed query documents apart by their grouping; the per-day query
- * without a root groups like the daily totals and filters on the root.
+ * without a root groups like the daily totals and filters on the root, and a
+ * combined document groups like a separate one but holds no list of names.
  */
 export const queryKind = (body: unknown): QueryKind => {
   const { group_by, filter } = body as { group_by: string[]; filter: unknown };
   const groupBy = group_by.join(',');
+  const hasNames = JSON.stringify(filter).includes('"op":"in"');
   switch (groupBy) {
     case 'usage_day':
       return JSON.stringify(filter).includes('root_deployment')
@@ -36,13 +46,13 @@ export const queryKind = (body: unknown): QueryKind => {
       return 'ranking';
     case 'usage_day,deployment':
     case 'usage_day,root_deployment':
-      return 'dailyModels';
+      return hasNames ? 'dailyModels' : 'combinedGroups';
     case 'root_deployment,deployment':
-      return 'servedBy';
+      return hasNames ? 'servedBy' : 'combinedModels';
     case 'usage_client':
       return 'clients';
     case 'usage_day,usage_client':
-      return 'dailyClients';
+      return hasNames ? 'dailyClients' : 'combinedClients';
     case '':
       return 'tokens';
     default:
@@ -147,7 +157,10 @@ export const withTokenColumns = (
 });
 
 /* The spec's example month: gpt-4o and my-app, used on the 2nd and the 3rd. */
-const EXAMPLE_QUERIES: Record<QueryKind, FakeResponse> = {
+const EXAMPLE_QUERIES: Record<
+  Exclude<QueryKind, CombinedQueryKind>,
+  FakeResponse
+> = {
   daily: rows(
     {
       usage_day: '2026-11-02 00:00:00.000',
@@ -399,7 +412,10 @@ export const adas =
       return schema;
     if (request.path === '/v1/queries/execute') {
       const kind = queryKind(request.body);
-      return queries[kind] ?? EXAMPLE_QUERIES[kind];
+      const examples: Partial<Record<QueryKind, FakeResponse>> =
+        EXAMPLE_QUERIES;
+      /* The log is never read with a combined document. */
+      return queries[kind] ?? examples[kind] ?? { status: 500 };
     }
     return { status: 404 };
   };
@@ -469,9 +485,45 @@ export const hourlySchemaWithout = (...hidden: string[]): FakeResponse => ({
 /*
  * Rollup rows of a month: two days without a request time, ranked by root,
  * with an empty root for the rows without one and the rollup's own client
- * types and token sums.
+ * types and token sums. The combined and the separate answers hold the same
+ * usage.
  */
 export const HOURLY_QUERIES: Record<QueryKind, FakeResponse> = {
+  combinedGroups: rows(
+    {
+      usage_day: '2026-11-02 00:00:00',
+      root_deployment: '',
+      usage_spend: null,
+      usage_requests: 10,
+    },
+    {
+      usage_day: '2026-11-02 00:00:00',
+      root_deployment: 'my-app',
+      usage_spend: '1.5',
+      usage_requests: 20,
+    },
+    {
+      usage_day: '2026-11-03 00:00:00',
+      root_deployment: '',
+      usage_spend: '0.25',
+      usage_requests: 12,
+    },
+  ),
+  combinedClients: rows(
+    {
+      usage_day: '2026-11-02 00:00:00',
+      usage_client: 'chat',
+      usage_spend: '1.5',
+      usage_requests: 30,
+    },
+    {
+      usage_day: '2026-11-03 00:00:00',
+      usage_client: 'chat',
+      usage_spend: '0.25',
+      usage_requests: 12,
+    },
+  ),
+  combinedModels: rows(),
   daily: rows(
     {
       usage_day: '2026-11-02 00:00:00',
@@ -563,6 +615,35 @@ export const hourlyAdas =
     }
     return { status: 500 };
   };
+
+const COMBINED_KINDS: readonly QueryKind[] = [
+  'combinedGroups',
+  'combinedClients',
+  'combinedModels',
+];
+
+/*
+ * A full page of a combined document. Its rows are empty, so a history that
+ * read one of them would be unavailable.
+ */
+const FULL_PAGE = rows(
+  ...Array.from({ length: COMBINED_PAGE_LIMIT }, () => ({})),
+);
+
+/**
+ * The same ADAS, but the combined documents of `kinds` fill their page, so the
+ * history has to read that part with the separate documents.
+ */
+export const withFullPages =
+  (
+    handler: (request: RecordedRequest) => FakeResponse,
+    kinds: readonly QueryKind[] = COMBINED_KINDS,
+  ): ((request: RecordedRequest) => FakeResponse) =>
+  (request: RecordedRequest): FakeResponse =>
+    request.path === '/v1/queries/execute' &&
+    kinds.includes(queryKind(request.body))
+      ? FULL_PAGE
+      : handler(request);
 
 /* The entity of every query sent, in order. */
 export const executedEntities = (server: FakeAnalyticsServer): string[] =>

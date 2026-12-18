@@ -27,7 +27,10 @@ import {
   ATTR_SERVICE_VERSION,
 } from '@opentelemetry/semantic-conventions';
 import packageJson from '../../package.json';
-import { isExcludedFromTelemetry } from './excluded-paths';
+import {
+  isExcludedFromTelemetry,
+  isTelemetryExportRequest,
+} from './excluded-paths';
 import {
   MetricsExporter,
   parseOtelConfig,
@@ -37,11 +40,12 @@ import { initializeRuntimeMetrics } from './runtime-metrics';
 import { stopUpstreamRequestTiming } from './upstream-request-timing';
 
 /*
- * `main.ts` imports this module first, before `reflect-metadata`, Nest, Express, or any DIAL
- * SDK client — so `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/
- * `undici` modules before anything else can `require()` them. Do not reorder that import, and
- * do not flip `apps/chat-api/webpack.config.js`'s `optimization: false` without re-verifying
- * this invariant (see `openspec/changes/archive/2026-08-05-add-observability-support/design.md` Risks).
+ * `main.ts` imports this module as its only static import and loads the application graph
+ * (`bootstrap.ts`: Nest, Express, the DIAL SDK clients) with a dynamic `import()` afterwards, so
+ * `sdk.start()` below runs before any of those packages is evaluated. Keep this module's own
+ * imports to OpenTelemetry, Node builtins and first-party telemetry helpers:
+ * `tools/webpack-telemetry-entry-guard.cjs` fails the build when the entry chunk imports any other
+ * package.
  */
 
 export const buildResource = (env: NodeJS.ProcessEnv): Resource => {
@@ -56,6 +60,7 @@ export const buildResource = (env: NodeJS.ProcessEnv): Resource => {
 export const buildInstrumentations = (): Instrumentation[] => [
   new HttpInstrumentation({
     ignoreIncomingRequestHook: (req) => isExcludedFromTelemetry(req.url),
+    ignoreOutgoingRequestHook: () => isTelemetryExportRequest(),
   }),
   new UndiciInstrumentation(),
 ];

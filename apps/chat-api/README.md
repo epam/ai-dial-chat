@@ -841,7 +841,7 @@ or a different `AUTH_COOKIE_SECURE` flipping the `__Host-` prefix), those cookie
 are never sent to the browser's own expiry logic by anything in this app — the
 service that originally set them is gone, so nothing will ever clear them
 unless this one does. List their exact names in `AUTH_LEGACY_COOKIE_NAMES`
-(comma-separated); a global middleware in `main.ts` checks every incoming
+(comma-separated); a global middleware in `bootstrap.ts` checks every incoming
 request for them and, only when one is actually present, responds with a
 `Max-Age=0` `Set-Cookie` to expire it. Leave it unset once no client still
 carries the old cookies.
@@ -860,6 +860,9 @@ npm run start:api          # same as: npm exec nx serve chat-api
 npm run start:api:dev
 ```
 
+`webpack.hmr.config.js` rebuilds the ES module bundle `dist/app.mjs` on every change and restarts
+the process through the same launcher `dist/main.js` that production uses.
+
 **Start both the frontend and the API:**
 
 ```bash
@@ -873,7 +876,14 @@ npm run build && npm run build:api
 ```
 
 Output lands in `apps/chat-api/dist/` (and `apps/chat/dist/` for the frontend it
-serves); run it with `node apps/chat-api/dist/main.js`.
+serves); run it with `node apps/chat-api/dist/main.js`. `main.js` is a small CommonJS
+launcher (`apps/chat-api/launcher/main.js`) that registers the OpenTelemetry ESM loader hook and
+then imports the native ES module bundle `app.mjs`. `app.mjs` starts the OpenTelemetry SDK and
+only then loads the application chunk `bootstrap.mjs` (`src/bootstrap.ts`), so Nest, Express and
+the HTTP clients load after the SDK. Always start `main.js`. Running `app.mjs` directly boots, and packages that load Node's
+`http`/`https` through `require` are still instrumented, but packages loaded as ES modules that
+import them (for example `jose`'s `node:https`) are not, so their outbound calls lose client
+spans, `traceparent` and metrics. That mode is unsupported.
 
 The API will be available at:
 
@@ -900,7 +910,7 @@ Interactive API documentation is available at `/api/docs` when the application i
 
 ## API Endpoints
 
-Business endpoints are URI-versioned: `main.ts` sets a global `api` prefix and
+Business endpoints are URI-versioned: `bootstrap.ts` sets a global `api` prefix and
 enables `VersioningType.URI`, so a controller declared as
 `@Controller({ path: 'conversations', version: '1' })` resolves to
 `/api/v1/conversations`. Infrastructure endpoints (health) are unversioned by
@@ -1786,11 +1796,13 @@ When it lists more, the keys are its first 10 names other than `other`, plus `ot
 place that label frees goes to the next client only when that one has spend, so fewer than 10 can be named. A
 key with no spend and no requests that day is omitted, so a day without usage reads `{}`, and the values add up to the
 day's `spend` up to rounding. `unknown` covers the rows without an enrichment value. ADAS's join gives such a row an
-empty client type, never NULL; a NULL value or a literal `unknown` label, which the recommended catalog never
-produces, would count in `other` per day while the top level counts it in `unknown`. A per-day query that fails leaves out `byClient` and every `daily[].byClient`
-together, with one `warn` line, and the history stays available; a malformed per-day row makes it `unavailable`, as
-any malformed row does. The response is
-`Cache-Control: private, no-store` and is never cached by the BFF.
+empty client type, never NULL; on the usage log a NULL value or a literal `unknown` label, which the recommended catalog
+never produces, would count in `other` per day while the top level counts it in `unknown`. On the hourly rollup one query
+reads the client types of every day, and the window's are their sums, so both count it in `unknown`, unless that query
+fills its page and the client types are read as on the usage log. A client query that fails leaves out `byClient` and
+every `daily[].byClient` together, with one `warn` line, and the history stays available; a malformed row makes it
+`unavailable`, as any malformed row does. The response is `Cache-Control: private, no-store` and is never cached by the
+BFF.
 
 **Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
 (`analytics.collectFailedRequests`, epam/ai-dial-core#2320), and ADAS ingests them as they are. Those rows carry no
@@ -1827,14 +1839,26 @@ application's own usage report is never added on top of its models', and on an i
 reads zero. A row whose provider reported no cache counters adds its `prompt` and nothing else, so the hit rate is a
 lower bound. `cacheCreation` is `0` for rows written by DIAL Core older than 0.47.
 
-The sums come from one more single-row query, sent with the client split once the schema read shows the five columns
-it names. Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
+The sums come from one more single-row query, sent beside the client query once the schema read shows the columns it
+names (five on the usage log, three on the hourly rollup). Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
 column is hidden from the caller, when the schema read or the query fails, or when its row is malformed.
 
-**ADAS work per request.** A history request makes no retries and at most seven ADAS calls (eight with
-`ANALYTICS_BUDGET_BREAKDOWN=root`, nine with `root_nested`), in at most three sequential steps:
+**ADAS work per request.** A history request makes no retries and keeps at most four ADAS calls in flight. On the hourly
+rollup it makes at most four calls (five with `ANALYTICS_BUDGET_BREAKDOWN=root_nested`) in two sequential steps:
 
-- the schema read;
+- the schema read of `user_usage_hourly`;
+- together, the rows by UTC day and group (the root, or the deployment for a budget in `model`), the rows by UTC day and
+  client type, the token totals and, in `root_nested`, the rows by root and deployment. The BFF adds up the daily totals,
+  the ranking, the top 10 per day, `other` and `unattributed` from these rows.
+
+Each of these row queries asks for at most 1000 rows, the most ADAS answers. When one comes back full, rows may be missing
+and none of them is used: the separate queries listed below for the usage log answer for that part, with one `log` line.
+That is at most twelve calls in four steps. On both sources `byClient` lists at most 100 client types.
+
+On the usage log a request makes, after the schema read of `user_usage_hourly`, at most seven calls (eight with `root`,
+nine with `root_nested`) in at most three further steps:
+
+- the schema read of `dial_usage_log`;
 - the daily totals, the ranking, the client split and the token totals;
 - the per-day split of the top 10, plus, in a root breakdown, the rows without a root and, in `root_nested`, the
   models behind each root; and, once the client split has answered, the per-day split of its top 10 client types
@@ -1884,15 +1908,16 @@ calls are grouped. The user's whole history ignores it, and every budget respons
 - `root`: they name the deployment or route the user called, DIAL Core's `root_deployment`, which every row of one
   request carries (epam/ai-dial-core#2419; the DIAL Analytics column comes from epam/ai-dial-analytics#107). Spend is
   still the sum of `deployment_price`, and `requests` counts the paid model calls under each root. `byModel` lists the
-  top 10 roots, then `other`, then one `unattributed` entry for the paid calls whose rows have no root, which a
-  separate per-day query reads. `unattributed` is never folded into a named root or into `other`. In this mode a real
+  top 10 roots, then `other`, then one `unattributed` entry for the paid calls whose rows have no root, which on
+  the usage log a separate per-day query reads. `unattributed` is never folded into a named root or into `other`. In this mode a real
   root named `other` or `unattributed` is never listed by name: it counts in `other`, which then exists, so both names
   always mean the remainder and the calls without a root.
 - `root_nested`: as `root`, and every named root also has `servedBy`: the models that served its paid calls, by spend
   descending, then requests descending, then name. `other` and `unattributed` have none, and `daily[].byModel` stays
   keyed by roots. Each `servedBy` spend is rounded on its own, so the exact sums equal the root's while the rounded
-  values may differ from it by up to 0.0000005 per entry. The served-by query runs after the ranking, so calls
-  ingested in between can make a `servedBy` sum slightly above its root. That query reads at most 1000 (root, model)
+  values may differ from it by up to 0.0000005 per entry. On the usage log the served-by query runs after the ranking, so
+  calls ingested in between can make a `servedBy` sum slightly above its root. On the hourly rollup both are read at the
+  same time, so a refresh in between can also leave it slightly below. The served-by query reads at most 1000 (root, model)
   pairs for the top roots. Only when it returns that many may the lowest-spend pairs be cut: a root whose listed models
   then sum below its own figures ends its `servedBy` with an `other` entry holding the difference, into which a real
   model named `other` is folded. Below the limit every model is listed and no `other` is added.
@@ -1937,8 +1962,8 @@ that enabled budget logging recently `previous` reads low. In `shadow` mode the 
 charged. Money is exact in transit and rounded once to 6 decimals per window.
 
 One call costs one schema read and then two single-row aggregate queries sent together (`POST /v1/queries/execute`,
-each with the own-rows filter), three ADAS requests in two steps, against up to six for one whole-history request and
-eight for a `root_nested` budget history. The response is `Cache-Control: private, no-store`. Its unavailable reasons
+each with the own-rows filter), three ADAS requests in two steps on the hourly rollup ("ADAS work per request" above has
+those of a history). The response is `Cache-Control: private, no-store`. Its unavailable reasons
 are those of the table above: `not_configured`, `budget_unsupported` when the caller's schema lacks `budget_outcome` or
 `deployment_price`, `forbidden` and `unavailable`. If either window fails, the whole answer is unavailable; it is never
 partial. The route reads no other budget column, so it does not need `budget_policy`, which ADAS marks sensitive: it
@@ -1986,7 +2011,8 @@ day bounds: the first and last request of every (date, session) pair, read one r
 The daily series plans the ranges: consecutive dates are packed while a range holds at most 999 pairs, from the first
 date with a session, at most five ranges, none without a session. Each range is read whole by its own date bounds,
 never by offset, so a pair ingested between two reads is never read twice or pushed out of a read. That is at most
-ten ADAS requests in three steps, each with the own-rows filter; an ordinary month of sessions needs one range. ADAS
+ten ADAS requests in three steps, at most four of them in flight at once, each with the own-rows filter; an ordinary
+month of sessions needs one range. ADAS
 cannot subtract timestamps, so the BFF adds up the spans. A date with 1000 or more sessions, a window that needs more
 than five ranges, a range that comes back full (rows ingested between the reads) or a failed read answers
 `unavailable` with one `error` line, never a partial `durationMs`. The figures lag real use by the ingest delay plus about a
@@ -2257,7 +2283,8 @@ apps/chat-api/src/
 │                            #   *.controller.ts, *.service.ts, *.module.ts, dto/, *.spec.ts
 ├── openapi-spec.ts          # Spec emission entry point
 ├── managed-config-schema.ts # Config Studio schema generator entry point
-└── main.ts                  # Application bootstrap
+├── main.ts                  # Entry: starts OpenTelemetry, then imports bootstrap.ts
+└── bootstrap.ts             # Application bootstrap
 ```
 
 Each domain folder follows the same NestJS layout: a thin controller carrying
@@ -2656,16 +2683,17 @@ processors, no additional listening port, and no outbound network calls for tele
 ### Architecture
 
 - **Bootstrap**: `apps/chat-api/src/telemetry/otel-sdk.ts` builds and starts an
-  `@opentelemetry/sdk-node` `NodeSDK` instance. It is imported as the very first statement in
-  `main.ts` (before `reflect-metadata`, NestJS, `cookie-parser`, `helmet`, and the DIAL SDK) so
-  that `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/`undici` modules
-  before anything else can `require()` them.
+  `@opentelemetry/sdk-node` `NodeSDK` instance. It is the only static import of
+  `main.ts`, which loads `bootstrap.ts` (`reflect-metadata`, NestJS, `cookie-parser`, `helmet`, and
+  the DIAL SDK) with a dynamic `import()` only after the SDK has started, so
+  `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/`undici` modules
+  before anything else loads them.
 - **Traces**: automatic server spans for inbound HTTP requests and automatic W3C trace-context
   propagation into outbound calls (DIAL Core, `fetch`), with `GET /api/health` and
   `GET /metrics` excluded from span creation. A `traceparent` response header (W3C format) is set
   on every traced response — success or error — and exposed to browser callers via
   `Access-Control-Expose-Headers`. `apps/chat-api/src/common/filters/traceparent-error.filter.ts`
-  (a global exception filter registered in `main.ts`) mirrors that same value onto JSON error
+  (a global exception filter registered in `bootstrap.ts`) mirrors that same value onto JSON error
   response bodies as a `traceparent` property, so a client can correlate a failure with server
   traces/logs without reading response headers; it never alters `statusCode`/`message`/`error`,
   and adds nothing when no valid trace is active or the response isn't a fresh JSON error body
@@ -2725,7 +2753,7 @@ processors, no additional listening port, and no outbound network calls for tele
   reaches it via `localhost`, not the pod's external IP. Set `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`
   only when the scraper genuinely runs outside the container's network namespace, and rely on a
   firewall/NetworkPolicy to keep the port from being reachable externally.
-- **Shutdown**: `main.ts` calls `app.enableShutdownHooks()`; `TelemetryShutdownService` (a Nest
+- **Shutdown**: `bootstrap.ts` calls `app.enableShutdownHooks()`; `TelemetryShutdownService` (a Nest
   `OnApplicationShutdown` provider) flushes and shuts down all telemetry processors, bounded by
   an internal timeout (default 5s) so a hung exporter or unreachable collector can never block
   container termination. Runtime metric collection callbacks are removed on shutdown.

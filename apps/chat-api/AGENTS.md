@@ -12,7 +12,8 @@
 
 ```
 apps/chat-api/src/
-├── main.ts                       # bootstrap: helmet, global pipes, CORS, versioning, Swagger
+├── main.ts                       # entry: starts OpenTelemetry, then imports bootstrap.ts
+├── bootstrap.ts                  # bootstrap: helmet, global pipes, CORS, versioning, Swagger
 ├── app/
 │   ├── app.module.ts             # root module — global ConfigModule, CacheModule
 │   └── app.controller.ts
@@ -67,9 +68,9 @@ Reference files (read these before adding new code):
 
 ## 2. API Versioning — Required for All Business Endpoints
 
-### Bootstrap (`main.ts`)
+### Bootstrap (`bootstrap.ts`)
 
-URI-based versioning MUST be enabled in `main.ts` alongside `setGlobalPrefix`:
+URI-based versioning MUST be enabled in `bootstrap.ts` alongside `setGlobalPrefix`:
 
 ```ts
 import { VersioningType } from '@nestjs/common';
@@ -282,7 +283,8 @@ DTOs live in `<domain>/dto/<action>.dto.ts`. Response DTOs that exist only to do
 proxied upstream shapes may live in `src/openapi/`. Do **not** inline anonymous types or
 use TypeScript interfaces in controllers — they break Swagger runtime metadata.
 
-Global `ValidationPipe` is already configured in `main.ts` with `whitelist`,
+Global `ValidationPipe` is already built by `createGlobalValidationPipe()`
+(`src/common/pipes/global-validation.pipe.ts`) and registered in `bootstrap.ts`, with `whitelist`,
 `forbidNonWhitelisted`, `transform`. Do not remove these flags; they are the reason
 unknown fields and wrong types are rejected automatically.
 
@@ -358,7 +360,7 @@ parseInt(value, 10))` + `@IsNumber()`.
 
 ## 9. Security Defaults
 
-- `main.ts` already registers `helmet` (CSP, HSTS) and global `ValidationPipe` with
+- `bootstrap.ts` already registers `helmet` (CSP, HSTS) and global `ValidationPipe` with
   strict flags. Do not weaken either without an explicit, written reason.
 - CORS: `credentials: true` and a single `CORS_ORIGIN` env var. Never `origin: '*'`
   when cookies are in use.
@@ -433,7 +435,7 @@ Do not move to the next slice while any of these is red for the project you touc
 - **Business controller missing `version` in `@Controller`** — produces an unversioned route
   (`/api/themes` instead of `/api/v1/themes`). Every business domain controller needs
   `@Controller({ path: '<resource>', version: '<N>' })`.
-- `app.enableVersioning()` not called in `main.ts` — all `version` properties on controllers
+- `app.enableVersioning()` not called in `bootstrap.ts` — all `version` properties on controllers
   are silently ignored and routes are served without a version prefix.
 - Inlining anonymous types in controllers instead of DTO classes.
 - Returning `null` / `undefined` from a service to signal failure.

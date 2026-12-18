@@ -1,4 +1,4 @@
-import Ajv2020 from 'ajv/dist/2020';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { SCHEMA_VERSION_PATTERN } from '../../managed-config/managed-config-artifact';
 
 /*
