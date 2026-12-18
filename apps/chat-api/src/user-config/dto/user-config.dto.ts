@@ -26,6 +26,11 @@ export interface SkillsConfig {
   installed: string[];
 }
 
+export interface BudgetsConfig {
+  scheduledTasksDefault: string | null;
+  scheduledTasksSyncPending: boolean;
+}
+
 export interface UserConfig {
   version: number;
   conversations: ConversationsConfig;
@@ -34,6 +39,7 @@ export interface UserConfig {
   deployments: DeploymentsConfig;
   prompts: PromptsConfig;
   skills: SkillsConfig;
+  budgets: BudgetsConfig;
   /** Internal flag: set after legacy installation files have been consolidated once. */
   legacyMigrationDone?: boolean;
 }
@@ -97,6 +103,24 @@ export class SkillsConfigDto implements SkillsConfig {
   installed!: string[];
 }
 
+export class BudgetsConfigDto implements BudgetsConfig {
+  @ApiProperty({
+    description:
+      'Budget id the user chose as the default for scheduled tasks, or `null` when none was chosen. May name a budget the user no longer holds; readers resolve it against DIAL Core.',
+    example: 'PRJ/team-a',
+    type: String,
+    nullable: true,
+  })
+  scheduledTasksDefault!: string | null;
+
+  @ApiProperty({
+    description:
+      'True while scheduled tasks that follow Default could not be moved to the current effective default because DIAL Scheduler could not be written.',
+    example: false,
+  })
+  scheduledTasksSyncPending!: boolean;
+}
+
 export class UserConfigDto implements UserConfig {
   @ApiProperty({
     description: 'User configuration schema version.',
@@ -121,6 +145,9 @@ export class UserConfigDto implements UserConfig {
 
   @ApiProperty({ type: SkillsConfigDto })
   skills!: SkillsConfigDto;
+
+  @ApiProperty({ type: BudgetsConfigDto })
+  budgets!: BudgetsConfigDto;
 }
 
 export const CURRENT_CONFIG_VERSION = 7;
@@ -133,6 +160,7 @@ export const DEFAULT_USER_CONFIG: UserConfig = {
   deployments: { installed: [], selectedId: null },
   prompts: { installed: [] },
   skills: { installed: [] },
+  budgets: { scheduledTasksDefault: null, scheduledTasksSyncPending: false },
 };
 
 /*
@@ -147,6 +175,7 @@ export const createDefaultUserConfig = (): UserConfig => ({
   deployments: { installed: [], selectedId: null },
   prompts: { installed: [] },
   skills: { installed: [] },
+  budgets: { scheduledTasksDefault: null, scheduledTasksSyncPending: false },
 });
 
 /** Returns the string entries of a stored `installed` array, dropping anything else. */
@@ -158,6 +187,24 @@ const readInstalledIds = (
   return (raw as unknown[]).filter(
     (id): id is string => typeof id === 'string',
   );
+};
+
+/**
+ * Reads the stored `budgets` section, replacing a missing or invalid value
+ * with its default so an old file migrates without being rewritten.
+ * @param section - raw `budgets` value of a stored config
+ */
+const readBudgets = (section: unknown): BudgetsConfig => {
+  const obj =
+    section != null && typeof section === 'object'
+      ? (section as Record<string, unknown>)
+      : {};
+  const scheduledTasksDefault = obj['scheduledTasksDefault'];
+  return {
+    scheduledTasksDefault:
+      typeof scheduledTasksDefault === 'string' ? scheduledTasksDefault : null,
+    scheduledTasksSyncPending: obj['scheduledTasksSyncPending'] === true,
+  };
 };
 
 const PROMPT_RESOURCE_PREFIX = 'prompts/';
@@ -263,6 +310,7 @@ export const migrateConfig = (raw: unknown, userBucket: string): UserConfig => {
     },
     prompts: { installed: promptsInstalled },
     skills: { installed: skillsInstalled },
+    budgets: readBudgets(obj['budgets']),
     legacyMigrationDone,
   };
 };

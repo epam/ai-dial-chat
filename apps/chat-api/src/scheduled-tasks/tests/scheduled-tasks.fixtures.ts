@@ -3,6 +3,7 @@ import type { DialClientService } from '../../dial/dial-client.service';
 import { SchedulerConsentService } from '../../external-services/scheduler-consent.service';
 import type { UserBudgetsResponseDto } from '../../user-budgets/dto/user-budgets-response.dto';
 import { ScheduledTaskBudgetResolverService } from '../scheduled-task-budget-resolver.service';
+import { ScheduledTaskBudgetsService } from '../scheduled-task-budgets.service';
 import { ScheduledTaskCompletionService } from '../scheduled-task-completion.service';
 import { ScheduledTaskPreconditionsService } from '../scheduled-task-preconditions.service';
 import { ScheduledTaskRunsService } from '../scheduled-task-runs.service';
@@ -88,9 +89,31 @@ export const makeUserBudgets = (
 });
 
 /**
+ * Builds the `UserConfigService` stand-in that holds the `budgets` section.
+ * @param scheduledTasksDefault - stored scheduled-tasks default
+ * @param scheduledTasksSyncPending - stored pending-repair flag
+ */
+export const makeUserConfig = (
+  scheduledTasksDefault: string | null = null,
+  scheduledTasksSyncPending = false,
+) => {
+  const budgets = { scheduledTasksDefault, scheduledTasksSyncPending };
+  return {
+    readConfig: vi.fn().mockImplementation(() => Promise.resolve({ budgets })),
+    updateBudgets: vi
+      .fn()
+      .mockImplementation((changes: Record<string, unknown>) => {
+        Object.assign(budgets, changes);
+        return Promise.resolve({ ...budgets });
+      }),
+  };
+};
+
+/**
  * Builds a `ScheduledTasksService` and its real collaborators from the five
  * inputs, in the order, the service's constructor took before it was split,
- * and an optional budgets stand-in (holding no budget by default), so every
+ * and optional budgets and user-config stand-ins (no budget held, no stored
+ * default by default), so every
  * spec wires the facade in one place.
  */
 export const createScheduledTasksService = (
@@ -100,23 +123,37 @@ export const createScheduledTasksService = (
   deploymentsService: unknown,
   schedulerConsentService: unknown,
   userBudgets: unknown = makeUserBudgets(),
+  userConfig: unknown = makeUserConfig(),
 ): ScheduledTasksService => {
   const upstream = new SchedulerUpstreamClient(
     dialClient,
     configService as never,
   );
+  const completion = new ScheduledTaskCompletionService(upstream);
+  const preconditions = new ScheduledTaskPreconditionsService(
+    schedulerConsentService as never,
+    deploymentsService as never,
+    upstream,
+  );
+  const resolver = new ScheduledTaskBudgetResolverService(
+    userBudgets as never,
+    userConfig as never,
+  );
   return new ScheduledTasksService(
     dialClient,
     upstream,
     new ScheduledTasksListCacheService(cacheManager as never),
-    new ScheduledTaskCompletionService(upstream),
+    completion,
     new ScheduledTaskRunsService(upstream, cacheManager as never),
-    new ScheduledTaskPreconditionsService(
-      schedulerConsentService as never,
-      deploymentsService as never,
+    preconditions,
+    resolver,
+    new ScheduledTaskBudgetsService(
       upstream,
+      completion,
+      resolver,
+      preconditions,
+      userConfig as never,
     ),
-    new ScheduledTaskBudgetResolverService(userBudgets as never),
     cacheManager as never,
   );
 };

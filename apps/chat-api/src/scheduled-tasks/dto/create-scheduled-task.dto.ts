@@ -21,6 +21,7 @@ import {
   ENTITY_INSTRUCTIONS_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
 } from '../../common/validators/entity-field-limits';
+import { IsBudgetId } from './budget-id.validator';
 import { ScheduleTriggerDto } from './schedule-trigger.dto';
 import { ScheduledTaskDto } from './scheduled-task.dto';
 import { IsValidSkillPathLength } from './skill-path-length.validator';
@@ -116,9 +117,7 @@ export class CreateScheduledTaskBodyDto {
       'Budget the task runs are paid from. `null` makes the task follow Default (the scheduled-tasks default budget); a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget and mark the task already holds.',
   })
   @ValidateIf((_object, value) => value != null)
-  @IsString()
-  @MaxLength(BUDGET_MAX_LENGTH)
-  @Matches(BUDGET_PATTERN)
+  @IsBudgetId()
   budget?: string | null;
 }
 

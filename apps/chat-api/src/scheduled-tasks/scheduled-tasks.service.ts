@@ -9,11 +9,18 @@ import type { ListScheduledTaskRunsQueryDto } from './dto/list-scheduled-task-ru
 import type { ListScheduledTaskRunsResponseDto } from './dto/list-scheduled-task-runs.dto';
 import type { ListScheduledTasksQueryDto } from './dto/list-scheduled-tasks-query.dto';
 import type { ListScheduledTasksResponseDto } from './dto/list-scheduled-tasks.dto';
+import type {
+  SaveScheduledTaskBudgetsRequestDto,
+  SaveScheduledTaskBudgetsResponseDto,
+  ScheduledTaskBudgetListDto,
+  ScheduledTaskBudgetSummaryDto,
+} from './dto/scheduled-task-budgets.dto';
 import type { ScheduledTaskRunDto } from './dto/scheduled-task-run.dto';
 import type { ScheduledTaskDto } from './dto/scheduled-task.dto';
 import type { UpdateScheduledTaskBodyDto } from './dto/update-scheduled-task.dto';
 import { readStoredTaskBudget } from './scheduled-task-budget-mark';
 import { ScheduledTaskBudgetResolverService } from './scheduled-task-budget-resolver.service';
+import { ScheduledTaskBudgetsService } from './scheduled-task-budgets.service';
 import { ScheduledTaskCompletionService } from './scheduled-task-completion.service';
 import { ScheduledTaskPreconditionsService } from './scheduled-task-preconditions.service';
 import { ScheduledTaskRunsService } from './scheduled-task-runs.service';
@@ -51,6 +58,7 @@ export class ScheduledTasksService {
     private readonly runs: ScheduledTaskRunsService,
     private readonly preconditions: ScheduledTaskPreconditionsService,
     private readonly budgetResolver: ScheduledTaskBudgetResolverService,
+    private readonly budgets: ScheduledTaskBudgetsService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
   ) {}
 
@@ -119,6 +127,7 @@ export class ScheduledTasksService {
     await this.preconditions.validateConfiguration(body, accessToken, bucket);
     const taskBudget = await this.budgetResolver.resolveForWrite(
       accessToken,
+      bucket,
       body.budget,
     );
     const payload = toUpstreamSchedulePayload(
@@ -216,7 +225,11 @@ export class ScheduledTasksService {
     const taskBudget =
       body.budget === undefined
         ? readStoredTaskBudget(savedUpstream)
-        : await this.budgetResolver.resolveForWrite(accessToken, body.budget);
+        : await this.budgetResolver.resolveForWrite(
+            accessToken,
+            bucket,
+            body.budget,
+          );
     const wasPaused = await this.completion.resolveIsPaused(saved, accessToken);
     const payload = toUpstreamSchedulePayload(
       effectiveBody,
@@ -226,39 +239,15 @@ export class ScheduledTasksService {
       savedUpstream.metadata,
     );
 
-    const result = await this.upstream.request(
-      this.upstream.schedulesUrl(scheduleId),
-      'PUT',
+    const { schedule, repauseFailed } = await this.upstream.putSchedule(
       accessToken,
-      `update scheduled task "${scheduleId}"`,
+      scheduleId,
       payload,
+      wasPaused,
     );
 
-    /*
-     * The Scheduler re-registers the job on every PUT, which drops a pause.
-     * A failed re-pause leaves the applied update in place, so it is reported
-     * in the 200 body instead of failing the request.
-     */
-    let repauseFailed = false;
-    if (wasPaused) {
-      try {
-        await this.upstream.request(
-          this.upstream.scheduleActionUrl(scheduleId, ScheduleAction.Pause),
-          'POST',
-          accessToken,
-          `re-pause scheduled task "${scheduleId}"`,
-        );
-      } catch (err) {
-        repauseFailed = true;
-        this.logger.warn(
-          `Updated scheduled task "${scheduleId}" but could not pause it again; it is active.`,
-          redactStackForLog(err),
-        );
-      }
-    }
-
     await this.listCache.invalidate(userSub);
-    const updated = fromUpstreamSchedule(result);
+    const updated = fromUpstreamSchedule(schedule);
     if (!wasPaused) return updated;
     return repauseFailed
       ? { ...updated, repauseFailed: true }
@@ -364,5 +353,34 @@ export class ScheduledTasksService {
     );
 
     await this.listCache.invalidate(userSub);
+  }
+  async getScheduledTaskBudgetSummary(
+    accessToken: string,
+    bucket: string,
+    includeTaskCount = false,
+  ): Promise<ScheduledTaskBudgetSummaryDto> {
+    return this.budgets.getSummary(accessToken, bucket, includeTaskCount);
+  }
+
+  async listScheduledTaskBudgets(
+    accessToken: string,
+    bucket: string,
+  ): Promise<ScheduledTaskBudgetListDto> {
+    return this.budgets.listTaskBudgets(accessToken, bucket);
+  }
+
+  async saveScheduledTaskBudgets(
+    userSub: string,
+    accessToken: string,
+    bucket: string,
+    body: SaveScheduledTaskBudgetsRequestDto,
+  ): Promise<SaveScheduledTaskBudgetsResponseDto> {
+    const { response, hasWritten } = await this.budgets.saveBudgets(
+      accessToken,
+      bucket,
+      body,
+    );
+    if (hasWritten) await this.listCache.invalidate(userSub);
+    return response;
   }
 }

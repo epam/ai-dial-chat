@@ -103,16 +103,21 @@ const getUploadedConfig = async (uploadSpy: ReturnType<typeof vi.spyOn>) => {
   return JSON.parse(await file.text()) as unknown;
 };
 
-/* Stored v2 shape — predates the `prompts`, `skills` and `projects` sections entirely. */
+/* Stored v2 shape — predates the `prompts`, `skills`, `projects` and `budgets` sections entirely. */
 const v2Config = (
   overrides?: Partial<UserConfig>,
-): Omit<UserConfig, 'prompts' | 'skills' | 'projects'> => ({
+): Omit<UserConfig, 'prompts' | 'skills' | 'projects' | 'budgets'> => ({
   version: 2,
   conversations: { pinnedIds: [] },
   toolsets: { installed: [] },
   deployments: { installed: [], selectedId: null },
   ...overrides,
 });
+
+const DEFAULT_BUDGETS = {
+  scheduledTasksDefault: null,
+  scheduledTasksSyncPending: false,
+};
 
 const v7Config = (overrides?: Partial<UserConfig>): UserConfig => ({
   version: 7,
@@ -122,6 +127,7 @@ const v7Config = (overrides?: Partial<UserConfig>): UserConfig => ({
   deployments: { installed: [], selectedId: null },
   prompts: { installed: [] },
   skills: { installed: [] },
+  budgets: DEFAULT_BUDGETS,
   legacyMigrationDone: true,
   ...overrides,
 });
@@ -146,6 +152,7 @@ describe('migrateConfig', () => {
       deployments: { installed: [], selectedId: null },
       prompts: { installed: [] },
       skills: { installed: [] },
+      budgets: DEFAULT_BUDGETS,
     });
   });
 
@@ -159,6 +166,7 @@ describe('migrateConfig', () => {
       deployments: { installed: [], selectedId: null },
       prompts: { installed: [] },
       skills: { installed: [] },
+      budgets: DEFAULT_BUDGETS,
     });
   });
 
@@ -178,6 +186,7 @@ describe('migrateConfig', () => {
       deployments: { installed: [], selectedId: null },
       prompts: { installed: [] },
       skills: { installed: [] },
+      budgets: DEFAULT_BUDGETS,
     });
   });
 
@@ -187,6 +196,31 @@ describe('migrateConfig', () => {
       deployments: { installed: ['dep-a'], selectedId: 'gpt-4o' },
     });
     expect(migrateConfig(stored, 'bucket')).toEqual(stored);
+  });
+
+  it('defaults budgets for a stored file without the section', () => {
+    const { budgets: _budgets, ...stored } = v7Config();
+    expect(migrateConfig(stored, 'bucket').budgets).toEqual(DEFAULT_BUDGETS);
+  });
+
+  it('keeps stored budgets', () => {
+    const budgets = {
+      scheduledTasksDefault: 'PRJ/team-a',
+      scheduledTasksSyncPending: true,
+    };
+    expect(migrateConfig(v7Config({ budgets }), 'bucket').budgets).toEqual(
+      budgets,
+    );
+  });
+
+  it.each([
+    null,
+    'text',
+    { scheduledTasksDefault: 7, scheduledTasksSyncPending: 'yes' },
+  ])('replaces an invalid budgets section %j with the defaults', (budgets) => {
+    expect(migrateConfig({ ...v7Config(), budgets }, 'bucket').budgets).toEqual(
+      DEFAULT_BUDGETS,
+    );
   });
 
   it('keeps top-level keys a newer version wrote, so a rollback does not drop them', () => {
@@ -1485,6 +1519,144 @@ describe('UserConfigService', () => {
         'dep-a',
         'dep-b',
       ]);
+    });
+  });
+
+  describe('updateBudgets', () => {
+    it('reads an old config without budgets and does not rewrite the file for it', async () => {
+      const { budgets: _budgets, ...stored } = v7Config();
+      makeSingleDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify(stored),
+      });
+      const uploadSpy = makeUploadSpy(service);
+
+      const config = await service.readConfig('token', 'bucket');
+
+      expect(config.budgets).toEqual(DEFAULT_BUDGETS);
+      expect(uploadSpy).not.toHaveBeenCalled();
+    });
+
+    it('writes the default and leaves every other field unchanged', async () => {
+      const stored = v7Config({
+        conversations: { pinnedIds: ['conv-1'] },
+        deployments: { installed: ['dep-a'], selectedId: 'gpt-4o' },
+      });
+      makeSingleDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify(stored),
+      });
+      const uploadSpy = makeUploadSpy(service);
+
+      const result = await service.updateBudgets(
+        {
+          scheduledTasksDefault: 'PRJ/team-a',
+          scheduledTasksSyncPending: false,
+        },
+        'token',
+        'bucket',
+      );
+
+      expect(result).toEqual({
+        scheduledTasksDefault: 'PRJ/team-a',
+        scheduledTasksSyncPending: false,
+      });
+      expect(await getUploadedConfig(uploadSpy)).toEqual({
+        ...stored,
+        budgets: result,
+      });
+    });
+
+    it('keeps the stored value of a field that is not given', async () => {
+      makeSingleDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify(
+          v7Config({
+            budgets: {
+              scheduledTasksDefault: 'PRJ/team-a',
+              scheduledTasksSyncPending: false,
+            },
+          }),
+        ),
+      });
+      const uploadSpy = makeUploadSpy(service);
+
+      await service.updateBudgets(
+        { scheduledTasksSyncPending: true },
+        'token',
+        'bucket',
+      );
+
+      expect(
+        ((await getUploadedConfig(uploadSpy)) as UserConfig).budgets,
+      ).toEqual({
+        scheduledTasksDefault: 'PRJ/team-a',
+        scheduledTasksSyncPending: true,
+      });
+    });
+
+    it('clears the default with null', async () => {
+      makeSingleDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify(
+          v7Config({
+            budgets: {
+              scheduledTasksDefault: 'PRJ/team-a',
+              scheduledTasksSyncPending: false,
+            },
+          }),
+        ),
+      });
+      const uploadSpy = makeUploadSpy(service);
+
+      await service.updateBudgets(
+        { scheduledTasksDefault: null },
+        'token',
+        'bucket',
+      );
+
+      expect(
+        ((await getUploadedConfig(uploadSpy)) as UserConfig).budgets
+          .scheduledTasksDefault,
+      ).toBeNull();
+    });
+
+    it('rejects with the mapped error when DIAL Core fails the write', async () => {
+      makeSingleDownloadSpy(service, {
+        ok: true,
+        body: JSON.stringify(v7Config()),
+      });
+      vi.mocked(handleDialSdkError).mockImplementation(() => {
+        throw new Error('write failed');
+      });
+      makeUploadSpy(service, { error: { status: 503 }, status: 503 });
+
+      await expect(
+        service.updateBudgets(
+          { scheduledTasksDefault: 'PRJ/team-a' },
+          'token',
+          'bucket',
+        ),
+      ).rejects.toThrow('write failed');
+    });
+
+    it('does not write when the read fails', async () => {
+      vi.mocked(handleDialSdkError).mockImplementation(() => {
+        throw new Error('DIAL Core 503');
+      });
+      makeDownloadSpy(service, [
+        { path: '.client_data/.user-config.json', ok: false, status: 503 },
+      ]);
+      const uploadSpy = makeUploadSpy(service);
+
+      await expect(
+        service.updateBudgets(
+          { scheduledTasksSyncPending: true },
+          'token',
+          'bucket',
+        ),
+      ).rejects.toThrow('DIAL Core 503');
+      expect(uploadSpy).not.toHaveBeenCalled();
     });
   });
 });

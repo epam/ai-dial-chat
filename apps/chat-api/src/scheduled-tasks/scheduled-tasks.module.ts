@@ -3,7 +3,9 @@ import { AppConfigModule } from '../app-config/app-config.module';
 import { DeploymentsModule } from '../deployments/deployments.module';
 import { ExternalServicesModule } from '../external-services/external-services.module';
 import { UserBudgetsModule } from '../user-budgets/user-budgets.module';
+import { UserConfigModule } from '../user-config/user-config.module';
 import { ScheduledTaskBudgetResolverService } from './scheduled-task-budget-resolver.service';
+import { ScheduledTaskBudgetsService } from './scheduled-task-budgets.service';
 import { ScheduledTaskCompletionService } from './scheduled-task-completion.service';
 import { ScheduledTaskPreconditionsService } from './scheduled-task-preconditions.service';
 import { ScheduledTaskRunsService } from './scheduled-task-runs.service';
@@ -18,6 +20,7 @@ import { SchedulerUpstreamClient } from './scheduler-upstream.client';
     DeploymentsModule,
     ExternalServicesModule,
     UserBudgetsModule,
+    UserConfigModule,
   ],
   controllers: [ScheduledTasksController],
   providers: [
@@ -28,6 +31,7 @@ import { SchedulerUpstreamClient } from './scheduler-upstream.client';
     ScheduledTaskRunsService,
     ScheduledTaskPreconditionsService,
     ScheduledTaskBudgetResolverService,
+    ScheduledTaskBudgetsService,
   ],
   exports: [ScheduledTasksService],
 })

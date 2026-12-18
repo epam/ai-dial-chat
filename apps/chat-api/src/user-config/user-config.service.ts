@@ -10,6 +10,7 @@ import { safeDecodeURIComponent } from '../common/utils/uri';
 import { DialClientService } from '../dial/dial-client.service';
 import { toUploadBody } from '../dial/upload-body';
 import {
+  BudgetsConfig,
   CURRENT_CONFIG_VERSION,
   UserConfig,
   createDefaultUserConfig,
@@ -486,5 +487,27 @@ export class UserConfigService {
       token,
       bucket,
     );
+  }
+  /**
+   * Reads the config, changes only the given `budgets` fields and writes the
+   * whole file back. Omitted fields keep their stored value.
+   * @param changes - scheduled-tasks default and/or the pending-repair flag to store
+   * @param token - session access token
+   * @param bucket - the user's bucket
+   * @returns the stored `budgets` section after the write
+   */
+  async updateBudgets(
+    changes: Partial<BudgetsConfig>,
+    token: string,
+    bucket: string,
+  ): Promise<BudgetsConfig> {
+    const config = await this.readConfig(token, bucket);
+    const budgets: BudgetsConfig = { ...config.budgets, ...changes };
+    await this.writeConfig(
+      { ...config, version: CURRENT_CONFIG_VERSION, budgets },
+      token,
+      bucket,
+    );
+    return budgets;
   }
 }

@@ -18,6 +18,10 @@ import type {
   CreatedScheduledTaskDto,
   ListScheduledTaskRunsResponseDto,
   ListScheduledTasksResponseDto,
+  SaveScheduledTaskBudgetsRequestDto,
+  SaveScheduledTaskBudgetsResponseDto,
+  ScheduledTaskBudgetListDto,
+  ScheduledTaskBudgetSummaryDto,
   ScheduledTaskDto,
   ScheduledTaskRunDto,
   ScheduledTaskValidationErrorDto,
@@ -35,6 +39,10 @@ export interface DeleteScheduledTaskRequest {
 
 export interface GetScheduledTaskRequest {
   scheduleId: string;
+}
+
+export interface GetScheduledTaskBudgetSummaryRequest {
+  includeTaskCount?: boolean;
 }
 
 export interface GetScheduledTaskRunRequest {
@@ -62,6 +70,10 @@ export interface PauseScheduledTaskRequest {
 
 export interface ResumeScheduledTaskRequest {
   scheduleId: string;
+}
+
+export interface SaveScheduledTaskBudgetsRequest {
+  saveScheduledTaskBudgetsRequestDto: SaveScheduledTaskBudgetsRequestDto;
 }
 
 export interface StartScheduledTaskRequest {
@@ -259,6 +271,62 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
   }
 
   /**
+   * Returns the stored scheduled-tasks default budget, the effective default (the stored one when the caller still holds it, else DIAL Core\'s own default when held, else none), the pending-repair flag and, with `includeTaskCount=true`, the number of live schedules. Without `includeTaskCount` the route makes no DIAL Scheduler call. Not cached.
+   * Read the scheduled tasks budget summary
+   */
+  async getScheduledTaskBudgetSummaryRaw(
+    requestParameters: GetScheduledTaskBudgetSummaryRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ScheduledTaskBudgetSummaryDto>> {
+    const queryParameters: runtime.HTTPQuery = {};
+
+    if (requestParameters['includeTaskCount'] != null) {
+      queryParameters['includeTaskCount'] =
+        requestParameters['includeTaskCount'];
+    }
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/scheduled-tasks/budgets`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<ScheduledTaskBudgetSummaryDto>(response);
+  }
+
+  /**
+   * Returns the stored scheduled-tasks default budget, the effective default (the stored one when the caller still holds it, else DIAL Core\'s own default when held, else none), the pending-repair flag and, with `includeTaskCount=true`, the number of live schedules. Without `includeTaskCount` the route makes no DIAL Scheduler call. Not cached.
+   * Read the scheduled tasks budget summary
+   */
+  async getScheduledTaskBudgetSummary(
+    requestParameters: GetScheduledTaskBudgetSummaryRequest = {},
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ScheduledTaskBudgetSummaryDto> {
+    const response = await this.getScheduledTaskBudgetSummaryRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Returns one DIAL Scheduler run for an owned schedule, proxying the Scheduler using the session access token. Not cached.
    * Get one scheduled task run
    */
@@ -328,6 +396,52 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
       requestParameters,
       initOverrides,
     );
+    return await response.value();
+  }
+
+  /**
+   * Returns one entry per live schedule (not deleted, not finished) with the budget it stores and whether it follows Default, plus the effective default. A schedule that cannot be read fails the whole request; no partial list is returned. Not cached.
+   * List the budget of every live scheduled task
+   */
+  async listScheduledTaskBudgetsRaw(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ScheduledTaskBudgetListDto>> {
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/scheduled-tasks/budgets/tasks`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<ScheduledTaskBudgetListDto>(response);
+  }
+
+  /**
+   * Returns one entry per live schedule (not deleted, not finished) with the budget it stores and whether it follows Default, plus the effective default. A schedule that cannot be read fails the whole request; no partial list is returned. Not cached.
+   * List the budget of every live scheduled task
+   */
+  async listScheduledTaskBudgets(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ScheduledTaskBudgetListDto> {
+    const response = await this.listScheduledTaskBudgetsRaw(initOverrides);
     return await response.value();
   }
 
@@ -592,6 +706,69 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<ScheduledTaskDto> {
     const response = await this.resumeScheduledTaskRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Stores the scheduled-tasks default budget when `defaultBudget` is present, then rewrites the live schedules it affects: every task named in `tasks` and every other task that follows Default with a different budget. Paused tasks stay paused. A partial failure answers 200 with the schedules in `failed`. An empty body repairs Default tasks left behind earlier; without administrator consent it only records that a repair is pending.
+   * Save the scheduled tasks default budget and task budgets
+   */
+  async saveScheduledTaskBudgetsRaw(
+    requestParameters: SaveScheduledTaskBudgetsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<SaveScheduledTaskBudgetsResponseDto>> {
+    if (requestParameters['saveScheduledTaskBudgetsRequestDto'] == null) {
+      throw new runtime.RequiredError(
+        'saveScheduledTaskBudgetsRequestDto',
+        'Required parameter "saveScheduledTaskBudgetsRequestDto" was null or undefined when calling saveScheduledTaskBudgets().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/scheduled-tasks/budgets`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'PUT',
+        headers: headerParameters,
+        query: queryParameters,
+        body: requestParameters['saveScheduledTaskBudgetsRequestDto'],
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<SaveScheduledTaskBudgetsResponseDto>(
+      response,
+    );
+  }
+
+  /**
+   * Stores the scheduled-tasks default budget when `defaultBudget` is present, then rewrites the live schedules it affects: every task named in `tasks` and every other task that follows Default with a different budget. Paused tasks stay paused. A partial failure answers 200 with the schedules in `failed`. An empty body repairs Default tasks left behind earlier; without administrator consent it only records that a repair is pending.
+   * Save the scheduled tasks default budget and task budgets
+   */
+  async saveScheduledTaskBudgets(
+    requestParameters: SaveScheduledTaskBudgetsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<SaveScheduledTaskBudgetsResponseDto> {
+    const response = await this.saveScheduledTaskBudgetsRaw(
       requestParameters,
       initOverrides,
     );

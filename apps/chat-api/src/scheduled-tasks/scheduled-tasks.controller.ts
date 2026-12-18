@@ -37,6 +37,13 @@ import { ListScheduledTaskRunsQueryDto } from './dto/list-scheduled-task-runs-qu
 import { ListScheduledTaskRunsResponseDto } from './dto/list-scheduled-task-runs.dto';
 import { ListScheduledTasksQueryDto } from './dto/list-scheduled-tasks-query.dto';
 import { ListScheduledTasksResponseDto } from './dto/list-scheduled-tasks.dto';
+import {
+  SaveScheduledTaskBudgetsRequestDto,
+  SaveScheduledTaskBudgetsResponseDto,
+  ScheduledTaskBudgetListDto,
+  ScheduledTaskBudgetSummaryDto,
+  ScheduledTaskBudgetSummaryQueryDto,
+} from './dto/scheduled-task-budgets.dto';
 import { ScheduledTaskRunDto } from './dto/scheduled-task-run.dto';
 import { ScheduledTaskValidationErrorDto } from './dto/scheduled-task-validation-error.dto';
 import { ScheduledTaskDto } from './dto/scheduled-task.dto';
@@ -177,6 +184,157 @@ export class ScheduledTasksController {
       at,
       body,
       bucket,
+    );
+  }
+
+  @Get('budgets')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    operationId: 'getScheduledTaskBudgetSummary',
+    summary: 'Read the scheduled tasks budget summary',
+    description:
+      'Returns the stored scheduled-tasks default budget, the effective default (the stored one when ' +
+      "the caller still holds it, else DIAL Core's own default when held, else none), the pending-repair " +
+      'flag and, with `includeTaskCount=true`, the number of live schedules. Without `includeTaskCount` ' +
+      'the route makes no DIAL Scheduler call. Not cached.',
+  })
+  @ApiQuery({
+    name: 'includeTaskCount',
+    required: false,
+    type: Boolean,
+    description: 'Also count the live schedules (reads DIAL Scheduler).',
+  })
+  @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Budget summary',
+    type: ScheduledTaskBudgetSummaryDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid includeTaskCount query parameter',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({ status: 401, description: 'Not authenticated' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'The scheduledTasksEnabled feature is not enabled for this user',
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'DIAL Core or DIAL Scheduler returned an error response',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
+  })
+  getScheduledTaskBudgetSummary(
+    @Req() req: Request,
+    @Query() query: ScheduledTaskBudgetSummaryQueryDto,
+  ): Promise<ScheduledTaskBudgetSummaryDto> {
+    const { at, bucket } = req.user as SessionUser;
+    return this.scheduledTasksService.getScheduledTaskBudgetSummary(
+      at,
+      bucket,
+      query.includeTaskCount,
+    );
+  }
+
+  @Get('budgets/tasks')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    operationId: 'listScheduledTaskBudgets',
+    summary: 'List the budget of every live scheduled task',
+    description:
+      'Returns one entry per live schedule (not deleted, not finished) with the budget it stores and ' +
+      'whether it follows Default, plus the effective default. A schedule that cannot be read fails ' +
+      'the whole request; no partial list is returned. Not cached.',
+  })
+  @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Task budgets',
+    type: ScheduledTaskBudgetListDto,
+  })
+  @ApiResponse({ status: 401, description: 'Not authenticated' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'The scheduledTasksEnabled feature is not enabled for this user',
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'DIAL Core or DIAL Scheduler returned an error response',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
+  })
+  listScheduledTaskBudgets(
+    @Req() req: Request,
+  ): Promise<ScheduledTaskBudgetListDto> {
+    const { at, bucket } = req.user as SessionUser;
+    return this.scheduledTasksService.listScheduledTaskBudgets(at, bucket);
+  }
+
+  @Put('budgets')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    operationId: 'saveScheduledTaskBudgets',
+    summary: 'Save the scheduled tasks default budget and task budgets',
+    description:
+      'Stores the scheduled-tasks default budget when `defaultBudget` is present, then rewrites the ' +
+      'live schedules it affects: every task named in `tasks` and every other task that follows Default ' +
+      'with a different budget. Paused tasks stay paused. A partial failure answers 200 with the ' +
+      'schedules in `failed`. An empty body repairs Default tasks left behind earlier; without ' +
+      'administrator consent it only records that a repair is pending.',
+  })
+  @ApiBody({ type: SaveScheduledTaskBudgetsRequestDto })
+  @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Save result with the per-task outcome',
+    type: SaveScheduledTaskBudgetsResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid body, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({ status: 401, description: 'Not authenticated' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Feature disabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent and the body has changes (code scheduledTaskAdminConsentRequired)',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'DIAL Core or DIAL Scheduler returned an error response',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
+  })
+  saveScheduledTaskBudgets(
+    @Req() req: Request,
+    @Body() body: SaveScheduledTaskBudgetsRequestDto,
+  ): Promise<SaveScheduledTaskBudgetsResponseDto> {
+    const { sub, at, bucket } = req.user as SessionUser;
+    return this.scheduledTasksService.saveScheduledTaskBudgets(
+      sub,
+      at,
+      bucket,
+      body,
     );
   }
 

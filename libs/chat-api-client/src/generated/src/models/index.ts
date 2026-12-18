@@ -1028,6 +1028,25 @@ export type BudgetStatsDtoObject = Array<string> | string;
 /**
  *
  * @export
+ * @interface BudgetsConfigDto
+ */
+export interface BudgetsConfigDto {
+  /**
+   * Budget id the user chose as the default for scheduled tasks, or `null` when none was chosen. May name a budget the user no longer holds; readers resolve it against DIAL Core.
+   * @type {string}
+   * @memberof BudgetsConfigDto
+   */
+  scheduledTasksDefault: string | null;
+  /**
+   * True while scheduled tasks that follow Default could not be moved to the current effective default because DIAL Scheduler could not be written.
+   * @type {boolean}
+   * @memberof BudgetsConfigDto
+   */
+  scheduledTasksSyncPending: boolean;
+}
+/**
+ *
+ * @export
  * @interface CatalogCreationPermissionsDto
  */
 export interface CatalogCreationPermissionsDto {
@@ -9762,6 +9781,56 @@ export interface SaveConversationBodyDto {
 /**
  *
  * @export
+ * @interface SaveScheduledTaskBudgetsRequestDto
+ */
+export interface SaveScheduledTaskBudgetsRequestDto {
+  /**
+   * Absent leaves the stored scheduled-tasks default unchanged; `null` clears it; a string sets it to a budget the caller holds.
+   * @type {string}
+   * @memberof SaveScheduledTaskBudgetsRequestDto
+   */
+  defaultBudget?: string | null;
+  /**
+   * Tasks whose budget changes. At most 500 entries per request.
+   * @type {Array<ScheduledTaskBudgetChoiceDto>}
+   * @memberof SaveScheduledTaskBudgetsRequestDto
+   */
+  tasks?: Array<ScheduledTaskBudgetChoiceDto>;
+}
+/**
+ *
+ * @export
+ * @interface SaveScheduledTaskBudgetsResponseDto
+ */
+export interface SaveScheduledTaskBudgetsResponseDto {
+  /**
+   * The stored scheduled-tasks default after the save.
+   * @type {string}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  defaultBudget: string | null;
+  /**
+   * The stored pending-repair flag after the save: true while Default tasks could not be rewritten.
+   * @type {boolean}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  syncPending: boolean;
+  /**
+   * Schedules written and, when needed, paused again.
+   * @type {Array<string>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  updated: Array<string>;
+  /**
+   *
+   * @type {Array<ScheduledTaskBudgetFailureDto>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  failed: Array<ScheduledTaskBudgetFailureDto>;
+}
+/**
+ *
+ * @export
  * @interface ScheduleCronDto
  */
 export interface ScheduleCronDto {
@@ -9802,6 +9871,141 @@ export interface ScheduleTriggerDto {
    * @memberof ScheduleTriggerDto
    */
   cron?: ScheduleCronDto;
+}
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetChoiceDto
+ */
+export interface ScheduledTaskBudgetChoiceDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetChoiceDto
+   */
+  id: string;
+  /**
+   * `null` makes the task follow Default; a string pins it to a budget the caller holds.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetChoiceDto
+   */
+  budget: string | null;
+}
+
+/**
+ *
+ * @export
+ */
+export const ScheduledTaskBudgetFailureCode = {
+  SignInRequired: 'signInRequired',
+  SignInStateUnknown: 'signInStateUnknown',
+  NotFound: 'notFound',
+  RepauseFailed: 'repauseFailed',
+  UpstreamError: 'upstreamError',
+} as const;
+export type ScheduledTaskBudgetFailureCode =
+  (typeof ScheduledTaskBudgetFailureCode)[keyof typeof ScheduledTaskBudgetFailureCode];
+
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetFailureDto
+ */
+export interface ScheduledTaskBudgetFailureDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetFailureDto
+   */
+  id: string;
+  /**
+   *
+   * @type {ScheduledTaskBudgetFailureCode}
+   * @memberof ScheduledTaskBudgetFailureDto
+   */
+  code: ScheduledTaskBudgetFailureCode;
+}
+
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetItemDto
+ */
+export interface ScheduledTaskBudgetItemDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  id: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  displayName: string;
+  /**
+   * The `X-DIAL-BUDGET` value the schedule stores, or `null`.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  budget: string | null;
+  /**
+   * True when the task follows Default.
+   * @type {boolean}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  budgetFollowsDefault: boolean;
+}
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetListDto
+ */
+export interface ScheduledTaskBudgetListDto {
+  /**
+   * The budget a Default task is written with now, or `null`.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetListDto
+   */
+  effectiveDefaultBudget: string | null;
+  /**
+   *
+   * @type {Array<ScheduledTaskBudgetItemDto>}
+   * @memberof ScheduledTaskBudgetListDto
+   */
+  tasks: Array<ScheduledTaskBudgetItemDto>;
+}
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetSummaryDto
+ */
+export interface ScheduledTaskBudgetSummaryDto {
+  /**
+   * The stored scheduled-tasks default, unchanged. It may name a budget the caller no longer holds.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetSummaryDto
+   */
+  defaultBudget: string | null;
+  /**
+   * The budget a Default task is written with now: the stored default when held, else DIAL Core's default when held, else `null`.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetSummaryDto
+   */
+  effectiveDefaultBudget: string | null;
+  /**
+   * True while Default tasks could not be moved to the current default because DIAL Scheduler could not be written.
+   * @type {boolean}
+   * @memberof ScheduledTaskBudgetSummaryDto
+   */
+  syncPending: boolean;
+  /**
+   * Number of live schedules (not deleted, not finished). Present only with `includeTaskCount=true`.
+   * @type {number}
+   * @memberof ScheduledTaskBudgetSummaryDto
+   */
+  taskCount?: number;
 }
 /**
  *
@@ -13161,6 +13365,12 @@ export interface UserConfigDto {
    * @memberof UserConfigDto
    */
   skills: SkillsConfigDto;
+  /**
+   *
+   * @type {BudgetsConfigDto}
+   * @memberof UserConfigDto
+   */
+  budgets: BudgetsConfigDto;
 }
 /**
  *

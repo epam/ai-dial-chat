@@ -59,6 +59,7 @@ const v3Config = (overrides?: Partial<UserConfig>): UserConfig => ({
   projects: { pinnedIds: [] },
   prompts: { installed: [] },
   skills: { installed: [] },
+  budgets: { scheduledTasksDefault: null, scheduledTasksSyncPending: false },
   conversations: { pinnedIds: [] },
   toolsets: { installed: [] },
   deployments: { installed: [], selectedId: null },
