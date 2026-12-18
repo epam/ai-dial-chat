@@ -3,10 +3,9 @@ import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog'
 import {
   attachmentsToDtos,
   getConversationPath,
-  getQuickAppConversationStarters,
   getStarterConversationText,
-  getStartersFromSchema,
   hasActiveToolConfig,
+  resolveNewConversationStarters,
   useToolsMenu,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import {
@@ -357,42 +356,21 @@ const ConversationRoute: FC = () => {
   );
 
   const {
-    starters: schemaStarters,
-    propertyKey: schemaPropertyKey,
-    description: schemaDescription,
+    starters: activeStarters,
+    propertyKey,
+    description,
+    introText: starterIntroText,
+    isChatMessageInputDisabled,
   } = useMemo(
-    () => getStartersFromSchema(selectedDeploymentConfiguration),
-    [selectedDeploymentConfiguration],
-  );
-  const quickAppStarters = useMemo(
     () =>
-      getQuickAppConversationStarters(selectedDeployment?.conversationStarters),
-    [selectedDeployment?.conversationStarters],
+      resolveNewConversationStarters(
+        selectedDeploymentConfiguration,
+        selectedDeployment?.conversationStarters,
+      ),
+    [selectedDeploymentConfiguration, selectedDeployment?.conversationStarters],
   );
-  const usingQuickAppStarters = quickAppStarters.starters.length > 0;
-  const activeStarters = usingQuickAppStarters
-    ? quickAppStarters.starters
-    : schemaStarters;
-  const propertyKey = usingQuickAppStarters ? undefined : schemaPropertyKey;
-  const description = usingQuickAppStarters ? undefined : schemaDescription;
-  const starterIntroText = usingQuickAppStarters
-    ? quickAppStarters.introText
-    : (schemaDescription ?? quickAppStarters.introText);
-
-  const isInputDisabled = useMemo(
-    () =>
-      /* A Custom Viewer owns conversation creation, so the chat input stays off. */
-      !!customViewer ||
-      (usingQuickAppStarters
-        ? quickAppStarters.isChatMessageInputDisabled
-        : !!selectedDeploymentConfiguration?.isChatMessageInputDisabled),
-    [
-      customViewer,
-      usingQuickAppStarters,
-      selectedDeploymentConfiguration,
-      quickAppStarters.isChatMessageInputDisabled,
-    ],
-  );
+  /* A Custom Viewer owns conversation creation, so the chat input stays off. */
+  const isInputDisabled = !!customViewer || isChatMessageInputDisabled;
 
   const handleCreateConversation = useCallback(
     async (

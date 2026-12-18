@@ -5073,6 +5073,25 @@ const { starters, introText, isChatMessageInputDisabled } =
   getQuickAppConversationStarters(schema.conversationStarters);
 ```
 
+### resolveNewConversationStarters
+
+Resolves the starter buttons, the schema property key and description, the intro text and whether the message input is disabled for a new conversation with one deployment. A Quick App's own `conversationStarters` win over the configuration schema's starters.
+
+```ts
+import { resolveNewConversationStarters } from '@epam/ai-dial-chat-hooks/conversation';
+
+const {
+  starters,
+  propertyKey,
+  description,
+  introText,
+  isChatMessageInputDisabled,
+} = resolveNewConversationStarters(
+  deploymentConfiguration,
+  deployment.conversationStarters,
+);
+```
+
 ### getStarterPopulateText / getStartersFromSchema
 
 Extracts starter-button options (and the schema property key and description) from a deployment configuration schema, and resolves the text to populate when a starter is selected.
