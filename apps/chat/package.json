@@ -41,7 +41,7 @@
       "validate-i18n": {
         "executor": "nx:run-commands",
         "options": {
-          "command": "node scripts/validate-i18n.mjs --check"
+          "command": "node --test scripts/validate-i18n.spec.mjs && node scripts/validate-i18n.mjs --check"
         }
       }
     },
