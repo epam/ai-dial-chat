@@ -121,8 +121,8 @@ import {
 
 The layout is mobile-first:
 
-- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a single column with a 16px gap.
-- From the `desktop` breakpoint, the title row is shown, the search is large, and the grid has three columns with a 20px gap, at most 1116px wide and centred.
+- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a 16px gap: one column on phones, two once two 372px cards fit.
+- From the `desktop` breakpoint, the title row is shown, the search is large, and the grid fits as many cards of at least 372px as the column holds (three at a 1920px viewport) with a 20px gap. The heading, toolbar and cards share one centred column at most 1600px wide; below 372px one column takes the whole width.
 - The empty and no-results states sit at the top of the content area; loading and error states are centred in it.
 
 Only logical properties are used, so the layout follows the inherited `dir`.
