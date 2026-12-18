@@ -109,13 +109,17 @@ waits for H1 before it looks at H3's outcome, whichever answers first:
 - **H1 fails.** The reason is that of Q1 and Q2 today: a `400` means DIAL Analytics cannot run the own-rows filter, so
   `forbidden`.
 - **H1 succeeds, H3 fails.** The reason is that of Q6 today: a `400` is a defect of the BFF, so `unavailable`. When no root
-  is listed by name, Q6 is not sent today, so a failed or malformed H3 is ignored then (fixed in review, 2026-12-17).
+  is listed by name, Q6 is not sent today, so a failed or malformed H3 is ignored then (fixed in review, 2026-12-17). A
+  full H1 always lists a root, since at most three of its rows a date name none, so the history then fails before any
+  separate query is sent (PR review, 2026-12-18).
 - **A query of the fallback fails.** H1 has run the own-rows filter, so a `400` is `unavailable`.
 - **H2 or its fallback fails.** `byClient` and `daily[].byClient` are left out with today's `warn`. A malformed row still
-  makes the history `unavailable`.
+  makes the history `unavailable`, and so does a defect of the BFF in reading the rows, logged under its own error name,
+  not as a malformed row (PR review, 2026-12-18).
 - **Q7.** Unchanged.
 
-H3's promise gets its handler when it is created, so a rejection that comes before H1's answer is never unhandled.
+H3's promise, and that of the client breakdown, get their handler when they are created, so a rejection that comes
+before H1's answer is never unhandled.
 
 ### D6. Calls and the limiter
 

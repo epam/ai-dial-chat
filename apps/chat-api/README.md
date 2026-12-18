@@ -1788,10 +1788,11 @@ key with no spend and no requests that day is omitted, so a day without usage re
 day's `spend` up to rounding. `unknown` covers the rows without an enrichment value. ADAS's join gives such a row an
 empty client type, never NULL; on the usage log a NULL value or a literal `unknown` label, which the recommended catalog
 never produces, would count in `other` per day while the top level counts it in `unknown`. On the hourly rollup one query
-reads the client types of every day, and the window's are their sums, so both count it in `unknown`. A client query that fails leaves out `byClient` and every
-`daily[].byClient` together, with one `warn` line, and the history stays available; a malformed row makes it
-`unavailable`, as any malformed row does. The response is
-`Cache-Control: private, no-store` and is never cached by the BFF.
+reads the client types of every day, and the window's are their sums, so both count it in `unknown`, unless that query
+fills its page and the client types are read as on the usage log. A client query that fails leaves out `byClient` and
+every `daily[].byClient` together, with one `warn` line, and the history stays available; a malformed row makes it
+`unavailable`, as any malformed row does. The response is `Cache-Control: private, no-store` and is never cached by the
+BFF.
 
 **Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
 (`analytics.collectFailedRequests`, epam/ai-dial-core#2320), and ADAS ingests them as they are. Those rows carry no

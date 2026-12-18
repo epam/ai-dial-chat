@@ -12,6 +12,7 @@ import {
 } from '../../dial/tests/fake-analytics.server';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import type { UsageHistorySpan } from '../types/usage-history-span';
+import { combineDailyClients, mapClientSplit } from '../usage-history.mapper';
 import { UsageHistoryService } from '../usage-history.service';
 import {
   adasWithCalls,
@@ -34,6 +35,17 @@ import {
  * The history read from the rollup with combined queries
  * (openspec/changes/archive/2026-12-17-reduce-usage-history-queries/design.md, D4-D7).
  */
+
+/* The real client mappers, which one case makes throw a defect of the BFF. */
+vi.mock('../usage-history.mapper', async (importOriginal) => {
+  const mapper =
+    await importOriginal<typeof import('../usage-history.mapper')>();
+  return {
+    ...mapper,
+    combineDailyClients: vi.fn(mapper.combineDailyClients),
+    mapClientSplit: vi.fn(mapper.mapClientSplit),
+  };
+});
 
 const { Month } = UsageHistoryPeriod;
 /* Seven dates across the end of October. */
@@ -435,6 +447,25 @@ describe('UsageHistoryService', () => {
         reason: 'unavailable',
       });
     });
+
+    it.each<[string, (...args: never[]) => unknown, QueryKind[]]>([
+      ['the rows by day and client type', combineDailyClients, []],
+      ['the separate client split', mapClientSplit, ['combinedClients']],
+    ])(
+      'logs a defect in reading %s under its own name, not as a malformed row',
+      async (_name, mapper, fullKinds) => {
+        vi.mocked(mapper).mockImplementationOnce(() => {
+          throw new TypeError('a defect of the BFF');
+        });
+        analytics.setHandler(withFullPages(hourlyAdas(), fullKinds));
+
+        await expect(history()).resolves.toEqual({
+          available: false,
+          reason: 'unavailable',
+        });
+        expect(linesAt(2)).toEqual([expect.stringContaining('(TypeError)')]);
+      },
+    );
   });
 
   describe('full combined pages', () => {
@@ -573,6 +604,36 @@ describe('UsageHistoryService', () => {
       expect(step).toBe(4);
       expect(analytics.requests).toHaveLength(12);
     });
+
+    /*
+     * A full page by day and group always lists a root: at most three rows a
+     * date (no root, `other`, `unattributed`) over at most 31 dates name none.
+     */
+    it.each([400, 503])(
+      'answers unavailable without a separate query when the rows by day and group fill their page and the served models are refused with %d',
+      async (status) => {
+        useMode('root_nested');
+        analytics.setHandler(
+          withFullPages(
+            hourlyAdas({ queries: { combinedModels: { status } } }),
+            ['combinedGroups'],
+          ),
+        );
+
+        await expect(budgetHistory()).resolves.toEqual({
+          available: false,
+          reason: 'unavailable',
+        });
+        await analyticsCalls.settled();
+        expect(executed(analytics).sort()).toEqual([
+          'combinedClients',
+          'combinedGroups',
+          'combinedModels',
+          'tokens',
+        ]);
+        expect(linesAt(2)).toHaveLength(1);
+      },
+    );
 
     it.each(
       (

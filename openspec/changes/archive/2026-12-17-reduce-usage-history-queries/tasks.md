@@ -135,6 +135,18 @@ Working rules:
 - [x] 6.7 Cover a malformed client row and a full served-by page in the fallback. Verification: each case fails when its rule
       is removed.
 
+## 7. PR review fixes (2026-12-18)
+
+- [x] 7.1 Fail the history before the fallback when H1 is full and H3 failed: a full H1 always lists a root. Verification:
+      a case for H3 refused with `400` and `503` in `usage-history.service.combined.spec.ts` sends no separate query, and
+      fails without the fix.
+- [x] 7.2 Keep the error of a defect in reading the client rows instead of relabelling it as a malformed row: the client
+      breakdown's promise is settled when it is created, and both relabelling `catch` blocks are gone. Verification: a
+      `TypeError` from the H2 mapping and from the Q4 mapping is logged under its own name, and the case fails without the
+      fix.
+- [x] 7.3 Say in the README that the rollup counts a NULL or `unknown` client type in `unknown` per day only when its
+      client query fits one page. Verification: `npm run validate:docs` passes.
+
 ## Workflow follow-up
 
 - With the user's go-ahead only: push the branch and open the PR against `development`.

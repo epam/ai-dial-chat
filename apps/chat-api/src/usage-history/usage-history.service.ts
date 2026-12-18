@@ -2,10 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EnvironmentVariables } from '../config/environment.config';
 import { DialAnalyticsClientService } from '../dial/dial-analytics-client.service';
-import type {
-  UsageHistoryClientEntryDto,
-  UserUsageHistoryResponseDto,
-} from './dto/user-usage-history-response.dto';
+import type { UserUsageHistoryResponseDto } from './dto/user-usage-history-response.dto';
 import {
   budgetFields,
   buildClientSplitQuery,
@@ -116,13 +113,11 @@ type SeparateRows = Pick<
   'dailyTotals' | 'ranked' | 'dailyTopModels' | 'dailyUnattributed' | 'servedBy'
 >;
 
-/* A query whose failure is looked at later, so it is never an unhandled rejection. */
-type SettledQuery = Promise<PromiseSettledResult<StructuredQueryResultDto>>;
-
-const settle = async (
-  query: Promise<StructuredQueryResultDto>,
-): SettledQuery => {
-  const [result] = await Promise.allSettled([query]);
+/* Work whose failure is looked at later, so it is never an unhandled rejection. */
+const settle = async <T>(
+  work: Promise<T>,
+): Promise<PromiseSettledResult<T>> => {
+  const [result] = await Promise.allSettled([work]);
   return result;
 };
 
@@ -309,23 +304,23 @@ export class UsageHistoryService {
     discovery: Promise<SchemaDiscovery>,
   ): Promise<UserUsageHistoryResponseDto> {
     const { span, window, budget, source } = request;
-    const clientBreakdown = this.queryClientBreakdown(request, discovery);
+    const clientBreakdown = settle(
+      this.queryClientBreakdown(request, discovery),
+    );
     const tokens = this.queryTokenTotals(request, discovery);
     const rows = await this.querySeparateRows(
       request,
       isRootNestedBreakdown(budget, source),
     );
-    const clientBreakdownSources = await clientBreakdown;
-    if (clientBreakdownSources instanceof UsageHistoryMappingError) {
-      throw clientBreakdownSources;
-    }
+    const clients = await clientBreakdown;
+    if (clients.status === 'rejected') throw clients.reason;
     return buildAvailableHistory({
       period: span,
       window,
       budget,
       source,
       ...rows,
-      clientBreakdown: clientBreakdownSources,
+      clientBreakdown: clients.value,
       tokens: await tokens,
     });
   }
@@ -347,7 +342,9 @@ export class UsageHistoryService {
     const modelsQuery = isRootNestedBreakdown(budget, source)
       ? settle(this.runQuery(request, buildServedModelsQuery(window, budget)))
       : undefined;
-    const clientBreakdown = this.queryCombinedClients(request, discovery);
+    const clientBreakdown = settle(
+      this.queryCombinedClients(request, discovery),
+    );
     const tokens = this.queryTokenTotals(request, discovery);
 
     /*
@@ -363,14 +360,14 @@ export class UsageHistoryService {
       await modelsQuery,
     );
     const clients = await clientBreakdown;
-    if (clients instanceof UsageHistoryMappingError) throw clients;
+    if (clients.status === 'rejected') throw clients.reason;
     return assembleHistory({
       period: span,
       window,
       budget,
       groups,
       servedBy,
-      clientBreakdown: clients,
+      clientBreakdown: clients.value,
       tokens: await tokens,
     });
   }
@@ -389,6 +386,12 @@ export class UsageHistoryService {
     const { window, budget, source } = request;
     const dates = new Set(window.dates);
     const areGroupsFull = isFullCombinedPage(groupsBody);
+    /*
+     * A full H1 always lists a root: of its COMBINED_PAGE_LIMIT rows, at most
+     * three a date (no root, `other`, `unattributed`) over at most 31 dates
+     * name none. A failed H3 then fails the history, before any separate query.
+     */
+    if (areGroupsFull && models?.status === 'rejected') throw models.reason;
     const areModelsFull =
       models?.status === 'fulfilled' && isFullCombinedPage(models.value);
     if (areGroupsFull) this.logFullPage(request, 'day and group');
@@ -502,20 +505,18 @@ export class UsageHistoryService {
 
   /*
    * The optional client breakdown: the client split (Q4), mapped and ranked
-   * once here, then its per-day split (Q8) of the listed client types. Never
-   * rejects: it resolves to undefined (and logs why) when discovery failed,
-   * the field is absent or either query failed, so `byClient` and
-   * `daily[].byClient` are left out together; and to the mapping error of a
-   * malformed Q4 row, which its caller rethrows, so the history is
-   * unavailable as for any malformed row
+   * once here, then its per-day split (Q8) of the listed client types. It
+   * resolves to undefined (and logs why) when discovery failed, the field is
+   * absent or either query failed, so `byClient` and `daily[].byClient` are
+   * left out together. It rejects only on a malformed Q4 row or a defect of
+   * the BFF, which its caller rethrows, so the history is unavailable as for
+   * any malformed row
    * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D3).
    */
   private async queryClientBreakdown(
     request: HistoryRequest,
     discovery: Promise<SchemaDiscovery>,
-  ): Promise<
-    UsageClientBreakdownSources | UsageHistoryMappingError | undefined
-  > {
+  ): Promise<UsageClientBreakdownSources | undefined> {
     const { exposed, error } = await discovery;
     if (error !== undefined) {
       this.logger.warn(
@@ -529,9 +530,7 @@ export class UsageHistoryService {
   /* Q4, then Q8, once the client field is known to be listed. */
   private async querySeparateClients(
     request: HistoryRequest,
-  ): Promise<
-    UsageClientBreakdownSources | UsageHistoryMappingError | undefined
-  > {
+  ): Promise<UsageClientBreakdownSources | undefined> {
     const { subject, window, budget, source } = request;
     let clientSplit: StructuredQueryResultDto;
     try {
@@ -545,14 +544,7 @@ export class UsageHistoryService {
       );
       return undefined;
     }
-    let byClient: UsageHistoryClientEntryDto[];
-    try {
-      byClient = mapClientSplit(clientSplit);
-    } catch (mappingError) {
-      return mappingError instanceof UsageHistoryMappingError
-        ? mappingError
-        : new UsageHistoryMappingError('The client split could not be read');
-    }
+    const byClient = mapClientSplit(clientSplit);
     const top = selectTopClients(byClient);
     if (top.listed.length === 0) return { byClient, top };
     try {
@@ -575,13 +567,13 @@ export class UsageHistoryService {
   /*
    * The optional client breakdown on the rollup: one query by day and client
    * type (H2), or Q4 and Q8 when its page is full. It ends as
-   * queryClientBreakdown does: never rejected, undefined when a query failed,
-   * the mapping error of a malformed row.
+   * queryClientBreakdown does: undefined when a query failed, rejected on a
+   * malformed row or a defect of the BFF.
    */
   private async queryCombinedClients(
     request: HistoryRequest,
     discovery: Promise<SchemaDiscovery>,
-  ): Promise<ClientBreakdown | UsageHistoryMappingError | undefined> {
+  ): Promise<ClientBreakdown | undefined> {
     const { subject, window, budget } = request;
     const { exposed } = await discovery;
     if (!exposed) return undefined;
@@ -597,20 +589,13 @@ export class UsageHistoryService {
       );
       return undefined;
     }
-    try {
-      const dates = new Set(window.dates);
-      if (!isFullCombinedPage(body)) return combineDailyClients(body, dates);
-      this.logFullPage(request, 'day and client type');
-      const sources = await this.querySeparateClients(request);
-      return sources === undefined ||
-        sources instanceof UsageHistoryMappingError
-        ? sources
-        : mapClientBreakdown(sources, dates);
-    } catch (mappingError) {
-      return mappingError instanceof UsageHistoryMappingError
-        ? mappingError
-        : new UsageHistoryMappingError('The client rows could not be read');
-    }
+    const dates = new Set(window.dates);
+    if (!isFullCombinedPage(body)) return combineDailyClients(body, dates);
+    this.logFullPage(request, 'day and client type');
+    const sources = await this.querySeparateClients(request);
+    return sources === undefined
+      ? undefined
+      : mapClientBreakdown(sources, dates);
   }
 
   /*
