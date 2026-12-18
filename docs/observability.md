@@ -201,6 +201,16 @@ Routes are matched templates or `unmatched`; unmatched is not synonymous with 40
 bounded to GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, or `unknown`. No raw URLs or user IDs
 are labels.
 
+`http_server_request_duration` has one source, the `dial-chat-api` scope (`MetricsInterceptor`).
+`@opentelemetry/instrumentation-http` always records a histogram with the same name, so the SDK
+drops it with a metric view (`buildMetricViews` in `apps/chat-api/src/telemetry/otel-sdk.ts`).
+That library series covered requests rejected before Nest interceptors run (unmatched routes,
+guard rejections); count those with `dial_chat_http_response_duration`. The instrumentation still
+exports `http_client_request_duration_{bucket,sum,count}` for outbound Node `http`/`https` calls,
+labelled `http_request_method`, `server_address`, `server_port`, `network_protocol_version` and
+`http_response_status_code` (plus `error_type` on failures), scope
+`@opentelemetry/instrumentation-http`.
+
 | Transport outcome         | Meaning                                                  |
 | ------------------------- | -------------------------------------------------------- |
 | `completed`               | Response emitted `finish`, including 4xx/5xx.            |
