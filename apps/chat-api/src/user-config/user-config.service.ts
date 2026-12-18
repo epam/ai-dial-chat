@@ -10,7 +10,6 @@ import { safeDecodeURIComponent } from '../common/utils/uri';
 import { DialClientService } from '../dial/dial-client.service';
 import { toUploadBody } from '../dial/upload-body';
 import {
-  BudgetsConfig,
   CURRENT_CONFIG_VERSION,
   UserConfig,
   createDefaultUserConfig,
@@ -488,26 +487,39 @@ export class UserConfigService {
       bucket,
     );
   }
+
   /**
-   * Reads the config, changes only the given `budgets` fields and writes the
-   * whole file back. Omitted fields keep their stored value.
-   * @param changes - scheduled-tasks default and/or the pending-repair flag to store
+   * Reads the config, changes only `chat.budget` and/or `scheduler.budget` and
+   * writes the whole file back. A string sets `budget` on the stored object
+   * (creating it when the file lacks it), `null` removes the `budget` key, an
+   * omitted field is left alone; every other sub-key and top-level key is kept.
+   * @param changes - new Chats and/or Scheduled tasks budget
    * @param token - session access token
    * @param bucket - the user's bucket
-   * @returns the stored `budgets` section after the write
+   * @returns both stored budgets after the write, `null` for an unset one
    */
   async updateBudgets(
-    changes: Partial<BudgetsConfig>,
+    changes: { chat?: string | null; scheduler?: string | null },
     token: string,
     bucket: string,
-  ): Promise<BudgetsConfig> {
+  ): Promise<{ chat: string | null; scheduler: string | null }> {
     const config = await this.readConfig(token, bucket);
-    const budgets: BudgetsConfig = { ...config.budgets, ...changes };
-    await this.writeConfig(
-      { ...config, version: CURRENT_CONFIG_VERSION, budgets },
-      token,
-      bucket,
-    );
-    return budgets;
+    const next: UserConfig = { ...config, version: CURRENT_CONFIG_VERSION };
+    for (const key of ['chat', 'scheduler'] as const) {
+      const budget = changes[key];
+      if (budget === undefined) continue;
+      if (budget === null) {
+        if (next[key] === undefined) continue;
+        const { budget: _removed, ...rest } = next[key];
+        next[key] = rest;
+      } else {
+        next[key] = { ...next[key], budget };
+      }
+    }
+    await this.writeConfig(next, token, bucket);
+    return {
+      chat: next.chat?.budget ?? null,
+      scheduler: next.scheduler?.budget ?? null,
+    };
   }
 }

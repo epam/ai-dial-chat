@@ -26,9 +26,11 @@ export interface SkillsConfig {
   installed: string[];
 }
 
-export interface BudgetsConfig {
-  scheduledTasksDefault: string | null;
-  scheduledTasksSyncPending: boolean;
+/** Budget section of the user config; Chat reads and writes only `budget`, other keys are kept as stored. */
+export interface BudgetSection {
+  /** Budget id; missing means unset. */
+  budget?: string;
+  [key: string]: unknown;
 }
 
 export interface UserConfig {
@@ -39,7 +41,10 @@ export interface UserConfig {
   deployments: DeploymentsConfig;
   prompts: PromptsConfig;
   skills: SkillsConfig;
-  budgets: BudgetsConfig;
+  /** Chats budget (`chat.budget`); the object is absent until a value is stored. */
+  chat?: BudgetSection;
+  /** Scheduled tasks default (`scheduler.budget`), read by DIAL Scheduler; absent until a value is stored. */
+  scheduler?: BudgetSection;
   /** Internal flag: set after legacy installation files have been consolidated once. */
   legacyMigrationDone?: boolean;
 }
@@ -103,22 +108,24 @@ export class SkillsConfigDto implements SkillsConfig {
   installed!: string[];
 }
 
-export class BudgetsConfigDto implements BudgetsConfig {
-  @ApiProperty({
+export class ChatConfigDto {
+  @ApiPropertyOptional({
     description:
-      'Budget id the user chose as the default for scheduled tasks, or `null` when none was chosen. May name a budget the user no longer holds; readers resolve it against DIAL Core.',
-    example: 'PRJ/team-a',
-    type: String,
-    nullable: true,
+      'Budget id Chat charges its own DIAL Core calls to. Missing means the DIAL Core default. May name a budget the user no longer holds.',
+    example: 'ORG/personal',
   })
-  scheduledTasksDefault!: string | null;
+  budget?: string;
+  [key: string]: unknown;
+}
 
-  @ApiProperty({
+export class SchedulerConfigDto {
+  @ApiPropertyOptional({
     description:
-      'True while scheduled tasks that follow Default could not be moved to the current effective default because DIAL Scheduler could not be written.',
-    example: false,
+      'Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. Missing means the DIAL Core default. May name a budget the user no longer holds.',
+    example: 'PRJ/team-a',
   })
-  scheduledTasksSyncPending!: boolean;
+  budget?: string;
+  [key: string]: unknown;
 }
 
 export class UserConfigDto implements UserConfig {
@@ -146,8 +153,17 @@ export class UserConfigDto implements UserConfig {
   @ApiProperty({ type: SkillsConfigDto })
   skills!: SkillsConfigDto;
 
-  @ApiProperty({ type: BudgetsConfigDto })
-  budgets!: BudgetsConfigDto;
+  @ApiPropertyOptional({
+    type: ChatConfigDto,
+    description: 'Present only after a Chats budget was stored.',
+  })
+  chat?: ChatConfigDto;
+
+  @ApiPropertyOptional({
+    type: SchedulerConfigDto,
+    description: 'Present only after a Scheduled tasks default was stored.',
+  })
+  scheduler?: SchedulerConfigDto;
 }
 
 export const CURRENT_CONFIG_VERSION = 7;
@@ -160,7 +176,6 @@ export const DEFAULT_USER_CONFIG: UserConfig = {
   deployments: { installed: [], selectedId: null },
   prompts: { installed: [] },
   skills: { installed: [] },
-  budgets: { scheduledTasksDefault: null, scheduledTasksSyncPending: false },
 };
 
 /*
@@ -175,7 +190,6 @@ export const createDefaultUserConfig = (): UserConfig => ({
   deployments: { installed: [], selectedId: null },
   prompts: { installed: [] },
   skills: { installed: [] },
-  budgets: { scheduledTasksDefault: null, scheduledTasksSyncPending: false },
 });
 
 /** Returns the string entries of a stored `installed` array, dropping anything else. */
@@ -190,21 +204,22 @@ const readInstalledIds = (
 };
 
 /**
- * Reads the stored `budgets` section, replacing a missing or invalid value
- * with its default so an old file migrates without being rewritten.
- * @param section - raw `budgets` value of a stored config
+ * Reads a stored `chat` or `scheduler` section: every sub-key is kept as
+ * stored except a `budget` that is not a string, which is dropped. A missing
+ * or non-object value stays missing, so a file without the section is not
+ * given one.
+ * @param section - raw value of the stored section
  */
-const readBudgets = (section: unknown): BudgetsConfig => {
-  const obj =
-    section != null && typeof section === 'object'
-      ? (section as Record<string, unknown>)
-      : {};
-  const scheduledTasksDefault = obj['scheduledTasksDefault'];
-  return {
-    scheduledTasksDefault:
-      typeof scheduledTasksDefault === 'string' ? scheduledTasksDefault : null,
-    scheduledTasksSyncPending: obj['scheduledTasksSyncPending'] === true,
-  };
+const readBudgetSection = (section: unknown): BudgetSection | undefined => {
+  if (
+    section == null ||
+    typeof section !== 'object' ||
+    Array.isArray(section)
+  ) {
+    return undefined;
+  }
+  const { budget, ...rest } = section as Record<string, unknown>;
+  return typeof budget === 'string' ? { ...rest, budget } : rest;
 };
 
 const PROMPT_RESOURCE_PREFIX = 'prompts/';
@@ -298,8 +313,12 @@ export const migrateConfig = (raw: unknown, userBucket: string): UserConfig => {
   const legacyMigrationDone =
     obj['legacyMigrationDone'] === true ? true : undefined;
 
+  const chat = readBudgetSection(obj['chat']);
+  const scheduler = readBudgetSection(obj['scheduler']);
+  const { chat: _chat, scheduler: _scheduler, ...otherKeys } = obj;
+
   return {
-    ...obj,
+    ...otherKeys,
     version: CURRENT_CONFIG_VERSION,
     conversations: { pinnedIds },
     projects: { pinnedIds: projectsPinnedIds },
@@ -310,7 +329,8 @@ export const migrateConfig = (raw: unknown, userBucket: string): UserConfig => {
     },
     prompts: { installed: promptsInstalled },
     skills: { installed: skillsInstalled },
-    budgets: readBudgets(obj['budgets']),
+    ...(chat ? { chat } : {}),
+    ...(scheduler ? { scheduler } : {}),
     legacyMigrationDone,
   };
 };

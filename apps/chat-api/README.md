@@ -1775,6 +1775,21 @@ DIAL Core pays the call from that budget. Without the header nothing is sent and
   `DIAL_API_KEY`.
 - The value is not logged beyond the existing request logging, and no metric is added.
 
+### User config budgets
+
+The user config (`.client_data/.user-config.json`, version 7) can hold two optional top-level objects: `chat.budget`
+(the budget Chat's own DIAL Core calls are charged to) and `scheduler.budget` (the Scheduled tasks default, read by
+DIAL Scheduler at run time; the path is a contract with the Scheduler). Chat reads only the `budget` key and keeps
+every other sub-key and top-level key as stored. A missing object or key means unset, and a file without them is
+never given them except to store a value. `GET /api/v1/user-config` returns each object only when it is stored.
+
+`PATCH /api/v1/user-config/budgets` takes `{ chat?: string | null, scheduler?: string | null }`: a string sets
+`budget` (it must be a budget the caller holds, checked with `UserBudgetsService.assertBudgetsHeld`, else `400`
+`scheduledTaskBudgetNotHeld` with `field` `chat` or `scheduler`), `null` removes the `budget` key, an omitted field is
+left alone. It answers `{ chat, scheduler }` (`null` for an unset one), does not touch DIAL Core's default budget and
+reads DIAL Core budgets only when the body sets a string. `PUT /api/v1/user/budgets/default` is deprecated but kept for
+other hosts.
+
 ### Usage history (DIAL Analytics)
 
 `GET /api/v1/user/usage/history?period=today|week|month` returns the signed-in user's own spend and request history

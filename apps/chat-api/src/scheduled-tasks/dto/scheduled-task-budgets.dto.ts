@@ -14,7 +14,7 @@ import {
   BUDGET_MAX_LENGTH,
   BUDGET_PATTERN,
 } from '../../common/utils/budget-header';
-import { IsBudgetId } from './budget-id.validator';
+import { IsBudgetId } from '../../common/validators/budget-id.validator';
 import {
   SCHEDULE_ID_PATTERN,
   SCHEDULE_ID_VALIDATION_MESSAGE,

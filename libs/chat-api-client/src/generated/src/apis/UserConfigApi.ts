@@ -14,6 +14,8 @@
 
 import * as runtime from '../runtime';
 import type {
+  UpdateBudgetsDto,
+  UpdateBudgetsResponseDto,
   UpdateInstalledDto,
   UpdateInstalledPromptDto,
   UpdateInstalledSkillDto,
@@ -44,6 +46,10 @@ export interface UpdatePinRequest {
 
 export interface UpdateSelectedDeploymentRequest {
   updateSelectedDeploymentDto: UpdateSelectedDeploymentDto;
+}
+
+export interface UpdateUserConfigBudgetsRequest {
+  updateBudgetsDto: UpdateBudgetsDto;
 }
 
 /**
@@ -422,5 +428,66 @@ export class UserConfigApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<void> {
     await this.updateSelectedDeploymentRaw(requestParameters, initOverrides);
+  }
+
+  /**
+   * Changes `chat.budget` and/or `scheduler.budget` of the user config and nothing else. A string sets the value and must be a budget the caller holds; `null` removes it; an omitted field is left unchanged. DIAL Core\'s own default budget is not touched. Answers both stored values.
+   * Set or clear the Chats budget and the Scheduled tasks default
+   */
+  async updateUserConfigBudgetsRaw(
+    requestParameters: UpdateUserConfigBudgetsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<UpdateBudgetsResponseDto>> {
+    if (requestParameters['updateBudgetsDto'] == null) {
+      throw new runtime.RequiredError(
+        'updateBudgetsDto',
+        'Required parameter "updateBudgetsDto" was null or undefined when calling updateUserConfigBudgets().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/user-config/budgets`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'PATCH',
+        headers: headerParameters,
+        query: queryParameters,
+        body: requestParameters['updateBudgetsDto'],
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<UpdateBudgetsResponseDto>(response);
+  }
+
+  /**
+   * Changes `chat.budget` and/or `scheduler.budget` of the user config and nothing else. A string sets the value and must be a budget the caller holds; `null` removes it; an omitted field is left unchanged. DIAL Core\'s own default budget is not touched. Answers both stored values.
+   * Set or clear the Chats budget and the Scheduled tasks default
+   */
+  async updateUserConfigBudgets(
+    requestParameters: UpdateUserConfigBudgetsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<UpdateBudgetsResponseDto> {
+    const response = await this.updateUserConfigBudgetsRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
   }
 }

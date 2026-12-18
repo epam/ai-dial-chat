@@ -166,6 +166,20 @@ describe('UserBudgetsService', () => {
       });
     });
 
+    it('names the field from the first id that is not held when given a function', async () => {
+      sdkClient.getUserBudgets.mockResolvedValue(okResponse(CORE_BODY));
+
+      const error = await service
+        .assertBudgetsHeld(TOKEN, ['ORG/team-a', 'PRJ/other'], (id) =>
+          id === 'PRJ/other' ? 'scheduler' : 'chat',
+        )
+        .catch((e: unknown) => e);
+
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        field: 'scheduler',
+      });
+    });
+
     it('reports the field budget by default', async () => {
       sdkClient.getUserBudgets.mockResolvedValue(okResponse(CORE_BODY));
 

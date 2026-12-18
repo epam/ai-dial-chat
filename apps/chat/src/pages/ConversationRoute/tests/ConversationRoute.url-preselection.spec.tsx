@@ -344,10 +344,6 @@ describe('ConversationRoute — URL entity preselection', () => {
       prompts: { installed: [] },
       skills: { installed: [] },
       projects: { pinnedIds: [] },
-      budgets: {
-        scheduledTasksDefault: null,
-        scheduledTasksSyncPending: false,
-      },
     });
     mockUseUser.mockReturnValue({
       user: {

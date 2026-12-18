@@ -16,12 +16,12 @@ import {
   BUDGET_MAX_LENGTH,
   BUDGET_PATTERN,
 } from '../../common/utils/budget-header';
+import { IsBudgetId } from '../../common/validators/budget-id.validator';
 import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import {
   ENTITY_INSTRUCTIONS_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
 } from '../../common/validators/entity-field-limits';
-import { IsBudgetId } from './budget-id.validator';
 import { ScheduleTriggerDto } from './schedule-trigger.dto';
 import { ScheduledTaskDto } from './scheduled-task.dto';
 import { IsValidSkillPathLength } from './skill-path-length.validator';

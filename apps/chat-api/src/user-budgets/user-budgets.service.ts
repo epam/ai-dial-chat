@@ -66,22 +66,23 @@ export class UserBudgetsService {
    * request that names none. A failing read is mapped as `getUserBudgets` does.
    * @param accessToken - session access token sent as the upstream bearer
    * @param ids - explicit `<costObject>/<id>` budgets a request names
-   * @param field - request field reported in the `400` body
+   * @param field - request field reported in the `400` body, or a function naming it from the first id that is not held
    */
   async assertBudgetsHeld(
     accessToken: string,
     ids: string[],
-    field = 'budget',
+    field: string | ((id: string) => string) = 'budget',
   ): Promise<void> {
     if (ids.length === 0) return;
     const { budgets } = await this.getUserBudgets(accessToken);
     const held = new Set(budgets.map(({ budget }) => budget));
-    if (ids.every((id) => held.has(id))) return;
+    const missing = ids.find((id) => !held.has(id));
+    if (missing === undefined) return;
     throw new BadRequestException({
       statusCode: 400,
       error: 'Bad Request',
       code: ScheduledTaskErrorCode.BudgetNotHeld,
-      field,
+      field: typeof field === 'function' ? field(missing) : field,
       message: 'The selected budget is not available to you.',
     });
   }

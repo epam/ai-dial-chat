@@ -46,22 +46,22 @@ once at the end of the change and `npm run verify:full` once before the PR.
 
 ## 7. BFF: user-config `chat.budget` / `scheduler.budget`
 
-- [ ] 7.1 `apps/chat-api/src/user-config/dto/user-config.dto.ts`: replace the `budgets` section with top-level
+- [x] 7.1 `apps/chat-api/src/user-config/dto/user-config.dto.ts`: replace the `budgets` section with top-level
   `chat` and `scheduler` objects of which Chat reads only `budget` (version stays 7; missing object or key →
   unset). `migrateConfig` keeps unknown top-level keys (it already spreads `...obj`) and keeps every other sub-key of
   `chat`/`scheduler`; a file without the objects is not given them on write. Verification: user-config specs cover
   an old file without the keys (read as unset, written back without them), an unknown top-level key and an unknown
   sub-key of `scheduler` surviving a write, and a stored `scheduler.budget`.
-- [ ] 7.2 `PATCH /api/v1/user-config/budgets` with `{ chat?: string | null; scheduler?: string | null }`: budget
+- [x] 7.2 `PATCH /api/v1/user-config/budgets` with `{ chat?: string | null; scheduler?: string | null }`: budget
   pattern, `assertBudgetsHeld` (`400`), a string sets `budget` by spreading the stored object, `null` removes the
   `budget` key; answers `{ chat, scheduler }`. Swagger for every status. Verification: service spec and supertest
   integration spec (set, clear, malformed, not held, other sub-keys kept).
-- [ ] 7.3 Mark `PUT /api/v1/user/budgets/default` deprecated in Swagger (kept for other hosts).
-- [ ] 7.4 Run `npm run openapi` / `openapi:check`, build and lint `chat-api-client`; add the
+- [x] 7.3 Mark `PUT /api/v1/user/budgets/default` deprecated in Swagger (kept for other hosts).
+- [x] 7.4 Run `npm run openapi` / `openapi:check`, build and lint `chat-api-client`; add the
   `updateUserConfigBudgets` wrapper in `apps/chat/src/server-api/`; fix typed `UserConfigDto` mocks in app specs.
-- [ ] 7.5 Docs: `docs/architecture.md` user-config shape, `apps/chat-api/README.md`. Verification:
+- [x] 7.5 Docs: `docs/architecture.md` user-config shape, `apps/chat-api/README.md`. Verification:
   `npm run validate:docs`.
-- [ ] 7.6 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, `npm exec nx typecheck chat`.
+- [x] 7.6 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, `npm exec nx typecheck chat`.
 
 ## 8. App: Chats budget and the Scheduled tasks default from user-config
 

@@ -1,9 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { IsString, Matches, MaxLength } from 'class-validator';
-import {
-  BUDGET_MAX_LENGTH,
-  BUDGET_PATTERN,
-} from '../../common/utils/budget-header';
+import { BUDGET_MAX_LENGTH, BUDGET_PATTERN } from '../utils/budget-header';
 
 /**
  * Validates a budget id as the `X-DIAL-BUDGET` value rule does: one string of

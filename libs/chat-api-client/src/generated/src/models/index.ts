@@ -1028,25 +1028,6 @@ export type BudgetStatsDtoObject = Array<string> | string;
 /**
  *
  * @export
- * @interface BudgetsConfigDto
- */
-export interface BudgetsConfigDto {
-  /**
-   * Budget id the user chose as the default for scheduled tasks, or `null` when none was chosen. May name a budget the user no longer holds; readers resolve it against DIAL Core.
-   * @type {string}
-   * @memberof BudgetsConfigDto
-   */
-  scheduledTasksDefault: string | null;
-  /**
-   * True while scheduled tasks that follow Default could not be moved to the current effective default because DIAL Scheduler could not be written.
-   * @type {boolean}
-   * @memberof BudgetsConfigDto
-   */
-  scheduledTasksSyncPending: boolean;
-}
-/**
- *
- * @export
  * @interface CatalogCreationPermissionsDto
  */
 export interface CatalogCreationPermissionsDto {
@@ -1852,6 +1833,19 @@ export interface ChatCompletionResponseDto {
    * @memberof ChatCompletionResponseDto
    */
   choices: Array<ChatCompletionChoiceDto>;
+}
+/**
+ *
+ * @export
+ * @interface ChatConfigDto
+ */
+export interface ChatConfigDto {
+  /**
+   * Budget id Chat charges its own DIAL Core calls to. Missing means the DIAL Core default. May name a budget the user no longer holds.
+   * @type {string}
+   * @memberof ChatConfigDto
+   */
+  budget?: string;
 }
 /**
  *
@@ -10214,6 +10208,19 @@ export interface ScheduledTaskValidationErrorDto {
  * @export
  */
 export type ScheduledTaskValidationErrorDtoMessage = Array<string> | string;
+/**
+ *
+ * @export
+ * @interface SchedulerConfigDto
+ */
+export interface SchedulerConfigDto {
+  /**
+   * Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. Missing means the DIAL Core default. May name a budget the user no longer holds.
+   * @type {string}
+   * @memberof SchedulerConfigDto
+   */
+  budget?: string;
+}
 
 /**
  * Consent state of the DIAL_NATIVE scheduler external service: 'signed_out' when the administrator's application consent is missing or revoked, 'signed_in' when it is in place, and 'unknown' when the consent read itself failed (the offline-credentials status is still valid).
@@ -12087,6 +12094,44 @@ export interface UpdateApplicationBodyDto {
 /**
  *
  * @export
+ * @interface UpdateBudgetsDto
+ */
+export interface UpdateBudgetsDto {
+  /**
+   * Chats budget: the budget Chat's own DIAL Core calls are charged to. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged.
+   * @type {string}
+   * @memberof UpdateBudgetsDto
+   */
+  chat?: string | null;
+  /**
+   * Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged.
+   * @type {string}
+   * @memberof UpdateBudgetsDto
+   */
+  scheduler?: string | null;
+}
+/**
+ *
+ * @export
+ * @interface UpdateBudgetsResponseDto
+ */
+export interface UpdateBudgetsResponseDto {
+  /**
+   * The stored Chats budget after the write, `null` when unset.
+   * @type {string}
+   * @memberof UpdateBudgetsResponseDto
+   */
+  chat: string | null;
+  /**
+   * The stored Scheduled tasks default after the write, `null` when unset.
+   * @type {string}
+   * @memberof UpdateBudgetsResponseDto
+   */
+  scheduler: string | null;
+}
+/**
+ *
+ * @export
  * @interface UpdateDefaultBudgetRequestDto
  */
 export interface UpdateDefaultBudgetRequestDto {
@@ -13290,11 +13335,17 @@ export interface UserConfigDto {
    */
   skills: SkillsConfigDto;
   /**
-   *
-   * @type {BudgetsConfigDto}
+   * Present only after a Chats budget was stored.
+   * @type {ChatConfigDto}
    * @memberof UserConfigDto
    */
-  budgets: BudgetsConfigDto;
+  chat?: ChatConfigDto;
+  /**
+   * Present only after a Scheduled tasks default was stored.
+   * @type {SchedulerConfigDto}
+   * @memberof UserConfigDto
+   */
+  scheduler?: SchedulerConfigDto;
 }
 /**
  *
