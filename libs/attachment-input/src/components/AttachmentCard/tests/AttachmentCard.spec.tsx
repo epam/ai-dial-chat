@@ -62,6 +62,28 @@ describe('AttachmentCard — corner actions in the error state', () => {
     ).toBe(status.id);
   });
 
+  it('uses the host error title for an error without a reason', () => {
+    render(
+      <AttachmentCard
+        attachment={{ ...failedAttachment, errorReason: undefined }}
+        onRemove={vi.fn()}
+        labels={{
+          removeLabel: 'Remove bad.pdf',
+          genericErrorLabel:
+            "bad.pdf: the file content doesn't match its format",
+        }}
+      />,
+    );
+
+    const descriptionId = screen
+      .getByRole('button', { name: 'Remove bad.pdf' })
+      .getAttribute('aria-describedby');
+    expect(
+      screen.queryByText((_, element) => element?.id === descriptionId)
+        ?.textContent,
+    ).toBe("bad.pdf: the file content doesn't match its format");
+  });
+
   it('hides retry for a file-too-large error, keeping remove', () => {
     render(
       <AttachmentCard

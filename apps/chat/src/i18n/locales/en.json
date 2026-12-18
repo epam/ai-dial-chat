@@ -975,6 +975,7 @@
         "capacityExceeded": "{{name}}: not enough capacity left for this file",
         "duplicate": "{{name}}: a file with this name is already added",
         "invalidFileName": "{{name}}: the file name isn’t valid",
+        "invalidContent": "{{name}}: the file content doesn’t match its format",
         "tooManyFiles": "A project can’t have this many context files",
         "filesRejected": "Some files were rejected. Remove them and try again"
       },

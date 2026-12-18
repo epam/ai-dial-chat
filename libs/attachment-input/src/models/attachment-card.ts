@@ -87,6 +87,8 @@ export interface AttachmentCardLabels extends AttachmentTypeLabels {
   removeLabel?: string;
   /** Accessible label for the retry button (error state only). Defaults to `'Retry upload'`. */
   retryLabel?: string;
+  /** Error title of a file card in the error state when `attachment.errorReason` is absent; describes its remove and retry buttons and is announced. Defaults to `'Upload failed'`. */
+  genericErrorLabel?: string;
   /** Accessible name of the card root when it is interactive via `onClick`. Defaults to `'Open attachment'` on an image tile and `'Download attachment'` on a file, link or pasted-text tile. Unused when the card has no `onClick`. */
   clickLabel?: string;
   /** Accessible name of the card root when it is interactive via `onExpand` (pasted-text cards; takes precedence over `clickLabel`). Defaults to `'Expand pasted text'`. */
