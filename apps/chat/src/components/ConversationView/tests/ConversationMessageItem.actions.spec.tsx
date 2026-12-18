@@ -135,37 +135,37 @@ describe('ConversationMessageItem', () => {
     } as Message;
 
     const renderWithButtons = (
-      onSelectStarter: () => void,
-      isStarterSelectionDisabled?: boolean,
+      onSelectButton: () => void,
+      isButtonSelectionDisabled?: boolean,
     ) =>
       render(
         <ConversationMessageItem
           {...defaultProps}
           msg={ASSISTANT_WITH_BUTTONS}
           index={1}
-          onSelectStarter={onSelectStarter}
-          isStarterSelectionDisabled={isStarterSelectionDisabled}
+          onSelectButton={onSelectButton}
+          isButtonSelectionDisabled={isButtonSelectionDisabled}
         />,
       );
 
-    it('forwards a form button click to onSelectStarter', async () => {
-      const onSelectStarter = vi.fn();
-      renderWithButtons(onSelectStarter);
+    it('forwards a form button click to onSelectButton', async () => {
+      const onSelectButton = vi.fn();
+      renderWithButtons(onSelectButton);
 
       await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
-      expect(onSelectStarter).toHaveBeenCalledOnce();
+      expect(onSelectButton).toHaveBeenCalledOnce();
     });
 
-    it('renders the form buttons disabled when isStarterSelectionDisabled is set (#6878)', async () => {
-      const onSelectStarter = vi.fn();
-      renderWithButtons(onSelectStarter, true);
+    it('renders the form buttons disabled when isButtonSelectionDisabled is set (#6878)', async () => {
+      const onSelectButton = vi.fn();
+      renderWithButtons(onSelectButton, true);
 
       const button = screen.getByRole('button', { name: 'Approve' });
       await userEvent.click(button);
 
       expect((button as HTMLButtonElement).disabled).toBe(true);
-      expect(onSelectStarter).not.toHaveBeenCalled();
+      expect(onSelectButton).not.toHaveBeenCalled();
     });
   });
 

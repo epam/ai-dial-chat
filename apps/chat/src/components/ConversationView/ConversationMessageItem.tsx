@@ -89,9 +89,12 @@ import MessageMcpAppPreview from './message/MessageMcpAppPreview';
 import MessageReferenceChips from './message/MessageReferenceChips';
 import MessageStreamError from './message/MessageStreamError';
 import MessageVisualizerSlot from './message/MessageVisualizerSlot';
+import { SchemaFormWrapper } from './SchemaFormWrapper';
 import { buildMessageActions } from './utils/build-message-actions';
 import {
+  getMessageButtonProps,
   getMessageStarterProps,
+  getMessageFormProps,
   getStatusMessageProps,
 } from './utils/message-display';
 
@@ -120,7 +123,14 @@ export interface ConversationMessageItemProps {
     propertyKey?: string,
     description?: string,
   ) => void;
+  onSelectButton?: (
+    button: StarterOption,
+    propertyKey?: string,
+    description?: string,
+  ) => void;
+  onSubmitForm?: (values: Record<string, unknown>, title?: string) => void;
   /** Renders the message's form buttons disabled, e.g. in a read-only (shared or published) conversation. */
+  isButtonSelectionDisabled?: boolean;
   isStarterSelectionDisabled?: boolean;
   /** Renders a finished assistant message's `text/html;profile=dial-inline` attachments as inline HTML widgets. The conversation view reads the `inlineHtmlWidgets` flag; defaults to `false`. */
   isInlineHtmlWidgetsEnabled?: boolean;
@@ -153,7 +163,8 @@ export interface ConversationMessageItemProps {
   cancelLabel: string;
   saveLabel: string;
   editMessageAriaLabel: string;
-  quickReplyButtonsAriaLabel: string;
+  formButtonsAriaLabel?: string;
+  quickReplyButtonsAriaLabel?: string;
   showMoreLabel: string;
   showLessLabel: string;
   showMoreUserMessageAriaLabel: string;
@@ -295,6 +306,9 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   hasTimestamp = false,
   editingMessageIndexes,
   onSelectStarter,
+  onSelectButton,
+  onSubmitForm,
+  isButtonSelectionDisabled = false,
   isStarterSelectionDisabled = false,
   isInlineHtmlWidgetsEnabled = false,
   onVisualizerSendMessage,
@@ -315,6 +329,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   cancelLabel,
   saveLabel,
   editMessageAriaLabel,
+  formButtonsAriaLabel,
   quickReplyButtonsAriaLabel,
   showMoreLabel,
   showLessLabel,
@@ -430,7 +445,6 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
       mathScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableFormula),
       attachmentClickLabel: t(ConversationI18nKeys.StagesPreviewAttachment),
       attachmentDownloadLabel: t(AttachmentsI18nKeys.Download),
-      attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
     }),
     [executedLabel, stepsLabel, t],
   );
@@ -594,17 +608,43 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   const isGroupedVisualizerOpenedInCanvas =
     groupedVisualizerKey != null &&
     selectedAttachmentKey === groupedVisualizerKey;
-  const {
-    starters: activeStarters,
-    errorActions: activeErrorActions,
-    onSelectStarter: handleSelectStarter,
-  } = getMessageStarterProps(
+  const { starters: activeStarters, onSelectStarter: handleSelectStarter } =
+    getMessageStarterProps(
+      msg,
+      index,
+      totalCount,
+      isAssistantTyping,
+      onSelectStarter,
+    );
+  const { buttons: activeButtons, onSelectButton: handleSelectButton } =
+    getMessageButtonProps(
+      msg,
+      index,
+      totalCount,
+      isAssistantTyping,
+      onSelectButton,
+    );
+  const { hasForm, isDisabled: isFormDisabled } = getMessageFormProps(
     msg,
     index,
     totalCount,
     isAssistantTyping,
-    onSelectStarter,
   );
+  const formNode =
+    hasForm && onSubmitForm ? (
+      <SchemaFormWrapper
+        key={`${msg.id ?? index}`}
+        schema={msg.custom_content?.form_schema}
+        onSubmitForm={onSubmitForm}
+        labels={{
+          submitLabel: t(ChatI18nKeys.FormSubmitLabel),
+          requiredLabel: t(ChatI18nKeys.FormRequiredError),
+          minLengthLabel: t(ChatI18nKeys.FormMinLengthError),
+          minimumLabel: t(ChatI18nKeys.FormMinimumError),
+        }}
+        disabled={isFormDisabled || isButtonSelectionDisabled}
+      />
+    ) : undefined;
   const deploymentEntry =
     effectiveDeploymentId != null
       ? deploymentLookup[effectiveDeploymentId]
@@ -773,17 +813,18 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
                   isAssistantTyping={isAssistantTyping}
                   isStreamErrorRetryShown={isStreamErrorRetryShown}
                   handleStreamErrorRetry={handleStreamErrorRetry}
-                  errorActions={activeErrorActions}
-                  onSelectErrorAction={handleSelectStarter}
-                  isErrorActionDisabled={isStarterSelectionDisabled}
                 />
               )}
             </>
           ) : undefined
         }
+        buttons={activeButtons}
         starters={activeStarters}
         onSelectStarter={handleSelectStarter}
         isStarterSelectionDisabled={isStarterSelectionDisabled}
+        onSelectButton={handleSelectButton}
+        form={formNode}
+        isButtonSelectionDisabled={isButtonSelectionDisabled}
         labels={{
           showMoreLabel,
           showLessLabel,
@@ -793,6 +834,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
           attachmentDownloadLabel,
           attachmentOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
           attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
+          buttonsAriaLabel: formButtonsAriaLabel,
           startersAriaLabel: quickReplyButtonsAriaLabel,
           thinkingLabel,
           codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),

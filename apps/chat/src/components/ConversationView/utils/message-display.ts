@@ -1,4 +1,5 @@
 import {
+  getFormButtonsFromSchema,
   getStartersFromSchema,
   isMessageStreaming,
 } from '@epam/ai-dial-chat-hooks/conversation';
@@ -112,6 +113,69 @@ export const getMessageStarterProps = (
     onSelectStarter:
       (activeStarters || activeErrorActions) && onSelectStarter
         ? (s) => onSelectStarter(s, propertyKey, description)
+        : undefined,
+  };
+};
+
+/**
+ * Derives the form props for a message from its `custom_content.form_schema`:
+ * the whole schema is the form. Returns `hasForm: false` while the message
+ * streams or when the schema parses to no supported field; `isDisabled` for
+ * every message but the last (older forms are read-only history).
+ */
+export const getMessageFormProps = (
+  msg: Message,
+  index: number,
+  totalCount: number,
+  isAssistantTyping: boolean,
+): { hasForm: boolean; isDisabled: boolean } => {
+  const schema = msg.custom_content?.form_schema;
+  if (!schema || !schema.properties)
+    return { hasForm: false, isDisabled: false };
+  const isStreaming = isMessageStreaming(
+    msg,
+    index,
+    totalCount,
+    isAssistantTyping,
+  );
+  if (isStreaming) return { hasForm: false, isDisabled: false };
+  const isDisabled = index < totalCount - 1;
+  return { hasForm: true, isDisabled };
+};
+
+/**
+ * Derives the `buttons`/`onSelectButton` props for a `MessageBubble` from the
+ * message's `form_schema` `dial:widget: "buttons"` property — a buttons widget
+ * (NOT part of the form). Returns `undefined` for both when the message
+ * carries no buttons widget or is still streaming. Deployment-configuration
+ * starters on the new-chat screen are a separate path.
+ */
+export const getMessageButtonProps = (
+  msg: Message,
+  index: number,
+  totalCount: number,
+  isAssistantTyping: boolean,
+  onSelectButton?: (
+    button: StarterOption,
+    propertyKey?: string,
+    description?: string,
+  ) => void,
+): {
+  buttons: StarterOption[] | undefined;
+  onSelectButton: ((button: StarterOption) => void) | undefined;
+} => {
+  const { buttons, propertyKey, description } = getFormButtonsFromSchema(
+    msg.custom_content?.form_schema,
+  );
+  const canShow =
+    msg.role === MessageRole.Assistant &&
+    !isMessageStreaming(msg, index, totalCount, isAssistantTyping);
+  const activeButtons = canShow && buttons.length > 0 ? buttons : undefined;
+  return {
+    buttons: activeButtons,
+    onSelectButton:
+      activeButtons && onSelectButton
+        ? (b) => onSelectButton(b, propertyKey, description)
         : undefined,
   };
 };

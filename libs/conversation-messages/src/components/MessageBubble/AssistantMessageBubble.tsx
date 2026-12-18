@@ -26,7 +26,7 @@ import styles from './MessageBubble.module.scss';
 const FIRST_LINE_INDENT_CLASS_NAME =
   '[&>.cm-bubble-markdown>div>*:first-child]:indent-[var(--cm-bubble-first-line-indent,0px)]';
 
-/** Assistant-authored message bubble, start-aligned with markdown content and optional quick-reply starters. */
+/** Assistant-authored message bubble, start-aligned with markdown content and optional message form buttons. */
 export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
   text,
   contentRef,
@@ -41,9 +41,13 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
   responseFormat,
   afterContent,
   hasThinkingPlaceholder = true,
+  buttons,
   starters,
   onSelectStarter,
   isStarterSelectionDisabled = false,
+  onSelectButton,
+  form,
+  isButtonSelectionDisabled = false,
   deploymentIconUrl,
   deploymentDisplayName,
   markdownComponents,
@@ -80,6 +84,7 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
     attachmentRetryLabel,
     attachmentOpenInNewTabLabel,
     attachmentImageLoadingLabel,
+    buttonsAriaLabel = 'Form buttons',
     startersAriaLabel = 'Quick reply buttons',
     thinkingLabel,
     codeBlockCopyLabel,
@@ -124,6 +129,7 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
   );
   const cssVars = buildCssVars({
     '--cm-bubble-text': colors?.text,
+    '--cm-buttons-divider': colors?.buttonsDivider,
     '--cm-starters-divider': colors?.startersDivider,
     '--cm-timestamp-text': colors?.timestampText,
     '--cm-bubble-first-line-indent': firstLineIndent,
@@ -273,6 +279,7 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
             selectedAttachmentId={selectedAttachmentId}
           />
           {afterContent}
+          {form && !isStreaming && <div className="w-full pt-2">{form}</div>}
           <MessageActions
             {...actions}
             isAlwaysVisible={hasAlwaysVisibleActions}
@@ -289,6 +296,27 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
             role={MessageRole.Assistant}
           />
         </div>
+        {buttons && buttons.length > 0 && onSelectButton && (
+          <div
+            role="list"
+            aria-label={buttonsAriaLabel}
+            className={mergeClasses(
+              'flex w-full flex-wrap gap-2 border-t pt-5',
+              styles.buttonsDivider,
+            )}
+          >
+            {buttons.map((button, index) => (
+              <div key={index} role="listitem" className="min-w-[40px]">
+                <NeutralButton
+                  label={button.title}
+                  className="min-w-[40px]"
+                  disabled={isButtonSelectionDisabled}
+                  onClick={() => onSelectButton(button)}
+                />
+              </div>
+            ))}
+          </div>
+        )}
         {starters && starters.length > 0 && onSelectStarter && (
           <div
             role="list"
