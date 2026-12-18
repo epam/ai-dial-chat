@@ -11,7 +11,10 @@ import {
 import { useFavoriteApplications } from '../../context/FavoriteApplicationsContext';
 import { useSkills } from '../../context/SkillsContext';
 import { useSkillDetailsPanelData } from '../../hooks/skills/useSkillDetailsPanelData';
-import { buildSkillOverviewLabels } from '../../utils/catalog';
+import {
+  buildCatalogEntityTypeLabels,
+  buildSkillOverviewLabels,
+} from '../../utils/catalog';
 import { buildDeploymentFolderLabels } from '../../utils/map-deployment-to-catalog-item';
 import { SkillDetailsFilePreview } from '../CatalogView/SkillDetailsFilePreview';
 
@@ -73,6 +76,10 @@ const SkillDetailsPanelContainer: FC<Props> = ({ skillId, onClose }) => {
   const texts = useMemo<ItemDetailsTexts>(
     () => ({
       tabContentLabel: t(CatalogI18nKeys.DetailsTabContent),
+      tabOverviewLabel: t(CatalogI18nKeys.DetailsTabOverview),
+      overviewYesLabel: t(CatalogI18nKeys.DetailsOverviewYes),
+      overviewNoLabel: t(CatalogI18nKeys.DetailsOverviewNo),
+      entityTypeLabels: buildCatalogEntityTypeLabels(t),
       detailsLoadingAriaLabel: t(CatalogI18nKeys.DetailsLoading),
       contentFileSelectorAriaLabel: t(
         CatalogI18nKeys.DetailsContentFileSelectorAriaLabel,
