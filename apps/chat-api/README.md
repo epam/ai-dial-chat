@@ -1044,10 +1044,19 @@ authorizes each call with the caller's token. All of them are gated by
 | `GET /api/v1/projects/:id`                     | `getProject`              | Name, description, instructions, context files with sizes, `etag`, `contentVersion`, `conversationCount`, `source`, `canEdit` and `canManage`                                                                                                                                                                                          |
 | `GET /api/v1/projects/:id/archive`             | `downloadProject`         | Streams Core's ZIP as an attachment                                                                                                                                                                                                                                                                                                    |
 | `GET /api/v1/projects/:id/files/:fileName`     | `downloadProjectFile`     | Streams `context/{fileName}` as an attachment with `X-Content-Type-Options: nosniff`; a `text/html` file is `inline` under the sandboxed HTML-preview CSP                                                                                                                                                                              |
-| `GET /api/v1/projects/:id/artifacts`           | `listProjectArtifacts`    | Lists the files directly under `artifacts/`, where the agents of the project's chats save their outputs, newest first; any reader may call it                                                                                                                                                                                          |
+| `GET /api/v1/projects/:id/artifacts`           | `listProjectArtifacts`    | Lists visible files recursively under `artifacts/`, excluding dotfiles and hidden-folder contents, newest first. Basename `name` is for display; full relative `path` is for identity/downloads; any reader may call it                                                                                                                |
 | `GET /api/v1/projects/:id/artifacts/:fileName` | `downloadProjectArtifact` | Streams `artifacts/{fileName}` as an attachment with `X-Content-Type-Options: nosniff` (a `text/html` output is `inline` under the sandboxed HTML-preview CSP); any reader may call it. `:fileName` is a path relative to `artifacts/` encoded into one segment (`run-1%2Fdata.csv`), and the download is named after its last segment |
 | `PUT /api/v1/projects/:id`                     | `updateProject`           | One atomic save; a different `name` then moves the project                                                                                                                                                                                                                                                                             |
 | `DELETE /api/v1/projects/:id`                  | `deleteProject`           | Conditional delete, then removes the caller's pin                                                                                                                                                                                                                                                                                      |
+
+The artifact listing is flat: `name` is the file basename for display, and
+`path` is its full location relative to `artifacts/` for identity/downloads.
+This BFF always emits `path`; its optional client typing supports older servers
+through `path ?? name`. Upgrade nested-output consumers alongside the BFF.
+A file is excluded when a path segment starts with `.`, including dotfiles and
+files inside hidden folders at any depth. Filtering is limited to this list:
+it does not remove stored files or change explicit authorized downloads, ZIP
+archive downloads, or project-save preservation.
 
 For 500 context files, 10 MiB per file and 100 MiB of context, use these chat-api settings:
 

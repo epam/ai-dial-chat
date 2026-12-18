@@ -1,6 +1,8 @@
 /** One output of a project, as the {@link ProjectOutputs} section renders it. */
 export interface ProjectOutputItem {
-  /** File name; also the card's id. */
+  /** Opaque card identity, used for keys and activation; defaults to `name`. */
+  id?: string;
+  /** File name shown on the card. */
   name: string;
   /** MIME type, used for the card's type icon; empty when unknown. */
   contentType: string;
@@ -14,8 +16,8 @@ export interface ProjectOutputsLabels {
   seeAllLabel?: (count: number) => string;
   /** Label of the action that returns to the preview row. Defaults to `'Show less'`. */
   showLessLabel?: string;
-  /** Accessible name of an output card, e.g. "Preview report.pdf". Defaults to `` (name) => `Preview ${name}` ``. */
-  openOutputLabel?: (name: string) => string;
+  /** Accessible name of an output card; receives its display name and optional opaque id. Defaults to `` (name) => `Preview ${name}` ``. */
+  openOutputLabel?: (name: string, id?: string) => string;
   /** Shown when the outputs could not be loaded. Defaults to `'Could not load outputs'`. */
   errorLabel?: string;
   /** Retry action label. Defaults to `'Retry'`. */
@@ -55,9 +57,11 @@ export interface ProjectOutputsStyles {
 export interface ProjectOutputsProps {
   /** Outputs, in display order. */
   items: ProjectOutputItem[];
-  /** Called with a file name when the user activates its card; the host decides what that opens. */
-  onOpenOutput: (name: string) => void;
-  /** Name of the output whose card renders selected; no card is selected when unset. */
+  /** Called with `item.id ?? item.name` when the user activates its card; the host decides what that opens. */
+  onOpenOutput: (id: string) => void;
+  /** Identity of the selected output; takes precedence over `selectedOutputName`. No card is selected when both are unset. */
+  selectedOutputId?: string;
+  /** Legacy display-name selection, used only when `selectedOutputId` is unset. */
   selectedOutputName?: string;
   /** Shows the error text, and the retry action when `onRetry` is set, instead of the cards; focus moves to the heading when it clears after a retry. Defaults to `false`. */
   hasError?: boolean;

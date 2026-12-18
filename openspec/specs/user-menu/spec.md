@@ -199,6 +199,16 @@ behaviour continues to be specified by the theming documentation rather than her
 
 ---
 
+#### Scenario: Preferences-only choices and the budget caption are absent
+- **WHEN** a signed-in user opens the account menu
+- **THEN** no language or Send-on-Enter submenu is offered
+- **AND** no budget package caption is shown under the user's name
+
+#### Scenario: The deprecated identity feature leaves the header visible
+- **GIVEN** an overlay host supplies `hide-user-menu-identity` and the account menu is otherwise enabled
+- **WHEN** the user opens the account menu
+- **THEN** the kit's identity header is still shown
+
 ### Requirement: Logout confirmation modal
 
 `LogoutConfirmationModal` SHALL render a `ConfirmationPopup` with these props:

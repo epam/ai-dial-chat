@@ -12201,7 +12201,7 @@
     },
     "/api/v1/projects/{id}/artifacts": {
       "get": {
-        "description": "Lists the files directly under the project `artifacts/` folder, where the agents of the project's chats save their outputs, newest first. Nested paths are not listed. Any reader of the project may call it.",
+        "description": "Lists visible files at every depth under the project `artifacts/` folder, where the agents of the project's chats save their outputs, newest first. Files containing a dot-prefixed path segment are excluded. Each name is the file basename; path retains the full artifact-relative location, such as `run-1/report.pdf`, for identity and downloads. Any reader of the project may call it.",
         "operationId": "listProjectArtifacts",
         "parameters": [
           {
@@ -12217,7 +12217,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The outputs; a project without `artifacts/` lists none",
+            "description": "The visible outputs; an absent artifacts folder or a folder with only hidden files lists none",
             "content": {
               "application/json": {
                 "schema": {
@@ -24140,8 +24140,13 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "File name under the project `artifacts/` folder.",
+            "description": "File basename for display, without its containing folders.",
             "example": "report.pdf"
+          },
+          "path": {
+            "type": "string",
+            "description": "Full path relative to the project artifacts folder, used for downloads and identity; no segment starts with a dot. Always returned by this BFF; optional for older-server compatibility.",
+            "example": "run-1/report.pdf"
           },
           "updatedAt": {
             "type": "number",
@@ -24160,7 +24165,7 @@
         "type": "object",
         "properties": {
           "items": {
-            "description": "Files directly under `artifacts/`, newest first; nested paths are not listed.",
+            "description": "Visible files at every depth under artifacts, newest first; dotfiles and files inside dot-folders are excluded.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectArtifactItemDto"
