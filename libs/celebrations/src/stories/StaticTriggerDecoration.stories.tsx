@@ -29,6 +29,7 @@ const StaticTriggerPlayer: FC<StaticTriggerPlayerProps> = ({ dir, label }) => {
 
 const meta = {
   title: 'Packs/StaticTriggerDecoration',
+  parameters: { layout: 'fullscreen' },
   component: StaticTriggerPlayer,
   args: { dir: 'ltr', label: 'Celebrate ten years' },
   argTypes: { dir: { control: 'inline-radio', options: ['ltr', 'rtl'] } },

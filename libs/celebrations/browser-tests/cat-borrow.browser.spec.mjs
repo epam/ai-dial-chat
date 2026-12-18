@@ -37,8 +37,8 @@ import {
   waitUntil,
 } from './storybook-harness.mjs';
 
-const SPIKE = 'packs-catborrowspike';
-const COMPILED = 'halloween-scenes--cat';
+const SPIKE = 'celebrations-packs-catborrowspike';
+const COMPILED = 'celebrations-halloween-scenes--cat';
 const LAYER = '[data-story-scene-layer]';
 /* The compiled Cat's scene element and its actor, which mounts when it starts. */
 const COMPILED_SCENE = '[data-halloween-scene="cat"]';
@@ -816,7 +816,7 @@ test(
       const results = { captureId, revision, targetMs: 50 };
       for (const width of [1280, 390]) {
         const { context, page, cdp } = await open(browser, base, width, {
-          story: `packs-preparationbenchmark--${width < 1280 ? 'cat-mobile' : 'cat'}`,
+          story: `celebrations-packs-preparationbenchmark--${width < 1280 ? 'cat-mobile' : 'cat'}`,
         });
         const run = page.getByRole('button', { name: 'Run benchmark' });
         await run.waitFor();

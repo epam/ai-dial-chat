@@ -96,6 +96,7 @@ const LottieScenePlayer: FC<LottieScenePlayerProps> = ({
 
 const meta = {
   title: 'Packs/LottieScene',
+  parameters: { layout: 'fullscreen' },
   component: LottieScenePlayer,
   args: {
     dir: 'ltr',

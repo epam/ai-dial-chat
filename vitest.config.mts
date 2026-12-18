@@ -19,6 +19,7 @@ export const VITEST_PROJECTS = [
   'libs/chat-shared/vitest.config.mts',
   'apps/chat-api/vitest.config.ts',
   'apps/mcp-app-sandbox/vitest.config.mts',
+  'apps/storybook/vitest.config.mts',
 ];
 
 export default defineConfig({

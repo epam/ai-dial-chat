@@ -11,7 +11,6 @@ export default [
           ignoredFiles: [
             '{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}',
             '{projectRoot}/vite.config.{js,ts,mjs,mts}',
-            '{projectRoot}/.storybook/**',
             '{projectRoot}/src/**/*.stories.{ts,tsx}',
             '{projectRoot}/src/stories/**',
             /* Dev-only Playwright baseline; its tools are root devDependencies. */
@@ -25,7 +24,7 @@ export default [
     },
   },
   {
-    ignores: ['**/out-tsc', '**/storybook-static'],
+    ignores: ['**/out-tsc'],
   },
   {
     /* Celebration scenes are exempt from the workspace's no-nested-ternary rule. */

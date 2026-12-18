@@ -253,7 +253,10 @@ ai-dial-chat/
 │   │   ├── vite.config.mts      # Vite configuration
 │   │   └── README.md            # Sandbox docs
 │   │
-│   └── mcp-app-sandbox/         # Separate-origin MCP Apps sandbox proxy (port 3100)
+│   ├── mcp-app-sandbox/         # Separate-origin MCP Apps sandbox proxy (port 3100)
+│   └── storybook/               # Shared Storybook for every UI library (port 6010)
+│       ├── .storybook/          # Story globs, theme/direction/viewport toolbar, Tailwind entry
+│       └── README.md            # How to run it and write stories
 │
 ├── libs/                        # 32 @epam/* workspace libraries (see Libraries)
 ├── docs/                        # Architecture, design docs, migration guides
@@ -298,7 +301,7 @@ ai-dial-chat/
 - ESLint 9
 - Prettier 3
 - Vitest 4
-- Storybook 10 (`@epam/ai-dial-celebrations` only)
+- Storybook 10 (one shared Storybook for the UI libraries, `apps/storybook`, port 6010)
 - Knip 6 (dead-code analysis, not run in CI)
 
 ### Nx Commands
@@ -445,6 +448,22 @@ without wiring it into your own application first.
 
 **Port**: 4300
 
+### Storybook (`apps/storybook`)
+
+One Storybook for every UI library; stories sit next to the components in `libs/*/src`.
+
+```sh
+npm exec nx storybook @epam/ai-dial-chat-storybook
+```
+
+- Light/dark, LTR/RTL and mobile/desktop from the toolbar
+- Resolves libraries from source: no library build needed
+- Static build: `npm exec nx build-storybook @epam/ai-dial-chat-storybook` writes `apps/storybook/storybook-static/`
+
+**Documentation**: [`apps/storybook/README.md`](apps/storybook/README.md)
+
+**Port**: 6010
+
 ## Libraries
 
 All libraries live in `libs/*` and resolve through `tsconfig.base.json` paths
@@ -507,6 +526,7 @@ the backend's OpenAPI document, and apps consume it through
 - [Chat API Documentation](apps/chat-api/README.md) - Backend details
 - [Observability](docs/observability.md) - OpenTelemetry configuration, metric contracts, and importable Grafana dashboard examples
 - [Chat Overlay Sandbox](apps/chat-overlay-sandbox/README.md) - Host page for exercising the overlay API
+- [Storybook](apps/storybook/README.md) - Shared Storybook for the UI libraries: running it and writing stories
 - [Theme Customization](docs/theme-customization.md) - Configuring a theme and porting one from the legacy chat
 - [Responses API Integration](docs/responses-api-integration.md) - How the app consumes the DIAL Responses API
 - [Host Install Matrix](docs/host-install-matrix.md) - What an embedding host installs per set of libs

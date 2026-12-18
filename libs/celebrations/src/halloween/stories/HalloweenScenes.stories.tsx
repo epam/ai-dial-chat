@@ -6,6 +6,7 @@ import { HalloweenScene } from '../types/halloween';
 /* Each story plays its scene on load; Replay runs it again. */
 const meta = {
   title: 'Halloween/Scenes',
+  parameters: { layout: 'fullscreen' },
   component: ScenePlayer,
   args: {
     event: halloweenEvent,

@@ -6,6 +6,7 @@ import { HalloweenDecorBehavior } from '../types/halloween';
 
 const meta = {
   title: 'Halloween/Decor',
+  parameters: { layout: 'fullscreen' },
   component: HalloweenBehaviorPlayer,
   args: { dir: 'ltr' },
   argTypes: {

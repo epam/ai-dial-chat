@@ -37,7 +37,7 @@ const open = async (
     reducedMotion,
   });
   await page.goto(
-    `${base}/iframe.html?id=new-year-snow-circus--${story}&viewMode=story`,
+    `${base}/iframe.html?id=celebrations-new-year-snow-circus--${story}&viewMode=story`,
   );
   await page.getByRole('button', { name: 'Replay Snow Circus' }).waitFor();
   await page.waitForTimeout(600);

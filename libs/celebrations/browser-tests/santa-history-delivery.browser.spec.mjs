@@ -19,7 +19,7 @@ import {
   waitUntil,
 } from './storybook-harness.mjs';
 
-const STORY = 'packs-santahistorydelivery--full-story';
+const STORY = 'celebrations-packs-santahistorydelivery--full-story';
 const LAYER = '[data-story-scene-layer]';
 const RENDERER = `${LAYER} [data-celebration-anchor] > svg`;
 const COPY = '[data-celebration-snapshot]';

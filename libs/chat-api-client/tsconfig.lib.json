@@ -13,5 +13,12 @@
     "ignoreDeprecations": "6.0"
   },
   "include": ["src/**/*.ts"],
+  "exclude": [
+    "src/stories/**",
+    "**/*.stories.ts",
+    "**/*.stories.js",
+    "**/*.stories.jsx",
+    "**/*.stories.tsx"
+  ],
   "references": []
 }

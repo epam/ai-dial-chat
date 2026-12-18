@@ -7,6 +7,7 @@ import { NewYearScene } from '../types/new-year';
 /* Each story plays its scene on load; Replay runs it again. */
 const meta = {
   title: 'New Year/Scenes',
+  parameters: { layout: 'fullscreen' },
   component: ScenePlayer,
   args: {
     event: newYearEvent,

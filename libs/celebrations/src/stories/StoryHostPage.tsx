@@ -128,15 +128,16 @@ export const StoryHostPage: FC<StoryHostPageProps> = ({
             placeholder={composerPlaceholder}
             onChange={(event) => onComposerChange?.(event.target.value)}
           />
+          {/* Fixed width: the preview font must not change the buttons' measured size, which the cat reads when it picks a button to borrow. */}
           <button
             type="button"
-            className="story-model min-h-11 shrink-0 rounded border px-2"
+            className="story-model min-h-11 w-14 shrink-0 rounded border"
           >
             Model
           </button>
           <button
             type="button"
-            className="min-h-11 shrink-0 rounded border px-2"
+            className="min-h-11 w-14 shrink-0 rounded border"
             onClick={onSend}
           >
             Send

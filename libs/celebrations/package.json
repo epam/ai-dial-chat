@@ -63,7 +63,7 @@
       "test-snow-circus-browser": {
         "executor": "nx:run-commands",
         "dependsOn": [
-          "build-storybook"
+          "@epam/ai-dial-chat-storybook:build-storybook"
         ],
         "cache": false,
         "options": {
@@ -71,26 +71,13 @@
           "command": "node --test browser-tests/snow-circus.browser.spec.mjs"
         }
       },
-      "build-storybook": {
-        "inputs": [
-          "production",
-          "^production",
-          "{workspaceRoot}/libs/conversation-input/src/**/*",
-          "{workspaceRoot}/libs/starter-buttons/src/**/*",
-          {
-            "externalDependencies": [
-              "storybook"
-            ]
-          }
-        ]
-      },
       "publish": {
         "command": "node tools/publish-lib.mjs {projectName} --version={args.ver} --dry={args.dry} --tag={args.tag} --development={args.development}"
       },
       "test-baseline-browser": {
         "executor": "nx:run-commands",
         "dependsOn": [
-          "build-storybook"
+          "@epam/ai-dial-chat-storybook:build-storybook"
         ],
         "cache": false,
         "options": {
@@ -101,7 +88,7 @@
       "test-cat-borrow-browser": {
         "executor": "nx:run-commands",
         "dependsOn": [
-          "build-storybook"
+          "@epam/ai-dial-chat-storybook:build-storybook"
         ],
         "cache": false,
         "options": {
@@ -112,7 +99,7 @@
       "test-external-gift-wrapping-browser": {
         "executor": "nx:run-commands",
         "dependsOn": [
-          "build-storybook"
+          "@epam/ai-dial-chat-storybook:build-storybook"
         ],
         "cache": false,
         "options": {

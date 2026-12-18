@@ -45,7 +45,7 @@ const withStory = async (
   page.on('pageerror', (error) => errors.push(error.message));
   try {
     await page.goto(
-      `${base}/iframe.html?id=new-year-midnight-clock--${story}&viewMode=story`,
+      `${base}/iframe.html?id=celebrations-new-year-midnight-clock--${story}&viewMode=story`,
     );
     await run(page, page.locator('[data-story-scene-layer]'));
     assert.deepEqual(errors, [], 'no playback errors');
