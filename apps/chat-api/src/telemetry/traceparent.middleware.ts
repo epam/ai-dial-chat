@@ -28,7 +28,7 @@ export const getActiveTraceparent = (): string | undefined => {
 
 /*
  * Reflects the active trace context back to the caller as a `traceparent` response header, on
- * both success and error responses (registered early in main.ts, before routing, so it runs
+ * both success and error responses (registered early in bootstrap.ts, before routing, so it runs
  * inside the same active span Nest's exception filters write the final response through).
  * No-op when no valid span is active.
  */

@@ -287,6 +287,11 @@ jobs:
       - name: Precompressed assets unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run vite:precompress:test
+      # The webpack plugin that keeps the Nest apps' entry chunk free of
+      # application packages, so the OpenTelemetry SDK starts first; no build needed.
+      - name: Telemetry entry chunk guard unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run webpack:telemetry-entry:test
       # The type:* module-boundary constraints in eslint.config.mjs reject the
       # imports they are meant to reject; no build needed.
       - name: Module boundary rule tests

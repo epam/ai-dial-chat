@@ -619,7 +619,22 @@ Only `en.json` ships today. Arabic (`ar`) translation is a known gap: an `ar` br
 
 ## apps/chat-api — Backend
 
-NestJS 12 server. Entry: `apps/chat-api/src/main.ts`.
+NestJS 12 server. Entry: `apps/chat-api/src/main.ts`, which starts OpenTelemetry and then loads
+the application from `apps/chat-api/src/bootstrap.ts`.
+
+Both Nest apps (`apps/chat-api`, `apps/mcp-app-sandbox`) ship a native ES module bundle,
+`dist/app.mjs`, that loads every installed package through `import`; webpack keeps all of
+`node_modules` external and uses no resolve aliases or stubs. `node dist/main.js` is a CommonJS
+launcher (copied from each app's `launcher/main.js`) that registers the OpenTelemetry ESM loader
+hook for `http`, `https` and `undici` before it imports `app.mjs`, so the HTTP and Undici
+instrumentations also patch ES modules. `app.mjs` (`src/main.ts`) statically imports only the
+telemetry module, starts the SDK and then loads the application graph (`src/bootstrap.ts`) from a
+separate chunk, `dist/bootstrap.mjs`; `tools/webpack-telemetry-entry-guard.cjs` fails the build
+if the entry chunk imports any package other than OpenTelemetry or a Node builtin. The HTTP
+instrumentation skips outbound requests made inside an SDK export (a tracing-suppressed context),
+so the OTLP exporters do not measure themselves. `dist/main.js` stays the only supported entry
+point. `node dist/app.mjs` boots without the hook: packages that `require` Node's `http`/`https`
+are still instrumented, but ES modules that import them are not.
 
 Configured at startup:
 
@@ -650,7 +665,10 @@ Configured at startup:
   `apps/chat-api/src/common/utils/compression-passthrough.ts`) and the frontend's static assets pass
   through uncompressed. The model, toolset and prompt
   lists the chat loads on every page are megabytes of JSON.
-- `ValidationPipe` — whitelist + `forbidNonWhitelisted` + `transform`
+- `ValidationPipe` — whitelist + `forbidNonWhitelisted` + `transform`, built by
+  `createGlobalValidationPipe()` (`apps/chat-api/src/common/pipes/global-validation.pipe.ts`); a
+  failure returns `{ statusCode: 400, message: string[], error: 'Bad Request' }` plus `traceparent`
+  when a span is active, pinned by `global-validation.e2e.spec.ts`
 - URI versioning — business endpoints at `/api/v{N}/{resource}`
 - CORS with `credentials: true`, except the default-prefix MCP App resource and
   tool-call routes, which receive no CORS permission headers. See
@@ -697,6 +715,7 @@ One folder per domain. **No `modules/` wrapper** — `{domain}.module.ts` sits d
 ```
 apps/chat-api/src/
 ├── main.ts
+├── bootstrap.ts
 ├── app/                    # Root module (+ unversioned /api/apps controller)
 ├── app-config/             # Client configuration + config registry (/api/v1/client-config)
 │   ├── managed-config/     # Config Studio contract generated from the registry; artifacts in apps/chat-api/managed-config-schema/ (docs/managed-config-schema.md)

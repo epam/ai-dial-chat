@@ -841,7 +841,7 @@ or a different `AUTH_COOKIE_SECURE` flipping the `__Host-` prefix), those cookie
 are never sent to the browser's own expiry logic by anything in this app — the
 service that originally set them is gone, so nothing will ever clear them
 unless this one does. List their exact names in `AUTH_LEGACY_COOKIE_NAMES`
-(comma-separated); a global middleware in `main.ts` checks every incoming
+(comma-separated); a global middleware in `bootstrap.ts` checks every incoming
 request for them and, only when one is actually present, responds with a
 `Max-Age=0` `Set-Cookie` to expire it. Leave it unset once no client still
 carries the old cookies.
@@ -860,6 +860,9 @@ npm run start:api          # same as: npm exec nx serve chat-api
 npm run start:api:dev
 ```
 
+`webpack.hmr.config.js` rebuilds the ES module bundle `dist/app.mjs` on every change and restarts
+the process through the same launcher `dist/main.js` that production uses.
+
 **Start both the frontend and the API:**
 
 ```bash
@@ -873,7 +876,14 @@ npm run build && npm run build:api
 ```
 
 Output lands in `apps/chat-api/dist/` (and `apps/chat/dist/` for the frontend it
-serves); run it with `node apps/chat-api/dist/main.js`.
+serves); run it with `node apps/chat-api/dist/main.js`. `main.js` is a small CommonJS
+launcher (`apps/chat-api/launcher/main.js`) that registers the OpenTelemetry ESM loader hook and
+then imports the native ES module bundle `app.mjs`. `app.mjs` starts the OpenTelemetry SDK and
+only then loads the application chunk `bootstrap.mjs` (`src/bootstrap.ts`), so Nest, Express and
+the HTTP clients load after the SDK. Always start `main.js`. Running `app.mjs` directly boots, and packages that load Node's
+`http`/`https` through `require` are still instrumented, but packages loaded as ES modules that
+import them (for example `jose`'s `node:https`) are not, so their outbound calls lose client
+spans, `traceparent` and metrics. That mode is unsupported.
 
 The API will be available at:
 
@@ -900,7 +910,7 @@ Interactive API documentation is available at `/api/docs` when the application i
 
 ## API Endpoints
 
-Business endpoints are URI-versioned: `main.ts` sets a global `api` prefix and
+Business endpoints are URI-versioned: `bootstrap.ts` sets a global `api` prefix and
 enables `VersioningType.URI`, so a controller declared as
 `@Controller({ path: 'conversations', version: '1' })` resolves to
 `/api/v1/conversations`. Infrastructure endpoints (health) are unversioned by
@@ -2273,7 +2283,8 @@ apps/chat-api/src/
 │                            #   *.controller.ts, *.service.ts, *.module.ts, dto/, *.spec.ts
 ├── openapi-spec.ts          # Spec emission entry point
 ├── managed-config-schema.ts # Config Studio schema generator entry point
-└── main.ts                  # Application bootstrap
+├── main.ts                  # Entry: starts OpenTelemetry, then imports bootstrap.ts
+└── bootstrap.ts             # Application bootstrap
 ```
 
 Each domain folder follows the same NestJS layout: a thin controller carrying
@@ -2672,16 +2683,17 @@ processors, no additional listening port, and no outbound network calls for tele
 ### Architecture
 
 - **Bootstrap**: `apps/chat-api/src/telemetry/otel-sdk.ts` builds and starts an
-  `@opentelemetry/sdk-node` `NodeSDK` instance. It is imported as the very first statement in
-  `main.ts` (before `reflect-metadata`, NestJS, `cookie-parser`, `helmet`, and the DIAL SDK) so
-  that `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/`undici` modules
-  before anything else can `require()` them.
+  `@opentelemetry/sdk-node` `NodeSDK` instance. It is the only static import of
+  `main.ts`, which loads `bootstrap.ts` (`reflect-metadata`, NestJS, `cookie-parser`, `helmet`, and
+  the DIAL SDK) with a dynamic `import()` only after the SDK has started, so
+  `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/`undici` modules
+  before anything else loads them.
 - **Traces**: automatic server spans for inbound HTTP requests and automatic W3C trace-context
   propagation into outbound calls (DIAL Core, `fetch`), with `GET /api/health` and
   `GET /metrics` excluded from span creation. A `traceparent` response header (W3C format) is set
   on every traced response — success or error — and exposed to browser callers via
   `Access-Control-Expose-Headers`. `apps/chat-api/src/common/filters/traceparent-error.filter.ts`
-  (a global exception filter registered in `main.ts`) mirrors that same value onto JSON error
+  (a global exception filter registered in `bootstrap.ts`) mirrors that same value onto JSON error
   response bodies as a `traceparent` property, so a client can correlate a failure with server
   traces/logs without reading response headers; it never alters `statusCode`/`message`/`error`,
   and adds nothing when no valid trace is active or the response isn't a fresh JSON error body
@@ -2741,7 +2753,7 @@ processors, no additional listening port, and no outbound network calls for tele
   reaches it via `localhost`, not the pod's external IP. Set `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`
   only when the scraper genuinely runs outside the container's network namespace, and rely on a
   firewall/NetworkPolicy to keep the port from being reachable externally.
-- **Shutdown**: `main.ts` calls `app.enableShutdownHooks()`; `TelemetryShutdownService` (a Nest
+- **Shutdown**: `bootstrap.ts` calls `app.enableShutdownHooks()`; `TelemetryShutdownService` (a Nest
   `OnApplicationShutdown` provider) flushes and shuts down all telemetry processors, bounded by
   an internal timeout (default 5s) so a hung exporter or unreachable collector can never block
   container termination. Runtime metric collection callbacks are removed on shutdown.
