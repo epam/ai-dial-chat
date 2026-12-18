@@ -58,7 +58,11 @@ link instead.
 
 ## Task budget field
 
-A task runs on one budget, stored in its schedule. A host that wants the user to choose it:
+A task runs on one budget: an explicit budget id, or Default, which follows the Scheduled tasks default. The BFF
+stores an explicit budget in the schedule's `properties.dial.budget` and `extra_headers["X-DIAL-BUDGET"]`, and Default
+as `properties.dial.budget = null` with no header; it reads a legacy schedule (no `properties.dial`) with a header as
+explicit. The host never resolves Default for a task: DIAL Scheduler does that per run. A host that wants the user to
+choose the budget:
 
 - passes `budget={{ options, defaultBudget, isReadOnly, readOnlyDisplay, isLoading, labels }}` to
   `ScheduledTaskCreateForm` (`ScheduledTaskCreateFormBudget`) and keeps `budget` in the form values: `null` is Default,
@@ -66,13 +70,20 @@ A task runs on one budget, stored in its schedule. A host that wants the user to
 - builds `options` with `mapBudgetsToOptions` and splits the translated Default option with
   `splitDefaultOptionTemplate` (`@epam/ai-dial-chat-hooks/usage-limits`), so the lib renders prefix, budget and suffix
   and stays string-only;
+- names the Default option with `resolveTasksDefaultBudget` (`scheduler.budget` of the user config while held, else
+  DIAL Core's default budget while held, else no name), computed from data the host already holds (user config and the
+  budget list); no request is made for it;
 - sends `budget` in the create body (`null` for Default) and in the update body only when the user changed it, because an
-  update without `budget` keeps the stored budget and its Default mark. `mapFormValuesToCreateBody` includes `budget`
-  whenever the form value is not `undefined`, and `mapScheduledTaskDtoToFormValues` hydrates it from `budget` and
-  `budgetFollowsDefault`;
-- reads the Default budget's name from the light `GET /api/v1/scheduled-tasks/budgets` summary, which makes no DIAL
-  Scheduler call, and maps the `scheduledTaskBudgetNotHeld` error code to `errors.budget`;
+  update without `budget` keeps the stored budget. `mapFormValuesToCreateBody` includes `budget` whenever the form value
+  is not `undefined`, and `mapScheduledTaskDtoToFormValues` hydrates it from the DTO's `budget` (`null` follows
+  Default). The global `X-DIAL-BUDGET` header is ignored on these routes;
+- maps the `scheduledTaskBudgetNotHeld` error code to `errors.budget`;
 - passes the detail view's `budget` display and shows a warning when an update answers `repauseFailed: true`.
+
+Budgets for many tasks at once go through `PUT /api/v1/scheduled-tasks/budgets` (the changed tasks only; the answer
+lists `updated`, `repauseFailed` and `failed`) and `GET /api/v1/scheduled-tasks/budgets/tasks` (id, name and budget of
+each live task). Neither depends on the Scheduled tasks default, which is a user-config value
+(`PATCH /api/v1/user-config/budgets`), so changing it rewrites no schedule.
 
 The public APIs are additive, except for the Custom every-N-weeks removal (F13), which only shipped in `1.3.0-dev.*` prereleases. The form value `timezone` is required, and the schedule mapping and `getNextCronOccurrence(cron, timezone, from?)` now read stored fields as wall time in the task's zone (F14). Omitted icons retain defaults; `null` suppresses
 only the decorative node. Per-instance `styles` and layout values override

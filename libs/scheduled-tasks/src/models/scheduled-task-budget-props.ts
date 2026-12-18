@@ -53,7 +53,7 @@ export interface ScheduledTaskCreateFormBudget {
   isReadOnly?: boolean;
   /** The budget shown as read-only text while `isReadOnly` is `true`. */
   readOnlyDisplay?: ScheduledTaskBudgetOption;
-  /** When `true` the field shows a placeholder bar in place of the selector while the host reads the Default budget. Defaults to `false`. */
+  /** When `true` the field shows a placeholder bar in place of the selector while the host is still preparing the budgets and the Default option. Defaults to `false`. */
   isLoading?: boolean;
   /** Localized strings, each with an English default. */
   labels?: ScheduledTaskBudgetLabels;

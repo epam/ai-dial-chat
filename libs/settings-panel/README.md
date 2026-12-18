@@ -30,7 +30,7 @@ Provides presentational, host-agnostic surfaces for a chat application's Setting
   Every figure and string is prepared by the host; the lib knows nothing of DIAL Core or the endpoint.
 - `BudgetAssignments`, the Assignments rows of the Budget Assignments tab: a Chats row and an optional Scheduled
   tasks row, each with a compact borderless selector or, when read-only, plain text; a "Change for each task"
-  link, a caption and a loading bar on the Scheduled tasks row; and a banner slot above the heading.
+  link on the Scheduled tasks row. The rows are built from data the host already holds, so they have no loading state.
 - `TaskBudgetList`, the "Budget for each task" view that "Change for each task" opens: a header with a back
   control, a live "N/M changed" counter and a reset action, and one row per scheduled task with its name, a link
   that opens the task in a new tab, and a budget selector whose first option is Default.

@@ -91,9 +91,9 @@ once at the end of the change and `npm run verify:full` once before the PR.
 
 ## 9. Cleanup
 
-- [ ] 9.1 Remove now-unused code, i18n keys (`settings.budgets.followersPendingCaption`, `summaryLoadError`,
+- [x] 9.1 Remove now-unused code, i18n keys (`settings.budgets.followersPendingCaption`, `summaryLoadError`,
   `assignmentsLoading`) and unused enum members (failure codes); `npm run validate:lib-duplicates`.
-- [ ] 9.2 READMEs of `libs/settings-panel`, `libs/scheduled-tasks`, `libs/chat-hooks`; `docs/scheduled-tasks-reuse.md`.
+- [x] 9.2 READMEs of `libs/settings-panel`, `libs/scheduled-tasks`, `libs/chat-hooks`; `docs/scheduled-tasks-reuse.md`.
   Verification: `npm run validate:docs`.
 
 ## 10. Integration checks
