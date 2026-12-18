@@ -12,4 +12,6 @@ export enum ContextFileRejection {
   Duplicate = 'duplicate',
   /** The file name is not a valid DIAL resource name. */
   InvalidName = 'invalid-name',
+  /** The first bytes do not match the file's extension, e.g. a text file named `.pdf`. */
+  InvalidContent = 'invalid-content',
 }

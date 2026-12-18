@@ -9,7 +9,7 @@ applyTo: 'apps/chat-api/**'
 
 ## TL;DR
 
-- **All business HTTP APIs must be versioned** with URI versioning. `main.ts` must call
+- **All business HTTP APIs must be versioned** with URI versioning. `bootstrap.ts` (loaded by `main.ts` after telemetry starts) must call
   `app.setGlobalPrefix('api')` **and** `app.enableVersioning({ type: VersioningType.URI })`.
   Business controllers use `@Controller({ path: '<resource>', version: '1' })` →
   routes resolve to `/api/v1/<resource>`. Infrastructure endpoints (health, metrics) are

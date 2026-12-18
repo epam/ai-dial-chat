@@ -26,7 +26,7 @@ import styles from './ProjectOutputs.module.scss';
 const DEFAULT_PREVIEW_LIMIT = 6;
 
 const toDisplayAttachment = (item: ProjectOutputItem): DisplayAttachment => ({
-  id: item.name,
+  id: item.id ?? item.name,
   name: item.name,
   contentType: item.contentType,
   type: getAttachmentTypeFromMime(item.contentType),
@@ -36,6 +36,8 @@ const toDisplayAttachment = (item: ProjectOutputItem): DisplayAttachment => ({
 const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   items,
   onOpenOutput,
+  onDownloadOutput,
+  selectedOutputId,
   selectedOutputName,
   hasError = false,
   onRetry,
@@ -84,6 +86,8 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
     isExpanded || !hasMore ? items : items.slice(0, previewLimit);
   const openOutputLabel =
     labels?.openOutputLabel ?? ((name: string) => `Preview ${name}`);
+  const downloadOutputLabel =
+    labels?.downloadOutputLabel ?? ((name: string) => `Download ${name}`);
   const seeAllLabel =
     labels?.seeAllLabel?.(items.length) ?? `See all (${items.length})`;
   const showLessLabel = labels?.showLessLabel ?? 'Show less';
@@ -144,12 +148,20 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
               )}
             >
               {visibleItems.map((item) => (
-                <li key={item.name} className="shrink-0">
+                <li key={item.id ?? item.name} className="shrink-0">
                   <AttachmentCard
                     attachment={toDisplayAttachment(item)}
                     onClick={onOpenOutput}
-                    isSelected={item.name === selectedOutputName}
-                    labels={{ clickLabel: openOutputLabel(item.name) }}
+                    onDownload={onDownloadOutput}
+                    isSelected={
+                      selectedOutputId != null
+                        ? (item.id ?? item.name) === selectedOutputId
+                        : item.name === selectedOutputName
+                    }
+                    labels={{
+                      clickLabel: openOutputLabel(item.name, item.id),
+                      downloadLabel: downloadOutputLabel(item.name, item.id),
+                    }}
                   />
                 </li>
               ))}

@@ -560,8 +560,9 @@ project's chats saved under `artifacts/` (`ProjectsApiClient.listProjectArtifact
 newest first) and returns `{ items, isLoading, hasError, retry, refresh }`;
 `refresh` re-reads without the loading state and keeps the items on failure.
 `mapProjectArtifactsToOutputs(items)` turns them into the `ProjectOutputItem`s
-that `ProjectOutputs` from `@epam/ai-dial-projects` renders, with each content
-type inferred from the file name.
+that `ProjectOutputs` from `@epam/ai-dial-projects` renders, preserving order:
+`id` is `path ?? name`, `name` is the basename, and content type is inferred
+from the full identity. Legacy name-only responses with nested paths still work.
 `createSerializedKeyedWriter(write)` returns `{ enqueue, drop, subscribe }`, a
 queue that runs one write at a time and never queues a key twice, for hosts that
 mark chats viewed from more than one page. `subscribe(listener)` calls
@@ -576,14 +577,16 @@ attachments a host opens in its attachment canvas, so the New, Edit and view
 pages share one scheme. `toProjectPreviewKey(scope, cardId)` returns
 `{scope}::{cardId}` (the scope is the project id, or a fixed value before the
 project exists) and `fromProjectPreviewKey(scope, key)` reads the card id back
-only for the same scope. `toProjectOutputCardId(name)` returns `artifacts/{name}`,
+only for the same scope. `toProjectOutputCardId(id)` returns `artifacts/{id}`,
 so an output never shares a card id with a context file, and
 `fromProjectOutputCardId` reverses it. `toStoredProjectFileAttachment`,
 `toProjectOutputAttachment` and `toProjectContextFileAttachment` return the
 `DisplayAttachment` to open: a file added in the session is its own attachment
 (it carries the `File`), a stored file or output gets `url` from the
 `ProjectFileLocatorBuilder` the host passes. The locator scheme and its mapping
-to the project file endpoints stay with the host.
+to the project file endpoints stay with the host. `toProjectOutputAttachment`
+passes `item.id ?? item.name` to the locator builder and uses it as the attachment
+id, while `item.name` remains the canvas header and download filename.
 `downloadProjectFileAttachment(attachment, resolveDownloadUrl)` downloads such
 an attachment: a file added in the session from the `File` it carries, with no
 request, and a stored one from the URL the host's
@@ -611,12 +614,15 @@ Edit project and project view pages share, the project analogue of
 `useDialFilePreview`. It calls no canvas hook: the host passes the canvas
 `attachmentId`, `openAttachment(attachment, key, shouldCommit)`, `closeCanvas`,
 `startRequest()` (returns the commit guard of the latest request) and
-`resolveContextAttachment(cardId)`, plus `resolveOutputAttachment(name)` where
+`resolveContextAttachment(cardId)`, plus `resolveOutputAttachment(id)` where
 outputs are shown. It derives `selectedCardId`, `selectedContextFileId` and
-`selectedOutputName` from the canvas, so there is no second state to keep in
+`selectedOutputName` (the output identity, retained under its legacy property
+name; pass it as `ProjectOutputs.selectedOutputId`) from the canvas, so there is no second state to keep in
 step, and returns `onContextFileClick`, `onOutputClick`,
-`onContextFileDownload(cardId)` and `closeIfRemoved(cards)`.
-`onContextFileDownload` passes the card's resolved attachment to
+`onContextFileDownload(cardId)`, `onOutputDownload(name)` and
+`closeIfRemoved(cards)`. `onContextFileDownload` and `onOutputDownload` pass
+the card's resolved attachment (from `resolveContextAttachment` or
+`resolveOutputAttachment`) to
 `downloadProjectFileAttachment` with the optional `resolveDownloadUrl` option;
 without it only files added in the session download. It never touches the
 canvas. Activating the open card closes the canvas, a card the
@@ -687,6 +693,39 @@ const {
   removedFileNames,
   newFiles,
 } = useProjectDraft({ mode: ProjectDraftMode.Edit, project });
+```
+
+`useCreateProject(client)` and `useSaveProject(client)` (root and `./project`)
+submit the form and resolve a failure as `{ isAborted, status, code, field,
+requestId }`, where `field` is the BFF's `field`: `'name'`, or the context file
+a file rejection is about. `getProjectFormError(code, { field,
+allowedExtensions })` maps a failure to the form `field` and `reason` it
+belongs to, or `null` for a toast. For `unsupported-file-type`,
+`file-too-large`, `invalid-file-name` and `duplicate-file-name` with a named
+file it also returns `file: { name, rejection }` (`ProjectFormErrorFile`;
+`rejection` is a `ContextFileRejection` from `@epam/ai-dial-projects`; an
+`unsupported-file-type` whose extension is in `allowedExtensions` is
+`InvalidContent`, since the BFF then rejected the content). The host formats the message, sets `errors.context` and
+`errors.contextFileName`, and the form marks that file's card.
+
+```ts
+import { getProjectFormError } from '@epam/ai-dial-chat-hooks/project';
+
+const outcome = await create(fields, files);
+if (!outcome.isCreated && !outcome.isAborted) {
+  const formError = getProjectFormError(outcome.code, {
+    field: outcome.field,
+    allowedExtensions,
+  });
+  if (formError?.file) {
+    setErrors({
+      context: labels.fileRejections[formError.file.rejection]?.(
+        formError.file.name,
+      ),
+      contextFileName: formError.file.name,
+    });
+  }
+}
 ```
 
 `createProjectChat(client, projectId, request, settings, onCreated)` (root and
@@ -4157,12 +4196,13 @@ Host-agnostic API error/trace-ID normalization. Works identically for a generate
 ```ts
 import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
 
-const { status, message, traceId, code, upstreamCode, upstreamMessage } =
+const { status, message, traceId, code, field, upstreamCode, upstreamMessage } =
   await getApiErrorDetails(error);
 ```
 
 Besides `status`, `message` and `traceId`, the result carries the body's `code`
-(a stable domain code), `upstreamCode` and `upstreamMessage` (the code and
+(a stable domain code), `field` (what the error is about: a form field, or a
+file name for a file rejection), `upstreamCode` and `upstreamMessage` (the code and
 reason of the service behind the API, when the API forwards them). Each is
 present only when the body holds it as a non-empty string. The library passes
 them through untouched — translating a code or deciding to display upstream

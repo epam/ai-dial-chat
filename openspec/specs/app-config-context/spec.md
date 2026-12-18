@@ -467,7 +467,7 @@ into libs.
 
 Behaviour:
 
-- Three module-level defaults SHALL be used as the initial values, before the API call completes: `DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES = 1_048_576`, `DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES = 10_485_760` and `DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS = ['csv', 'pdf', 'xlsx']`. They are kept on a first-load failure, matching the existing error-preservation semantics.
+- Three module-level defaults SHALL be used as the initial values, before the API call completes: `DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES = 5_242_880`, `DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES = 66_060_288` and `DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS = ['csv', 'pdf', 'xlsx']`. They are kept on a first-load failure, matching the existing error-preservation semantics.
 - On success, each byte or extension value is taken from the response when present and valid, and falls back to its default otherwise:
   - a byte limit must be a positive finite number;
   - the extension list must be an array of non-empty strings, lower-cased on read.
@@ -485,12 +485,12 @@ The create and edit pages pass the optional count and the byte limits to `Projec
 #### Scenario: Defaults during loading, on error, or for an older BFF
 
 - **WHEN** the config request is in flight or has rejected on first load, or the response omits these fields
-- **THEN** the byte and extension fields read `1048576`, `10485760` and `['csv', 'pdf', 'xlsx']`; the count is undefined
+- **THEN** the byte and extension fields read `5242880`, `66060288` and `['csv', 'pdf', 'xlsx']`; the count is undefined
 
 #### Scenario: Invalid value falls back
 
 - **WHEN** the response carries `projectContextTotalMaxBytes: 0`
-- **THEN** `useAppConfig().config.projectContextTotalMaxBytes` is `10485760`
+- **THEN** `useAppConfig().config.projectContextTotalMaxBytes` is `66060288`
 
 ### Requirement: AppConfigContext exposes additionalContentLocales
 

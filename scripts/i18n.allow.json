@@ -639,6 +639,12 @@
     {
       "signal": "label-not-translated",
       "file": "libs/attachment-input/src/models/attachment-card.ts",
+      "detail": "AttachmentCardLabels.genericErrorLabel",
+      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
+    },
+    {
+      "signal": "label-not-translated",
+      "file": "libs/attachment-input/src/models/attachment-card.ts",
       "detail": "AttachmentTypeLabels.imageLabel",
       "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
     },
