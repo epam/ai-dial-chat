@@ -9,6 +9,13 @@ import {
 import type { UserBudgetsContextValue } from '../../../context/UserBudgetsContext';
 import { useScheduledTaskBudgetField } from '../useScheduledTaskBudgetField';
 
+const mocks = vi.hoisted(() => ({ isBudgetsFeatureOn: true }));
+
+vi.mock('../../../context/AppConfigContext', () => ({
+  useFeatureFlag: (key: string) =>
+    key === 'scheduledTaskBudgetsEnabled' && mocks.isBudgetsFeatureOn,
+}));
+
 vi.mock(
   '../../../context/UserBudgetsContext',
   async () => import('../../../context/tests/user-budgets-context-mock'),
@@ -31,7 +38,17 @@ const holdWithDefault = (
 describe('useScheduledTaskBudgetField', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.isBudgetsFeatureOn = true;
     holdBudgets([]);
+  });
+
+  it('builds no group while the scheduled-task budgets feature is off', () => {
+    mocks.isBudgetsFeatureOn = false;
+    holdWithDefault('PRJ/team-a');
+
+    const { result } = renderHook(() => useScheduledTaskBudgetField());
+
+    expect(result.current).toBeUndefined();
   });
 
   it('builds no group for a user who holds no budget', () => {

@@ -3,7 +3,8 @@
 The first version of this change (groups 1–5, commits c05c2a296..2fab154cc) is implemented. Groups 6–9 rework it
 to the model of issues #10305/#10306 (design.md D1–D10): the Scheduled tasks default and the Chats budget move to
 user-config, a task stores `properties.dial` (+ the header for an explicit budget), and the BFF stops resolving
-Default, rewriting Default tasks and repairing them. Group 10 is the integration check.
+Default, rewriting Default tasks and repairing them. Group 10 puts the scheduled-task part behind a feature flag;
+group 11 is the integration check.
 
 Slicing: BFF first (6, 7), then the app (8, 9). Each group ends with its own tests; run `npm run verify:changed`
 once at the end of the change and `npm run verify:full` once before the PR.
@@ -96,9 +97,26 @@ once at the end of the change and `npm run verify:full` once before the PR.
 - [x] 9.2 READMEs of `libs/settings-panel`, `libs/scheduled-tasks`, `libs/chat-hooks`; `docs/scheduled-tasks-reuse.md`.
   Verification: `npm run validate:docs`.
 
-## 10. Integration checks
+## 10. Feature flag for scheduled-task budgets (design D11)
 
-- [ ] 10.1 `npm run validate:specs` and `npm run spec:impact`; resolve any spec whose referenced files changed
+- [x] 10.1 BFF: add `FeatureKey.ScheduledTaskBudgetsEnabled` (`features.scheduledTaskBudgetsEnabled`, env
+  `SCHEDULED_TASK_BUDGETS_ENABLED`, default off) following `ScheduledTasksEnabled` (env class, validation and
+  explicit-environment specs, app-config exposure to the client). Verification: config specs.
+- [x] 10.2 BFF, flag off: create/update copy the incoming `X-DIAL-BUDGET` into `extra_headers` as before this change
+  (update without it keeps the stored header), ignore the body `budget`, write no `properties.dial`; per-task budgets
+  routes answer `403` via `FeatureGuard`. Flag on: unchanged (D3–D6). Re-pause in both states. Verification:
+  service and controller specs for both flag states.
+- [x] 10.3 App: with the flag off hide the Settings Scheduled tasks row, the "Change for each task" link and the
+  subview, the task form Budget field (no `budget` sent) and the detail Budget row; the Chats row is unaffected.
+  Verification: `BudgetAssignmentsTab`, `SettingsModal`, create/edit/detail page specs for both states.
+- [x] 10.4 Docs: `apps/chat-api/README.md` env table (turn on only with a Scheduler that supports
+  `properties.dial`), `docs/architecture.md` if it lists feature flags. Verification: `npm run validate:docs`.
+- [x] 10.5 Slice check: `npm exec nx test chat-api`, `npm exec nx lint chat-api`, touched app specs,
+  `npm exec nx typecheck chat`, `npm exec nx lint chat`.
+
+## 11. Integration checks
+
+- [ ] 11.1 `npm run validate:specs` and `npm run spec:impact`; resolve any spec whose referenced files changed
   without a delta.
-- [ ] 10.2 `npm run build:quiet` and `node scripts/measure-initial-bundle.mjs` compared with development.
-- [ ] 10.3 `npm run verify:changed`, then `npm run verify:full` once.
+- [ ] 11.2 `npm run build:quiet` and `node scripts/measure-initial-bundle.mjs` compared with development.
+- [ ] 11.3 `npm run verify:changed`, then `npm run verify:full` once.

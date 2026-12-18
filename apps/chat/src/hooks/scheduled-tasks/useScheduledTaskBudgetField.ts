@@ -10,6 +10,7 @@ import {
   ScheduledTasksI18nKeys,
   SettingsI18nKeys,
 } from '../../constants/translation-keys';
+import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 
 /** The Default option exists once there is a choice between budgets. */
@@ -17,8 +18,8 @@ const MIN_BUDGETS_FOR_CHOICE = 2;
 
 /**
  * Builds the Budget field group of the task form from the budgets the user holds and the
- * Scheduled tasks default, with no request of its own. It returns `undefined` for a user
- * who holds no budget, a read-only group for one budget and a selector for several; the
+ * Scheduled tasks default, with no request of its own. It returns `undefined` while the
+ * scheduled-task budgets feature is off and for a user who holds no budget, a read-only group for one budget and a selector for several; the
  * group is memoised because the form is.
  */
 export const useScheduledTaskBudgetField = ():
@@ -28,6 +29,7 @@ export const useScheduledTaskBudgetField = ():
   };
   const { budgets, tasksDefaultBudget, isAssignmentsPending } =
     useUserBudgetsContext();
+  const isEnabled = useFeatureFlag('scheduledTaskBudgetsEnabled');
   const hasChoice = budgets.length >= MIN_BUDGETS_FOR_CHOICE;
 
   const options = useMemo(() => mapBudgetsToOptions(budgets), [budgets]);
@@ -48,7 +50,7 @@ export const useScheduledTaskBudgetField = ():
   }, [t]);
 
   return useMemo((): ScheduledTaskCreateFormBudget | undefined => {
-    if (options.length === 0) return undefined;
+    if (!isEnabled || options.length === 0) return undefined;
     if (!hasChoice) {
       return { options, isReadOnly: true, readOnlyDisplay: options[0], labels };
     }
@@ -61,5 +63,12 @@ export const useScheduledTaskBudgetField = ():
       isLoading: isAssignmentsPending,
       labels,
     };
-  }, [options, hasChoice, labels, tasksDefaultBudget, isAssignmentsPending]);
+  }, [
+    isEnabled,
+    options,
+    hasChoice,
+    labels,
+    tasksDefaultBudget,
+    isAssignmentsPending,
+  ]);
 };

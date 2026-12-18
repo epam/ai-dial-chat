@@ -444,6 +444,12 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
     nonDefault: 'true',
   },
   {
+    key: 'features.scheduledTaskBudgetsEnabled',
+    variable: 'SCHEDULED_TASK_BUDGETS_ENABLED',
+    typedDefault: 'false',
+    nonDefault: 'true',
+  },
+  {
     key: 'uiFeatures.enabledUiFeatures',
     variable: 'ENABLED_UI_FEATURES',
     typedDefault: '',

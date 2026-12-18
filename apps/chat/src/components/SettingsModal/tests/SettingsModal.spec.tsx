@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   showError: vi.fn(),
   showWarning: vi.fn(),
   isScheduledTasksEnabled: true,
+  isTaskBudgetsEnabled: true,
   saveScheduledTaskBudgets: vi.fn(),
   access: {
     isLoading: false,
@@ -161,7 +162,10 @@ vi.mock('../../../context/NotificationContext', () => ({
 }));
 
 vi.mock('../../../context/AppConfigContext', () => ({
-  useFeatureFlag: () => mocks.isScheduledTasksEnabled,
+  useFeatureFlag: (key: string) =>
+    key === 'scheduledTaskBudgetsEnabled'
+      ? mocks.isTaskBudgetsEnabled
+      : mocks.isScheduledTasksEnabled,
 }));
 
 vi.mock('../../../hooks/budgets/useScheduledTaskBudgetAccess', () => ({
@@ -189,6 +193,7 @@ vi.mock(
     default: ({
       chatsValue,
       scheduledTasksValue,
+      isScheduledTasksEnabled,
       onChatsChange,
       onScheduledTasksChange,
       onOpenTaskList,
@@ -196,6 +201,7 @@ vi.mock(
     }: {
       chatsValue: string | null;
       scheduledTasksValue: string | null;
+      isScheduledTasksEnabled: boolean;
       onChatsChange: (budget: string | null) => void;
       onScheduledTasksChange: (budget: string | null) => void;
       onOpenTaskList: () => void;
@@ -215,6 +221,9 @@ vi.mock(
     }) => (
       <div>
         <span aria-label="draft chats">{chatsValue ?? 'default'}</span>
+        <span aria-label="tasks row enabled">
+          {String(isScheduledTasksEnabled)}
+        </span>
         <span aria-label="draft tasks">{scheduledTasksValue ?? 'default'}</span>
         <button onClick={() => onChatsChange('PRJ/team-a')}>pick team a</button>
         <button onClick={() => onChatsChange(null)}>pick chats default</button>
@@ -350,6 +359,7 @@ describe('SettingsModal', () => {
     mocks.schedulerBudget = null;
     mocks.saveBudgets.mockResolvedValue(undefined);
     mocks.isScheduledTasksEnabled = true;
+    mocks.isTaskBudgetsEnabled = true;
     mocks.saveScheduledTaskBudgets.mockResolvedValue({
       updated: [],
       repauseFailed: [],
@@ -821,6 +831,27 @@ describe('SettingsModal', () => {
           scheduler: null,
         });
       });
+
+      it.each([
+        ['scheduledTasksEnabled', 'isScheduledTasksEnabled'],
+        ['scheduledTaskBudgetsEnabled', 'isTaskBudgetsEnabled'],
+      ] as const)(
+        'hides the Scheduled tasks row and leaves a stale default alone while %s is off',
+        async (_flag, mockKey) => {
+          mocks[mockKey] = false;
+          mocks.schedulerBudget = 'PRJ/old';
+          const onClose = vi.fn();
+          render(<SettingsModal onClose={onClose} />);
+
+          expect(screen.getByLabelText('tasks row enabled').textContent).toBe(
+            'false',
+          );
+          clickSave();
+
+          await saved(onClose);
+          expect(mocks.saveBudgets).not.toHaveBeenCalled();
+        },
+      );
 
       it('leaves a stale Scheduled tasks default alone while the feature is off', async () => {
         mocks.isScheduledTasksEnabled = false;

@@ -375,6 +375,7 @@ describe('AppConfigService', () => {
         'liveChatInteraction',
         'toolsetLoginAll',
         'scheduledTasksEnabled',
+        'scheduledTaskBudgetsEnabled',
         'projectsEnabled',
         'defaultDeploymentPinned',
         'visualizerSendMessages',

@@ -12,7 +12,7 @@ The app (`ScheduledTaskDetailPage`) SHALL build the value from the task's `budge
 - explicit and held: a tinted package icon (`pickAvatarColor` keyed by the budget id), the title and the cost object in secondary text;
 - explicit and not held: the raw budget id, no icon and no cost object.
 
-The row SHALL be absent when the user holds no budget (`budgets` empty) or the task DTO has no `budget` field. The detail skeleton (requirement "Detail page shows a skeleton while the task loads") SHALL include one row for it while the task loads; the row renders only on content, never as an empty state behind the skeleton. RTL: logical properties; the icon is symmetric. Accessibility: the label and value are exposed as a term/description pair like the other Details rows.
+The row SHALL be absent when `features.scheduledTaskBudgetsEnabled` is off (capability `scheduled-tasks-api`), when the user holds no budget (`budgets` empty), or when the task DTO has no `budget` field. The detail skeleton (requirement "Detail page shows a skeleton while the task loads") SHALL include one row for it while the task loads; the row renders only on content, never as an empty state behind the skeleton. RTL: logical properties; the icon is symmetric. Accessibility: the label and value are exposed as a term/description pair like the other Details rows.
 
 #### Scenario: Default budget row
 
@@ -43,3 +43,8 @@ The row SHALL be absent when the user holds no budget (`budgets` empty) or the t
 
 - **WHEN** the task is still loading
 - **THEN** the detail skeleton includes a row in the Budget position, and no Budget value or empty text is shown until the task loads
+
+#### Scenario: Flag off
+
+- **WHEN** `features.scheduledTaskBudgetsEnabled` is off and the task has `budget: "ORG/personal"`
+- **THEN** no Budget row renders

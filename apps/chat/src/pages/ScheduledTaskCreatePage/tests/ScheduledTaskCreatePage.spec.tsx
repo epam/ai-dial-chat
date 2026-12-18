@@ -1311,6 +1311,25 @@ describe('ScheduledTaskCreatePage', () => {
       );
     });
 
+    it('passes no group and sends no budget while the scheduled-task budgets feature is off', async () => {
+      useFeatureFlagMock.mockImplementation(
+        (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
+      );
+      holdBudgets([personal, teamA]);
+      createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
+      renderAtRoute('/scheduled-tasks/new');
+      await fillValidForm();
+
+      expect(screen.queryByLabelText('budgetGroup')).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.create' }),
+      );
+
+      expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
+        'budget',
+      );
+    });
+
     it('lists the budgets in order, names the Default from the Scheduled tasks default and submits Default as null', async () => {
       useUserBudgetsContext.mockReturnValue(
         buildUserBudgetsValue([personal, teamA], 'ORG/personal', {

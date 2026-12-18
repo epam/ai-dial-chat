@@ -58,7 +58,10 @@ link instead.
 
 ## Task budget field
 
-A task runs on one budget: an explicit budget id, or Default, which follows the Scheduled tasks default. The BFF
+A host turns this behaviour on with one deployment flag (`SCHEDULED_TASK_BUDGETS_ENABLED` in `apps/chat-api`, exposed as
+`features.scheduledTaskBudgetsEnabled`, off by default): only for a DIAL Scheduler that resolves task budgets. With it off
+the app shows no Budget field, row or per-task view, sends no `budget`, and the BFF stores the request's `X-DIAL-BUDGET`
+header in the task's `extra_headers` as it did before. With it on, a task runs on one budget: an explicit budget id, or Default, which follows the Scheduled tasks default. The BFF
 stores an explicit budget in the schedule's `properties.dial.budget` and `extra_headers["X-DIAL-BUDGET"]`, and Default
 as `properties.dial.budget = null` with no header; it reads a legacy schedule (no `properties.dial`) with a header as
 explicit. The host never resolves Default for a task: DIAL Scheduler does that per run. A host that wants the user to

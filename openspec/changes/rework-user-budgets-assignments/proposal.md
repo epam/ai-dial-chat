@@ -35,6 +35,9 @@ need this to keep project work on the project budget without moving their chats 
 - **Scheduler update keeps pause**: the Scheduler drops a pause on every `PUT`; the BFF re-pauses a paused task
   after any update, including today's edit form (existing defect, fixed here).
 - **User config**: stays flat (no v8 nesting); two new top-level objects; unknown top-level keys stay preserved.
+- **Feature flag** `features.scheduledTaskBudgetsEnabled` (default off): with it off, scheduled tasks behave as
+  today (the Chats budget is copied into each saved task) and the scheduled-task budget UI is hidden; a deployment
+  turns it on together with a Scheduler that supports `properties.dial`. The Chats part is not under the flag.
 - **Wording**: user-visible "package" becomes "budget", composer banner included (keys unchanged).
 - **Breaking lib API**: `libs/settings-panel` replaces `PackageSelector` with budget components (README).
 
@@ -76,7 +79,7 @@ None. The behaviour extends existing capabilities.
 - **Libs**: `settings-panel`, `scheduled-tasks`, `chat-shared` (`BudgetOptionLabel`), `chat-hooks` (budget helpers).
 - **App**: `SettingsModal`, `BudgetAssignmentsTab`, `UserBudgetsContext` (Chats budget from user-config),
   `UserConfigContext`, scheduled-task pages and hooks, `server-api` wrappers, i18n.
-- **Release dependency**: Default tasks need the Scheduler with `properties.dial` support.
+- **Release dependency**: turn the flag on only with a Scheduler that supports `properties.dial`.
 - **Rollback**: revert; older code keeps but ignores the new user-config keys (both levels fall back to the Core
   default); `properties.dial` is ignored; explicit headers keep working.
 

@@ -983,6 +983,150 @@ describe('ScheduledTasksService', () => {
       });
     });
 
+    describe('with the budgets flag off', () => {
+      const FLAG_OFF = { isBudgetsEnabled: false };
+      const flagOffWithHeader = (budgetHeader: string) => ({
+        isBudgetsEnabled: false,
+        budgetHeader,
+      });
+      const storedHeader = (budget: string) => ({
+        metadata: { other: 'x' },
+        properties: {
+          ...baseSchedule.properties,
+          extra_headers: { 'X-DIAL-BUDGET': budget },
+        },
+      });
+
+      it('copies the request header into extra_headers on create and writes no dial, ignoring the body budget and reading no Core budgets', async () => {
+        const { service, userBudgets } = makeService();
+
+        await service.createScheduledTask(
+          'user-1',
+          'token',
+          { ...taskBody, budget: 'ORG/personal' },
+          '',
+          flagOffWithHeader('PRJ/team-a'),
+        );
+
+        const { body, headers } = sentCall('POST');
+        expect(body.properties).not.toHaveProperty('dial');
+        expect(body.properties.create_conversation).toBe(true);
+        expect(body.properties.extra_headers).toEqual({
+          'X-DIAL-BUDGET': 'PRJ/team-a',
+        });
+        expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
+        expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
+      });
+
+      it('writes no header on create when the request carries none', async () => {
+        const { service } = makeService();
+
+        await service.createScheduledTask(
+          'user-1',
+          'token',
+          taskBody,
+          '',
+          FLAG_OFF,
+        );
+
+        const { body } = sentCall('POST');
+        expect(body.properties).not.toHaveProperty('dial');
+        expect(body.properties.extra_headers).toEqual({});
+      });
+
+      it('replaces the stored header on update and carries metadata over', async () => {
+        const { service } = makeService({
+          stored: storedHeader('ORG/personal'),
+        });
+
+        await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          { ...taskBody, budget: 'PRJ/team-b' },
+          '',
+          flagOffWithHeader('PRJ/team-a'),
+        );
+
+        const { body } = sentCall('PUT');
+        expect(body.properties).not.toHaveProperty('dial');
+        expect(body.properties.extra_headers).toEqual({
+          'X-DIAL-BUDGET': 'PRJ/team-a',
+        });
+        expect(body.metadata).toEqual({ other: 'x' });
+      });
+
+      it.each(['X-DIAL-BUDGET', 'x-dial-budget'])(
+        'keeps the stored %s header on update without the request header',
+        async (name) => {
+          const { service, userBudgets } = makeService({
+            stored: {
+              properties: {
+                ...baseSchedule.properties,
+                extra_headers: { [name]: 'PRJ/team-a' },
+              },
+            },
+          });
+
+          await service.updateScheduledTask(
+            'user-1',
+            'token',
+            'sched_123',
+            taskBody,
+            '',
+            FLAG_OFF,
+          );
+
+          const { body } = sentCall('PUT');
+          expect(body.properties).not.toHaveProperty('dial');
+          expect(body.properties.extra_headers).toEqual({
+            'X-DIAL-BUDGET': 'PRJ/team-a',
+          });
+          expect(userBudgets.getUserBudgets).not.toHaveBeenCalled();
+        },
+      );
+
+      it('keeps a task that holds no budget on no header', async () => {
+        const { service } = makeService();
+
+        await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          taskBody,
+          '',
+          FLAG_OFF,
+        );
+
+        expect(sentCall('PUT').body.properties.extra_headers).toEqual({});
+      });
+
+      it('keeps a paused recurring task paused', async () => {
+        const { service } = makeService({
+          stored: { trigger: cronTrigger, next_run_time: null },
+        });
+
+        const updated = await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          { ...taskBody, trigger: cronTrigger },
+          '',
+          FLAG_OFF,
+        );
+
+        const methods = fetchMock.mock.calls.map(
+          ([url, init]) => `${init.method} ${String(url).split('/').at(-1)}`,
+        );
+        expect(methods).toEqual([
+          'GET sched_123',
+          'PUT sched_123',
+          'POST pause',
+        ]);
+        expect(updated).toMatchObject({ isActive: false });
+      });
+    });
+
     describe('re-pause after update', () => {
       it('keeps a paused recurring task paused', async () => {
         const { service } = makeService({

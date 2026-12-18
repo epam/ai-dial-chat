@@ -59,7 +59,7 @@ on each DIAL Core call made with the user's access token for that request on the
 | `POST /api/v1/conversations/generate-title` and the project variant | Chat Completions to the naming model |
 | `POST /api/v1/toolsets/:toolsetName/mcp-app-tool-call`, `GET /api/v1/toolsets/mcp-apps/tools` and `GET /api/v1/toolsets/mcp-apps/tool-names` (`apps/chat-api/src/toolsets/mcp-app.controller.ts`) | every MCP proxy call for the request (`initialize`, `tools/list`, `tools/call`) |
 
-`POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` are not in this table: they ignore an incoming `X-DIAL-BUDGET` header (no validation, no forwarding) and take the task's budget from the request body (capability `scheduled-tasks-api`, "Scheduled task budget is a body field written to properties.dial"). The Scheduler route call carries no `X-DIAL-BUDGET`.
+`POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` read the incoming header only while `features.scheduledTaskBudgetsEnabled` is off (capability `scheduled-tasks-api`, "Scheduled-task budgets are behind a feature flag"): then they validate it as above and store it as a snapshot in the schedule's `properties.extra_headers`, as before this change. While the flag is on they ignore it (no validation, no storing) and take the task's budget from the request body ("Scheduled task budget is a body field written to properties.dial"). In both states the Scheduler route call itself carries no `X-DIAL-BUDGET`.
 
 Calls that DIAL Core does not check for a budget SHALL NOT carry it. These include:
 
@@ -107,5 +107,10 @@ telemetry is added.
 
 #### Scenario: Scheduled task routes ignore the header
 
-- **WHEN** `POST /api/v1/scheduled-tasks` carries `X-DIAL-BUDGET: PRJ/team-a` and its body has `"budget": "ORG/personal"`
+- **WHEN** `features.scheduledTaskBudgetsEnabled` is on and `POST /api/v1/scheduled-tasks` carries `X-DIAL-BUDGET: PRJ/team-a` and its body has `"budget": "ORG/personal"`
 - **THEN** the schedule stores `ORG/personal` in `properties.dial.budget` and `extra_headers`, and no DIAL Core or Scheduler route call for the request carries `X-DIAL-BUDGET`
+
+#### Scenario: Scheduled task routes store the header with the flag off
+
+- **WHEN** `features.scheduledTaskBudgetsEnabled` is off and `POST /api/v1/scheduled-tasks` carries `X-DIAL-BUDGET: PRJ/team-a`
+- **THEN** the schedule stores `{ "X-DIAL-BUDGET": "PRJ/team-a" }` in `properties.extra_headers`, and the Scheduler route call carries no `X-DIAL-BUDGET`

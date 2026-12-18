@@ -513,6 +513,22 @@ describe('validate', () => {
     expect(config.ORG_UNITS_ENABLED).toBe(expected);
   });
 
+  it('defaults SCHEDULED_TASK_BUDGETS_ENABLED to false when unset', () => {
+    const config = validate({ ...baseConfig });
+    expect(config.SCHEDULED_TASK_BUDGETS_ENABLED).toBe(false);
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])('parses SCHEDULED_TASK_BUDGETS_ENABLED=%s as %s', (rawValue, expected) => {
+    const config = validate({
+      ...baseConfig,
+      SCHEDULED_TASK_BUDGETS_ENABLED: rawValue,
+    });
+    expect(config.SCHEDULED_TASK_BUDGETS_ENABLED).toBe(expected);
+  });
+
   it('defaults ORG_UNIT_EDIT_PUBLISHED_ENABLED to false when unset', () => {
     const config = validate({ ...baseConfig });
     expect(config.ORG_UNIT_EDIT_PUBLISHED_ENABLED).toBe(false);

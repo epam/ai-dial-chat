@@ -2573,6 +2573,17 @@ describe('ScheduledTaskDetailPage — completed state', () => {
         ),
       );
 
+    it('renders no Budget row while the scheduled-task budgets feature is off', async () => {
+      holdBudgets([personal, teamA]);
+      loadTask({ budget: 'ORG/personal' });
+      useFeatureFlagMock.mockImplementation(
+        (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
+      );
+      await screen.findByText('displayName:Daily summary');
+
+      expect(screen.getByText('budget:null')).toBeTruthy();
+    });
+
     it('shows the Default budget named after the Scheduled tasks default, with its cost object and neutral icon', async () => {
       useUserBudgetsContext.mockReturnValue(
         buildUserBudgetsValue([personal, teamA], null, {

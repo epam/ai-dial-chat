@@ -353,7 +353,7 @@ The Settings dialog (`components/SettingsModal/`) renders the same tabs through 
 and the Preferences column through `SettingsFieldGroup`, both from `@epam/ai-dial-settings-panel`;
 the Preferences draft and its Save/Cancel policy stay in the app. The Budget Assignments tab
 (`pages/SettingsPage/BudgetAssignmentsTab/`, dialog only) renders `BudgetCardList` and `BudgetAssignments`;
-`SettingsModal` owns the Chats, Scheduled tasks and per-task drafts and applies them on Save (one `PATCH /api/v1/user-config/budgets` with the changed Chats and Scheduled tasks defaults, then one
+`SettingsModal` owns the Chats, Scheduled tasks (only while `scheduledTasksEnabled` and `scheduledTaskBudgetsEnabled` are on) and per-task drafts and applies them on Save (one `PATCH /api/v1/user-config/budgets` with the changed Chats and Scheduled tasks defaults, then one
 `PUT /api/v1/scheduled-tasks/budgets` with the changed tasks, then Preferences); its "Change for each task"
 view is `TaskBudgetList`, loaded once per dialog session by `useScheduledTaskBudgetList`. The scheduler access
 is read through `useScheduledTaskBudgetAccess` when the view opens. `ExtensionsTab` resolves its row
@@ -857,6 +857,12 @@ saving a skill-bearing task. The mapper writes every encoded reference into the
 first user message's `custom_content.skills` in the Scheduler completion payload;
 this repository contains no task-run worker. Sparse lists need not include that
 payload. See the [API contract](../apps/chat-api/README.md#scheduled-task-skill-contract).
+
+The budget behaviour below is behind the deployment flag `features.scheduledTaskBudgetsEnabled`
+(`SCHEDULED_TASK_BUDGETS_ENABLED`, off by default, turned on only with a DIAL Scheduler that resolves task budgets).
+While it is off, create and update store the request's `X-DIAL-BUDGET` header in `extra_headers` as before (no
+`properties.dial`, body `budget` ignored), the two per-task budget routes answer `403`, and the app shows no task
+Budget field, detail row, Scheduled tasks row or per-task view; the Chats row, `chat.budget` and re-pause are unaffected.
 
 A scheduled task's budget is stored in its schedule as `properties.dial.budget` (a budget id, or `null` for
 Default, which DIAL Scheduler resolves per run); an explicit budget is also written as

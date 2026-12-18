@@ -1,6 +1,7 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
+import { findBudgetHeader } from '../common/utils/header-value';
 import { redactStackForLog } from '../common/utils/log-safe';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
@@ -32,12 +33,24 @@ import {
   fromUpstreamRun,
   fromUpstreamSchedule,
   readTaskBudget,
+  TaskBudgetStorage,
   toUpstreamSchedulePayload,
   type UpstreamScheduleResponse,
   type UpstreamScheduleRun,
 } from './scheduled-tasks.mapper';
 import { SchedulerUpstreamClient } from './scheduler-upstream.client';
 import { ScheduleAction } from './types/schedule-action.enum';
+
+/** How a create or update request carries the task's budget. */
+export interface TaskBudgetRequest {
+  /** Whether `features.scheduledTaskBudgetsEnabled` is on for the caller. */
+  isBudgetsEnabled: boolean;
+  /** The validated `X-DIAL-BUDGET` request header; used only while the flag is off. */
+  budgetHeader?: string;
+}
+
+/** The request shape that stores the budget in `properties.dial`; the controller always passes its own. */
+const BUDGETS_ENABLED_REQUEST: TaskBudgetRequest = { isBudgetsEnabled: true };
 
 /**
  * Scheduled-tasks operations proxied to DIAL Scheduler. Owns the order of
@@ -121,16 +134,22 @@ export class ScheduledTasksService {
     accessToken: string,
     body: CreateScheduledTaskBodyDto,
     bucket = '',
+    budgetRequest: TaskBudgetRequest = BUDGETS_ENABLED_REQUEST,
   ): Promise<ScheduledTaskDto> {
     await this.preconditions.assertSchedulerConsent(accessToken);
     await this.preconditions.validateConfiguration(body, accessToken, bucket);
-    const budget = body.budget ?? null;
-    await this.assertBudgetHeld(accessToken, budget);
+    const { isBudgetsEnabled, budgetHeader } = budgetRequest;
+    const budget = isBudgetsEnabled
+      ? (body.budget ?? null)
+      : (budgetHeader ?? null);
+    if (isBudgetsEnabled) await this.assertBudgetHeld(accessToken, budget);
     const payload = toUpstreamSchedulePayload(
       body,
       this.dialClient.dialApiVersion,
       this.upstream.getSchedulerServiceId(),
       budget,
+      undefined,
+      isBudgetsEnabled ? TaskBudgetStorage.Dial : TaskBudgetStorage.Header,
     );
 
     const result = await this.upstream.request(
@@ -196,6 +215,7 @@ export class ScheduledTasksService {
     scheduleId: string,
     body: UpdateScheduledTaskBodyDto,
     bucket = '',
+    budgetRequest: TaskBudgetRequest = BUDGETS_ENABLED_REQUEST,
   ): Promise<ScheduledTaskDto> {
     const serviceId = this.upstream.getSchedulerServiceId();
     await this.preconditions.assertSchedulerConsent(accessToken);
@@ -214,13 +234,11 @@ export class ScheduledTasksService {
       accessToken,
       bucket,
     );
-    /*
-     * A body without `budget` keeps the budget the task holds and reads no
-     * DIAL Core budgets, so a Core outage does not block an edit.
-     */
-    const budget =
-      body.budget === undefined ? readTaskBudget(savedUpstream) : body.budget;
-    await this.assertBudgetHeld(accessToken, body.budget ?? null);
+    const { isBudgetsEnabled } = budgetRequest;
+    const budget = this.resolveUpdateBudget(body, savedUpstream, budgetRequest);
+    if (isBudgetsEnabled) {
+      await this.assertBudgetHeld(accessToken, body.budget ?? null);
+    }
     const wasPaused = await this.completion.resolveIsPaused(saved, accessToken);
     const payload = toUpstreamSchedulePayload(
       effectiveBody,
@@ -228,6 +246,7 @@ export class ScheduledTasksService {
       serviceId,
       budget,
       savedUpstream.metadata,
+      isBudgetsEnabled ? TaskBudgetStorage.Dial : TaskBudgetStorage.Header,
     );
 
     const { schedule, repauseFailed } = await this.upstream.putSchedule(
@@ -243,6 +262,30 @@ export class ScheduledTasksService {
     return repauseFailed
       ? { ...updated, repauseFailed: true }
       : { ...updated, isActive: false, nextRunTime: undefined };
+  }
+
+  /**
+   * Picks the budget an update writes. With the flag on, a body without `budget` keeps the budget the
+   * task holds (no DIAL Core read, so a Core outage does not block an edit). With it off, the request
+   * header wins and an update without it keeps the stored header, because the client sends none while
+   * its budget list is not loaded.
+   * @param body - the update body
+   * @param saved - the schedule loaded before the update
+   * @param budgetRequest - the flag state and the validated header
+   */
+  private resolveUpdateBudget(
+    body: UpdateScheduledTaskBodyDto,
+    saved: UpstreamScheduleResponse,
+    { isBudgetsEnabled, budgetHeader }: TaskBudgetRequest,
+  ): string | null {
+    if (!isBudgetsEnabled) {
+      return (
+        budgetHeader ??
+        findBudgetHeader(saved.properties?.extra_headers) ??
+        null
+      );
+    }
+    return body.budget === undefined ? readTaskBudget(saved) : body.budget;
   }
 
   /**

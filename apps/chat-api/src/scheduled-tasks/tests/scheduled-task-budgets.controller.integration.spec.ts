@@ -4,7 +4,10 @@ import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
+import { UserRolesService } from '../../auth/user-roles.service';
+import { ScheduledTaskBudgetsGate } from '../scheduled-task-budgets.gate';
 import { ScheduledTasksController } from '../scheduled-tasks.controller';
 import { ScheduledTasksService } from '../scheduled-tasks.service';
 import {
@@ -34,15 +37,25 @@ const SAVED = {
 const buildApp = async ({
   service,
   isFeatureEnabled = true,
+  isBudgetsFlagOn = true,
   isSignedIn = true,
 }: {
   service: unknown;
   isFeatureEnabled?: boolean;
+  isBudgetsFlagOn?: boolean;
   isSignedIn?: boolean;
 }): Promise<INestApplication> => {
   const module = await Test.createTestingModule({
     controllers: [ScheduledTasksController],
-    providers: [{ provide: ScheduledTasksService, useValue: service }],
+    providers: [
+      { provide: ScheduledTasksService, useValue: service },
+      ScheduledTaskBudgetsGate,
+      {
+        provide: FeatureFlagsService,
+        useValue: { isEnabled: vi.fn().mockResolvedValue(isBudgetsFlagOn) },
+      },
+      { provide: UserRolesService, useValue: { getRoles: () => [] } },
+    ],
   })
     .overrideGuard(FeatureGuard)
     .useValue({ canActivate: () => isFeatureEnabled })
@@ -104,6 +117,16 @@ describe('scheduled task budget routes (integration)', () => {
       await request(app.getHttpServer())
         .get('/api/v1/scheduled-tasks/budgets/tasks')
         .expect(403);
+    });
+
+    it('answers 403 without calling the service when the budgets flag is off', async () => {
+      app = await buildApp({ service, isBudgetsFlagOn: false });
+
+      await request(app.getHttpServer())
+        .get('/api/v1/scheduled-tasks/budgets/tasks')
+        .expect(403);
+
+      expect(service.listScheduledTaskBudgets).not.toHaveBeenCalled();
     });
   });
 
@@ -200,6 +223,17 @@ describe('scheduled task budget routes (integration)', () => {
         .put('/api/v1/scheduled-tasks/budgets')
         .send({ tasks: [{ id: 's1', budget: null }] })
         .expect(403);
+      expect(service.saveScheduledTaskBudgets).not.toHaveBeenCalled();
+    });
+
+    it('answers 403 without calling the service when the budgets flag is off', async () => {
+      app = await buildApp({ service, isBudgetsFlagOn: false });
+
+      await request(app.getHttpServer())
+        .put('/api/v1/scheduled-tasks/budgets')
+        .send({ tasks: [{ id: 's1', budget: null }] })
+        .expect(403);
+
       expect(service.saveScheduledTaskBudgets).not.toHaveBeenCalled();
     });
 

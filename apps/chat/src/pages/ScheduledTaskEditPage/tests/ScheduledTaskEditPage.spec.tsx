@@ -1356,6 +1356,27 @@ describe('ScheduledTaskEditPage', () => {
       expect(lastUpdateBody()).not.toHaveProperty('budget');
     });
 
+    it('shows no field and sends no budget while the scheduled-task budgets feature is off', async () => {
+      useFeatureFlagMock.mockImplementation(
+        (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
+      );
+      holdBudgets([personal, teamA]);
+      getScheduledTaskMock.mockResolvedValue({
+        ...baseTask,
+        budget: 'ORG/personal',
+      });
+      updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
+      renderEditPage();
+      await screen.findByText('displayName:Daily summary');
+
+      expect(screen.queryByText(/^budgetGroup:/)).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(lastUpdateBody()).not.toHaveProperty('budget');
+    });
+
     it('hydrates a task that follows Default and omits the unchanged budget on save', async () => {
       holdBudgets([personal, teamA]);
       getScheduledTaskMock.mockResolvedValue({

@@ -10584,9 +10584,22 @@
         "tags": ["scheduled-tasks"]
       },
       "post": {
-        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. The body `budget` (`null` follows the Scheduled tasks default) is stored in `properties.dial.budget`, and for an explicit budget also in the `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. Invalidates the scheduled tasks list cache on success.",
+        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. With `features.scheduledTaskBudgetsEnabled` on, the body `budget` (`null` follows the Scheduled tasks default) is stored in `properties.dial.budget`, and for an explicit budget also in the `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. With it off, the body `budget` is ignored and a valid `X-DIAL-BUDGET` request header is stored as the `X-DIAL-BUDGET` extra header. Invalidates the scheduled tasks list cache on success.",
         "operationId": "createScheduledTask",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "Read only while `features.scheduledTaskBudgetsEnabled` is off: the budget the user picked in Chat, stored as the task's `X-DIAL-BUDGET` extra header. Ignored while the flag is on, when the body `budget` is used instead. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -10609,7 +10622,7 @@
             }
           },
           "400": {
-            "description": "Validation error — missing or invalid fields, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)",
+            "description": "Validation error — missing or invalid fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code scheduledTaskBudgetNotHeld, flag on)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10729,7 +10742,7 @@
             "description": "Not authenticated"
           },
           "403": {
-            "description": "The scheduledTasksEnabled feature is not enabled for this user"
+            "description": "The scheduledTasksEnabled or scheduledTaskBudgetsEnabled feature is not enabled for this user"
           },
           "404": {
             "description": "DIAL Core resource not found"
@@ -10832,7 +10845,7 @@
             "description": "Not authenticated"
           },
           "403": {
-            "description": "Feature disabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent (code scheduledTaskAdminConsentRequired)",
+            "description": "The scheduledTasksEnabled or scheduledTaskBudgetsEnabled feature is not enabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent (code scheduledTaskAdminConsentRequired)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11007,7 +11020,7 @@
         "tags": ["scheduled-tasks"]
       },
       "put": {
-        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. Omitting `budget` keeps the stored budget. A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.",
+        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. With `features.scheduledTaskBudgetsEnabled` on, omitting `budget` keeps the stored budget; with it off, `budget` is ignored and a valid `X-DIAL-BUDGET` request header replaces the stored header (an update without it keeps the stored one). A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.",
         "operationId": "updateScheduledTask",
         "parameters": [
           {
@@ -11019,6 +11032,18 @@
               "pattern": "^[A-Za-z0-9_-]{1,128}$",
               "example": "sched_123",
               "type": "string"
+            }
+          },
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "Read only while `features.scheduledTaskBudgetsEnabled` is off: the budget the user picked in Chat, stored as the task's `X-DIAL-BUDGET` extra header. Ignored while the flag is on, when the body `budget` is used instead. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
             }
           }
         ],
@@ -11044,7 +11069,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid scheduleId or body fields, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)",
+            "description": "Validation error — invalid scheduleId or body fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code scheduledTaskBudgetNotHeld, flag on)",
             "content": {
               "application/json": {
                 "schema": {

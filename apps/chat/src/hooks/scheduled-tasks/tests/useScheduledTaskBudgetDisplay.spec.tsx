@@ -9,6 +9,13 @@ import {
 } from '../../../context/tests/user-budgets-context-mock';
 import { useScheduledTaskBudgetDisplay } from '../useScheduledTaskBudgetDisplay';
 
+const mocks = vi.hoisted(() => ({ isBudgetsFeatureOn: true }));
+
+vi.mock('../../../context/AppConfigContext', () => ({
+  useFeatureFlag: (key: string) =>
+    key === 'scheduledTaskBudgetsEnabled' && mocks.isBudgetsFeatureOn,
+}));
+
 vi.mock(
   '../../../context/UserBudgetsContext',
   async () => import('../../../context/tests/user-budgets-context-mock'),
@@ -24,7 +31,14 @@ const display = (task: TaskFields | null) =>
 
 describe('useScheduledTaskBudgetDisplay', () => {
   beforeEach(() => {
+    mocks.isBudgetsFeatureOn = true;
     holdBudgets([personal, teamA]);
+  });
+
+  it('is absent while the scheduled-task budgets feature is off', () => {
+    mocks.isBudgetsFeatureOn = false;
+
+    expect(display({ budget: 'ORG/personal' })).toBeUndefined();
   });
 
   it('is absent before the task loads', () => {

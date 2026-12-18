@@ -70,7 +70,10 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   );
   const [isTaskListOpen, setIsTaskListOpen] = useState(false);
   const [hasOpenedTaskList, setHasOpenedTaskList] = useState(false);
-  const isScheduledTasksEnabled = useFeatureFlag('scheduledTasksEnabled');
+  const isScheduledTasksFeatureOn = useFeatureFlag('scheduledTasksEnabled');
+  const isTaskBudgetsFeatureOn = useFeatureFlag('scheduledTaskBudgetsEnabled');
+  const isScheduledTasksEnabled =
+    isScheduledTasksFeatureOn && isTaskBudgetsFeatureOn;
   const hasSeveralBudgets = budgets.length > 1;
   const isSingleBudget = budgets.length === 1;
   const isTasksRowEnabled = isScheduledTasksEnabled && hasSeveralBudgets;

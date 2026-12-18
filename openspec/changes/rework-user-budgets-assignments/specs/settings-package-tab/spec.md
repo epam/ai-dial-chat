@@ -244,7 +244,7 @@ in the user config and saved with `PATCH /api/v1/user-config/budgets` (capabilit
 Below the cards the tab SHALL show the heading `settings.budgets.assignmentsTitle` ("Assignments") and these rows:
 
 - **Chats**, labelled `settings.budgets.chats` ("Chats"), always present;
-- **Scheduled tasks**, labelled `settings.budgets.scheduledTasks` ("Scheduled tasks"), present only while the Scheduled Tasks feature is on for the user (`useFeatureFlag('scheduledTasksEnabled')`, the existing `SCHEDULED_TASKS_ENABLED` / `SCHEDULED_TASKS_ENABLED_ROLES` gate). No new flag is added.
+- **Scheduled tasks**, labelled `settings.budgets.scheduledTasks` ("Scheduled tasks"), present only while both the Scheduled Tasks feature (`useFeatureFlag('scheduledTasksEnabled')`, the existing `SCHEDULED_TASKS_ENABLED` / `SCHEDULED_TASKS_ENABLED_ROLES` gate) and the scheduled-task budgets feature (`features.scheduledTaskBudgetsEnabled`, env `SCHEDULED_TASK_BUDGETS_ENABLED`, default off, capability `scheduled-tasks-api`) are on for the user. With either off there is no Scheduled tasks row, no "Change for each task" link and no per-task subview, and no scheduled-tasks budget request is sent. The Chats row is not under `features.scheduledTaskBudgetsEnabled`.
 
 Both rows render from data the app has already loaded (the user config and the budget list); they send no request of their own and have no loading skeleton.
 
@@ -261,6 +261,11 @@ Each assignment selector is a compact selector at the end of its row showing the
 
 - **WHEN** the Scheduled Tasks feature is off for the user
 - **THEN** the Assignments block shows only the Chats row, and no scheduled-tasks request is sent
+
+#### Scenario: Scheduled-task budgets flag off
+
+- **WHEN** the Scheduled Tasks feature is on, `features.scheduledTaskBudgetsEnabled` is off, and the user holds two budgets
+- **THEN** the Assignments block shows only the Chats row, which stays editable and saves `chat.budget`, and no "Change for each task" link or subview is reachable
 
 #### Scenario: Nothing stored for Chats
 
@@ -294,7 +299,7 @@ The Scheduled tasks row SHALL edit `scheduler.budget` in the user config, the Sc
 
 | State | Row | "Change for each task" |
 | --- | --- | --- |
-| Scheduled Tasks feature off | no row (see "Assignments block and its draft state") | — |
+| Scheduled Tasks feature or `features.scheduledTaskBudgetsEnabled` off | no row (see "Assignments block and its draft state") | not shown |
 | One budget | read-only text (see "One budget") | not shown |
 | Two or more budgets | editable | always shown |
 

@@ -94,7 +94,7 @@ interface Props {
   chatsValue: string | null;
   /** Called with the budget id picked in the Chats selector, or `null` for the Default option. */
   onChatsChange: (budget: string | null) => void;
-  /** Whether the Scheduled Tasks feature is on for the user; the Scheduled tasks row exists only then. */
+  /** Whether the Scheduled Tasks feature and the scheduled-task budgets feature are both on for the user; the Scheduled tasks row, its link and the per-task view exist only then. */
   isScheduledTasksEnabled: boolean;
   /** The budget id the Scheduled tasks row shows, `null` for the Default option. */
   scheduledTasksValue: string | null;

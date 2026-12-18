@@ -207,11 +207,38 @@ server load of its own:
 - **"package" becomes "budget"** wherever the user reads it, composer banner included (keys unchanged), and in spec
   and scenario names.
 
+### D11. Scheduled-task budgets behind a feature flag
+
+The issue author asked to put the scheduled-task budget settings behind a feature flag, so a deployment turns them
+on together with a DIAL Scheduler that supports `properties.dial` and `scheduler.budget`. New flag
+`FeatureKey.ScheduledTaskBudgetsEnabled` (`features.scheduledTaskBudgetsEnabled`, env
+`SCHEDULED_TASK_BUDGETS_ENABLED`), default **off**, following the existing feature-flag pattern
+(`ScheduledTasksEnabled`). The flag is a deployment statement ("this Scheduler resolves task budgets"); nothing
+detects the Scheduler version. Turning it on with the current Scheduler makes Default tasks run without a budget;
+the README and the PR say to turn it on only with the planned Scheduler.
+
+| | Flag off (default) | Flag on |
+| --- | --- | --- |
+| Task create/update | as before this change: the incoming `X-DIAL-BUDGET` (the Chats budget) is copied into `extra_headers`; an update without it keeps the stored header; the body `budget` is ignored; no `properties.dial` | D3/D4 |
+| Per-task budgets routes | `403` (FeatureGuard, like other feature routes) | D6 |
+| Settings Scheduled tasks row, link and subview | absent | D7 |
+| Task form Budget field, detail Budget row | absent | D8 |
+| Chats row, `chat.budget`, the user-config `PATCH` | unchanged — not under the flag | same |
+
+Only the scheduled-task part is under the flag: the Chats budget does not depend on the Scheduler. With the flag off
+the snapshot is the Chats budget Chat already sends on every request, so tasks keep paying as they do today.
+Re-pause after `PUT` applies in both states (it fixes an existing defect).
+
+The per-task routes need both flags. `FeatureGuard` opens a route when any listed key is on, and a handler-level key
+replaces the class-level one, so the class keeps `@RequireFeature(ScheduledTasksEnabled)` and the per-task handlers
+check the new flag through `FeatureFlagsService` and throw `403` when it is off. The flag has no `_ROLES` variable:
+it states what the deployment's Scheduler supports, which is the same for every user.
+
 ## Risks / Trade-offs
 
-- [Default tasks on the current Scheduler run without a budget] → release dependency: Chat with this change needs
-  the planned Scheduler for Default tasks; explicit budgets and untouched legacy tasks keep working. Stated in the
-  PR and release notes.
+- [Default tasks on the current Scheduler run without a budget] → the feature flag (D11) is off by default, so a
+  deployment keeps today's behaviour until it turns the flag on together with the planned Scheduler. Stated in the
+  README, the PR and release notes.
 - [Untouched legacy tasks on the planned Scheduler] → such a task has a header and no `properties.dial`. If the
   planned Scheduler treats a missing `dial` as "no budget" and still forwards `extra_headers`, it keeps its budget,
   as the UI shows (explicit). If the Scheduler set its own `X-DIAL-BUDGET` over `extra_headers`, the run would pay

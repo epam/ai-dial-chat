@@ -4,7 +4,10 @@ import {
   encodeDialResourcePath,
   encodePlainDialResourcePath,
 } from '../common/utils/encode-dial-path';
-import { findBudgetHeader } from '../common/utils/header-value';
+import {
+  buildBudgetHeaders,
+  findBudgetHeader,
+} from '../common/utils/header-value';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
 import type {
   ScheduleCronDto,
@@ -56,7 +59,7 @@ interface UpstreamSchedulePayload {
     target_type: 'chat_completion';
     api_version: string;
     create_conversation: true;
-    dial: UpstreamDialProperties;
+    dial?: UpstreamDialProperties;
     extra_headers: Record<string, string>;
     retry: null;
     timeout: null;
@@ -240,6 +243,29 @@ export const buildBudgetProperties = (
   },
 });
 
+/** Where a Scheduler write stores a task's budget. */
+export enum TaskBudgetStorage {
+  /** `properties.dial.budget`, plus the header for an explicit budget. */
+  Dial = 'dial',
+  /** Only the `X-DIAL-BUDGET` entry of `extra_headers`, as before `properties.dial` was used. */
+  Header = 'header',
+}
+
+/**
+ * Builds the budget-related `properties` fields of a write that stores the budget only as the
+ * `X-DIAL-BUDGET` snapshot in `extra_headers`, with no `properties.dial`.
+ * @param budget - budget id to snapshot, or `null` for none
+ */
+const buildHeaderBudgetProperties = (
+  budget: string | null,
+): Pick<
+  UpstreamSchedulePayload['properties'],
+  'create_conversation' | 'extra_headers'
+> => ({
+  create_conversation: true,
+  extra_headers: buildBudgetHeaders(budget ?? undefined),
+});
+
 /**
  * Builds the Scheduler write body for a create or an update.
  * @param body - validated task body
@@ -247,6 +273,7 @@ export const buildBudgetProperties = (
  * @param serviceId - configured Scheduler service id
  * @param budget - explicit budget id, or `null` when the task follows Default
  * @param storedMetadata - `metadata` of the schedule loaded before an update, carried over unchanged
+ * @param storage - where the budget is written; `Header` writes no `properties.dial`
  */
 export const toUpstreamSchedulePayload = (
   body: CreateScheduledTaskBodyDto,
@@ -254,6 +281,7 @@ export const toUpstreamSchedulePayload = (
   serviceId: string,
   budget: string | null = null,
   storedMetadata?: Record<string, unknown> | null,
+  storage: TaskBudgetStorage = TaskBudgetStorage.Dial,
 ): UpstreamSchedulePayload => ({
   display_name: body.displayName,
   service_id: serviceId,
@@ -264,7 +292,9 @@ export const toUpstreamSchedulePayload = (
   properties: {
     target_type: 'chat_completion',
     api_version: dialApiVersion,
-    ...buildBudgetProperties(budget),
+    ...(storage === TaskBudgetStorage.Dial
+      ? buildBudgetProperties(budget)
+      : buildHeaderBudgetProperties(budget)),
     retry: null,
     timeout: null,
     payload: {

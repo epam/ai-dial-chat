@@ -6,6 +6,7 @@ import {
   fromUpstreamRun,
   fromUpstreamSchedule,
   readTaskBudget,
+  TaskBudgetStorage,
   toUpstreamSchedulePayload,
   type UpstreamScheduleResponse,
   type UpstreamScheduleRun,
@@ -19,6 +20,42 @@ const DIAL_API_VERSION = '2024-10-21';
 const SCHEDULER_SERVICE_ID = 'my-oauth-service';
 
 describe('toUpstreamSchedulePayload', () => {
+  describe('with header budget storage', () => {
+    const body = {
+      displayName: 'Daily',
+      model: 'model',
+      prompt: 'p',
+      trigger: { date: '2026-12-01T09:00:00Z' },
+    };
+    const write = (budget: string | null) =>
+      toUpstreamSchedulePayload(
+        body,
+        DIAL_API_VERSION,
+        SCHEDULER_SERVICE_ID,
+        budget,
+        { other: 'x' },
+        TaskBudgetStorage.Header,
+      );
+
+    it('writes the budget only as the header and keeps create_conversation', () => {
+      const { properties, metadata } = write('PRJ/team-a');
+
+      expect(properties).not.toHaveProperty('dial');
+      expect(properties.create_conversation).toBe(true);
+      expect(properties.extra_headers).toEqual({
+        'X-DIAL-BUDGET': 'PRJ/team-a',
+      });
+      expect(metadata).toEqual({ other: 'x' });
+    });
+
+    it('writes no header and no dial for no budget', () => {
+      const { properties } = write(null);
+
+      expect(properties).not.toHaveProperty('dial');
+      expect(properties.extra_headers).toEqual({});
+    });
+  });
+
   it('forwards all unique skills in order and reads the full array', () => {
     const payload = toUpstreamSchedulePayload(
       {

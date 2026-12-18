@@ -68,7 +68,7 @@ Initial value: Default on create. On edit, the task's `budget` (`null` is Defaul
 
 Changing the field marks the form dirty for the unsaved-changes guard. The BFF refusal `scheduledTaskBudgetNotHeld` SHALL show the localized `scheduledTasks.form.budgetNotHeld` ("This budget is no longer available. Choose another one.") as the field error and keep the draft.
 
-RTL: logical properties only; the package icon is symmetric and not mirrored. Accessibility: the select is named by its visible label, its options expose title and cost object as text, and the read-only state is announced as read-only text rather than a disabled control. Memoisation: the option list is memoised in the app (`useMemo`) because the form is memoised. Not gated by a new flag; it lives behind the existing `SCHEDULED_TASKS_ENABLED` gate.
+RTL: logical properties only; the package icon is symmetric and not mirrored. Accessibility: the select is named by its visible label, its options expose title and cost object as text, and the read-only state is announced as read-only text rather than a disabled control. Memoisation: the option list is memoised in the app (`useMemo`) because the form is memoised. Gated by `features.scheduledTaskBudgetsEnabled` (env `SCHEDULED_TASK_BUDGETS_ENABLED`, default off, capability `scheduled-tasks-api`) on top of the existing `SCHEDULED_TASKS_ENABLED` gate: with the flag off the app passes no `budget` group, so no Budget field renders and the create and edit bodies carry no `budget`.
 
 #### Scenario: Several budgets, create defaults to Default
 
@@ -119,6 +119,12 @@ RTL: logical properties only; the package icon is symmetric and not mirrored. Ac
 
 - **WHEN** the user config failed to load and DIAL Core's `defaultBudget` is `null`
 - **THEN** the Budget field renders with its Default option reading "Default"
+
+
+#### Scenario: Flag off, no field
+
+- **WHEN** `features.scheduledTaskBudgetsEnabled` is off and the user holds two budgets
+- **THEN** no Budget field renders on the create or edit page, and neither the `POST` nor the `PUT` body has `budget`
 
 ### Requirement: Edit warns when a paused task could not be paused again
 

@@ -14,6 +14,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
+import { ScheduledTaskBudgetsGate } from '../scheduled-task-budgets.gate';
 import { ScheduledTaskRateLimitException } from '../scheduled-task-rate-limit.exception';
 import { ScheduledTasksController } from '../scheduled-tasks.controller';
 import {
@@ -27,6 +28,8 @@ const TEST_USER = {
   at: 'test-access-token',
   bucket: 'test-bucket',
 };
+
+const FLAG_ON = { isBudgetsEnabled: true };
 
 const validCreateBody = {
   displayName: 'Daily summary',
@@ -57,10 +60,20 @@ interface MockScheduledTasksService {
 async function buildApp(
   service: MockScheduledTasksService,
   featureEnabled = true,
+  isBudgetsEnabled = true,
 ): Promise<INestApplication> {
   const module: TestingModule = await Test.createTestingModule({
     controllers: [ScheduledTasksController],
-    providers: [{ provide: ScheduledTasksService, useValue: service }],
+    providers: [
+      { provide: ScheduledTasksService, useValue: service },
+      {
+        provide: ScheduledTaskBudgetsGate,
+        useValue: {
+          isEnabled: vi.fn().mockResolvedValue(isBudgetsEnabled),
+          assertEnabled: vi.fn(),
+        },
+      },
+    ],
   })
     .overrideGuard(FeatureGuard)
     .useValue({ canActivate: () => featureEnabled })
@@ -280,6 +293,7 @@ describe('ScheduledTasksController (integration)', () => {
           saved.id,
           expect.objectContaining({ skillUrls: saved.skillUrls }),
           TEST_USER.bucket,
+          FLAG_ON,
         );
       },
     );
@@ -365,6 +379,7 @@ describe('ScheduledTasksController (integration)', () => {
           TEST_USER.at,
           expect.objectContaining({ prompt: '', skillUrls }),
           TEST_USER.bucket,
+          FLAG_ON,
         );
       },
     );
@@ -382,6 +397,7 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(validCreateBody),
         TEST_USER.bucket,
+        FLAG_ON,
       );
     });
 
@@ -481,6 +497,7 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(body),
         TEST_USER.bucket,
+        FLAG_ON,
       );
     });
 
@@ -503,6 +520,7 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(body),
         TEST_USER.bucket,
+        FLAG_ON,
       );
     });
 
@@ -529,6 +547,7 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(body),
         TEST_USER.bucket,
+        FLAG_ON,
       );
     });
 
@@ -589,6 +608,7 @@ describe('ScheduledTasksController (integration)', () => {
         TEST_USER.at,
         expect.objectContaining(body),
         TEST_USER.bucket,
+        FLAG_ON,
       );
     });
 
@@ -966,6 +986,7 @@ describe('ScheduledTasksController (integration)', () => {
         'sched_123',
         expect.objectContaining(validCreateBody),
         TEST_USER.bucket,
+        FLAG_ON,
       );
     });
 
@@ -1234,6 +1255,99 @@ describe('ScheduledTasksController (integration)', () => {
         .delete('/api/v1/scheduled-tasks/sched_123')
         .expect(502);
     });
+  });
+
+  describe('with features.scheduledTaskBudgetsEnabled off', () => {
+    let flagOffApp: INestApplication;
+
+    beforeEach(async () => {
+      flagOffApp = await buildApp(service, true, false);
+      service.createScheduledTask.mockResolvedValue(mockSchedule);
+      service.updateScheduledTask.mockResolvedValue(mockSchedule);
+    });
+
+    afterEach(async () => {
+      await flagOffApp.close();
+    });
+
+    it('passes a valid X-DIAL-BUDGET header to create and update', async () => {
+      await request(flagOffApp.getHttpServer())
+        .post('/api/v1/scheduled-tasks')
+        .set('X-DIAL-BUDGET', 'PRJ/team-a')
+        .send(validCreateBody)
+        .expect(201);
+      await request(flagOffApp.getHttpServer())
+        .put('/api/v1/scheduled-tasks/sched_123')
+        .set('X-DIAL-BUDGET', 'PRJ/team-a')
+        .send(validCreateBody)
+        .expect(200);
+
+      const flagOff = { isBudgetsEnabled: false, budgetHeader: 'PRJ/team-a' };
+      expect(service.createScheduledTask).toHaveBeenCalledWith(
+        TEST_USER.sub,
+        TEST_USER.at,
+        expect.objectContaining(validCreateBody),
+        TEST_USER.bucket,
+        flagOff,
+      );
+      expect(service.updateScheduledTask).toHaveBeenCalledWith(
+        TEST_USER.sub,
+        TEST_USER.at,
+        'sched_123',
+        expect.objectContaining(validCreateBody),
+        TEST_USER.bucket,
+        flagOff,
+      );
+    });
+
+    it('passes no header when the request carries none', async () => {
+      await request(flagOffApp.getHttpServer())
+        .post('/api/v1/scheduled-tasks')
+        .send(validCreateBody)
+        .expect(201);
+
+      expect(service.createScheduledTask).toHaveBeenCalledWith(
+        TEST_USER.sub,
+        TEST_USER.at,
+        expect.objectContaining(validCreateBody),
+        TEST_USER.bucket,
+        { isBudgetsEnabled: false, budgetHeader: undefined },
+      );
+    });
+
+    it('answers 400 for a malformed X-DIAL-BUDGET header without calling the service', async () => {
+      await request(flagOffApp.getHttpServer())
+        .post('/api/v1/scheduled-tasks')
+        .set('X-DIAL-BUDGET', 'a/b/c')
+        .send(validCreateBody)
+        .expect(400);
+      await request(flagOffApp.getHttpServer())
+        .put('/api/v1/scheduled-tasks/sched_123')
+        .set('X-DIAL-BUDGET', 'a/b/c')
+        .send(validCreateBody)
+        .expect(400);
+
+      expect(service.createScheduledTask).not.toHaveBeenCalled();
+      expect(service.updateScheduledTask).not.toHaveBeenCalled();
+    });
+  });
+
+  it('ignores the X-DIAL-BUDGET header on create while the flag is on', async () => {
+    service.createScheduledTask.mockResolvedValue(mockSchedule);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/scheduled-tasks')
+      .set('X-DIAL-BUDGET', 'a/b/c')
+      .send(validCreateBody)
+      .expect(201);
+
+    expect(service.createScheduledTask).toHaveBeenCalledWith(
+      TEST_USER.sub,
+      TEST_USER.at,
+      expect.objectContaining(validCreateBody),
+      TEST_USER.bucket,
+      FLAG_ON,
+    );
   });
 });
 
