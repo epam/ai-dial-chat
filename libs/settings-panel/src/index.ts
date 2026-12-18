@@ -22,7 +22,7 @@ export type {
   SettingsPanelTypography,
 } from './models/settings-panel-props';
 export {
-  PACKAGE_SELECTOR_CLASS,
+  BUDGET_ASSIGNMENTS_CLASS,
   SETTINGS_PANEL_CLASS,
 } from './constants/public-class-names';
 export { SettingsDialog } from './components/SettingsDialog/SettingsDialog';
@@ -35,15 +35,26 @@ export type {
   SettingsFieldGroupProps,
 } from './models/settings-dialog-props';
 export { SETTINGS_SELECT_LIST_CLASS_NAME } from './constants/settings-dialog';
-export { PackageSelector } from './components/PackageSelector/PackageSelector';
+export { BudgetCardList } from './components/BudgetCardList/BudgetCardList';
 export type {
-  PackageCardItem,
-  PackageIconTint,
-  PackageProgress,
-  PackageSelectorColors,
-  PackageSelectorLabels,
-  PackageSelectorProps,
-  PackageSelectorStyles,
-  PackageSelectorTypography,
-} from './models/package-selector-props';
-export { PackageStatus } from './types/package-status';
+  BudgetCardItem,
+  BudgetCardListColors,
+  BudgetCardListLabels,
+  BudgetCardListProps,
+  BudgetCardListStyles,
+  BudgetCardListTypography,
+  BudgetIconTint,
+  BudgetProgress,
+} from './models/budget-card-list-props';
+export { BudgetAssignments } from './components/BudgetAssignments/BudgetAssignments';
+export type {
+  BudgetAssignmentRow,
+  BudgetAssignmentsColors,
+  BudgetAssignmentsLabels,
+  BudgetAssignmentsProps,
+  BudgetAssignmentsStyles,
+  BudgetAssignmentsTypography,
+  BudgetOption,
+  BudgetScheduledTasksRow,
+} from './models/budget-assignments-props';
+export { BudgetStatus } from './types/budget-status';

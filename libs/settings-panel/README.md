@@ -24,10 +24,13 @@ Provides presentational, host-agnostic surfaces for a chat application's Setting
   a kit `Popup`), and `SettingsFieldGroup`, a titled 400px column of fields. The host supplies the
   buttons, the active section, its content and any draft/Save policy.
 
-- `PackageSelector`, a single-select group of package cards (DIAL Core spending budgets): each card shows
+- `BudgetCardList`, a headed list of read-only budget cards (DIAL Core spending budgets): each card shows
   a name, a subtitle, the month spend with its percent and a bar, an optional "on pace" projection and the
-  reset date, and the picked card has a gradient border. Each card is the kit `CardShell`, so its radius, resting shadow and hover lift match the catalog cards. Every figure and string is
-  prepared by the host; the lib knows nothing of DIAL Core or the endpoint.
+  reset date. Each card is the kit `CardShell` with its hover lift cancelled, since a card cannot be picked.
+  Every figure and string is prepared by the host; the lib knows nothing of DIAL Core or the endpoint.
+- `BudgetAssignments`, the Assignments rows of the Budget Assignments tab: a Chats row and an optional Scheduled
+  tasks row, each with a compact borderless selector or, when read-only, plain text; a "Change for each task"
+  link, a caption and a loading bar on the Scheduled tasks row; and a banner slot above the heading.
 
 ## Installation
 
@@ -160,16 +163,16 @@ nothing. Each label falls back to its English default (`'Log in'`, `'Logging in�
 The component holds no login state and only calls the host's callbacks. `chat-hooks`'
 `resolveExtensionServiceRow` returns the `kind` from the offline-credentials gate.
 
-### PackageSelector
+### BudgetCardList
 
 ```tsx
 import {
-  PackageSelector,
-  PackageStatus,
-  type PackageCardItem,
+  BudgetCardList,
+  BudgetStatus,
+  type BudgetCardItem,
 } from '@epam/ai-dial-settings-panel';
 
-const items: PackageCardItem[] = [
+const items: BudgetCardItem[] = [
   {
     id: 'ORG/personal',
     title: 'Personal',
@@ -178,31 +181,32 @@ const items: PackageCardItem[] = [
     amountCaption: 'used of $500 this month',
     percentLabel: '84%',
     progress: { fillPercent: 84, valueText: '$420 of $500 used, 84%' },
-    status: PackageStatus.RunningLow,
+    status: BudgetStatus.RunningLow,
     onPaceLabel: 'On pace for about $504 by Dec 1',
     resetLabel: 'Resets Dec 1',
   },
 ];
 
-<PackageSelector
+<BudgetCardList
   items={items}
-  value={draftId}
-  onChange={setDraftId}
-  labels={{ listLabel: 'Packages' }}
+  labels={{ title: 'Budgets', listLabel: 'Budgets' }}
 />;
 ```
 
-The group is `role="radiogroup"` named by `labels.listLabel` (default `'Packages'`); each card is a visually
-hidden native radio inside an empty, card-sized `<label>` that makes the whole card clickable, named by the title and described by the subtitle and the month
-block. The browser's own radio behaviour gives Tab entering the group once, arrow keys moving the pick
-and Space picking. `onChange` is not called for the card that is already picked, so the pick cannot be
-cleared; with `value={null}` no card is checked.
+The component renders an `<h3>` (`labels.title`, default `'Budgets'`) over a `<ul>` named by `labels.listLabel`
+(default `'Budgets'`); every card is a non-interactive `<li>` holding the title, subtitle and month block as text,
+with no radio, no selection and no hover state. The only focus stop in a card is the per-model info button.
+
+**Breaking change from `PackageSelector`:** `PackageSelector`, `PackageCard`, `PackageStatus`,
+`PACKAGE_SELECTOR_CLASS` and the `Package*` prop types are gone. Use `BudgetCardList` with `BudgetCardItem`,
+`BudgetStatus` (same members) and `BUDGET_ASSIGNMENTS_CLASS`; `value` and `onChange` no longer exist, `labels.title`
+is new and the CSS custom properties are `--sp-budget-*` (were `--sp-package-*`).
 
 Per card, all prepared by the host: `amountLabel`, `amountCaption` and `percentLabel` form the month line;
-`progress` draws the kit `ProgressBar` as a `meter` (omit it for an unlimited package or one with no
-spend); `status` colours the bar and the percent (`PackageStatus.WithinLimits` by default); `onPaceLabel`
+`progress` draws the kit `ProgressBar` as a `meter` (omit it for an unlimited budget or one with no
+spend); `status` colours the bar and the percent (`BudgetStatus.WithinLimits` by default); `onPaceLabel`
 adds a line with a trending-up icon that is mirrored in RTL; `resetLabel` adds a line with a refresh icon
-that is not, shown exactly as the host words it (a per-model package's host adds "Per model" itself). `sliceLines` adds an info button beside the title, in the same row and outside the `<label>` (the title shrinks and truncates, the button never does), named
+that is not, shown exactly as the host words it (a per-model budget's host adds "Per model" itself). `sliceLines` adds an info button beside the title (the title shrinks and truncates, the button never does), named
 `labels.perModelInfo` whose tooltip lists the lines, and it opens on focus. `hasNoSpend` shows
 `labels.noSpend` (default `'No spend yet'`) in place of the figures. `iconTint` sets the colours of the
 icon square. On desktop a card has two columns: a fixed-width left one with the icon, the title and the subtitle, and a right one with
@@ -210,17 +214,74 @@ the amount row (the percent at its end edge), the bar, and the projection and re
 edge). On a phone everything stacks in one column, and the month, projection and reset lines wrap instead of truncating;
 only the title truncates, with a tooltip.
 
-Shadow, selected-card border, focus ring and bar colours are themed through `styles.colors`
-(`PackageSelectorColors`, CSS custom properties `--sp-package-*` with the theme token as fallback):
-`cardBackground` (`--bg-layer-raised`), `selectedGradientStart` /
-`selectedGradientEnd` (`--stroke-gradient-1` / `--stroke-gradient-2`), `focusRing` (`--stroke-focus`),
+Card and bar colours are themed through `styles.colors`
+(`BudgetCardListColors`, CSS custom properties `--sp-budget-*` with the theme token as fallback):
+`cardBackground` (`--bg-layer-raised`),
 `iconBackground` (`--bg-layer-sunken`) and `iconForeground` (`--text-primary`) colour the icon tile of every card, and a card's own `iconTint` overrides both; `titleColor` and `amountColor` (`--text-primary`), `detailColor` (`--text-secondary`, for the subtitle, caption, percent and the On pace and reset lines),
 `progressTrack` (`--bg-layer-sunken`), `progressDefault`
 (`--text-control-accent-hover`), `progressWarning` (`--text-warning-icon`), `progressError`
 (`--bg-control-error-active`), `percentWarning` (`--text-warning`) and `percentError` (`--text-error`).
-`styles.typography` (`PackageSelectorTypography`) takes `titleClassName` (`'dial-body-semi-text'`),
+`styles.typography` (`BudgetCardListTypography`) takes `headingClassName` (`'dial-h3-text'`), `titleClassName` (`'dial-body-semi-text'`),
 `subtitleClassName` (`'dial-tiny-text'`), `detailClassName` (`'dial-small-text'`), `amountClassName`
 (`'dial-display3-text'`) and `captionClassName` (`'dial-small-text'`).
+
+### BudgetAssignments
+
+```tsx
+import {
+  BudgetAssignments,
+  type BudgetOption,
+} from '@epam/ai-dial-settings-panel';
+
+const options: BudgetOption[] = [
+  {
+    id: 'ORG/personal',
+    title: 'Personal',
+    costObject: 'ORG',
+    iconTint: { background: '#fde8d8', foreground: '#b45309' },
+  },
+];
+
+<BudgetAssignments
+  options={options}
+  chats={{ value: chatsDraft }}
+  scheduledTasks={{
+    value: tasksDraft,
+    isChangeForEachTaskVisible: hasTasks,
+    caption: undefined,
+  }}
+  onChatsChange={setChatsDraft}
+  onScheduledTasksChange={setTasksDraft}
+  onOpenTaskList={openTaskList}
+  banner={accessBanner}
+  labels={{
+    title: 'Assignments',
+    chats: 'Chats',
+    scheduledTasks: 'Scheduled tasks',
+  }}
+/>;
+```
+
+The component renders `labels.title` as an `<h3>` and one row per assignment (`role="group"` named by its row
+label). A row shows a compact borderless selector (the kit `Select`, small size) whose options are `options` in
+the given order, each as the tinted package icon, the title and the cost object in secondary text; there is no
+Default option. A `value` that is not in `options` shows its raw id with no icon, and `null` shows
+`labels.selectBudget` (`'Select budget'`). With `isReadOnly` the row shows the same value as plain text, with no
+control. Omit `scheduledTasks` to render only the Chats row.
+
+On the Scheduled tasks row `isChangeForEachTaskVisible` shows a link-styled button (`labels.changeForEachTask`,
+`'Change for each task'`, with an edit icon) before the selector, which calls `onOpenTaskList`; it is never shown
+for a read-only or loading row. `caption` renders a wrapping line under the row. `isLoading` replaces the value with
+one kit skeleton bar, timed by `useSkeletonTiming` and announced with `labels.loadingLabel` (`'Loading scheduled
+tasks budget'`) only once the skeleton is drawn; the selector, link and caption are hidden meanwhile. `banner`
+renders above the heading. On a phone each row stacks the label above the value; on desktop they sit side by side.
+
+`styles.colors` (`BudgetAssignmentsColors`) takes `titleColor` (`--text-primary`, heading and row labels),
+`valueColor` (`--text-primary`) and `costObjectColor` (`--text-secondary`) for the budget text,
+`captionColor` (`--text-secondary`), `rowDivider` (`--stroke-tertiary`) and `selectorOpenBackground`
+(`--bg-accent-primary-alpha`). `styles.typography` (`BudgetAssignmentsTypography`) takes `headingClassName`
+(`'dial-h3-text'`), `rowLabelClassName` (`'dial-small-text'`), `valueClassName` (`'dial-small-text'`),
+`costObjectClassName` (`'dial-small-text'`) and `captionClassName` (`'dial-tiny-text'`).
 
 ### SettingsDialog and SettingsFieldGroup
 
@@ -274,7 +335,7 @@ keeps a visible edge until the kit's overlay draws its own border.
 
 ## Enums
 
-- `PackageStatus` — `WithinLimits` (`'within-limits'`), `RunningLow` (`'running-low'`), `LimitReached` (`'limit-reached'`)
+- `BudgetStatus` — `WithinLimits` (`'within-limits'`), `RunningLow` (`'running-low'`), `LimitReached` (`'limit-reached'`)
 - `ExtensionServiceActionKind` — `None` (`'none'`), `LogIn` (`'log-in'`), `LogOut` (`'log-out'`)
 
 ## Types
@@ -296,12 +357,18 @@ keeps a visible edge until the kit's overlay draws its own border.
 - `SettingsFieldGroupProps` — `{ title, children, titleClassName?, colors? }`
 - `SettingsFieldGroupColors` — `{ titleColor? }`
 
-- `PackageCardItem` — `{ id, title, subtitle, iconTint?, amountLabel?, amountCaption?, percentLabel?, progress?, status?, onPaceLabel?, resetLabel?, sliceLines?, hasNoSpend? }`
-- `PackageSelectorProps` — `{ items, value, onChange, labels?, styles?, className? }`
-- `PackageSelectorLabels` — `{ listLabel?, perModelInfo?, noSpend? }`
-- `PackageSelectorStyles` — `{ colors?, typography? }`
-- `PackageSelectorColors`, `PackageSelectorTypography` — the fields listed under `PackageSelector`
-- `PackageIconTint` — `{ background, foreground }`; `PackageProgress` — `{ fillPercent, valueText }`
+- `BudgetCardItem` — `{ id, title, subtitle, iconTint?, amountLabel?, amountCaption?, percentLabel?, progress?, status?, onPaceLabel?, resetLabel?, sliceLines?, hasNoSpend? }`
+- `BudgetCardListProps` — `{ items, labels?, styles?, className? }`
+- `BudgetCardListLabels` — `{ title?, listLabel?, perModelInfo?, noSpend? }`
+- `BudgetCardListStyles` — `{ colors?, typography? }`
+- `BudgetCardListColors`, `BudgetCardListTypography` — the fields listed under `BudgetCardList`
+- `BudgetIconTint` — `{ background, foreground }`; `BudgetProgress` — `{ fillPercent, valueText }`
+- `BudgetOption` — `{ id, title, costObject, iconTint }`
+- `BudgetAssignmentRow` — `{ value, isReadOnly? }`; `BudgetScheduledTasksRow` — the same plus `{ isLoading?, isChangeForEachTaskVisible?, caption? }`
+- `BudgetAssignmentsProps` — `{ options, chats, scheduledTasks?, onChatsChange, onScheduledTasksChange, onOpenTaskList?, banner?, labels?, styles?, className? }`
+- `BudgetAssignmentsLabels` — `{ title?, chats?, scheduledTasks?, changeForEachTask?, selectBudget?, loadingLabel? }`
+- `BudgetAssignmentsStyles` — `{ colors?, typography? }`
+- `BudgetAssignmentsColors`, `BudgetAssignmentsTypography` — the fields listed under `BudgetAssignments`
 
 ## Constants
 
@@ -316,23 +383,24 @@ they are hashed at build time — nor through DOM order or ARIA attributes, whic
 are structure and accessibility contracts rather than styling ones. Selected
 elements therefore carry a stable public class.
 
-| Key            | Class                                       | Element                                        |
-| -------------- | ------------------------------------------- | ---------------------------------------------- |
-| `panel`        | `dial-settings-panel-panel`                 | The panel root                                 |
-| `tabList`      | `dial-settings-panel-tab-list`              | The vertical tab list holding the section rows |
-| `tab`          | `dial-settings-panel-tab`                   | Every section row, selected or not             |
-| `list`         | `dial-settings-panel-package-list`          | The `PackageSelector` radio group root         |
-| `card`         | `dial-settings-panel-package-card`          | Every `PackageSelector` card, picked or not    |
-| `cardSelected` | `dial-settings-panel-package-card-selected` | The picked card, in addition to `card`         |
+| Key             | Class                                       | Element                                        |
+| --------------- | ------------------------------------------- | ---------------------------------------------- |
+| `panel`         | `dial-settings-panel-panel`                 | The panel root                                 |
+| `tabList`       | `dial-settings-panel-tab-list`              | The vertical tab list holding the section rows |
+| `tab`           | `dial-settings-panel-tab`                   | Every section row, selected or not             |
+| `list`          | `dial-settings-panel-budget-list`           | The `BudgetCardList` list holding the cards    |
+| `card`          | `dial-settings-panel-budget-card`           | Every `BudgetCardList` card                    |
+| `assignments`   | `dial-settings-panel-budget-assignments`    | The `BudgetAssignments` section root           |
+| `assignmentRow` | `dial-settings-panel-budget-assignment-row` | Every `BudgetAssignments` row                  |
 
 ```tsx
 import {
-  PACKAGE_SELECTOR_CLASS,
+  BUDGET_ASSIGNMENTS_CLASS,
   SETTINGS_PANEL_CLASS,
 } from '@epam/ai-dial-settings-panel';
 
 SETTINGS_PANEL_CLASS.tab; // 'dial-settings-panel-tab'
-// PACKAGE_SELECTOR_CLASS.card, .cardSelected and .list name the package cards
+// BUDGET_ASSIGNMENTS_CLASS.card, .list, .assignments and .assignmentRow name the budget components
 ```
 
 `role="tablist"` and `role="tab"` stay accessibility contracts — these classes

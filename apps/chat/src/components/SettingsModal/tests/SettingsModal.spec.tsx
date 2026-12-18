@@ -7,6 +7,7 @@ import {
   ButtonsI18nKeys,
   SettingsI18nKeys,
 } from '../../../constants/translation-keys';
+import { ScheduledTasksRowAccess } from '../../../types/budget-assignments';
 import SettingsModal from '../SettingsModal';
 
 const mocks = vi.hoisted(() => ({
@@ -24,6 +25,14 @@ const mocks = vi.hoisted(() => ({
   reload: vi.fn(),
   saveDefaultBudget: vi.fn(),
   showError: vi.fn(),
+  isScheduledTasksEnabled: true,
+  saveScheduledTaskBudgets: vi.fn(),
+  tasksAssignment: {
+    access: 'editable',
+    summary: undefined as { defaultBudget: string | null } | undefined,
+    taskCount: 0,
+  },
+  tasksAssignmentOptions: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -46,7 +55,11 @@ vi.mock('@epam/ai-dial-settings-panel', () => ({
     items: { id: string; label: string }[];
     activeId: string;
     onSelect: (id: string) => void;
-    mainButtons: { label: string; onClick: () => void }[];
+    mainButtons: {
+      label: string;
+      onClick: () => void;
+      disabled?: boolean;
+    }[];
     onClose: () => void;
     children: ReactNode;
   }) => (
@@ -66,7 +79,11 @@ vi.mock('@epam/ai-dial-settings-panel', () => ({
       </div>
       {children}
       {mainButtons.map((button) => (
-        <button key={button.label} onClick={button.onClick}>
+        <button
+          key={button.label}
+          onClick={button.onClick}
+          disabled={button.disabled}
+        >
           {button.label}
         </button>
       ))}
@@ -89,7 +106,9 @@ vi.mock('@epam/ai-dial-settings-panel', () => ({
 vi.mock('../../../hooks/useSettingsTabConfig', () => ({
   useSettingsTabConfig: () => ({
     items: [
-      ...(mocks.hasPackages ? [{ id: 'package', label: 'Package' }] : []),
+      ...(mocks.hasPackages
+        ? [{ id: 'package', label: 'Budget Assignments' }]
+        : []),
       { id: 'preferences', label: 'Preferences' },
       ...(mocks.hasExtensions
         ? [{ id: 'extensions', label: 'Extensions' }]
@@ -115,20 +134,49 @@ vi.mock('../../../context/NotificationContext', () => ({
 }));
 
 /* The tab has its own spec; this stub shows the draft it is given and drives the pick. */
-vi.mock('../../../pages/SettingsPage/PackageTab/PackageTab', () => ({
-  default: ({
-    value,
-    onChange,
-  }: {
-    value: string | null;
-    onChange: (budget: string) => void;
-  }) => (
-    <div>
-      <span aria-label="draft package">{value ?? 'none'}</span>
-      <button onClick={() => onChange('PRJ/team-a')}>pick team a</button>
-    </div>
-  ),
+vi.mock('../../../context/AppConfigContext', () => ({
+  useFeatureFlag: () => mocks.isScheduledTasksEnabled,
 }));
+
+vi.mock('../../../hooks/budgets/useScheduledTasksBudgetAssignment', () => ({
+  useScheduledTasksBudgetAssignment: (options: unknown) => {
+    mocks.tasksAssignmentOptions(options);
+    return {
+      ...mocks.tasksAssignment,
+      saveBudgets: (body: unknown) => mocks.saveScheduledTaskBudgets(body),
+    };
+  },
+}));
+
+/* The tab has its own spec; this stub shows the drafts it is given and drives the picks. */
+vi.mock(
+  '../../../pages/SettingsPage/BudgetAssignmentsTab/BudgetAssignmentsTab',
+  () => ({
+    default: ({
+      chatsValue,
+      scheduledTasksValue,
+      isChatsChanged,
+      onChatsChange,
+      onScheduledTasksChange,
+    }: {
+      chatsValue: string | null;
+      scheduledTasksValue: string | null;
+      isChatsChanged: boolean;
+      onChatsChange: (budget: string) => void;
+      onScheduledTasksChange: (budget: string) => void;
+    }) => (
+      <div>
+        <span aria-label="draft chats">{chatsValue ?? 'none'}</span>
+        <span aria-label="draft tasks">{scheduledTasksValue ?? 'none'}</span>
+        <span aria-label="chats changed">{String(isChatsChanged)}</span>
+        <button onClick={() => onChatsChange('PRJ/team-a')}>pick team a</button>
+        <button onClick={() => onScheduledTasksChange('PRJ/team-a')}>
+          pick tasks team a
+        </button>
+      </div>
+    ),
+  }),
+);
 
 vi.mock('@epam/ai-dial-ui-kit', () => ({
   DIAL_ICON_SIZE: { MD: 20 },
@@ -221,6 +269,18 @@ describe('SettingsModal', () => {
     mocks.budgets = [];
     mocks.selectedBudget = null;
     mocks.saveDefaultBudget.mockResolvedValue(undefined);
+    mocks.isScheduledTasksEnabled = true;
+    mocks.saveScheduledTaskBudgets.mockResolvedValue({
+      defaultBudget: null,
+      syncPending: false,
+      updated: 0,
+      failed: [],
+    });
+    mocks.tasksAssignment = {
+      access: ScheduledTasksRowAccess.Editable,
+      summary: undefined,
+      taskCount: 0,
+    };
   });
 
   it('opens as a dialog named Settings', () => {
@@ -374,7 +434,7 @@ describe('SettingsModal', () => {
       expect(screen.queryByRole('tab', { name: 'Extensions' })).toBeNull();
     });
   });
-  describe('package tab', () => {
+  describe('budget assignments tab', () => {
     const holdPackages = (selected: string | null = 'ORG/personal') => {
       mocks.hasPackages = true;
       mocks.budgets = [{ budget: 'ORG/personal' }, { budget: 'PRJ/team-a' }];
@@ -392,12 +452,12 @@ describe('SettingsModal', () => {
 
       const tabs = screen.getAllByRole('tab');
       expect(tabs.map((tab) => tab.textContent)).toEqual([
-        'Package',
+        'Budget Assignments',
         'Preferences',
         'Extensions',
       ]);
       expect(tabs[0].getAttribute('aria-selected')).toBe('true');
-      expect(screen.getByLabelText('draft package').textContent).toBe(
+      expect(screen.getByLabelText('draft chats').textContent).toBe(
         'ORG/personal',
       );
     });
@@ -455,11 +515,11 @@ describe('SettingsModal', () => {
 
       await waitFor(() =>
         expect(mocks.showError).toHaveBeenCalledWith({
-          message: SettingsI18nKeys.PackagesSaveError,
+          message: SettingsI18nKeys.BudgetsSaveError,
         }),
       );
       expect(onClose).not.toHaveBeenCalled();
-      expect(screen.getByLabelText('draft package').textContent).toBe(
+      expect(screen.getByLabelText('draft chats').textContent).toBe(
         'PRJ/team-a',
       );
     });
@@ -480,7 +540,7 @@ describe('SettingsModal', () => {
       const onClose = vi.fn();
       render(<SettingsModal onClose={onClose} />);
 
-      expect(screen.getByLabelText('draft package').textContent).toBe('none');
+      expect(screen.getByLabelText('draft chats').textContent).toBe('none');
       clickSave();
 
       expect(onClose).toHaveBeenCalledOnce();
@@ -508,7 +568,7 @@ describe('SettingsModal', () => {
 
       fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
       fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
-      fireEvent.click(screen.getByRole('tab', { name: 'Package' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Budget Assignments' }));
       fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
       clickSave();
 
@@ -545,7 +605,7 @@ describe('SettingsModal', () => {
 
       await waitFor(() =>
         expect(mocks.showError).toHaveBeenCalledWith({
-          message: SettingsI18nKeys.PackagesSaveError,
+          message: SettingsI18nKeys.BudgetsSaveError,
         }),
       );
       expect(mocks.setTheme).not.toHaveBeenCalled();
@@ -560,7 +620,7 @@ describe('SettingsModal', () => {
       mocks.budgets = [{ budget: 'ORG/personal' }];
       rerender(<SettingsModal onClose={vi.fn()} />);
 
-      expect(screen.getByLabelText('draft package').textContent).toBe(
+      expect(screen.getByLabelText('draft chats').textContent).toBe(
         'ORG/personal',
       );
     });
@@ -572,7 +632,7 @@ describe('SettingsModal', () => {
       mocks.selectedBudget = 'PRJ/team-a';
       rerender(<SettingsModal onClose={vi.fn()} />);
 
-      expect(screen.getByLabelText('draft package').textContent).toBe(
+      expect(screen.getByLabelText('draft chats').textContent).toBe(
         'PRJ/team-a',
       );
     });
@@ -590,7 +650,7 @@ describe('SettingsModal', () => {
       mocks.selectedBudget = 'PRJ/team-b';
       rerender(<SettingsModal onClose={vi.fn()} />);
 
-      expect(screen.getByLabelText('draft package').textContent).toBe(
+      expect(screen.getByLabelText('draft chats').textContent).toBe(
         'PRJ/team-a',
       );
     });
@@ -606,7 +666,9 @@ describe('SettingsModal', () => {
           .getByRole('tab', { name: 'Preferences' })
           .getAttribute('aria-selected'),
       ).toBe('true');
-      expect(screen.getByRole('tab', { name: 'Package' })).toBeTruthy();
+      expect(
+        screen.getByRole('tab', { name: 'Budget Assignments' }),
+      ).toBeTruthy();
     });
 
     it('moves to the first remaining tab when every package is withdrawn', () => {
@@ -617,12 +679,295 @@ describe('SettingsModal', () => {
       mocks.budgets = [];
       rerender(<SettingsModal onClose={vi.fn()} />);
 
-      expect(screen.queryByRole('tab', { name: 'Package' })).toBeNull();
+      expect(
+        screen.queryByRole('tab', { name: 'Budget Assignments' }),
+      ).toBeNull();
       expect(
         screen
           .getByRole('tab', { name: 'Preferences' })
           .getAttribute('aria-selected'),
       ).toBe('true');
+    });
+
+    describe('saving the assignments', () => {
+      const lastTasksOptions = () =>
+        mocks.tasksAssignmentOptions.mock.lastCall?.[0];
+
+      it('sends only the tasks default when only the Scheduled tasks row changed', async () => {
+        holdPackages();
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+
+        fireEvent.click(
+          screen.getByRole('button', { name: 'pick tasks team a' }),
+        );
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith({
+          defaultBudget: 'PRJ/team-a',
+        });
+      });
+
+      it('moves Default tasks with an empty body after a Chats change, Chats first', async () => {
+        holdPackages();
+        const calls: string[] = [];
+        mocks.saveDefaultBudget.mockImplementation(async () => {
+          calls.push('chats');
+        });
+        mocks.saveScheduledTaskBudgets.mockImplementation(async () => {
+          calls.push('tasks');
+          return {
+            defaultBudget: null,
+            syncPending: false,
+            updated: 0,
+            failed: [],
+          };
+        });
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(calls).toEqual(['chats', 'tasks']);
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledWith({});
+      });
+
+      it('sends the Chats PUT once and the follower move again when the move failed', async () => {
+        holdPackages();
+        mocks.saveScheduledTaskBudgets
+          .mockRejectedValueOnce(new Error('502'))
+          .mockResolvedValue({
+            defaultBudget: null,
+            syncPending: false,
+            updated: 0,
+            failed: [],
+          });
+        const onClose = vi.fn();
+        const { rerender } = render(<SettingsModal onClose={onClose} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+        clickSave();
+        await waitFor(() =>
+          expect(mocks.showError).toHaveBeenCalledWith({
+            message: SettingsI18nKeys.BudgetsSaveError,
+          }),
+        );
+        expect(onClose).not.toHaveBeenCalled();
+
+        mocks.selectedBudget = 'PRJ/team-a';
+        const onCloseAfterRetry = vi.fn();
+        rerender(<SettingsModal onClose={onCloseAfterRetry} />);
+        clickSave();
+
+        await waitFor(() => expect(onCloseAfterRetry).toHaveBeenCalledOnce());
+        expect(mocks.saveDefaultBudget).toHaveBeenCalledOnce();
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledTimes(2);
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenLastCalledWith({});
+      });
+
+      it('sends an empty body, not the draft, while the Scheduled tasks row is read-only', async () => {
+        holdPackages();
+        mocks.tasksAssignment = {
+          ...mocks.tasksAssignment,
+          access: ScheduledTasksRowAccess.ReadOnlyLogin,
+          taskCount: 3,
+        };
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith(
+          {},
+        );
+      });
+
+      it('sends an empty body while the row is still loading', async () => {
+        holdPackages();
+        mocks.tasksAssignment = {
+          ...mocks.tasksAssignment,
+          access: ScheduledTasksRowAccess.Loading,
+        };
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledExactlyOnceWith(
+          {},
+        );
+      });
+
+      it('sends no scheduled-tasks request when the Chats save fails', async () => {
+        holdPackages();
+        mocks.saveDefaultBudget.mockRejectedValue(new Error('400'));
+        render(<SettingsModal onClose={vi.fn()} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+        clickSave();
+
+        await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
+        expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
+      });
+
+      it('applies no preference and stays open when the scheduled-tasks save fails', async () => {
+        holdPackages();
+        mocks.saveScheduledTaskBudgets.mockRejectedValue(new Error('502'));
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+
+        fireEvent.click(
+          screen.getByRole('button', { name: 'pick tasks team a' }),
+        );
+        fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+        fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
+        clickSave();
+
+        await waitFor(() =>
+          expect(mocks.showError).toHaveBeenCalledWith({
+            message: SettingsI18nKeys.BudgetsSaveError,
+          }),
+        );
+        expect(mocks.setTheme).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+      });
+
+      it('sends no scheduled-tasks request while the Scheduled Tasks feature is off', async () => {
+        holdPackages();
+        mocks.isScheduledTasksEnabled = false;
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+        clickSave();
+
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
+        expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
+        expect(lastTasksOptions()).toEqual({ isEnabled: false });
+      });
+
+      it('requests nothing for the Scheduled tasks row with a single budget', () => {
+        holdPackages();
+        mocks.budgets = [{ budget: 'ORG/personal' }];
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+
+        clickSave();
+
+        expect(onClose).toHaveBeenCalledOnce();
+        expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
+        expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
+        expect(lastTasksOptions()).toEqual({ isEnabled: false });
+      });
+
+      it('enables the Scheduled tasks hook with two budgets and the feature on', () => {
+        holdPackages();
+        render(<SettingsModal onClose={vi.fn()} />);
+
+        expect(lastTasksOptions()).toEqual({ isEnabled: true });
+      });
+
+      it('disables Save while a save is in flight', async () => {
+        holdPackages();
+        let finish: () => void = () => undefined;
+        mocks.saveDefaultBudget.mockReturnValue(
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+        clickSave();
+
+        await waitFor(() =>
+          expect(
+            (
+              screen.getByRole('button', {
+                name: ButtonsI18nKeys.Save,
+              }) as HTMLButtonElement
+            ).disabled,
+          ).toBe(true),
+        );
+        finish();
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      });
+    });
+
+    describe('Scheduled tasks draft', () => {
+      it('follows Chats until the row is touched', () => {
+        holdPackages();
+        render(<SettingsModal onClose={vi.fn()} />);
+
+        expect(screen.getByLabelText('draft tasks').textContent).toBe(
+          'ORG/personal',
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+
+        expect(screen.getByLabelText('draft tasks').textContent).toBe(
+          'PRJ/team-a',
+        );
+      });
+
+      it('shows the stored default while it is held, whatever the Chats draft is', () => {
+        holdPackages();
+        mocks.tasksAssignment = {
+          ...mocks.tasksAssignment,
+          summary: { defaultBudget: 'ORG/personal' },
+        };
+        render(<SettingsModal onClose={vi.fn()} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+
+        expect(screen.getByLabelText('draft tasks').textContent).toBe(
+          'ORG/personal',
+        );
+      });
+
+      it('follows Chats when the stored default is no longer held', () => {
+        holdPackages();
+        mocks.tasksAssignment = {
+          ...mocks.tasksAssignment,
+          summary: { defaultBudget: 'PRJ/old' },
+        };
+        render(<SettingsModal onClose={vi.fn()} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+
+        expect(screen.getByLabelText('draft tasks').textContent).toBe(
+          'PRJ/team-a',
+        );
+      });
+
+      it('returns to its stored value and sends nothing when the drafted budget is withdrawn', async () => {
+        holdPackages();
+        const onClose = vi.fn();
+        const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+        fireEvent.click(
+          screen.getByRole('button', { name: 'pick tasks team a' }),
+        );
+
+        mocks.budgets = [{ budget: 'ORG/personal' }, { budget: 'PRJ/team-b' }];
+        rerender(<SettingsModal onClose={onClose} />);
+
+        expect(screen.getByLabelText('draft tasks').textContent).toBe(
+          'ORG/personal',
+        );
+        clickSave();
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
+      });
     });
   });
 });

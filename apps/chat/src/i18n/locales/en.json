@@ -813,9 +813,8 @@
     "general": "General",
     "celebrations": "Seasonal celebrations",
     "celebrationsDescription": "Show holiday decorations and animations on the start page.",
-    "package": "Package",
+    "budgetAssignments": "Budget Assignments",
     "packages": {
-      "listLabel": "Packages",
       "usedOfTotal": "used of {{total}} this month",
       "spentThisMonth": "spent this month",
       "onPace": "On pace for about {{amount}} by {{date}}",
@@ -825,10 +824,20 @@
       "sliceLine": "{{model}}: {{used}} of {{total}}",
       "sliceLineUnlimited": "{{model}}: {{used}} spent",
       "noSpendPerModel": "No spend yet",
-      "progressLabel": "{{used}} of {{total}} used, {{percent}}%",
-      "saveError": "Could not save the package. Try again."
+      "progressLabel": "{{used}} of {{total}} used, {{percent}}%"
     },
     "budgets": {
+      "title": "Budgets",
+      "listLabel": "Budgets",
+      "assignmentsTitle": "Assignments",
+      "chats": "Chats",
+      "scheduledTasks": "Scheduled tasks",
+      "changeForEachTask": "Change for each task",
+      "selectBudget": "Select budget",
+      "assignmentsLoading": "Loading scheduled tasks budget",
+      "summaryLoadError": "Could not load scheduled tasks.",
+      "followersPendingCaption": "Tasks on Default switch to the new budget when scheduled tasks are available again.",
+      "saveError": "Could not save the budget assignments. Try again.",
       "defaultOption": "Default ({{name}})",
       "defaultOptionNone": "Default"
     }
@@ -1902,20 +1911,20 @@
       "warningCostDay": "Daily cost limit {{percent}}% used.",
       "warningCostWeek": "Weekly cost limit {{percent}}% used.",
       "warningCostMonth": "Monthly cost limit {{percent}}% used.",
-      "warningPackageDay": "Daily package limit {{percent}}% used.",
-      "warningPackageMonth": "Monthly package limit {{percent}}% used.",
+      "warningPackageDay": "Daily budget limit {{percent}}% used.",
+      "warningPackageMonth": "Monthly budget limit {{percent}}% used.",
       "reachedTokenDay": "Daily token limit reached.",
       "reachedTokenWeek": "Weekly token limit reached.",
       "reachedTokenMonth": "Monthly token limit reached.",
       "reachedCostDay": "Daily cost limit reached.",
       "reachedCostWeek": "Weekly cost limit reached.",
       "reachedCostMonth": "Monthly cost limit reached.",
-      "reachedPackageDay": "Daily package limit reached.",
-      "reachedPackageMonth": "Monthly package limit reached.",
+      "reachedPackageDay": "Daily budget limit reached.",
+      "reachedPackageMonth": "Monthly budget limit reached.",
       "resetsAtTime": "Resets at {{time}}.",
       "resetsOnDate": "Resets on {{date}}.",
       "closeLabel": "Close usage notice",
-      "selectPackage": "Select a package in Settings to send messages."
+      "selectPackage": "Select a budget in Settings to send messages."
     }
   },
   "customApp": {

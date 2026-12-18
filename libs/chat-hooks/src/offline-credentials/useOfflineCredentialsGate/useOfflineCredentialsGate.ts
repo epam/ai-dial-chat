@@ -60,6 +60,8 @@ export interface UseOfflineCredentialsGateOptions {
     OfflineCredentialsApi,
     'getOfflineCredentials'
   >;
+  /** Whether the check runs on mount. While `false` no request is sent and `status` stays `Checking`. Defaults to `true`. */
+  isEnabled?: boolean;
 }
 
 /**
@@ -71,6 +73,7 @@ export interface UseOfflineCredentialsGateOptions {
  */
 export const useOfflineCredentialsGate = ({
   offlineCredentialsClient,
+  isEnabled = true,
 }: UseOfflineCredentialsGateOptions): UseOfflineCredentialsGateResult => {
   const [status, setStatus] = useState<OfflineCredentialsGateStatus>(
     OfflineCredentialsGateStatus.Checking,
@@ -135,12 +138,13 @@ export const useOfflineCredentialsGate = ({
     }, [offlineCredentialsClient]);
 
   useEffect(() => {
+    if (!isEnabled) return;
     void fetchStatus();
 
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, [fetchStatus]);
+  }, [fetchStatus, isEnabled]);
 
   return {
     status,

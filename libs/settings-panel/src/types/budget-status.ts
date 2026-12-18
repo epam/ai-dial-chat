@@ -1,5 +1,5 @@
-/** How close a package's month spend is to its limit; picks the colour of the bar and the percent. */
-export enum PackageStatus {
+/** How close a budget's month spend is to its limit; picks the colour of the bar and the percent. */
+export enum BudgetStatus {
   /** Below the running-low threshold. */
   WithinLimits = 'within-limits',
   /** At or above the running-low threshold but below the limit. */

@@ -1,4 +1,8 @@
-import { reconcilePackageDraft } from '@epam/ai-dial-chat-hooks/usage-limits';
+import {
+  findPickedPackage,
+  reconcilePackageDraft,
+  resolveTasksDefaultDraft,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import { SendOnEnter } from '@epam/ai-dial-conversation-input';
 import {
   SettingsDialog,
@@ -12,15 +16,18 @@ import {
   ButtonsI18nKeys,
   SettingsI18nKeys,
 } from '../../constants/translation-keys';
+import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
+import { useScheduledTasksBudgetAssignment } from '../../hooks/budgets/useScheduledTasksBudgetAssignment';
 import { useCelebrationPreference } from '../../hooks/celebration/useCelebrationPreference';
 import { useDefaultAgentPreference } from '../../hooks/default-agent/useDefaultAgentPreference';
 import { useKeyboardShortcutPreference } from '../../hooks/keyboard-shortcut/useKeyboardShortcutPreference';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useThemeOptions } from '../../hooks/theme/useThemeOptions';
 import { useSettingsTabConfig } from '../../hooks/useSettingsTabConfig';
-import PackageTab from '../../pages/SettingsPage/PackageTab/PackageTab';
+import BudgetAssignmentsTab from '../../pages/SettingsPage/BudgetAssignmentsTab/BudgetAssignmentsTab';
+import { ScheduledTasksRowAccess } from '../../types/budget-assignments';
 import { SettingsSurface, SettingsTabs } from '../../types/settings-tabs';
 import PreferencesFields from '../Settings/PreferencesFields/PreferencesFields';
 
@@ -30,8 +37,8 @@ interface Props {
 
 /**
  * The Settings dialog opened from the sidebar's user menu. Its sections are the
- * configured Settings tabs. Preferences edits and the package pick are held as
- * drafts, and Save on either tab applies both; Cancel, the close button and
+ * configured Settings tabs. Preferences edits and the budget assignments are held as
+ * drafts, and Save on either tab applies all of them; Cancel, the close button and
  * Escape discard them. The other sections act on their own and the dialog only
  * offers Close. It is mounted only while open, so every opening starts from the stored
  * values.
@@ -59,11 +66,21 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   const [activeId, setActiveId] = useState<string>(
     items[0]?.id ?? SettingsTabs.Preferences,
   );
-  const [packageDraft, setPackageDraft] = useState<string | null>(
-    selectedBudget,
-  );
+  const isScheduledTasksEnabled = useFeatureFlag('scheduledTasksEnabled');
+  const hasSeveralBudgets = budgets.length > 1;
+  const isTasksRowEnabled = isScheduledTasksEnabled && hasSeveralBudgets;
+  const scheduledTasks = useScheduledTasksBudgetAssignment({
+    isEnabled: isTasksRowEnabled,
+  });
+  const { saveBudgets: saveScheduledTaskBudgets } = scheduledTasks;
+  const [chatsDraft, setChatsDraft] = useState<string | null>(selectedBudget);
+  /* `undefined` while the Scheduled tasks row is untouched, so it keeps following the stored default or Chats. */
+  const [tasksDraft, setTasksDraft] = useState<string | undefined>(undefined);
   const previousSelectedBudgetRef = useRef(selectedBudget);
   const isSavingRef = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
+  /* Set once the Chats PUT succeeded and cleared once the scheduled-tasks save did, so a retry does not repeat the PUT. */
+  const isFollowerMovePendingRef = useRef(false);
   const [theme, setThemeDraft] = useState(storedTheme);
   const [language, setLanguageDraft] = useState(storedLanguage);
   const [keyboard, setKeyboardDraft] = useState<SendOnEnter>(storedKeyboard);
@@ -82,7 +99,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     const previousPick = previousSelectedBudgetRef.current;
     previousSelectedBudgetRef.current = selectedBudget;
 
-    setPackageDraft((draft) =>
+    setChatsDraft((draft) =>
       reconcilePackageDraft({
         draft,
         previousPick,
@@ -90,7 +107,31 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
         budgets,
       }),
     );
+    setTasksDraft((draft) =>
+      draft !== undefined && !findPickedPackage(budgets, draft)
+        ? undefined
+        : draft,
+    );
   }, [budgets, selectedBudget]);
+
+  const storedTasksDefault = scheduledTasks.summary?.defaultBudget ?? null;
+  const heldStoredTasksDefault = findPickedPackage(budgets, storedTasksDefault)
+    ? storedTasksDefault
+    : null;
+  const tasksValue = resolveTasksDefaultDraft({
+    draft: tasksDraft,
+    storedDefault: storedTasksDefault,
+    budgets,
+    chatsDraft,
+  });
+  const isChatsChanged =
+    hasSeveralBudgets && chatsDraft != null && chatsDraft !== selectedBudget;
+  const isTasksChanged =
+    isTasksRowEnabled &&
+    tasksDraft !== undefined &&
+    tasksDraft !== heldStoredTasksDefault;
+  const isTasksEditable =
+    scheduledTasks.access === ScheduledTasksRowAccess.Editable;
 
   useEffect(() => {
     const first = items[0];
@@ -102,19 +143,44 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   const handleSave = useCallback(async () => {
     if (isSavingRef.current) return;
     isSavingRef.current = true;
+    setIsSaving(true);
     /*
-     * The package goes first because its save can fail: a failed PUT keeps the
-     * dialog open with both drafts, and no preference is applied yet.
+     * The budget assignments go first because their save can fail: a failed
+     * request keeps the dialog open with every draft, and no preference is applied yet.
      */
     try {
-      if (packageDraft != null && packageDraft !== selectedBudget) {
-        await saveDefaultBudget(packageDraft);
+      if (isChatsChanged) {
+        try {
+          await saveDefaultBudget(chatsDraft);
+          isFollowerMovePendingRef.current = true;
+        } catch {
+          showErrorNotification({
+            message: t(SettingsI18nKeys.BudgetsSaveError),
+          });
+          return;
+        }
       }
-    } catch {
-      showErrorNotification({ message: t(SettingsI18nKeys.PackagesSaveError) });
-      return;
+      if (
+        isTasksRowEnabled &&
+        (isFollowerMovePendingRef.current || isTasksChanged)
+      ) {
+        try {
+          await saveScheduledTaskBudgets(
+            isTasksEditable && isTasksChanged
+              ? { defaultBudget: tasksDraft }
+              : {},
+          );
+          isFollowerMovePendingRef.current = false;
+        } catch {
+          showErrorNotification({
+            message: t(SettingsI18nKeys.BudgetsSaveError),
+          });
+          return;
+        }
+      }
     } finally {
       isSavingRef.current = false;
+      setIsSaving(false);
     }
 
     if (theme !== storedTheme) setTheme(theme);
@@ -141,9 +207,14 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     isCelebrationEnabled,
     storedIsCelebrationEnabled,
     setIsCelebrationEnabled,
-    packageDraft,
-    selectedBudget,
+    chatsDraft,
+    tasksDraft,
+    isChatsChanged,
+    isTasksChanged,
+    isTasksEditable,
+    isTasksRowEnabled,
     saveDefaultBudget,
+    saveScheduledTaskBudgets,
     showErrorNotification,
     t,
     onClose,
@@ -160,6 +231,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           label: t(ButtonsI18nKeys.Save),
           variant: ButtonVariant.Primary,
           onClick: handleSave,
+          disabled: isSaving,
         },
       ]
     : [
@@ -180,7 +252,15 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
       onClose={onClose}
     >
       {isPackage && (
-        <PackageTab value={packageDraft} onChange={setPackageDraft} />
+        <BudgetAssignmentsTab
+          chatsValue={chatsDraft}
+          onChatsChange={setChatsDraft}
+          isChatsChanged={isChatsChanged}
+          isScheduledTasksEnabled={isScheduledTasksEnabled}
+          scheduledTasks={scheduledTasks}
+          scheduledTasksValue={tasksValue}
+          onScheduledTasksChange={setTasksDraft}
+        />
       )}
       {isPreferences && (
         <SettingsFieldGroup title={t(SettingsI18nKeys.General)}>

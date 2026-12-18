@@ -16,91 +16,60 @@ import {
   IconRefresh,
   IconTrendingUp,
 } from '@tabler/icons-react';
-import { useId, type CSSProperties, type FC } from 'react';
-import { PACKAGE_SELECTOR_CLASS } from '../../constants/public-class-names';
+import type { CSSProperties, FC } from 'react';
+import { BUDGET_ASSIGNMENTS_CLASS } from '../../constants/public-class-names';
 import type {
-  PackageCardItem,
-  PackageSelectorLabels,
-  PackageSelectorTypography,
-} from '../../models/package-selector-props';
-import { PackageStatus } from '../../types/package-status';
-import styles from './PackageSelector.module.scss';
+  BudgetCardItem,
+  BudgetCardListLabels,
+  BudgetCardListTypography,
+} from '../../models/budget-card-list-props';
+import { BudgetStatus } from '../../types/budget-status';
+import styles from './BudgetCardList.module.scss';
 
-const PROGRESS_FILL_CLASS: Record<PackageStatus, string> = {
-  [PackageStatus.WithinLimits]: styles.progressFillDefault,
-  [PackageStatus.RunningLow]: styles.progressFillWarning,
-  [PackageStatus.LimitReached]: styles.progressFillError,
+const PROGRESS_FILL_CLASS: Record<BudgetStatus, string> = {
+  [BudgetStatus.WithinLimits]: styles.progressFillDefault,
+  [BudgetStatus.RunningLow]: styles.progressFillWarning,
+  [BudgetStatus.LimitReached]: styles.progressFillError,
 };
 
-const PERCENT_CLASS: Record<PackageStatus, string | undefined> = {
-  [PackageStatus.WithinLimits]: undefined,
-  [PackageStatus.RunningLow]: styles.percentWarning,
-  [PackageStatus.LimitReached]: styles.percentError,
+const PERCENT_CLASS: Record<BudgetStatus, string | undefined> = {
+  [BudgetStatus.WithinLimits]: undefined,
+  [BudgetStatus.RunningLow]: styles.percentWarning,
+  [BudgetStatus.LimitReached]: styles.percentError,
 };
 
-interface PackageCardProps {
-  item: PackageCardItem;
-  /** `name` shared by the radios of the group. */
-  groupName: string;
-  isSelected: boolean;
-  onSelect: (id: string) => void;
-  labels: Required<PackageSelectorLabels>;
-  typography: Required<PackageSelectorTypography>;
+interface BudgetCardProps {
+  item: BudgetCardItem;
+  labels: Required<BudgetCardListLabels>;
+  typography: Required<BudgetCardListTypography>;
 }
 
-/** One selectable package: a radio card with the month figures, the projection and the reset date. */
-export const PackageCard: FC<PackageCardProps> = ({
+/** One read-only budget: a card with the month figures, the projection and the reset date. */
+export const BudgetCard: FC<BudgetCardProps> = ({
   item,
-  groupName,
-  isSelected,
-  onSelect,
   labels,
   typography,
 }) => {
-  const baseId = useId();
-  const titleId = `${baseId}-title`;
-  const subtitleId = `${baseId}-subtitle`;
-  const monthId = `${baseId}-month`;
-  const status = item.status ?? PackageStatus.WithinLimits;
+  const status = item.status ?? BudgetStatus.WithinLimits;
   const sliceLines = item.sliceLines ?? [];
   const { resetLabel } = item;
   const tintVars: CSSProperties | undefined = item.iconTint
     ? ({
-        '--sp-package-icon-bg': item.iconTint.background,
-        '--sp-package-icon-fg': item.iconTint.foreground,
+        '--sp-budget-icon-bg': item.iconTint.background,
+        '--sp-budget-icon-fg': item.iconTint.foreground,
       } as CSSProperties)
     : undefined;
 
   return (
     <CardShell
       className={mergeClasses(
-        // Radius, padding, the transparent 2px border, the shadow and the hover lift are `CardShell`'s own.
-        'min-w-0 flex-row items-center gap-3 outline-offset-2 has-focus-visible:outline-2 desktop:min-h-28',
+        // Radius, padding, the transparent 2px border and the shadow are `CardShell`'s own; its hover lift is removed in the stylesheet.
+        'min-w-0 flex-row items-center gap-3 desktop:min-h-28',
         styles.card,
-        isSelected && styles.selected,
-        PACKAGE_SELECTOR_CLASS.card,
-        isSelected && PACKAGE_SELECTOR_CLASS.cardSelected,
+        BUDGET_ASSIGNMENTS_CLASS.card,
       )}
     >
-      {/*
-        A visually hidden native radio, not the kit `Radio`: the mockup marks the
-        pick with the card border only and has no radio circle, while the native
-        input still gives the group its arrow-key behaviour. The label covers the
-        whole card, so a click anywhere picks it.
-      */}
-      <label className="absolute inset-0 cursor-pointer rounded-[inherit]">
-        <input
-          type="radio"
-          name={groupName}
-          value={item.id}
-          checked={isSelected}
-          onChange={() => onSelect(item.id)}
-          aria-labelledby={titleId}
-          aria-describedby={`${subtitleId} ${monthId}`}
-          className="sr-only"
-        />
-      </label>
-      <div className="pointer-events-none relative flex min-w-0 grow items-center gap-3">
+      <div className="relative flex min-w-0 grow items-center gap-3">
         <div className="flex min-w-0 grow flex-col gap-3 desktop:flex-row desktop:items-center desktop:gap-6">
           <div className="flex min-w-0 items-center gap-3 desktop:w-60 desktop:shrink-0">
             <span
@@ -119,24 +88,13 @@ export const PackageCard: FC<PackageCardProps> = ({
             </span>
             <div className="flex min-w-0 grow flex-col gap-1">
               <div className="flex min-w-0 items-center gap-1">
-                {/*
-                  The title takes pointer events so its ellipsis tooltip opens on
-                  hover, which also keeps clicks from reaching the label below; this
-                  handler picks the card for them. Keyboard users pick through the radio.
-                */}
-                <span
-                  className="pointer-events-auto min-w-0"
-                  onClick={() => onSelect(item.id)}
-                >
-                  <EllipsisTooltip
-                    id={titleId}
-                    text={item.title}
-                    className={mergeClasses(
-                      typography.titleClassName,
-                      styles.title,
-                    )}
-                  />
-                </span>
+                <EllipsisTooltip
+                  text={item.title}
+                  className={mergeClasses(
+                    typography.titleClassName,
+                    styles.title,
+                  )}
+                />
                 {sliceLines.length > 0 && (
                   <Tooltip
                     asChild
@@ -157,13 +115,12 @@ export const PackageCard: FC<PackageCardProps> = ({
                         />
                       }
                       aria-label={labels.perModelInfo}
-                      className="pointer-events-auto shrink-0"
+                      className="shrink-0"
                     />
                   </Tooltip>
                 )}
               </div>
               <span
-                id={subtitleId}
                 className={mergeClasses(
                   'wrap-break-word',
                   typography.subtitleClassName,
@@ -174,7 +131,7 @@ export const PackageCard: FC<PackageCardProps> = ({
               </span>
             </div>
           </div>
-          <div id={monthId} className="flex min-w-0 grow flex-col gap-2">
+          <div className="flex min-w-0 grow flex-col gap-2">
             {item.hasNoSpend ? (
               <span
                 className={mergeClasses(
