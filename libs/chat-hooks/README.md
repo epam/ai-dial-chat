@@ -619,8 +619,10 @@ outputs are shown. It derives `selectedCardId`, `selectedContextFileId` and
 `selectedOutputName` (the output identity, retained under its legacy property
 name; pass it as `ProjectOutputs.selectedOutputId`) from the canvas, so there is no second state to keep in
 step, and returns `onContextFileClick`, `onOutputClick`,
-`onContextFileDownload(cardId)` and `closeIfRemoved(cards)`.
-`onContextFileDownload` passes the card's resolved attachment to
+`onContextFileDownload(cardId)`, `onOutputDownload(name)` and
+`closeIfRemoved(cards)`. `onContextFileDownload` and `onOutputDownload` pass
+the card's resolved attachment (from `resolveContextAttachment` or
+`resolveOutputAttachment`) to
 `downloadProjectFileAttachment` with the optional `resolveDownloadUrl` option;
 without it only files added in the session download. It never touches the
 canvas. Activating the open card closes the canvas, a card the

@@ -53,6 +53,8 @@ export interface UseProjectFilePreviewResult {
   onOutputClick: (name: string) => void;
   /** Downloads a context card's file without opening it in the canvas. */
   onContextFileDownload: (cardId: string) => void;
+  /** Downloads an output without opening it in the canvas. */
+  onOutputDownload: (name: string) => void;
   /** Closes the canvas when the open context card is no longer among the page's cards. */
   closeIfRemoved: (cards: readonly { id: string }[]) => void;
 }
@@ -132,6 +134,15 @@ export const useProjectFilePreview = ({
     [resolveContextAttachment, resolveDownloadUrl],
   );
 
+  const onOutputDownload = useCallback(
+    (name: string) => {
+      const attachment = resolveOutputAttachment?.(name);
+      if (!attachment) return;
+      downloadProjectFileAttachment(attachment, resolveDownloadUrl);
+    },
+    [resolveOutputAttachment, resolveDownloadUrl],
+  );
+
   const closeIfRemoved = useCallback(
     (cards: readonly { id: string }[]) => {
       /* Removing the file the canvas shows closes it. */
@@ -152,6 +163,7 @@ export const useProjectFilePreview = ({
     onContextFileClick,
     onOutputClick,
     onContextFileDownload,
+    onOutputDownload,
     closeIfRemoved,
   };
 };

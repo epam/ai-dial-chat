@@ -209,6 +209,7 @@ const ProjectViewPage: FC = () => {
     onContextFileClick: handleContextFileClick,
     onContextFileDownload: handleContextFileDownload,
     onOutputClick: handleOpenOutput,
+    onOutputDownload: handleDownloadOutput,
   } = useProjectFilePreview({
     scope: projectId ?? '',
     attachmentId,
@@ -342,6 +343,7 @@ const ProjectViewPage: FC = () => {
                 <ProjectOutputs
                   items={outputItems}
                   onOpenOutput={handleOpenOutput}
+                  onDownloadOutput={handleDownloadOutput}
                   selectedOutputId={selectedOutputId}
                   hasError={artifacts.hasError}
                   onRetry={artifacts.retry}
