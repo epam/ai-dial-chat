@@ -677,6 +677,29 @@ import { InitialsAvatar } from '@epam/ai-dial-chat-shared';
 />;
 ```
 
+### BudgetOptionLabel
+
+One budget as a line of a selector or a detail row: an optional package icon, the title and the cost object in secondary text. `icon` is `BudgetOptionIcon.Tinted` (a package on a tile coloured by `iconTint`, a `pickAvatarColor` pair), `Neutral` (an outline package, for the Default option) or `None` (default, for a budget the user no longer holds, which shows its raw id as `title` and no `costObject`). `prefix` and `suffix` wrap the title in primary text, so a host that translated "Default ({{name}})" renders `prefix="Default ("` and `suffix=")"` with the icon staying first. It has no strings of its own: the host passes every word. `colors` (`title`, `costObject`, `neutralIcon`) set `--bol-*` custom properties; typography is inherited unless `titleClassName` or `costObjectClassName` is passed. The icons are decorative and not mirrored in RTL.
+
+```tsx
+import { BudgetOptionIcon, BudgetOptionLabel } from '@epam/ai-dial-chat-shared';
+
+<BudgetOptionLabel
+  title="Team A"
+  costObject="PRJ"
+  icon={BudgetOptionIcon.Tinted}
+  iconTint={{ background: '#d6edf9', foreground: '#1d4ed8' }}
+/>;
+
+<BudgetOptionLabel
+  title="Team A"
+  costObject="PRJ"
+  icon={BudgetOptionIcon.Neutral}
+  prefix="Default ("
+  suffix=")"
+/>;
+```
+
 ### ActionMenu
 
 Action menu around a trigger: the kit `Dropdown` on tablet and desktop, a titled

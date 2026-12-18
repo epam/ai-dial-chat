@@ -131,6 +131,8 @@ export const mapScheduledTaskApiError = (
       { prompt: ScheduledTaskValidationErrorCode.InstructionsOrSkillRequired },
       t,
     );
+  if (code === ScheduledTaskErrorCode.ScheduledTaskBudgetNotHeld)
+    return { budget: t(ScheduledTasksI18nKeys.FormBudgetNotHeld) };
   return undefined;
 };
 

@@ -10,6 +10,7 @@ import {
   ScheduledTaskRepeat,
   type ScheduledTaskCreateFormValues,
 } from '@epam/ai-dial-scheduled-tasks';
+import { toTaskBudgetDraft } from '../budgets/task-budget-options';
 import { padTwoDigits } from '../shared/formatting';
 import { isKnownTimezone } from '../shared/timezones';
 import {
@@ -201,6 +202,7 @@ export const mapFormValuesToCreateBody = (
       ? { skillUrls: [...new Set(values.skillUrls)] }
       : {}),
     ...(trimmedDescription ? { description: trimmedDescription } : {}),
+    ...(values.budget !== undefined ? { budget: values.budget } : {}),
   };
 };
 
@@ -350,15 +352,7 @@ const parseCronFields = (
   };
 };
 
-/**
- * Attempts to map a {@link ScheduledTaskDto} back to editable
- * {@link ScheduledTaskCreateFormValues}, inverting {@link buildCronFields}/
- * {@link buildCronWindowBoundary}. Fails closed — returning a reason instead
- * of a value — whenever the task's trigger or required fields cannot be
- * represented losslessly by the editor, so an unsupported schedule is never
- * silently coerced and re-submitted.
- */
-export const mapScheduledTaskDtoToFormValues = (
+const mapScheduleFields = (
   dto: ScheduledTaskDto,
 ): ScheduledTaskDtoMappingResult => {
   if (
@@ -483,5 +477,30 @@ export const mapScheduledTaskDtoToFormValues = (
       ...(parsed.dayOfMonth ? { dayOfMonth: parsed.dayOfMonth } : {}),
       ...window,
     },
+  };
+};
+
+/**
+ * Attempts to map a {@link ScheduledTaskDto} back to editable
+ * {@link ScheduledTaskCreateFormValues}, inverting {@link buildCronFields}/
+ * {@link buildCronWindowBoundary}. Fails closed — returning a reason instead
+ * of a value — whenever the task's trigger or required fields cannot be
+ * represented losslessly by the editor, so an unsupported schedule is never
+ * silently coerced and re-submitted. A DTO that carries budget fields also
+ * yields `budget`: `null` for a task that follows Default, else its budget id.
+ */
+export const mapScheduledTaskDtoToFormValues = (
+  dto: ScheduledTaskDto,
+): ScheduledTaskDtoMappingResult => {
+  const mapped = mapScheduleFields(dto);
+  if (
+    !mapped.ok ||
+    (dto.budget === undefined && dto.budgetFollowsDefault === undefined)
+  ) {
+    return mapped;
+  }
+  return {
+    ...mapped,
+    values: { ...mapped.values, budget: toTaskBudgetDraft(dto) },
   };
 };

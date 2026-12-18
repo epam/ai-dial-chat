@@ -257,6 +257,7 @@ export * from './budgets/map-user-budget-to-package-card';
 export * from './budgets/package-pick';
 export * from './budgets/project-month-spend';
 export * from './budgets/select-package-banner-rows';
+export * from './budgets/task-budget-options';
 export * from './budgets/useUserBudgets';
 export * from './usage/has-configured-cost-limits';
 export * from './usage/map-usage-data-to-dashboard';

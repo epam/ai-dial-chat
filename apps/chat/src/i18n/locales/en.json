@@ -827,6 +827,10 @@
       "noSpendPerModel": "No spend yet",
       "progressLabel": "{{used}} of {{total}} used, {{percent}}%",
       "saveError": "Could not save the package. Try again."
+    },
+    "budgets": {
+      "defaultOption": "Default ({{name}})",
+      "defaultOptionNone": "Default"
     }
   },
   "extensions": {
@@ -1240,7 +1244,8 @@
       "runStatusDelayed": "This run has not reported completion yet. Refresh its status.",
       "refreshRunStatus": "Refresh status",
       "runCredentialsRequired": "Sign in to DIAL Chat to run this task.",
-      "runFinished": "Task run finished: {{status}}."
+      "runFinished": "Task run finished: {{status}}.",
+      "budgetLabel": "Budget"
     },
     "edit": {
       "pageTitle": "Edit scheduled task",
@@ -1248,7 +1253,8 @@
       "invalidScheduleLabel": "This task's schedule can't be edited here yet.",
       "unsupportedTriggerMessage": "This task's schedule can't be edited here yet.",
       "successNotification": "Scheduled task updated",
-      "errorNotification": "Failed to update the scheduled task"
+      "errorNotification": "Failed to update the scheduled task",
+      "repauseFailed": "Saved. The task is active again — pause it on the task page."
     },
     "conversationBanner": {
       "loadingLabel": "Loading task details…",
@@ -1284,7 +1290,12 @@
     },
     "autoLoginFailedNotification": "Couldn't sign in to the external scheduler service. Try saving the task again.",
     "loginRequiredNotification": "Couldn't save the task because you're signed out of the external scheduler service.",
-    "loginAndRetryAction": "Log in and retry"
+    "loginAndRetryAction": "Log in and retry",
+    "form": {
+      "budgetLabel": "Budget",
+      "budgetLoading": "Loading budgets",
+      "budgetNotHeld": "This budget is no longer available. Choose another one."
+    }
   },
   "dialFileManager": {
     "attach": "Attach",

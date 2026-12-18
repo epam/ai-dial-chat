@@ -55,6 +55,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useOfflineCredentialsGate } from '../../hooks/offlineCredentials/useOfflineCredentialsGate';
 import { useOfflineCredentialsLogin } from '../../hooks/offlineCredentials/useOfflineCredentialsLogin';
+import { useScheduledTaskBudgetDisplay } from '../../hooks/scheduled-tasks/useScheduledTaskBudgetDisplay';
 import { useScheduledTaskDetail } from '../../hooks/scheduled-tasks/useScheduledTaskDetail';
 import { useScheduledTaskDetailActions } from '../../hooks/scheduled-tasks/useScheduledTaskDetailActions';
 import { useScheduledTaskModelPreview } from '../../hooks/scheduled-tasks/useScheduledTaskModelPreview';
@@ -352,6 +353,7 @@ const ScheduledTaskDetailPage: FC = () => {
     isLoading: isDeploymentsLoading,
   } = useScheduledTaskModelPreview(task?.model);
   const isModelLoading = Boolean(task?.model) && isDeploymentsLoading;
+  const budgetDisplay = useScheduledTaskBudgetDisplay(task);
 
   const repeatsLabel = useMemo(
     () =>
@@ -414,6 +416,7 @@ const ScheduledTaskDetailPage: FC = () => {
       runStatusLabels,
       activeStatusLabel: t(ScheduledTasksI18nKeys.DetailActiveStatusLabel),
       completedFieldLabel: t(ScheduledTasksI18nKeys.DetailCompletedFieldLabel),
+      budgetLabel: t(ScheduledTasksI18nKeys.DetailBudgetLabel),
       activeStatusAnnouncement,
       startNowButtonLabel: t(ScheduledTasksI18nKeys.DetailStartNow),
       startingLabel: t(ScheduledTasksI18nKeys.DetailStarting),
@@ -737,6 +740,7 @@ const ScheduledTaskDetailPage: FC = () => {
         repeatsLabel={repeatsLabel}
         activeWindowLabel={activeWindowLabel}
         completedLabel={completedLabel}
+        budget={budgetDisplay}
         nextRunLabel={nextRunLabel}
         instructionsMarkdown={task?.prompt}
         skillDisplayNames={skillDisplayNames}

@@ -60,8 +60,8 @@ const TITLE_WIDTH_CLASS_NAME = 'min-w-0 max-w-[600px]';
  */
 const TITLE_SKELETON_WIDTH_CLASS_NAME = 'w-[600px]';
 
-/* Placeholder shape of the Details fields (description, model, repeats, window) and the Instructions paragraph. */
-const DETAILS_SKELETON_FIELD_COUNT = 4;
+/* Placeholder shape of the Details fields (description, model, repeats, window, budget) and the Instructions paragraph. */
+const DETAILS_SKELETON_FIELD_COUNT = 5;
 const INSTRUCTIONS_SKELETON_LINE_COUNT = 4;
 
 /**
@@ -103,6 +103,8 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   repeatsLabel,
   activeWindowLabel,
   completedLabel,
+  budget,
+  budgetColors,
   nextRunLabel,
   instructionsMarkdown,
   skillDisplayNames,
@@ -258,6 +260,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
         repeatsLabel: labels.repeatsLabel,
         activeWindowLabel: labels.activeWindowLabel,
         completedFieldLabel: labels.completedFieldLabel,
+        budgetLabel: labels.budgetLabel,
       }}
       description={description}
       modelLabel={modelLabel}
@@ -267,6 +270,8 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
       repeatsLabel={repeatsLabel}
       activeWindowLabel={activeWindowLabel}
       completedLabel={completedLabel}
+      budget={budget}
+      budgetColors={budgetColors}
       fieldLabelClassName={fieldLabelClassName}
       fieldValueClassName={fieldValueClassName}
     />

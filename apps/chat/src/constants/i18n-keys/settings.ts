@@ -29,4 +29,6 @@ export enum SettingsI18nKeys {
   PackagesNoSpendPerModel = 'settings.packages.noSpendPerModel',
   PackagesProgressLabel = 'settings.packages.progressLabel',
   PackagesSaveError = 'settings.packages.saveError',
+  BudgetsDefaultOption = 'settings.budgets.defaultOption',
+  BudgetsDefaultOptionNone = 'settings.budgets.defaultOptionNone',
 }

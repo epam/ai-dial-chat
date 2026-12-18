@@ -56,6 +56,24 @@ The kit `Calendar`'s `showTimezone` hint always shows the viewer's zone, so the
 form does not use it; the selected zone is shown beside the "Change timezone"
 link instead.
 
+## Task budget field
+
+A task runs on one budget, stored in its schedule. A host that wants the user to choose it:
+
+- passes `budget={{ options, defaultBudget, isReadOnly, readOnlyDisplay, isLoading, labels }}` to
+  `ScheduledTaskCreateForm` (`ScheduledTaskCreateFormBudget`) and keeps `budget` in the form values: `null` is Default,
+  a string is a budget id. Without the prop the field is hidden;
+- builds `options` with `mapBudgetsToOptions` and splits the translated Default option with
+  `splitDefaultOptionTemplate` (`@epam/ai-dial-chat-hooks/usage-limits`), so the lib renders prefix, budget and suffix
+  and stays string-only;
+- sends `budget` in the create body (`null` for Default) and in the update body only when the user changed it, because an
+  update without `budget` keeps the stored budget and its Default mark. `mapFormValuesToCreateBody` includes `budget`
+  whenever the form value is not `undefined`, and `mapScheduledTaskDtoToFormValues` hydrates it from `budget` and
+  `budgetFollowsDefault`;
+- reads the Default budget's name from the light `GET /api/v1/scheduled-tasks/budgets` summary, which makes no DIAL
+  Scheduler call, and maps the `scheduledTaskBudgetNotHeld` error code to `errors.budget`;
+- passes the detail view's `budget` display and shows a warning when an update answers `repauseFailed: true`.
+
 The public APIs are additive, except for the Custom every-N-weeks removal (F13), which only shipped in `1.3.0-dev.*` prereleases. The form value `timezone` is required, and the schedule mapping and `getNextCronOccurrence(cron, timezone, from?)` now read stored fields as wall time in the task's zone (F14). Omitted icons retain defaults; `null` suppresses
 only the decorative node. Per-instance `styles` and layout values override
 their component CSS variables and theme-token fallbacks without leaking to a

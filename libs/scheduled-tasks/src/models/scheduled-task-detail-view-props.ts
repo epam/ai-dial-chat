@@ -1,5 +1,7 @@
+import type { BudgetOptionLabelColors } from '@epam/ai-dial-chat-shared';
 import type { ReactNode } from 'react';
 import type { ScheduledTaskRunStatus } from '../types/scheduled-task-run-status';
+import type { ScheduledTaskBudgetDisplay } from './scheduled-task-budget-props';
 import type { ScheduledTaskInstructionsMarkdownLabels } from './scheduled-task-instructions';
 import type { ScheduledTaskRunItem } from './scheduled-task-run-item';
 
@@ -41,6 +43,8 @@ export interface ScheduledTaskDetailViewLabels extends ScheduledTaskInstructions
   activeStatusLabel: string;
   /** Label for the completed-state field in the Details section, e.g. "Status". */
   completedFieldLabel: string;
+  /** Label for the budget field in the Details section. Defaults to `'Budget'`. */
+  budgetLabel?: string;
   /** Announced via `aria-live` after a pause/resume mutation completes, separate from the switch's own accessible name. Empty string announces nothing. */
   activeStatusAnnouncement?: string;
   /** Announced via `aria-live` after a manual run is accepted. Empty string announces nothing. */
@@ -193,6 +197,10 @@ export interface ScheduledTaskDetailViewProps {
   activeWindowLabel?: string;
   /** Pre-formatted completed-state value shown as a field in the Details section, e.g. "Completed" — for a task that can no longer produce a future run. Omit to hide. */
   completedLabel?: string;
+  /** The task's budget, already prepared by the host. Omit to hide the field. While `isLoading` the Details skeleton holds one row for it. */
+  budget?: ScheduledTaskBudgetDisplay;
+  /** Color overrides of the budget value. */
+  budgetColors?: BudgetOptionLabelColors;
   /** Raw instructions markdown, passed to `renderInstructions` when supplied, or rendered via the default `MDMessageViewer` otherwise. Omit to hide the field entirely. */
   instructionsMarkdown?: string;
   /** Resolved skill names or full saved references, in selection order; omit or pass [] to hide the field. */

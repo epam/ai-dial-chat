@@ -241,6 +241,10 @@ describe('ConversationRoute — route-driven skill selection (issue #9109)', () 
       deployments: { installed: [], selectedId: null },
       prompts: { installed: [] },
       skills: { installed: [] },
+      budgets: {
+        scheduledTasksDefault: null,
+        scheduledTasksSyncPending: false,
+      },
     });
     mockUseUser.mockReturnValue({
       user: {

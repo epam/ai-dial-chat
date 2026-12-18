@@ -726,6 +726,34 @@ describe('ScheduledTaskDetailView', () => {
       ).toBeNull();
     });
 
+    it('holds one placeholder field per Details row, the budget row included', () => {
+      renderLoading();
+
+      /* Placeholder fields are inert and aria-hidden, so they are counted from the inert wrapper of each busy region. */
+      /* eslint-disable testing-library/no-node-access -- see above */
+      const fieldCounts = Array.from(
+        document.body.querySelectorAll('[aria-busy="true"]'),
+      ).map(
+        (region) =>
+          region.querySelector(':scope > [aria-hidden="true"]')?.children
+            .length,
+      );
+      /* eslint-enable testing-library/no-node-access */
+      expect(fieldCounts).toContain(5);
+    });
+
+    it('shows the budget row with its value once the task has loaded', () => {
+      render(
+        buildLoaded({
+          labels: { ...labels, budgetLabel: 'Budget' },
+          budget: { title: 'Personal', costObject: 'ORG' },
+        }),
+      );
+
+      expect(screen.getByText('Budget')).toBeTruthy();
+      expect(screen.getByText('Personal')).toBeTruthy();
+    });
+
     it('renders the header actions disabled, and the Active switch disabled and off, while loading', () => {
       renderLoading({
         onStartNow: vi.fn(),

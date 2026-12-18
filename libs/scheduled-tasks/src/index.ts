@@ -80,6 +80,14 @@ export {
 } from './utils/calendar-value';
 export { hasScheduledTaskFormChanges } from './utils/scheduled-task-form-values';
 export { ScheduledTaskRepeat } from './types/scheduled-task-schedule';
+export type {
+  ScheduledTaskBudgetClassNames,
+  ScheduledTaskBudgetColors,
+  ScheduledTaskBudgetDisplay,
+  ScheduledTaskBudgetLabels,
+  ScheduledTaskBudgetOption,
+  ScheduledTaskCreateFormBudget,
+} from './models/scheduled-task-budget-props';
 export { ScheduledTaskDetailView } from './components/ScheduledTaskDetailView/ScheduledTaskDetailView';
 export type {
   ScheduledTaskDetailViewProps,

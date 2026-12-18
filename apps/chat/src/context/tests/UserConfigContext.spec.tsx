@@ -60,6 +60,7 @@ const fullConfig = {
   deployments: { installed: ['dep-1'] },
   prompts: { installed: ['Work/AI/summarize'] },
   skills: { installed: ['skills/my-bucket/revenue-skill'] },
+  budgets: { scheduledTasksDefault: null, scheduledTasksSyncPending: false },
 };
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -231,6 +232,10 @@ describe('UserConfigContext', () => {
           deployments: { installed: [] },
           prompts: { installed: [] },
           skills: { installed: [] },
+          budgets: {
+            scheduledTasksDefault: null,
+            scheduledTasksSyncPending: false,
+          },
         });
         await refetchPromise;
       });
