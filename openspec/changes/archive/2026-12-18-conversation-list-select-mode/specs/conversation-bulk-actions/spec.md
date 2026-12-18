@@ -25,7 +25,7 @@ The item SHALL carry `disabled: true` when `isSelectDisabled` is `true`. `Conver
 
 A new hook `apps/chat/src/hooks/conversation-panel/useConversationBulkActions.tsx` SHALL own:
 
-- `isSelectionMode` state, plus `enterSelectionMode` and `handleSelectionModeChange` (stable `useCallback`s);
+- `isSelectionMode` state and the pending `initialSelectedIds`, plus `enterSelectionMode(id?)` and `handleSelectionModeChange(isOn, ids?)` (stable `useCallback`s; see change `conversation-select-mode-entry-points`);
 - `selectionActions: ConversationSelectionAction[]`, `useMemo`-stable while its inputs are unchanged;
 - the bulk delete confirmation state (`useAsyncConfirmDialog` from `@epam/ai-dial-chat-hooks/conversation`), its confirm and cancel handlers, and the dialog labels.
 
@@ -71,13 +71,13 @@ A scheduled-task row deletes or exports the conversation id the row carries, as 
 
 ### Requirement: Bulk delete is confirmed and reports its outcome
 
-The bulk delete dialog SHALL be the shared `DeleteConfirmationDialog` (`@epam/ai-dial-chat-shared`) that single delete uses, rendered by `ConversationPanelOverlays` (`apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx`), so it shows the count card, the titles of the conversations to delete (the dialog caps the list and adds "… and N more") and the "Cannot be undone" bullet itself. Its inputs:
+The bulk delete dialog SHALL be the shared `DeleteConfirmationDialog` (`@epam/ai-dial-chat-shared`) that single delete uses, rendered by `ConversationPanelOverlays` (`apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx`), so it shows the titles of the conversations to delete (the dialog caps the list and adds "… and N more") and the "Cannot be undone" bullet itself. The title already states the count, so the dialog passes `isCountHidden` and shows no count card above the message (`DeleteConfirmationView` gains that optional prop; a single name still gets its card). Its inputs:
 
 - `names`: the titles of the applicable conversations;
 - title `t(ConversationPanelI18nKeys.SelectionDeleteConfirmTitle, { count })` ("Delete {{count}} chat" / "Delete {{count}} chats");
 - `message`: `t(ConversationPanelI18nKeys.SelectionDeleteConfirmDescription)` ("The selected chats will be permanently deleted.");
 - `consequences`: when `skipped > 0`, one bullet `t(ConversationPanelI18nKeys.SelectionDeleteSkipped, { count: skipped })` ("{{count}} selected chat can't be deleted and will be kept." / "… chats …"), listed before "Cannot be undone";
-- `labels`: those of `useDeleteConfirmationLabels` (confirm `ButtonsI18nKeys.Delete`, cancel `ButtonsI18nKeys.Cancel`, deleting status `BasicI18nKeys.DeletingStatus`) with `itemCount` replaced by `t(ConversationPanelI18nKeys.SelectionDeleteItemCount, { count })` ("{{count}} chat" / "{{count}} chats");
+- `labels`: those of `useDeleteConfirmationLabels` (confirm `ButtonsI18nKeys.Delete`, cancel `ButtonsI18nKeys.Cancel`, deleting status `BasicI18nKeys.DeletingStatus`), unchanged;
 - `isLoading` while the request runs. Cancel and every dismissal are ignored while loading, as in Delete all.
 
 On confirm the hook SHALL call `ConversationsContext.deleteConversations(ids)` and then:
@@ -118,10 +118,11 @@ In both the partial and success cases, if `panelActiveConversationId` matches (`
 2. Call the server-api wrapper `deleteConversations` (see `bulk-conversation-deletion-api`) for each chunk **sequentially**, so one bulk action never fans out more than one upstream request at a time.
 3. Merge the chunk results by summing `requested`, `deleted` and `alreadyAbsent`, and concatenating `failed`. A chunk that throws SHALL count each of its ids as `{ id, code: 'UNKNOWN' }`.
 4. Clear the draft (`draftStore`) of every id not in `failed`.
-5. Unless `isTotalDeletionFailure(merged)`, `await refreshConversations()`, as `deleteAllConversations` does.
-6. Return the merged result.
+5. Remove from the local list every row whose id is not in `failed` (matched with `conversationIdsMatch`) and call `forgetTitle` for it, so a refetch that fails or returns a stale list cannot leave a deleted chat visible. Skip this when the viewed scope changed during the requests.
+6. Unless `isTotalDeletionFailure(merged)` (a thrown chunk still refreshes, because its outcome is unknown), `await refreshConversations()` to reconcile, as `deleteAllConversations` does.
+7. Return the merged result.
 
-The ids it receives are context conversation ids (`ConversationListItemDto.id`), which are the DIAL resource ids `conversations/{bucket}/{path}` the endpoint expects. The value SHALL be added to the memoized context value, and its `useCallback` deps SHALL be `[refreshConversations, draftStore]`.
+The ids it receives are context conversation ids (`ConversationListItemDto.id`), which are the DIAL resource ids `conversations/{bucket}/{path}` the endpoint expects. The value SHALL be added to the memoized context value, and its `useCallback` deps SHALL be `[refreshConversations, draftStore, forgetTitle]`.
 
 The batching and merging are pure logic over DIAL Core results, so they live in `libs/chat-hooks/src/conversation/conversation-list.ts` next to `isTotalDeletionFailure`, not in the app: `MAX_DELETE_CONVERSATIONS_BATCH` (100), `toDeletionBatches(ids, size?)`, `toFailedDeletionResult(ids)` and `mergeDeletionResults(results)`. The context only sequences the requests and owns the drafts and the refresh.
 
@@ -144,7 +145,6 @@ The strings the app already has SHALL be reused, not duplicated: `ButtonsI18nKey
 - `conversationPanel.selection.exit`
 - `conversationPanel.selection.actionsLabel`
 - `conversationPanel.selection.unavailable`
-- `conversationPanel.selection.deleteItemCount` (`_one` / `_other`)
 - `conversationPanel.selection.deleteConfirmTitle` (`_one` / `_other`)
 - `conversationPanel.selection.deleteConfirmDescription`
 - `conversationPanel.selection.deleteSkipped` (`_one` / `_other`)
@@ -174,7 +174,7 @@ Select mode SHALL NOT be gated by `ENABLED_FEATURES` / `ENABLED_FEATURES_ROLES`.
 Tests SHALL use role, label and text queries and cover:
 
 - `apps/chat/src/hooks/conversation-panel/tests/useConversationBulkActions.spec.tsx`: action list with and without export hidden; `isApplicable` for owned, shared, published and read-only rows; export calling `exportSelected` with context ids and leaving the mode; delete success, partial and total failure; navigation when the open chat is deleted; the skipped count;
-- `apps/chat/src/context/tests/ConversationsContext.deleteConversations.spec.tsx`: dedup, 100-id chunking in sequence, merge, a thrown chunk counted as `UNKNOWN`, draft cleanup, no refresh on total failure;
+- `apps/chat/src/context/tests/ConversationsContext.deleteConversations.spec.tsx`: dedup, 100-id chunking in sequence, merge, a thrown chunk counted as `UNKNOWN`, draft cleanup, deleted rows dropped (and failed rows kept) when the refresh rejects, no refresh on total failure;
 - `apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.selection.spec.tsx`: Select menu item enabling and disabling, entering the mode, the dialog flow end to end with mocked context;
 - the existing `ConversationPanelView.header-menu.spec.tsx` updated for the new first menu item (see the `conversation-panel-header-menu` delta).
 

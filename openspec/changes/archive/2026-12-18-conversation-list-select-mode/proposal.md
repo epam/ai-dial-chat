@@ -50,7 +50,7 @@ The backend already supports the middle ground: `POST /api/v1/conversations/dele
 - `ConversationPanel` (the older standalone lib panel the app no longer renders) does not get select mode; only `ConversationList`, `ConversationListHeader` and `ConversationListSection` do.
 - No bulk **export with attachments** (`.dial` ZIP of several chats). The existing export-all spec rules it out too. Possible follow-up.
 - No other bulk actions (pin, share, move to project, unshare). The descriptor API makes them a host-only follow-up.
-- No Shift+click range selection, no long-press entry on touch, no keyboard shortcut to enter the mode.
+- No Shift+click range selection and no keyboard shortcut to enter the mode. Row-menu Select and long-press entry are added by `conversation-select-mode-entry-points`.
 - No selection of pinned **projects** or of chats nested under a pinned project.
 - No backend change: `POST /api/v1/conversations/deletions` and the export endpoints are used as they are.
 

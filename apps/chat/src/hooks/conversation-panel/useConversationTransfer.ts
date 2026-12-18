@@ -114,6 +114,7 @@ export const useConversationTransfer = () => {
         showWarningNotification({
           message: t(ConversationExportI18nKeys.WarningConversationsSkipped, {
             names: formatTransferNameList(event.names ?? [], t),
+            count: event.names?.length ?? 0,
           }),
         });
         return;
@@ -294,6 +295,7 @@ export const useConversationTransfer = () => {
           code === ConversationTransferWarningCode.ConversationSkipped
             ? t(ConversationExportI18nKeys.WarningConversationsSkipped, {
                 names: formatTransferNameList(names ?? [], t),
+                count: names?.length ?? 0,
               })
             : t(ConversationExportI18nKeys.WarningAttachmentSkipped),
       }),

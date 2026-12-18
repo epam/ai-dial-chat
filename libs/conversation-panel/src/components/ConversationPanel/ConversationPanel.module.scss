@@ -34,6 +34,17 @@
 }
 
 /*
+ * A long touch on a row asks for select mode; iOS would answer it with its own
+ * link preview. Only touch-first devices get this, so a desktop keeps its
+ * right-click menu and text selection.
+ */
+@media (pointer: coarse) {
+  .row {
+    -webkit-touch-callout: none;
+  }
+}
+
+/*
  * The ⋮ trigger is a sibling of the row button, not a child, so hovering it
  * takes `:hover` off the button. The row highlight follows the row (`li`)
  * instead and stays while the trigger is hovered.

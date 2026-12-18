@@ -187,6 +187,8 @@ export interface RowRendererData {
   selectedIds?: ReadonlySet<string>;
   /** Called with the conversation `id` when a row is toggled in select mode. */
   onToggleSelected?: (id: string) => void;
+  /** Called with the conversation `id` when a touch is held on a row outside select mode. */
+  onRowLongPress?: (id: string) => void;
   /** Called when the user drops a conversation row onto a target position. */
   onDrop: (
     targetId: string,

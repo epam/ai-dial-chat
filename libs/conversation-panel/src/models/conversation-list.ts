@@ -199,6 +199,8 @@ export interface ConversationListProps {
   selectedIds?: ReadonlySet<string>;
   /** Called with the conversation `id` when a row is toggled in select mode. */
   onToggleSelected?: (id: string) => void;
+  /** Called with the conversation `id` when a touch is held on a row outside select mode. Pass a referentially stable function: the list is memoized. Rows recognise nothing when absent. */
+  onRowLongPress?: (id: string) => void;
   /** Style overrides for colors, typography and the row icon badge. */
   styles?: ConversationListStyles;
   /** `id` of the list root, for a header's `aria-controls` to reference. */

@@ -1176,7 +1176,8 @@ import { ConfirmationPopupVariant } from '@epam/ai-dial-ui-kit';
 The delete confirmation body every delete surface shows, built on
 [`ConfirmationView`](#confirmationview). Pass `names`: one name goes in a
 neutral `ResourceSummary` card (red with `identityVariant={ConfirmationPopupVariant.Danger}`), with the optional `icon` and `typeLabel`;
-several are counted in the card (`labels.itemCount`) and listed under the
+several are counted in the card (`labels.itemCount`, or left out with
+`isCountHidden` when the title already states the count) and listed under the
 message, up to `maxListedNames` (10), with the rest summed up by
 `labels.moreItems`. `consequences` are listed before the final
 `labels.cannotBeUndone` bullet. Use it bare where a host owns the dialog frame,

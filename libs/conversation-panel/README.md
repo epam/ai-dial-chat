@@ -428,6 +428,30 @@ While the mode is on:
 - The library never clears the selection or leaves the mode after an action; the
   host does that by setting `isSelectionMode` to `false`.
 
+To start the mode with rows already picked, for example from a row's own menu,
+pass `initialSelectedIds` together with `isSelectionMode={true}`. The ids are
+applied once each time the mode turns on, before the first paint; changing the
+prop while the mode is on does nothing, an id missing from `conversations` is
+dropped, and leaving the mode empties the selection, so the next entry without
+ids starts with nothing picked. `onSelectionModeChange` has the signature
+`(isSelectionMode: boolean, initialSelectedIds?: string[]) => void`: Exit and
+Escape call it with `false` alone, and the host applies a `true` request by
+storing the ids and passing them back as `initialSelectedIds`.
+
+A long touch on a conversation row is a second way in, for touch screens. Outside
+select mode, a touch that stays on a row for 500 ms without moving more than
+10 px calls `onSelectionModeChange(true, [id])`, so a host that applies it as
+above starts the mode with that row picked. The gesture works only while the host
+could start the mode: `selectionActions` is non-empty, `isLoading` is not
+`true` and the mode is off. Touch pointers only: a held mouse button, a pen and
+a keyboard do nothing. The click or context menu the browser then sends for that
+touch is swallowed, so the held row neither opens nor shows its link menu, and
+the same touch cannot toggle the row it has just picked. A scroll, a tap or the
+start of a drag cancels the hold. The gesture is a shortcut: offer the same entry
+from the row's own menu with the callback above, and do not rely on it alone.
+Ctrl, Cmd and Shift clicks never enter select mode, because rows are links
+and those modifiers open them in a new tab or window.
+
 New labels (all optional, with English defaults): `selectAllLabel`
 (`'Select all'`), `selectedCountLabel` (a function of the count; default `'N selected'`),
 `exitSelectionLabel` (`'Cancel selection'`), `selectionActionsLabel`
@@ -446,7 +470,8 @@ those rows.
 `ConversationList` renders select mode too, for a host that composes it without
 `ConversationListSection`. It takes `isSelectionMode`, `selectedIds` (a
 `ReadonlySet<string>` of conversation ids) and `onToggleSelected(id)`, and the host
-keeps the selection itself. The header, the Select all control and the action bar
+keeps the selection itself. Its optional `onRowLongPress(id)` is the long-press
+callback described above; pass a stable function, as the list is memoized. The header, the Select all control and the action bar
 belong to the section.
 
 ### Pinned projects

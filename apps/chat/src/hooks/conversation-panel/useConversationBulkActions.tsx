@@ -70,6 +70,8 @@ export const useConversationBulkActions = ({
   const { showSuccessNotification, showErrorNotification } = useNotification();
   const deleteConfirmationLabels = useDeleteConfirmationLabels();
   const [isSelectionMode, setIsSelectionMode] = useState(false);
+  /* Panel ids the section picks when the mode turns on; cleared when it turns off. */
+  const [initialSelectedIds, setInitialSelectedIds] = useState<string[]>();
   const {
     pending,
     isPending: isDeletePending,
@@ -80,7 +82,19 @@ export const useConversationBulkActions = ({
     confirm: confirmDeleteDialog,
   } = useAsyncConfirmDialog<PendingBulkDelete>();
 
-  const enterSelectionMode = useCallback(() => setIsSelectionMode(true), []);
+  /*
+   * Also used as a menu item's click handler, which passes the event: only a
+   * string counts as a conversation id.
+   */
+  const enterSelectionMode = useCallback((id?: string) => {
+    setInitialSelectedIds(typeof id === 'string' ? [id] : undefined);
+    setIsSelectionMode(true);
+  }, []);
+
+  const leaveSelectionMode = useCallback(() => {
+    setInitialSelectedIds(undefined);
+    setIsSelectionMode(false);
+  }, []);
 
   const handleExport = useCallback(
     (items: ConversationItem[]) => {
@@ -90,9 +104,9 @@ export const useConversationBulkActions = ({
       });
       void exportSelected(conversations);
       /* The queue is the progress record; staying in the mode would invite a second export. */
-      setIsSelectionMode(false);
+      leaveSelectionMode();
     },
-    [exportSelected, toContextId],
+    [exportSelected, toContextId, leaveSelectionMode],
   );
 
   /* The same rule that decides whether a row's own menu offers Delete. */
@@ -142,7 +156,17 @@ export const useConversationBulkActions = ({
     ];
   }, [isConversationExportHidden, handleExport, canDelete, handleDelete, t]);
 
-  const handleSelectionModeChange = setIsSelectionMode;
+  const handleSelectionModeChange = useCallback(
+    (isOn: boolean, ids?: string[]) => {
+      if (!isOn) {
+        leaveSelectionMode();
+        return;
+      }
+      setInitialSelectedIds(ids);
+      setIsSelectionMode(true);
+    },
+    [leaveSelectionMode],
+  );
 
   const handleConfirmDelete = useCallback(async () => {
     await confirmDeleteDialog(
@@ -180,7 +204,7 @@ export const useConversationBulkActions = ({
             count: result.deleted + result.alreadyAbsent,
           }),
         });
-        setIsSelectionMode(false);
+        leaveSelectionMode();
       },
       () => t(ConversationPanelI18nKeys.SelectionDeleteError),
     );
@@ -191,6 +215,7 @@ export const useConversationBulkActions = ({
     navigate,
     showErrorNotification,
     showSuccessNotification,
+    leaveSelectionMode,
     t,
   ]);
 
@@ -199,20 +224,12 @@ export const useConversationBulkActions = ({
     closeDeleteDialog();
   }, [isDeleting, closeDeleteDialog]);
 
-  const deleteLabels = useMemo(
-    () => ({
-      ...deleteConfirmationLabels,
-      itemCount: (count: number) =>
-        t(ConversationPanelI18nKeys.SelectionDeleteItemCount, { count }),
-    }),
-    [deleteConfirmationLabels, t],
-  );
-
   const deleteCount = pending?.ids.length ?? 0;
   const skippedCount = pending?.skippedCount ?? 0;
 
   return {
     isSelectionMode,
+    initialSelectedIds,
     enterSelectionMode,
     handleSelectionModeChange,
     selectionActions,
@@ -233,7 +250,7 @@ export const useConversationBulkActions = ({
               }),
             ]
           : [],
-      labels: deleteLabels,
+      labels: deleteConfirmationLabels,
       onConfirm: handleConfirmDelete,
       onClose: handleCloseDelete,
     },

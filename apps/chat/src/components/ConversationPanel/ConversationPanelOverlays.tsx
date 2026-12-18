@@ -194,6 +194,7 @@ const ConversationPanelOverlays: FC<ConversationPanelOverlaysProps> = ({
         open={bulkDelete.isOpen}
         title={bulkDelete.title}
         names={bulkDelete.names}
+        isCountHidden
         message={bulkDelete.message}
         consequences={bulkDelete.consequences}
         labels={bulkDelete.labels}

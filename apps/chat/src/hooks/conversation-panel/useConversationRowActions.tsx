@@ -24,6 +24,7 @@ import {
 import {
   IconCopy,
   IconDownload,
+  IconListCheck,
   IconPencilMinus,
   IconPin,
   IconPinnedFilled,
@@ -75,6 +76,8 @@ interface UseConversationRowActionsParams {
   isConversationsPublishingEnabled: boolean;
   isConversationExportHidden: boolean;
   onDuplicateReadonly: (() => void) | undefined;
+  /** Turns select mode on with the given conversation picked. */
+  enterSelectionMode: (id: string) => void;
   exportSingle: ReturnType<typeof useConversationTransfer>['exportSingle'];
   openDeleteDialog: EditDialogs['openDeleteDialog'];
   openRenameDialog: EditDialogs['openRenameDialog'];
@@ -108,6 +111,7 @@ export const useConversationRowActions = ({
   isConversationsPublishingEnabled,
   isConversationExportHidden,
   onDuplicateReadonly,
+  enterSelectionMode,
   exportSingle,
   openDeleteDialog,
   openRenameDialog,
@@ -125,7 +129,8 @@ export const useConversationRowActions = ({
   const navigate = useNavigate();
   const { showErrorNotification } = useNotification();
   const { notifyOperationSuccess } = useOperationNotification();
-  const { pinConversation, duplicateConversation } = useConversations();
+  const { pinConversation, duplicateConversation, isLoading } =
+    useConversations();
 
   /* Read by row actions at click time, so `getActions` keeps its identity
    across navigation and the panel does not rebuild every row's menu. */
@@ -133,6 +138,19 @@ export const useConversationRowActions = ({
   useEffect(() => {
     panelActiveConversationIdRef.current = panelActiveConversationId;
   }, [panelActiveConversationId]);
+
+  /*
+   * Read at menu-open time, like the active id: select mode lists exactly
+   * these rows, so a chat outside them (one nested under a pinned project)
+   * must not offer Select, and Select is off while the list loads. Refs keep
+   * `getActions` stable as the list and the loading flag change.
+   */
+  const selectableIdsRef = useRef(conversations);
+  const isLoadingRef = useRef(isLoading);
+  useEffect(() => {
+    selectableIdsRef.current = conversations;
+    isLoadingRef.current = isLoading;
+  }, [conversations, isLoading]);
 
   /*
    * The row's kebab trigger, captured whenever its menu opens. Every overlay
@@ -352,6 +370,26 @@ export const useConversationRowActions = ({
         ],
       };
 
+      const selectActions = selectableIdsRef.current.some(
+        ({ id }) => id === panelItem.id,
+      )
+        ? [
+            {
+              key: 'select',
+              label: t(ButtonsI18nKeys.Select),
+              icon: (
+                <IconListCheck
+                  size={DIAL_ICON_SIZE.MD}
+                  className="text-secondary"
+                  stroke={DIAL_KIT_ICON_STROKE}
+                />
+              ),
+              disabled: isLoadingRef.current,
+              onClick: () => enterSelectionMode(panelItem.id),
+            } satisfies DropdownItem,
+          ]
+        : [];
+
       const exportActions = isConversationExportHidden ? [] : [exportAction];
       const duplicateActions = isModelHidden ? [] : [duplicateAction];
 
@@ -360,6 +398,7 @@ export const useConversationRowActions = ({
           pinAction,
           ...duplicateActions,
           ...exportActions,
+          ...selectActions,
         ];
         if (rawItem?.sharedWithMe) {
           readonlyActions.push({
@@ -519,6 +558,7 @@ export const useConversationRowActions = ({
               },
             ]
           : []),
+        ...selectActions,
         {
           key: 'delete',
           label: t(ButtonsI18nKeys.Delete),
@@ -549,6 +589,7 @@ export const useConversationRowActions = ({
       getPublishHistory,
       navigate,
       onDuplicateReadonly,
+      enterSelectionMode,
       notifyOperationSuccess,
       showErrorNotification,
       exportSingle,

@@ -65,6 +65,7 @@ export const RowRenderer = ({
   isSelectionMode = false,
   selectedIds,
   onToggleSelected,
+  onRowLongPress,
 }: RowComponentProps<RowRendererData>) => {
   const row = rows[index];
   /* Projects and their chats are not selectable: they stay in place, dimmed and out of the tab order. */
@@ -240,6 +241,7 @@ export const RowRenderer = ({
         isSelectionMode={isSelectionMode}
         isSelected={selectedIds?.has(row.item.id) ?? false}
         onToggleSelected={onToggleSelected}
+        onLongPress={onRowLongPress}
         rowGroupKey={row.groupKey}
         rows={draggingId != null ? rows : undefined}
         draggingId={draggingId}

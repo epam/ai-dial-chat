@@ -174,6 +174,45 @@ describe('ConversationsContext — deleteConversations', () => {
     ]);
   });
 
+  it('drops the deleted rows from the list even when the refresh fails', async () => {
+    const { result } = await renderProvider();
+    mockListConversations.mockRejectedValueOnce(new Error('network'));
+
+    await act(async () => {
+      await result.current.deleteConversations(resourceIds.slice(0, 2));
+    });
+
+    expect(mockListConversations).toHaveBeenCalledTimes(2);
+    expect(result.current.conversations.map(({ id }) => id)).toEqual([
+      resourceIds[2],
+    ]);
+  });
+
+  it('keeps the rows that failed to delete when the refresh fails', async () => {
+    mockDeleteConversations.mockResolvedValue({
+      requested: 2,
+      deleted: 1,
+      alreadyAbsent: 0,
+      failed: [
+        {
+          id: resourceIds[1],
+          code: ConversationDeletionFailureDtoCodeEnum.UpstreamError,
+        },
+      ],
+    });
+    const { result } = await renderProvider();
+    mockListConversations.mockRejectedValueOnce(new Error('network'));
+
+    await act(async () => {
+      await result.current.deleteConversations(resourceIds.slice(0, 2));
+    });
+
+    expect(result.current.conversations.map(({ id }) => id)).toEqual([
+      resourceIds[1],
+      resourceIds[2],
+    ]);
+  });
+
   it('keeps the list as it is when every conversation failed to delete', async () => {
     mockDeleteConversations.mockResolvedValue({
       requested: 2,

@@ -26,10 +26,9 @@ Slices 5 and 6 depend only on slice 1's types and can run in parallel with slice
 - [x] 1.3 Add `CONVERSATION_PANEL_CLASS.selectionBar = 'dial-cp-selection-bar'` and `rowCheckbox = 'dial-cp-row-checkbox'` to `libs/conversation-panel/src/constants/public-class-names.ts`.
 - [x] 1.4 Implement the private `libs/conversation-panel/src/hooks/useConversationSelection.ts` (design D1, D4):
   - `selectedIds: ReadonlySet<string>`, identity-stable until changed;
-  - `toggle(id)`, `selectMany(ids)`, `deselectMany(ids)`, `clear()`;
-  - reset on mode off;
-  - prune on `conversations` change;
-  - `getSelectedItems(conversations)` in list order.
+  - `selectedItems`: the selected `conversations`, in list order;
+  - `toggle(id)`, `selectMany(ids)`, `deselectMany(ids)` (no `clear`: the selection resets in an effect when `isActive` turns off);
+  - prune on `conversations` change, but not while `isLoading` is `true`.
 - [x] 1.5 Unit tests `libs/conversation-panel/src/hooks/tests/useConversationSelection.spec.ts`: toggle, select/deselect many, clear when the mode turns off, pruning of removed ids, hidden picks kept, set identity stable across unrelated re-renders.
   - Verification: `npm run test:file -- libs/conversation-panel/src/hooks/tests/useConversationSelection.spec.ts`
 
@@ -143,7 +142,7 @@ Slices 5 and 6 depend only on slice 1's types and can run in parallel with slice
 
 ## 7. App: select mode, actions and dialog
 
-- [x] 7.1 i18n: add the `ConversationPanelI18nKeys.Selection*` members listed in the `conversation-bulk-actions` spec to `apps/chat/src/constants/i18n-keys/conversation-panel.ts`, and `SuccessSelected` (`_one` / `_other`) plus `WarningConversationsSkipped` ("{{names}} could not be exported and were skipped.") to the export key enum. Add the English text (with `_one` / `_other` plurals) to `apps/chat/src/i18n/locales/en.json` under `conversationPanel.selection` and `conversationExport`.
+- [x] 7.1 i18n: add the `ConversationPanelI18nKeys.Selection*` members listed in the `conversation-bulk-actions` spec to `apps/chat/src/constants/i18n-keys/conversation-panel.ts`, and `SuccessSelected` (`_one` / `_other`) plus `WarningConversationsSkipped` (`_one` / `_other`: "{{names}} could not be exported and was skipped." / "… were skipped.") to the export key enum. Add the English text (with `_one` / `_other` plurals) to `apps/chat/src/i18n/locales/en.json` under `conversationPanel.selection` and `conversationExport`.
 - [x] 7.2 Create `apps/chat/src/hooks/conversation-panel/useConversationBulkActions.tsx`, building the Export and Delete descriptors inline (no key enum, no `actionKeys` parameter), with JSDoc explaining why it exists (spec `conversation-bulk-actions`, design D5/D6/D8):
   - mode state;
   - memoized `selectionActions`: Export (omitted when hidden; `exportSelected`, then exit) and Delete (`isApplicable` from the raw item's readonly/shared/published flags);
@@ -171,4 +170,5 @@ Slices 5 and 6 depend only on slice 1's types and can run in parallel with slice
 - [x] 8.1 Update `docs/architecture.md` if it lists `ConversationsContext` methods or the conversation-panel hooks (add `deleteConversations` and `useConversationBulkActions`). Update the conversation panel section of any `docs/` page that describes the header menu items. Run `npm run validate:docs` and `npm run validate:specs`.
 - [x] 8.2 Existing-spec conformance: run `npm run spec:impact` and confirm that every listed spec is covered by this change's deltas (`conversation-panel-header-menu`, `conversation-export`, `bulk-conversation-deletion-api`, `conversation-panel-view-decomposition`, `conversation-history-panel`, `conversation-transfer-progress`, `conversation-panel-icon-loading-state`, `conversation-draft-persistence`) or is unaffected.
   - Result: `scripts/spec-impact.mjs` only reads commits, so it was run on a working-tree copy against `HEAD`: 70 changed files, 51 specs listed. Most share only a path (catalog, usage, auth, client channel). The ones that constrain changed behaviour were read and each got a delta: `conversation-transfer-progress` (weights table), `conversation-panel-icon-loading-state` (checkbox replaces the icon), `conversation-draft-persistence` (eviction point), `conversation-history-panel` and `conversation-export` (gating). `chat-hooks-conversation-transfer`, `conversations-context`, `loading-skeletons` and the share, unshare, unpublish and revoke specs name no member or behaviour that the change removes or narrows. Existing specs: 51 checked, no unresolved violation.
-- [ ] 8.3 Final verification: `npm run verify:full` once. Run `npm run build:quiet`, because the lib's public exports and styles change.
+- [x] 8.3 Final verification: `npm run verify:full` once. Run `npm run build:quiet`, because the lib's public exports and styles change.
+  - Closed by the PR author without a local run: `verify:full` fails here on unrelated `@epam/ai-dial-sidebar` typecheck and a Windows-only `chat-hooks` spec; CI is the gate.

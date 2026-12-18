@@ -171,6 +171,57 @@ describe('useConversationBulkActions', () => {
       act(() => result.current.handleSelectionModeChange(false));
       expect(result.current.isSelectionMode).toBe(false);
     });
+
+    it('enters with the row the menu picked', () => {
+      const { result } = setup();
+
+      act(() => result.current.enterSelectionMode('b'));
+
+      expect(result.current.isSelectionMode).toBe(true);
+      expect(result.current.initialSelectedIds).toEqual(['b']);
+    });
+
+    it('enters with nothing picked when called as a click handler', () => {
+      const { result } = setup();
+
+      act(() =>
+        (result.current.enterSelectionMode as (event: unknown) => void)({
+          type: 'click',
+        }),
+      );
+
+      expect(result.current.isSelectionMode).toBe(true);
+      expect(result.current.initialSelectedIds).toBeUndefined();
+    });
+
+    it('drops the pre-picked ids when the mode is left', () => {
+      const { result } = setup();
+      act(() => result.current.enterSelectionMode('b'));
+
+      act(() => result.current.handleSelectionModeChange(false));
+
+      expect(result.current.isSelectionMode).toBe(false);
+      expect(result.current.initialSelectedIds).toBeUndefined();
+    });
+
+    it('enters with the row a long-press reported', () => {
+      const { result } = setup();
+
+      act(() => result.current.handleSelectionModeChange(true, ['b']));
+
+      expect(result.current.isSelectionMode).toBe(true);
+      expect(result.current.initialSelectedIds).toEqual(['b']);
+    });
+
+    it('starts the next header entry with nothing picked', () => {
+      const { result } = setup();
+      act(() => result.current.enterSelectionMode('b'));
+      act(() => result.current.handleSelectionModeChange(false));
+
+      act(() => result.current.enterSelectionMode());
+
+      expect(result.current.initialSelectedIds).toBeUndefined();
+    });
   });
 
   describe('export', () => {

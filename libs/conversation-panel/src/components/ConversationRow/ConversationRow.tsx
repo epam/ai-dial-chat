@@ -13,8 +13,16 @@ import {
   SkeletonVariant,
   type DropdownItem,
 } from '@epam/ai-dial-ui-kit';
-import { memo, useCallback, useMemo, type DragEvent, type FC } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  type DragEvent,
+  type FC,
+  type PointerEvent,
+} from 'react';
 import { CONVERSATION_PANEL_CLASS } from '../../constants/public-class-names';
+import { useLongPress } from '../../hooks/useLongPress';
 import { useRowActions } from '../../hooks/useRowActions';
 import { ConversationItem } from '../../models/panel-props';
 import type { NestedRowPosition } from '../../models/pinned-projects';
@@ -94,7 +102,22 @@ export interface ConversationRowProps {
   isSelected?: boolean;
   /** Called with the conversation `id` when the row is toggled in select mode. */
   onToggleSelected?: (id: string) => void;
+  /** Called with the conversation `id` when a touch stays on the row long enough to ask for select mode. Nothing is recognised when absent, in select mode and on a nested row. */
+  onLongPress?: (id: string) => void;
 }
+
+/*
+ * The ⋮ trigger sits inside the row's `li`, and its menu is portalled out of
+ * it yet still bubbles React events to it: neither may start the long-press.
+ */
+const isPressOnRowActions = (event: PointerEvent<Element>): boolean => {
+  const { target, currentTarget } = event;
+  return (
+    target instanceof Element &&
+    (target.closest('[data-row-actions]') != null ||
+      !currentTarget.contains(target))
+  );
+};
 
 const ConversationRowComponent: FC<ConversationRowProps> = ({
   item,
@@ -125,6 +148,7 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   isSelectionMode = false,
   isSelected = false,
   onToggleSelected,
+  onLongPress,
 }) => {
   /* A host's new `getActions` (e.g. a landed revoke-count lookup) still
      refreshes an open menu. */
@@ -146,6 +170,20 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   );
 
   const isIndicator = variant === ConversationRowVariant.Indicator;
+
+  /*
+   * Called before the select-mode branch on purpose: the touch that starts
+   * select mode ends on this same row, now a checkbox, and its click must not
+   * toggle the row that was just picked.
+   */
+  const isLongPressEnabled =
+    onLongPress != null && !isSelectionMode && nesting == null;
+  const { handlers: longPressHandlers, cancel: cancelLongPress } = useLongPress(
+    {
+      onLongPress: isLongPressEnabled ? () => onLongPress(item.id) : undefined,
+      shouldIgnorePress: isPressOnRowActions,
+    },
+  );
 
   const renderAvatar = () => {
     if (item.leadingIcon) {
@@ -273,6 +311,7 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   if (isSelectionMode) {
     return (
       <li
+        {...longPressHandlers}
         aria-current={isActive ? 'page' : undefined}
         className={mergeClasses('group/conversation relative', styles.row)}
       >
@@ -307,6 +346,7 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <li
+      {...longPressHandlers}
       {...nestedRowProps}
       className={mergeClasses(
         'group/conversation relative',
@@ -318,7 +358,14 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
         isDragActive && !isDragging && !isDropAllowed && 'cursor-not-allowed',
       )}
       draggable={isDragEnabled || undefined}
-      onDragStart={isDragEnabled ? () => onDragStart?.(item.id) : undefined}
+      onDragStart={
+        isDragEnabled
+          ? () => {
+              cancelLongPress();
+              onDragStart?.(item.id);
+            }
+          : undefined
+      }
       onDragEnd={isDragEnabled ? onDragEnd : undefined}
       onDragOver={
         isDragEnabled

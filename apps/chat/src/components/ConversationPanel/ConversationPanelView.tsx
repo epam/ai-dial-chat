@@ -345,6 +345,21 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   );
 
   const {
+    isSelectionMode,
+    initialSelectedIds,
+    enterSelectionMode,
+    handleSelectionModeChange,
+    selectionActions,
+    bulkDelete,
+  } = useConversationBulkActions({
+    panelActiveConversationId,
+    toContextId,
+    getRawItem,
+    isConversationExportHidden,
+    exportSelected,
+  });
+
+  const {
     rowActionsTriggerRef,
     handleMoveConversation,
     handleActionMenuOpen,
@@ -360,6 +375,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     isConversationsPublishingEnabled,
     isConversationExportHidden,
     onDuplicateReadonly,
+    enterSelectionMode,
     exportSingle,
     openDeleteDialog,
     openRenameDialog,
@@ -374,20 +390,6 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     getPublishHistory,
   });
 
-  const {
-    isSelectionMode,
-    enterSelectionMode,
-    handleSelectionModeChange,
-    selectionActions,
-    bulkDelete,
-  } = useConversationBulkActions({
-    panelActiveConversationId,
-    toContextId,
-    getRawItem,
-    isConversationExportHidden,
-    exportSelected,
-  });
-
   const handleActiveFilterChange = useCallback(
     (tab: FilterTab) => {
       onRequestedFilterChange?.();
@@ -396,11 +398,17 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     [onRequestedFilterChange, onActiveFilterChange],
   );
 
+  /* The header entry picks nothing; the menu would otherwise hand its click event over as an id. */
+  const handleEnterSelectionMode = useCallback(
+    () => enterSelectionMode(),
+    [enterSelectionMode],
+  );
+
   const panelHeaderActions = useMemo(
     () => (
       <ConversationPanelMenu
         activeConversationId={activeConversationId}
-        onSelect={enterSelectionMode}
+        onSelect={handleEnterSelectionMode}
         isSelectDisabled={isLoading || displayedConversations.length === 0}
         onExportAll={isConversationExportHidden ? undefined : handleExportAll}
         onImport={isConversationImportHidden ? undefined : handleImportClick}
@@ -408,7 +416,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     ),
     [
       activeConversationId,
-      enterSelectionMode,
+      handleEnterSelectionMode,
       isLoading,
       displayedConversations.length,
       isConversationExportHidden,
@@ -491,6 +499,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       labels={sectionLabels}
       headerActions={panelHeaderActions}
       isSelectionMode={isSelectionMode}
+      initialSelectedIds={initialSelectedIds}
       onSelectionModeChange={handleSelectionModeChange}
       selectionActions={selectionActions}
       onSelectConversation={handleSelectConversation}

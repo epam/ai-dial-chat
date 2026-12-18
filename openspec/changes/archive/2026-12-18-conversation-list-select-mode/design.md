@@ -32,7 +32,7 @@ The section already uses most of these in its search row and menus.
 - Bulk Delete and bulk Export in `apps/chat`, reusing the existing deletions endpoint and export pipeline.
 - AAA accessibility, RTL through logical properties, mobile-first layout, no new loading surface.
 
-**Non-Goals:** see proposal. In short: no `ConversationPanel` support, no ZIP bulk export, no extra actions, no range-select or long-press, no project selection, no backend change.
+**Non-Goals:** see proposal. In short: no `ConversationPanel` support, no ZIP bulk export, no extra actions, no range-select, no project selection (row-menu and long-press entry come with `conversation-select-mode-entry-points`), no backend change.
 
 ## Decisions
 

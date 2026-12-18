@@ -55,7 +55,6 @@ export enum ConversationPanelI18nKeys {
   SelectionActionsLabel = 'conversationPanel.selection.actionsLabel',
   SelectionUnavailable = 'conversationPanel.selection.unavailable',
   SelectionDeleteConfirmTitle = 'conversationPanel.selection.deleteConfirmTitle',
-  SelectionDeleteItemCount = 'conversationPanel.selection.deleteItemCount',
   SelectionDeleteConfirmDescription = 'conversationPanel.selection.deleteConfirmDescription',
   SelectionDeleteSkipped = 'conversationPanel.selection.deleteSkipped',
   SelectionDeleteError = 'conversationPanel.selection.deleteError',

@@ -92,6 +92,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
     isSelectionMode = false,
     selectedIds,
     onToggleSelected,
+    onRowLongPress,
     styles,
     id,
     className,
@@ -706,6 +707,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
         isSelectionMode,
         selectedIds,
         onToggleSelected,
+        onRowLongPress,
       }),
       [
         virtualRows,
@@ -751,6 +753,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
         isSelectionMode,
         selectedIds,
         onToggleSelected,
+        onRowLongPress,
       ],
     );
 

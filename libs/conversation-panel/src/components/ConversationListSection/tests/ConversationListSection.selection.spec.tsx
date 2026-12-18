@@ -1,8 +1,24 @@
 import { FilterTab } from '@epam/ai-dial-chat-shared';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ComponentType } from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { LONG_PRESS_DELAY_MS } from '../../../hooks/useLongPress';
 import type { ConversationListSectionProps } from '../../../models/conversation-list-section';
 import type { ConversationSelectionAction } from '../../../models/conversation-selection';
 import type { ConversationItem } from '../../../models/panel-props';
@@ -48,12 +64,13 @@ const makeActions = () => {
 };
 
 interface HarnessProps extends Partial<ConversationListSectionProps> {
-  onModeChange?: (isOn: boolean) => void;
+  onModeChange?: (isOn: boolean, initialSelectedIds?: string[]) => void;
 }
 
 /* Plays the host: it owns the mode flag and applies what the section asks for. */
 const Harness = ({ onModeChange, ...props }: HarnessProps) => {
   const [isOn, setIsOn] = useState(props.isSelectionMode ?? true);
+  const [pickedIds, setPickedIds] = useState(props.initialSelectedIds);
   return (
     <>
       <button type="button" onClick={() => setIsOn(true)}>
@@ -66,9 +83,11 @@ const Harness = ({ onModeChange, ...props }: HarnessProps) => {
         headerActions={<button type="button">Host menu</button>}
         {...props}
         isSelectionMode={isOn}
-        onSelectionModeChange={(next) => {
-          onModeChange?.(next);
-          setIsOn(next);
+        initialSelectedIds={pickedIds}
+        onSelectionModeChange={(...args) => {
+          onModeChange?.(...args);
+          setPickedIds(args[1]);
+          setIsOn(args[0]);
         }}
       />
     </>
@@ -162,6 +181,27 @@ describe('ConversationListSection — select mode', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Export', 'Delete']);
+  });
+
+  it('starts with the rows the host pre-picked', () => {
+    renderSection({ initialSelectedIds: ['b'] });
+
+    expect(checkboxOf(/Beta notes/).getAttribute('aria-checked')).toBe('true');
+    expect(checkboxOf(/Alpha plan/).getAttribute('aria-checked')).toBe('false');
+    expect(getCountRegion().textContent).toMatch(/1 selected/i);
+  });
+
+  it('starts empty when the mode is entered again without ids', async () => {
+    renderSection({ initialSelectedIds: ['b'] });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Cancel selection' }),
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter select mode' }),
+    );
+
+    expect(checkboxOf(/Beta notes/).getAttribute('aria-checked')).toBe('false');
   });
 
   it('hides the host header actions while the mode is on', () => {
@@ -447,6 +487,115 @@ describe('ConversationListSection — select mode', () => {
 
     rerender(<Harness selectionActions={actions} isLoading={false} />);
     expect(getCountRegion().textContent).toBe('1 selected');
+  });
+});
+
+describe('ConversationListSection — long-press entry', () => {
+  const touch = {
+    pointerType: 'touch',
+    isPrimary: true,
+    clientX: 3,
+    clientY: 3,
+  };
+  const originalPointerEvent = globalThis.PointerEvent;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    /* jsdom has no PointerEvent, so fireEvent.pointer* would drop pointerType and isPrimary. */
+    globalThis.PointerEvent = class extends MouseEvent {
+      pointerType: string;
+      isPrimary: boolean;
+
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerType = init.pointerType ?? '';
+        this.isPrimary = init.isPrimary ?? false;
+      }
+    } as typeof PointerEvent;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    globalThis.PointerEvent = originalPointerEvent;
+  });
+
+  const getRow = (name: RegExp) => screen.getByRole('button', { name });
+
+  const holdRow = (name: RegExp) => {
+    fireEvent.pointerDown(getRow(name), touch);
+    act(() => vi.advanceTimersByTime(LONG_PRESS_DELAY_MS));
+  };
+
+  it('asks for select mode with the held row, and the host starts it with that row picked', () => {
+    const onModeChange = vi.fn();
+    renderSection({ isSelectionMode: false, onModeChange });
+
+    holdRow(/Beta notes/);
+
+    expect(onModeChange).toHaveBeenCalledOnce();
+    expect(onModeChange).toHaveBeenCalledWith(true, ['b']);
+    expect(checkboxOf(/Beta notes/).getAttribute('aria-checked')).toBe('true');
+    expect(checkboxOf(/Alpha plan/).getAttribute('aria-checked')).toBe('false');
+    expect(getCountRegion().textContent).toMatch(/1 selected/i);
+  });
+
+  it('does not toggle the held row off when its touch ends on the new checkbox', () => {
+    renderSection({ isSelectionMode: false });
+
+    holdRow(/Beta notes/);
+    fireEvent.pointerUp(checkboxOf(/Beta notes/), touch);
+    fireEvent.click(checkboxOf(/Beta notes/));
+
+    expect(checkboxOf(/Beta notes/).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('does not open the held conversation', () => {
+    const onSelectConversation = vi.fn();
+    renderSection({ isSelectionMode: false, onSelectConversation });
+
+    holdRow(/Beta notes/);
+    fireEvent.pointerUp(checkboxOf(/Beta notes/), touch);
+    fireEvent.click(checkboxOf(/Beta notes/));
+
+    expect(onSelectConversation).not.toHaveBeenCalled();
+  });
+
+  it('ignores a touch that ends before the delay', () => {
+    const onModeChange = vi.fn();
+    renderSection({ isSelectionMode: false, onModeChange });
+
+    fireEvent.pointerDown(getRow(/Beta notes/), touch);
+    act(() => vi.advanceTimersByTime(LONG_PRESS_DELAY_MS - 1));
+    fireEvent.pointerUp(getRow(/Beta notes/), touch);
+    act(() => vi.advanceTimersByTime(LONG_PRESS_DELAY_MS));
+
+    expect(onModeChange).not.toHaveBeenCalled();
+  });
+
+  it('does nothing without selection actions', () => {
+    const onModeChange = vi.fn();
+    renderSection({
+      isSelectionMode: false,
+      selectionActions: [],
+      onModeChange,
+    });
+
+    holdRow(/Beta notes/);
+
+    expect(onModeChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+    ['Shift', { shiftKey: true }],
+  ])('does not start select mode on a %s click', (_name, modifier) => {
+    const onModeChange = vi.fn();
+    renderSection({ isSelectionMode: false, onModeChange });
+
+    fireEvent.click(getRow(/Beta notes/), modifier);
+
+    expect(onModeChange).not.toHaveBeenCalled();
   });
 });
 

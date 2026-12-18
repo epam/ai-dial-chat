@@ -180,8 +180,9 @@ interface ConversationsContextType {
    * Ids are deduplicated and sent in batches of at most 100, one batch after
    * another. A batch whose request throws counts each of its ids as failed, so
    * the result always covers every id. Unlike `deleteConversation` it removes
-   * nothing from the list up front: the list is re-fetched afterwards unless
-   * every id failed, and the drafts of the conversations that went are dropped.
+   * nothing from the list up front: once the results are in, the rows that did
+   * not fail leave the list and the drafts of those conversations are dropped,
+   * then the list is re-fetched unless every id failed.
    */
   deleteConversations: (
     ids: string[],
@@ -822,6 +823,7 @@ export const ConversationsProvider = ({
 
   const deleteConversations = useCallback(
     async (ids: string[]): Promise<ConversationDeletionResultDto> => {
+      const scope = viewedIdsRef.current;
       const results: ConversationDeletionResultDto[] = [];
       let hasUnknownOutcome = false;
       /* One batch at a time keeps a bulk action from fanning out upstream. */
@@ -836,12 +838,31 @@ export const ConversationsProvider = ({
       }
       const result = mergeDeletionResults(results);
 
+      const failedIds = new Set(result.failed.map(({ id }) => id));
+      const removedIds = ids.filter((id) => !failedIds.has(id));
+
       /* A conversation that failed to delete is still there, and so is its draft. */
-      if (draftStore) {
-        const failedIds = new Set(result.failed.map(({ id }) => id));
-        ids
-          .filter((id) => !failedIds.has(id))
-          .forEach((id) => draftStore.remove(id));
+      removedIds.forEach((id) => draftStore?.remove(id));
+
+      /*
+       * The refetch below reconciles the list, but it can fail without telling
+       * the caller. Drop the rows that did not fail now, and tombstone their
+       * titles, so a stale list cannot show or bring back a deleted chat.
+       */
+      if (scope === viewedIdsRef.current) {
+        const removedItems = conversationsRef.current.filter((item) =>
+          removedIds.some((id) => conversationIdsMatch(item.id, id)),
+        );
+        if (removedItems.length > 0) {
+          removedItems.forEach((item) => forgetTitle(item.id));
+          setConversations((prev) => {
+            const next = prev.filter(
+              (item) =>
+                !removedIds.some((id) => conversationIdsMatch(item.id, id)),
+            );
+            return next.length === prev.length ? prev : next;
+          });
+        }
       }
 
       /* Skip the refresh only when the server itself reported every id as failed. */
@@ -851,7 +872,7 @@ export const ConversationsProvider = ({
 
       return result;
     },
-    [refreshConversations, draftStore],
+    [refreshConversations, draftStore, forgetTitle],
   );
 
   const value = useMemo(

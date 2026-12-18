@@ -68,8 +68,13 @@ export interface ConversationListSectionProps {
   headerActions?: ReactNode;
   /** Whether select mode is on. It is active only while `selectionActions` is non-empty. Defaults to `false`. */
   isSelectionMode?: boolean;
-  /** Called with `false` when the user leaves select mode from inside the section (Exit button, Escape). The host owns the flag. */
-  onSelectionModeChange?: (isSelectionMode: boolean) => void;
+  /** Ids picked when select mode turns on, applied once per activation; a later change while the mode is on is ignored. Ids missing from `conversations` are dropped. Defaults to none. */
+  initialSelectedIds?: string[];
+  /** Called with `false` when the user leaves select mode from inside the section (Exit button, Escape), and with `true` and the pressed row's id on a long-press. The host owns the flag and passes the ids back as `initialSelectedIds`. */
+  onSelectionModeChange?: (
+    isSelectionMode: boolean,
+    initialSelectedIds?: string[],
+  ) => void;
   /** Bulk actions offered in select mode, in display order. Pass a referentially stable array: the section is memoized. */
   selectionActions?: ConversationSelectionAction[];
   /** Builds dropdown actions for a row. When absent or empty, no action trigger is rendered. */

@@ -5,7 +5,7 @@
 `ConversationListSectionProps` (`libs/conversation-panel/src/models/conversation-list-section.ts`) SHALL add:
 
 - `isSelectionMode?: boolean` — whether select mode is on. Defaults to `false`.
-- `onSelectionModeChange?: (isSelectionMode: boolean) => void` — called with `false` when the user leaves the mode from inside the section (Exit button, Escape). The host owns the flag and decides whether to apply it.
+- `onSelectionModeChange?: (isSelectionMode: boolean, initialSelectedIds?: string[]) => void` — called with `false` when the user leaves the mode from inside the section (Exit button, Escape), and with `true` and the pressed row's id on a long-press (change `conversation-select-mode-entry-points`). The host owns the flag and decides whether to apply it.
 - `selectionActions?: ConversationSelectionAction[]` — the bulk actions offered in select mode, in display order.
 
 Select mode SHALL be active only when `isSelectionMode` is `true` **and** `selectionActions` holds at least one action. Otherwise the section SHALL render exactly as it does without these props: same DOM, no selection controls, no action bar.
@@ -66,9 +66,9 @@ The lib SHALL NOT interpret `key`, and SHALL NOT know what any action does. Dele
 
 The selected ids SHALL be held by a private hook `libs/conversation-panel/src/hooks/useConversationSelection.ts` used by `ConversationListSection`. The hook is not exported from the package. It SHALL:
 
-- start empty each time select mode turns on, and clear when it turns off;
+- start with the ids of `initialSelectedIds` (empty when absent) each time select mode turns on, and clear when it turns off;
 - toggle one id, select a given list of ids, and clear;
-- drop every selected id that is no longer in `conversations`, on each `conversations` change, so a deleted or vanished chat is never passed to an action;
+- drop every selected id that is no longer in `conversations`, on each `conversations` change while `isLoading` is not `true`, so a deleted or vanished chat is never passed to an action. While `isLoading` is `true` the list may be empty or partial, so nothing is dropped and the picks of rows that return are shown again;
 - keep a selected id that is hidden by the current search or filter. A changed filter does not lose the user's picks, and the count always shows the whole selection.
 
 "Selected rows" passed to `onAction` SHALL be the `ConversationItem`s of `conversations` whose id is selected, in `conversations` order. `applicableItems` SHALL be those for which `isApplicable` returns `true` (all of them when `isApplicable` is absent).
@@ -285,11 +285,17 @@ Select mode adds no server-loaded surface. While `isLoading` is `true`, the list
 - **WHEN** the host sets `isLoading` to `true` and then back to `false` with the same conversations
 - **THEN** the skeleton shows as before, the actions are disabled meanwhile, and both rows are still selected afterwards
 
+#### Scenario: Partial list while loading
+
+- **GIVEN** two rows are selected
+- **WHEN** the host sets `isLoading` to `true` and passes an empty or shorter `conversations`, then sets `isLoading` to `false` with the full list again
+- **THEN** both rows are selected again; a selected id still missing from `conversations` once `isLoading` is `false` is dropped
+
 ### Requirement: Select mode has unit tests
 
 Tests SHALL use role, label and text queries and cover:
 
-- `libs/conversation-panel/src/hooks/tests/useConversationSelection.spec.ts`: toggle, select many, clear on mode off, pruning on `conversations` change, keeping hidden picks;
+- `libs/conversation-panel/src/hooks/tests/useConversationSelection.spec.ts`: toggle, select many, clear on mode off, pruning on `conversations` change, no pruning while `isLoading` (rows dropped and restored keep their picks), keeping hidden picks;
 - `libs/conversation-panel/src/components/ConversationListSection/tests/ConversationListSection.selection.spec.tsx`: no-op without actions, tri-state select all over a filter, row toggling without navigation, partial applicability passed to `onAction`, disabled-with-tooltip action, overflow menu with three actions, Escape and Exit calling `onSelectionModeChange(false)`, focus moves, live-region count, hidden `headerActions`, inert project rows, disabled controls while `isLoading`;
 - `libs/conversation-panel/src/components/SelectionActionBar/tests/SelectionActionBar.spec.tsx`: variants, layout, disabled states.
 

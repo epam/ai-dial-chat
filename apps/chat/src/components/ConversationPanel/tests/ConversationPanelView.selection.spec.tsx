@@ -216,6 +216,103 @@ describe('ConversationPanelView — select mode', () => {
     });
   });
 
+  describe('the row menu entry', () => {
+    const rowItem = { id: 'conv1', title: 'Chat 1' };
+    const getRowSelect = (panelItem: { id: string; title: string }) =>
+      (
+        sectionProps.current?.getActions as (item: unknown) => Array<{
+          key: string;
+          label: string;
+          disabled?: boolean;
+          onClick?: () => void;
+        }>
+      )(panelItem).find(({ key }) => key === 'select');
+
+    it('offers Select on an owned row, above Delete', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+
+      const keys = (
+        sectionProps.current?.getActions as (
+          item: unknown,
+        ) => Array<{ key: string }>
+      )(rowItem).map(({ key }) => key);
+      expect(keys.indexOf('select')).toBeGreaterThan(-1);
+      expect(keys.indexOf('select')).toBe(keys.indexOf('delete') - 1);
+      expect(getRowSelect(rowItem)?.label).toBe(SELECT_LABEL);
+    });
+
+    it('offers Select on a read-only row too', () => {
+      vi.mocked(useConversations).mockReturnValue({
+        ...baseContextValue,
+        conversations: [
+          { ...baseContextValue.conversations[0], sharedWithMe: true },
+        ],
+      } as never);
+      render(<ConversationPanelView {...defaultProps} />);
+
+      expect(getRowSelect(rowItem)).toBeTruthy();
+    });
+
+    it('turns select mode on with that row picked', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+
+      act(() => getRowSelect(rowItem)?.onClick?.());
+
+      expect(sectionProps.current?.isSelectionMode).toBe(true);
+      expect(sectionProps.current?.initialSelectedIds).toEqual(['conv1']);
+    });
+
+    it('starts the header entry with nothing picked, after a row entry', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+      act(() => getRowSelect(rowItem)?.onClick?.());
+      act(() =>
+        (
+          sectionProps.current?.onSelectionModeChange as (isOn: boolean) => void
+        )(false),
+      );
+
+      openDropdown();
+      fireEvent.click(screen.getByRole('button', { name: SELECT_LABEL }));
+
+      expect(sectionProps.current?.isSelectionMode).toBe(true);
+      expect(sectionProps.current?.initialSelectedIds).toBeUndefined();
+    });
+
+    it('disables Select while the list loads', () => {
+      vi.mocked(useConversations).mockReturnValue({
+        ...baseContextValue,
+        isLoading: true,
+      } as never);
+      render(<ConversationPanelView {...defaultProps} />);
+
+      expect(getRowSelect(rowItem)?.disabled).toBe(true);
+    });
+
+    it('offers no Select on a row the section does not list', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+
+      expect(
+        getRowSelect({ id: 'nested-chat', title: 'Nested' }),
+      ).toBeUndefined();
+    });
+
+    it('applies the ids a long-press reports', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+
+      act(() =>
+        (
+          sectionProps.current?.onSelectionModeChange as (
+            isOn: boolean,
+            ids?: string[],
+          ) => void
+        )(true, ['conv1']),
+      );
+
+      expect(sectionProps.current?.isSelectionMode).toBe(true);
+      expect(sectionProps.current?.initialSelectedIds).toEqual(['conv1']);
+    });
+  });
+
   describe('what the section receives', () => {
     it('gets Export and Delete as its actions, in that order', () => {
       render(<ConversationPanelView {...defaultProps} />);

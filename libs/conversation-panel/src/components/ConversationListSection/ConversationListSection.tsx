@@ -41,6 +41,7 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
     hiddenSources,
     headerActions,
     isSelectionMode = false,
+    initialSelectedIds,
     onSelectionModeChange,
     selectionActions,
     getActions,
@@ -106,7 +107,12 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
         : undefined;
     const isSelectionActive = activeSelectionActions != null;
     const { selectedIds, selectedItems, toggle, selectMany, deselectMany } =
-      useConversationSelection({ conversations, isActive: isSelectionActive });
+      useConversationSelection({
+        conversations,
+        isActive: isSelectionActive,
+        isLoading: isLoading === true,
+        initialSelectedIds,
+      });
 
     /* What Select all covers: the rows the list itself shows under the current search and filters, groups and limits aside. */
     const [listMatchingIds, setListMatchingIds] = useState<string[]>(NO_IDS);
@@ -133,6 +139,21 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
         selectMany(matchingIds);
       }
     }, [selectionState.isAllSelected, deselectMany, selectMany, matchingIds]);
+
+    /*
+     * A long touch on a row asks the host for select mode with that row picked,
+     * but only while the host could start it: with actions to offer, not
+     * loading and not already on. Otherwise the rows recognise nothing.
+     */
+    const canEnterSelectionMode =
+      !isSelectionActive &&
+      isLoading !== true &&
+      selectionActions != null &&
+      selectionActions.length > 0;
+    const handleRowLongPress = useCallback(
+      (id: string) => onSelectionModeChange?.(true, [id]),
+      [onSelectionModeChange],
+    );
 
     const handleExitSelection = useCallback(
       () => onSelectionModeChange?.(false),
@@ -238,6 +259,11 @@ export const ConversationListSection: FC<ConversationListSectionProps> = memo(
             isSelectionMode={isSelectionActive}
             selectedIds={selectedIds}
             onToggleSelected={toggle}
+            onRowLongPress={
+              canEnterSelectionMode && onSelectionModeChange != null
+                ? handleRowLongPress
+                : undefined
+            }
             styles={styles?.list}
             className={listClassName}
           />
