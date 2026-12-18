@@ -149,7 +149,11 @@ describe('SkillDetailsPanelContainer', () => {
       ),
     );
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'Overview' }));
+    await userEvent.click(
+      await screen.findByRole('tab', {
+        name: CatalogI18nKeys.DetailsTabOverview,
+      }),
+    );
 
     expect(
       await screen.findByText(CatalogI18nKeys.DetailsSkillAuthor),
@@ -195,7 +199,11 @@ describe('SkillDetailsPanelContainer', () => {
 
       await user.click(screen.getByRole('button', { name: 'View Details' }));
 
-      expect(await screen.findByRole('tab', { name: 'Overview' })).toBeTruthy();
+      expect(
+        await screen.findByRole('tab', {
+          name: CatalogI18nKeys.DetailsTabOverview,
+        }),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('region', {
           name: 'Attachment preview',

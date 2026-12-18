@@ -19,9 +19,11 @@ import {
   NavigationI18nKeys,
   PublishI18nKeys,
   ResourceSavePanelI18nKeys,
+  UsageI18nKeys,
 } from '../../constants/translation-keys';
 import { ROUTES } from '../../types/routes';
 import {
+  buildCatalogEntityTypeLabels,
   getCatalogEmptyDescription,
   getCatalogEmptyTitle,
   getCatalogMyAppsEmptyTitle,
@@ -162,9 +164,18 @@ export const useCatalogViewLabels = ({
       publishTitle: t(ButtonsI18nKeys.Publish),
       addToFavoritesAriaLabel: t(FavoritesI18nKeys.AddToFavorites),
       removeFromFavoritesAriaLabel: t(FavoritesI18nKeys.RemoveFromFavorites),
+      tabAboutLabel: t(CatalogI18nKeys.DetailsTabAbout),
+      tabOverviewLabel: t(CatalogI18nKeys.DetailsTabOverview),
+      tabPricingLabel: t(CatalogI18nKeys.DetailsTabPricing),
       tabToolsLabel: t(CatalogI18nKeys.DetailsTabTools),
       tabContentLabel: t(CatalogI18nKeys.DetailsTabContent),
       tabLimitsLabel: t(CatalogI18nKeys.DetailsTabLimits),
+      overviewYesLabel: t(CatalogI18nKeys.DetailsOverviewYes),
+      overviewNoLabel: t(CatalogI18nKeys.DetailsOverviewNo),
+      entityTypeLabels: buildCatalogEntityTypeLabels(t),
+      limitRunningLowLabel: t(UsageI18nKeys.RunningLowBadgeLabel),
+      limitReachedLabel: t(UsageI18nKeys.LimitReachedBadgeLabel),
+      backToDetailsAriaLabel: t(ButtonsI18nKeys.Back),
       emptyTabLabel: t(BasicI18nKeys.Empty),
       detailsLoadingAriaLabel: t(CatalogI18nKeys.DetailsLoading),
       contentFileSelectorAriaLabel: t(
