@@ -3,12 +3,15 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   buildClientSplitQuery,
+  buildDailyClientsQuery,
+  buildDailyGroupsQuery,
   buildDailyTopModelsQuery,
   buildDailyTotalsQuery,
   buildDailyUnattributedQuery,
   buildModelRankingQuery,
   buildPaidSpendTotalsQuery,
   buildServedByQuery,
+  buildServedModelsQuery,
   buildSessionDailyQuery,
   buildSessionMcpCallsQuery,
   buildSessionPageQuery,
@@ -271,8 +274,12 @@ const FEATURE_CASES: FeatureCase[] = [
   },
 ];
 
-/* Q1-Q3 and, where the rollup groups by root, Q5, as a history sends them on the rollup. */
+/*
+ * H1, and Q1-Q3 and, where the rollup groups by root, Q5, which answer for it
+ * when its page is full, as a history sends them on the rollup.
+ */
 const requiredHourlyHistory = (budget?: UsageBudget): UsageQuery[] => [
+  buildDailyGroupsQuery(MONTH, budget),
   buildDailyTotalsQuery(MONTH, budget, HOURLY_SOURCE),
   buildModelRankingQuery(MONTH, budget, HOURLY_SOURCE),
   buildDailyTopModelsQuery(MONTH, TOP_NAMES, budget, HOURLY_SOURCE),
@@ -291,7 +298,10 @@ const HOURLY_FEATURE_CASES: FeatureCase[] = [
   {
     name: 'whole history byClient on the rollup',
     rows: [HourlyRow.Every, HourlyRow.WholeHistory, HourlyRow.ByClient],
-    documents: [buildClientSplitQuery(MONTH, undefined, HOURLY_SOURCE)],
+    documents: [
+      buildDailyClientsQuery(MONTH, undefined),
+      buildClientSplitQuery(MONTH, undefined, HOURLY_SOURCE),
+    ],
   },
   {
     name: 'whole history tokens on the rollup',
@@ -313,6 +323,7 @@ const HOURLY_FEATURE_CASES: FeatureCase[] = [
     rows: [HourlyRow.Every, HourlyRow.BudgetRootNested],
     documents: [
       ...requiredHourlyHistory(ROOT_NESTED),
+      buildServedModelsQuery(MONTH, ROOT_NESTED),
       buildServedByQuery(MONTH, TOP_NAMES, ROOT_NESTED, HOURLY_SOURCE),
     ],
   },

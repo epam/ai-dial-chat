@@ -775,6 +775,121 @@ describe('UsageSessionsService', () => {
       });
     });
 
+    describe('call concurrency', () => {
+      /* Five dates of 700 pairs each: five day-bounds ranges beside the MCP count. */
+      const busyMonth = (
+        onQuery: (inFlight: number) => void = () => undefined,
+        stepThreeMs = 50,
+      ) => {
+        vi.setSystemTime(new Date('2026-12-05T10:00:00.000Z'));
+        const base = adas({
+          queries: {
+            daily: rows(
+              ...[1, 2, 3, 4, 5].map((day) => ({
+                usage_day: `2026-12-0${day}`,
+                usage_sessions: 700,
+              })),
+            ),
+          },
+        });
+        let inFlight = 0;
+        return async (request: RecordedRequest): Promise<FakeResponse> => {
+          if (request.path !== QUERY_PATH) return base(request);
+          inFlight += 1;
+          onQuery(inFlight);
+          const doc = docOf(request.body);
+          const isStepThree = doc === 'bounds' || doc === 'mcp';
+          await new Promise((resolve) =>
+            setTimeout(resolve, isStepThree ? stepThreeMs : 10),
+          );
+          inFlight -= 1;
+          if (doc !== 'bounds') return base(request);
+          /* The example pair of 2026-12-02 only for the range that holds that date. */
+          return JSON.stringify(request.body).includes(
+            `"${Date.parse('2026-12-02T00:00:00.000Z')}"`,
+          ) &&
+            !JSON.stringify(request.body).includes(
+              `"${Date.parse('2026-12-01T00:00:00.000Z')}"`,
+            )
+            ? base(request)
+            : rows();
+        };
+      };
+
+      it('never has more than four ADAS calls of one request in flight', async () => {
+        let peak = 0;
+        analytics.setHandler(
+          busyMonth((inFlight) => {
+            peak = Math.max(peak, inFlight);
+          }),
+        );
+
+        const result = await sessions(UsageHistoryPeriod.Month);
+
+        expect(result).toMatchObject({
+          available: true,
+          sessions: [{ id: SESSION_ID, mcpCalls: 14 }],
+        });
+        expect(result.daily?.[1].durationMs).toBe(6457887);
+        const docs = executed(analytics).map(({ body }) => docOf(body));
+        expect(docs.slice(3).sort()).toEqual([
+          'bounds',
+          'bounds',
+          'bounds',
+          'bounds',
+          'bounds',
+          'mcp',
+        ]);
+        expect(peak).toBe(4);
+      });
+
+      it('does not time a read out while it waits for a slot', async () => {
+        /*
+         * With ANALYTICS_TIMEOUT_MS at 1000, the last two reads wait 600 ms for
+         * a slot and then take 600 ms themselves.
+         */
+        analytics.setHandler(busyMonth(() => undefined, 600));
+
+        await expect(sessions(UsageHistoryPeriod.Month)).resolves.toMatchObject(
+          { available: true },
+        );
+        expect(logs.error).not.toHaveBeenCalled();
+      });
+
+      it('gives each request its own four slots', async () => {
+        let peak = 0;
+        analytics.setHandler(
+          busyMonth((inFlight) => {
+            peak = Math.max(peak, inFlight);
+          }),
+        );
+
+        await Promise.all([
+          sessions(UsageHistoryPeriod.Month),
+          sessions(UsageHistoryPeriod.Month),
+        ]);
+
+        expect(peak).toBeGreaterThan(4);
+      });
+
+      it('passes the slot of a failed read to the next one', async () => {
+        const base = busyMonth();
+        analytics.setHandler(async (request) => {
+          const answer = await base(request);
+          return request.path === QUERY_PATH && docOf(request.body) === 'bounds'
+            ? { status: 503 }
+            : answer;
+        });
+
+        await expect(sessions(UsageHistoryPeriod.Month)).resolves.toEqual({
+          available: false,
+          reason: 'unavailable',
+        });
+        await vi.waitFor(() => expect(executed(analytics)).toHaveLength(9));
+        expect(logs.error).toHaveBeenCalledOnce();
+      });
+    });
+
     it('queries ADAS again for every request', async () => {
       await sessions(UsageHistoryPeriod.Today);
       await sessions(UsageHistoryPeriod.Today);

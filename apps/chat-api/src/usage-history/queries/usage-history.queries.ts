@@ -56,6 +56,11 @@ import type { UsageInterval } from '../usage-period';
  * the window on `hour`, `spend` in every scope, and Q7's priced-row conjunct on
  * `spend`
  * (openspec/changes/archive/2026-12-16-read-usage-from-hourly-rollup/design.md, D2-D6).
+ * Every measure of the rollup adds up over its keys, so a history reads it with
+ * three combined documents: H1 by day and group stands for Q1, Q2, Q3 and Q5, H2
+ * by day and client type for Q4 and Q8, and H3 for Q6 without its list of roots.
+ * The separate documents answer only for a combined page that is full
+ * (openspec/changes/archive/2026-12-17-reduce-usage-history-queries/design.md, D1, D4).
  */
 
 /** The ADAS entity the sessions documents and the log path read. */
@@ -72,6 +77,8 @@ export const DAILY_CLIENT_SPLIT_LIMIT =
   DAILY_TOTALS_LIMIT * DAILY_TOP_CLIENT_COUNT;
 export const DAILY_UNATTRIBUTED_LIMIT = DAILY_TOTALS_LIMIT;
 export const SERVED_BY_LIMIT = MODEL_RANKING_LIMIT;
+/** The page of a combined rollup document (H1-H3), the most rows ADAS answers; a full one is never used. */
+export const COMBINED_PAGE_LIMIT = 1000;
 /** A global aggregate answers exactly one row. */
 export const PAID_TOTALS_LIMIT = 1;
 /** Q7 is a global aggregate too. */
@@ -577,6 +584,8 @@ export interface UsageSource {
   clientField: string;
   /** Whether the daily totals carry each day's latest request time. */
   hasLatestRequest: boolean;
+  /** Whether a history reads its rows with the combined documents (H1-H3). */
+  hasCombinedReads: boolean;
   /** One token sum of the token totals. */
   tokenSum: (column: string, as: string) => UsageColumn;
 }
@@ -602,6 +611,7 @@ export const LOG_SOURCE: UsageSource = {
   noAssignment: isNull(BUDGET_ASSIGNMENT_FIELD),
   clientField: CLIENT_TYPE_FIELD,
   hasLatestRequest: true,
+  hasCombinedReads: false,
   tokenSum: (column, as) => nonEmbeddingTokenSum(column, as),
 };
 
@@ -636,6 +646,7 @@ export const HOURLY_SOURCE: UsageSource = {
   },
   clientField: HOURLY_CLIENT_TYPE_FIELD,
   hasLatestRequest: false,
+  hasCombinedReads: true,
   /* The rollup's token columns already leave out embedding calls. */
   tokenSum: (column, as) => ({ expr: fn('sum', field(column)), as }),
 };
@@ -949,6 +960,39 @@ export const buildDailyClientSplitQuery = (
   };
 };
 
+/* Spend and requests by root and model, highest spend first: Q6 and H3. */
+const servedByQuery = (
+  window: UsageInterval,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+  limit: number,
+  ...extra: UsageCondition[]
+): UsageQuery => ({
+  entity: source.entity,
+  mode: 'aggregate',
+  filter: sourceWindowFilter(
+    source,
+    window,
+    countedScope(budget, source),
+    ...extra,
+  ),
+  select: [
+    { expr: field(ROOT_DEPLOYMENT_FIELD), as: ROOT_DEPLOYMENT_FIELD },
+    { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
+    spendSelect(priceField(budget, source)),
+    spendRankSelect(budget, source),
+    requestsSelect(budget, source),
+  ],
+  group_by: [ROOT_DEPLOYMENT_FIELD, DEPLOYMENT_FIELD],
+  sort: [
+    { field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' },
+    { field: REQUESTS_ALIAS, dir: 'desc' },
+    { field: ROOT_DEPLOYMENT_FIELD, dir: 'asc' },
+    { field: DEPLOYMENT_FIELD, dir: 'asc' },
+  ],
+  page: page(limit),
+});
+
 /*
  * Q6, root_nested only: spend and requests of every model that served one of
  * the already-ranked top roots, highest spend first, so a full page cuts the
@@ -970,32 +1014,87 @@ export const buildServedByQuery = (
       `The served-by query takes 1 to ${TOP_MODEL_COUNT} roots, got ${roots.length}`,
     );
   }
+  return servedByQuery(window, budget, source, SERVED_BY_LIMIT, {
+    op: 'in',
+    args: [
+      field(ROOT_DEPLOYMENT_FIELD),
+      { type: 'array', items: roots.map(stringValue) },
+    ],
+  });
+};
+
+/**
+ * H1, rollup only: spend and requests per UTC day and group (the root, or the
+ * deployment for a budget in `model`). The daily totals, the ranking, the
+ * per-day groups and the rows without a root all add up from its rows.
+ */
+export const buildDailyGroupsQuery = (
+  window: UsageInterval,
+  budget: UsageBudget | undefined,
+): UsageQuery => {
+  const source = HOURLY_SOURCE;
+  const group = groupField(budget, source);
   return {
     entity: source.entity,
     mode: 'aggregate',
-    filter: sourceWindowFilter(source, window, countedScope(budget, source), {
-      op: 'in',
-      args: [
-        field(ROOT_DEPLOYMENT_FIELD),
-        { type: 'array', items: roots.map(stringValue) },
-      ],
-    }),
+    filter: sourceWindowFilter(source, window, countedScope(budget, source)),
     select: [
-      { expr: field(ROOT_DEPLOYMENT_FIELD), as: ROOT_DEPLOYMENT_FIELD },
-      { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
+      daySelect(source),
+      { expr: field(group), as: group },
       spendSelect(priceField(budget, source)),
-      spendRankSelect(budget, source),
       requestsSelect(budget, source),
     ],
-    group_by: [ROOT_DEPLOYMENT_FIELD, DEPLOYMENT_FIELD],
+    group_by: [DAY_ALIAS, group],
     sort: [
-      { field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' },
-      { field: REQUESTS_ALIAS, dir: 'desc' },
-      { field: ROOT_DEPLOYMENT_FIELD, dir: 'asc' },
-      { field: DEPLOYMENT_FIELD, dir: 'asc' },
+      { field: DAY_ALIAS, dir: 'asc' },
+      { field: group, dir: 'asc' },
     ],
-    page: page(SERVED_BY_LIMIT),
+    page: page(COMBINED_PAGE_LIMIT),
   };
+};
+
+/**
+ * H2, rollup only: spend and requests per UTC day and client type, from which
+ * the client split and its per-day split add up.
+ */
+export const buildDailyClientsQuery = (
+  window: UsageInterval,
+  budget: UsageBudget | undefined,
+): UsageQuery => {
+  const source = HOURLY_SOURCE;
+  return {
+    entity: source.entity,
+    mode: 'aggregate',
+    filter: sourceWindowFilter(source, window, countedScope(budget, source)),
+    select: [
+      daySelect(source),
+      { expr: field(source.clientField), as: CLIENT_ALIAS },
+      spendSelect(priceField(budget, source)),
+      requestsSelect(budget, source),
+    ],
+    group_by: [DAY_ALIAS, CLIENT_ALIAS],
+    sort: [
+      { field: DAY_ALIAS, dir: 'asc' },
+      { field: CLIENT_ALIAS, dir: 'asc' },
+    ],
+    page: page(COMBINED_PAGE_LIMIT),
+  };
+};
+
+/**
+ * H3, rollup in root_nested only: Q6 for every root, so it does not wait for
+ * the ranking. The mapper keeps the rows of the listed roots.
+ */
+export const buildServedModelsQuery = (
+  window: UsageInterval,
+  budget: UsageBudget | undefined,
+): UsageQuery => {
+  if (!isRootNestedBreakdown(budget, HOURLY_SOURCE)) {
+    throw new Error(
+      'The served models query takes a budget in the root_nested breakdown',
+    );
+  }
+  return servedByQuery(window, budget, HOURLY_SOURCE, COMBINED_PAGE_LIMIT);
 };
 
 /*
