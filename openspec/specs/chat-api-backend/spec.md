@@ -149,7 +149,7 @@ capability), so one deployment can never report two different versions on two en
 
 ### Requirement: Security headers via Helmet
 
-The application SHALL apply `helmet()` middleware in `main.ts` to set standard HTTP security
+The application SHALL apply `helmet()` middleware in `apps/chat-api/src/bootstrap.ts` to set standard HTTP security
 headers (CSP, HSTS, X-Frame-Options, etc.) on all responses. The configured
 Cross-Origin-Opener-Policy SHALL be `same-origin-allow-popups` so cross-origin OAuth provider
 navigation does not sever the initiating Chat tab's popup reference; OAuth popups SHALL

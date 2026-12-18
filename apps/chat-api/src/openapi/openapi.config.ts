@@ -148,7 +148,7 @@ export const applyEnumSchemas = (document: OpenAPIObject): OpenAPIObject => {
 
 /**
  * Builds the Chat API OpenAPI document — shared by the Swagger UI in
- * `main.ts` and the committed spec generator `openapi-spec.ts`, so both
+ * `bootstrap.ts` and the committed spec generator `openapi-spec.ts`, so both
  * carry the same security requirements.
  */
 export const createOpenApiDocument = (

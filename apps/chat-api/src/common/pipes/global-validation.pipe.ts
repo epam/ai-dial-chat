@@ -30,7 +30,7 @@ export const flattenValidationErrors = (
   });
 
 /**
- * Builds the global `ValidationPipe` that `main.ts` registers for every route.
+ * Builds the global `ValidationPipe` that `bootstrap.ts` registers for every route.
  *
  * The custom `exceptionFactory` exists for two reasons:
  * - the warn log carries `{ property, constraints }` only, never the submitted

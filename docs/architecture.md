@@ -608,7 +608,8 @@ Every `chat-api` SSE response (`conversations/completions`, `conversations/watch
 
 ## apps/chat-api — Backend
 
-NestJS 12 server. Entry: `apps/chat-api/src/main.ts`.
+NestJS 12 server. Entry: `apps/chat-api/src/main.ts`, which starts OpenTelemetry and then loads
+the application from `apps/chat-api/src/bootstrap.ts`.
 
 Both Nest apps (`apps/chat-api`, `apps/mcp-app-sandbox`) ship a native ES module bundle,
 `dist/app.mjs`, that loads every installed package through `import`; webpack keeps all of
@@ -621,7 +622,8 @@ separate chunk, `dist/bootstrap.mjs`; `tools/webpack-telemetry-entry-guard.cjs` 
 if the entry chunk imports any package other than OpenTelemetry or a Node builtin. The HTTP
 instrumentation skips outbound requests made inside an SDK export (a tracing-suppressed context),
 so the OTLP exporters do not measure themselves. `dist/main.js` stays the only supported entry
-point; `node dist/app.mjs` runs without outbound HTTP instrumentation.
+point. `node dist/app.mjs` boots without the hook: packages that `require` Node's `http`/`https`
+are still instrumented, but ES modules that import them are not.
 
 Configured at startup:
 
@@ -702,6 +704,7 @@ One folder per domain. **No `modules/` wrapper** — `{domain}.module.ts` sits d
 ```
 apps/chat-api/src/
 ├── main.ts
+├── bootstrap.ts
 ├── app/                    # Root module (+ unversioned /api/apps controller)
 ├── app-config/             # Client configuration + config registry (/api/v1/client-config)
 │   ├── managed-config/     # Config Studio contract generated from the registry; artifacts in apps/chat-api/managed-config-schema/ (docs/managed-config-schema.md)
