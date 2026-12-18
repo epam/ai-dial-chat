@@ -1872,12 +1872,13 @@ columns `budget_cost_object`, `budget_policy`, `budget_outcome` from ai-dial-ana
 Core charged the budget. A call that failed after the budget check keeps the `paid` outcome but has no price, so it
 counts as a request and adds no spend. A call that spending limits refused has another outcome and is not counted.
 `requests` then counts those model calls, and `byModel` lists the models (including
-models an application called), not root deployments. `byClient` classifies each paid model call from its own request
-headers, so a model call made by an application may count toward that application's client rather than the client
-the user called the application from. Rows written
+models an application called), not root deployments. On `dial_usage_log`, `byClient` classifies each paid model call from
+its own request headers, so a model call made by an application may count toward that application's client rather than
+the client the user called the application from. On a `user_usage_hourly` that lists `root_client_type`, it counts
+under the client that started the request instead, so the same budget's `byClient` can differ between the two sources;
+its sum does not. Rows written
 before Core logged the budget carry none and are not counted. In `shadow` mode the paid budget is the one Core would
-have charged. A budget's sessions (the sessions route) still count only priced calls, so they can show fewer requests
-than its history.
+have charged. A budget's sessions (the sessions route) count the same paid calls, failed ones included.
 
 **One budget instance.** A policy path does not identify a budget over time: when an administrator points an assignment
 at another policy, DIAL Core's spend counter carries on, but `costObject` with `policy` finds only the calls made under
@@ -1888,18 +1889,19 @@ or which have no assignment and whose `budget_policy` is that id: a self-applyin
 instance id is its policy path. Everything else is as for `costObject` with `policy`. The response echoes
 `budget: { budget }` (with `breakdown` on this route), without `costObject` and `policy`.
 
-`budget_assignment` is a column of its own to grant, and has three limits:
+`budget_assignment` is a column of its own to grant, and has two limits:
 
 - **It can exist and be empty.** Where ADAS sets `SYNC_SENSITIVE_COLUMNS` without it, every row holds `NULL`, and the
   figures are wrong in both directions, with `available: true` and no error. The history of an assignment is empty or
   almost empty. The history of a self-applying policy can be too high: DIAL Core also accepts an assignment of such a
   policy, and without its id that assignment's calls count as the policy's own. chat-api cannot detect either. Check the setting before granting the column (prerequisite 4 below). Without the grant the answer is
   `budget_unsupported`, and a client can fall back to `costObject` with `policy`.
-- **Without it in the rollup, a history is read from the log.** Where `user_usage_hourly` is used but has no
-  `budget_assignment` (epam/ai-dial-analytics#133), a history by `budget` scans `dial_usage_log`, which is slow for a
-  month, and logs one `debug` line naming the column. A client should switch to `budget` there only once the rollup has it.
-- **Old rollup hours have no assignment.** Until the hours the rollup wrote before it had the column are rebuilt, they are
-  missing from an assignment's history, and can add an assignment's calls to a self-applying policy's. Grant the column there only after that (prerequisite 11 below).
+- **A rollup table created before the catalog had it.** The rollups of epam/ai-dial-analytics#134 have
+  `budget_assignment` (`''` for none), and a table imported from it computes every hour and day from the start of the
+  log. A `user_usage_hourly` created by hand before that may lack the column, so a history by `budget` scans
+  `dial_usage_log`, slow for a month, with one `debug` line naming it; or it may hold hours written before it had the
+  column, which are missing from an assignment's history and can add an assignment's calls to a self-applying policy's.
+  Rebuild such a table, or delete it and import it again, before granting the column (prerequisite 11 below).
 
 **Breakdown of a budget.** `ANALYTICS_BUDGET_BREAKDOWN` (server-only, read at startup) decides how a budget's paid model
 calls are grouped. The user's whole history ignores it, and every budget response echoes it as `budget.breakdown`.
@@ -1976,14 +1978,18 @@ those of one UTC date instead (see "One date" below). A session is a chat
 conversation or a coding-agent session: every counted row of the window that shares one
 `usage_client_identity.client_session_id`, the id the recommended catalog's enrichment normalises (the DIAL
 conversation id, else the Claude Code, Codex or OpenCode session header). Its `source` and `client` are the largest
-values over its rows, as the ADAS `sessions` rollup takes them. A row counts when it has a `deployment_price` (a model
-call that cost something, at any depth of the call chain) and a non-empty session id; with a budget it must also be
-that budget's paid row. The price, not `event_kind`, marks a model call, so Anthropic Messages and OpenAI Responses
-calls count although ADAS labels them `''` (epam/ai-dial-analytics#12). Each session has `firstRequestAt`,
+values over its rows, as the ADAS `sessions` rollup takes them. A row counts when it has a non-empty session id and is
+a model call, at any depth of the call chain, by the rule of the recommended catalog's `user_sessions_daily`: it has a
+`deployment_price` or a budget outcome (paid or refused), or it is a chat-completions, Messages, Responses or embedding
+call (`event_kind` `llm_call` or `embedding`) that failed outside `applications/`. With a budget it must be that
+budget's paid row, failed ones included, as in its history. Every priced row counts, so Anthropic Messages and OpenAI
+Responses calls that ADAS ingested before it labelled them `llm_call` (epam/ai-dial-analytics#111) count too. An
+application's own row, an MCP request, a route call and a `count_tokens` call are not model calls. Each session has `firstRequestAt`,
 `lastRequestAt`, `turns` (distinct `trace_id`), `requests` and `spend`. These differ from the history: a request to an
 application counts once there with its chain-inclusive `total_price`, while here each model call it made counts with
 its own price. When the caller's schema lists `prompt_tokens`, `cached_prompt_tokens` and `event_kind`, each session
-also has `promptTokens` and `cachedPromptTokens`: the sums over its counted rows other than embedding calls, so
+also has `promptTokens` and `cachedPromptTokens`: the sums over its priced rows other than embedding calls (tokens a
+failed call reported are not added), so
 `cachedPromptTokens / promptTokens` is the session's cache hit rate, Messages and Responses calls included. Their rows
 carry a price and application rows do not, so an application's own usage report is not added on top of its models'.
 When the schema lists `event_kind` and `mcp_method`, each listed session also has `mcpCalls`: the caller's own MCP
@@ -2003,20 +2009,38 @@ sessions too, and splits a session active across midnight into its span on each 
 counted rows that have no session id: calls from clients that send none, model calls an application made below a
 coding-agent session (DIAL Core passes only `X-CONVERSATION-ID` on to the calls an application makes, not the harness
 headers), and rows ingested in the last minute or so, which the enrichment has not reached yet. On an installation
-without `pricing` no row has a price, so the list is empty.
+without `pricing` and spending budgets no successful call has a price or a budget outcome, so only failed calls count.
 
-One request costs one schema read, then three aggregate queries sent together (the page, the window totals grouped by
-whether a row has a session id, and the daily series), then, together, the MCP count of the listed sessions and the
-day bounds: the first and last request of every (date, session) pair, read one range of whole UTC dates at a time.
+**Two sources.** A request first reads the caller's schema of the recommended catalog's `user_sessions_daily` (prerequisite
+12). When it lists the request's columns, every figure comes from that rollup; otherwise from `dial_usage_log` as below,
+with the same response. On the rollup a month is 5 ADAS requests in 3 steps: the schema read; the page, the totals and
+the first and last request of every (date, session) pair of the window, together; then the MCP count. The pairs give
+both the daily series and `durationMs`. When they fill their page of 1000 rows, they are not used: the daily series is
+read beside the MCP count, and the ranges it plans after it, as on the log (one `log` line). The rollup counts the same
+calls as the log, with three differences:
+
+- A session's `firstRequestAt`, `lastRequestAt` and `durationMs` cover every call other than MCP calls of the rollup
+  rows it counts, such as an application's own call that shares its row with a model call, so a session can start a
+  little earlier or last a little longer.
+- A session's `client` is the client that started its chain (`root_client_type`): a nested call with a conversation id
+  reads `chat`.
+- The rollup counts a call without a budget outcome among its model calls only when `event_kind` is `llm_call` or
+  `embedding`. Messages and Responses calls ingested before ADAS 0.24.0 have `''` there, so a session of such calls
+  without a budget is not listed from the rollup; one that shares a row with a counted call adds their spend but not
+  their requests and turns.
+
+On the log, one request costs the rollup's schema read and its own, then three aggregate queries sent together (the
+page, the window totals grouped by whether a row has a session id, and the daily series), then, together, the MCP
+count of the listed sessions and the day bounds: the first and last request of every (date, session) pair, read one range of whole UTC dates at a time.
 The daily series plans the ranges: consecutive dates are packed while a range holds at most 999 pairs, from the first
 date with a session, at most five ranges, none without a session. Each range is read whole by its own date bounds,
 never by offset, so a pair ingested between two reads is never read twice or pushed out of a read. That is at most
-ten ADAS requests in three steps, at most four of them in flight at once, each with the own-rows filter; an ordinary
-month of sessions needs one range. ADAS
+eleven ADAS requests in four steps on either source, at most four of them in flight at once, each with the own-rows
+filter; an ordinary month of sessions needs one range. ADAS
 cannot subtract timestamps, so the BFF adds up the spans. A date with 1000 or more sessions, a window that needs more
 than five ranges, a range that comes back full (rows ingested between the reads) or a failed read answers
 `unavailable` with one `error` line, never a partial `durationMs`. The figures lag real use by the ingest delay plus about a
-minute of enrichment. The response is `Cache-Control: private, no-store`. Without the session columns in the caller's
+minute of enrichment, and up to 5 more minutes on the rollup. The response is `Cache-Control: private, no-store`. Without the session columns in the caller's
 schema of `dial_usage_log` the answer is `sessions_unsupported` and no query runs; the other unavailable reasons are
 those of the history, and the answer is never partial. ADAS's own Sessions tab reads the `sessions` rollup instead,
 which sums tokens over every hop and lags up to 15 minutes, so its figures can differ.
@@ -2032,7 +2056,7 @@ runs from that date's 00:00:00.000Z to the next midnight, or to the request time
 session's first and latest request, turns, requests, spend, token sums and MCP calls, the totals, `withoutSession` and
 the single `daily` entry. So, unless `truncated` is `true`, the listed sessions add up to `totals`, and `durationMs`
 is the sum of their `lastRequestAt − firstRequestAt`. The 100-session page and `truncated` apply as for a period. The
-queries are the period's with the date's bounds, so a date needs at most one day-bounds range and six ADAS requests;
+queries are the period's with the date's bounds, so a date needs at most one day-bounds range and seven ADAS requests;
 a date with 1000 or more sessions answers `unavailable`, as it does in a period. The body echoes the window as
 `period: { date, from, to }` instead of `{ name, from, to }`.
 
@@ -2150,10 +2174,22 @@ No line carries the token, the query document or any body.
     sees figures counted two ways on one page. A caller without the table, or without a grant on it, gets ADAS `404`
     to the schema read, which chat-api logs at `debug` and answers from `dial_usage_log`. Grant it only once the table
     holds the current and the previous month: chat-api cannot tell an unfilled table from no usage, and answers
-    `available: true` with zeros. Once the table has a `budget_assignment` column (epam/ai-dial-analytics#133), add it to
-    this allowlist only after the hours written before it are rebuilt: the grant is what makes a history by `budget` read
-    the rollup. Without an allowlist the `sensitive` clearance shows the column as soon as it exists. The rollup
-    refreshes every 5 minutes, so its figures lag by up to that.
+    `available: true` with zeros. The table of epam/ai-dial-analytics#134 has `budget_assignment` from its first
+    refresh, and it is sensitive there too; a table created by hand before that must be rebuilt before the column is added
+    to this allowlist, since the grant is what makes a history by `budget` read the rollup. Without an allowlist the
+    `sensitive` clearance shows the column as soon as it exists. The rollup refreshes every 5 minutes, so its figures lag
+    by up to that.
+12. For the sessions rollup: the recommended catalog's `user_sessions_daily` table and its `user_sessions_rollup`
+    pipeline (epam/ai-dial-analytics#134), enabled after `usage-client-identity-live`. The sessions route reads it
+    instead of `dial_usage_log` whenever the caller's schema of it lists the columns of the request
+    ([Columns each feature reads in `user_sessions_daily`](#columns-each-feature-reads-in-user_sessions_daily)), and
+    `dial_usage_log` otherwise. Grant `*` on it as on the other two tables: `get` and `read` with `rows`
+    `user_hash = caller.user_hash()`, and for a budget's sessions the `sensitive` clearance with a `columns` allowlist:
+    `budget_cost_object`, `budget_policy` and `budget_assignment` are all sensitive there. A caller without the table, or
+    without a grant on it, gets ADAS `404` to the schema read, which chat-api logs at `debug` and answers from
+    `dial_usage_log`. The pipeline starts without a cursor and computes every day from the start of `dial_usage_log`,
+    so grant the table only once it has caught up with the current and the previous month: chat-api cannot tell an
+    unfilled table from no sessions. It refreshes every 5 minutes, so its figures lag by up to that.
 
 ADAS with `SECURITY_MODE=none` fails every authorization check open and resolves no user hash, so every user gets
 `available: true` with zero usage, the same symptom as a `logging-*` mismatch. Use it only to exercise query mapping.
@@ -2177,6 +2213,7 @@ query" applies to all of them.
 | Budget history, `root_nested`                 | `budget_cost_object`, `budget_policy`, `budget_outcome`, `deployment_price`, `root_deployment`, `deployment`                                                  |
 | Totals route                                  | `budget_outcome`, `deployment_price`                                                                                                                          |
 | Sessions route                                | `usage_client_identity.client_session_id`, `usage_client_identity.client_session_source`, `usage_client_identity.client_type`, `trace_id`, `deployment_price` |
+| Sessions without a budget                     | `event_kind`, `success`, `deployment`, `budget_outcome`                                                                                                       |
 | Sessions `promptTokens`, `cachedPromptTokens` | `prompt_tokens`, `cached_prompt_tokens`, `event_kind`                                                                                                         |
 | Sessions `mcpCalls`                           | `event_kind`, `mcp_method`                                                                                                                                    |
 | Sessions with a budget                        | `budget_cost_object`, `budget_policy`, `budget_outcome`                                                                                                       |
@@ -2184,6 +2221,8 @@ query" applies to all of them.
 
 - **A budget named by `budget`.** Its row comes on top of the budget history or sessions row. Such a request does not read
   `budget_cost_object`: the instance id starts with the cost object.
+- **Sessions without a budget** read the columns of the model-call rule; a schema that hides one of them answers
+  `sessions_unsupported`. A budget's sessions do not read them: its paid outcome already selects the model calls.
 - **A missing column.** A required column of the history that is missing makes it unavailable: `forbidden`,
   `budget_unsupported` for a budget column, or `unavailable` for `root_deployment` in a root mode. The totals route
   answers `budget_unsupported`. A missing session column answers `sessions_unsupported`, and a missing budget column
@@ -2216,6 +2255,7 @@ query" applies to all of them.
     "cache_creation_tokens",
     "event_kind",
     "trace_id",
+    "success",
     "mcp_method",
     "usage_client_identity.client_type",
     "usage_client_identity.client_session_id",
@@ -2236,7 +2276,7 @@ queries.
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Every usage query                            | `user_hash`, `hour`                                                                                        |
 | Whole history (`daily`, `byModel`, `totals`) | `root_deployment`, `deployment`, `spend`, `requests`                                                       |
-| `byClient`                                   | `client_type`                                                                                              |
+| `byClient`                                   | `client_type`, or `root_client_type` where the table has it                                                |
 | `tokens`                                     | `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens`                                           |
 | Budget history, `model`                      | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `deployment`                    |
 | Budget history, `root`                       | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `root_deployment`               |
@@ -2244,25 +2284,51 @@ queries.
 | Totals route                                 | `budget_outcome`, `spend`, `calls`                                                                         |
 | Budget named by `budget`                     | `budget_assignment`                                                                                        |
 
-- **A budget named by `budget`.** Its row comes on top of the budget history row, without `budget_cost_object`. The rollup
-  has no `budget_assignment` yet (epam/ai-dial-analytics#133), and ADAS refuses an allowlist that names it before then.
-  Once it does, grant it only after the hours written before it are rebuilt (prerequisite 11).
+- **A budget named by `budget`.** Its row comes on top of the budget history row, without `budget_cost_object`. The table
+  of epam/ai-dial-analytics#134 has `budget_assignment`; on a table created by hand before that, grant it only after
+  the table is rebuilt (prerequisite 11).
 - **Figures on the rollup.** Spend is the sum of `deployment_price` in every scope (the whole history included, where
   the log sums each root span's `total_price`). The whole history also holds the spend of calls no budget paid for and
   of budgets the caller no longer has, so it can be above the sum of the listed budgets. The whole history
   groups `byModel` by the root the user called and lists rows without one as `unattributed`. The rollup has no request
   times, so a history read from it has no `latestRequestAt`, and the totals' previous window counts its last hour
   whole, up to an hour past its `to`: early in a day, `period=today` compares a few minutes with a full hour.
-- **`byClient` on the rollup.** Each call counts under the client type of its own row. The log counts a whole chain under
-  the client of its root, so a nested call can move to another client. The sum does not change.
+- **`byClient` on the rollup.** Where the caller's schema lists `root_client_type` (the table of
+  epam/ai-dial-analytics#134), each call counts under the client that started its request, as on the log: a root call
+  under its own client type, a nested call with a conversation id under `chat` (or `scheduler`). Otherwise each call
+  counts under the client type of its own row, so a nested call can move to another client. The sum does not change.
 - **Calls without a price on the rollup.** `requests` (the whole history) and `calls` (budget histories and the totals
   route) include failed calls and calls to a model without `pricing`, so the counts equal the log's. Only `tokens` is
   narrowed to rows with a `spend`. A row groups one hour's calls of one root, deployment, client and budget, so tokens a
   failed call reported are added only when it shares its row with a priced one. The whole history leaves out rows with an
   empty `deployment`: requests that reached no deployment, which the log leaves out too.
-- **Optional columns.** `byClient` and `tokens` depend only on their own columns: without `client_type`, `byClient` is
-  left out; without a token column, `tokens` is left out with one `warn`. Neither sends the request to
-  `dial_usage_log`.
+- **Optional columns.** `byClient` and `tokens` depend only on their own columns: without both `client_type` and
+  `root_client_type`, `byClient` is left out; without a token column, `tokens` is left out with one `warn`. Neither sends
+  the request to `dial_usage_log`.
+
+#### Columns each feature reads in `user_sessions_daily`
+
+The `user_sessions_daily` columns the sessions route reads from the rollup, for a deployment that narrows the `*` grant
+on it with a `columns` allowlist. Read it like the tables above. A request reads the rollup only when every column of its
+rows is listed, and otherwise reads `dial_usage_log` with one `warn` naming the missing columns.
+`apps/chat-api/src/usage-history/tests/usage-analytics-columns.spec.ts` checks this table against the rollup queries.
+
+| Feature                                       | Columns                                                                                                                                      |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every usage query                             | `user_hash`, `day`                                                                                                                           |
+| Sessions route                                | `client_session_id`, `client_session_source`, `root_client_type`, `first_request_at`, `last_request_at`, `model_calls`, `spend`, `trace_ids` |
+| Sessions `promptTokens`, `cachedPromptTokens` | `prompt_tokens`, `cached_prompt_tokens`                                                                                                      |
+| Sessions `mcpCalls`                           | `mcp_tool_calls`                                                                                                                             |
+| Sessions with a budget                        | `budget_cost_object`, `budget_policy`, `budget_outcome`                                                                                      |
+| Budget named by `budget`                      | `budget_assignment`                                                                                                                          |
+
+- **A budget named by `budget`.** Its row comes on top of the sessions with a budget row, without `budget_cost_object`.
+- **Sensitive columns.** `budget_cost_object`, `budget_policy` and `budget_assignment` are sensitive on this table, so a
+  budget's sessions need the `sensitive` clearance; the allowlist keeps it to the budget columns.
+- **`trace_ids`** is a `heavy` column: ADAS leaves it out of a `*` projection, but the route names it, so it must be
+  listed.
+- **Optional columns.** Without a token column the sessions have no `promptTokens` or `cachedPromptTokens`, and without
+  `mcp_tool_calls` no `mcpCalls`, each with one `warn`. Neither sends the request to `dial_usage_log`.
 
 ## Project Structure
 

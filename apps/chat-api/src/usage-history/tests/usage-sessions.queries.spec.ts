@@ -114,11 +114,52 @@ const BUILDERS: [string, Builder][] = [
 
 const field = (name: string) => ({ type: 'field', name });
 
-const PRICED_ROW = {
-  op: 'ne',
+const stringValue = (value: string) => ({
+  type: 'value',
+  value_type: 'string',
+  value,
+});
+const FALSE = { type: 'value', value_type: 'boolean', value: 'false' };
+
+/* The spec's model-call condition of the log's user scope. */
+const MODEL_CALL = {
+  op: 'or',
   args: [
-    field('deployment_price'),
-    { type: 'value', value_type: 'null', value: null },
+    {
+      op: 'ne',
+      args: [
+        field('deployment_price'),
+        { type: 'value', value_type: 'null', value: null },
+      ],
+    },
+    { op: 'ne', args: [field('budget_outcome'), stringValue('')] },
+    {
+      op: 'and',
+      args: [
+        {
+          op: 'in',
+          args: [
+            field('event_kind'),
+            {
+              type: 'array',
+              items: [stringValue('llm_call'), stringValue('embedding')],
+            },
+          ],
+        },
+        { op: 'eq', args: [field('success'), FALSE] },
+        {
+          op: 'eq',
+          args: [
+            {
+              type: 'fn',
+              name: 'starts_with',
+              args: [field('deployment'), stringValue('applications/')],
+            },
+            FALSE,
+          ],
+        },
+      ],
+    },
   ],
 };
 
@@ -166,7 +207,7 @@ const SPEC_SESSION_PAGE = {
         op: 'eq',
         args: [field('user_hash'), { type: 'param', name: 'caller.user_hash' }],
       },
-      PRICED_ROW,
+      MODEL_CALL,
       HAS_SESSION_ID,
     ],
   },
@@ -304,15 +345,23 @@ describe('usage sessions queries', () => {
   });
 
   describe.each(SCOPES)('in %s', (_label, budget) => {
-    const scope = budget ? BUDGET_PREDICATES : [];
+    const scope = budget ? BUDGET_PREDICATES : [MODEL_CALL];
 
     it.each(BUILDERS)(
-      'puts the own-rows predicate right after the window bounds of the %s',
+      'puts the own-rows predicate right after the window bounds of the %s, then the counted rows',
       (_name, build) => {
         const { args } = build(MONTH, budget).filter;
         expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
         expect(args.slice(3, 3 + scope.length)).toEqual(scope);
-        expect(args[3 + scope.length]).toEqual(PRICED_ROW);
+      },
+    );
+
+    it.each(BUILDERS)(
+      'tests the price only inside the model-call condition of the %s',
+      (_name, build) => {
+        const { args } = build(MONTH, budget).filter;
+        const others = budget ? args : args.filter((_, index) => index !== 3);
+        expect(JSON.stringify(others)).not.toContain('deployment_price');
       },
     );
 
@@ -322,14 +371,14 @@ describe('usage sessions queries', () => {
         buildSessionDailyQuery(MONTH, budget),
         buildSessionDayBoundsQuery(MONTH, budget),
       ]) {
-        expect(query.filter.args).toHaveLength(5 + scope.length);
+        expect(query.filter.args).toHaveLength(4 + scope.length);
         expect(query.filter.args.at(-1)).toEqual(HAS_SESSION_ID);
       }
     });
 
     it('keeps the totals filter free of the session-id comparison', () => {
       const { args } = buildSessionTotalsQuery(MONTH, budget).filter;
-      expect(args).toHaveLength(4 + scope.length);
+      expect(args).toHaveLength(3 + scope.length);
       expect(args).not.toContainEqual(HAS_SESSION_ID);
     });
 
@@ -386,7 +435,25 @@ describe('usage sessions queries', () => {
                 ],
               },
               { type: 'value', value_type: 'integer', value: '0' },
-              field(column),
+              {
+                type: 'fn',
+                name: 'if',
+                args: [
+                  {
+                    type: 'fn',
+                    name: 'not_empty',
+                    args: [
+                      {
+                        type: 'fn',
+                        name: 'to_string',
+                        args: [field('deployment_price')],
+                      },
+                    ],
+                  },
+                  field(column),
+                  { type: 'value', value_type: 'integer', value: '0' },
+                ],
+              },
             ],
           },
         ],
@@ -409,17 +476,14 @@ describe('usage sessions queries', () => {
       });
     });
 
-    it('names no token column without tokens', () => {
-      const text = JSON.stringify(
-        buildSessionPageQuery(MONTH, budget, { tokens: false }),
-      );
-      for (const name of [
-        'prompt_tokens',
-        'cached_prompt_tokens',
-        'event_kind',
-      ]) {
+    it("names no token column without tokens, and event_kind only in the user scope's condition", () => {
+      const query = buildSessionPageQuery(MONTH, budget, { tokens: false });
+      const text = JSON.stringify(query);
+      for (const name of ['prompt_tokens', 'cached_prompt_tokens']) {
         expect(text).not.toContain(name);
       }
+      expect(JSON.stringify(query.select)).not.toContain('event_kind');
+      expect(text.includes('event_kind')).toBe(budget === undefined);
     });
   });
 
