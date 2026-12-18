@@ -18,8 +18,11 @@ says. Favorites cards spend their meta row on a last-used time nobody reads.
   cap and the fixed grid breakpoints.
 - `AppIdentity`: the name always takes the whole row; the version moves to the
   meta row below it in both sizes, one line, truncated with a tooltip. `type`
-  becomes optional (no label when omitted). Size `sm` wraps the name onto two
-  lines, size `lg` keeps it on one (`Highlight` with `maxLines={1}`).
+  becomes optional (no label when omitted). The name wraps onto two lines;
+  the new `isNameOneLine` prop keeps it on one (`Highlight` with
+  `maxLines={1}`). Only `FavoriteCard` passes it, so `PromptParametersPopup`
+  (`libs/prompts`), which also renders `AppIdentity` at size `lg`, keeps
+  wrapping long prompt names onto two lines.
 - Browse `Card`: no type label (the Featured chip still follows the active
   tab); name up to two lines, version below on one.
 - `FavoriteCard`: type label stays; name and version one line each; no

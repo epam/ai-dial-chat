@@ -11,10 +11,14 @@ it. `AppIdentity` is the identity block shared by the Browse `Card` and
    default: other hosts and the picker modals keep today's layout.
 2. **One layout in `AppIdentity` for both sizes** — name row, then meta row
    (version, last-used, trailing). The 66:34 split goes away, so a long version
-   no longer squeezes the name. Only the name's line count differs by size.
+   no longer squeezes the name.
 3. **Single-line name via the kit `Highlight` (`maxLines={1}`)**, whose
    `EllipsisTooltip` already shows the tooltip on overflow; the two-line case
-   keeps `ClampedName`, which measures vertical clipping.
+   keeps `ClampedName`, which measures vertical clipping. The caller chooses
+   the line count with `isNameOneLine` rather than deriving it from `size`:
+   `PromptParametersPopup` (`libs/prompts`) also renders `AppIdentity` at
+   `lg` and keeps wrapping long prompt names onto two lines; only
+   `FavoriteCard` asks for one.
 4. **`type` optional instead of a visibility flag**: the card simply omits it;
    `AppIdentityTypography.typeClassName` still applies when a type is passed.
 5. **`lastUsed` stays on `AppIdentity` and `CatalogItem`** (hosts may still use

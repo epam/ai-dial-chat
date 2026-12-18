@@ -29,7 +29,7 @@
 
 ### Requirement: The Scheduled tasks page content shares one centred column
 
-`ScheduledTasks` (`libs/scheduled-tasks/src/components/ScheduledTasks/ScheduledTasks.tsx`) SHALL render its heading, toolbar, banner and card grid inside one centred column capped at `gridLayout?.maxWidth` (default `SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH`, `'1600px'`), as on the catalog page; the scroll container stays full width. `ScheduledTaskCardGrid` SHALL default `minCardWidth` to `372px`, so at a 1920px viewport the grid shows three columns, and below 372px one column takes the whole width.
+`ScheduledTasks` (`libs/scheduled-tasks/src/components/ScheduledTasks/ScheduledTasks.tsx`) SHALL render its heading, toolbar, banner and card grid inside one centred column capped at `gridLayout?.maxWidth` (default `SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH`, `'1600px'`), with its `px-4 desktop:px-8` inline padding inside that cap, as on the catalog and projects pages, so the three pages draw the same content edges; the scroll container stays full width. `ScheduledTaskCardGrid` SHALL default `minCardWidth` to `372px`, so at a 1920px viewport the grid shows three columns, and below 372px one column takes the whole width.
 
 #### Scenario: A wide screen keeps a centred column
 

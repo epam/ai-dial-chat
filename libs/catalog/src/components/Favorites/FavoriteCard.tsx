@@ -118,6 +118,7 @@ export const FavoriteCard: FC<FavoriteCardProps> = ({
         name={item.name}
         version={item.version}
         size={DeploymentSize.LG}
+        isNameOneLine
         query={query}
         className="min-w-0 flex-1 items-center"
         styles={{

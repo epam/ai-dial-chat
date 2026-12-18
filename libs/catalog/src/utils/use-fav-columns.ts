@@ -8,7 +8,19 @@ import { getColumnCountForMinWidth } from './card-grid';
 const getFavColumns = (width: number): number =>
   getColumnCountForMinWidth(width, FAVORITE_CARD_MIN_WIDTH, FAVORITE_CARD_GAP);
 
-/** Returns the column count for the Favorites grid: as many cards of at least 360 px (`FAVORITE_CARD_MIN_WIDTH`), 20 px apart, as fit in the width of `containerRef`'s element, or of the window without one. Never fewer than one. */
+/* The original window breakpoints, kept for callers that pass no container. */
+const getWindowFavColumns = (width: number): number => {
+  if (width >= 1024) return 4;
+  if (width >= 640) return 2;
+  return 1;
+};
+
+/**
+ * Returns the column count for the Favorites grid. With `containerRef`: as
+ * many cards of at least 360 px (`FAVORITE_CARD_MIN_WIDTH`), 20 px apart, as
+ * fit in the width of its element, never fewer than one. Without it: the
+ * window breakpoints, ≥1024 px → 4, ≥640 px → 2, else 1.
+ */
 export const useFavColumns = (
   containerRef?: RefObject<HTMLElement | null>,
 ): number => {
@@ -36,5 +48,7 @@ export const useFavColumns = (
     return () => observer.disconnect();
   }, [containerRef]);
 
-  return getFavColumns(width);
+  return containerRef == null
+    ? getWindowFavColumns(width)
+    : getFavColumns(width);
 };

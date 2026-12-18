@@ -839,7 +839,7 @@ the class names used by the published JavaScript.
 
 - `gridLayout` (or CardGrid's `layout`) supports `maxColumns` (3),
   `minCardWidth` (372px), `maxWidth` (`SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH`,
-  1600px, which also caps the page column around the heading, toolbar and banner), `gap` (20px) and
+  1600px, which also caps the page column around the heading, toolbar and banner; the column's inline padding sits inside that cap, as on Catalog and Projects), `gap` (20px) and
   `cardHeight` (232px). Columns respond to the available container width;
   skeletons inherit the same height. `cardHeight` applies from the desktop
   breakpoint (1280px) up; below it cards and skeletons size to their content,

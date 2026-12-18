@@ -25,11 +25,20 @@ describe('useFavColumns', () => {
     expect(result.current).toBe(2);
   });
 
-  it('falls back to the window width without a container', () => {
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(360);
+  it.each([
+    [1280, 4],
+    [1024, 4],
+    [800, 2],
+    [640, 2],
+    [360, 1],
+  ])(
+    'keeps the window breakpoints without a container (%i px → %i)',
+    (windowWidth, columns) => {
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(windowWidth);
 
-    const { result } = renderHook(() => useFavColumns());
+      const { result } = renderHook(() => useFavColumns());
 
-    expect(result.current).toBe(1);
-  });
+      expect(result.current).toBe(columns);
+    },
+  );
 });

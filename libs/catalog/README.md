@@ -1199,8 +1199,8 @@ const ref = useListRemoveFocus<HTMLElement>(items.length);
 Renders the user's favorited items in a dedicated, paginated section. On
 desktop it is a grid of up to two rows per page, with as many columns of at
 least 360 px as fit in the section's own width — the exported
-`useFavColumns(containerRef?)` hook computes that count, from the window width
-when no container is given; below the desktop breakpoint
+`useFavColumns(containerRef?)` hook computes that count; with no container it
+keeps the window breakpoints (≥1024 px → 4, ≥640 px → 2, else 1); below the desktop breakpoint
 every favorite sits in a single row the user swipes through, and the pager
 steps that row one card at a time. Pass `isPaginationHidden` to drop the pager:
 the desktop grid then shows every favorite at once and the mobile row is only
@@ -1234,10 +1234,10 @@ below it, with the star at the end of the version row. It does not render
 
 The logo + name block shared by `Card` and `FavoriteCard`. The name always takes
 the full row; the version, `lastUsed` and `lastUsedTrailing` share the meta row
-below it, the version on one line and truncated with a tooltip. `size`
-`DeploymentSize.SM` wraps the name onto at most two lines and
-`DeploymentSize.LG` keeps it on one; both show the full name in a tooltip once
-it is clipped. `type` is optional: without it no type label is drawn, which is
+below it, the version on one line and truncated with a tooltip. The name wraps
+onto at most two lines; `isNameOneLine` (default `false`) keeps it on one, as
+`FavoriteCard` does. Either way the full name shows in a tooltip once it is
+clipped, and `size` sets only the logo size. `type` is optional: without it no type label is drawn, which is
 how the Browse `Card` renders (the Featured chip still follows the active tab).
 
 A clickable `FavoriteCard` (and the browse-grid `Card`) stays an unroled

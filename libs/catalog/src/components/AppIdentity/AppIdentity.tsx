@@ -18,13 +18,15 @@ export interface AppIdentityProps {
   icon?: string | null;
   /** Entity type, rendered above the name via the shared EntityTypeLabel (plain uppercase text, no pill). Omit it to render no type label. */
   type?: CatalogEntityType;
-  /** Display name, always the full row width. Size 'sm' wraps it onto at most two lines, size 'lg' keeps it on one; either shows the full name in a tooltip once it is clipped. */
+  /** Display name, always the full row width. It wraps onto at most two lines, or stays on one with `isNameOneLine`; either way the full name shows in a tooltip once it is clipped. */
   name: string;
+  /** Keeps the name on one line instead of wrapping it onto two, as the narrow Favorites card does. Default: `false`. */
+  isNameOneLine?: boolean;
   /** Version string, on one line at the start of the meta row below the name, truncated with a tooltip when it does not fit. */
   version?: string;
   /** Relative time string shown on the meta row after the version. */
   lastUsed?: string;
-  /** Size of the block: the logo size, and whether the name wraps onto two lines ('sm') or stays on one ('lg'). */
+  /** Size of the block, which controls the logo size. */
   size: DeploymentSize;
   /** Search query used to highlight matching text in the name. */
   query?: string;
@@ -45,6 +47,7 @@ export const AppIdentity: FC<AppIdentityProps> = ({
   icon,
   type,
   name,
+  isNameOneLine = false,
   version,
   lastUsed,
   size,
@@ -109,11 +112,11 @@ export const AppIdentity: FC<AppIdentityProps> = ({
 
         <div className="flex min-w-0 flex-col">
           {/* The name always takes the full row and the version sits on the
-              meta row below it, so neither shares a line with the other. Size
-              'sm' (Browse cards) wraps a long name onto a second line before
-              clipping; size 'lg' (Favorites cards) keeps it on one line. Both
-              show the full name in a tooltip once it is clipped. */}
-          {isLg ? (
+              meta row below it, so neither shares a line with the other. A
+              long name wraps onto a second line before clipping, unless the
+              caller keeps it on one (the Favorites card). Both show the full
+              name in a tooltip once it is clipped. */}
+          {isNameOneLine ? (
             <Highlight
               text={name}
               query={query ?? ''}

@@ -297,15 +297,17 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     <div
       style={cssVars}
       className={mergeClasses(
-        'flex h-full w-full flex-col overflow-y-auto px-4 py-4 desktop:px-8',
+        'flex h-full w-full flex-col overflow-y-auto py-4',
         styles.container,
         className,
       )}
     >
       {/* The heading, toolbar, banner and cards share one centered column
-       * capped at the grid's `maxWidth`, so wide screens do not stretch them. */}
+       * capped at the grid's `maxWidth`, so wide screens do not stretch them.
+       * Its inline padding sits inside the cap, as on Catalog and Projects, so
+       * the three pages draw the same content edges. */}
       <div
-        className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 desktop:gap-6"
+        className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 px-4 desktop:gap-6 desktop:px-8"
         style={{
           maxWidth:
             gridLayout?.maxWidth ?? SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH,
