@@ -184,6 +184,9 @@ const defineAccountMenuMapping = (
       ? launchpad['accountMenu']
       : undefined;
     if (isCustomVariables(accountMenu) && Array.isArray(accountMenu[part])) {
+      warn(
+        `${key} is not merged: CUSTOM_CLIENT_VARIABLES already holds launchpad.accountMenu.${part}, which wins`,
+      );
       return;
     }
 

@@ -318,6 +318,10 @@ The BFF merges an active list into `config.customVariables.launchpad.accountMenu
   `CUSTOM_CLIENT_VARIABLES.launchpad.accountMenu` is kept, and the managed one
   is ignored. With no such list, or with managed config off, the environment
   value is the fallback.
+- In `active` mode the BFF logs a warning naming the key when an environment
+  list wins over a published one. In `shadow` mode the comparison is made on
+  top of the environment `customVariables`: a list the environment already
+  holds is reported as `env_shadowed`, not `differs`.
 - An empty managed list changes nothing. A `launchpad` value that is not a
   version-1 object is left untouched and logged once.
 - Only `appId` `ai-dial-chat` receives the managed lists. Another served
@@ -410,8 +414,8 @@ without the client-supplied `operationId`. `index.json` sits next to it:
     {
       "schemaVersion": "1.4.0",
       "file": "ai-dial-chat-1.4.0.json",
-      "schemaSha256": "381874d175e5f7ab27316f456ca103ccdbc0b6b41edb8f0f023c268a8b79ac29",
-      "canonicalBytes": 14349
+      "schemaSha256": "f8fa7fe2f187220dcea89c847f5b50a697e138836b7b773ce07d9962ce33d229",
+      "canonicalBytes": 14705
     }
   ]
 }

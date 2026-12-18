@@ -543,6 +543,24 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
       });
     });
 
+    it('warns, naming the key and not the content, when an environment list wins', () => {
+      const warn = vi.fn();
+      const environment = [
+        { label: 'Secret label', href: 'https://x.example.com/' },
+      ];
+      build(
+        {
+          launchpad: { version: 1, accountMenu: { applications: environment } },
+        },
+        { applications: [APPLICATION] },
+        warn,
+      );
+      expect(warn).toHaveBeenCalledTimes(1);
+      const [message] = warn.mock.calls[0];
+      expect(message).toContain('accountMenu.applications');
+      expect(message).not.toContain('Secret label');
+    });
+
     it('leaves a launchpad value of another version alone and warns once per list without the content', () => {
       const warn = vi.fn();
       const environment = { launchpad: { version: 2, accountMenu: {} } };

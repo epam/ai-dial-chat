@@ -145,7 +145,7 @@ const accountMenuEntrySchema = (
       pattern: ACCOUNT_MENU_ICON_PATTERN,
       title: 'Icon',
       description:
-        'Optional: a built-in icon key, an https:// image address or the file name of an image in the themes service. Without one the menu shows a default icon.',
+        'Optional: a built-in icon key (apps, book, bug, code, external-link, key, layout-grid, message-chatbot, player-play, plug-connected, shield-lock, or dial-chat, the only product icon), an https:// image address or the file name of an image in the themes service. Without one, or with an unknown key, the menu shows a default icon.',
       'dial:meta': { 'dial:propertyOrder': 3 },
     },
     ...(isApplication
