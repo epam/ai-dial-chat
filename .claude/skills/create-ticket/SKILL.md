@@ -263,6 +263,21 @@ If **Someone else**, ask:
 
 ---
 
+## Step 6a — Milestone
+
+Every new issue goes into the latest release milestone: the open milestone named `release-<major>.<minor>` with the highest version (compared as numbers, so `release-1.10` is later than `release-1.9`). Look it up on every run — never reuse a title from an earlier run or from this file:
+
+```bash
+gh api 'repos/epam/ai-dial-chat/milestones?state=open&per_page=100' \
+  --jq '[.[] | select(.title | test("^release-[0-9]+\\.[0-9]+$"))]
+        | sort_by(.title | ltrimstr("release-") | split(".") | map(tonumber))
+        | last | .title // empty'
+```
+
+Do not ask about it; show it in the preview, where the user can change it with **Edit**. If the command prints nothing (no open release milestone) or fails, show `Milestone: none` in the preview, say why, and create the issue without `--milestone`.
+
+---
+
 ## Step 7 — Preview
 
 Show the user a formatted preview of the entire issue:
@@ -276,6 +291,7 @@ Title:    <title>
 Type:     <Bug/Feature/Task>
 Labels:   <comma-separated list — only labels from `labels.md`>
 Assignee: <@me (creator) / username>
+Milestone: <release-X.Y from Step 6a / none>
 Project:  epam/91
 
 ──────────────────────────────────────────
@@ -312,7 +328,8 @@ gh issue create \
   --body "<body>" \
   --type "<Bug|Feature|Task>" \
   --label "<label1>,<label2>,..." \
-  --assignee "<@me|username>"
+  --assignee "<@me|username>" \
+  --milestone "<release-X.Y>"
 ```
 
 Then add the issue to project `epam/91`, the project both issue templates use. `gh project item-add` takes the project number; `gh issue create --project` would need its title:
@@ -327,6 +344,7 @@ Notes:
 - `gh project item-add` needs the `project` token scope. If it fails for that reason, show the error and suggest `gh auth refresh -s project`; the issue itself is already created.
 - There is no separate "Infra Task" type — infrastructure work is a Task with the infra-specific body structure (change type, target environment, task list).
 - `--assignee` is ALWAYS set (default `@me`). Never omit it — the skill guarantees every ticket has an owner.
+- `--milestone` takes the milestone title from Step 6a. Omit it only when Step 6a found no open release milestone.
 - The `<details-section>` placeholder in the body format is the code-research findings from Step 2a. If research was NOT performed, omit the entire `### Details` heading and its content — do not leave an empty section.
 - The body must match the GitHub issue template output format. Use the **"Body format"** section from the type file you read in Step 3 (`types/bug.md`, `types/feature.md`, or `types/task.md` — the general or infra variant as applicable).
 
@@ -344,7 +362,7 @@ The full label table lives in `labels.md`. Read it when assigning labels in Step
 - NEVER auto-assign a label unless you are 100% certain from the user's input
 - When uncertain about ANY label, ask directly — don't guess
 - Always use the exact label names as listed in `labels.md`
-- Always set `--type` and add the issue to project `epam/91`
+- Always set `--type`, set `--milestone` to the latest open release milestone (Step 6a), and add the issue to project `epam/91`
 - The confidential information checkbox is always pre-checked in the body
 - If `gh` CLI fails, show the error and suggest the user check their auth (`gh auth status`)
 - For tickets touching hand-authored `libs/*`, include library isolation in the description or

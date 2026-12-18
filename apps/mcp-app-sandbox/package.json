@@ -10,6 +10,28 @@
     "targets": {
       "build": {
         "executor": "nx:run-commands",
+        "inputs": [
+          "production",
+          "^production",
+          "{workspaceRoot}/tools/webpack-telemetry-entry-guard.cjs",
+          {
+            "externalDependencies": [
+              "webpack-cli"
+            ]
+          },
+          {
+            "json": "{workspaceRoot}/tsconfig.json",
+            "fields": [
+              "extends",
+              "files",
+              "include"
+            ]
+          },
+          {
+            "dependentTasksOutputFiles": "**/*",
+            "transitive": true
+          }
+        ],
         "options": {
           "command": "webpack-cli build",
           "args": [
@@ -95,10 +117,10 @@
     ]
   },
   "dependencies": {
-    "@nestjs/common": "^12.6.3",
+    "@nestjs/common": "^12.7.2",
     "@nestjs/config": "^12.1.1",
-    "@nestjs/core": "^12.6.3",
-    "@nestjs/platform-express": "^12.6.3",
+    "@nestjs/core": "^12.7.2",
+    "@nestjs/platform-express": "^12.7.2",
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/exporter-logs-otlp-http": "^0.223.0",
     "@opentelemetry/exporter-metrics-otlp-http": "^0.223.0",
@@ -111,7 +133,7 @@
     "@opentelemetry/sdk-metrics": "^2.12.0",
     "@opentelemetry/sdk-node": "^0.223.0",
     "@opentelemetry/sdk-trace-base": "^2.12.0",
-    "@opentelemetry/semantic-conventions": "^1.44.0",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",

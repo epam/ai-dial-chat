@@ -14,8 +14,11 @@ import type {
   LogRecordProcessor,
 } from '@opentelemetry/sdk-logs';
 import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
-import type { IMetricReader } from '@opentelemetry/sdk-metrics';
-import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import type { IMetricReader, ViewOptions } from '@opentelemetry/sdk-metrics';
+import {
+  AggregationType,
+  PeriodicExportingMetricReader,
+} from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import type {
   SpanExporter,
@@ -25,9 +28,13 @@ import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION,
+  METRIC_HTTP_SERVER_REQUEST_DURATION,
 } from '@opentelemetry/semantic-conventions';
 import packageJson from '../../package.json';
-import { isExcludedFromTelemetry } from './excluded-paths';
+import {
+  isExcludedFromTelemetry,
+  isTelemetryExportRequest,
+} from './excluded-paths';
 import {
   MetricsExporter,
   parseOtelConfig,
@@ -37,11 +44,12 @@ import { initializeRuntimeMetrics } from './runtime-metrics';
 import { stopUpstreamRequestTiming } from './upstream-request-timing';
 
 /*
- * `main.ts` imports this module first, before `reflect-metadata`, Nest, Express, or any DIAL
- * SDK client — so `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/
- * `undici` modules before anything else can `require()` them. Do not reorder that import, and
- * do not flip `apps/chat-api/webpack.config.js`'s `optimization: false` without re-verifying
- * this invariant (see `openspec/changes/archive/2026-08-05-add-observability-support/design.md` Risks).
+ * `main.ts` imports this module as its only static import and loads the application graph
+ * (`bootstrap.ts`: Nest, Express, the DIAL SDK clients) with a dynamic `import()` afterwards, so
+ * `sdk.start()` below runs before any of those packages is evaluated. Keep this module's own
+ * imports to OpenTelemetry, Node builtins and first-party telemetry helpers:
+ * `tools/webpack-telemetry-entry-guard.cjs` fails the build when the entry chunk imports any other
+ * package.
  */
 
 export const buildResource = (env: NodeJS.ProcessEnv): Resource => {
@@ -56,8 +64,29 @@ export const buildResource = (env: NodeJS.ProcessEnv): Resource => {
 export const buildInstrumentations = (): Instrumentation[] => [
   new HttpInstrumentation({
     ignoreIncomingRequestHook: (req) => isExcludedFromTelemetry(req.url),
+    ignoreOutgoingRequestHook: () => isTelemetryExportRequest(),
   }),
   new UndiciInstrumentation(),
+];
+
+/** Meter (instrumentation scope) name `HttpInstrumentation` records its metrics under. */
+export const HTTP_INSTRUMENTATION_SCOPE = '@opentelemetry/instrumentation-http';
+
+/*
+ * `HttpInstrumentation` always records its own `http.server.request.duration` histogram and has
+ * no option to turn it off, which would make it a second source next to `MetricsInterceptor`
+ * (the `observability-telemetry` requirement "No duplicate HTTP metric sources"). This view drops
+ * only that instrument. It selects by meter name as well as instrument name because
+ * `MetricsInterceptor`'s histogram (`telemetry/http-metrics.ts`) has the same name on the
+ * `dial-chat-api` meter, and it leaves the instrumentation's `http.client.request.duration`,
+ * spans and trace propagation alone.
+ */
+export const buildMetricViews = (): ViewOptions[] => [
+  {
+    meterName: HTTP_INSTRUMENTATION_SCOPE,
+    instrumentName: METRIC_HTTP_SERVER_REQUEST_DURATION,
+    aggregation: { type: AggregationType.DROP },
+  },
 ];
 
 export const buildSpanProcessors = (
@@ -120,6 +149,7 @@ export const initializeOpenTelemetry = (
     spanProcessors: buildSpanProcessors(config.tracesExporter),
     logRecordProcessors: buildLogRecordProcessors(config.logsExporter),
     metricReaders: buildMetricReaders(config.metricsExporters, env),
+    views: buildMetricViews(),
   });
   sdk.start();
   if (config.metricsExporters.length > 0) {

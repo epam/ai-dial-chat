@@ -70,7 +70,7 @@ const getAppRootPathCandidates = (
 ];
 
 export const resolveFrontendRootPath = (
-  baseDir = __dirname,
+  baseDir = import.meta.dirname,
   pathExists: PathExists = existsSync,
 ): string => {
   const candidates = getAppRootPathCandidates(baseDir, 'chat');
@@ -79,7 +79,7 @@ export const resolveFrontendRootPath = (
 };
 
 export const resolveOverlaySandboxRootPath = (
-  baseDir = __dirname,
+  baseDir = import.meta.dirname,
   pathExists: PathExists = existsSync,
 ): string => {
   const candidates = getAppRootPathCandidates(baseDir, 'chat-overlay-sandbox');

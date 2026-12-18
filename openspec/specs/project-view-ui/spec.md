@@ -627,7 +627,7 @@ The shared hook SHALL:
 
 `ProjectsApiClient` (`libs/chat-hooks/src/project/projects-api-client.ts`) SHALL gain `listProjectArtifacts(projectId, signal?)`, which forwards to the generated `listProjectArtifacts({ id: projectId })`. `ProjectsConfiguredClient` gains the generated method's signature. The hook never constructs or configures a client.
 
-`mapProjectArtifactsToOutputs(items)` in `libs/chat-hooks/src/project/project-mapping.ts` SHALL map each item to `ProjectOutputItem { name, contentType }`. The `contentType` is `inferMimeTypeFromPath(name)`, or `''` when that returns nothing, as `mapProjectDetailsToViewModel` maps context files. The page memoises the mapped items with `useMemo`.
+`mapProjectArtifactsToOutputs(items)` in `libs/chat-hooks/src/project/project-mapping.ts` SHALL map each item to `ProjectOutputItem { id, name, contentType }`: `id` is `path ?? name`, and display `name` is the final segment of the API's `name`, supporting legacy full-path names. The `contentType` is `inferMimeTypeFromPath(path ?? name)`, or `''` when that returns nothing. The page memoises the mapped items with `useMemo`. Output callbacks and selection use identity, not the display basename.
 
 The page always renders `ProjectOutputs` once the project is loaded, and passes it to `ProjectConversationsSection` as `outputs` (see the `project-conversations-ui` capability). The component itself shows no section while the first read is in flight or when there are no outputs.
 
@@ -664,13 +664,14 @@ The page always renders `ProjectOutputs` once the project is loaded, and passes 
 
 | Prop | Contract |
 | --- | --- |
-| `items` | `ProjectOutputItem[]` (`{ name: string; contentType: string }`), in display order. The lib does not sort. |
-| `onOpenOutput` | `(name: string) => void`, called when a card is activated. The host decides what opens. |
-| `selectedOutputName` | optional `string`: the card that renders selected. |
+| `items` | `ProjectOutputItem[]` (`{ id?: string; name: string; contentType: string }`; `id` is opaque identity, falling back to `name`), in display order. The lib does not sort. |
+| `onOpenOutput` | `(id: string) => void`, called with `item.id ?? item.name` when a card is activated. The host decides what opens. |
+| `selectedOutputId` | optional `string`: the card identity that renders selected; takes precedence over `selectedOutputName`. |
+| `selectedOutputName` | optional `string`: legacy display-name selection, used only when `selectedOutputId` is unset. |
 | `hasError` | optional `boolean`, default `false`: renders the error text and the retry action instead of cards. |
 | `onRetry` | optional `() => void`: the retry action, hidden when omitted. |
 | `previewLimit` | optional `number`, default `6`: the cards shown before "See all". |
-| `labels` | optional `ProjectOutputsLabels`: `title`, `seeAllLabel(count)`, `showLessLabel`, `openOutputLabel(name)`, `errorLabel`, `retryLabel`, each optional with an English default. |
+| `labels` | optional `ProjectOutputsLabels`: `title`, `seeAllLabel(count)`, `showLessLabel`, `openOutputLabel(name, id?)`, `errorLabel`, `retryLabel`, each optional with an English default. |
 | `styles` | optional `ProjectOutputsStyles` (`colors`, `typography`). |
 
 Rendering:
@@ -678,8 +679,8 @@ Rendering:
 - **Empty.** With no `items` and no `hasError`, it SHALL render no section, only an empty visually hidden `LiveRegion`. That region is the same node that later carries the error text, so the error is announced.
 - **Section.** Otherwise it renders a `<section aria-labelledby>` whose `<h2>` is `labels.title`, styled with `typography.titleClassName`, default `'dial-body-semi-text'`. This is the same level as the Chats heading.
 - **Cards.** The first `previewLimit` items render as a `<ul>` of `AttachmentCard`s from `@epam/ai-dial-attachment-input`, the same 100×100 cards as the Details panel's context files, with 8 px gaps (`gap-2`).
-  - Each card is a `DisplayAttachment` with `id: name`, `status: RequestStatus.Idle` and `type: getAttachmentTypeFromMime(contentType)`.
-  - It takes `onClick` → `onOpenOutput`, `isSelected` when `name === selectedOutputName`, and `labels.clickLabel = openOutputLabel(name)`.
+  - Each card is a `DisplayAttachment` with `id: item.id ?? item.name`, `status: RequestStatus.Idle` and `type: getAttachmentTypeFromMime(contentType)`.
+  - It takes `onClick` → `onOpenOutput`, `isSelected` when its identity matches `selectedOutputId` (otherwise legacy `name === selectedOutputName`), and `labels.clickLabel = openOutputLabel(name, id)`. The visible filename remains `name` and keys use identity.
   - A card offers no rename, delete or upload action, and the section has no add control.
 - **Collapsed row.** The row is `flex-nowrap` with `overflow-x-auto` at every width, inside a `min-w-0` container, so only the row scrolls.
 - **See all.** When `items.length > previewLimit`, a kit `LinkButton` after the heading reads `seeAllLabel(items.length)`. Activating it renders every item in a wrapping (`flex-wrap`) list, and the button then reads `showLessLabel` and collapses again.
@@ -721,6 +722,17 @@ Rendering:
 - **WHEN** `selectedOutputName` is `report.pdf`
 - **THEN** that card renders selected, and no other does
 
+#### Scenario: Duplicate display names retain separate identities
+
+- **WHEN** two cards named `report.pdf` have ids `run-1/report.pdf` and `run-2/report.pdf`, and `selectedOutputId` is the second id
+- **THEN** only the second card is selected, and activating it calls `onOpenOutput('run-2/report.pdf')`
+- **AND** both display only `report.pdf`, and the host may distinguish their accessible names through the optional label id argument
+
+#### Scenario: Id selection takes precedence over legacy name selection
+
+- **WHEN** both selection props are supplied
+- **THEN** only the card matching `selectedOutputId` renders selected
+
 #### Scenario: Nothing to show
 
 - **WHEN** `items` is empty and `hasError` is `false`
@@ -738,10 +750,10 @@ Rendering:
 
 ### Requirement: An output opens in the attachment canvas, as a context file does
 
-`ProjectViewPage` SHALL open an output the way it opens a context file (see the `project-context-file-preview` capability). Its `onOpenOutput(name)` calls `openAttachmentCanvas(attachment, key, startCanvasRequest())` with:
+`ProjectViewPage` SHALL open an output the way it opens a context file (see the `project-context-file-preview` capability). Its `onOpenOutput(id)` calls `openAttachmentCanvas(attachment, key, startCanvasRequest())` with:
 
-- `attachment = toStoredProjectFileAttachment({ id: name, name, contentType }, projectId)`, whose `url` is the output locator `{projectId}/files/artifacts/{name}` with every segment percent-encoded, from `toProjectArtifactUrl` in `apps/chat/src/utils/dial-file.ts`;
-- `key = toProjectPreviewKey(projectId, 'artifacts/' + name)`. A context file name cannot contain `/`, so an output and a context file with the same name are never the same preview and never both render selected.
+- `attachment = toProjectOutputAttachment({ id, name, contentType }, projectId)`, whose `url` is the output locator `{projectId}/files/artifacts/{id}` with every segment percent-encoded, from `toProjectArtifactUrl` in `apps/chat/src/utils/dial-file.ts`; `id` is the full artifact-relative path and `name` the basename shown in the header and used for download filenames;
+- `key = toProjectPreviewKey(projectId, 'artifacts/' + id)`. A context file name cannot contain `/`, so an output and a context file with the same name are never the same preview and never both render selected.
 
 The shared `toStoredProjectFileAttachment` (`libs/chat-hooks/src/project/project-file-preview.ts`, exported from `@epam/ai-dial-chat-hooks/project`) SHALL take the locator builder for the folder as a required parameter, so that context and output cards share it; `apps/chat/src/utils/project-file-preview.ts` binds it to the app's locator builders.
 
@@ -756,11 +768,11 @@ The shared `toStoredProjectFileAttachment` (`libs/chat-hooks/src/project/project
 - The shared canvas content resolvers, the canvas Download action and `resolveAbsoluteDialUrl` therefore reach outputs with no project-specific fetch.
 - **Generated-client impact:** none for the canvas; it requests the route by URL.
 
-The Outputs section still lists only the direct children of `artifacts/`, so a card's `relativePath` is a single segment. Nested paths reach the resolver only from message attachments.
+The Outputs section SHALL render the flat visible-output list returned by the artifact API. `mapProjectArtifactsToOutputs` in `libs/chat-hooks/src/project/project-mapping.ts` SHALL map `path ?? name` to opaque card `id` and the final segment of `name` to its display name, keeping legacy name-only responses usable. The callback value, preview identity and selected-output identity SHALL preserve the full artifact-relative path; equal basenames in different folders SHALL remain distinct. A nested path SHALL work from an output card as well as from a message attachment. No new folder-tree UI or second hidden-path policy is added to the page or presentation library.
 
-The page derives `selectedOutputName` from the canvas `attachmentId`: the card id after the `artifacts/` prefix in the project scope, or `undefined`. It passes `isDetailsStacked` to `ProjectView` while either a context file or an output is open.
+The page derives `selectedOutputId` from the preview hook's existing `selectedOutputName`: the card id after the `artifacts/` prefix in the project scope, or `undefined`. It passes this to `ProjectOutputs.selectedOutputId`, and `isDetailsStacked` to `ProjectView` while either a context file or an output is open. The host's translated `openOutputLabel(name, id)` retains full-path accessible context; visible card and canvas names remain basenames.
 
-Handlers are memoised with `useCallback`.
+Handlers are memoised with `useCallback`. The existing page-owned `useProjectArtifacts` state, translated labels, loading/empty/error behavior, keyboard access, logical layout, and RTL treatment SHALL remain unchanged. Presentation libraries SHALL continue to receive plain output data and callbacks; the host retains locator and download-route knowledge. The existing `PROJECTS_ENABLED` / `PROJECTS_ENABLED_ROLES` gate is unchanged, and no new analytics event is introduced.
 
 #### Scenario: Opening an output
 
@@ -784,6 +796,18 @@ Handlers are memoised with `useCallback`.
 
 - **WHEN** the id `projects/bucket-1/support/files/artifacts/run-1/data.csv` is resolved
 - **THEN** it maps to `/api/v1/projects/projects%2Fbucket-1%2Fsupport/artifacts/run-1%2Fdata.csv`
+
+#### Scenario: A nested output card opens its own file
+
+- **WHEN** the artifact API returns `{ name: 'data.csv', path: 'run-1/data.csv' }` for `projects/bucket-1/support`, and the user activates that output card
+- **THEN** the existing canvas flow requests `/api/v1/projects/projects%2Fbucket-1%2Fsupport/artifacts/run-1%2Fdata.csv`
+- **AND** the full `run-1/data.csv` card identity is selected
+
+#### Scenario: Equal basenames in different folders have separate previews
+
+- **WHEN** the Outputs section contains two `report.pdf` cards with ids `run-1/report.pdf` and `run-2/report.pdf`, and the user opens the second card
+- **THEN** the preview targets `run-2/report.pdf` and only that card renders selected
+- **AND** the card and canvas display `report.pdf`, without the folder path
 
 #### Scenario: The project id ends at the first files segment
 
@@ -823,7 +847,7 @@ It reuses the following keys rather than adding new ones:
 **Accessibility (WCAG 2.1 AAA).**
 
 - The section is a `<section>` named by its `<h2>`.
-- Every card is the `AttachmentCard`'s `role="button"` element, with the accessible name `Preview {name}` and `aria-pressed` for the selected one. It is reachable in DOM order with Tab and activated with Enter or Space.
+- Every card is the `AttachmentCard`'s `role="button"` element, with `aria-pressed` for the selected one. The app's translated accessible name is `Preview {identity}`, where `identity` is the supplied artifact-relative `id`, falling back to `name` when no id is supplied. The existing `projects.view.openFile` key interpolates `id ?? name`; the visible card filename remains the basename. Path-qualified labels SHALL distinguish equal basenames in separate folders and retain the visible filename in the accessible name. Each card is reachable in DOM order with Tab and activated with Enter or Space.
 - See all is a native button with `aria-expanded` and `aria-controls`.
 - After a collapse, focus stays on the See all button.
 - The error text is announced through a `LiveRegion` mounted before it, and focus moves to the heading after a successful retry.
@@ -843,6 +867,12 @@ It reuses the following keys rather than adding new ones:
 
 - **WHEN** a keyboard user tabs from the chat input
 - **THEN** focus reaches the See all button and each output card, before the Chats list
+
+#### Scenario: Equal display filenames have distinct accessible names
+
+- **WHEN** two output cards display `report.pdf` with identities `run-1/report.pdf` and `run-2/report.pdf`
+- **THEN** their English accessible names are `Preview run-1/report.pdf` and `Preview run-2/report.pdf`, while both visible filenames remain `report.pdf`
+- **AND** a name-only `report.pdf` card is named `Preview report.pdf`
 
 ### Requirement: The project publish panel offers access rules while publication access rules are enabled
 

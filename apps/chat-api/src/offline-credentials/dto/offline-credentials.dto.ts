@@ -31,7 +31,7 @@ const ALLOWED_REDIRECT_PATHS = [
  * Injectable so it can read `AUTH_CALLBACK_BASE_URL` via `ConfigService`
  * (per `apps/chat-api/AGENTS.md` §7 — no direct `process.env` reads in app
  * code) instead of casting/re-reading the raw env var. Requires
- * `useContainer(app, { fallbackOnErrors: true })` in `main.ts` so
+ * `useContainer(app, { fallbackOnErrors: true })` in `bootstrap.ts` so
  * class-validator resolves this constraint through Nest's DI container.
  */
 @ValidatorConstraint({ name: 'isAllowedRedirectUri', async: false })

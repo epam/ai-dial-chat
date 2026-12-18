@@ -6,7 +6,7 @@
  * cross-project *source* imports; this reads build metadata, not another
  * project's code. */
 // eslint-disable-next-line @nx/enforce-module-boundaries
-import { version } from '../../../../../package.json';
+import rootPackageJson from '../../../../../package.json';
 
 /**
  * Version of the running build, taken from the workspace root `package.json`.
@@ -16,7 +16,7 @@ import { version } from '../../../../../package.json';
  * `src` vs `dist` directory layout and cannot silently degrade to a
  * placeholder when a path guess misses.
  */
-export const PACKAGE_VERSION: string = version;
+export const PACKAGE_VERSION: string = rootPackageJson.version;
 
 /**
  * Single precedence rule for the version string this service reports.
