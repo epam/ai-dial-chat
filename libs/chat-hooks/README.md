@@ -1155,7 +1155,11 @@ entry points. Pass the active deployment id and its configuration schema. The
 hook exposes the schema options, the selected id, and
 `orchestratorModelConfigurationValue` for completion requests. A restored or
 preset id remains available while the schema is loading and is discarded if a
-loaded schema does not offer it. Deployment changes reset an unrelated pick.
+loaded schema does not offer it. When a configuration request can settle
+without a schema (for example, for a plain model), pass
+`isSelectedDeploymentConfigurationSettled`; a settled `null` schema clears a
+restored pick. If omitted, the hook treats a present schema as settled.
+Deployment changes reset an unrelated pick.
 `restoreOrchestratorModelSelection` restores the value from a conversation;
 `presetOrchestratorModelSelection` binds a pick to a deployment selected in the
 same action.

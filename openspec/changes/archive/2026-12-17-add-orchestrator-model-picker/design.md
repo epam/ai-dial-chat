@@ -148,6 +148,21 @@ submenu's rows use the same mark convention as their own host surface, rather th
 third, submenu-specific convention — a user who already knows the composer's selection style sees
 exactly that style one level deeper.
 
+### D6: The BFF reuses stored configuration only to continue the same pending user message
+
+**Decision:** `conversation-streaming.service.ts` starts with the configuration supplied by the
+current request. It falls back to the last stored configuration only when the request has no
+`customContent` and uses `ContinueLastUser`, which resumes the same pending user message. New
+messages, regenerate, and edit use only the configuration supplied by that request; regenerate
+and edit replace the target user message's stored configuration with that value, or remove it when
+none is supplied. This behavior applies to the entire `configuration_value` record (including
+form, starter, tool, and orchestrator-model values), not only `orchestrator_model`, preventing
+deployment-specific configuration from a previous request from leaking into a later one. The
+existing upstream adapter continues to pass the selected configuration through unchanged.
+**Alternative considered:** keep using the last stored configuration for every request with no
+new value. Rejected because a deployment switch or a regenerate/edit can then replay configuration
+that belongs to a different deployment.
+
 ## Risks / Trade-offs
 
 - **[Risk] Per-row configuration fetch (D4) fans out N requests when the panel opens, for a

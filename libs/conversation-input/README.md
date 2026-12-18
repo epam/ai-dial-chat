@@ -353,9 +353,10 @@ close. The active option is exposed as `menuitemradio` with `aria-checked`.
 The phone sheet uses a stacked submenu: focus moves to Back on open and returns
 to the originating chevron on return. `ModelSelectorLabels` includes
 `pickedModelLabel` and `agentModelTooltip` for the optional second chip line and
-its tooltip, plus `useWithLabel` and `backLabel` for the submenu. `ModelMenuColors`
-adds `submenuDivider` (default `--stroke-tertiary`) and `submenuChevron`
-(default `--text-primary`).
+its tooltip; the picked model is also appended to the trigger's accessible name.
+`useWithLabel` and `backLabel` name the submenu controls. `ModelMenuColors` adds
+`submenuDivider` (default `--stroke-tertiary`) and `submenuChevron` (default
+`--text-primary`).
 
 Below 768px the input replaces the tools chip row with one chip that shows `toolsMenuTitle` and the number of switched-on tools (accent-styled while any is on). Tapping it opens the Tools bottom sheet, where each tool is toggled; its accessible name comes from `toolsChipLabels.summaryLabel(selectedCount, totalCount)` (default `Tools: {selected} of {total} on`). The `+` menu still offers Tools on a phone, even when `canRemoveTools` is `false`.
 

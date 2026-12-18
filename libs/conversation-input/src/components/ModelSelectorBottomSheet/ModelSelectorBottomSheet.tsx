@@ -468,18 +468,7 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
         <LiveRegion visuallyHidden>
           {showSkeleton ? loadingLabel : null}
         </LiveRegion>
-        {phoneSubmenuItem ? (
-          <>
-            {renderSubmenuHeader()}
-            <div
-              className="overflow-y-auto px-1 pb-1"
-              role="menu"
-              aria-label={useWithLabel}
-            >
-              {renderOrchestratorModelOptions(phoneSubmenuItem)}
-            </div>
-          </>
-        ) : (
+        <div hidden={phoneSubmenuItem !== null} inert={phoneSubmenuItem !== null}>
           <>
             {/* Search */}
             {hasDeployments && !showPlaceholder && (
@@ -515,6 +504,18 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
             ) : (
               <div className={contentClassName}>{listContent}</div>
             )}
+          </>
+        </div>
+        {phoneSubmenuItem && (
+          <>
+            {renderSubmenuHeader()}
+            <div
+              className="overflow-y-auto px-1 pb-1"
+              role="menu"
+              aria-label={useWithLabel}
+            >
+              {renderOrchestratorModelOptions(phoneSubmenuItem)}
+            </div>
           </>
         )}
       </div>

@@ -25,7 +25,8 @@ conversation.
   conversation exactly the way a tool toggle does today.
 - Selector pill (`ModelSelectorControl`): when the active deployment has a pick, show the picked
   model's name on a second line under the agent name/version, and extend the trigger's tooltip to
-  `"Agent: <name> / Model: <model>"`.
+  `"Agent: <name> / Model: <model>"`. Keep the name and version on the compact `dial-tiny-text`
+  scale; only a picked desktop chip uses the larger icon/caret presentation.
 - Selector dropdown: a multi-model deployment's row gets a divider and a trailing chevron; clicking
   the row itself runs the deployment with the model shown; clicking (desktop) or tapping (mobile)
   the chevron opens a "Use with" list of the deployment's models, each row built from the kit's
@@ -91,9 +92,11 @@ not through a vendor marker (none exists on the wire today — see design.md's o
   `configuration_value` alongside the existing tool/starter values.
 - `apps/chat/src/i18n/locales/en.json` — new strings for the "Use with" section heading and the
   pill tooltip format.
-- No backend (`apps/chat-api`) change: the existing `custom_fields.configuration` passthrough
-  (`chat-input-tools-menu`'s "DIAL Core receives configuration in custom_fields" requirement)
-  already forwards any `configuration_value` key, including `orchestrator_model`, unchanged.
+- Backend (`apps/chat-api`): reuse stored `custom_fields.configuration` only when a
+  `ContinueLastUser` request resumes the same pending user message without new custom content.
+  New messages, regenerate and edit use only the configuration supplied for that request, so a
+  prior deployment's model or other deployment-specific values are not replayed on another
+  deployment. The existing passthrough still forwards the current configuration unchanged.
 - i18n: yes — the "Use with" submenu heading and the pill tooltip template are new user-visible
   strings, keyed under `apps/chat/src/i18n/locales/en.json` and referenced through
   `DeploymentSelectorI18nKeys` (existing `deploymentSelector.*` namespace), matching how

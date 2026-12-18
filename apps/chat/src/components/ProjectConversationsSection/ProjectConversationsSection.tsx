@@ -108,6 +108,7 @@ const ProjectConversationsSection: FC<Props> = ({
     setSelectedItemId,
     restoreDefaultSelection,
     selectedDeploymentConfiguration,
+    isSelectedDeploymentConfigurationSettled,
     isLoading: isDeploymentsLoading,
     error: deploymentsError,
   } = useDeployments();
@@ -119,6 +120,7 @@ const ProjectConversationsSection: FC<Props> = ({
   } = useOrchestratorModelPicker({
     selectedItemId,
     selectedDeploymentConfiguration,
+    isSelectedDeploymentConfigurationSettled,
   });
   const {
     renderOverlay,
@@ -230,10 +232,7 @@ const ProjectConversationsSection: FC<Props> = ({
           (saved) => {
             isCreated = true;
             navigate(getProjectConversationRoute(saved.id), {
-              state: {
-                conversation: saved,
-                project,
-              },
+              state: { conversation: saved, project },
             });
           },
         );

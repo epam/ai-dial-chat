@@ -88,6 +88,23 @@ describe('useModelSelector — selectorAriaLabel', () => {
     expect(result.current.selectorAriaLabel).toBe('Model: GPT-4o');
   });
 
+  it('includes the picked orchestrator model in the selector accessible name', () => {
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: mockDeployments,
+        selectedDeploymentId: 'gpt-4o',
+        modelSelectorLabels: {
+          ariaLabel: 'Select model',
+          pickedModelLabel: 'Claude Sonnet',
+        },
+      }),
+    );
+
+    expect(result.current.selectorAriaLabel).toBe(
+      'Select model: GPT-4o, Claude Sonnet',
+    );
+  });
+
   it('falls back to item id when displayName is absent', () => {
     const { result } = renderHook(() =>
       useModelSelector({

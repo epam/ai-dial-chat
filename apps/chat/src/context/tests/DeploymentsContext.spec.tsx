@@ -1335,6 +1335,9 @@ describe('DeploymentsContext', () => {
           title: 'First deployment config',
         }),
       );
+      expect(result.current.isSelectedDeploymentConfigurationSettled).toBe(
+        true,
+      );
 
       let resolveNextConfiguration: (
         value: DeploymentConfigurationSchema,
@@ -1351,6 +1354,9 @@ describe('DeploymentsContext', () => {
 
       expect(result.current.selectedItemId).toBe(mockItem2.id);
       expect(result.current.selectedDeploymentConfiguration).toBeNull();
+      expect(result.current.isSelectedDeploymentConfigurationSettled).toBe(
+        false,
+      );
       await waitFor(() =>
         expect(mockGetDeploymentConfiguration).toHaveBeenLastCalledWith(
           mockItem2.id,
@@ -1365,6 +1371,29 @@ describe('DeploymentsContext', () => {
       expect(result.current.selectedDeploymentConfiguration).toEqual({
         title: 'Second deployment config',
       });
+      expect(result.current.isSelectedDeploymentConfigurationSettled).toBe(
+        true,
+      );
+    });
+
+    it('marks configuration settled when the selected deployment request fails', async () => {
+      mockGetDeploymentConfiguration.mockRejectedValueOnce(
+        new Error('Configuration unavailable'),
+      );
+
+      const { result } = renderHook(() => useDeployments(), {
+        wrapper: DeploymentsProvider,
+      });
+
+      await waitFor(() =>
+        expect(result.current.selectedItemId).toBe(mockItem1.id),
+      );
+      await waitFor(() =>
+        expect(result.current.isSelectedDeploymentConfigurationSettled).toBe(
+          true,
+        ),
+      );
+      expect(result.current.selectedDeploymentConfiguration).toBeNull();
     });
 
     it('sets selectedDeploymentDetails on successful fetch', async () => {

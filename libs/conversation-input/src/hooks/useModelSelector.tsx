@@ -226,9 +226,13 @@ export const useModelSelector = ({
     ? (modelSelectorLabels?.unavailableTooltip ??
       'This deployment is no longer available')
     : undefined;
-  const selectorAriaLabel = selectedLabel
-    ? `${modelSelectorLabels?.ariaLabel ?? 'Select model'}: ${selectedLabel}`
-    : (modelSelectorLabels?.ariaLabel ?? 'Select model');
+  const baseSelectorAriaLabel = modelSelectorLabels?.ariaLabel ?? 'Select model';
+  const selectionAriaLabel = selectedLabel
+    ? `${baseSelectorAriaLabel}: ${selectedLabel}`
+    : baseSelectorAriaLabel;
+  const selectorAriaLabel = modelSelectorLabels?.pickedModelLabel
+    ? `${selectionAriaLabel}, ${modelSelectorLabels.pickedModelLabel}`
+    : selectionAriaLabel;
 
   const menuItems: DropdownItem[] = useMemo(() => {
     if (showPlaceholder) {

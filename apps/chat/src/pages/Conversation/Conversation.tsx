@@ -153,6 +153,7 @@ export const ConversationPage: FC<Props> = ({
     restoreSelectedItemId,
     selectedItemId: currentSelectedItemId,
     selectedDeploymentConfiguration,
+    isSelectedDeploymentConfigurationSettled,
     isLoading: isDeploymentsLoading,
     schemas,
   } = useDeployments();
@@ -181,6 +182,7 @@ export const ConversationPage: FC<Props> = ({
   } = useOrchestratorModelPicker({
     selectedItemId: currentSelectedItemId,
     selectedDeploymentConfiguration,
+    isSelectedDeploymentConfigurationSettled,
   });
   /*
    * `toolsMenuItems` is a new array on every render (the inline `toolIcon`

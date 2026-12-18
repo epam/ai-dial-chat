@@ -98,7 +98,7 @@ before any new UI is built on top of it (pill, then each selector surface's subm
       i18n). Verify:
       `npm run test:file -- libs/conversation-input/src/components/Input/tests/ModelSelectorControl.spec.tsx`
       covering both `catalog-model-selector` pill scenarios (second line + extended tooltip when a
-      pick exists; unchanged single-line chip otherwise).
+      pick exists; accessible name includes the picked model; unchanged single-line chip otherwise).
 - [x] 4.2 Add `deploymentSelector.useWithLabel` and `deploymentSelector.agentModelTooltip` to
       `apps/chat/src/i18n/locales/en.json` and the matching `DeploymentSelectorI18nKeys` enum
       member in `apps/chat/src/constants/i18n-keys/`. Wire `apps/chat/src/hooks/conversation/useModelSelectorLabels.ts`
@@ -137,6 +137,14 @@ before any new UI is built on top of it (pill, then each selector surface's subm
       asserting the mirrored class is present.
 - [x] 5.4 Add `deploymentSelector.useWithLabel` usage as the submenu's `menuHeader`/accessible name
       in this surface too (the key itself already added in 4.2). Verify: covered by 5.1's test file.
+- [x] 5.5 Keep the desktop chip's agent name, version, and picked-model line on the compact
+      `dial-tiny-text` scale while only the picked chip uses the larger icon/caret presentation.
+      Verify picked and unpicked chips in
+      `libs/conversation-input/src/components/Input/tests/ModelSelectorControl.classes.spec.tsx`.
+- [x] 5.5 Keep the desktop chip's agent name, version, and picked-model line on the compact
+      `dial-tiny-text` scale while only the picked chip uses the larger icon/caret presentation.
+      Verify picked and unpicked chips in
+      `libs/conversation-input/src/components/Input/tests/ModelSelectorControl.classes.spec.tsx`.
 
 ## 6. "Use with" submenu — production overlay panel (`DeploymentSelectorPanel`)
 

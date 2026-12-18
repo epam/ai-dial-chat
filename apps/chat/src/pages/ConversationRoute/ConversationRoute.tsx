@@ -93,6 +93,7 @@ const ConversationRoute: FC = () => {
     restoreSelectedItemId,
     restoreDefaultSelection,
     selectedDeploymentConfiguration,
+    isSelectedDeploymentConfigurationSettled,
     isLoading,
     error,
   } = useDeployments();
@@ -342,6 +343,7 @@ const ConversationRoute: FC = () => {
   } = useOrchestratorModelPicker({
     selectedItemId: visibleSelectedItemId,
     selectedDeploymentConfiguration,
+    isSelectedDeploymentConfigurationSettled,
   });
 
   const resolveCatalogIconUrl = useResolveCatalogIconUrl();
@@ -470,17 +472,13 @@ const ConversationRoute: FC = () => {
          * would let the user retry and create a duplicate conversation.
          */
         navigate(getConversationRoute(conversation.id), {
-          state: {
-            conversation: savedConversation,
-          },
+          state: { conversation: savedConversation },
         });
         throw err;
       }
 
       navigate(getConversationRoute(conversation.id), {
-        state: {
-          conversation: savedConversation,
-        },
+        state: { conversation: savedConversation },
       });
     },
     [

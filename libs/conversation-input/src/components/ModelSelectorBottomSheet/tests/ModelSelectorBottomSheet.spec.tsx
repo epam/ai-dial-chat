@@ -3,7 +3,7 @@ import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -197,6 +197,42 @@ describe('ModelSelectorBottomSheet — orchestrator "Use with" stacked view', ()
         screen.getAllByRole('button', { name: 'Use with' })[1],
       ),
     );
+  });
+
+  it('restores focus to a chevron from a virtualized row below the first screen', async () => {
+    const user = userEvent.setup({ delay: null });
+    const items = Array.from({ length: 16 }, (_, index): DeploymentItem => ({
+      id: `agent-${index + 1}`,
+      displayName: `Agent ${index + 1}`,
+      type: 'application',
+      orchestratorModelOptions: [
+        { const: `model-${index + 1}-a`, title: `Model ${index + 1} A` },
+        { const: `model-${index + 1}-b`, title: `Model ${index + 1} B` },
+      ],
+    }));
+    renderSheet({ deployments: items });
+
+    const virtualizedList = screen.getByRole('list');
+    fireEvent.scroll(virtualizedList, {
+      target: { scrollTop: 1000 },
+    });
+    expect(await screen.findByText('Agent 16')).toBeTruthy();
+
+    const triggers = screen.getAllByRole('button', { name: 'Use with' });
+    const lastTrigger = triggers[triggers.length - 1];
+    await user.click(lastTrigger);
+    expect(await screen.findByText('Model 16 A')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('list')).toBe(virtualizedList);
+    expect(virtualizedList.scrollTop).toBe(1000);
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus return is the behavior under test.
+      expect(document.activeElement).toBe(lastTrigger),
+    );
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('Model 16 A')).toBeTruthy();
   });
 
   it('picking a model in the stacked view updates the pick and closes the sheet', async () => {

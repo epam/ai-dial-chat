@@ -2,6 +2,7 @@ import {
   getOrchestratorModelDefault,
   getOrchestratorModelOptions,
 } from '@epam/ai-dial-chat-hooks/conversation';
+import { getApiErrorStatus } from '@epam/ai-dial-chat-hooks/utils';
 import type { OrchestratorModelOption } from '@epam/ai-dial-chat-shared';
 import { useEffect, useRef, useState } from 'react';
 import { getDeploymentConfiguration } from '../../../server-api/deployments';
@@ -19,24 +20,37 @@ export const useDeploymentOrchestratorModelOptions = (
   isEnabled: boolean,
 ): Record<string, OrchestratorModelEntry> => {
   const inFlightDeploymentIdsRef = useRef(new Set<string>());
+  const failedDeploymentIdsRef = useRef(new Set<string>());
+  const wasEnabledRef = useRef(false);
   const [optionsByDeploymentId, setOptionsByDeploymentId] = useState<
     Record<string, OrchestratorModelEntry>
   >({});
 
   useEffect(() => {
-    if (!isEnabled) return undefined;
+    if (!isEnabled) {
+      failedDeploymentIdsRef.current.clear();
+      wasEnabledRef.current = false;
+      return undefined;
+    }
+
+    if (!wasEnabledRef.current) {
+      failedDeploymentIdsRef.current.clear();
+      wasEnabledRef.current = true;
+    }
 
     deploymentIds.forEach((deploymentId) => {
       if (
         optionsByDeploymentId[deploymentId] ||
-        inFlightDeploymentIdsRef.current.has(deploymentId)
+        inFlightDeploymentIdsRef.current.has(deploymentId) ||
+        failedDeploymentIdsRef.current.has(deploymentId)
       ) {
         return;
       }
 
       inFlightDeploymentIdsRef.current.add(deploymentId);
-      void getDeploymentConfiguration(deploymentId)
-        .then((schema) => {
+      const loadConfiguration = async () => {
+        try {
+          const schema = await getDeploymentConfiguration(deploymentId);
           setOptionsByDeploymentId((previous) =>
             previous[deploymentId]
               ? previous
@@ -48,20 +62,25 @@ export const useDeploymentOrchestratorModelOptions = (
                   },
                 },
           );
-        })
-        .catch(() => {
-          setOptionsByDeploymentId((previous) =>
-            previous[deploymentId]
-              ? previous
-              : {
-                  ...previous,
-                  [deploymentId]: EMPTY_ORCHESTRATOR_MODEL_ENTRY,
-                },
-          );
-        })
-        .finally(() => {
+        } catch (error) {
+          if (getApiErrorStatus(error) === 404) {
+            setOptionsByDeploymentId((previous) =>
+              previous[deploymentId]
+                ? previous
+                : {
+                    ...previous,
+                    [deploymentId]: EMPTY_ORCHESTRATOR_MODEL_ENTRY,
+                  },
+            );
+          } else {
+            failedDeploymentIdsRef.current.add(deploymentId);
+          }
+        } finally {
           inFlightDeploymentIdsRef.current.delete(deploymentId);
-        });
+        }
+      };
+
+      void loadConfiguration();
     });
   }, [deploymentIds, isEnabled, optionsByDeploymentId]);
 

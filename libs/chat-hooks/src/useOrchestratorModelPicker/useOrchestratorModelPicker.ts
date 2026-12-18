@@ -15,6 +15,8 @@ export interface UseOrchestratorModelPickerParams {
   selectedItemId: string | null;
   /** JSON-schema configuration for the selected deployment, or `null` when none. */
   selectedDeploymentConfiguration: DeploymentConfigurationSchema | null;
+  /** Whether the selected deployment's configuration request has settled, including failure. Defaults to whether a schema is present. */
+  isSelectedDeploymentConfigurationSettled?: boolean;
 }
 
 /** Result returned by {@link useOrchestratorModelPicker}. */
@@ -46,13 +48,17 @@ export interface UseOrchestratorModelPickerResult {
  * keeps the selected id bound to that deployment. Restores and presets are
  * stored as one `{ deploymentId, modelId }` value, so a load can apply the id
  * and model in either order without an effect holding stale schema or selection
- * values. Until a schema arrives, a known pick remains available to requests;
- * a loaded schema that does not list it invalidates the pick.
+ * values. Until the configuration request settles, a known pick remains
+ * available to requests; a settled schema that does not list it invalidates
+ * the pick, including a settled request with no schema.
  */
 export const useOrchestratorModelPicker = (
   params: UseOrchestratorModelPickerParams,
 ): UseOrchestratorModelPickerResult => {
   const { selectedItemId, selectedDeploymentConfiguration } = params;
+  const isConfigurationSettled =
+    params.isSelectedDeploymentConfigurationSettled ??
+    selectedDeploymentConfiguration != null;
 
   const orchestratorModelOptions = useMemo(
     () => getOrchestratorModelOptions(selectedDeploymentConfiguration),
@@ -65,8 +71,8 @@ export const useOrchestratorModelPicker = (
 
   const selectedItemIdRef = useRef(selectedItemId);
   selectedItemIdRef.current = selectedItemId;
-  const selectedConfigurationRef = useRef(selectedDeploymentConfiguration);
-  selectedConfigurationRef.current = selectedDeploymentConfiguration;
+  const configurationSettledRef = useRef(isConfigurationSettled);
+  configurationSettledRef.current = isConfigurationSettled;
   const optionsRef = useRef(orchestratorModelOptions);
   optionsRef.current = orchestratorModelOptions;
 
@@ -92,16 +98,17 @@ export const useOrchestratorModelPicker = (
     selection.deploymentId === selectedItemId ? selection.modelId : undefined;
   const storedModelIsValid =
     storedModelId != null &&
-    (selectedDeploymentConfiguration == null ||
-      orchestratorModelOptions.some(
-        (option) => option.const === storedModelId,
-      ));
+    (!isConfigurationSettled ||
+      (selectedDeploymentConfiguration != null &&
+        orchestratorModelOptions.some(
+          (option) => option.const === storedModelId,
+        )));
 
-  /* Once the schema has loaded, discard a restored/preset id it does not offer. */
+  /* Once configuration settles, discard a restored/preset id it does not offer. */
   if (
     selection.deploymentId === selectedItemId &&
     storedModelId != null &&
-    selectedDeploymentConfiguration != null &&
+    isConfigurationSettled &&
     !storedModelIsValid
   ) {
     setSelection({ deploymentId: selectedItemId });
@@ -109,10 +116,9 @@ export const useOrchestratorModelPicker = (
 
   const selectedModelId = storedModelIsValid ? storedModelId : defaultSelection;
   const exposedSelectedOrchestratorModelId =
-    selectedDeploymentConfiguration == null ||
-    orchestratorModelOptions.length > 0
-      ? selectedModelId
-      : undefined;
+    isConfigurationSettled && orchestratorModelOptions.length === 0
+      ? undefined
+      : selectedModelId;
 
   const onOrchestratorModelChange = useCallback((modelId: string) => {
     const itemId = selectedItemIdRef.current;
@@ -124,7 +130,7 @@ export const useOrchestratorModelPicker = (
     (itemId: string, modelId: string) => {
       if (
         itemId === selectedItemIdRef.current &&
-        selectedConfigurationRef.current != null &&
+        configurationSettledRef.current &&
         !optionsRef.current.some((option) => option.const === modelId)
       ) {
         return;
@@ -150,7 +156,7 @@ export const useOrchestratorModelPicker = (
 
       if (
         targetId === selectedItemIdRef.current &&
-        selectedConfigurationRef.current != null &&
+        configurationSettledRef.current &&
         !optionsRef.current.some((option) => option.const === restored)
       ) {
         setSelection({ deploymentId: targetId });

@@ -182,6 +182,57 @@ describe('useOrchestratorModelPicker', () => {
     );
   });
 
+  it('clears a restored pick when the selected deployment settles without a schema', () => {
+    const { result, rerender } = renderHook(
+      (params: UseOrchestratorModelPickerParams) =>
+        useOrchestratorModelPicker(params),
+      {
+        initialProps: makeParams({
+          selectedItemId: 'agent-a',
+          isSelectedDeploymentConfigurationSettled: true,
+        }),
+      },
+    );
+
+    act(() => {
+      result.current.restoreOrchestratorModelSelection({
+        orchestrator_model: 'claude-sonnet-5-5',
+      });
+    });
+
+    expect(result.current.selectedOrchestratorModelId).toBe(
+      'claude-sonnet-5-5',
+    );
+
+    rerender(
+      makeParams({
+        selectedItemId: 'gpt-4o',
+        selectedDeploymentConfiguration: null,
+        isSelectedDeploymentConfigurationSettled: false,
+      }),
+    );
+    act(() => {
+      result.current.restoreOrchestratorModelSelection(
+        { orchestrator_model: 'claude-sonnet-5-5' },
+        'gpt-4o',
+      );
+    });
+    expect(result.current.orchestratorModelConfigurationValue).toEqual({
+      orchestrator_model: 'claude-sonnet-5-5',
+    });
+
+    rerender(
+      makeParams({
+        selectedItemId: 'gpt-4o',
+        selectedDeploymentConfiguration: null,
+        isSelectedDeploymentConfigurationSettled: true,
+      }),
+    );
+
+    expect(result.current.selectedOrchestratorModelId).toBeUndefined();
+    expect(result.current.orchestratorModelConfigurationValue).toBeUndefined();
+  });
+
   it('uses current schema refs when a restore callback captured before loading runs later', () => {
     const initial = makeParams({ selectedDeploymentConfiguration: null });
     const { result, rerender } = renderHook(

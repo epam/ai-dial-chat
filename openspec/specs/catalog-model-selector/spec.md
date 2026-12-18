@@ -59,9 +59,9 @@ The `Input` component SHALL render the model selector — `ModelSelectorControl`
 
 The trigger SHALL:
 - Render `selectedItem.iconUrl` as an `<img>` when present, and a fallback icon chosen from the item's `type` otherwise.
-- Take its accessible name from `modelSelectorLabels.ariaLabel`, incorporating the selected item's `displayName` (falling back to its `id`) so a screen-reader user hears the current selection.
+- Take its accessible name from `modelSelectorLabels.ariaLabel`, incorporating the selected item's `displayName` (falling back to its `id`) so a screen-reader user hears the current selection. When an orchestrator model pick is active, append its title to that name so the visible second line is also announced and remains part of the control's accessible name.
 - Without a host `modelPickerOverlay`, stay compact and icon-only with a caret; the selected item's name is exposed only through the tooltip and accessible name. When the host supplies `modelPickerOverlay` (as `ConversationView`, `ConversationRoute`, and `NewConversationComposer` do), the desktop trigger is a chip that renders the selected name (`max-w-[180px]`, truncated) and its version as visible text, with a `name · version` tooltip, and opens the host overlay instead of the built-in menu; on mobile the trigger stays icon-only and the overlay opens in a `BottomSheetShell`.
-- When the selected deployment has an active orchestrator model pick (the `orchestrator-model-selection` capability), render the picked model's title as a second line under the name/version line, and use `"Agent: <name> / Model: <model>"` as the chip's tooltip instead of `"name · version"`. A deployment with no pick keeps today's single-line chip and `"name · version"` tooltip unchanged.
+- On the desktop chip, the agent name and version use the `dial-tiny-text` defaults whether or not a model is picked. When the selected deployment has an active orchestrator model pick (the `orchestrator-model-selection` capability), render the picked model's title as a second line under the name/version line, keep that line on the same compact typography scale, and use `"Agent: <name> / Model: <model>"` as the chip's tooltip instead of `"name · version"`. A deployment with no pick keeps a single-line chip and the `"name · version"` tooltip; only a picked desktop chip uses the larger icon and caret presentation.
 - Call `onDeploymentChange(item.id)` when a menu item is chosen.
 - Be disabled while `isStreaming` is `true`, or while `isModelSelectorDisabled` is `true` (a disabled composer input alone, `isInputDisabled`, does not disable it).
 
@@ -117,10 +117,15 @@ The selector SHALL NOT be rendered at all when `deployments` is `undefined`, kee
 - **WHEN** `modelPickerOverlay` is supplied and the selected deployment has an active orchestrator model pick titled `"Claude Sonnet"`
 - **THEN** the desktop chip renders the picked model's title on a line below the name/version line, and its tooltip reads `"Agent: <name> / Model: Claude Sonnet"`
 
-#### Scenario: No pick keeps today's single-line chip
+#### Scenario: Trigger accessible name includes the picked model
+
+- **WHEN** the selected deployment has an active orchestrator model pick titled `"Claude Sonnet"`
+- **THEN** the trigger's accessible name includes both the selected deployment's name and `"Claude Sonnet"`
+
+#### Scenario: No pick keeps a compact single-line chip
 
 - **WHEN** `modelPickerOverlay` is supplied and the selected deployment has no orchestrator model options, or has options but no pick captured yet
-- **THEN** the chip renders exactly as it does today — one line, `"name · version"` tooltip
+- **THEN** the chip renders on one line with the `"name · version"` tooltip, and the agent name and version use the default `dial-tiny-text` class
 
 ---
 

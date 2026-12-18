@@ -269,6 +269,44 @@ describe('ModelSelectorControl — trigger icon and caret classes', () => {
   });
 });
 
+describe('ModelSelectorControl — desktop chip typography', () => {
+  const deployments: DeploymentItem[] = [
+    {
+      id: 'agent-47',
+      displayName: 'Agent 47',
+      displayVersion: 'v2',
+      type: 'application',
+    },
+  ];
+  const renderChip = (pickedModelLabel?: string) =>
+    renderControl({
+      deployments,
+      selectedDeploymentId: 'agent-47',
+      modelSelectorLabels: {
+        ariaLabel: 'Select model',
+        pickedModelLabel,
+      },
+      modelPickerOverlay: () => <span>overlay content</span>,
+    });
+
+  it('uses the compact typography defaults when there is no pick', () => {
+    renderChip();
+
+    expect(screen.getByText('Agent 47').classList).toContain('dial-tiny-text');
+    expect(screen.getByText('v2').classList).toContain('dial-tiny-text');
+  });
+
+  it('keeps the agent, version, and picked model on the compact typography scale', () => {
+    renderChip('Claude Sonnet');
+
+    expect(screen.getByText('Agent 47').classList).toContain('dial-tiny-text');
+    expect(screen.getByText('v2').classList).toContain('dial-tiny-text');
+    expect(screen.getByText('Claude Sonnet').classList).toContain(
+      'dial-tiny-text',
+    );
+  });
+});
+
 describe('ModelSelectorControl — host menu styles', () => {
   const menuStyles = {
     className: 'host-menu',
