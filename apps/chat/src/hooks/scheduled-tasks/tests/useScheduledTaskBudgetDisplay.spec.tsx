@@ -2,8 +2,10 @@ import type { ScheduledTaskDto } from '@epam/ai-dial-chat-api-client';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  buildUserBudgetsValue,
   holdBudgets,
   makeBudget,
+  useUserBudgetsContext,
 } from '../../../context/tests/user-budgets-context-mock';
 import { useScheduledTaskBudgetDisplay } from '../useScheduledTaskBudgetDisplay';
 
@@ -37,6 +39,21 @@ describe('useScheduledTaskBudgetDisplay', () => {
 
   it('is absent when the task carries no budget fields', () => {
     expect(display({})).toBeUndefined();
+  });
+
+  it('shows Default named after the Scheduled tasks default, with the host prefix', () => {
+    useUserBudgetsContext.mockReturnValue(
+      buildUserBudgetsValue([personal, teamA], null, {
+        tasksDefaultBudget: 'PRJ/team-a',
+      }),
+    );
+
+    expect(display({ budget: null })).toMatchObject({
+      title: 'Team A',
+      costObject: 'PRJ',
+      icon: 'neutral',
+      prefix: 'settings.budgets.defaultOption',
+    });
   });
 
   it('shows plain Default for a task that follows Default', () => {

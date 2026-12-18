@@ -47,6 +47,7 @@ export enum SettingsI18nKeys {
   BudgetsTasksLoadError = 'settings.budgets.tasksLoadError',
   BudgetsTasksEmpty = 'settings.budgets.tasksEmpty',
   BudgetsPartialSaveError = 'settings.budgets.partialSaveError',
+  BudgetsRepauseWarning = 'settings.budgets.repauseWarning',
   BudgetsDefaultOption = 'settings.budgets.defaultOption',
   BudgetsDefaultOptionNone = 'settings.budgets.defaultOptionNone',
 }

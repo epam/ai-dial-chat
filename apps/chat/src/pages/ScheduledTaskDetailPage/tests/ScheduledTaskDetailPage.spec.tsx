@@ -25,8 +25,10 @@ import {
 } from '../../../context/tests/app-config-context-mock';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
 import {
+  buildUserBudgetsValue,
   holdBudgets,
   makeBudget,
+  useUserBudgetsContext,
 } from '../../../context/tests/user-budgets-context-mock';
 import ScheduledTaskDetailPage from '../ScheduledTaskDetailPage';
 
@@ -2570,6 +2572,24 @@ describe('ScheduledTaskDetailPage — completed state', () => {
           '',
         ),
       );
+
+    it('shows the Default budget named after the Scheduled tasks default, with its cost object and neutral icon', async () => {
+      useUserBudgetsContext.mockReturnValue(
+        buildUserBudgetsValue([personal, teamA], null, {
+          tasksDefaultBudget: 'PRJ/team-a',
+        }),
+      );
+      loadTask({ budget: null });
+      await screen.findByText('displayName:Daily summary');
+
+      expect(readBudget()).toMatchObject({
+        title: 'Team A',
+        costObject: 'PRJ',
+        icon: 'neutral',
+        prefix: SettingsI18nKeys.BudgetsDefaultOption,
+        suffix: '',
+      });
+    });
 
     it('reads Default alone when the task follows Default', async () => {
       holdBudgets([personal, teamA]);

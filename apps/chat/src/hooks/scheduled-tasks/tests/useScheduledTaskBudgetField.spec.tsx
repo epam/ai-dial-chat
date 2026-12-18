@@ -6,6 +6,7 @@ import {
   makeBudget,
   useUserBudgetsContext,
 } from '../../../context/tests/user-budgets-context-mock';
+import type { UserBudgetsContextValue } from '../../../context/UserBudgetsContext';
 import { useScheduledTaskBudgetField } from '../useScheduledTaskBudgetField';
 
 vi.mock(
@@ -16,9 +17,15 @@ vi.mock(
 const personal = makeBudget('ORG/personal', 'Personal');
 const teamA = makeBudget('PRJ/team-a', 'Team A');
 
-const holdWithPick = (pick: string | null) =>
+const holdWithDefault = (
+  tasksDefaultBudget: string | null,
+  overrides: Partial<UserBudgetsContextValue> = {},
+) =>
   useUserBudgetsContext.mockReturnValue(
-    buildUserBudgetsValue([personal, teamA], pick),
+    buildUserBudgetsValue([personal, teamA], null, {
+      tasksDefaultBudget,
+      ...overrides,
+    }),
   );
 
 describe('useScheduledTaskBudgetField', () => {
@@ -46,8 +53,8 @@ describe('useScheduledTaskBudgetField', () => {
     });
   });
 
-  it('lists several budgets in order and names the held Chats budget as the default', () => {
-    holdWithPick('PRJ/team-a');
+  it('lists several budgets in order and names the Scheduled tasks default as the Default option', () => {
+    holdWithDefault('PRJ/team-a');
 
     const { result } = renderHook(() => useScheduledTaskBudgetField());
 
@@ -59,8 +66,8 @@ describe('useScheduledTaskBudgetField', () => {
     expect(result.current?.defaultBudget?.id).toBe('PRJ/team-a');
   });
 
-  it('leaves the default unnamed when the Chats budget is not a listed budget', () => {
-    holdWithPick('PRJ/old');
+  it('leaves the Default option unnamed when nothing resolves', () => {
+    holdWithDefault(null);
 
     const { result } = renderHook(() => useScheduledTaskBudgetField());
 
@@ -68,8 +75,22 @@ describe('useScheduledTaskBudgetField', () => {
     expect(result.current?.options).toHaveLength(2);
   });
 
+  it('is loading while the assignments are pending and not once they settle', () => {
+    holdWithDefault(null, { isAssignmentsPending: true });
+    const { result, rerender } = renderHook(() =>
+      useScheduledTaskBudgetField(),
+    );
+    expect(result.current?.isLoading).toBe(true);
+
+    holdWithDefault('PRJ/team-a');
+    rerender();
+
+    expect(result.current?.isLoading).toBe(false);
+    expect(result.current?.defaultBudget?.id).toBe('PRJ/team-a');
+  });
+
   it('splits the translated Default option around the budget name and fills the labels', () => {
-    holdWithPick(null);
+    holdWithDefault(null);
 
     const { result } = renderHook(() => useScheduledTaskBudgetField());
 
@@ -81,7 +102,9 @@ describe('useScheduledTaskBudgetField', () => {
   });
 
   it('returns the same group while nothing it depends on changes', () => {
-    const value = buildUserBudgetsValue([personal, teamA], 'PRJ/team-a');
+    const value = buildUserBudgetsValue([personal, teamA], null, {
+      tasksDefaultBudget: 'PRJ/team-a',
+    });
     useUserBudgetsContext.mockReturnValue(value);
     const { result, rerender } = renderHook(() =>
       useScheduledTaskBudgetField(),

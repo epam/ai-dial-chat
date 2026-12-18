@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { BudgetIconTint } from './budget-card-list-props';
 
 /** One budget the assignment selectors offer; every value is prepared by the host. */
@@ -15,7 +14,7 @@ export interface BudgetOption {
 
 /** State of one assignment row. */
 export interface BudgetAssignmentRow {
-  /** The drafted budget id, or `null` when none is picked. An id that is not in `options` is shown as its raw id with no icon. */
+  /** The drafted budget id, or `null` for the Default option. An id that is not in `options` is shown as its raw id with no icon. */
   value: string | null;
   /** When `true` the row shows its value as text instead of a selector. Defaults to `false`. */
   isReadOnly?: boolean;
@@ -23,12 +22,8 @@ export interface BudgetAssignmentRow {
 
 /** State of the Scheduled tasks row. */
 export interface BudgetScheduledTasksRow extends BudgetAssignmentRow {
-  /** When `true` the value is a placeholder bar with no selector, link or caption. Defaults to `false`. */
-  isLoading?: boolean;
   /** When `true` the "Change for each task" link shows beside the selector. Defaults to `false`. */
   isChangeForEachTaskVisible?: boolean;
-  /** Prepared text under the row, such as why the value will follow later; omitted shows none. */
-  caption?: string;
 }
 
 /** Localized strings of the budget assignments; every one has an English default. */
@@ -41,10 +36,12 @@ export interface BudgetAssignmentsLabels {
   scheduledTasks?: string;
   /** Label of the link that opens the per-task view. Defaults to `'Change for each task'`. */
   changeForEachTask?: string;
-  /** Selector text while no budget is picked. Defaults to `'Select budget'`. */
-  selectBudget?: string;
-  /** Announced while the Scheduled tasks value is a placeholder (`isLoading`). Defaults to `'Loading scheduled tasks budget'`. */
-  loadingLabel?: string;
+  /** Text before the Default budget's name in the Default option. Defaults to `'Default ('`. */
+  defaultOptionPrefix?: string;
+  /** Text after the Default budget's cost object in the Default option. Defaults to `')'`. */
+  defaultOptionSuffix?: string;
+  /** Text of the Default option when no Default budget resolves. Defaults to `'Default'`. */
+  defaultOptionNone?: string;
 }
 
 /** Color overrides for `BudgetAssignments`, applied as CSS custom properties. */
@@ -55,8 +52,6 @@ export interface BudgetAssignmentsColors {
   valueColor?: string;
   /** Cost object colour. Fallback: `--text-secondary`. */
   costObjectColor?: string;
-  /** Caption colour. Fallback: `--text-secondary`. */
-  captionColor?: string;
   /** Divider under each row. Fallback: `--stroke-tertiary`. */
   rowDivider?: string;
   /** Background of a selector while its list is open. Fallback: `--bg-accent-primary-alpha`. */
@@ -73,8 +68,6 @@ export interface BudgetAssignmentsTypography {
   valueClassName?: string;
   /** CSS class for cost objects. Defaults to `'dial-small-text'`. */
   costObjectClassName?: string;
-  /** CSS class for the caption under a row. Defaults to `'dial-tiny-text'`. */
-  captionClassName?: string;
 }
 
 /** Style overrides accepted by `BudgetAssignments`. */
@@ -87,20 +80,20 @@ export interface BudgetAssignmentsStyles {
 
 /** Props for `BudgetAssignments`. */
 export interface BudgetAssignmentsProps {
-  /** The budgets the user holds, in the order the selectors list them. */
+  /** The budgets the user holds, in the order the selectors list them after the Default option. */
   options: BudgetOption[];
+  /** The budget the Default option stands for; omitted shows `labels.defaultOptionNone`. */
+  defaultBudget?: BudgetOption;
   /** The Chats row. */
   chats: BudgetAssignmentRow;
   /** The Scheduled tasks row; omitted renders no such row. */
   scheduledTasks?: BudgetScheduledTasksRow;
-  /** Called with the budget id the user picks in the Chats selector. */
-  onChatsChange: (budgetId: string) => void;
-  /** Called with the budget id the user picks in the Scheduled tasks selector. */
-  onScheduledTasksChange: (budgetId: string) => void;
+  /** Called with the budget id the user picks in the Chats selector, or `null` for the Default option. */
+  onChatsChange: (budgetId: string | null) => void;
+  /** Called with the budget id the user picks in the Scheduled tasks selector, or `null` for the Default option. */
+  onScheduledTasksChange: (budgetId: string | null) => void;
   /** Called when the user activates "Change for each task". */
   onOpenTaskList?: () => void;
-  /** Host content rendered above the heading, such as an access banner. */
-  banner?: ReactNode;
   /** Localized strings. */
   labels?: BudgetAssignmentsLabels;
   /** Style overrides applied as CSS custom properties and typography class overrides. */

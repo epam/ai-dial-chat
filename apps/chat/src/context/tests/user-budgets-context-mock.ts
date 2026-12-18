@@ -5,20 +5,26 @@ import type { UserBudgetsContextValue } from '../UserBudgetsContext';
 /**
  * Builds a context value around the given budgets, with inert callbacks.
  * @param budgets - the budgets the user holds, in DIAL Core's order
+ * @param selectedBudget - the Chats budget
+ * @param overrides - any other field of the value, such as `tasksDefaultBudget` or `defaultBudget`
  */
 export const buildUserBudgetsValue = (
   budgets: UserBudgetDto[],
   selectedBudget: string | null = null,
+  overrides: Partial<UserBudgetsContextValue> = {},
 ): UserBudgetsContextValue => ({
   budgets,
+  defaultBudget: null,
   selectedBudget,
+  tasksDefaultBudget: null,
+  isAssignmentsPending: false,
   budgetMandatory: false,
   costObject: undefined,
   hasLoaded: true,
   loadError: undefined,
   reload: vi.fn(),
-  saveDefaultBudget: vi.fn(),
   notifyGenerationCompleted: vi.fn(),
+  ...overrides,
 });
 
 /*

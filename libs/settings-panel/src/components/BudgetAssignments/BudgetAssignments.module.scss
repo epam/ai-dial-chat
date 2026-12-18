@@ -12,8 +12,3 @@
     var(--stroke-tertiary, #e0e6f0)
   );
 }
-
-/* The hex is darker than the kit's secondary fallback so it keeps the 7:1 contrast of WCAG AAA. */
-.caption {
-  color: var(--sp-budget-assignments-caption, var(--text-secondary, #434f63));
-}

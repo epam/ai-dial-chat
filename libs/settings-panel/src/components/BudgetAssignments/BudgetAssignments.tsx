@@ -1,6 +1,4 @@
 import {
-  BudgetOptionIcon,
-  BudgetOptionLabel,
   buildCssVars,
   mergeClasses,
   type BudgetOptionLabelColors,
@@ -10,14 +8,6 @@ import {
   DIAL_KIT_ICON_STROKE,
   ElementSize,
   LinkButton,
-  Skeleton,
-  SkeletonShimmer,
-  SkeletonTone,
-  SkeletonVariant,
-  SKELETON_BAR_CLASS_NAME,
-  SKELETON_BAR_HEIGHT,
-  SKELETON_BAR_WIDTHS,
-  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconPencil } from '@tabler/icons-react';
 import { memo, useId, useMemo, type FC, type ReactNode } from 'react';
@@ -28,7 +18,9 @@ import type {
   BudgetAssignmentsTypography,
   BudgetOption,
 } from '../../models/budget-assignments-props';
+import type { BudgetSelectDefaultOption } from '../../models/budget-select-props';
 import { BudgetSelect } from '../BudgetSelect/BudgetSelect';
+import { BudgetValueLabel } from '../BudgetSelect/BudgetValueLabel';
 import styles from './BudgetAssignments.module.scss';
 
 const DEFAULT_LABELS: Required<BudgetAssignmentsLabels> = {
@@ -36,8 +28,9 @@ const DEFAULT_LABELS: Required<BudgetAssignmentsLabels> = {
   chats: 'Chats',
   scheduledTasks: 'Scheduled tasks',
   changeForEachTask: 'Change for each task',
-  selectBudget: 'Select budget',
-  loadingLabel: 'Loading scheduled tasks budget',
+  defaultOptionPrefix: 'Default (',
+  defaultOptionSuffix: ')',
+  defaultOptionNone: 'Default',
 };
 
 const DEFAULT_TYPOGRAPHY: Required<BudgetAssignmentsTypography> = {
@@ -45,7 +38,6 @@ const DEFAULT_TYPOGRAPHY: Required<BudgetAssignmentsTypography> = {
   rowLabelClassName: 'dial-small-text',
   valueClassName: 'dial-small-text',
   costObjectClassName: 'dial-small-text',
-  captionClassName: 'dial-tiny-text',
 };
 
 interface RowProps {
@@ -53,15 +45,12 @@ interface RowProps {
   value: string | null;
   isReadOnly: boolean;
   options: BudgetOption[];
+  defaultOption: BudgetSelectDefaultOption;
   labelColors: BudgetOptionLabelColors;
   typography: Required<BudgetAssignmentsTypography>;
-  selectBudgetLabel: string;
-  onChange: (budgetId: string) => void;
+  onChange: (budgetId: string | null) => void;
   /** Content between the label and the value on desktop, such as the link. */
   beforeValue?: ReactNode;
-  /** Replaces the value, such as the loading bar. */
-  valueSlot?: ReactNode;
-  caption?: string;
 }
 
 const AssignmentRow: FC<RowProps> = ({
@@ -69,49 +58,13 @@ const AssignmentRow: FC<RowProps> = ({
   value,
   isReadOnly,
   options,
+  defaultOption,
   labelColors,
   typography,
-  selectBudgetLabel,
   onChange,
   beforeValue,
-  valueSlot,
-  caption,
 }) => {
   const labelId = useId();
-  const held = value == null ? undefined : options.find((o) => o.id === value);
-  const handleChange = (budgetId: string | null) => {
-    if (budgetId != null) onChange(budgetId);
-  };
-
-  const renderValue = (): ReactNode => {
-    if (valueSlot) return valueSlot;
-    if (isReadOnly) {
-      if (value == null) return null;
-      return (
-        <BudgetOptionLabel
-          title={held?.title ?? value}
-          costObject={held?.costObject}
-          icon={held ? BudgetOptionIcon.Tinted : BudgetOptionIcon.None}
-          iconTint={held?.iconTint}
-          colors={labelColors}
-          titleClassName={typography.valueClassName}
-          costObjectClassName={typography.costObjectClassName}
-        />
-      );
-    }
-    return (
-      <BudgetSelect
-        ariaLabel={label}
-        options={options}
-        value={value}
-        onChange={handleChange}
-        placeholder={selectBudgetLabel}
-        labelColors={labelColors}
-        valueClassName={typography.valueClassName}
-        costObjectClassName={typography.costObjectClassName}
-      />
-    );
-  };
 
   return (
     <div
@@ -129,22 +82,28 @@ const AssignmentRow: FC<RowProps> = ({
       >
         {label}
       </span>
-      <div className="flex min-w-0 flex-col gap-2 desktop:items-end">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 desktop:justify-end">
-          {beforeValue}
-          {renderValue()}
-        </div>
-        {caption && (
-          <span
-            className={mergeClasses(
-              'wrap-break-word',
-              typography.captionClassName,
-              styles.caption,
-              'desktop:text-end',
-            )}
-          >
-            {caption}
-          </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 desktop:justify-end">
+        {beforeValue}
+        {isReadOnly ? (
+          <BudgetValueLabel
+            value={value}
+            options={options}
+            defaultOption={defaultOption}
+            labelColors={labelColors}
+            valueClassName={typography.valueClassName}
+            costObjectClassName={typography.costObjectClassName}
+          />
+        ) : (
+          <BudgetSelect
+            ariaLabel={label}
+            options={options}
+            value={value}
+            onChange={onChange}
+            defaultOption={defaultOption}
+            labelColors={labelColors}
+            valueClassName={typography.valueClassName}
+            costObjectClassName={typography.costObjectClassName}
+          />
         )}
       </div>
     </div>
@@ -153,12 +112,12 @@ const AssignmentRow: FC<RowProps> = ({
 
 const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
   options,
+  defaultBudget,
   chats,
   scheduledTasks,
   onChatsChange,
   onScheduledTasksChange,
   onOpenTaskList,
-  banner,
   labels: labelsProp,
   styles: stylesProp,
   className,
@@ -182,38 +141,24 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
     [valueColor, costObjectColor],
   );
 
-  const { showPlaceholder, showSkeleton, placeholderClassName } =
-    useSkeletonTiming(Boolean(scheduledTasks?.isLoading));
-  const isTasksBusy = showPlaceholder;
-  const tasksValueSlot = showPlaceholder ? (
-    <SkeletonShimmer
-      label={showSkeleton ? labels.loadingLabel : undefined}
-      className={mergeClasses(
-        'flex min-h-6 items-center',
-        placeholderClassName,
-      )}
-    >
-      <Skeleton
-        variant={SkeletonVariant.Text}
-        width={SKELETON_BAR_WIDTHS[1]}
-        height={SKELETON_BAR_HEIGHT}
-        tone={SkeletonTone.Sunken}
-        className={mergeClasses('w-40', SKELETON_BAR_CLASS_NAME)}
-      />
-    </SkeletonShimmer>
-  ) : undefined;
+  const defaultOption = useMemo(
+    (): BudgetSelectDefaultOption => ({
+      prefix: labels.defaultOptionPrefix,
+      suffix: labels.defaultOptionSuffix,
+      noneLabel: labels.defaultOptionNone,
+      budget: defaultBudget,
+    }),
+    [labels, defaultBudget],
+  );
 
   const cssVars = buildCssVars({
     '--sp-budget-assignments-title': colors?.titleColor,
-    '--sp-budget-assignments-caption': colors?.captionColor,
     '--sp-budget-assignments-divider': colors?.rowDivider,
     '--sp-budget-select-open': colors?.selectorOpenBackground,
   });
 
   const link =
-    scheduledTasks?.isChangeForEachTaskVisible &&
-    !scheduledTasks.isReadOnly &&
-    !isTasksBusy ? (
+    scheduledTasks?.isChangeForEachTaskVisible && !scheduledTasks.isReadOnly ? (
       <LinkButton
         size={ElementSize.Small}
         label={labels.changeForEachTask}
@@ -237,7 +182,6 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
       )}
       style={cssVars}
     >
-      {banner}
       <h3
         className={mergeClasses(
           'm-0',
@@ -253,9 +197,9 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
           value={chats.value}
           isReadOnly={Boolean(chats.isReadOnly)}
           options={options}
+          defaultOption={defaultOption}
           labelColors={labelColors}
           typography={typography}
-          selectBudgetLabel={labels.selectBudget}
           onChange={onChatsChange}
         />
         {scheduledTasks && (
@@ -264,13 +208,11 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
             value={scheduledTasks.value}
             isReadOnly={Boolean(scheduledTasks.isReadOnly)}
             options={options}
+            defaultOption={defaultOption}
             labelColors={labelColors}
             typography={typography}
-            selectBudgetLabel={labels.selectBudget}
             onChange={onScheduledTasksChange}
             beforeValue={link}
-            valueSlot={tasksValueSlot}
-            caption={isTasksBusy ? undefined : scheduledTasks.caption}
           />
         )}
       </div>
@@ -278,7 +220,7 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
   );
 };
 
-/** Assignments of the user's budgets to Chats and Scheduled tasks: one row each with a compact selector, read-only text, a link to the per-task view and a loading bar. */
+/** Assignments of the user's budgets to Chats and Scheduled tasks: one row each with a compact selector, read-only text, and a link to the per-task view. */
 export const BudgetAssignments: FC<BudgetAssignmentsProps> = memo(
   BudgetAssignmentsView,
 );

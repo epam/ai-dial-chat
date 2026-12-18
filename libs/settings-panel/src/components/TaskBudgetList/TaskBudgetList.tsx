@@ -30,6 +30,7 @@ import type {
   TaskBudgetRow,
 } from '../../models/task-budget-list-props';
 import { BudgetSelect } from '../BudgetSelect/BudgetSelect';
+import { BudgetValueLabel } from '../BudgetSelect/BudgetValueLabel';
 import styles from './TaskBudgetList.module.scss';
 
 const DEFAULT_LABELS: Required<TaskBudgetListLabels> = {
@@ -64,6 +65,7 @@ interface TaskRowProps {
   labelColors: BudgetOptionLabelColors;
   labels: Required<TaskBudgetListLabels>;
   typography: Required<TaskBudgetListTypography>;
+  isReadOnly: boolean;
   onTaskChange: TaskBudgetListProps['onTaskChange'];
 }
 
@@ -74,6 +76,7 @@ const TaskRow: FC<TaskRowProps> = ({
   labelColors,
   labels,
   typography,
+  isReadOnly,
   onTaskChange,
 }) => (
   <li
@@ -108,16 +111,27 @@ const TaskRow: FC<TaskRowProps> = ({
         className="shrink-0 desktop:opacity-0 desktop:group-focus-within:opacity-100 desktop:group-hover:opacity-100"
       />
     </span>
-    <BudgetSelect
-      ariaLabel={task.name}
-      options={options}
-      value={task.value}
-      onChange={(budgetId) => onTaskChange(task.id, budgetId)}
-      defaultOption={defaultOption}
-      labelColors={labelColors}
-      valueClassName={typography.valueClassName}
-      costObjectClassName={typography.costObjectClassName}
-    />
+    {isReadOnly ? (
+      <BudgetValueLabel
+        value={task.value}
+        options={options}
+        defaultOption={defaultOption}
+        labelColors={labelColors}
+        valueClassName={typography.valueClassName}
+        costObjectClassName={typography.costObjectClassName}
+      />
+    ) : (
+      <BudgetSelect
+        ariaLabel={task.name}
+        options={options}
+        value={task.value}
+        onChange={(budgetId) => onTaskChange(task.id, budgetId)}
+        defaultOption={defaultOption}
+        labelColors={labelColors}
+        valueClassName={typography.valueClassName}
+        costObjectClassName={typography.costObjectClassName}
+      />
+    )}
   </li>
 );
 
@@ -127,6 +141,8 @@ const TaskBudgetListView: FC<TaskBudgetListProps> = ({
   tasks,
   isLoading = false,
   hasError = false,
+  isReadOnly = false,
+  banner,
   onTaskChange,
   onResetToDefault,
   onBack,
@@ -218,6 +234,7 @@ const TaskBudgetListView: FC<TaskBudgetListProps> = ({
             labelColors={labelColors}
             labels={labels}
             typography={typography}
+            isReadOnly={isReadOnly}
             onTaskChange={onTaskChange}
           />
         ))}
@@ -259,7 +276,7 @@ const TaskBudgetListView: FC<TaskBudgetListProps> = ({
         >
           {isListShown ? labels.changedCount(changed, tasks.length) : ''}
         </LiveRegion>
-        {isListShown && (
+        {isListShown && !isReadOnly && (
           <LinkButton
             size={ElementSize.Small}
             label={labels.resetToDefault}
@@ -276,6 +293,7 @@ const TaskBudgetListView: FC<TaskBudgetListProps> = ({
           />
         )}
       </div>
+      {banner}
       {body}
     </section>
   );

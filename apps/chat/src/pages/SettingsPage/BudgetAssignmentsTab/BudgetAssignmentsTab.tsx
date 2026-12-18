@@ -1,3 +1,4 @@
+import type { ScheduledTasksLoginBannerState } from '@epam/ai-dial-chat-hooks/offline-credentials';
 import {
   formatUsageResetDate,
   mapUserBudgetToPackageCard,
@@ -23,7 +24,6 @@ import {
   type TaskBudgetRow,
   TaskBudgetList,
 } from '@epam/ai-dial-settings-panel';
-import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
 import { memo, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHref } from 'react-router';
@@ -35,10 +35,8 @@ import {
   UsageI18nKeys,
 } from '../../../constants/translation-keys';
 import { useUserBudgetsContext } from '../../../context/UserBudgetsContext';
-import type { ScheduledTasksBudgetAssignment } from '../../../hooks/budgets/useScheduledTasksBudgetAssignment';
 import { useModelNameResolver } from '../../../hooks/catalog/useModelNameResolver';
 import { useLanguage } from '../../../hooks/language/useLanguage';
-import { ScheduledTasksRowAccess } from '../../../types/budget-assignments';
 
 /** A scheduled task of the per-task view, with its drafted budget. */
 export interface TaskBudgetDraftRow {
@@ -50,6 +48,18 @@ export interface TaskBudgetDraftRow {
   value: string | null;
 }
 
+/** How the scheduler access shows in the per-task view. */
+export interface TaskListAccess {
+  /** Whether the administrator's consent for the scheduler is missing. */
+  isLimitedAccess: boolean;
+  /** What the sign-in banner shows, or `undefined` when no sign-in is required. */
+  loginBannerState: ScheduledTasksLoginBannerState | undefined;
+  /** Transient status the sign-in banner announces. */
+  liveAnnouncement: string;
+  /** Starts the sign-in; `undefined` when no offline OAuth client is available. */
+  onLogIn: (() => void) | undefined;
+}
+
 /** What the per-task view shows and reports. */
 export interface TaskListView {
   /** Whether the view replaces the Assignments view. */
@@ -58,8 +68,12 @@ export interface TaskListView {
   tasks: TaskBudgetDraftRow[];
   /** The budget id the Default option stands for, or `null` when none resolves. */
   defaultBudgetId: string | null;
-  /** Whether the list is loading. */
+  /** Whether the list or the scheduler access is still loading. */
   isLoading: boolean;
+  /** Whether the tasks are shown as text because saving them needs a consent or a sign-in the user lacks. */
+  isReadOnly: boolean;
+  /** The scheduler access, shown as a banner above the tasks while the view is read-only. */
+  access: TaskListAccess;
   /** Whether the last load failed. */
   hasError: boolean;
   /** Called with the task id and the picked budget id, `null` meaning Default. */
@@ -76,20 +90,16 @@ export interface TaskListView {
 const TASK_ID_PLACEHOLDER = 'task-id-placeholder';
 
 interface Props {
-  /** The drafted Chats budget id, or `null` when none is picked. */
+  /** The drafted Chats budget id, or `null` for the Default option. */
   chatsValue: string | null;
-  /** Called with the budget id picked in the Chats selector. */
-  onChatsChange: (budget: string) => void;
-  /** Whether the Chats draft differs from the saved pick. */
-  isChatsChanged: boolean;
+  /** Called with the budget id picked in the Chats selector, or `null` for the Default option. */
+  onChatsChange: (budget: string | null) => void;
   /** Whether the Scheduled Tasks feature is on for the user; the Scheduled tasks row exists only then. */
   isScheduledTasksEnabled: boolean;
-  /** The scheduler access and summary of the Scheduled tasks row. */
-  scheduledTasks: ScheduledTasksBudgetAssignment;
-  /** The budget id the Scheduled tasks row shows. */
+  /** The budget id the Scheduled tasks row shows, `null` for the Default option. */
   scheduledTasksValue: string | null;
-  /** Called with the budget id picked in the Scheduled tasks selector. */
-  onScheduledTasksChange: (budget: string) => void;
+  /** Called with the budget id picked in the Scheduled tasks selector, or `null` for the Default option. */
+  onScheduledTasksChange: (budget: string | null) => void;
   /** Called when the user activates "Change for each task". */
   onOpenTaskList?: () => void;
   /** The per-task view. */
@@ -98,15 +108,13 @@ interface Props {
 
 /**
  * The Budget Assignments tab: a read-only card per DIAL Core budget the user holds, and the rows
- * assigning a budget to Chats and to Scheduled tasks. The drafts are owned by the caller; saving
- * them is the Settings dialog's job.
+ * assigning a budget to Chats and to Scheduled tasks, built from data the app already holds. With one
+ * budget the rows are text. The drafts are owned by the caller; saving them is the Settings dialog's job.
  */
 const BudgetAssignmentsTab: FC<Props> = ({
   chatsValue,
   onChatsChange,
-  isChatsChanged,
   isScheduledTasksEnabled,
-  scheduledTasks,
   scheduledTasksValue,
   onScheduledTasksChange,
   onOpenTaskList,
@@ -115,7 +123,7 @@ const BudgetAssignmentsTab: FC<Props> = ({
   const { t } = useTranslation() as {
     t: (key: string, params?: Record<string, unknown>) => string;
   };
-  const { budgets } = useUserBudgetsContext();
+  const { budgets, defaultBudget } = useUserBudgetsContext();
   const { language: activeLocale } = useLanguage();
   const detailHref = useHref(getScheduledTaskDetailRoute(TASK_ID_PLACEHOLDER));
 
@@ -222,21 +230,35 @@ const BudgetAssignmentsTab: FC<Props> = ({
     [t],
   );
 
+  const defaultOptionAffixes = useMemo(
+    () =>
+      splitDefaultOptionTemplate(
+        t(SettingsI18nKeys.BudgetsDefaultOption, {
+          name: DEFAULT_OPTION_NAME_PLACEHOLDER,
+        }),
+      ),
+    [t],
+  );
+
   const assignmentLabels = useMemo(
     (): BudgetAssignmentsLabels => ({
       title: t(SettingsI18nKeys.BudgetsAssignmentsTitle),
       chats: t(SettingsI18nKeys.BudgetsChats),
       scheduledTasks: t(SettingsI18nKeys.BudgetsScheduledTasks),
       changeForEachTask: t(SettingsI18nKeys.BudgetsChangeForEachTask),
-      selectBudget: t(SettingsI18nKeys.BudgetsSelectBudget),
-      loadingLabel: t(SettingsI18nKeys.BudgetsAssignmentsLoading),
+      defaultOptionPrefix: defaultOptionAffixes.prefix,
+      defaultOptionSuffix: defaultOptionAffixes.suffix,
+      defaultOptionNone: t(SettingsI18nKeys.BudgetsDefaultOptionNone),
     }),
-    [t],
+    [t, defaultOptionAffixes],
   );
 
   const isSingleBudget = budgets.length === 1;
   const singleBudgetId = isSingleBudget ? budgets[0].budget : null;
-  const { access } = scheduledTasks;
+  const coreDefaultOption = useMemo(
+    () => options.find((option) => option.id === defaultBudget),
+    [options, defaultBudget],
+  );
 
   const chats = useMemo(
     (): BudgetAssignmentRow => ({
@@ -246,53 +268,20 @@ const BudgetAssignmentsTab: FC<Props> = ({
     [isSingleBudget, singleBudgetId, chatsValue],
   );
 
-  const isTasksRowShown =
-    isScheduledTasksEnabled &&
-    (isSingleBudget || access !== ScheduledTasksRowAccess.Hidden);
-  const isEditable =
-    !isSingleBudget && access === ScheduledTasksRowAccess.Editable;
-  const hasLoadError = access === ScheduledTasksRowAccess.ReadOnlyLoadError;
-  const hasBanner =
-    !isSingleBudget &&
-    (access === ScheduledTasksRowAccess.ReadOnlyLimitedAccess ||
-      access === ScheduledTasksRowAccess.ReadOnlyLogin);
-  const isReadOnlyWithPendingMove =
-    !isSingleBudget &&
-    !isEditable &&
-    access !== ScheduledTasksRowAccess.Loading &&
-    isChatsChanged;
-
-  const caption = [
-    hasLoadError ? t(SettingsI18nKeys.BudgetsSummaryLoadError) : undefined,
-    isReadOnlyWithPendingMove
-      ? t(SettingsI18nKeys.BudgetsFollowersPendingCaption)
-      : undefined,
-  ]
-    .filter(Boolean)
-    .join(' ');
-
   const scheduledTasksRow = useMemo(
     (): BudgetScheduledTasksRow | undefined =>
-      isTasksRowShown
+      isScheduledTasksEnabled
         ? {
             value: isSingleBudget ? singleBudgetId : scheduledTasksValue,
-            isReadOnly: isSingleBudget || !isEditable,
-            isLoading:
-              !isSingleBudget && access === ScheduledTasksRowAccess.Loading,
-            isChangeForEachTaskVisible:
-              isEditable && scheduledTasks.taskCount > 0,
-            caption: caption || undefined,
+            isReadOnly: isSingleBudget,
+            isChangeForEachTaskVisible: !isSingleBudget,
           }
         : undefined,
     [
-      isTasksRowShown,
+      isScheduledTasksEnabled,
       isSingleBudget,
       singleBudgetId,
       scheduledTasksValue,
-      isEditable,
-      access,
-      scheduledTasks.taskCount,
-      caption,
     ],
   );
 
@@ -309,41 +298,49 @@ const BudgetAssignmentsTab: FC<Props> = ({
       })),
     [taskList.tasks, detailHref],
   );
-  const defaultBudgetOption = useMemo(
+  const taskListDefaultOption = useMemo(
     () => options.find((option) => option.id === taskList.defaultBudgetId),
     [options, taskList.defaultBudgetId],
   );
-  const taskListLabels = useMemo((): TaskBudgetListLabels => {
-    const { prefix, suffix } = splitDefaultOptionTemplate(
-      t(SettingsI18nKeys.BudgetsDefaultOption, {
-        name: DEFAULT_OPTION_NAME_PLACEHOLDER,
-      }),
-    );
-    return {
+  const taskListLabels = useMemo(
+    (): TaskBudgetListLabels => ({
       title: t(SettingsI18nKeys.BudgetsBudgetForEachTask),
       back: t(SettingsI18nKeys.BudgetsBackToAssignments),
       changedCount: (changed, total) =>
         t(SettingsI18nKeys.BudgetsChangedCount, { changed, total }),
       resetToDefault: t(SettingsI18nKeys.BudgetsResetToDefault),
       openTask: (name) => t(SettingsI18nKeys.BudgetsOpenTask, { name }),
-      defaultOptionPrefix: prefix,
-      defaultOptionSuffix: suffix,
+      defaultOptionPrefix: defaultOptionAffixes.prefix,
+      defaultOptionSuffix: defaultOptionAffixes.suffix,
       defaultOptionNone: t(SettingsI18nKeys.BudgetsDefaultOptionNone),
       loadingLabel: t(SettingsI18nKeys.BudgetsTasksLoading),
       errorText: t(SettingsI18nKeys.BudgetsTasksLoadError),
       retry: t(ButtonsI18nKeys.Retry),
       emptyText: t(SettingsI18nKeys.BudgetsTasksEmpty),
-    };
-  }, [t]);
+    }),
+    [t, defaultOptionAffixes],
+  );
 
   if (taskList.isOpen && !isSingleBudget) {
+    const { access } = taskList;
     return (
       <TaskBudgetList
         options={options}
-        defaultBudget={defaultBudgetOption}
+        defaultBudget={taskListDefaultOption}
         tasks={taskRows}
         isLoading={taskList.isLoading}
         hasError={taskList.hasError}
+        isReadOnly={taskList.isReadOnly}
+        banner={
+          taskList.isReadOnly ? (
+            <ScheduledTasksAccessBanner
+              isLimitedAccess={access.isLimitedAccess}
+              loginBannerState={access.loginBannerState}
+              liveAnnouncement={access.liveAnnouncement}
+              onLogIn={access.onLogIn}
+            />
+          ) : undefined
+        }
         onTaskChange={taskList.onTaskChange}
         onResetToDefault={taskList.onResetToDefault}
         onBack={taskList.onBack}
@@ -353,35 +350,17 @@ const BudgetAssignmentsTab: FC<Props> = ({
     );
   }
 
-  const banner = hasBanner ? (
-    <ScheduledTasksAccessBanner
-      isLimitedAccess={access === ScheduledTasksRowAccess.ReadOnlyLimitedAccess}
-      loginBannerState={
-        access === ScheduledTasksRowAccess.ReadOnlyLogin
-          ? scheduledTasks.loginBannerState
-          : undefined
-      }
-      liveAnnouncement={scheduledTasks.liveAnnouncement}
-      onLogIn={scheduledTasks.onLogIn}
-    />
-  ) : undefined;
-
   return (
     <div className="flex min-w-0 flex-col gap-8">
-      {!isSingleBudget && (
-        <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-          {hasBanner ? '' : scheduledTasks.liveAnnouncement}
-        </LiveRegion>
-      )}
       <BudgetCardList items={items} labels={cardLabels} />
       <BudgetAssignments
         options={options}
+        defaultBudget={coreDefaultOption}
         chats={chats}
         scheduledTasks={scheduledTasksRow}
         onChatsChange={onChatsChange}
         onScheduledTasksChange={onScheduledTasksChange}
         onOpenTaskList={onOpenTaskList}
-        banner={banner}
         labels={assignmentLabels}
       />
     </div>

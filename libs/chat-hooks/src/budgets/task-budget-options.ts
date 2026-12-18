@@ -47,18 +47,6 @@ export interface TaskBudgetSource {
   budget?: string | null;
 }
 
-/** Inputs of {@link resolveTasksDefaultDraft}. */
-export interface TasksDefaultDraftState {
-  /** The budget the user picked in the Scheduled tasks row, or `undefined` while the row is untouched. */
-  draft: string | undefined;
-  /** The stored scheduled-tasks default, or `null` when none is stored. */
-  storedDefault: string | null;
-  /** The budgets the user holds. */
-  budgets: readonly UserBudgetDto[];
-  /** The Chats draft, which Default tasks follow while no usable default is stored. */
-  chatsDraft: string | null;
-}
-
 /**
  * Maps the budgets the user holds to selector options, in DIAL Core's order.
  * @param budgets - the budgets DIAL Core listed
@@ -101,21 +89,6 @@ export const toTaskBudgetDraft = (task: TaskBudgetSource): string | null =>
   task.budget ?? null;
 
 /**
- * Returns the value the Scheduled tasks row shows: the user's pick, else the stored default when still held, else the Chats draft, the same chain the BFF resolves.
- * @param state - the row's draft, the stored default, the held budgets and the Chats draft
- */
-export const resolveTasksDefaultDraft = ({
-  draft,
-  storedDefault,
-  budgets,
-  chatsDraft,
-}: TasksDefaultDraftState): string | null => {
-  if (draft !== undefined) return draft;
-  if (findPickedPackage(budgets, storedDefault)) return storedDefault;
-  return chatsDraft;
-};
-
-/**
  * Cuts the translated Default option text around the budget name.
  * @param translated - the template translated with {@link DEFAULT_OPTION_NAME_PLACEHOLDER} as `name`
  */
@@ -130,9 +103,6 @@ export const splitDefaultOptionTemplate = (
   };
 };
 
-/** Most per-task choices one save request may carry; the BFF rejects more. */
-export const MAX_TASK_BUDGET_CHOICES = 500;
-
 /** One task whose budget draft differs from its loaded value. */
 export interface TaskBudgetChange {
   /** The task id. */
@@ -140,36 +110,3 @@ export interface TaskBudgetChange {
   /** The drafted budget id, or `null` to make the task follow Default. */
   budget: string | null;
 }
-
-/** A save request body for the scheduled-tasks budgets. */
-export interface TaskBudgetSavePayload {
-  /** The new scheduled-tasks default; present only when it changed. */
-  defaultBudget?: string | null;
-  /** The per-task choices of this request. */
-  tasks?: TaskBudgetChange[];
-}
-
-/**
- * Splits the changes into save request bodies of at most {@link MAX_TASK_BUDGET_CHOICES} choices, the first carrying the new default when there is one.
- * @param defaultBudget - the new scheduled-tasks default, or `undefined` when it did not change
- * @param changes - the tasks whose draft differs from the loaded value
- */
-export const buildTaskBudgetSavePayloads = (
-  defaultBudget: string | null | undefined,
-  changes: readonly TaskBudgetChange[],
-): TaskBudgetSavePayload[] => {
-  const payloads: TaskBudgetSavePayload[] = [];
-  for (
-    let start = 0;
-    start < changes.length;
-    start += MAX_TASK_BUDGET_CHOICES
-  ) {
-    payloads.push({
-      tasks: changes.slice(start, start + MAX_TASK_BUDGET_CHOICES),
-    });
-  }
-  if (defaultBudget === undefined) return payloads;
-  if (payloads.length === 0) return [{ defaultBudget }];
-  payloads[0] = { defaultBudget, ...payloads[0] };
-  return payloads;
-};

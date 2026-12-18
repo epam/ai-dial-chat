@@ -16,14 +16,13 @@ import {
   expectFastLoadWithoutSkeleton,
 } from '../../../../../../../tools/testing/skeleton.mjs';
 import { createDeploymentsContextValue } from '../../../../context/tests/deployments-context-mock';
-import type { ScheduledTasksBudgetAssignment } from '../../../../hooks/budgets/useScheduledTasksBudgetAssignment';
-import { ScheduledTasksRowAccess } from '../../../../types/budget-assignments';
 import BudgetAssignmentsTab, {
   type TaskListView,
 } from '../BudgetAssignmentsTab';
 
 const mocks = vi.hoisted(() => ({
   budgets: [] as UserBudgetDto[],
+  defaultBudget: null as string | null,
   deployments: [] as { id: string; displayName: string }[],
 }));
 
@@ -49,7 +48,10 @@ vi.mock('react-i18next', async () => {
 });
 
 vi.mock('../../../../context/UserBudgetsContext', () => ({
-  useUserBudgetsContext: () => ({ budgets: mocks.budgets }),
+  useUserBudgetsContext: () => ({
+    budgets: mocks.budgets,
+    defaultBudget: mocks.defaultBudget,
+  }),
 }));
 
 /* The banners have their own specs; this stub shows which one the tab asks for. */
@@ -136,21 +138,6 @@ const team: UserBudgetDto = {
   },
 } as UserBudgetDto;
 
-const buildTasks = (
-  overrides: Partial<ScheduledTasksBudgetAssignment> = {},
-): ScheduledTasksBudgetAssignment => ({
-  access: ScheduledTasksRowAccess.Editable,
-  summary: undefined,
-  taskCount: 0,
-  isLimitedAccess: false,
-  loginBannerState: undefined,
-  liveAnnouncement: '',
-  onLogIn: undefined,
-  saveBudgets: vi.fn(),
-  reload: vi.fn(),
-  ...overrides,
-});
-
 const buildTaskList = (
   overrides: Partial<TaskListView> = {},
 ): TaskListView => ({
@@ -158,6 +145,13 @@ const buildTaskList = (
   tasks: [],
   defaultBudgetId: null,
   isLoading: false,
+  isReadOnly: false,
+  access: {
+    isLimitedAccess: false,
+    loginBannerState: undefined,
+    liveAnnouncement: '',
+    onLogIn: undefined,
+  },
   hasError: false,
   onTaskChange: vi.fn(),
   onResetToDefault: vi.fn(),
@@ -168,9 +162,7 @@ const buildTaskList = (
 
 interface RenderOptions {
   chatsValue?: string | null;
-  isChatsChanged?: boolean;
   isScheduledTasksEnabled?: boolean;
-  scheduledTasks?: ScheduledTasksBudgetAssignment;
   scheduledTasksValue?: string | null;
   taskList?: TaskListView;
   basename?: string;
@@ -178,9 +170,7 @@ interface RenderOptions {
 
 const renderTab = ({
   chatsValue = 'ORG/personal',
-  isChatsChanged = false,
   isScheduledTasksEnabled = true,
-  scheduledTasks = buildTasks(),
   scheduledTasksValue = 'ORG/personal',
   taskList = buildTaskList(),
   basename,
@@ -197,9 +187,7 @@ const renderTab = ({
     >
       <BudgetAssignmentsTab
         chatsValue={chatsValue}
-        isChatsChanged={isChatsChanged}
         isScheduledTasksEnabled={isScheduledTasksEnabled}
-        scheduledTasks={scheduledTasks}
         scheduledTasksValue={scheduledTasksValue}
         taskList={taskList}
         {...handlers}
@@ -230,6 +218,7 @@ describe('BudgetAssignmentsTab', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-26T00:00:00Z'));
     mocks.budgets = [personal];
+    mocks.defaultBudget = null;
     mocks.deployments = [];
   });
 
@@ -370,7 +359,7 @@ describe('BudgetAssignmentsTab', () => {
 
       await userEvent.click(within(getRow('Chats')).getByRole('combobox'));
       await userEvent.click(
-        await screen.findByRole('option', { name: /Team A/ }),
+        await screen.findByRole('option', { name: 'Team A PRJ' }),
       );
       expect(onChatsChange).toHaveBeenCalledExactlyOnceWith('PRJ/team-a');
 
@@ -378,20 +367,54 @@ describe('BudgetAssignmentsTab', () => {
         within(getRow('Scheduled tasks')).getByRole('combobox'),
       );
       await userEvent.click(
-        await screen.findByRole('option', { name: /Team A/ }),
+        await screen.findByRole('option', { name: 'Team A PRJ' }),
       );
       expect(onScheduledTasksChange).toHaveBeenCalledExactlyOnceWith(
         'PRJ/team-a',
       );
     });
 
-    it('shows "Select budget" while Chats has no pick', () => {
-      renderTab({ chatsValue: null });
+    it('offers the Default option first, named after DIAL Core default, and reports null for it', async () => {
+      mocks.defaultBudget = 'PRJ/team-a';
+      const { onChatsChange } = renderTab({ chatsValue: null });
 
       expect(
-        (within(getRow('Chats')).getByRole('combobox') as HTMLInputElement)
-          .placeholder,
-      ).toBe('Select budget');
+        within(getRow('Chats'))
+          .getByRole('combobox')
+          .getAttribute('aria-label'),
+      ).toContain('Default (Team A PRJ)');
+      await userEvent.click(within(getRow('Chats')).getByRole('combobox'));
+      const options = await screen.findAllByRole('option');
+      expect(options.map((option) => option.textContent)).toEqual([
+        'Default (Team A PRJ)',
+        'Personal ORG',
+        'Team A PRJ',
+      ]);
+      await userEvent.click(options[0]);
+      expect(onChatsChange).toHaveBeenCalledExactlyOnceWith(null);
+    });
+
+    it('reads plain Default while DIAL Core has no default budget or one the user does not hold', () => {
+      mocks.defaultBudget = 'PRJ/old';
+      renderTab({ chatsValue: null, scheduledTasksValue: null });
+
+      for (const name of ['Chats', 'Scheduled tasks']) {
+        const label = within(getRow(name))
+          .getByRole('combobox')
+          .getAttribute('aria-label');
+        expect(label).toContain('Default');
+        expect(label).not.toContain('(');
+      }
+    });
+
+    it('shows a stored Scheduled tasks default the user no longer holds as its raw id', () => {
+      renderTab({ scheduledTasksValue: 'PRJ/old' });
+
+      expect(
+        within(getRow('Scheduled tasks'))
+          .getByRole('combobox')
+          .getAttribute('aria-label'),
+      ).toContain('PRJ/old');
     });
 
     it('shows only the Chats row, and no banner, while the Scheduled Tasks feature is off', () => {
@@ -404,16 +427,14 @@ describe('BudgetAssignmentsTab', () => {
     });
   });
 
-  describe('Scheduled tasks row by access state', () => {
+  describe('Scheduled tasks row', () => {
     beforeEach(() => {
       vi.useRealTimers();
       mocks.budgets = [personal, team];
     });
 
-    it('is editable with the link when there are tasks', async () => {
-      const { onOpenTaskList } = renderTab({
-        scheduledTasks: buildTasks({ taskCount: 6 }),
-      });
+    it('is editable and always offers "Change for each task", with no request-driven state', async () => {
+      const { onOpenTaskList } = renderTab();
 
       const row = getRow('Scheduled tasks');
       expect(within(row).getByRole('combobox')).toBeTruthy();
@@ -421,211 +442,20 @@ describe('BudgetAssignmentsTab', () => {
         within(row).getByRole('button', { name: 'Change for each task' }),
       );
       expect(onOpenTaskList).toHaveBeenCalledOnce();
-    });
-
-    it('is editable without the link when there are no tasks', () => {
-      renderTab({ scheduledTasks: buildTasks({ taskCount: 0 }) });
-
-      const row = getRow('Scheduled tasks');
-      expect(within(row).getByRole('combobox')).toBeTruthy();
-      expect(
-        within(row).queryByRole('button', { name: 'Change for each task' }),
-      ).toBeNull();
-    });
-
-    it('is absent, with no banner, when consent is missing and there are no tasks', () => {
-      renderTab({
-        scheduledTasks: buildTasks({
-          access: ScheduledTasksRowAccess.Hidden,
-          isLimitedAccess: true,
-        }),
-      });
-
-      expect(
-        screen.queryByRole('group', { name: 'Scheduled tasks' }),
-      ).toBeNull();
       expect(
         screen.queryByRole('region', { name: 'access banner' }),
       ).toBeNull();
-      expect(screen.getByRole('group', { name: 'Chats' })).toBeTruthy();
+      expect(screen.queryByRole('status')).toBeNull();
     });
 
-    it('is read-only with the limited-access banner and no link when consent is missing and there are tasks', () => {
-      renderTab({
-        scheduledTasks: buildTasks({
-          access: ScheduledTasksRowAccess.ReadOnlyLimitedAccess,
-          isLimitedAccess: true,
-          taskCount: 3,
-        }),
-      });
-
-      const row = getRow('Scheduled tasks');
-      expect(within(row).queryByRole('combobox')).toBeNull();
-      expect(within(row).getByText('Personal')).toBeTruthy();
-      expect(within(row).queryByRole('button')).toBeNull();
-      expect(
-        screen.getByRole('region', { name: 'access banner' }).textContent,
-      ).toBe('limited access');
-    });
-
-    it('is read-only with the login banner and no link when the user must sign in and has tasks', () => {
-      renderTab({
-        scheduledTasks: buildTasks({
-          access: ScheduledTasksRowAccess.ReadOnlyLogin,
-          loginBannerState: 'shown' as never,
-          taskCount: 3,
-        }),
-      });
-
-      const row = getRow('Scheduled tasks');
-      expect(within(row).queryByRole('combobox')).toBeNull();
-      expect(within(row).queryByRole('button')).toBeNull();
-      expect(
-        screen.getByRole('region', { name: 'access banner' }).textContent,
-      ).toBe('login shown');
-    });
-
-    it('is editable with no banner when the user must sign in but has no tasks', () => {
-      renderTab({ scheduledTasks: buildTasks({ taskCount: 0 }) });
+    it('renders from the given values at once, without a skeleton', () => {
+      renderTab({ scheduledTasksValue: 'PRJ/team-a' });
 
       expect(
-        within(getRow('Scheduled tasks')).getByRole('combobox'),
-      ).toBeTruthy();
-      expect(
-        screen.queryByRole('region', { name: 'access banner' }),
-      ).toBeNull();
-    });
-
-    it('shows the follower caption while the row is read-only and Chats is being changed', () => {
-      renderTab({
-        isChatsChanged: true,
-        scheduledTasks: buildTasks({
-          access: ScheduledTasksRowAccess.ReadOnlyLogin,
-          taskCount: 3,
-        }),
-      });
-
-      expect(
-        within(getRow('Scheduled tasks')).getByText(
-          'Tasks on Default switch to the new budget when scheduled tasks are available again.',
-        ),
-      ).toBeTruthy();
-    });
-
-    it('shows no follower caption while Chats is unchanged or the row is editable', () => {
-      const { rerender } = renderTab({
-        isChatsChanged: false,
-        scheduledTasks: buildTasks({
-          access: ScheduledTasksRowAccess.ReadOnlyLogin,
-          taskCount: 3,
-        }),
-      });
-      expect(screen.queryByText(/switch to the new budget/)).toBeNull();
-
-      rerender(
-        <MemoryRouter>
-          <BudgetAssignmentsTab
-            chatsValue="ORG/personal"
-            isChatsChanged
-            isScheduledTasksEnabled
-            scheduledTasks={buildTasks({ taskCount: 3 })}
-            scheduledTasksValue="ORG/personal"
-            taskList={buildTaskList()}
-            onChatsChange={vi.fn()}
-            onScheduledTasksChange={vi.fn()}
-          />
-        </MemoryRouter>,
-      );
-      expect(screen.queryByText(/switch to the new budget/)).toBeNull();
-    });
-
-    it('shows the stored-or-Chats value as text with the load-error caption and no link when the summary failed', () => {
-      renderTab({
-        scheduledTasks: buildTasks({
-          access: ScheduledTasksRowAccess.ReadOnlyLoadError,
-        }),
-        scheduledTasksValue: 'PRJ/team-a',
-      });
-
-      const row = getRow('Scheduled tasks');
-      expect(within(row).queryByRole('combobox')).toBeNull();
-      expect(within(row).getByText('Team A')).toBeTruthy();
-      expect(
-        within(row).getByText('Could not load scheduled tasks.'),
-      ).toBeTruthy();
-      expect(within(row).queryByRole('button')).toBeNull();
-    });
-  });
-
-  describe('Scheduled tasks row loading', () => {
-    beforeEach(() => {
-      mocks.budgets = [personal, team];
-    });
-
-    const settledTasks = buildTasks({ taskCount: 2 });
-    const queryTasksSelector = () =>
-      screen.queryByRole('combobox', { name: /Scheduled tasks/ });
-    const renderTabWith = (scheduledTasks: ScheduledTasksBudgetAssignment) => (
-      <MemoryRouter>
-        <BudgetAssignmentsTab
-          chatsValue="ORG/personal"
-          isChatsChanged={false}
-          isScheduledTasksEnabled
-          scheduledTasks={scheduledTasks}
-          scheduledTasksValue="ORG/personal"
-          taskList={buildTaskList()}
-          onChatsChange={vi.fn()}
-          onScheduledTasksChange={vi.fn()}
-        />
-      </MemoryRouter>
-    );
-
-    it('draws a skeleton announced as "Loading scheduled tasks budget" in the value slot and then the row', () => {
-      vi.useFakeTimers();
-
-      expectDrawnSkeletonLifecycle({
-        renderLoading: () =>
-          render(
-            renderTabWith(
-              buildTasks({ access: ScheduledTasksRowAccess.Loading }),
-            ),
-          ),
-        settle: ({ rerender }) => rerender(renderTabWith(settledTasks)),
-        loadingLabel: 'Loading scheduled tasks budget',
-        querySettled: queryTasksSelector,
-      });
-      expect(
-        screen.getByRole('button', { name: 'Change for each task' }),
-      ).toBeTruthy();
-    });
-
-    it('keeps the cards and the Chats row real while loading', () => {
-      vi.useFakeTimers();
-      render(
-        renderTabWith(buildTasks({ access: ScheduledTasksRowAccess.Loading })),
-      );
-
-      expect(screen.getByRole('heading', { name: 'Budgets' })).toBeTruthy();
-      expect(within(getRow('Chats')).getByRole('combobox')).toBeTruthy();
-      expect(
-        screen.queryByRole('region', { name: 'access banner' }),
-      ).toBeNull();
-    });
-
-    it('draws no skeleton when the answer arrives within the delay', () => {
-      vi.useFakeTimers();
-
-      expectFastLoadWithoutSkeleton({
-        renderLoading: () =>
-          render(
-            renderTabWith(
-              buildTasks({ access: ScheduledTasksRowAccess.Loading }),
-            ),
-          ),
-        settle: ({ rerender }) => rerender(renderTabWith(settledTasks)),
-        loadingLabel: 'Loading scheduled tasks budget',
-        querySettled: queryTasksSelector,
-      });
+        within(getRow('Scheduled tasks'))
+          .getByRole('combobox')
+          .getAttribute('aria-label'),
+      ).toContain('Team A');
     });
   });
 
@@ -764,9 +594,7 @@ describe('BudgetAssignmentsTab', () => {
         <MemoryRouter>
           <BudgetAssignmentsTab
             chatsValue="ORG/personal"
-            isChatsChanged={false}
             isScheduledTasksEnabled
-            scheduledTasks={buildTasks({ taskCount: 3 })}
             scheduledTasksValue="ORG/personal"
             taskList={taskList}
             onChatsChange={vi.fn()}
@@ -792,9 +620,7 @@ describe('BudgetAssignmentsTab', () => {
         <MemoryRouter>
           <BudgetAssignmentsTab
             chatsValue="ORG/personal"
-            isChatsChanged={false}
             isScheduledTasksEnabled
-            scheduledTasks={buildTasks({ taskCount: 3 })}
             scheduledTasksValue="ORG/personal"
             taskList={taskList}
             onChatsChange={vi.fn()}
@@ -810,6 +636,64 @@ describe('BudgetAssignmentsTab', () => {
         loadingLabel: 'Loading scheduled tasks',
         querySettled: () => screen.queryAllByRole('listitem')[0] ?? null,
       });
+    });
+
+    it('is read-only with the limited-access banner above the tasks when consent is missing', () => {
+      renderTab({
+        taskList: openList({
+          isReadOnly: true,
+          access: {
+            isLimitedAccess: true,
+            loginBannerState: undefined,
+            liveAnnouncement: '',
+            onLogIn: undefined,
+          },
+        }),
+      });
+
+      expect(
+        screen.getByRole('region', { name: 'access banner' }).textContent,
+      ).toBe('limited access');
+      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Reset to default' }),
+      ).toBeNull();
+      expect(
+        within(screen.getAllByRole('listitem')[0]).getByText(/Default \(/),
+      ).toBeTruthy();
+      expect(
+        within(screen.getAllByRole('listitem')[1]).getByText('Team A'),
+      ).toBeTruthy();
+    });
+
+    it('is read-only with the login banner when the user must sign in', () => {
+      renderTab({
+        taskList: openList({
+          isReadOnly: true,
+          access: {
+            isLimitedAccess: false,
+            loginBannerState: 'shown' as never,
+            liveAnnouncement: '',
+            onLogIn: vi.fn(),
+          },
+        }),
+      });
+
+      expect(
+        screen.getByRole('region', { name: 'access banner' }).textContent,
+      ).toBe('login shown');
+      expect(screen.queryByRole('combobox')).toBeNull();
+    });
+
+    it('shows no banner while the view is editable', () => {
+      renderTab({ taskList: openList() });
+
+      expect(
+        screen.queryByRole('region', { name: 'access banner' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('combobox', { name: /Weekly Report/ }),
+      ).toBeTruthy();
     });
 
     it('shows the load error with a Retry that asks again', async () => {
@@ -833,7 +717,6 @@ describe('BudgetAssignmentsTab', () => {
       mocks.budgets = [personal];
       renderTab({
         chatsValue: null,
-        scheduledTasks: buildTasks({ taskCount: 4 }),
         scheduledTasksValue: null,
       });
 

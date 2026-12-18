@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { BudgetOption } from './budget-assignments-props';
 
 /** One scheduled task of the per-task view; every value is prepared by the host. */
@@ -94,6 +95,10 @@ export interface TaskBudgetListProps {
   isLoading?: boolean;
   /** When `true` (and not loading) the body shows `labels.errorText` with a retry button. Defaults to `false`. */
   hasError?: boolean;
+  /** When `true` every task's value is text: no selector and no reset action. Defaults to `false`. */
+  isReadOnly?: boolean;
+  /** Host content rendered between the header and the rows, such as an access banner. */
+  banner?: ReactNode;
   /** Called with the task id and the budget id the user picked, or `null` for the Default option. */
   onTaskChange: (taskId: string, budgetId: string | null) => void;
   /** Called when the user activates the reset action. */

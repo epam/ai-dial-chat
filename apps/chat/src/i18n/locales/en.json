@@ -847,6 +847,7 @@
       "tasksLoadError": "Could not load scheduled tasks.",
       "tasksEmpty": "No scheduled tasks to assign.",
       "partialSaveError": "Could not update {{count}} scheduled tasks. Try again.",
+      "repauseWarning": "Budgets saved. Some paused tasks are active again; pause them on their task pages.",
       "defaultOption": "Default ({{name}})",
       "defaultOptionNone": "Default"
     }

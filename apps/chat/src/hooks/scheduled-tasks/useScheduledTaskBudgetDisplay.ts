@@ -13,7 +13,7 @@ import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 
 /**
  * Prepares the Budget row of the task detail page from the task's `budget`
- * (`null` follows Default) and the budgets the user holds. It returns `undefined`, so no row renders,
+ * (`null` follows Default, which names the Scheduled tasks default) and the budgets the user holds. It returns `undefined`, so no row renders,
  * while the task is not loaded, when the user holds no budget, and when the task carries no `budget`.
  * @param task - the loaded task, or `null` before it loads
  */
@@ -23,7 +23,7 @@ export const useScheduledTaskBudgetDisplay = (
   const { t } = useTranslation() as {
     t: (key: string, params?: Record<string, unknown>) => string;
   };
-  const { budgets } = useUserBudgetsContext();
+  const { budgets, tasksDefaultBudget } = useUserBudgetsContext();
   const budget = task?.budget;
   const followsDefault = budget === null;
   const hasTask = task != null;
@@ -31,9 +31,8 @@ export const useScheduledTaskBudgetDisplay = (
   return useMemo((): ScheduledTaskBudgetDisplay | undefined => {
     if (!hasTask || budgets.length === 0) return undefined;
     if (budget === undefined) return undefined;
-    const described = describeBudget(budgets, budget);
-
     if (followsDefault) {
+      const described = describeBudget(budgets, tasksDefaultBudget);
       if (!described) {
         return {
           title: t(SettingsI18nKeys.BudgetsDefaultOptionNone),
@@ -54,6 +53,7 @@ export const useScheduledTaskBudgetDisplay = (
       };
     }
 
+    const described = describeBudget(budgets, budget);
     if (!described) return undefined;
     if (!described.iconTint) return { title: described.title };
     return {
@@ -62,5 +62,5 @@ export const useScheduledTaskBudgetDisplay = (
       icon: BudgetOptionIcon.Tinted,
       iconTint: described.iconTint,
     };
-  }, [hasTask, budgets, budget, followsDefault, t]);
+  }, [hasTask, budgets, tasksDefaultBudget, budget, followsDefault, t]);
 };

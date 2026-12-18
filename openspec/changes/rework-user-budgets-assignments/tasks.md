@@ -65,29 +65,29 @@ once at the end of the change and `npm run verify:full` once before the PR.
 
 ## 8. App: Chats budget and the Scheduled tasks default from user-config
 
-- [ ] 8.1 `UserBudgetsContext`: the Chats budget = `chat.budget` if held, else Core `defaultBudget`; pending (no
+- [x] 8.1 `UserBudgetsContext`: the Chats budget = `chat.budget` if held, else Core `defaultBudget`; pending (no
   `X-DIAL-BUDGET` on Chat's calls) until both the user config and the budget list have loaded; it drives the header,
   the usage banner and the user-menu caption. Settings no longer calls `PUT /api/v1/user/budgets/default`, and Save
   no longer reloads the budget list. Verification: context spec covers set, unset, stale `chat.budget`, and no header
   while pending.
-- [ ] 8.2 A pure helper in `libs/chat-hooks/src/budgets/` resolving the Scheduled tasks default for display
+- [x] 8.2 A pure helper in `libs/chat-hooks/src/budgets/` resolving the Scheduled tasks default for display
   (`scheduler.budget` if held → Core default if held → none) replaces `resolveTasksDefaultDraft`'s Chats fallback;
   the task form Default option, the detail Budget row and the subview use it; remove `useScheduledTaskBudgetSummary`
   and `buildTaskBudgetSavePayloads`. Verification: helper spec; form and detail page specs.
-- [ ] 8.3 `SettingsModal` Save: (1) one `PATCH` with changed Chats / Scheduled tasks defaults, applied to
+- [x] 8.3 `SettingsModal` Save: (1) one `PATCH` with changed Chats / Scheduled tasks defaults, applied to
   `UserConfigContext` from the answer; with one budget it also clears a stored value the user no longer holds; (2)
   one per-task request with the changed drafts only; `repauseFailed` ids applied and shown as a warning (new key `settings.budgets.repauseWarning`); (3)
   Preferences. Remove the follower-move flag, the `{}` repair, the pending caption and `useScheduledTaskBudgetRepair`
   (list page). Verification: `SettingsModal` spec covers change Chats only, change tasks default only (no Scheduler
   call), both, per-task changes, PATCH failure, partial per-task failure, re-pause warning, one-budget stale cleanup;
   `ScheduledTasksPage` spec no longer expects a repair.
-- [ ] 8.4 Access states per D7: the Assignments rows render from already loaded data (no row skeleton, no summary);
+- [x] 8.4 Access states per D7: the Assignments rows render from already loaded data (no row skeleton, no summary);
   the Scheduled tasks row is editable whenever shown and "Change for each task" is always shown (not with one
   budget); the subview loads the task list and the Scheduler access status when it opens and is read-only with
   `ScheduledTasksLimitedAccessBanner` (no consent) or `ScheduledTasksLoginBanner` (not connected). Remove the row
   skeleton and its labels from `BudgetAssignments`. Verification: `BudgetAssignmentsTab` and `TaskBudgetList` specs
   cover the D7 table and the subview skeleton (`tools/testing/skeleton.mjs` helpers).
-- [ ] 8.5 Slice check: tests of the touched libs and app specs, `npm exec nx typecheck chat`.
+- [x] 8.5 Slice check: tests of the touched libs and app specs, `npm exec nx typecheck chat`.
 
 ## 9. Cleanup
 

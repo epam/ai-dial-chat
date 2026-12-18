@@ -7,7 +7,7 @@ import {
   toTaskBudgetDraft,
   type TaskBudgetChange,
 } from '@epam/ai-dial-chat-hooks/usage-limits';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 /** Inputs of `useTaskBudgetDrafts`. */
 export interface TaskBudgetDraftsOptions {
@@ -16,6 +16,14 @@ export interface TaskBudgetDraftsOptions {
   /** The budgets the user holds; a draft naming another budget is dropped. */
   budgets: readonly UserBudgetDto[];
 }
+
+/** Drafted and saved budget ids by task id; `null` is Default. */
+interface DraftsState {
+  drafts: Record<string, string | null>;
+  saved: Record<string, string | null>;
+}
+
+const EMPTY_STATE: DraftsState = { drafts: {}, saved: {} };
 
 /** The per-task budget drafts of the Settings dialog. */
 export interface TaskBudgetDrafts {
@@ -40,19 +48,17 @@ export const useTaskBudgetDrafts = ({
   tasks,
   budgets,
 }: TaskBudgetDraftsOptions): TaskBudgetDrafts => {
-  const [drafts, setDrafts] = useState<Record<string, string | null>>({});
-  const [saved, setSaved] = useState<Record<string, string | null>>({});
-  const draftsRef = useRef(drafts);
-  draftsRef.current = drafts;
+  const [state, setState] = useState<DraftsState>(EMPTY_STATE);
+  const { drafts, saved } = state;
 
   useEffect(() => {
-    setDrafts((previous) => {
-      const kept = Object.entries(previous).filter(
+    setState((previous) => {
+      const kept = Object.entries(previous.drafts).filter(
         ([, budget]) => budget == null || findPickedPackage(budgets, budget),
       );
-      return kept.length === Object.keys(previous).length
+      return kept.length === Object.keys(previous.drafts).length
         ? previous
-        : Object.fromEntries(kept);
+        : { ...previous, drafts: Object.fromEntries(kept) };
     });
   }, [budgets]);
 
@@ -84,27 +90,37 @@ export const useTaskBudgetDrafts = ({
 
   const setTaskDraft = useCallback(
     (taskId: string, budgetId: string | null) =>
-      setDrafts((previous) => ({ ...previous, [taskId]: budgetId })),
+      setState((previous) => ({
+        ...previous,
+        drafts: { ...previous.drafts, [taskId]: budgetId },
+      })),
     [],
   );
 
   const resetToDefault = useCallback(
-    () => setDrafts(Object.fromEntries(tasks.map((task) => [task.id, null]))),
+    () =>
+      setState((previous) => ({
+        ...previous,
+        drafts: Object.fromEntries(tasks.map((task) => [task.id, null])),
+      })),
     [tasks],
   );
 
   const applySaved = useCallback((taskIds: readonly string[]) => {
-    const current = draftsRef.current;
-    const applied = taskIds.filter((id) => id in current);
-    setSaved((previous) => ({
-      ...previous,
-      ...Object.fromEntries(applied.map((id) => [id, current[id]])),
-    }));
-    setDrafts((previous) =>
-      Object.fromEntries(
-        Object.entries(previous).filter(([id]) => !applied.includes(id)),
-      ),
-    );
+    setState((previous) => {
+      const applied = taskIds.filter((id) => id in previous.drafts);
+      return {
+        drafts: Object.fromEntries(
+          Object.entries(previous.drafts).filter(
+            ([id]) => !applied.includes(id),
+          ),
+        ),
+        saved: {
+          ...previous.saved,
+          ...Object.fromEntries(applied.map((id) => [id, previous.drafts[id]])),
+        },
+      };
+    });
   }, []);
 
   return { rows, changes, setTaskDraft, resetToDefault, applySaved };

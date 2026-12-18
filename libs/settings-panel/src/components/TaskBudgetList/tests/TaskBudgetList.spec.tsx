@@ -449,4 +449,59 @@ describe('TaskBudgetList', () => {
       expect(row.classList.contains('desktop:justify-between')).toBe(true);
     });
   });
+
+  describe('read-only mode', () => {
+    it('shows every task value as text with no selector and no reset action', () => {
+      renderList({ isReadOnly: true });
+
+      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Reset to default' }),
+      ).toBeNull();
+      const rows = screen.getAllByRole('listitem');
+      expect(within(rows[0]).getByText(/Default \(/)).toBeTruthy();
+      expect(within(rows[1]).getByText('Personal')).toBeTruthy();
+      expect(within(rows[2]).getByText('Team A')).toBeTruthy();
+    });
+
+    it('shows a budget that is not held as its raw id', () => {
+      renderList({
+        isReadOnly: true,
+        tasks: [makeTask('t1', 'Old', 'PRJ/old')],
+      });
+
+      expect(screen.getByText('PRJ/old')).toBeTruthy();
+    });
+
+    it('keeps the counter and the open-in-new-tab links', () => {
+      renderList({ isReadOnly: true });
+
+      expect(screen.getByText('2/4 changed')).toBeTruthy();
+      expect(
+        screen.getByRole('link', {
+          name: 'Open Weekly Report in a new tab',
+        }),
+      ).toBeTruthy();
+    });
+  });
+
+  describe('banner', () => {
+    it('renders the host banner after the header and before the rows', () => {
+      renderList({ isReadOnly: true, banner: <p>Limited access</p> });
+
+      const banner = screen.getByText('Limited access');
+      const heading = screen.getByRole('heading', {
+        name: 'Budget for each task',
+      });
+      const firstRow = screen.getAllByRole('listitem')[0];
+      expect(
+        heading.compareDocumentPosition(banner) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        banner.compareDocumentPosition(firstRow) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+  });
 });

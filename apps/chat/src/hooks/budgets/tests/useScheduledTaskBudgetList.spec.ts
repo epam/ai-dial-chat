@@ -2,10 +2,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useScheduledTaskBudgetList } from '../useScheduledTaskBudgetList';
 
-const mocks = vi.hoisted(() => ({ list: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn() }));
 
 vi.mock('../../../server-api/scheduled-tasks.api', () => ({
   listScheduledTaskBudgets: () => mocks.list(),
+  saveScheduledTaskBudgets: (body: unknown) => mocks.save(body),
 }));
 
 const item = (id: string) => ({
@@ -91,5 +92,24 @@ describe('useScheduledTaskBudgetList', () => {
     });
 
     expect(result.current.tasks).toEqual([]);
+  });
+
+  it('offers the save call, which sends the body as given', async () => {
+    mocks.save.mockResolvedValue({
+      updated: ['t1'],
+      repauseFailed: [],
+      failed: [],
+    });
+    const { result } = renderHook(() =>
+      useScheduledTaskBudgetList({ isEnabled: false }),
+    );
+    const body = { tasks: [{ id: 't1', budget: null }] };
+
+    await expect(result.current.saveBudgets(body)).resolves.toEqual({
+      updated: ['t1'],
+      repauseFailed: [],
+      failed: [],
+    });
+    expect(mocks.save).toHaveBeenCalledWith(body);
   });
 });

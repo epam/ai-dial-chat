@@ -1,6 +1,9 @@
 import type { ScheduledTaskBudgetItemDto } from '@epam/ai-dial-chat-api-client';
 import { useCallback, useEffect, useState } from 'react';
-import { listScheduledTaskBudgets } from '../../server-api/scheduled-tasks.api';
+import {
+  listScheduledTaskBudgets,
+  saveScheduledTaskBudgets,
+} from '../../server-api/scheduled-tasks.api';
 
 /** Inputs of `useScheduledTaskBudgetList`. */
 export interface ScheduledTaskBudgetListOptions {
@@ -18,6 +21,8 @@ export interface ScheduledTaskBudgetListState {
   hasError: boolean;
   /** Reads the list again after a failure. */
   retry: () => void;
+  /** Saves the budgets of the named tasks in one request; no other task is written. */
+  saveBudgets: typeof saveScheduledTaskBudgets;
 }
 
 const NO_TASKS: ScheduledTaskBudgetItemDto[] = [];
@@ -30,7 +35,7 @@ enum ListStatus {
 
 /**
  * Reads `GET /api/v1/scheduled-tasks/budgets/tasks` for the Settings dialog's per-task view, once
- * when `isEnabled` turns on. A superseded read never writes state.
+ * when `isEnabled` turns on, and offers its save call. A superseded read never writes state.
  */
 export const useScheduledTaskBudgetList = ({
   isEnabled,
@@ -70,5 +75,6 @@ export const useScheduledTaskBudgetList = ({
     isLoading: isEnabled && status === ListStatus.Idle,
     hasError: status === ListStatus.Failed,
     retry,
+    saveBudgets: saveScheduledTaskBudgets,
   };
 };

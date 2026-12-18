@@ -1311,9 +1311,11 @@ describe('ScheduledTaskCreatePage', () => {
       );
     });
 
-    it('lists the budgets in order, names the Default from the Chats budget and submits Default as null', async () => {
+    it('lists the budgets in order, names the Default from the Scheduled tasks default and submits Default as null', async () => {
       useUserBudgetsContext.mockReturnValue(
-        buildUserBudgetsValue([personal, teamA], 'PRJ/team-a'),
+        buildUserBudgetsValue([personal, teamA], 'ORG/personal', {
+          tasksDefaultBudget: 'PRJ/team-a',
+        }),
       );
       createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
       renderAtRoute('/scheduled-tasks/new');

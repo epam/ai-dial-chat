@@ -3388,38 +3388,24 @@ const budgets = mapBudgetsToDashboard(
 
 ### useUserBudgets
 
-Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`, and saves the pick as the user's default budget. The host passes the calls, so the hook constructs no client: `getUserBudgets()` returns `UserBudgetsResponseDto` and `putUserDefaultBudget(budget)` resolves with `{ budget }`. Available from the root and `./usage-limits`.
+Loads the caller's DIAL Core budgets (packages) and DIAL Core's default budget on mount and on every `reload()`. The host passes the call, so the hook constructs no client: `getUserBudgets()` returns `UserBudgetsResponseDto`. Available from the root and `./usage-limits`.
 
 - `budgets` is DIAL Core's list in Core's order, empty until the first load succeeds.
-- `selectedBudget` is the response's `defaultBudget`, `null` when it is `null` or absent.
+- `defaultBudget` is the response's `defaultBudget`, `null` when it is `null` or absent. The Chats budget and the Scheduled tasks default are derived from it by `resolveChatsBudget` and `resolveTasksDefaultBudget`.
 - `budgetMandatory` is forwarded as received (`false` until the first load succeeds). The response's `autoBudgetSelection` is not returned: under `budgetMandatory` DIAL Core refuses a call that indicates no budget before it would pick one, so no consumer needs it.
 - `costObject` is the response's top-level `costObject`, the cost object the caller's model calls are charged to. It is `undefined` until a read succeeds and when DIAL Core omits it (spending limits off). See `resolveChargedCostObject`.
 - `hasLoaded` is `true` once any read has succeeded and stays `true` when a later read fails. Unlike `isLoading`, which is `true` on every read, it separates "not loaded yet" from "loaded and empty".
 - `loadError` is the `Error` of the latest read (a non-`Error` rejection is wrapped), or `undefined`. It stays set while the next read is in flight, is cleared when a read succeeds, and is replaced by a new `Error` when a read fails. A failed first read leaves `hasLoaded` `false`, `budgets` empty and `loadError` set.
 - A failed read keeps the last value, and a newer read supersedes an older one.
-- `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
 - `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
 
 ```tsx
 import { useUserBudgets } from '@epam/ai-dial-chat-hooks/usage-limits';
-// host-owned configured calls: GET /user/budgets and PUT /user/budgets/default
-import {
-  getUserBudgets,
-  putUserDefaultBudget,
-} from './server-api/user-budgets.api';
+// host-owned configured call: GET /user/budgets
+import { getUserBudgets } from './server-api/user-budgets.api';
 
-const {
-  budgets,
-  selectedBudget,
-  costObject,
-  hasLoaded,
-  loadError,
-  saveDefaultBudget,
-  reload,
-} = useUserBudgets({
-  getUserBudgets,
-  putUserDefaultBudget,
-});
+const { budgets, defaultBudget, costObject, hasLoaded, loadError, reload } =
+  useUserBudgets({ getUserBudgets });
 ```
 
 ### Package card and banner mapping
@@ -3428,12 +3414,11 @@ Pure functions over the generated `UserBudgetDto`, available from the root and `
 
 - `getPackageTitle(budget)` returns the non-blank `displayName`, otherwise the `budget` id. One rule for the card title, its radio name and the user-menu caption.
 - `findPickedPackage(budgets, budgetId)` returns the listed package with that `budget` id, or `undefined` for no pick or one not in the list.
-- `reconcilePackageDraft({ draft, previousPick, pick, budgets })` returns the draft to keep after the list is read again: an untouched draft follows a new saved pick, an edited draft is kept, and a draft whose package is gone falls back to the listed pick, else to `null`.
 - `mapBudgetsToOptions(budgets)` returns one `BudgetOptionData` per budget in Core's order: `id`, `title` (as `getPackageTitle`), `costObject` and `iconTint` (`pickAvatarColor` keyed by the id). It feeds the budget selectors of the task form and the Settings dialog.
 - `describeBudget(budgets, budgetId)` returns a `BudgetDisplayData` with the title, cost object and tint of a held budget, and only the raw id (as `title`) for one the user no longer holds; `undefined` for `null`.
-- `toTaskBudgetDraft({ budget, budgetFollowsDefault })` returns `null` (Default) when a task follows Default or holds no budget, else its budget id.
-- `resolveTasksDefaultDraft({ draft, storedDefault, budgets, chatsDraft })` returns the value the Scheduled tasks row shows: the user's pick when `draft` is not `undefined`, else the stored default while still held, else the Chats draft, the same chain the BFF resolves.
-- `buildTaskBudgetSavePayloads(defaultBudget, changes)` splits the tasks whose budget draft changed (`{ id, budget }`, `null` for Default) into save request bodies of at most `MAX_TASK_BUDGET_CHOICES` (500) choices, the first carrying `defaultBudget` when it is not `undefined`; it returns `[]` when nothing changed.
+- `toTaskBudgetDraft({ budget })` returns `null` (Default) when a task holds no explicit budget, else its budget id.
+- `resolveChatsBudget({ chatBudget, defaultBudget, budgets })` returns the stored Chats budget (`chat.budget`) while the user holds it, else DIAL Core's default budget.
+- `resolveTasksDefaultBudget({ schedulerBudget, defaultBudget, budgets })` returns the Scheduled tasks default (`scheduler.budget`, or the Settings draft of it) while the user holds it, else DIAL Core's default budget while the user holds it, else `null`. It names the Default option of a task.
 - `splitDefaultOptionTemplate(translated)` cuts the Default option text, translated with `DEFAULT_OPTION_NAME_PLACEHOLDER` as `{{name}}`, into `{ prefix, suffix }`, so a lib renders prefix + budget label + suffix while translators keep the word order.
 - `mapUserBudgetToPackageCard(budget, { formatResetDate, formatAmount? })` returns a `PackageCardData`: `title`, `subtitle` (the cost object), `state` (`PackageCardState.Limited`, `Unlimited` or `NoSpend`), the formatted `usedLabel` and `totalLabel`, `percent` (rounded, not clamped) and `fillPercent` (0–100), `status` (`BudgetStatus` from `@epam/ai-dial-settings-panel`: running low from 75%, reached at 100%), `resetDateLabel`, the `monthWindow` the card is built from, and for a per-model package `isPerModel` and `slices`. A month `total` at or above 2^53 is unlimited and has no percent. A per-model package is built from the slice with the highest used share (a tie keeps the first, an unlimited slice never beats a finite one), and `slices: []` gives `NoSpend`. The reset date is parsed with the offset DIAL Core wrote, and `formatAmount` defaults to `formatCost`.
 - `projectMonthSpend(window, now)` returns the "On pace" figure, `used × window length / elapsed`, where the window ends at `resetsAt` and starts one calendar month earlier at the same local time and offset. It returns `undefined` for an unlimited window, an absent or unparseable `resetsAt`, or less than 24 hours elapsed.

@@ -1,8 +1,7 @@
 import { ScheduledTaskBudgetFailureCode } from '@epam/ai-dial-chat-api-client';
 import {
   findPickedPackage,
-  reconcilePackageDraft,
-  resolveTasksDefaultDraft,
+  resolveTasksDefaultBudget,
 } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { SendOnEnter } from '@epam/ai-dial-conversation-input';
 import {
@@ -20,8 +19,9 @@ import {
 import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
+import { useUserConfig } from '../../context/UserConfigContext';
+import { useScheduledTaskBudgetAccess } from '../../hooks/budgets/useScheduledTaskBudgetAccess';
 import { useScheduledTaskBudgetList } from '../../hooks/budgets/useScheduledTaskBudgetList';
-import { useScheduledTasksBudgetAssignment } from '../../hooks/budgets/useScheduledTasksBudgetAssignment';
 import { useTaskBudgetDrafts } from '../../hooks/budgets/useTaskBudgetDrafts';
 import { useCelebrationPreference } from '../../hooks/celebration/useCelebrationPreference';
 import { useDefaultAgentPreference } from '../../hooks/default-agent/useDefaultAgentPreference';
@@ -30,7 +30,6 @@ import { useLanguage } from '../../hooks/language/useLanguage';
 import { useThemeOptions } from '../../hooks/theme/useThemeOptions';
 import { useSettingsTabConfig } from '../../hooks/useSettingsTabConfig';
 import BudgetAssignmentsTab from '../../pages/SettingsPage/BudgetAssignmentsTab/BudgetAssignmentsTab';
-import { ScheduledTasksRowAccess } from '../../types/budget-assignments';
 import { SettingsSurface, SettingsTabs } from '../../types/settings-tabs';
 import PreferencesFields from '../Settings/PreferencesFields/PreferencesFields';
 
@@ -59,9 +58,9 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     setIsEnabled: setIsCelebrationEnabled,
   } = useCelebrationPreference();
 
-  const { budgets, selectedBudget, reload, saveDefaultBudget } =
-    useUserBudgetsContext();
-  const { showErrorNotification } = useNotification();
+  const { budgets, defaultBudget, reload } = useUserBudgetsContext();
+  const { chatBudget, schedulerBudget, saveBudgets } = useUserConfig();
+  const { showErrorNotification, showWarningNotification } = useNotification();
 
   const { items, tabComponents } = useSettingsTabConfig({
     surface: SettingsSurface.Dialog,
@@ -73,20 +72,23 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   const [hasOpenedTaskList, setHasOpenedTaskList] = useState(false);
   const isScheduledTasksEnabled = useFeatureFlag('scheduledTasksEnabled');
   const hasSeveralBudgets = budgets.length > 1;
+  const isSingleBudget = budgets.length === 1;
   const isTasksRowEnabled = isScheduledTasksEnabled && hasSeveralBudgets;
-  const scheduledTasks = useScheduledTasksBudgetAssignment({
-    isEnabled: isTasksRowEnabled,
+  const isTaskListEnabled = hasOpenedTaskList && isTasksRowEnabled;
+  const taskAccess = useScheduledTaskBudgetAccess({
+    isEnabled: isTaskListEnabled,
   });
-  const { saveBudgets: saveScheduledTaskBudgets } = scheduledTasks;
-  const taskList = useScheduledTaskBudgetList({
-    isEnabled: hasOpenedTaskList && isTasksRowEnabled,
-  });
+  const taskList = useScheduledTaskBudgetList({ isEnabled: isTaskListEnabled });
+  const { saveBudgets: saveScheduledTaskBudgets } = taskList;
   const taskDrafts = useTaskBudgetDrafts({ tasks: taskList.tasks, budgets });
   const { changes: taskChanges, applySaved: applySavedTaskDrafts } = taskDrafts;
-  const [chatsDraft, setChatsDraft] = useState<string | null>(selectedBudget);
-  /* `undefined` while the Scheduled tasks row is untouched, so it keeps following the stored default or Chats. */
-  const [tasksDraft, setTasksDraft] = useState<string | undefined>(undefined);
-  const previousSelectedBudgetRef = useRef(selectedBudget);
+  /* `undefined` while a row is untouched, so it shows the value stored in the user config. */
+  const [chatsDraft, setChatsDraft] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [tasksDraft, setTasksDraft] = useState<string | null | undefined>(
+    undefined,
+  );
   const isSavingRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [theme, setThemeDraft] = useState(storedTheme);
@@ -104,42 +106,43 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   }, [reload]);
 
   useEffect(() => {
-    const previousPick = previousSelectedBudgetRef.current;
-    previousSelectedBudgetRef.current = selectedBudget;
+    const dropWithdrawn = (draft: string | null | undefined) =>
+      draft != null && !findPickedPackage(budgets, draft) ? undefined : draft;
+    setChatsDraft(dropWithdrawn);
+    setTasksDraft(dropWithdrawn);
+  }, [budgets]);
 
-    setChatsDraft((draft) =>
-      reconcilePackageDraft({
-        draft,
-        previousPick,
-        pick: selectedBudget,
-        budgets,
-      }),
-    );
-    setTasksDraft((draft) =>
-      draft !== undefined && !findPickedPackage(budgets, draft)
-        ? undefined
-        : draft,
-    );
-  }, [budgets, selectedBudget]);
-
-  const storedTasksDefault = scheduledTasks.summary?.defaultBudget ?? null;
-  const tasksValue = resolveTasksDefaultDraft({
-    draft: tasksDraft,
-    storedDefault: storedTasksDefault,
+  const storedChats = findPickedPackage(budgets, chatBudget)
+    ? chatBudget
+    : null;
+  const chatsValue = chatsDraft === undefined ? storedChats : chatsDraft;
+  const tasksValue = tasksDraft === undefined ? schedulerBudget : tasksDraft;
+  const isChatsChanged = hasSeveralBudgets && chatsValue !== storedChats;
+  const isTasksChanged = isTasksRowEnabled && tasksValue !== schedulerBudget;
+  const isStaleChats =
+    isSingleBudget &&
+    chatBudget != null &&
+    !findPickedPackage(budgets, chatBudget);
+  const isStaleTasks =
+    isSingleBudget &&
+    isScheduledTasksEnabled &&
+    schedulerBudget != null &&
+    !findPickedPackage(budgets, schedulerBudget);
+  const taskListDefaultId = resolveTasksDefaultBudget({
+    schedulerBudget: tasksValue,
+    defaultBudget,
     budgets,
-    chatsDraft,
   });
-  const isChatsChanged =
-    hasSeveralBudgets && chatsDraft != null && chatsDraft !== selectedBudget;
-  const isTasksEditable =
-    scheduledTasks.access === ScheduledTasksRowAccess.Editable;
-  const isTaskListShown = isTaskListOpen && isTasksEditable;
+  const isTaskListLoading = taskList.isLoading || taskAccess.isLoading;
+  const isTaskListEditable =
+    isTaskListEnabled && !isTaskListLoading && !taskAccess.isReadOnly;
 
   const handleOpenTaskList = useCallback(() => {
     setHasOpenedTaskList(true);
     setIsTaskListOpen(true);
   }, []);
   const handleCloseTaskList = useCallback(() => setIsTaskListOpen(false), []);
+  const { reload: reloadTaskAccess } = taskAccess;
 
   useEffect(() => {
     const first = items[0];
@@ -157,9 +160,17 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
      * request keeps the dialog open with every draft, and no preference is applied yet.
      */
     try {
-      if (isChatsChanged) {
+      const defaultsChange = {
+        ...(isChatsChanged || isStaleChats
+          ? { chat: isChatsChanged ? chatsValue : null }
+          : {}),
+        ...(isTasksChanged || isStaleTasks
+          ? { scheduler: isTasksChanged ? tasksValue : null }
+          : {}),
+      };
+      if (Object.keys(defaultsChange).length > 0) {
         try {
-          await saveDefaultBudget(chatsDraft);
+          await saveBudgets(defaultsChange);
         } catch {
           showErrorNotification({
             message: t(SettingsI18nKeys.BudgetsSaveError),
@@ -167,7 +178,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           return;
         }
       }
-      if (isTasksRowEnabled && isTasksEditable && taskChanges.length > 0) {
+      if (isTaskListEditable && taskChanges.length > 0) {
         let response;
         try {
           response = await saveScheduledTaskBudgets({ tasks: taskChanges });
@@ -178,6 +189,11 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           return;
         }
         applySavedTaskDrafts(response.updated);
+        if (response.repauseFailed.length > 0) {
+          showWarningNotification({
+            message: t(SettingsI18nKeys.BudgetsRepauseWarning),
+          });
+        }
         if (response.failed.length > 0) {
           if (
             response.failed.some(
@@ -185,7 +201,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
                 failure.code === ScheduledTaskBudgetFailureCode.SignInRequired,
             )
           ) {
-            scheduledTasks.reload();
+            reloadTaskAccess();
           }
           showErrorNotification({
             message: t(SettingsI18nKeys.BudgetsPartialSaveError, {
@@ -224,15 +240,19 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     isCelebrationEnabled,
     storedIsCelebrationEnabled,
     setIsCelebrationEnabled,
-    chatsDraft,
+    chatsValue,
+    tasksValue,
     isChatsChanged,
-    isTasksEditable,
-    isTasksRowEnabled,
-    saveDefaultBudget,
+    isTasksChanged,
+    isStaleChats,
+    isStaleTasks,
+    isTaskListEditable,
+    saveBudgets,
     saveScheduledTaskBudgets,
     taskChanges,
     applySavedTaskDrafts,
-    scheduledTasks,
+    reloadTaskAccess,
+    showWarningNotification,
     showErrorNotification,
     t,
     onClose,
@@ -271,19 +291,19 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     >
       {isPackage && (
         <BudgetAssignmentsTab
-          chatsValue={chatsDraft}
+          chatsValue={chatsValue}
           onChatsChange={setChatsDraft}
-          isChatsChanged={isChatsChanged}
           isScheduledTasksEnabled={isScheduledTasksEnabled}
-          scheduledTasks={scheduledTasks}
           scheduledTasksValue={tasksValue}
           onScheduledTasksChange={setTasksDraft}
           onOpenTaskList={handleOpenTaskList}
           taskList={{
-            isOpen: isTaskListShown,
+            isOpen: isTaskListOpen,
             tasks: taskDrafts.rows,
-            defaultBudgetId: tasksValue,
-            isLoading: taskList.isLoading,
+            defaultBudgetId: taskListDefaultId,
+            isLoading: isTaskListLoading,
+            isReadOnly: taskAccess.isReadOnly,
+            access: taskAccess,
             hasError: taskList.hasError,
             onTaskChange: taskDrafts.setTaskDraft,
             onResetToDefault: taskDrafts.resetToDefault,

@@ -247,16 +247,12 @@ const options: BudgetOption[] = [
 
 <BudgetAssignments
   options={options}
+  defaultBudget={options[0]}
   chats={{ value: chatsDraft }}
-  scheduledTasks={{
-    value: tasksDraft,
-    isChangeForEachTaskVisible: hasTasks,
-    caption: undefined,
-  }}
+  scheduledTasks={{ value: tasksDraft, isChangeForEachTaskVisible: true }}
   onChatsChange={setChatsDraft}
   onScheduledTasksChange={setTasksDraft}
   onOpenTaskList={openTaskList}
-  banner={accessBanner}
   labels={{
     title: 'Assignments',
     chats: 'Chats',
@@ -266,25 +262,25 @@ const options: BudgetOption[] = [
 ```
 
 The component renders `labels.title` as an `<h3>` and one row per assignment (`role="group"` named by its row
-label). A row shows a compact borderless selector (the kit `Select`, small size) whose options are `options` in
-the given order, each as the tinted package icon, the title and the cost object in secondary text; there is no
-Default option. A `value` that is not in `options` shows its raw id with no icon, and `null` shows
-`labels.selectBudget` (`'Select budget'`). With `isReadOnly` the row shows the same value as plain text, with no
-control. Omit `scheduledTasks` to render only the Chats row.
+label). A row shows a compact borderless selector (the kit `Select`, small size) whose first option is Default
+(`labels.defaultOptionPrefix` + the `defaultBudget` title and cost object in secondary text +
+`labels.defaultOptionSuffix`, or `labels.defaultOptionNone` when `defaultBudget` is omitted), then `options` in the
+given order, each as the tinted package icon, the title and the cost object in secondary text. A `value` of `null`
+selects the Default option, a `value` that is not in `options` shows its raw id with no icon, and picking Default
+calls the change callback with `null`. With `isReadOnly` the row shows the same value as plain text, with no
+control. Omit `scheduledTasks` to render only the Chats row. The rows have no loading state: the host builds them
+from data it already holds.
 
 On the Scheduled tasks row `isChangeForEachTaskVisible` shows a link-styled button (`labels.changeForEachTask`,
 `'Change for each task'`, with an edit icon) before the selector, which calls `onOpenTaskList`; it is never shown
-for a read-only or loading row. `caption` renders a wrapping line under the row. `isLoading` replaces the value with
-one kit skeleton bar, timed by `useSkeletonTiming` and announced with `labels.loadingLabel` (`'Loading scheduled
-tasks budget'`) only once the skeleton is drawn; the selector, link and caption are hidden meanwhile. `banner`
-renders above the heading. On a phone each row stacks the label above the value; on desktop they sit side by side.
+for a read-only row. On a phone each row stacks the label above the value; on desktop they sit side by side.
 
 `styles.colors` (`BudgetAssignmentsColors`) takes `titleColor` (`--text-primary`, heading and row labels),
 `valueColor` (`--text-primary`) and `costObjectColor` (`--text-secondary`) for the budget text,
-`captionColor` (`--text-secondary`), `rowDivider` (`--stroke-tertiary`) and `selectorOpenBackground`
-(`--bg-accent-primary-alpha`). `styles.typography` (`BudgetAssignmentsTypography`) takes `headingClassName`
-(`'dial-h3-text'`), `rowLabelClassName` (`'dial-small-text'`), `valueClassName` (`'dial-small-text'`),
-`costObjectClassName` (`'dial-small-text'`) and `captionClassName` (`'dial-tiny-text'`).
+`rowDivider` (`--stroke-tertiary`) and `selectorOpenBackground` (`--bg-accent-primary-alpha`).
+`styles.typography` (`BudgetAssignmentsTypography`) takes `headingClassName` (`'dial-h3-text'`),
+`rowLabelClassName` (`'dial-small-text'`), `valueClassName` (`'dial-small-text'`) and `costObjectClassName`
+(`'dial-small-text'`).
 
 ### TaskBudgetList
 
@@ -307,6 +303,8 @@ const tasks: TaskBudgetRow[] = [
   options={options}
   defaultBudget={options[0]}
   tasks={tasks}
+  isReadOnly={isReadOnly}
+  banner={isReadOnly ? accessBanner : undefined}
   onTaskChange={(taskId, budgetId) => setDraft(taskId, budgetId)}
   onResetToDefault={resetAll}
   onBack={closeView}
@@ -328,7 +326,9 @@ a kit `LiveRegion` that is always mounted, so a change is announced. `labels.res
 `onResetToDefault` and is disabled while `changed` is `0`. While `isLoading` the title and back control stay, the
 counter and reset action are hidden, and the rows are a kit `SkeletonListRows` timed by `useSkeletonTiming` and
 announced with `labels.loadingLabel` only once drawn. Once loading ends, `hasError` shows `labels.errorText` with a
-`labels.retry` button that calls `onRetry`; no tasks shows `labels.emptyText`.
+`labels.retry` button that calls `onRetry`; no tasks shows `labels.emptyText`. With `isReadOnly` every row shows its
+value as text (the Default option's wording for `null`), no selector renders and the reset action is hidden; `banner`
+renders between the header and the rows in either mode, so the host puts its access banner there.
 
 `styles.colors` (`TaskBudgetListColors`) takes `titleColor` (`--text-primary`), `counterColor`
 (`--text-secondary`), `taskNameColor` and `valueColor` (`--text-primary`), `costObjectColor`
@@ -418,13 +418,13 @@ keeps a visible edge until the kit's overlay draws its own border.
 - `BudgetCardListColors`, `BudgetCardListTypography` — the fields listed under `BudgetCardList`
 - `BudgetIconTint` — `{ background, foreground }`; `BudgetProgress` — `{ fillPercent, valueText }`
 - `BudgetOption` — `{ id, title, costObject, iconTint }`
-- `BudgetAssignmentRow` — `{ value, isReadOnly? }`; `BudgetScheduledTasksRow` — the same plus `{ isLoading?, isChangeForEachTaskVisible?, caption? }`
-- `BudgetAssignmentsProps` — `{ options, chats, scheduledTasks?, onChatsChange, onScheduledTasksChange, onOpenTaskList?, banner?, labels?, styles?, className? }`
-- `BudgetAssignmentsLabels` — `{ title?, chats?, scheduledTasks?, changeForEachTask?, selectBudget?, loadingLabel? }`
+- `BudgetAssignmentRow` — `{ value, isReadOnly? }`; `BudgetScheduledTasksRow` — the same plus `{ isChangeForEachTaskVisible? }`
+- `BudgetAssignmentsProps` — `{ options, defaultBudget?, chats, scheduledTasks?, onChatsChange, onScheduledTasksChange, onOpenTaskList?, labels?, styles?, className? }`
+- `BudgetAssignmentsLabels` — `{ title?, chats?, scheduledTasks?, changeForEachTask?, defaultOptionPrefix?, defaultOptionSuffix?, defaultOptionNone? }`
 - `BudgetAssignmentsStyles` — `{ colors?, typography? }`
 - `BudgetAssignmentsColors`, `BudgetAssignmentsTypography` — the fields listed under `BudgetAssignments`
 - `TaskBudgetRow` — `{ id, name, value, taskHref }`
-- `TaskBudgetListProps` — `{ options, defaultBudget?, tasks, isLoading?, hasError?, onTaskChange, onResetToDefault, onBack, onRetry, labels?, styles?, className? }`
+- `TaskBudgetListProps` — `{ options, defaultBudget?, tasks, isLoading?, hasError?, isReadOnly?, banner?, onTaskChange, onResetToDefault, onBack, onRetry, labels?, styles?, className? }`
 - `TaskBudgetListLabels` — `{ title?, back?, changedCount?, resetToDefault?, openTask?, defaultOptionPrefix?, defaultOptionSuffix?, defaultOptionNone?, loadingLabel?, errorText?, retry?, emptyText? }`; `changedCount` and `openTask` are functions
 - `TaskBudgetListStyles` — `{ colors?, typography? }`
 - `TaskBudgetListColors`, `TaskBudgetListTypography` — the fields listed under `TaskBudgetList`

@@ -2,11 +2,7 @@
    the icons are aria-hidden SVGs and the layout checks target classes, neither has an accessible role to query by */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  expectDrawnSkeletonLifecycle,
-  expectFastLoadWithoutSkeleton,
-} from '../../../../../../tools/testing/skeleton.mjs';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { BUDGET_ASSIGNMENTS_CLASS } from '../../../constants/public-class-names';
 import type {
   BudgetAssignmentsProps,
@@ -37,6 +33,7 @@ const renderAssignments = (props: Partial<BudgetAssignmentsProps> = {}) => {
   const view = render(
     <BudgetAssignments
       options={[personal, team]}
+      defaultBudget={team}
       chats={{ value: 'PRJ/team-a' }}
       scheduledTasks={{
         value: 'ORG/personal',
@@ -98,32 +95,60 @@ describe('BudgetAssignments', () => {
       within(getRow('Scheduled tasks')).getByRole('combobox'),
     );
     await userEvent.click(
-      await screen.findByRole('option', { name: /Team A/ }),
+      await screen.findByRole('option', { name: 'Team A PRJ' }),
     );
     expect(onScheduledTasksChange).toHaveBeenCalledExactlyOnceWith(
       'PRJ/team-a',
     );
   });
 
-  it('offers no Default option in the rows and lists the budgets in the given order', async () => {
+  it('lists the Default option first, naming the Default budget, then the budgets in the given order', async () => {
     renderAssignments();
 
     await userEvent.click(within(getRow('Chats')).getByRole('combobox'));
 
     const options = await screen.findAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual([
+      'Default (Team A PRJ)',
       'Personal ORG',
       'Team A PRJ',
     ]);
   });
 
-  it('shows "Select budget" while nothing is picked', () => {
+  it('reports null when the Default option is picked', async () => {
+    const { onChatsChange, onScheduledTasksChange } = renderAssignments();
+
+    await userEvent.click(within(getRow('Chats')).getByRole('combobox'));
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Default/ }),
+    );
+    await userEvent.click(
+      within(getRow('Scheduled tasks')).getByRole('combobox'),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Default/ }),
+    );
+
+    expect(onChatsChange).toHaveBeenCalledExactlyOnceWith(null);
+    expect(onScheduledTasksChange).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it('shows the Default option while the value is null', () => {
     renderAssignments({ chats: { value: null } });
 
     expect(
-      (within(getRow('Chats')).getByRole('combobox') as HTMLInputElement)
-        .placeholder,
-    ).toBe('Select budget');
+      within(getRow('Chats')).getByRole('combobox').getAttribute('aria-label'),
+    ).toContain('Default (Team A PRJ)');
+  });
+
+  it('shows the plain Default wording when no Default budget resolves', () => {
+    renderAssignments({ chats: { value: null }, defaultBudget: undefined });
+
+    const label = within(getRow('Chats'))
+      .getByRole('combobox')
+      .getAttribute('aria-label');
+    expect(label).toContain('Default');
+    expect(label).not.toContain('Team A');
   });
 
   it('shows a budget the user no longer holds as its raw id', () => {
@@ -157,6 +182,18 @@ describe('BudgetAssignments', () => {
 
       expect(within(getRow('Chats')).getByText('PRJ/old')).toBeTruthy();
       expect(container.querySelector('.tabler-icon-package')).toBeNull();
+    });
+
+    it('shows the Default option text for a null value', () => {
+      renderAssignments({
+        chats: { value: null, isReadOnly: true },
+        scheduledTasks: undefined,
+      });
+
+      expect(screen.queryByRole('combobox')).toBeNull();
+      expect(
+        within(getRow('Chats')).getByText(/Default \(/).textContent,
+      ).toContain('Default (');
     });
 
     it('hides the link even when the host asks for it', () => {
@@ -201,100 +238,6 @@ describe('BudgetAssignments', () => {
     });
   });
 
-  it('shows the caption under the Scheduled tasks row', () => {
-    renderAssignments({
-      scheduledTasks: {
-        value: 'ORG/personal',
-        isReadOnly: true,
-        caption: 'Tasks follow later.',
-      },
-    });
-
-    expect(
-      within(getRow('Scheduled tasks')).getByText('Tasks follow later.'),
-    ).toBeTruthy();
-  });
-
-  it('renders the banner above the heading', () => {
-    renderAssignments({ banner: <p>Limited access</p> });
-
-    const banner = screen.getByText('Limited access');
-    const heading = screen.getByRole('heading', { name: 'Assignments' });
-    expect(
-      banner.compareDocumentPosition(heading) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  describe('loading', () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    const loadingRow = { value: 'ORG/personal', isLoading: true };
-    const queryTasksSelector = () =>
-      screen.queryByRole('combobox', { name: /Scheduled tasks/ });
-
-    it('draws a placeholder announced by the loading label while the Chats row stays real', () => {
-      vi.useFakeTimers();
-
-      expectDrawnSkeletonLifecycle({
-        renderLoading: () =>
-          renderAssignments({
-            scheduledTasks: { ...loadingRow, isChangeForEachTaskVisible: true },
-          }),
-        settle: ({ rerender, ...handlers }) =>
-          rerender(
-            <BudgetAssignments
-              options={[personal, team]}
-              chats={{ value: 'PRJ/team-a' }}
-              scheduledTasks={{ value: 'ORG/personal' }}
-              onChatsChange={handlers.onChatsChange}
-              onScheduledTasksChange={handlers.onScheduledTasksChange}
-            />,
-          ),
-        loadingLabel: 'Loading scheduled tasks budget',
-        querySettled: queryTasksSelector,
-      });
-    });
-
-    it('shows no selector, link or caption while loading', () => {
-      renderAssignments({
-        scheduledTasks: {
-          ...loadingRow,
-          isChangeForEachTaskVisible: true,
-          caption: 'Hidden while loading',
-        },
-      });
-
-      const row = getRow('Scheduled tasks');
-      expect(within(row).queryByRole('combobox')).toBeNull();
-      expect(within(row).queryByRole('button')).toBeNull();
-      expect(within(row).queryByText('Hidden while loading')).toBeNull();
-      expect(within(getRow('Chats')).getByRole('combobox')).toBeTruthy();
-    });
-
-    it('draws no skeleton when the answer arrives within the delay', () => {
-      vi.useFakeTimers();
-
-      expectFastLoadWithoutSkeleton({
-        renderLoading: () => renderAssignments({ scheduledTasks: loadingRow }),
-        settle: ({ rerender, ...handlers }) =>
-          rerender(
-            <BudgetAssignments
-              options={[personal, team]}
-              chats={{ value: 'PRJ/team-a' }}
-              scheduledTasks={{ value: 'ORG/personal' }}
-              onChatsChange={handlers.onChatsChange}
-              onScheduledTasksChange={handlers.onScheduledTasksChange}
-            />,
-          ),
-        loadingLabel: 'Loading scheduled tasks budget',
-        querySettled: queryTasksSelector,
-      });
-    });
-  });
-
   it('takes its texts from labels', () => {
     renderAssignments({
       chats: { value: null },
@@ -302,18 +245,17 @@ describe('BudgetAssignments', () => {
         title: 'Zuweisungen',
         chats: 'Chats DE',
         scheduledTasks: 'Aufgaben',
-        selectBudget: 'Budget wählen',
+        defaultOptionPrefix: 'Standard (',
+        defaultOptionSuffix: ')',
       },
     });
 
     expect(screen.getByRole('heading', { name: 'Zuweisungen' })).toBeTruthy();
     expect(
-      (
-        within(screen.getByRole('group', { name: 'Chats DE' })).getByRole(
-          'combobox',
-        ) as HTMLInputElement
-      ).placeholder,
-    ).toBe('Budget wählen');
+      within(screen.getByRole('group', { name: 'Chats DE' }))
+        .getByRole('combobox')
+        .getAttribute('aria-label'),
+    ).toContain('Standard (Team A PRJ)');
     expect(screen.getByRole('group', { name: 'Aufgaben' })).toBeTruthy();
   });
 
@@ -352,11 +294,7 @@ describe('BudgetAssignments', () => {
     it('uses logical classes only', () => {
       const { container } = renderAssignments({
         chats: { value: 'PRJ/team-a', isReadOnly: true },
-        scheduledTasks: {
-          value: 'ORG/personal',
-          isReadOnly: true,
-          caption: 'A caption',
-        },
+        scheduledTasks: { value: 'ORG/personal', isReadOnly: true },
       });
 
       const classes = Array.from(container.querySelectorAll('[class]'))
@@ -365,23 +303,6 @@ describe('BudgetAssignments', () => {
       expect(classes).not.toMatch(
         /(^|\s)(ml|mr|pl|pr|left|right|text-left|text-right)-/,
       );
-      expect(classes).toContain('desktop:text-end');
-    });
-
-    it('wraps a long caption instead of truncating it', () => {
-      renderAssignments({
-        scheduledTasks: {
-          value: 'ORG/personal',
-          isReadOnly: true,
-          caption: 'A long caption',
-        },
-      });
-
-      expect(
-        screen
-          .getByText('A long caption')
-          .classList.contains('wrap-break-word'),
-      ).toBe(true);
     });
 
     it('does not mirror the package icon', () => {

@@ -256,6 +256,7 @@ export * from './budgets/get-package-title';
 export * from './budgets/map-user-budget-to-package-card';
 export * from './budgets/package-pick';
 export * from './budgets/project-month-spend';
+export * from './budgets/resolve-budget-assignments';
 export * from './budgets/select-package-banner-rows';
 export * from './budgets/task-budget-options';
 export * from './budgets/useUserBudgets';
