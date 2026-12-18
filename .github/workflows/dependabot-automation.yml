@@ -23,7 +23,10 @@ jobs:
           steps.metadata.outputs.update-type == 'version-update:semver-major'
         run: |
           gh pr ready --undo "$PR_URL" # convert to draft (public repositories only)
-          gh pr merge --disable-auto "$PR_URL" # auto-merge could have been enabled while the PR was minor/patch and then updated to major
+          # auto-merge could have been enabled while the PR was minor/patch and then updated to major
+          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi
         env:
           GH_TOKEN: ${{ secrets.ACTIONS_BOT_TOKEN }}
       - name: Approve PR
