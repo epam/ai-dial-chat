@@ -2753,7 +2753,12 @@ processors, no additional listening port, and no outbound network calls for tele
   `main.ts`, which loads `bootstrap.ts` (`reflect-metadata`, NestJS, `cookie-parser`, `helmet`, and
   the DIAL SDK) with a dynamic `import()` only after the SDK has started, so
   `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/`undici` modules
-  before anything else loads them.
+  before anything else loads them. A metric view (`buildMetricViews`) drops the
+  `http.server.request.duration` histogram that `HttpInstrumentation` always records, so
+  `MetricsInterceptor` stays its only source; the instrumentation's spans, `traceparent`
+  propagation and `http.client.request.duration` are kept. Requests rejected before Nest
+  interceptors run (unmatched routes, guard rejections) are counted by
+  `dial.chat.http.response.duration`.
 - **Traces**: automatic server spans for inbound HTTP requests and automatic W3C trace-context
   propagation into outbound calls (DIAL Core, `fetch`), with `GET /api/health` and
   `GET /metrics` excluded from span creation. A `traceparent` response header (W3C format) is set
