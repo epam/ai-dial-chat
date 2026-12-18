@@ -62,6 +62,7 @@ import { useConversationListBridge } from '../hooks/conversation/useConversation
 import { useConversationPanelRouteState } from '../hooks/conversation-panel/useConversationPanelRouteState';
 import { useOverlayPendingModel } from '../hooks/overlay/useOverlayPendingModel';
 import { useSourcesPanelHandOffWidth } from '../hooks/sources-sidebar/useSourcesPanelHandOffWidth';
+import { useSourcesPanelMaxWidth } from '../hooks/sources-sidebar/useSourcesPanelWidth';
 import { useDeferredOverlayMount } from '../hooks/useDeferredOverlayMount';
 import { useIsAfterLoadIdle } from '../hooks/useIsAfterLoadIdle';
 import { useUiFeature } from '../hooks/useUiFeature';
@@ -277,9 +278,9 @@ const App: FC = () => {
   /* A canvas that replaces the open sources panel takes the width the user
      gave the panel, so the right-hand column does not jump (#10361). On a
      phone both fill the viewport, so there is nothing to keep. */
-  const sourcesPanelMaxWidth = usePanelMaxWidth(
-    isTablet ? 32 : MIN_CONTENT_AREA_WIDTH,
-  );
+  const effectiveCanvasMinWidth =
+    canvasMinWidth ?? CONVERSATION_CANVAS_MIN_WIDTH;
+  const sourcesPanelMaxWidth = useSourcesPanelMaxWidth();
   const sourcesPanelHandOffWidth = useSourcesPanelHandOffWidth(
     isCanvasOpen,
     isSourcesPanelOpen,
@@ -289,7 +290,7 @@ const App: FC = () => {
       ? resolveCanvasHandOffWidth({
           sourcesPanelWidth: sourcesPanelHandOffWidth,
           sourcesPanelMaxWidth,
-          canvasMinWidth,
+          canvasMinWidth: effectiveCanvasMinWidth,
           canvasMaxWidth,
         })
       : canvasDefaultWidth;
@@ -786,7 +787,7 @@ const App: FC = () => {
               isMobile={isMobile}
               isBoundedOverlay={isTablet}
               defaultWidth={canvasWidth}
-              minWidth={canvasMinWidth ?? CONVERSATION_CANVAS_MIN_WIDTH}
+              minWidth={effectiveCanvasMinWidth}
               maxWidth={canvasMaxWidth}
               isFullWidthToggleEnabled
               codeBlockTheme={codeBlockTheme}

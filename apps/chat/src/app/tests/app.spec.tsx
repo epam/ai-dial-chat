@@ -423,6 +423,13 @@ describe('app', () => {
       expect(mocks.canvasProps?.defaultWidth).toBe(814);
     });
 
+    it('opens the canvas at the conversation default when the user never resized the panel', async () => {
+      localStorage.removeItem(StorageKey.ConversationSourcesWidth);
+      await openCanvas(true);
+
+      expect(mocks.canvasProps?.defaultWidth).toBe(800);
+    });
+
     it('opens the canvas at the conversation default with the panel closed', async () => {
       await openCanvas(false);
 

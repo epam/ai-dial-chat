@@ -1,8 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { StorageKey } from '../../types/storage-key';
+import { describe, expect, it } from 'vitest';
 import {
   getNavigationSidebarWidth,
-  readStoredSourcesPanelWidth,
   resolveCanvasHandOffWidth,
   resolveCanvasWidth,
   resolveSourcesPanelWidth,
@@ -101,32 +99,8 @@ describe('resolveSourcesPanelWidth', () => {
   });
 });
 
-describe('readStoredSourcesPanelWidth', () => {
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  it('returns the width the user resized the panel to', () => {
-    localStorage.setItem(StorageKey.ConversationSourcesWidth, '640');
-
-    expect(readStoredSourcesPanelWidth()).toBe(640);
-  });
-
-  it.each([
-    ['nothing is stored', null],
-    ['the stored value is not JSON', '{'],
-    ['the stored value is not a number', '"wide"'],
-  ])('returns the default width when %s', (_name, stored) => {
-    if (stored != null) {
-      localStorage.setItem(StorageKey.ConversationSourcesWidth, stored);
-    }
-
-    expect(readStoredSourcesPanelWidth()).toBe(360);
-  });
-});
-
 describe('resolveCanvasHandOffWidth', () => {
-  const handOff = (sourcesPanelWidth: number, canvasMinWidth?: number) =>
+  const handOff = (sourcesPanelWidth: number, canvasMinWidth = 600) =>
     resolveCanvasHandOffWidth({
       sourcesPanelWidth,
       sourcesPanelMaxWidth: 1200,
@@ -138,7 +112,7 @@ describe('resolveCanvasHandOffWidth', () => {
     expect(handOff(814)).toBe(814);
   });
 
-  it('never opens narrower than the conversation canvas minimum', () => {
+  it('never opens narrower than the canvas minimum', () => {
     expect(handOff(400)).toBe(600);
   });
 

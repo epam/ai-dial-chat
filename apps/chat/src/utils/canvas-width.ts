@@ -3,18 +3,14 @@ import {
   resolveCanvasWidth as resolveWidth,
 } from '@epam/ai-dial-chat-hooks/viewport-layout';
 import {
-  CONVERSATION_CANVAS_MIN_WIDTH,
   FILE_MANAGER_CANVAS_DEFAULT_MAX_WIDTH,
   FILE_MANAGER_CANVAS_MIN_WIDTH,
   FILE_MANAGER_CANVAS_WIDTH_RATIO,
   MIN_CONTENT_AREA_WIDTH,
   NAVIGATION_SIDEBAR_COLLAPSED_WIDTH,
   NAVIGATION_SIDEBAR_EXPANDED_WIDTH,
-  SOURCES_PANEL_DEFAULT_WIDTH,
   SOURCES_PANEL_MIN_WIDTH,
 } from '../constants/layout';
-import { StorageKey } from '../types/storage-key';
-import { getFromLocalStorage } from './local-storage';
 
 /** Inputs for {@link resolveCanvasWidth}. */
 interface ResolveCanvasWidthParams {
@@ -74,31 +70,14 @@ export const resolveSourcesPanelWidth = (
   maxWidth: number,
 ): number => Math.min(Math.max(storedWidth, SOURCES_PANEL_MIN_WIDTH), maxWidth);
 
-/**
- * Reads the sources panel width the user last resized it to, or the panel's
- * default width when none is stored or the stored value is not a number.
- */
-export const readStoredSourcesPanelWidth = (): number => {
-  try {
-    const stored: unknown = JSON.parse(
-      getFromLocalStorage(StorageKey.ConversationSourcesWidth) || 'null',
-    );
-    return typeof stored === 'number' && Number.isFinite(stored)
-      ? stored
-      : SOURCES_PANEL_DEFAULT_WIDTH;
-  } catch {
-    return SOURCES_PANEL_DEFAULT_WIDTH;
-  }
-};
-
 /** Inputs for {@link resolveCanvasHandOffWidth}. */
 interface ResolveCanvasHandOffWidthParams {
   /** Width the user last resized the sources panel to. */
   sourcesPanelWidth: number;
   /** Widest the sources panel may be. */
   sourcesPanelMaxWidth: number;
-  /** Narrowest the canvas may be; `undefined` means the conversation minimum. */
-  canvasMinWidth: number | undefined;
+  /** Narrowest the canvas may be. */
+  canvasMinWidth: number;
   /** Widest the canvas may be. */
   canvasMaxWidth: number;
 }
@@ -111,7 +90,7 @@ interface ResolveCanvasHandOffWidthParams {
 export const resolveCanvasHandOffWidth = ({
   sourcesPanelWidth,
   sourcesPanelMaxWidth,
-  canvasMinWidth = CONVERSATION_CANVAS_MIN_WIDTH,
+  canvasMinWidth,
   canvasMaxWidth,
 }: ResolveCanvasHandOffWidthParams): number =>
   Math.min(

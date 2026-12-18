@@ -81,4 +81,16 @@ describe('useSourcesPanelHandOffWidth', () => {
 
     expect(result.current).toBeUndefined();
   });
+
+  it('returns nothing when the user never resized the panel', () => {
+    localStorage.removeItem(StorageKey.ConversationSourcesWidth);
+    const { result, rerender } = renderHandOff({
+      isCanvasOpen: false,
+      isSourcesPanelOpen: true,
+    });
+
+    rerender({ isCanvasOpen: true, isSourcesPanelOpen: false });
+
+    expect(result.current).toBeUndefined();
+  });
 });

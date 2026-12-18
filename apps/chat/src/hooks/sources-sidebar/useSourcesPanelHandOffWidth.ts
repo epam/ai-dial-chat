@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { readStoredSourcesPanelWidth } from '../../utils/canvas-width';
+import { readSourcesPanelWidth } from './useSourcesPanelWidth';
 
 interface OpenState {
   isCanvasOpen: boolean;
@@ -7,9 +7,9 @@ interface OpenState {
 }
 
 /**
- * Returns the width the user last gave the sources panel while the canvas that
- * replaced it stays open, and `undefined` once the canvas opened with the
- * panel closed ([#10361](https://github.com/epam/ai-dial-chat/issues/10361)).
+ * Returns the width the user last resized the sources panel to while the
+ * canvas that replaced it stays open, and `undefined` once the canvas opened
+ * with the panel closed or the user never resized the panel ([#10361](https://github.com/epam/ai-dial-chat/issues/10361)).
  *
  * The canvas and the sources panel replace each other: opening a canvas from
  * the panel closes the panel in the same update, or, for a caller that opens
@@ -37,7 +37,7 @@ export const useSourcesPanelHandOffWidth = (
     if (isCanvasOpen && !previous.isCanvasOpen) {
       setHandOffWidth(
         previous.isSourcesPanelOpen || isSourcesPanelOpen
-          ? readStoredSourcesPanelWidth()
+          ? readSourcesPanelWidth()
           : undefined,
       );
     }
