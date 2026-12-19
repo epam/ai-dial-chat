@@ -2,6 +2,7 @@ import { ResponseError } from '@epam/ai-dial-chat-api-client';
 import { useProjectConversations } from '@epam/ai-dial-chat-hooks/project';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -45,6 +46,8 @@ vi.mock('../../../hooks/conversation/useComposerMenus', () => ({
   useComposerMenus: () => composerMenus,
 }));
 vi.mock('../../../context/DeploymentsContext');
+/* The starters render outside the overlay, where every UI feature is off. */
+vi.mock('../../../hooks/useUiFeature', () => ({ useUiFeature: () => false }));
 vi.mock('../../../context/NotificationContext');
 vi.mock('../../DeploymentSelector/useDeploymentSelectorOverlay', () => ({
   useDeploymentSelectorOverlay: () => ({
@@ -66,26 +69,34 @@ vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => ({
 vi.mock('../../NewConversationComposer/NewConversationComposer', () => ({
   default: ({
     placeholder,
+    isInputDisabled,
     onCreateConversation,
+    children,
   }: {
     placeholder: string;
+    isInputDisabled?: boolean;
+    children?: ReactNode;
     onCreateConversation: (
       message: string,
       attachments: unknown[],
       settings: Record<string, unknown>,
     ) => Promise<void>;
   }) => (
-    <button
-      type="button"
-      onClick={() => {
-        onCreateConversation('Draft an article', [], {
-          systemPrompt: 'Be brief',
-          temperature: 0.5,
-        }).catch(() => undefined);
-      }}
-    >
-      {placeholder}
-    </button>
+    <>
+      <button
+        type="button"
+        disabled={isInputDisabled}
+        onClick={() => {
+          onCreateConversation('Draft an article', [], {
+            systemPrompt: 'Be brief',
+            temperature: 0.5,
+          }).catch(() => undefined);
+        }}
+      >
+        {placeholder}
+      </button>
+      {children}
+    </>
   ),
 }));
 vi.mock('../../../server-api/project-conversations.api', () => ({
@@ -325,6 +336,60 @@ describe('ProjectConversationsSection', () => {
     );
     expect(onChatCreateStart).toHaveBeenCalledOnce();
     expect(onChatCreateFailed).toHaveBeenCalledOnce();
+  });
+
+  it('starts a chat from a starter of an agent that disables the input', async () => {
+    vi.mocked(useDeployments).mockReturnValue(
+      createDeploymentsContextValue({
+        selectedItemId: 'gpt-4o',
+        restoreDefaultSelection,
+        selectedDeploymentConfiguration: {
+          properties: {
+            starter: {
+              oneOf: [
+                {
+                  const: 'audit',
+                  title: 'Run an audit',
+                  'dial:widgetOptions': {
+                    populateText: 'Audit the launch plan',
+                    submit: true,
+                    confirmationMessage: null,
+                  },
+                },
+              ],
+            },
+          },
+          isChatMessageInputDisabled: true,
+        },
+      }),
+    );
+    const created = { id: `${PROJECT_ID}/.conversations/gpt-4o__Audit__3` };
+    vi.mocked(createProjectConversation).mockResolvedValue(created as never);
+    vi.mocked(saveProjectConversation).mockResolvedValue(created as never);
+    const { router } = renderSection();
+
+    expect(
+      screen.getByRole('button', { name: ChatI18nKeys.Placeholder }),
+    ).toHaveProperty('disabled', true);
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Run an audit/ }),
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Audit__3',
+      ),
+    );
+    expect(createProjectConversation).toHaveBeenCalledWith(
+      PROJECT_ID,
+      'Audit the launch plan',
+      'gpt-4o',
+      undefined,
+      { starter: 'audit' },
+      undefined,
+      undefined,
+    );
+    expect(onChatCreateStart).toHaveBeenCalledOnce();
   });
 
   it('shows the chats without the input or row menus when read-only', async () => {

@@ -1,8 +1,12 @@
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   attachmentsToDtos,
+  DEFAULT_CHAT_SETTINGS,
+  getStarterConversationText,
   hasActiveToolConfig,
+  resolveNewConversationStarters,
   useToolsMenu,
+  type ChatSettingsValues,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import {
   classifyProjectChatCreateError,
@@ -11,7 +15,11 @@ import {
   type useProjectConversations,
 } from '@epam/ai-dial-chat-hooks/project';
 import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
-import type { Attachment, DeploymentItem } from '@epam/ai-dial-chat-shared';
+import type {
+  Attachment,
+  DeploymentItem,
+  StarterOption,
+} from '@epam/ai-dial-chat-shared';
 import { ProjectConversationsPanel } from '@epam/ai-dial-projects';
 import { DIAL_ICON_SIZE, DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';
 import { IconTelescope } from '@tabler/icons-react';
@@ -46,6 +54,7 @@ import { useDeploymentSelectorOverlay } from '../DeploymentSelector/useDeploymen
 import NewConversationComposer, {
   type NewConversationChatSettings,
 } from '../NewConversationComposer/NewConversationComposer';
+import StarterButtons from '../StarterButtons/StarterButtons';
 
 /** Chats list state and actions, owned by the page. */
 type ProjectConversationsState = ReturnType<typeof useProjectConversations>;
@@ -145,6 +154,7 @@ const ProjectConversationsSection: FC<Props> = ({
     selectedSkills,
     resetSkillMentions,
     seedSkillMentions,
+    seedComposerText,
   } = useComposerMenus({
     isSkillsSupported: selectedDeployment?.features?.skillsSupported === true,
   });
@@ -177,17 +187,36 @@ const ProjectConversationsSection: FC<Props> = ({
     [projectId, projectName, canEdit],
   );
 
-  const handleCreateConversation = useCallback(
+  /*
+   * An agent that disables the input expects its starters to begin the chat,
+   * so they render here as on the new-conversation screen.
+   */
+  const {
+    starters,
+    propertyKey: starterPropertyKey,
+    description: starterDescription,
+    introText: starterIntroText,
+    isChatMessageInputDisabled,
+  } = useMemo(
+    () =>
+      resolveNewConversationStarters(
+        selectedDeploymentConfiguration,
+        selectedDeployment?.conversationStarters,
+      ),
+    [selectedDeploymentConfiguration, selectedDeployment?.conversationStarters],
+  );
+
+  /* Creates the chat and opens it; a failed create runs `onFailed`, is reported here and rethrown. */
+  const createChat = useCallback(
     async (
       message: string,
+      deploymentId: string,
       attachments: Attachment[],
-      chatSettingsValues: NewConversationChatSettings,
+      settings: ChatSettingsValues,
+      configurationValue: Record<string, unknown> | undefined,
+      skills?: typeof selectedSkills,
+      onFailed?: () => void,
     ) => {
-      if (!selectedItemId) {
-        return;
-      }
-      const skillsForSend = selectedSkills;
-      resetSkillMentions();
       let isCreated = false;
       onChatCreateStart?.();
       try {
@@ -196,14 +225,12 @@ const ProjectConversationsSection: FC<Props> = ({
           projectId,
           {
             firstMessage: message,
-            deploymentId: selectedItemId,
-            attachments: attachmentsToDtos(attachments || []),
-            configurationValue: hasActiveToolConfig(toolConfigurationValue)
-              ? toolConfigurationValue
-              : undefined,
-            skills: skillsForSend,
+            deploymentId,
+            attachments: attachmentsToDtos(attachments),
+            configurationValue,
+            skills,
           },
-          chatSettingsValues,
+          settings,
           /* The chat exists either way; opening it avoids a duplicate on retry. */
           (saved) => {
             isCreated = true;
@@ -216,7 +243,7 @@ const ProjectConversationsSection: FC<Props> = ({
         /* A chat that exists but lost its settings was opened above; nothing else to report. */
         if (isCreated) throw error;
         onChatCreateFailed?.();
-        seedSkillMentions(message, skillsForSend);
+        onFailed?.();
         const { failure, requestId } =
           await classifyProjectChatCreateError(error);
         showErrorNotification({
@@ -227,7 +254,6 @@ const ProjectConversationsSection: FC<Props> = ({
           ),
           requestId,
         });
-        /* Rejecting keeps the draft in the composer. */
         throw error;
       }
     },
@@ -237,14 +263,87 @@ const ProjectConversationsSection: FC<Props> = ({
       onChatCreateStart,
       project,
       projectId,
+      showErrorNotification,
+      t,
+    ],
+  );
+
+  const handleCreateConversation = useCallback(
+    async (
+      message: string,
+      attachments: Attachment[],
+      chatSettingsValues: NewConversationChatSettings,
+    ) => {
+      if (!selectedItemId) {
+        return;
+      }
+      const skillsForSend = selectedSkills;
+      resetSkillMentions();
+      /* Rejecting keeps the draft in the composer. */
+      await createChat(
+        message,
+        selectedItemId,
+        attachments || [],
+        chatSettingsValues,
+        hasActiveToolConfig(toolConfigurationValue)
+          ? toolConfigurationValue
+          : undefined,
+        skillsForSend,
+        () => seedSkillMentions(message, skillsForSend),
+      );
+    },
+    [
+      createChat,
       resetSkillMentions,
       seedSkillMentions,
       selectedItemId,
       selectedSkills,
-      showErrorNotification,
-      t,
       toolConfigurationValue,
     ],
+  );
+
+  const sendStarter = useCallback(
+    async (starter: StarterOption, deploymentId: string) => {
+      const configurationValue = {
+        ...(starterPropertyKey
+          ? { [starterPropertyKey]: starter.const }
+          : undefined),
+        ...toolConfigurationValue,
+      };
+      try {
+        await createChat(
+          getStarterConversationText(starter, starterDescription),
+          deploymentId,
+          [],
+          DEFAULT_CHAT_SETTINGS,
+          Object.keys(configurationValue).length > 0
+            ? configurationValue
+            : undefined,
+        );
+      } catch {
+        /* createChat already reported the failure; the page stays as it was. */
+      }
+    },
+    [
+      createChat,
+      starterDescription,
+      starterPropertyKey,
+      toolConfigurationValue,
+    ],
+  );
+
+  /* A submitting starter starts the chat at once; any other fills the composer. */
+  const handleStarterSelect = useCallback(
+    (starter: StarterOption) => {
+      if (!starter['dial:widgetOptions'].submit) {
+        seedComposerText(
+          getStarterConversationText(starter, starterDescription),
+        );
+        return;
+      }
+      if (selectedItemId) void sendStarter(starter, selectedItemId);
+    },
+    [seedComposerText, selectedItemId, sendStarter, starterDescription],
   );
 
   const handleOpen = useCallback(
@@ -327,9 +426,8 @@ const ProjectConversationsSection: FC<Props> = ({
               selectedDeploymentId={selectedItemId}
               onDeploymentChange={setSelectedItemId}
               selectedDeployment={selectedDeployment}
-              isInputDisabled={
-                !!selectedDeploymentConfiguration?.isChatMessageInputDisabled
-              }
+              isInputDisabled={isChatMessageInputDisabled}
+              introText={starterIntroText}
               isModelSelectorLoading={isDeploymentsLoading}
               modelSelectorError={deploymentsError}
               placeholder={t(ChatI18nKeys.Placeholder)}
@@ -346,7 +444,12 @@ const ProjectConversationsSection: FC<Props> = ({
                 summaryLabel: (selected: number, total: number) =>
                   t(ToolsI18nKeys.Summary, { selected, total }),
               }}
-            />
+            >
+              <StarterButtons
+                starters={starters}
+                onSelect={handleStarterSelect}
+              />
+            </NewConversationComposer>
           ) : undefined
         }
         outputs={outputs}
