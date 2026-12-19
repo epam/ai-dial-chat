@@ -29,6 +29,7 @@ import {
   type DeploymentItem,
   type DisplayAttachment,
   mergeClasses,
+  type OrchestratorModelOption,
   type ToolMenuItem,
   useIsMobile,
 } from '@epam/ai-dial-chat-shared';
@@ -102,6 +103,10 @@ interface Props {
   isModelSelectorDisabled?: boolean;
   modelPickerOverlay?: (onClose: () => void) => ReactNode;
   onModelPickerOpenChange?: (open: boolean) => void;
+  /** The selected deployment's orchestrator model choices, when it offers two or more. */
+  orchestratorModelOptions?: OrchestratorModelOption[];
+  /** The orchestrator model id currently picked for the selected deployment. */
+  selectedOrchestratorModelId?: string;
   /** Backs attachment/audio-transcription validation and chat-settings feature gating. */
   selectedDeployment?: DeploymentItemDto;
   isModelSelectorLoading?: boolean;
@@ -184,6 +189,8 @@ const NewConversationComposer: FC<Props> = ({
   isModelSelectorDisabled = false,
   modelPickerOverlay,
   onModelPickerOpenChange,
+  orchestratorModelOptions,
+  selectedOrchestratorModelId,
   selectedDeployment,
   isModelSelectorLoading = false,
   modelSelectorError = null,
@@ -357,6 +364,9 @@ const NewConversationComposer: FC<Props> = ({
     isLoading: isModelSelectorLoading,
     error: modelSelectorError,
     itemCount: deployments.length,
+    selectedDeploymentName: resolvedSelectedDeployment?.displayName,
+    orchestratorModelOptions,
+    selectedOrchestratorModelId,
   });
 
   const { preference: sendOnEnter } = useKeyboardShortcutPreference();

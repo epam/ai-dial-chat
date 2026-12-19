@@ -62,6 +62,12 @@ interface Params {
     messages: Message[],
     deploymentId: string | null,
   ) => void;
+  /** The load-time orchestrator model restore `useOrchestratorModelSync` returns. */
+  restoreOrchestratorModelForLoadedConversation: (
+    id: string,
+    messages: Message[],
+    deploymentId?: string,
+  ) => void;
   setConversation: Dispatch<SetStateAction<Conversation | null>>;
   setIsFetching: Dispatch<SetStateAction<boolean>>;
   setLoadedConversationId: Dispatch<SetStateAction<string | undefined>>;
@@ -97,6 +103,7 @@ export const useConversationLoader = ({
   restoreBufferedGeneration,
   getGeneration,
   restoreToolsForLoadedConversation,
+  restoreOrchestratorModelForLoadedConversation,
   setConversation,
   setIsFetching,
   setLoadedConversationId,
@@ -181,6 +188,11 @@ export const useConversationLoader = ({
           result.messages,
           selectedDeploymentId,
         );
+        restoreOrchestratorModelForLoadedConversation(
+          id,
+          result.messages,
+          selectedDeploymentId ?? undefined,
+        );
 
         const lastMsg = result.messages[result.messages.length - 1];
 
@@ -217,7 +229,7 @@ export const useConversationLoader = ({
               id,
               lastMsg.content,
               withPlaceholder.messages.length - 1,
-              lastDeploymentId ?? result.model.id,
+              modelToSelect,
               lastMsg.custom_content,
               generateUUID(),
               CompletionMode.ContinueLastUser,
@@ -281,6 +293,7 @@ export const useConversationLoader = ({
       navigate,
       restoreSelectedItemId,
       restoreToolsForLoadedConversation,
+      restoreOrchestratorModelForLoadedConversation,
       startStream,
       resumeIfAwaitingGeneration,
       restoreBufferedGeneration,

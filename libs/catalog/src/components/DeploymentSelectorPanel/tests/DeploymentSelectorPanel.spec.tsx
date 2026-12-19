@@ -834,3 +834,195 @@ describe('DeploymentSelectorPanel — loading', () => {
     );
   });
 });
+
+describe('DeploymentSelectorPanel — "Use with" orchestrator model submenu', () => {
+  const multiModelItem: CatalogItem = {
+    ...makeItem('agent-47', CatalogEntityType.Agent),
+    orchestratorModelOptions: [
+      { const: 'model-a', title: 'Model A' },
+      { const: 'model-b', title: 'Model B' },
+    ],
+    selectedOrchestratorModelId: 'model-b',
+  };
+
+  it('adds a divider and chevron only to a multi-model favorite row', () => {
+    renderPanel([
+      multiModelItem,
+      makeItem('single-model', CatalogEntityType.Model),
+    ]);
+
+    expect(screen.getByRole('button', { name: 'Use with' })).toBeTruthy();
+  });
+
+  it('does not add a chevron for a favorite with a single orchestrator model option', () => {
+    renderPanel([
+      {
+        ...makeItem('single-option', CatalogEntityType.Agent),
+        orchestratorModelOptions: [{ const: 'model-a', title: 'Model A' }],
+        selectedOrchestratorModelId: 'model-a',
+      },
+    ]);
+
+    expect(screen.queryByRole('button', { name: 'Use with' })).toBeNull();
+  });
+
+  it('does not offer the model submenu for an unavailable agent', () => {
+    renderPanel([{ ...multiModelItem, isHidden: true }]);
+
+    expect(screen.queryByRole('button', { name: 'Use with' })).toBeNull();
+  });
+
+  it('clicking a multi-model row runs it with its current pick', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelect = vi.fn();
+    renderPanel([multiModelItem], { onSelect });
+
+    await user.click(screen.getByRole('menuitemradio', { name: /agent-47/ }));
+
+    expect(onSelect).toHaveBeenCalledWith('agent-47');
+  });
+
+  it('the chevron opens a "Use with" submenu listing each option via EntityIdentity', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPanel([multiModelItem]);
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+
+    expect(await screen.findByText('Model A')).toBeTruthy();
+    expect(screen.getByText('Model B')).toBeTruthy();
+    expect(screen.getByText('Use with')).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('menu')
+        .some((menu) => menu.className.includes('w-80')),
+    ).toBe(true);
+  });
+
+  it('announces the selected model and closes both menus after a pick', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelectOrchestratorModel = vi.fn();
+    const onClose = vi.fn();
+    renderPanel([multiModelItem], { onSelectOrchestratorModel, onClose });
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    const modelB = await screen.findByRole('menuitemradio', {
+      name: 'Model B',
+    });
+    const modelA = screen.getByRole('menuitemradio', { name: 'Model A' });
+    expect(modelB.className).toContain('bg-control-accent-alpha');
+    expect(modelB.getAttribute('aria-checked')).toBe('true');
+    expect(modelA.getAttribute('aria-checked')).toBe('false');
+
+    await user.click(modelA);
+
+    expect(onSelectOrchestratorModel).toHaveBeenCalledWith(
+      'agent-47',
+      'model-a',
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('DeploymentSelectorPanel — "Use with" stacked view (phone)', () => {
+  const multiModelItem: CatalogItem = {
+    ...makeItem('agent-47', CatalogEntityType.Agent),
+    orchestratorModelOptions: [
+      { const: 'model-a', title: 'Model A' },
+      { const: 'model-b', title: 'Model B' },
+    ],
+    selectedOrchestratorModelId: 'model-b',
+  };
+
+  beforeEach(() => {
+    breakpoint.isPhone = true;
+  });
+
+  it('tapping the chevron opens a stacked view listing the deployment options, with a back control', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelect = vi.fn();
+    renderPanel([multiModelItem], { onSelect });
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+
+    expect(await screen.findByText('Model A')).toBeTruthy();
+    expect(screen.getByText('Model B')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('tapping the row away from its chevron still runs the deployment with its current pick', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelect = vi.fn();
+    renderPanel([multiModelItem], { onSelect });
+
+    await user.click(screen.getByRole('menuitemradio', { name: /agent-47/ }));
+
+    expect(onSelect).toHaveBeenCalledWith('agent-47');
+  });
+
+  it('focuses Back when opened and restores focus to the originating chevron', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPanel([
+      {
+        ...multiModelItem,
+        id: 'agent-first',
+        name: 'Agent First',
+      },
+      multiModelItem,
+    ]);
+    const trigger = screen.getAllByRole('button', { name: 'Use with' })[1];
+
+    await user.click(trigger);
+    expect(await screen.findByText('Model A')).toBeTruthy();
+    const backButton = screen.getByRole('button', { name: 'Back' });
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement is the behavior under test.
+      expect(document.activeElement).toBe(backButton),
+    );
+
+    await user.click(backButton);
+
+    expect(screen.queryByText('Model A')).toBeNull();
+    expect(
+      screen.getByRole('menuitemradio', { name: /agent-47/ }),
+    ).toBeTruthy();
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement is the behavior under test.
+      expect(document.activeElement).toBe(
+        screen.getAllByRole('button', { name: 'Use with' })[1],
+      ),
+    );
+  });
+
+  it('picking a model in the stacked view calls onSelectOrchestratorModel and closes the panel', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelectOrchestratorModel = vi.fn();
+    const onClose = vi.fn();
+    renderPanel([multiModelItem], { onSelectOrchestratorModel, onClose });
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: 'Model A' }),
+    );
+
+    expect(onSelectOrchestratorModel).toHaveBeenCalledWith(
+      'agent-47',
+      'model-a',
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Model A')).toBeNull();
+    expect(
+      screen.getByRole('menuitemradio', { name: /agent-47/ }),
+    ).toBeTruthy();
+  });
+
+  it('mirrors the back chevron for RTL', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPanel([multiModelItem]);
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    const backButton = await screen.findByRole('button', { name: 'Back' });
+
+    expect(backButton.innerHTML).toContain('rtl:scale-x-[-1]');
+  });
+});

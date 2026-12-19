@@ -10,6 +10,10 @@ export const createDeploymentsContextValue = (
   restoreSelectedItemId: (id: string) => id,
   restoreDefaultSelection: () => undefined,
   selectedDeploymentConfiguration: null,
+  isSelectedDeploymentConfigurationSettled:
+    overrides.isSelectedDeploymentConfigurationSettled ??
+    (overrides.selectedItemId == null ||
+      overrides.selectedDeploymentConfiguration != null),
   selectedDeploymentDetails: null,
   isDeploymentDetailsLoading: false,
   isLoading: false,

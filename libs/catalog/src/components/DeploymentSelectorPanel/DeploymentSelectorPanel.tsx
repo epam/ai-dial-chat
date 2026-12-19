@@ -12,8 +12,13 @@ import {
   CaptionText,
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
+  Dropdown,
+  DropdownTrigger,
   EllipsisTooltip,
+  EntityIdentity,
+  EntityType,
   GhostButton,
+  GhostIconButton,
   Highlight,
   LiveRegion,
   MenuItem,
@@ -22,7 +27,12 @@ import {
   ToggleIconButton,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { IconStar, IconStarFilled } from '@tabler/icons-react';
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconStar,
+  IconStarFilled,
+} from '@tabler/icons-react';
 import {
   useEffect,
   useLayoutEffect,
@@ -76,6 +86,7 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
   onSelect,
   onToggleFavorite,
   onBrowseCatalog,
+  onSelectOrchestratorModel,
   onClose,
   labels = {},
   colors,
@@ -96,6 +107,8 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     listAriaLabel = 'Select model',
     unavailableLabel = 'Unavailable',
     loadingLabel = 'Loading models…',
+    useWithLabel = 'Use with',
+    backLabel = 'Back',
   } = labels;
   const isSectioned = layout === DeploymentSelectorLayout.Sectioned;
   const loading = useSkeletonTiming(isLoading, { crossfade: true });
@@ -219,6 +232,30 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
 
   const isPhone = useIsPhone();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  /* Which multi-model row's "Use with" options are shown as a stacked phone view, replacing the row list; `null` shows the row list. */
+  const [phoneSubmenuItem, setPhoneSubmenuItem] = useState<CatalogItem | null>(
+    null,
+  );
+  const [openSubmenuItemId, setOpenSubmenuItemId] = useState<string | null>(
+    null,
+  );
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const phoneSubmenuChevronRefs = useRef(new Map<string, HTMLButtonElement>());
+  const restorePhoneChevronItemIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      if (phoneSubmenuItem) {
+        backButtonRef.current?.focus();
+      } else if (restorePhoneChevronItemIdRef.current) {
+        const itemId = restorePhoneChevronItemIdRef.current;
+        restorePhoneChevronItemIdRef.current = null;
+        phoneSubmenuChevronRefs.current.get(itemId)?.focus();
+      }
+    });
+
+    return () => cancelAnimationFrame(frameId);
+  }, [phoneSubmenuItem]);
 
   /*
    * The kit's 2.0 `Dropdown` mounts its overlay with `initialFocus={-1}`, so
@@ -242,6 +279,38 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     onBrowseCatalog?.();
     onClose();
   };
+
+  /* A model pick selects its deployment and closes both selector surfaces. */
+  const handlePickOrchestratorModel = (itemId: string, modelId: string) => {
+    onSelectOrchestratorModel?.(itemId, modelId);
+    setPhoneSubmenuItem(null);
+    setOpenSubmenuItemId(null);
+    onClose();
+  };
+
+  const renderOrchestratorModelOptions = (item: CatalogItem): ReactNode => (
+    <>
+      {(item.orchestratorModelOptions ?? []).map((option) => (
+        <MenuItem
+          key={option.const}
+          role="menuitemradio"
+          aria-checked={option.const === item.selectedOrchestratorModelId}
+          mark={MenuItemMark.Tint}
+          selected={option.const === item.selectedOrchestratorModelId}
+          label={
+            <EntityIdentity
+              item={{ type: EntityType.Model, name: option.title }}
+              showType={false}
+              showVersion={false}
+              nameClassName={itemNameClassName}
+              iconSize={DIAL_ICON_SIZE.MD}
+            />
+          }
+          onClick={() => handlePickOrchestratorModel(item.id, option.const)}
+        />
+      ))}
+    </>
+  );
 
   /*
    * Plays the row's fade-out animation before actually committing the
@@ -314,6 +383,8 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     const isUnavailable = !!item.isHidden;
     const hasStar =
       !isUnavailable && (canFavoritePinnedItem || item.id !== pinnedItem?.id);
+    const hasSubmenu =
+      !isUnavailable && (item.orchestratorModelOptions?.length ?? 0) > 1;
     // The selected section keeps its row when unstarred, so it never plays the exit animation.
     const isLeaving = !isSelectedSectionRow && leavingIds.has(item.id);
     return (
@@ -358,31 +429,130 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
           }
           onClick={() => handleSelectId(item.id)}
           rightControl={
-            hasStar ? (
-              <ToggleIconButton
-                icon={
-                  <IconStar
-                    size={DIAL_ICON_SIZE.SM}
-                    aria-hidden
-                    stroke={DIAL_KIT_ICON_STROKE}
+            hasStar || hasSubmenu ? (
+              <div className="flex items-center gap-1">
+                {hasStar && (
+                  <ToggleIconButton
+                    icon={
+                      <IconStar
+                        size={DIAL_ICON_SIZE.SM}
+                        aria-hidden
+                        stroke={DIAL_KIT_ICON_STROKE}
+                      />
+                    }
+                    selectedIcon={
+                      <IconStarFilled
+                        size={DIAL_ICON_SIZE.SM}
+                        className={styles.starFilledIcon}
+                        aria-hidden
+                      />
+                    }
+                    isSelected={isFavoriteRow}
+                    aria-label={
+                      isFavoriteRow
+                        ? removeFromFavoritesLabel
+                        : addToFavoritesLabel
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleFavorite(item.id, !isFavoriteRow);
+                    }}
                   />
-                }
-                selectedIcon={
-                  <IconStarFilled
-                    size={DIAL_ICON_SIZE.SM}
-                    className={styles.starFilledIcon}
-                    aria-hidden
-                  />
-                }
-                isSelected={isFavoriteRow}
-                aria-label={
-                  isFavoriteRow ? removeFromFavoritesLabel : addToFavoritesLabel
-                }
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleFavorite(item.id, !isFavoriteRow);
-                }}
-              />
+                )}
+                {hasSubmenu &&
+                  (isPhone ? (
+                    <>
+                      <span
+                        className={mergeClasses(
+                          'h-4 w-px',
+                          styles.submenuDivider,
+                        )}
+                        aria-hidden
+                      />
+                      <GhostIconButton
+                        ref={(node) => {
+                          if (node) {
+                            phoneSubmenuChevronRefs.current.set(item.id, node);
+                          } else {
+                            phoneSubmenuChevronRefs.current.delete(item.id);
+                          }
+                        }}
+                        icon={
+                          <IconChevronRight
+                            size={DIAL_ICON_SIZE.SM}
+                            stroke={DIAL_KIT_ICON_STROKE}
+                            className={mergeClasses(
+                              'rtl:scale-x-[-1]',
+                              styles.submenuChevron,
+                            )}
+                            aria-hidden
+                          />
+                        }
+                        aria-label={useWithLabel}
+                        aria-haspopup="menu"
+                        aria-expanded={phoneSubmenuItem?.id === item.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPhoneSubmenuItem(item);
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <span
+                        className={mergeClasses(
+                          'h-4 w-px',
+                          styles.submenuDivider,
+                        )}
+                        aria-hidden
+                      />
+                      <Dropdown
+                        trigger={[DropdownTrigger.Hover, DropdownTrigger.Click]}
+                        open={openSubmenuItemId === item.id}
+                        onOpenChange={(open) =>
+                          setOpenSubmenuItemId(open ? item.id : null)
+                        }
+                        overlayAriaLabel={useWithLabel}
+                        listClassName="w-80 max-w-[calc(100vw-2rem)]"
+                        renderOverlay={() => (
+                          <>
+                            <p
+                              role="presentation"
+                              className={mergeClasses(
+                                sectionHeadingClassName,
+                                'px-3 pt-2 pb-2 uppercase',
+                                styles.sectionHeading,
+                              )}
+                            >
+                              {useWithLabel}
+                            </p>
+                            <div
+                              role="group"
+                              className="flex flex-col gap-1 px-1 pb-1"
+                            >
+                              {renderOrchestratorModelOptions(item)}
+                            </div>
+                          </>
+                        )}
+                      >
+                        <GhostIconButton
+                          icon={
+                            <IconChevronRight
+                              size={DIAL_ICON_SIZE.SM}
+                              stroke={DIAL_KIT_ICON_STROKE}
+                              className={mergeClasses(
+                                'rtl:scale-x-[-1]',
+                                styles.submenuChevron,
+                              )}
+                              aria-hidden
+                            />
+                          }
+                          aria-label={useWithLabel}
+                        />
+                      </Dropdown>
+                    </>
+                  ))}
+              </div>
             ) : undefined
           }
         />
@@ -400,6 +570,44 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     >
       {emptyHint}
     </p>
+  );
+
+  /* Sticky header of the phone stacked "Use with" view: a back control and the submenu title, replacing the search header while `phoneSubmenuItem` is set. */
+  const renderPhoneSubmenuHeader = (): ReactNode => (
+    <div
+      className={mergeClasses(
+        'sticky top-0 z-10 flex items-center gap-2 pt-2 pb-3',
+        styles.searchHeader,
+      )}
+    >
+      <GhostIconButton
+        ref={backButtonRef}
+        icon={
+          <IconChevronLeft
+            size={DIAL_ICON_SIZE.SM}
+            stroke={DIAL_KIT_ICON_STROKE}
+            className="rtl:scale-x-[-1]"
+            aria-hidden
+          />
+        }
+        aria-label={backLabel}
+        onClick={() => {
+          restorePhoneChevronItemIdRef.current = phoneSubmenuItem?.id ?? null;
+          setPhoneSubmenuItem(null);
+        }}
+      />
+      <p
+        className={mergeClasses(sectionHeadingClassName, styles.sectionHeading)}
+      >
+        {useWithLabel}
+      </p>
+    </div>
+  );
+
+  const renderPhoneSubmenuList = (item: CatalogItem): ReactNode => (
+    <div role="menu" aria-label={useWithLabel} className="px-1 pb-1">
+      {renderOrchestratorModelOptions(item)}
+    </div>
   );
 
   const renderSectionedList = (): ReactNode => (
@@ -483,71 +691,89 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
           '--ds-empty-hint': colors?.emptyHint,
           '--ds-footer-border': colors?.footerBorder,
           '--ds-star-filled': colors?.starFilled,
+          '--ds-submenu-divider': colors?.submenuDivider,
+          '--ds-submenu-chevron': colors?.submenuChevron,
         }),
       }}
     >
       <LiveRegion visuallyHidden>
         {loading.showSkeleton ? loadingLabel : ''}
       </LiveRegion>
-      <div
-        role="search"
-        className={mergeClasses(
-          'sticky top-0 z-10 pt-2 pb-3',
-          styles.searchHeader,
-        )}
-      >
-        <Search
-          inputRef={searchInputRef}
-          value={query}
-          onChange={handleSearchChange}
-          placeholder={searchPlaceholder}
-          clearLabel={clearSearchLabel}
-          aria-label={searchPlaceholder}
-        />
-      </div>
-
-      <div
-        ref={listScrollRef}
-        className={mergeClasses(
-          SELECT_LIST_MAX_HEIGHT_CLASS_NAME,
-          'min-h-0 flex-1 overflow-y-auto',
-          styles.listContent,
-        )}
-        style={{ maxHeight: listHeight }}
-      >
-        {/* The radio rows below are grouped per section, so the scroll body is
-            the menu that owns them. */}
-        <div role="menu" aria-label={listAriaLabel} ref={listContentRef}>
-          {filteredExtraOptions.length > 0 && (
-            <ul role="group" className="flex flex-col gap-1 px-1 pt-1 pb-1">
-              {filteredExtraOptions.map(renderExtraRow)}
-            </ul>
-          )}
-          {/* The skeleton's slot, below the extra rows: `relative` and without
-              padding, so the crossfading skeleton lies exactly over the rows. */}
-          <div className="relative">
-            {loading.showPlaceholder && (
-              /* No label: the persistent panel live region owns the announcement. */
-              <DeploymentListSkeleton
-                className={loading.placeholderClassName}
-              />
+      {phoneSubmenuItem ? (
+        <>
+          {renderPhoneSubmenuHeader()}
+          <div
+            className={mergeClasses(
+              SELECT_LIST_MAX_HEIGHT_CLASS_NAME,
+              'min-h-0 flex-1 overflow-y-auto',
             )}
-            {loading.showContent && (
-              <div className={loading.contentClassName}>
-                {isSectioned ? renderSectionedList() : renderFlatList()}
-              </div>
-            )}
+          >
+            {renderPhoneSubmenuList(phoneSubmenuItem)}
           </div>
-        </div>
-      </div>
+        </>
+      ) : (
+        <>
+          <div
+            role="search"
+            className={mergeClasses(
+              'sticky top-0 z-10 pt-2 pb-3',
+              styles.searchHeader,
+            )}
+          >
+            <Search
+              inputRef={searchInputRef}
+              value={query}
+              onChange={handleSearchChange}
+              placeholder={searchPlaceholder}
+              clearLabel={clearSearchLabel}
+              aria-label={searchPlaceholder}
+            />
+          </div>
 
-      <div className={mergeClasses('px-2 py-3', styles.footer)}>
-        <GhostButton
-          label={browseCatalogLabel}
-          className="w-full justify-center"
-          onClick={handleBrowse}
-        />
-      </div>
+          <div
+            ref={listScrollRef}
+            className={mergeClasses(
+              SELECT_LIST_MAX_HEIGHT_CLASS_NAME,
+              'min-h-0 flex-1 overflow-y-auto',
+              styles.listContent,
+            )}
+            style={{ maxHeight: listHeight }}
+          >
+            {/* The radio rows below are grouped per section, so the scroll body is
+                the menu that owns them. */}
+            <div role="menu" aria-label={listAriaLabel} ref={listContentRef}>
+              {filteredExtraOptions.length > 0 && (
+                <ul role="group" className="flex flex-col gap-1 px-1 pt-1 pb-1">
+                  {filteredExtraOptions.map(renderExtraRow)}
+                </ul>
+              )}
+              {/* The skeleton's slot, below the extra rows: `relative` and without
+                  padding, so the crossfading skeleton lies exactly over the rows. */}
+              <div className="relative">
+                {loading.showPlaceholder && (
+                  /* No label: the persistent panel live region owns the announcement. */
+                  <DeploymentListSkeleton
+                    className={loading.placeholderClassName}
+                  />
+                )}
+                {loading.showContent && (
+                  <div className={loading.contentClassName}>
+                    {isSectioned ? renderSectionedList() : renderFlatList()}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className={mergeClasses('px-2 py-3', styles.footer)}>
+            <GhostButton
+              label={browseCatalogLabel}
+              className="w-full justify-center"
+              onClick={handleBrowse}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 };

@@ -240,7 +240,7 @@ describe('buildConversationHistory', () => {
       });
     });
 
-    it('keeps the stored configuration_value when none is sent', () => {
+    it('omits the stored configuration_value when none is sent', () => {
       const conv = makeConversation([
         { role: ConversationMessageRole.User, content: 'q' },
         { role: ConversationMessageRole.Assistant, content: 'old answer' },
@@ -260,7 +260,7 @@ describe('buildConversationHistory', () => {
 
       expect(
         conversation.messages[0].custom_content?.configuration_value,
-      ).toEqual({ deep_research: true });
+      ).toBeUndefined();
     });
 
     it('keeps stored custom_fields on the user message when regenerating', () => {

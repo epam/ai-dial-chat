@@ -183,6 +183,85 @@ describe('ModelSelectorControl — desktop modelPickerOverlay', () => {
       ).toBeTruthy();
     });
   });
+
+  describe('orchestrator model pick', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows a second line and an extended tooltip when a model is picked', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(
+        <ModelSelectorControl
+          deployments={makeDeployments()}
+          selectedDeploymentId="gpt-4o"
+          onDeploymentChange={vi.fn()}
+          modelSelectorLabels={{
+            ariaLabel: 'Select model',
+            pickedModelLabel: 'Claude Sonnet',
+            agentModelTooltip: 'Agent: GPT-4o / Model: Claude Sonnet',
+          }}
+          isStreaming={false}
+          isMobile={false}
+          style={{}}
+          modelPickerOverlay={() => <div>overlay content</div>}
+        />,
+      );
+
+      expect(screen.getByText('Claude Sonnet')).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: /Select model/ }).innerHTML,
+      ).toContain('width: 36px; height: 36px;');
+
+      await user.hover(screen.getByRole('button', { name: /Select model/ }));
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(screen.getByRole('tooltip').textContent).toBe(
+        'Agent: GPT-4o / Model: Claude Sonnet',
+      );
+    });
+
+    it('keeps today’s single-line chip and name · version tooltip when there is no pick', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const deployments: DeploymentItem[] = [
+        {
+          id: 'gpt-4o',
+          displayName: 'GPT-4o',
+          displayVersion: '1.0',
+          type: 'model',
+        },
+      ];
+
+      render(
+        <ModelSelectorControl
+          deployments={deployments}
+          selectedDeploymentId="gpt-4o"
+          onDeploymentChange={vi.fn()}
+          modelSelectorLabels={{ ariaLabel: 'Select model' }}
+          isStreaming={false}
+          isMobile={false}
+          style={{}}
+          modelPickerOverlay={() => <div>overlay content</div>}
+        />,
+      );
+
+      expect(screen.queryByText('Claude Sonnet')).toBeNull();
+
+      await user.hover(screen.getByRole('button', { name: /Select model/ }));
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(screen.getByRole('tooltip').textContent).toBe('GPT-4o · 1.0');
+    });
+  });
 });
 
 describe('ModelSelectorControl — streaming', () => {
