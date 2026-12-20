@@ -133,8 +133,33 @@ export interface ManagedKeyAnnotations {
   readonly isHidden?: boolean;
 }
 
+/**
+ * The Config Studio section a managed config key is shown in. The values are
+ * the section ids exported in `dial:meta["dial:sections"]` of the `config`
+ * object: 1–64 ASCII letters, digits, `-` or `_`.
+ */
+export enum ManagedConfigSection {
+  Announcements = 'announcements',
+  WelcomeScreen = 'welcome-screen',
+  OnboardingTour = 'onboarding-tour',
+  Celebrations = 'celebrations',
+  FileManager = 'file-manager',
+  UsageLimits = 'usage-limits',
+  AccountMenu = 'account-menu',
+}
+
+/** One section of the `config` object, as `dial:meta["dial:sections"]` lists it. */
+export interface ManagedConfigSectionDeclaration {
+  /** The id that keys name in `dial:meta["dial:section"]`. */
+  readonly id: ManagedConfigSection;
+  /** Operator-facing English title: non-blank, at most 100 characters. */
+  readonly title: string;
+}
+
 /** What a managed config key exports: its annotations and value constraints. */
 export interface ManagedConfigKeyContract extends ManagedKeyAnnotations {
+  /** The Config Studio section of the key (`dial:meta["dial:section"]`). */
+  readonly section: ManagedConfigSection;
   /** The value constraints. */
   readonly value: ManagedValueSchema;
 }

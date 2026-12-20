@@ -27,6 +27,7 @@ import { AppConfigService } from '../app-config.service';
 import { CompositeConfigProvider } from '../config-registry/composite-config.provider';
 import { EnvConfigProvider } from '../config-registry/env-config.provider';
 import { StaticDefaultsProvider } from '../config-registry/static-defaults.provider';
+import { PINNED_MANAGED_CONFIG_SCHEMA_SHA256 } from '../managed-config/managed-config.constants';
 import { ManagedConfigProvider } from '../managed-runtime/managed-config.provider';
 import { ManagedRuntimeService } from '../managed-runtime/managed-runtime.service';
 import { RuntimeReadKind } from '../managed-runtime/snapshot-reader';
@@ -881,7 +882,7 @@ describe('AppConfigController managed configuration (integration)', () => {
         instanceId: 'chat-dev',
         state: 'fresh',
         revisionId: '20261120T095500000Z-0123456789abcdef',
-        schemaVersion: '1.4.0',
+        schemaVersion: '1.4.1',
         publishedAt: '2026-11-20T09:55:00.000Z',
       },
     });
@@ -1004,6 +1005,53 @@ describe('AppConfigController managed configuration (integration)', () => {
         .expect(200);
       expect(response.body.config.customVariables).toEqual(value);
     });
+  });
+
+  it('serves the same client config for a payload published under 1.4.0 or 1.4.1', async () => {
+    const payload = {
+      config: {
+        'onboarding.hints': TOUR,
+        'accountMenu.applications': [
+          { label: 'Application A', href: 'https://app-a.example.com/' },
+        ],
+        'accountMenu.resources': [
+          { label: 'Documentation', href: 'https://docs.example.com/' },
+        ],
+      },
+      features: {},
+    };
+    const configUnder = async (schemaVersion: string) => {
+      const { server } = await buildManagedApp(
+        {
+          ...MANAGED,
+          MANAGED_CONFIG_MODE: 'active',
+          MANAGED_CONFIG_ACTIVE_KEYS:
+            'onboarding.hints,accountMenu.applications,accountMenu.resources',
+        },
+        (fake) =>
+          fake.respondAlways(
+            'chat-dev',
+            candidate({
+              schemaVersion,
+              schemaSha256: PINNED_MANAGED_CONFIG_SCHEMA_SHA256[schemaVersion],
+              payload,
+            }),
+          ),
+      );
+      const response = await request(server)
+        .get('/v1/client-config?appId=ai-dial-chat')
+        .expect(200);
+      expect(response.body.metadata.managed.schemaVersion).toBe(schemaVersion);
+      runtime?.onModuleDestroy();
+      await app?.close();
+      app = undefined;
+      runtime = undefined;
+      return response.body.config;
+    };
+
+    const previous = await configUnder('1.4.0');
+    expect(previous.onboardingHints).toEqual(NORMALIZED_TOUR);
+    expect(await configUnder('1.4.1')).toEqual(previous);
   });
 
   it('delivers the published tour in order, normalized like the environment value', async () => {
