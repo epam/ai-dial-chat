@@ -64,7 +64,7 @@ The page maps outcomes as follows:
   The client pre-check (`checkContextFiles` and `findInvalidContentFiles`) already rejects these files before submit, so the server path is a fallback.
 - **Any other failure** (`403`, `502`, `503`, network): `showErrorNotification` with `projects.create.toast.error`. The form keeps its state.
 
-`useProjectDraft` SHALL clear `errors.context` and `errors.contextFileName` together when the context files change, unless `errors.contextFileName` names a newly added file that is still in the list: removing an unrelated file does not fix that error, so it stays.
+`useProjectDraft` SHALL clear `errors.context` and `errors.contextFileName` together when the context files change, unless `errors.contextFileName` names a newly added file that is still in the list: removing an unrelated file does not fix that error, so it stays. It SHALL decide this with `findRejectedContextFile` from `@epam/ai-dial-projects` (`libs/projects/src/utils/context-files.ts`), the same function `ProjectCreateForm` uses to mark the card and disable Create, so the error and the disabled Create can never disagree.
 
 #### Scenario: Successful create
 
@@ -339,10 +339,10 @@ The members of `ContextFileRejection` are `TooManyFiles = 'too-many-files'`, `Un
 
 Accepted files are appended through `onContextFilesChange`. Each rejection message, `labels.fileRejections[reason](name)`, names the file and the reason. A rejected file never joins the list, so its message is not a state of the form:
 
-- When the host passes `onContextFilesRejected`, the form calls it once per add that rejected anything, with every message of that add. The drop zone then shows no rejection error and no error border, and the form status region announces only the accepted files. `apps/chat` passes it on the New and Edit project pages through `useProjectFileRejectionNotifications` (`apps/chat/src/hooks/projects/useProjectFileRejectionNotifications.ts`), which shows one error toast per message; a plain toast dismisses itself.
-- Without `onContextFilesRejected`, the rejections are shown as the kit `FileDropzone` `errorText`, one per line in the order the files were dropped, until the next add. Removing a file from the list does not clear them.
+- When the host passes `onContextFilesRejected`, the form calls it once per add that rejected anything, with every message of that add. The form then shows no rejection caption, the drop zone no error and no error border, and the form status region announces only the accepted files. `apps/chat` passes it on the New and Edit project pages through `useProjectFileRejectionNotifications` (`apps/chat/src/hooks/projects/useProjectFileRejectionNotifications.tsx`), which shows one error toast per add: the message itself for one file, or a list with one line per message for several. A large drop is therefore one alert, not one per file; a plain toast dismisses itself.
+- Without `onContextFilesRejected`, the rejections are shown as a kit `CaptionText` (description variant) under the drop zone, one per line in the order the files were dropped, until the next add, and are announced through the form status region. They never set the drop zone `errorText`, its error border or `aria-invalid`. Removing a file from the list does not clear them.
 
-A non-empty `errors.context` from the host is always shown as the drop zone `errorText`, after any rejections. The kit draws it in the error color under the area, gives the area an error border, and links it to the file input with `aria-describedby` and `aria-invalid`.
+Only a non-empty `errors.context` from the host is shown as the drop zone `errorText`. The kit draws it in the error color under the area, gives the area an error border, and links it to the file input with `aria-describedby` and `aria-invalid`.
 
 `labels.fileRejections` keeps `TooManyFiles` optional and adds an optional `InvalidContent` entry. A missing `InvalidContent` entry falls back to the English default `` `${name}: the file content doesn't match its format` ``. The app fills it with `projects.create.errors.invalidContent`.
 
@@ -390,7 +390,7 @@ Picked files go through the same two checks as files from the device.
 #### Scenario: A file whose content does not match its extension is rejected on the client
 
 - **WHEN** the user drops a valid `ok.csv` and `bad.pdf`, a text file whose content is `this is not a pdf`
-- **THEN** only `ok.csv` gets a card, and "bad.pdf: the file content doesn't match its format" is shown as the drop zone error and announced
+- **THEN** only `ok.csv` gets a card, and "bad.pdf: the file content doesn't match its format" is shown as an error toast (or, for a host without `onContextFilesRejected`, as the rejection caption) and announced
 
 #### Scenario: Valid files and an empty CSV pass the content check
 

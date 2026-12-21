@@ -20,7 +20,7 @@ export interface ProjectCreateFormValues {
 export interface ProjectCreateFormErrors {
   /** Shown under Name; takes precedence over the form's own name check. */
   name?: string;
-  /** Shown as the Context drop zone's error, after any client rejections. */
+  /** Shown as the Context drop zone's error; the only thing that makes the drop zone invalid. */
   context?: string;
   /** The newly added context file `context` is about; its card renders in the error state while `context` is set. */
   contextFileName?: string;
@@ -165,9 +165,10 @@ export interface ProjectCreateFormProps {
   onContextFilesChange: (files: ProjectContextFile[]) => void;
   /**
    * Called after an add with one message per rejected file, each naming the file and the reason
-   * (`labels.fileRejections`), so the host can show them as notifications. When set, the drop zone shows
-   * no rejection error and the status region announces only the accepted files. When omitted, the
-   * rejections show as the drop zone's error until the next add.
+   * (`labels.fileRejections`), so the host can show them as notifications. When set, the form shows no
+   * rejection caption and the status region announces only the accepted files. When omitted, the
+   * rejections show as a caption under the drop zone, one per line, until the next add, and are announced;
+   * they never make the drop zone invalid.
    */
   onContextFilesRejected?: (messages: string[]) => void;
   /** Called with a card's `ProjectContextFile.id` when the user activates it; the cards are not clickable when omitted. */

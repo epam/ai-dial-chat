@@ -12,7 +12,13 @@ import {
   type ProjectCreateFormLabels,
 } from '@epam/ai-dial-projects';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -330,7 +336,7 @@ describe('ProjectCreatePage', () => {
     expect(formProps.current?.contextFiles).toHaveLength(1);
   });
 
-  it('shows each file the form rejects as an error toast', async () => {
+  it('shows the files one add rejects as one error toast, one line per file', async () => {
     renderAtRoute();
 
     act(() =>
@@ -340,14 +346,13 @@ describe('ProjectCreatePage', () => {
       ]),
     );
 
-    expect(showNotificationMock).toHaveBeenCalledWith({
-      message: 'big.pdf: file is too large',
-      variant: NotificationVariant.Error,
-    });
-    expect(showNotificationMock).toHaveBeenCalledWith({
-      message: 'tickets.csv: already added',
-      variant: NotificationVariant.Error,
-    });
+    expect(showNotificationMock).toHaveBeenCalledOnce();
+    const [{ message, variant }] = showNotificationMock.mock.calls[0];
+    expect(variant).toBe(NotificationVariant.Error);
+    render(<>{message}</>);
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual(['big.pdf: file is too large', 'tickets.csv: already added']);
     expect(formProps.current?.errors.context).toBeUndefined();
   });
 

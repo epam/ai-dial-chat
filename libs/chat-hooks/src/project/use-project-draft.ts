@@ -1,5 +1,6 @@
 import type { ProjectDetailsDto } from '@epam/ai-dial-chat-api-client';
 import {
+  findRejectedContextFile,
   isStoredContextFile,
   type ProjectContextFile,
   type ProjectCreateFormErrors,
@@ -147,13 +148,7 @@ export const useProjectDraft = (
     setErrors((prev) => {
       if (!prev.context && !prev.contextFileName) return prev;
       /* An error about one file lasts until that file leaves; removing another one does not fix it. */
-      const isNamedFileKept =
-        prev.contextFileName != null &&
-        files.some(
-          (file) =>
-            !isStoredContextFile(file) && file.name === prev.contextFileName,
-        );
-      return isNamedFileKept
+      return findRejectedContextFile(files, prev)
         ? prev
         : { ...prev, context: undefined, contextFileName: undefined };
     });
