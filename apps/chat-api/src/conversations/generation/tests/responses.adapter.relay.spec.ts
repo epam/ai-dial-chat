@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import type { SseSink } from '../../../common/utils/sse';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import { ConversationMessageRole } from '../../dto/conversation-message.dto';
 import { generationUnknownEventsTotal } from '../generation-metrics';
@@ -93,6 +94,15 @@ describe('ResponsesAdapter', () => {
     });
   });
 
+  /* The relay writes through an `SseSink`; only `write` is exercised here. */
+  const asSink = (res: ReturnType<typeof makeMockRes>): SseSink =>
+    ({
+      write: (chunk: Uint8Array | string) => {
+        res.write(chunk as string);
+        return { written: true, needsDrain: false };
+      },
+    }) as unknown as SseSink;
+
   describe('relay', () => {
     const relay = async (
       adapter: ResponsesAdapter,
@@ -114,7 +124,7 @@ describe('ResponsesAdapter', () => {
         { model: 'gpt-4o', input: [], stream: true, store: false },
         'test-token',
         new AbortController().signal,
-        res as never,
+        asSink(res),
         { role: ConversationMessageRole.Assistant, content: '' } as never,
         { timezone, lang, budget },
       );
@@ -456,7 +466,7 @@ describe('ResponsesAdapter', () => {
         { model: 'gpt-4o', input: [], stream: true, store: false },
         'test-token',
         new AbortController().signal,
-        res as never,
+        asSink(res),
         { role: ConversationMessageRole.Assistant, content: '' } as never,
       );
 
@@ -475,7 +485,7 @@ describe('ResponsesAdapter', () => {
         { model: 'gpt-4o', input: [], stream: true, store: false },
         'test-token',
         new AbortController().signal,
-        res as never,
+        asSink(res),
         { role: ConversationMessageRole.Assistant, content: '' } as never,
       );
 
@@ -498,7 +508,7 @@ describe('ResponsesAdapter', () => {
         { model: 'gpt-4o', input: [], stream: true, store: false },
         'test-token',
         new AbortController().signal,
-        res as never,
+        asSink(res),
         { role: ConversationMessageRole.Assistant, content: '' } as never,
       );
 
@@ -565,7 +575,7 @@ describe('ResponsesAdapter', () => {
         { model: 'gpt-4o', input: [], stream: true, store: false },
         'test-token',
         new AbortController().signal,
-        res as never,
+        asSink(res),
         { role: ConversationMessageRole.Assistant, content: '' } as never,
       );
 
@@ -586,7 +596,7 @@ describe('ResponsesAdapter', () => {
         { model: 'gpt-4o', input: [], stream: true, store: false },
         'test-token',
         new AbortController().signal,
-        res as never,
+        asSink(res),
         { role: ConversationMessageRole.Assistant, content: '' } as never,
       );
 
@@ -611,7 +621,7 @@ describe('ResponsesAdapter', () => {
         { model: 'gpt-4o', input: [], stream: true, store: false },
         'test-token',
         new AbortController().signal,
-        res as never,
+        asSink(res),
         { role: ConversationMessageRole.Assistant, content: '' } as never,
       );
 
@@ -642,7 +652,7 @@ describe('ResponsesAdapter', () => {
         { model: 'gpt-4o', input: [], stream: true, store: false },
         'test-token',
         abortController.signal,
-        res as never,
+        asSink(res),
         { role: ConversationMessageRole.Assistant, content: '' } as never,
       );
       await vi.waitFor(() => expect(res.write).toHaveBeenCalled());

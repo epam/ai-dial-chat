@@ -27,7 +27,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
@@ -37,14 +36,12 @@ import {
   applyHtmlPreviewHeaders,
   isHtmlContentType,
 } from '../common/utils/html-preview-headers';
+import { runUntilRequestClose } from '../common/utils/request-abort';
 import {
   SSE_DRAIN_TIMEOUT_MS,
   SSE_KEEPALIVE_PAYLOAD,
-  startSseResponse,
-  waitForDrain,
-  writeSseChunk,
+  SseDrainResult,
 } from '../common/utils/sse';
-import { pipeWebBody } from '../common/utils/stream';
 import {
   applyXmlSandboxHeaders,
   isActiveXmlContentType,
@@ -52,11 +49,20 @@ import {
 import type { EnvironmentVariables } from '../config/environment.config';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../conversations/streaming/conversation-completions.responder';
 import {
+  createSseSink,
+  isResponseEnded,
+  onResponseClose,
+  pipeResponseBody,
+  setResponseHeader,
+  type HttpRequest,
+  type HttpResponse,
+  type UploadedMemoryFile,
+} from '../http';
+import {
   SseSubscriptionKind,
   trackSseSubscription,
 } from '../telemetry/runtime-metrics';
 import { ProjectArtifactsListService } from './artifacts/projects-artifacts-list.service';
-import type { UploadedContextFile } from './create/projects-create.service';
 import {
   type ProjectDownload,
   ProjectsDownloadService,
@@ -79,7 +85,10 @@ import {
   UpdateProjectResponseDto,
 } from './dto/update-project.dto';
 import { WatchProjectsBodyDto } from './dto/watch-projects.dto';
-import { ProjectContextUploadInterceptor } from './project-context-upload.interceptor';
+import {
+  ProjectContextUploadInterceptor,
+  toUploadedContextFiles,
+} from './project-context-upload.interceptor';
 import { ProjectsService, requireProjectId } from './projects.service';
 import { ProjectsUpdateService } from './update/projects-update.service';
 import { ProjectsWatchService } from './watch/projects-watch.service';
@@ -102,17 +111,6 @@ const OWNER_ONLY_FORBIDDEN =
 /** Swagger description of `403` on a save, which an editor may make without renaming. */
 const SAVE_FORBIDDEN =
   'The projectsEnabled feature is not enabled for this user; the caller may not write to the project (`canEdit: false`); a caller other than the owner changed the name; or DIAL Core denied access';
-
-/*
- * A signal that aborts when the client goes away, so a long Core call stops
- * with the request. Express emits `close` on the request once the response
- * has ended or the connection dropped.
- */
-const abortOnClose = (req: Request): AbortSignal => {
-  const abortController = new AbortController();
-  req.on('close', () => abortController.abort());
-  return abortController.signal;
-};
 
 @ApiTags('projects')
 @Controller({ path: 'projects', version: '1' })
@@ -154,7 +152,7 @@ export class ProjectsController {
     description:
       'The projectsEnabled feature is not enabled for this user, or DIAL Core denied access',
   })
-  listProjects(@Req() req: Request): Promise<ListProjectsResponseDto> {
+  listProjects(@Req() req: HttpRequest): Promise<ListProjectsResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.projectsService.listProjects(bucket, at);
   }
@@ -190,17 +188,18 @@ export class ProjectsController {
       'The projectsEnabled feature is not enabled for this user, or DIAL Core denied READ on one of the projects',
   })
   async watchProjects(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() { ids }: WatchProjectsBodyDto,
   ): Promise<void> {
     const { at } = req.user as SessionUser;
     const finishSubscription = trackSseSubscription(
       SseSubscriptionKind.ProjectsWatch,
     );
+    const sink = createSseSink(res);
     const abortController = new AbortController();
     const handleClose = () => abortController.abort();
-    res.on('close', handleClose);
+    const offClose = sink.onClose(handleClose);
 
     let keepaliveTimer: ReturnType<typeof setInterval> | undefined;
     try {
@@ -214,24 +213,22 @@ export class ProjectsController {
         return;
       }
 
-      startSseResponse(res);
+      sink.start();
       keepaliveTimer = setInterval(() => {
-        writeSseChunk(res, SSE_KEEPALIVE_PAYLOAD);
+        sink.write(SSE_KEEPALIVE_PAYLOAD);
       }, SSE_KEEPALIVE_INTERVAL_MS);
 
       try {
         for await (const event of events) {
-          const { needsDrain } = writeSseChunk(
-            res,
+          const { needsDrain } = sink.write(
             `data: ${JSON.stringify(event)}\n\n`,
           );
           if (!needsDrain) continue;
-          const outcome = await waitForDrain(
-            res,
+          const outcome = await sink.waitForDrain(
             abortController.signal,
             SSE_DRAIN_TIMEOUT_MS,
           );
-          if (outcome !== 'drained') break;
+          if (outcome !== SseDrainResult.Drained) break;
         }
       } catch (err) {
         if (!abortController.signal.aborted) {
@@ -243,11 +240,11 @@ export class ProjectsController {
         /* Leaving the loop early runs the generator's cleanup, which
          * cancels the DIAL Core subscription. */
         abortController.abort();
-        if (!res.writableEnded) res.end();
+        sink.finish(false);
       }
     } finally {
       if (keepaliveTimer != null) clearInterval(keepaliveTimer);
-      res.off('close', handleClose);
+      offClose();
       finishSubscription();
     }
   }
@@ -295,10 +292,12 @@ export class ProjectsController {
   })
   getProject(
     @Param() { id }: ProjectIdParamDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ProjectDetailsDto> {
     const { at, bucket } = req.user as SessionUser;
-    return this.projectsService.getProject(id, bucket, at, abortOnClose(req));
+    return runUntilRequestClose(req, (signal) =>
+      this.projectsService.getProject(id, bucket, at, signal),
+    );
   }
 
   @Put(':id')
@@ -386,20 +385,22 @@ export class ProjectsController {
   })
   updateProject(
     @Param() { id }: ProjectIdParamDto,
-    @UploadedFiles() files: UploadedContextFile[] | undefined,
+    @UploadedFiles() files: UploadedMemoryFile[] | undefined,
     @Body() body: UpdateProjectDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<UpdateProjectResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     const ifMatch = req.headers[IF_MATCH_HEADER];
-    return this.updateService.updateProject(
-      requireProjectId(id),
-      body,
-      files ?? [],
-      ifMatch,
-      bucket,
-      at,
-      abortOnClose(req),
+    return runUntilRequestClose(req, (signal) =>
+      this.updateService.updateProject(
+        requireProjectId(id),
+        body,
+        toUploadedContextFiles(files),
+        ifMatch,
+        bucket,
+        at,
+        signal,
+      ),
     );
   }
 
@@ -442,7 +443,7 @@ export class ProjectsController {
   })
   deleteProject(
     @Param() { id }: ProjectIdParamDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
     const ifMatch = req.headers[IF_MATCH_HEADER];
@@ -482,8 +483,8 @@ export class ProjectsController {
   })
   async downloadProject(
     @Param() { id }: ProjectIdParamDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
     await this.streamDownload(res, () =>
@@ -535,8 +536,8 @@ export class ProjectsController {
   })
   async downloadProjectFile(
     @Param() { id, fileName }: ProjectFileParamDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
     await this.streamDownload(res, () =>
@@ -583,7 +584,7 @@ export class ProjectsController {
   })
   listProjectArtifacts(
     @Param() { id }: ProjectIdParamDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<ProjectArtifactListResponseDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.artifactsListService.listArtifacts(
@@ -638,8 +639,8 @@ export class ProjectsController {
   })
   async downloadProjectArtifact(
     @Param() { id, fileName }: ProjectArtifactParamDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
     await this.streamDownload(res, () =>
@@ -658,11 +659,11 @@ export class ProjectsController {
    * disconnect while Core is still answering is not missed.
    */
   private async streamDownload(
-    res: Response,
+    res: HttpResponse,
     start: () => Promise<ProjectDownload>,
   ): Promise<void> {
     let clientDisconnected = false;
-    res.on('close', () => {
+    onResponseClose(res, () => {
       clientDisconnected = true;
     });
 
@@ -673,7 +674,7 @@ export class ProjectsController {
     }
 
     for (const [key, value] of Object.entries(headers)) {
-      res.setHeader(key, value);
+      setResponseHeader(res, key, value);
     }
     /* An HTML context file or output renders in the attachment-preview
      * iframe, sandboxed by its own CSP, rather than downloading. */
@@ -686,11 +687,11 @@ export class ProjectsController {
     if (isActiveXmlContentType(headers['content-type'])) {
       applyXmlSandboxHeaders(res);
     }
-    res.on('close', () => {
-      if (!res.writableEnded) abortOnDisconnect();
+    onResponseClose(res, () => {
+      if (!isResponseEnded(res)) abortOnDisconnect();
     });
 
-    await pipeWebBody(stream, res);
+    await pipeResponseBody(res, stream);
   }
 
   @Post()
@@ -770,17 +771,19 @@ export class ProjectsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   createProject(
-    @UploadedFiles() files: UploadedContextFile[] | undefined,
+    @UploadedFiles() files: UploadedMemoryFile[] | undefined,
     @Body() body: CreateProjectDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<CreateProjectResponseDto> {
     const { at, bucket } = req.user as SessionUser;
-    return this.projectsService.createProject(
-      bucket,
-      body,
-      files ?? [],
-      at,
-      abortOnClose(req),
+    return runUntilRequestClose(req, (signal) =>
+      this.projectsService.createProject(
+        bucket,
+        body,
+        toUploadedContextFiles(files),
+        at,
+        signal,
+      ),
     );
   }
 }

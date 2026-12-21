@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import type { IncomingMessage } from 'http';
 import {
   BadGatewayException,
   BadRequestException,
@@ -15,6 +14,7 @@ import {
   sanitizeLogText,
 } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import { getNodeRequest, type HttpRequest } from '../../http';
 import { BucketService } from '../bucket/bucket.service';
 import { getTransactionCookieName } from '../cookies/cookie-options';
 import type { AuthCallbackQueryDto } from '../dto/auth-callback.query.dto';
@@ -48,9 +48,9 @@ import { openAuthTransaction, type AuthTransaction } from './auth-transaction';
 export interface AuthCallbackInput {
   providerId: string;
   query: AuthCallbackQueryDto;
-  cookies: Record<string, string> | undefined;
+  cookies: Readonly<Record<string, string | undefined>> | undefined;
   /* Only for `client.callbackParams(request)`. Never written. */
-  request: IncomingMessage;
+  request: HttpRequest;
 }
 
 /** What the controller turns into the session cookie, the expired transaction cookie and the redirect. */
@@ -195,7 +195,7 @@ export class AuthCallbackService {
   private async readTransaction(
     providerId: string,
     query: AuthCallbackQueryDto,
-    cookies: Record<string, string> | undefined,
+    cookies: Readonly<Record<string, string | undefined>> | undefined,
   ): Promise<AuthTransaction> {
     const txToken: string | undefined =
       cookies?.[getTransactionCookieName(this.config)];
@@ -261,12 +261,12 @@ export class AuthCallbackService {
     client: Client,
     redirectUri: string,
     txData: AuthTransaction,
-    request: IncomingMessage,
+    request: HttpRequest,
   ): Promise<CodeExchange> {
     const exchangeStartedAt = Math.floor(Date.now() / 1000);
     let tokenSet;
     try {
-      const params2 = client.callbackParams(request);
+      const params2 = client.callbackParams(getNodeRequest(request));
       tokenSet = await client.callback(redirectUri, params2, {
         state: txData.state,
         nonce: txData.nonce,

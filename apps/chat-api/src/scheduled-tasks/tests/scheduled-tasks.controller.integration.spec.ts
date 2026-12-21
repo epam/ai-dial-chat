@@ -1,10 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
+import type { HttpRequest } from '../../http';
 import { ScheduledTasksController } from '../scheduled-tasks.controller';
 import { ScheduledTasksService } from '../scheduled-tasks.service';
 import {
@@ -61,12 +62,12 @@ describe('scheduled task routes — X-DIAL-BUDGET (integration)', () => {
     app = module.createNestApplication({ logger: false });
     app.setGlobalPrefix('api');
     app.enableVersioning({ type: VersioningType.URI });
-    app.use((req: Request, _res: Response, next: NextFunction) => {
+    app.use((req: HttpRequest, _res: Response, next: NextFunction) => {
       req.user = {
         sub: 'user-1',
         at: 'test-token',
         bucket: 'bucket',
-      } as unknown as Request['user'];
+      } as unknown as HttpRequest['user'];
       next();
     });
     app.useGlobalPipes(

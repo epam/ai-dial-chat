@@ -879,8 +879,9 @@ Output lands in `apps/chat-api/dist/` (and `apps/chat/dist/` for the frontend it
 serves); run it with `node apps/chat-api/dist/main.js`. `main.js` is a small CommonJS
 launcher (`apps/chat-api/launcher/main.js`) that registers the OpenTelemetry ESM loader hook and
 then imports the native ES module bundle `app.mjs`. `app.mjs` starts the OpenTelemetry SDK and
-only then loads the application chunk `bootstrap.mjs` (`src/bootstrap.ts`), so Nest, Express and
-the HTTP clients load after the SDK. Always start `main.js`. Running `app.mjs` directly boots, and packages that load Node's
+only then loads the application chunk `bootstrap.mjs` (`src/bootstrap.ts`), so Nest, its HTTP adapter and
+the HTTP clients load after the SDK. Express and its middleware are confined to `bootstrap.ts` and
+`src/http/express/`; domain code uses the `src/http/` seam. Always start `main.js`. Running `app.mjs` directly boots, and packages that load Node's
 `http`/`https` through `require` are still instrumented, but packages loaded as ES modules that
 import them (for example `jose`'s `node:https`) are not, so their outbound calls lose client
 spans, `traceparent` and metrics. That mode is unsupported.
@@ -2567,10 +2568,10 @@ so the chat accepts it only from its own iframe's window and clamps it.
 - **Cache-Control Headers**: HTTP caching directives for browser/CDN caching
 - **Request Timeouts**: Configurable timeouts for external service calls with AbortController
 - **Metrics Logging**: Request duration and status tracking for monitoring
-- **SSE stream lifecycle**: All four SSE-writing handlers share the backpressure helper in `common/utils/sse.ts` (`writeSseChunk`/`waitForDrain`) instead of ignoring `res.write()`'s return value.
-  - `client-channel/subscribe` and `conversations/watch` relay an upstream DIAL Core stream. Each constructs its `AbortController` and registers `res.on('close', ...)` **before** the first `await` of upstream setup, so a browser disconnect during that await aborts the pending upstream call immediately instead of only being observed once it resolves. While relaying, a `res.write()` that returns `false` pauses further upstream reads until `'drain'`, the response closing, an upstream error, or `SSE_DRAIN_TIMEOUT_MS` (5000ms) elapses — whichever comes first. If the timeout elapses first, the connection is treated as stalled: the upstream reader is cancelled and the response ends, the same as an explicit disconnect.
+- **SSE stream lifecycle**: All four SSE-writing handlers write through `SseSink` (`common/utils/sse.ts`), which each controller builds from its `@Res()` with `createSseSink` from `http/index.ts` (Express implementation: `http/express/express-sse-sink.ts`). `sink.write()` reports backpressure and `sink.waitForDrain()` waits it out, instead of ignoring `res.write()`'s return value.
+  - `client-channel/subscribe` and `conversations/watch` relay an upstream DIAL Core stream. Each constructs its `AbortController` and registers `sink.onClose(...)` **before** the first `await` of upstream setup, so a browser disconnect during that await aborts the pending upstream call immediately instead of only being observed once it resolves. While relaying, a `sink.write()` that reports `needsDrain` pauses further upstream reads until `'drain'`, the response closing, an upstream error, or `SSE_DRAIN_TIMEOUT_MS` (5000ms) elapses — whichever comes first. If the timeout elapses first, the connection is treated as stalled: the upstream reader is cancelled and the response ends, the same as an explicit disconnect.
   - `conversations/completions` (`streamCompletion`) and `conversations/completions/attach` (`attachToGeneration`) never pause or abort their backend-owned generation for a slow client. After each write, if the response's buffered bytes (`res.writableLength`) exceed `SSE_COMPLETION_MAX_BUFFERED_BYTES` / `SSE_ATTACH_MAX_BUFFERED_BYTES` (1 MiB each), the handler stops writing to that one response while the generation keeps running and attempts terminal persistence — see [generation lifecycle limits](../../docs/observability.md#process-memory-and-outstanding-work).
-  - `streamCompletion` tracks that response through the four states of `SseResponseState`, because the two non-streaming ones owe opposite cleanup. A `client_closed` response was already destroyed by Node and is never written to, ended, or destroyed again. A `backpressure_detached` one is still open, so the handler owns terminating it: once the generator has returned — and therefore after its terminal save and registry release have run — `releaseSseResponse` calls `res.end()` and destroys the response only if `'finish'`/`'close'` has not arrived within `SSE_RELEASE_TIMEOUT_MS` (15000ms). `attachToGeneration`'s `cleanup()` releases a detached subscriber the same way, without awaiting it. The consuming `for await` always `continue`s and never `break`s: abandoning the generator would trigger its own cleanup and abort the generation's `AbortController`.
+  - `streamCompletion` tracks that response through the four states of `SseResponseState`, because the two non-streaming ones owe opposite cleanup. A `client_closed` response was already destroyed by Node and is never written to, ended, or destroyed again. A `backpressure_detached` one is still open, so the handler owns terminating it: once the generator has returned — and therefore after its terminal save and registry release have run — `sink.release()` calls `res.end()` and destroys the response only if `'finish'`/`'close'` has not arrived within `SSE_RELEASE_TIMEOUT_MS` (15000ms). `attachToGeneration`'s `cleanup()` releases a detached subscriber the same way, without awaiting it. The consuming `for await` always `continue`s and never `break`s: abandoning the generator would trigger its own cleanup and abort the generation's `AbortController`.
   - The bound is what actually reclaims memory, not `res.end()` alone. On a real `http.ServerResponse` whose peer has stopped reading, `end()` sets `writableEnded` but leaves `writableFinished` false and `writableLength` unchanged indefinitely, because `'finish'` only fires once the queue drains. Graceful termination is still tried first: a client that resumes reading receives everything already queued and a clean end of stream rather than an aborted socket.
 
 ## Testing
@@ -2985,8 +2986,8 @@ and releases that request's active contribution. Route, transport kind, outcome,
 code (only if headers were sent) are recorded at settlement. These signals coexist with the
 Nest handler histogram; transport completion does not establish generation or persistence success.
 
-The listener is registered with `server.on('request', ...)` after Nest has created the Express
-server. Its start time therefore does **not** guarantee coverage before all synchronous Express
+The listener is registered with `server.on('request', ...)` after Nest has created the HTTP
+server. Its start time therefore does **not** guarantee coverage before all synchronous adapter
 middleware or routing work. The exact raw URLs `/api/health` and `/metrics` are excluded; query
 strings and custom prefixes are not normalized by this listener's exclusion check.
 

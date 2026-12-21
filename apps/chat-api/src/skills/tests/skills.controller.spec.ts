@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import {
   BadGatewayException,
   BadRequestException,
@@ -17,9 +18,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpResponse } from '../../http';
 import type {
   SkillListResponseDto,
   SkillMetadataItemDto,
@@ -645,6 +647,35 @@ describe('SkillsController (integration)', () => {
       );
     });
 
+    it('stages the archive so its bytes are readable at the supplied path during the service call', async () => {
+      const bytes = Buffer.from('PK\x03\x04staged zip bytes');
+      let stagedBytes: Buffer | undefined;
+      service.importSkillArchive.mockImplementation(
+        async (_bucket: string, _name: string, path: string) => {
+          stagedBytes = await readFile(path);
+          return {
+            name: 'docs-helper',
+            path: 'docs-helper',
+            url: 'skills/test-bucket/docs-helper',
+          };
+        },
+      );
+
+      await request(app.getHttpServer())
+        .post('/api/v1/skills/import')
+        .attach('file', bytes, 'skill.zip')
+        .expect(201);
+
+      expect(service.importSkillArchive).toHaveBeenCalledWith(
+        TEST_USER.bucket,
+        'skill.zip',
+        expect.any(String),
+        TEST_USER.at,
+        expect.any(AbortSignal),
+      );
+      expect(stagedBytes?.equals(bytes)).toBe(true);
+    });
+
     it('ignores any client-supplied bucket and uses the session bucket', async () => {
       service.importSkillArchive.mockResolvedValue({
         name: 'docs-helper',
@@ -1164,12 +1195,12 @@ describe('SkillsController (integration)', () => {
         user: typeof TEST_USER;
       };
       req.user = TEST_USER;
-      const res = new EventEmitter() as unknown as Response;
+      const res = new EventEmitter();
 
       const callPromise = controller.downloadSkill(
         { bucket: 'my-bucket', path: 'team-a/docs-helper' },
         req,
-        res,
+        res as unknown as HttpResponse,
       );
 
       // Client disconnects before skillsService.downloadSkill() resolves.
@@ -1198,7 +1229,15 @@ describe('SkillsController (integration)', () => {
       req.headers = {};
 
       controller.createSkill(
-        [{ buffer: Buffer.from('echo hi'), mimetype: 'text/x-sh' }],
+        [
+          {
+            fieldName: 'files',
+            originalName: 'run.sh',
+            mimeType: 'text/x-sh',
+            size: 7,
+            buffer: Buffer.from('echo hi'),
+          },
+        ],
         {
           bucket: 'my-bucket',
           path: 'team-a/docs-helper',

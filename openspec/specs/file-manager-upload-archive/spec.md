@@ -68,9 +68,9 @@ Multipart fields: `file` (the ZIP, binary), `bucket` (string), `destinationPath`
 @ApiResponse({ status: 502, description: 'DIAL Core returned an error' })
 @ApiResponse({ status: 503, description: 'DIAL Core unreachable, timed out, or ARCHIVE_UPLOAD_TIMEOUT_MS exceeded' })
 uploadArchive(
-  @UploadedFile() file: Express.Multer.File | undefined,
+  @UploadedFile() file: UploadedDiskFile | undefined,
   @Body() body: UploadArchiveDto,
-  @Req() req: Request,
+  @Req() req: HttpRequest,
 ): Promise<UploadArchiveResponseDto> // throws BadRequestException('file is required') when file is missing
 ```
 
@@ -139,8 +139,6 @@ uploadArchive(
 
 - **WHEN** an entry's original path and first deduplicated path both already exist
 - **THEN** the service continues retrying with incremented suffixes, such as `reports/archive/q1 (2).pdf`, until an available name is created
-
----
 
 ### Requirement: Zip-slip path-safety validation
 

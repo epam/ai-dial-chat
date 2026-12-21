@@ -610,7 +610,7 @@ see [PDF citation metadata](../apps/chat-api/README.md#pdf-citation-metadata).
 
 `conversations/completions`, `conversations/completions/attach`, `conversations/watch` and `projects/watch` each write a `: keepalive` comment every 15 s while open. `conversations/watch` relays DIAL Core's subscription bytes as they arrive; `projects/watch` instead decodes Core's frames (`createSseFrameDecoder`, `apps/chat-api/src/common/utils/sse-frame-decoder.ts`), drops the events of files inside a project, and writes one `data:` line per project event, so Core resource URLs never reach the browser. On `completions` the tick is skipped while the last relayed upstream slice ended mid-line, so the comment never splits an SSE line.
 
-Every `chat-api` SSE response (`conversations/completions`, `conversations/watch`, `projects/watch`, `client-channel/subscribe`) is opened through `startSseResponse` (`apps/chat-api/src/common/utils/sse.ts`), which sets the event-stream headers, flushes them, and immediately writes a `: init` comment. Firefox does not hand a streamed response to the `fetch()` caller until the first body byte arrives, and these endpoints flush headers long before their first real event exists — without the comment, Firefox leaves the request pending, so the client-channel id never resolves and `useConversationStream` blocks on `waitForChannel` before it even sends the completion request — this is now the ordinary cold-start path for the first completion after mount or after an idle disconnect, not an edge case, since the subscription is opened by that same completion rather than in advance.
+Every `chat-api` SSE response (`conversations/completions`, `conversations/watch`, `projects/watch`, `client-channel/subscribe`) is opened through `SseSink.start()` (`createSseSink`, `apps/chat-api/src/http/express/express-sse-sink.ts`), which sets the event-stream headers, flushes them, and immediately writes a `: init` comment. Firefox does not hand a streamed response to the `fetch()` caller until the first body byte arrives, and these endpoints flush headers long before their first real event exists — without the comment, Firefox leaves the request pending, so the client-channel id never resolves and `useConversationStream` blocks on `waitForChannel` before it even sends the completion request — this is now the ordinary cold-start path for the first completion after mount or after an idle disconnect, not an edge case, since the subscription is opened by that same completion rather than in advance.
 
 ### Internationalisation
 
@@ -664,7 +664,7 @@ Configured at startup:
   [CSP configuration](../apps/chat-api/README.md#content-security-policy).
 - `compression` — Brotli, gzip or deflate, by `Accept-Encoding`, for JSON responses of 1 KB and
   more (`apps/chat-api/src/app/response-compression.ts`). SSE streams, ranged responses, proxied
-  files (including `.json` files: `pipeWebBody` marks them through
+  files (including `.json` files: `pipeResponseBody` marks them through
   `apps/chat-api/src/common/utils/compression-passthrough.ts`) and the frontend's static assets pass
   through uncompressed. The model, toolset and prompt
   lists the chat loads on every page are megabytes of JSON.
@@ -682,8 +682,8 @@ Configured at startup:
   HTML responses use `no-store` with a fresh nonce. Files under `assets/`, which
   Vite names after a hash of their content, are served
   `public, max-age=31536000, immutable`, so a warm reload reuses them without a
-  revalidation request each; other static files keep Express's default
-  revalidation. The `chat` and `chat-overlay-sandbox` builds write Brotli
+  revalidation request each; other static files keep the static-file middleware's default
+  revalidation (served by `src/app/static-assets.ts`, one of the few modules that know Express). The `chat` and `chat-overlay-sandbox` builds write Brotli
   (quality 11) and gzip (level 9) copies next to every text asset of 1 KB and
   more (`tools/vite/precompress-assets.mjs`). chat-api lists those `.br`/`.gz`
   files at startup and sends the variant the request's `Accept-Encoding`
@@ -706,7 +706,7 @@ Configured at startup:
   A request timing span carries the same durations for individual slow-request investigation.
   HTTP lifecycle
   observation uses a raw server request listener; it does not guarantee timing before all
-  synchronous Express work. See [Observability](observability.md) for signal boundaries,
+  synchronous adapter work. The Express adapter is confined to the edge — `bootstrap.ts`, `apps/chat-api/src/http/express/` and the `src/app/` serving modules; domain code uses `HttpRequest`/`HttpResponse` from `src/http/index.ts`, enforced by lint. See [Observability](observability.md) for signal boundaries,
   configuration, and Grafana dashboard examples.
 
 NestJS conventions (domain structure, thin controllers, Swagger decorators, Logger, ConfigService, DTO validation) are defined in `apps/chat-api/AGENTS.md` — read it before implementing anything in `apps/chat-api/**`.

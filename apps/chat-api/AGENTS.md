@@ -166,8 +166,30 @@ Controllers MUST:
   client request types.
 - Use NestJS HTTP decorators — `@Get`, `@Post`, `@Query`, `@Body`, `@Param` — never read
   from the raw request unless absolutely required (e.g. streaming binary).
-- Return plain values; let NestJS serialize them. Use `@Res()` only when you must set
-  custom headers (e.g. image content-type) — and stay aware it bypasses interceptors.
+- Return plain values; let NestJS serialize them. Pick the `@Res()` form by what the handler sends
+  (a bare `@Res()` bypasses interceptors). Import the operations from `../http`, never from `express`:
+
+  | Kind                                                                                                                            | Form                                                                                                                 |
+  | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+  | JSON value                                                                                                                      | return it; `@Header()`/`@HttpCode()` for static metadata                                                             |
+  | JSON value plus a runtime header or cookie                                                                                      | `@Res({ passthrough: true }) res: HttpResponse`, then `setResponseHeader` / `setResponseCookie` and return the value |
+  | Transport Nest cannot express: SSE, streamed bodies, auth redirects, complete bodies whose `Content-Length`/`ETag`/`304` matter | bare `@Res() res: HttpResponse` + operations                                                                         |
+
+  A complete body (a `Buffer` or `string` the handler already holds) always goes through
+  `sendResponseBody`, which keeps `Content-Length`, `ETag` and `304`; pipe only a stream, with
+  `pipeResponseBody`. SSE goes through `createSseSink(res)`. Converting a bare `@Res()` handler to
+  a return value needs a parity spec for status, headers, bytes and `304`.
+
+## HTTP adapter boundary
+
+Domain code compiles against chat-api's own `HttpRequest` / `HttpResponse` and the operations
+exported from `src/http/index.ts` (response headers and body, cookies, request body/query/params,
+SSE via `createSseSink`, disconnect watchers such as `watchResponseDisconnect`, multipart
+uploads via `MemoryUploadModule` and the `Uploaded*File` types). Express, multer, cookie-parser,
+compression and `@nestjs/platform-express` are imported only in `src/http/express/**`,
+`src/bootstrap.ts` and the `src/app/` serving modules (`precompressed-assets.ts`,
+`response-compression.ts`, `static-assets.ts`). Lint enforces it (`tools/chat-api-http-boundary.spec.mjs`).
+A client disconnect never stops a backend-owned generation: watch it only to abort work the client owns.
 
 Good (follow `ThemeController`):
 
@@ -184,13 +206,17 @@ export class ThemeController {
   @ApiResponse({ status: 404, description: 'Icon not found' })
   @ApiResponse({ status: 502, description: 'Upstream error' })
   @ApiResponse({ status: 503, description: 'Upstream unavailable' })
-  async getThemeIcon(@Query() query: GetThemeIconDto, @Res() res: Response) {
+  async getThemeIcon(
+    @Query() query: GetThemeIconDto,
+    @Res() res: HttpResponse,
+  ) {
     const file = await this.themeService.getThemeIcon(query.iconName ?? '');
-    res.setHeader(
+    setResponseHeader(
+      res,
       'Content-Type',
       lookup(query.iconName ?? '') || 'image/svg+xml',
     );
-    return res.send(file);
+    sendResponseBody(res, file);
   }
 }
 ```

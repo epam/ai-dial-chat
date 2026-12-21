@@ -8,7 +8,6 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import {
   getJobTitleClaim,
   type SessionUser,
@@ -19,6 +18,11 @@ import {
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
+import {
+  setResponseHeader,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import { TranscribeAudioDto } from './dto/transcribe-audio.dto';
 import { TranscriptionUnavailableException } from './transcription-unavailable.exception';
 import { TranscriptionService } from './transcription.service';
@@ -57,9 +61,9 @@ export class TranscriptionController {
     },
   })
   async transcribeAudio(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: TranscribeAudioDto,
-    @Res({ passthrough: true }) res: Response,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<{ transcript: string }> {
     const { at, claims } = req.user as SessionUser;
@@ -77,7 +81,7 @@ export class TranscriptionController {
         error instanceof TranscriptionUnavailableException &&
         error.retryAfter
       ) {
-        res.setHeader('Retry-After', error.retryAfter);
+        setResponseHeader(res, 'Retry-After', error.retryAfter);
       }
       throw error;
     }

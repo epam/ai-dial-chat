@@ -1,13 +1,10 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import type {
-  NextFunction,
-  Request as ExpressRequest,
-  Response as ExpressResponse,
-} from 'express';
+import type { NextFunction, Response as ExpressResponse } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest } from '../../http';
 import type { UserConfig } from '../dto/user-config.dto';
 import { UserConfigController } from '../user-config.controller';
 import { UserConfigService } from '../user-config.service';
@@ -105,12 +102,10 @@ describe('UserConfigController (integration)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -553,12 +548,10 @@ describe('PATCH /api/v1/user-config/toolsets — real service', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: ExpressResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,

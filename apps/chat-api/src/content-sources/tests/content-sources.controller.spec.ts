@@ -240,6 +240,31 @@ describe('ContentSourcesController', () => {
       expect(res.body.toString()).toBe('PNG');
     });
 
+    it('sends the complete body with Content-Length, ETag and a 304 on revalidation', async () => {
+      ({ app } = await buildApp());
+      const first = await request(app.getHttpServer())
+        .get('/api/v1/content-sources/rn/asset')
+        .query({ path: 'docs/a.png' })
+        .set(...AUTH)
+        .expect(200);
+
+      expect(Buffer.compare(first.body as Buffer, Buffer.from('PNG'))).toBe(0);
+      expect(first.headers['content-type']).toBe('image/png');
+      expect(first.headers['content-length']).toBe('3');
+      expect(first.headers['etag']).toBeTruthy();
+
+      const second = await request(app.getHttpServer())
+        .get('/api/v1/content-sources/rn/asset')
+        .query({ path: 'docs/a.png' })
+        .set(...AUTH)
+        .set('If-None-Match', first.headers['etag'])
+        .expect(304);
+
+      expect(second.headers['etag']).toBe(first.headers['etag']);
+      expect(second.headers['cache-control']).toBe('private, max-age=3600');
+      expect(second.headers['x-content-type-options']).toBe('nosniff');
+    });
+
     it('adds the sandboxed CSP to an SVG', async () => {
       ({ app } = await buildApp({
         getAsset: vi.fn().mockResolvedValue({

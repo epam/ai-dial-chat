@@ -1,12 +1,16 @@
 import type { ConfigService } from '@nestjs/config';
-import type { Request, Response } from 'express';
-import { describe, expect, it, vi } from 'vitest';
+import express from 'express';
+import request from 'supertest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import type { HttpRequest, HttpResponse } from '../../http';
+import { toHttpResponse } from '../../http/express/express-bridge';
 import {
   clearLegacyCookies,
   getCookieOptions,
   getCookieSameSite,
   getSessionCookieName,
+  setCookieValue,
 } from './cookie-options';
 
 const makeConfig = (
@@ -52,14 +56,17 @@ describe('cookie options', () => {
 });
 
 describe('clearLegacyCookies', () => {
-  const makeRes = (): Response => ({ cookie: vi.fn() }) as unknown as Response;
+  const makeRes = (): HttpResponse & { cookie: ReturnType<typeof vi.fn> } =>
+    ({ cookie: vi.fn() }) as unknown as HttpResponse & {
+      cookie: ReturnType<typeof vi.fn>;
+    };
 
   it('does nothing when AUTH_LEGACY_COOKIE_NAMES is unset', () => {
     const config = makeConfig();
     const res = makeRes();
     const req = {
       cookies: { 'next-auth.session-token': 'value' },
-    } as unknown as Request;
+    } as unknown as HttpRequest;
 
     clearLegacyCookies(req, res, config);
 
@@ -76,7 +83,7 @@ describe('clearLegacyCookies', () => {
     const res = makeRes();
     const req = {
       cookies: { '__Secure-next-auth.session-token': 'stale' },
-    } as unknown as Request;
+    } as unknown as HttpRequest;
 
     clearLegacyCookies(req, res, config);
 
@@ -93,10 +100,43 @@ describe('clearLegacyCookies', () => {
       AUTH_LEGACY_COOKIE_NAMES: ['__Secure-next-auth.session-token'],
     });
     const res = makeRes();
-    const req = {} as unknown as Request;
+    const req = {} as unknown as HttpRequest;
 
     clearLegacyCookies(req, res, config);
 
     expect(res.cookie).not.toHaveBeenCalled();
+  });
+});
+
+describe('setCookieValue', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('writes a three-chunk session cookie, expiring stale chunks, with a fixed clock', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    const value = 'a'.repeat(3800) + 'b'.repeat(3800) + 'c'.repeat(10);
+    const app = express();
+    app.get('/', (_req, res) => {
+      setCookieValue(
+        toHttpResponse(res),
+        'chat.sess',
+        value,
+        { httpOnly: true, secure: true, sameSite: 'lax', path: '/' },
+        { 'chat.sess': 'old', 'chat.sess.3': 'old3' },
+      );
+      res.status(204).end();
+    });
+
+    const res = await request(app).get('/');
+
+    expect(res.headers['set-cookie']).toEqual([
+      'chat.sess=; Max-Age=0; Path=/; Expires=Thu, 01 Jan 2026 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax',
+      'chat.sess.3=; Max-Age=0; Path=/; Expires=Thu, 01 Jan 2026 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax',
+      `chat.sess.0=${'a'.repeat(3800)}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      `chat.sess.1=${'b'.repeat(3800)}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      `chat.sess.2=${'c'.repeat(10)}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+    ]);
   });
 });

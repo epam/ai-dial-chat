@@ -27,7 +27,7 @@
     "lint:check:quiet": "node scripts/run-quiet.mjs lint:check -- nx run-many --target=lint --all && npm run format:check:quiet",
     "lint:fix": "nx run-many --target=lint --all --fix",
     "lint:affected": "node scripts/run-quiet.mjs lint:affected -- nx affected --target=lint --base=origin/development",
-    "lint:boundaries:test": "node --test tools/module-boundaries.spec.mjs",
+    "lint:boundaries:test": "node --test tools/module-boundaries.spec.mjs tools/chat-api-http-boundary.spec.mjs",
     "typecheck:targets:test": "node --test tools/typecheck-targets.spec.mjs",
     "test:partition:test": "node --test tools/test-partition.spec.mjs",
     "openapi": "nx run chat-api:openapi",

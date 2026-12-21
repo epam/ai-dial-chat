@@ -247,7 +247,9 @@ export interface StreamingHarness {
 }
 
 /** Builds `ConversationStreamingService` over mocked DIAL Core, registry, deployments and flags. */
-export const setupStreamingService = (): StreamingHarness => {
+export const setupStreamingService = (
+  registry?: ConversationGenerationService,
+): StreamingHarness => {
   const mockDialClient = {
     client: {
       createResponse: vi.fn(),
@@ -266,24 +268,26 @@ export const setupStreamingService = (): StreamingHarness => {
   const mockConversationNamingService = {
     maybeRenameAfterFirstReply: vi.fn(),
   };
-  const mockGenerationService = {
-    register: vi.fn().mockReturnValue(makeLease()),
-    abort: vi.fn().mockReturnValue(true),
-    hasLocalForegroundGeneration: vi.fn().mockReturnValue(false),
-    setBackground: vi.fn(),
-    complete: vi.fn(),
-    persistenceFailed: vi.fn(),
-    error: vi.fn(),
-    beginFinalizing: vi.fn(),
-    getCancellation: vi.fn().mockReturnValue({ requested: false }),
-    getAssembledMessage: vi.fn(),
-    seedAssembledMessage: vi.fn(),
-    applyChunk: vi.fn(),
-    attach: vi.fn(),
-    abandonPreparation: vi.fn(),
-    requestUserStop: vi.fn(),
-    cancel: vi.fn(),
-  } as unknown as ConversationGenerationService;
+  const mockGenerationService =
+    registry ??
+    ({
+      register: vi.fn().mockReturnValue(makeLease()),
+      abort: vi.fn().mockReturnValue(true),
+      hasLocalForegroundGeneration: vi.fn().mockReturnValue(false),
+      setBackground: vi.fn(),
+      complete: vi.fn(),
+      persistenceFailed: vi.fn(),
+      error: vi.fn(),
+      beginFinalizing: vi.fn(),
+      getCancellation: vi.fn().mockReturnValue({ requested: false }),
+      getAssembledMessage: vi.fn(),
+      seedAssembledMessage: vi.fn(),
+      applyChunk: vi.fn(),
+      attach: vi.fn(),
+      abandonPreparation: vi.fn(),
+      requestUserStop: vi.fn(),
+      cancel: vi.fn(),
+    } as unknown as ConversationGenerationService);
   const mockDeploymentsService = {
     getDeploymentDetails: vi.fn().mockResolvedValue({
       id: 'gpt-4o',

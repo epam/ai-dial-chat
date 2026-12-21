@@ -14,7 +14,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
@@ -22,7 +21,13 @@ import {
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
-import { createSseSink } from '../common/utils/sse';
+import {
+  createSseSink,
+  isResponseEnded,
+  onResponseClose,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import { ConversationService } from './conversation.service';
 import { ConversationPathDto } from './dto/conversation-path.dto';
 import {
@@ -82,17 +87,17 @@ export class ConversationTitlesController {
       'No titles resolved because DIAL Core is unavailable or the bounded read queue is full',
   })
   async getConversationTitles(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Body() dto: ConversationTitlesBodyDto,
   ): Promise<ConversationTitlesResponseDto> {
     const { at } = req.user as SessionUser;
     /* A disconnect detaches this request from the shared title reads. */
     const clientAbort = new AbortController();
     const handleClose = () => {
-      if (!res.writableEnded) clientAbort.abort();
+      if (!isResponseEnded(res)) clientAbort.abort();
     };
-    res.on('close', handleClose);
+    const offClose = onResponseClose(res, handleClose);
     try {
       return await this.conversationService.getConversationTitles(
         dto.ids,
@@ -100,7 +105,7 @@ export class ConversationTitlesController {
         clientAbort.signal,
       );
     } finally {
-      res.off('close', handleClose);
+      offClose();
     }
   }
 
@@ -147,8 +152,8 @@ export class ConversationTitlesController {
     description: 'Too many concurrent title streams on this instance',
   })
   async streamConversationTitles(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Body() dto: StreamConversationTitlesBodyDto,
   ): Promise<void> {
     const { at } = req.user as SessionUser;
@@ -197,7 +202,7 @@ export class ConversationTitlesController {
     description: 'LLM title generation unavailable or timed out',
   })
   async generateConversationTitle(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ConversationPathDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<GenerateTitleResponseDto> {

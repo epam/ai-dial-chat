@@ -22,7 +22,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
@@ -33,6 +32,11 @@ import {
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
+import {
+  setResponseHeader,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import {
   CreateScheduledTaskBodyDto,
   CreatedScheduledTaskDto,
@@ -118,7 +122,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   listScheduledTasks(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ListScheduledTasksQueryDto,
   ): Promise<ListScheduledTasksResponseDto> {
     const { sub, at } = req.user as SessionUser;
@@ -173,7 +177,7 @@ export class ScheduledTasksController {
     type: ScheduledTaskValidationErrorDto,
   })
   createScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() body: CreateScheduledTaskBodyDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<CreatedScheduledTaskDto> {
@@ -225,7 +229,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   getScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
   ): Promise<ScheduledTaskDto> {
     const { at } = req.user as SessionUser;
@@ -284,7 +288,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   listScheduledTaskRuns(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
     @Query() query: ListScheduledTaskRunsQueryDto,
   ): Promise<ListScheduledTaskRunsResponseDto> {
@@ -350,9 +354,9 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   async getScheduledTaskRun(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskRunDto,
-    @Res({ passthrough: true }) response: Response,
+    @Res({ passthrough: true }) response: HttpResponse,
   ): Promise<ScheduledTaskRunDto> {
     const { at } = req.user as SessionUser;
     try {
@@ -366,7 +370,7 @@ export class ScheduledTasksController {
         error instanceof ScheduledTaskRateLimitException &&
         error.retryAfter
       ) {
-        response.setHeader('Retry-After', error.retryAfter);
+        setResponseHeader(response, 'Retry-After', error.retryAfter);
       }
       throw error;
     }
@@ -432,9 +436,9 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   async startScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
-    @Res({ passthrough: true }) response: Response,
+    @Res({ passthrough: true }) response: HttpResponse,
   ): Promise<ScheduledTaskRunDto> {
     const { at } = req.user as SessionUser;
     try {
@@ -447,7 +451,7 @@ export class ScheduledTasksController {
         error instanceof ScheduledTaskRateLimitException &&
         error.retryAfter
       ) {
-        response.setHeader('Retry-After', error.retryAfter);
+        setResponseHeader(response, 'Retry-After', error.retryAfter);
       }
       throw error;
     }
@@ -492,7 +496,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   pauseScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
   ): Promise<ScheduledTaskDto> {
     const { sub, at } = req.user as SessionUser;
@@ -543,7 +547,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   resumeScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
   ): Promise<ScheduledTaskDto> {
     const { sub, at } = req.user as SessionUser;
@@ -603,7 +607,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   updateScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
     @Body() body: UpdateScheduledTaskBodyDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
@@ -670,7 +674,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   deleteScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
   ): Promise<void> {
     const { sub, at } = req.user as SessionUser;

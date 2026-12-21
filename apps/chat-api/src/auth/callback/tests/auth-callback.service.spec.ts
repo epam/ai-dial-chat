@@ -1,4 +1,3 @@
-import type { IncomingMessage } from 'http';
 import {
   BadGatewayException,
   BadRequestException,
@@ -9,6 +8,7 @@ import { errors as oidcErrors } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redactStackForLog } from '../../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../../config/environment.config';
+import type { HttpRequest } from '../../../http';
 import type { BucketService } from '../../bucket/bucket.service';
 import type { KeysService } from '../../keys/keys.service';
 import type { ProviderRegistryService } from '../../providers/provider-registry.service';
@@ -96,7 +96,7 @@ describe('AuthCallbackService', () => {
   const request = {
     method: 'GET',
     url: '/api/v1/auth/callback/google?code=code-1&state=state-1',
-  } as IncomingMessage;
+  } as unknown as HttpRequest;
 
   const input = async (
     overrides: Partial<AuthCallbackInput> = {},

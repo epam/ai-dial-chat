@@ -7,10 +7,10 @@ import {
   VersioningType,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Request, Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { ClientChannelController } from '../client-channel.controller';
 import { ClientChannelService } from '../client-channel.service';
 
@@ -170,7 +170,7 @@ describe('ClientChannelController (integration)', () => {
   describe('subscribe — early close and backpressure (direct controller)', () => {
     const request_ = {
       user: { at: 'test-access-token' },
-    } as unknown as Request;
+    } as unknown as HttpRequest;
     let controller: ClientChannelController;
     let response: TestResponse;
     let subscribe: ReturnType<typeof vi.fn>;
@@ -211,7 +211,7 @@ describe('ClientChannelController (integration)', () => {
 
       const pending = controller.subscribe(
         request_,
-        response as unknown as Response,
+        response as unknown as HttpResponse,
         undefined,
       );
 
@@ -240,7 +240,7 @@ describe('ClientChannelController (integration)', () => {
 
       const pending = controller.subscribe(
         request_,
-        response as unknown as Response,
+        response as unknown as HttpResponse,
         undefined,
       );
 
