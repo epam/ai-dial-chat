@@ -36,6 +36,7 @@ const toDisplayAttachment = (item: ProjectOutputItem): DisplayAttachment => ({
 const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   items,
   onOpenOutput,
+  onDownloadOutput,
   selectedOutputName,
   hasError = false,
   onRetry,
@@ -84,6 +85,8 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
     isExpanded || !hasMore ? items : items.slice(0, previewLimit);
   const openOutputLabel =
     labels?.openOutputLabel ?? ((name: string) => `Preview ${name}`);
+  const downloadOutputLabel =
+    labels?.downloadOutputLabel ?? ((name: string) => `Download ${name}`);
   const seeAllLabel =
     labels?.seeAllLabel?.(items.length) ?? `See all (${items.length})`;
   const showLessLabel = labels?.showLessLabel ?? 'Show less';
@@ -148,8 +151,12 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
                   <AttachmentCard
                     attachment={toDisplayAttachment(item)}
                     onClick={onOpenOutput}
+                    onDownload={onDownloadOutput}
                     isSelected={(item.id ?? item.name) === selectedOutputName}
-                    labels={{ clickLabel: openOutputLabel(item.name, item.id) }}
+                    labels={{
+                      clickLabel: openOutputLabel(item.name, item.id),
+                      downloadLabel: downloadOutputLabel(item.name, item.id),
+                    }}
                   />
                 </li>
               ))}

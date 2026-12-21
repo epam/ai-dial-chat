@@ -48,7 +48,7 @@ The boundaries lint enforces — one `type:*` tag per project, which kinds may i
 
 ## Docs
 
-Ground-truth design docs live in `docs/`; every app and lib owns a `README.md` that documents its public API. Use the `dial-docs` skill to find the one authoritative doc before changing or explaining documented behavior. When a change alters documented behavior, update that doc, any affected diagram, and `docs/architecture.md` when structure changes — in the **same commit** — then run `npm run validate:docs`. `.claude/rules/docs.md` has the full rule set and update matrix.
+Ground-truth design docs live in `docs/`; every app and lib owns a `README.md` that documents its public API. `docs/README.md` indexes the design docs (for example architecture, auth, theming, overlay embedding and MCP Apps) — read the one matching doc before changing or explaining documented behavior. When a change alters documented behavior, update that doc, any affected diagram, and `docs/architecture.md` when structure changes — in the **same commit** — then run `npm run validate:docs`. `.claude/rules/docs.md` has the full rule set and update matrix.
 
 ## Cross-cutting UI rules
 

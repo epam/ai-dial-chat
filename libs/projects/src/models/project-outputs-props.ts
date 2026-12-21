@@ -18,6 +18,8 @@ export interface ProjectOutputsLabels {
   showLessLabel?: string;
   /** Accessible name of an output card; receives its display name and optional opaque id. Defaults to `` (name) => `Preview ${name}` ``. */
   openOutputLabel?: (name: string, id?: string) => string;
+  /** Accessible name of an output card's download button; receives its display name and optional opaque id, and is read only when `onDownloadOutput` is set. Defaults to `` (name) => `Download ${name}` ``. */
+  downloadOutputLabel?: (name: string, id?: string) => string;
   /** Shown when the outputs could not be loaded. Defaults to `'Could not load outputs'`. */
   errorLabel?: string;
   /** Retry action label. Defaults to `'Retry'`. */
@@ -59,6 +61,8 @@ export interface ProjectOutputsProps {
   items: ProjectOutputItem[];
   /** Called with `item.id ?? item.name` when the user activates its card; the host decides what that opens. */
   onOpenOutput: (id: string) => void;
+  /** Called with `item.id ?? item.name` from its card's download button; the cards show no download button when omitted. */
+  onDownloadOutput?: (id: string) => void;
   /** Identity (`item.id ?? item.name`) of the selected output, retained under its legacy property name. No card is selected when unset. */
   selectedOutputName?: string;
   /** Shows the error text, and the retry action when `onRetry` is set, instead of the cards; focus moves to the heading when it clears after a retry. Defaults to `false`. */

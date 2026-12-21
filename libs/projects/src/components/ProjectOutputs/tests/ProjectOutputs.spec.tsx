@@ -114,6 +114,56 @@ describe('ProjectOutputs', () => {
     expect(onOpenOutput).toHaveBeenCalledWith('report-2.pdf');
   });
 
+  it('calls onDownloadOutput with the file name from a card download button', async () => {
+    const onDownloadOutput = vi.fn();
+    const { onOpenOutput } = renderOutputs({ onDownloadOutput });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Download report-2.pdf' }),
+    );
+
+    expect(onDownloadOutput).toHaveBeenCalledWith('report-2.pdf');
+    expect(onOpenOutput).not.toHaveBeenCalled();
+  });
+
+  it('calls onDownloadOutput with the output identity, not its display name', async () => {
+    const onDownloadOutput = vi.fn();
+    renderOutputs({
+      onDownloadOutput,
+      items: [
+        {
+          id: 'run-2/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+      ],
+      labels: { downloadOutputLabel: (name, id) => `Download ${id ?? name}` },
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Download run-2/report.pdf' }),
+    );
+
+    expect(onDownloadOutput).toHaveBeenCalledWith('run-2/report.pdf');
+  });
+
+  it('names the download button with the host label', () => {
+    renderOutputs({
+      onDownloadOutput: vi.fn(),
+      labels: { downloadOutputLabel: (name) => `Save ${name}` },
+    });
+
+    expect(
+      screen.getByRole('button', { name: 'Save report-1.pdf' }),
+    ).toBeTruthy();
+  });
+
+  it('shows no download button without onDownloadOutput', () => {
+    renderOutputs();
+
+    expect(screen.queryByRole('button', { name: /^Download / })).toBeNull();
+  });
+
   it('offers no rename, delete or upload action', () => {
     renderOutputs();
 

@@ -244,13 +244,13 @@ describe('CONFIG_DEFINITIONS', () => {
     [
       'projects.contextFileMaxBytes',
       'number',
-      1_048_576,
+      5_242_880,
       'PROJECT_CONTEXT_FILE_MAX_BYTES',
     ],
     [
       'projects.contextTotalMaxBytes',
       'number',
-      10_485_760,
+      66_060_288,
       'PROJECT_CONTEXT_TOTAL_MAX_BYTES',
     ],
     [

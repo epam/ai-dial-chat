@@ -397,7 +397,6 @@ describe('ProjectArtifactsListService', () => {
           url: undefined,
           parentPath: `${PROJECT.path}/files/artifacts/run-1`,
         },
-        file('run-1/report%20v2.pdf'),
         {
           ...file('report%20v2.pdf'),
           url: artifactUrl('run-1/report%20v2.pdf'),
