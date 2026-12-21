@@ -82,6 +82,25 @@ export class TraceparentErrorFilter implements ExceptionFilter {
       (responseBody as Record<string, unknown>).traceparent = traceparent;
     }
 
-    response.status(status).json(responseBody);
+    response
+      .status(status)
+      .type('application/json')
+      .send(toHtmlSafeJson(responseBody));
   }
 }
+
+const HTML_SIGNIFICANT_CHARACTERS = /[<>&]/g;
+
+/*
+ * Error bodies echo request input: the 404 message carries the requested path,
+ * and the validation message carries an unknown property's name. Escaping
+ * `<`, `>` and `&` as JSON unicode escapes keeps that input from appearing as
+ * markup in the raw body (scanners report it as reflected XSS) while the parsed
+ * JSON stays exactly the same.
+ */
+export const toHtmlSafeJson = (value: unknown): string =>
+  JSON.stringify(value).replace(
+    HTML_SIGNIFICANT_CHARACTERS,
+    (character) =>
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );

@@ -1,3 +1,5 @@
+import { createServer, get as httpGet } from 'http';
+import type { AddressInfo } from 'net';
 import {
   Body,
   Controller,
@@ -145,6 +147,60 @@ describe('global validation error contract (e2e)', () => {
       message: ['property bogus should not exist'],
       error: 'Bad Request',
     });
+  });
+
+  it('escapes markup echoed from an unknown property name', async () => {
+    const property = '"><script>alert(1)</script>&';
+    const response = await post({
+      name: 'a',
+      child: { name: 'b' },
+      [property]: 1,
+    });
+
+    expect(response.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(response.headers['content-type']).toMatch(/^application\/json/);
+    expect(response.text).not.toMatch(/[<>&]/);
+    expect(response.body.message).toEqual([
+      `property ${property} should not exist`,
+    ]);
+  });
+
+  it('escapes markup echoed from an unmatched route path', async () => {
+    /* Sent unencoded, as scanners do; supertest would percent-encode it. */
+    const server = createServer(app.getHttpAdapter().getInstance()).listen(0);
+    const { port } = server.address() as AddressInfo;
+    try {
+      const response = await new Promise<{
+        status?: number;
+        type?: string;
+        text: string;
+      }>((resolve, reject) => {
+        httpGet(
+          { port, path: '/missing?"><script>alert(1)</script>' },
+          (res) => {
+            let text = '';
+            res.setEncoding('utf8');
+            res.on('data', (chunk: string) => (text += chunk));
+            res.on('end', () =>
+              resolve({
+                status: res.statusCode,
+                type: res.headers['content-type'],
+                text,
+              }),
+            );
+          },
+        ).on('error', reject);
+      });
+
+      expect(response.status).toBe(HttpStatus.NOT_FOUND);
+      expect(response.type).toMatch(/^application\/json/);
+      expect(response.text).not.toMatch(/[<>&]/);
+      expect(JSON.parse(response.text).message).toContain(
+        '<script>alert(1)</script>',
+      );
+    } finally {
+      server.close();
+    }
   });
 
   it('reports a nested field failure without a property-path prefix', async () => {
