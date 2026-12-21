@@ -3,7 +3,13 @@ import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {

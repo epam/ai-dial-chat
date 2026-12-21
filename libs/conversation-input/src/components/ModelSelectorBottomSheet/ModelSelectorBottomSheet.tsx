@@ -468,7 +468,10 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
         <LiveRegion visuallyHidden>
           {showSkeleton ? loadingLabel : null}
         </LiveRegion>
-        <div hidden={phoneSubmenuItem !== null} inert={phoneSubmenuItem !== null}>
+        <div
+          hidden={phoneSubmenuItem !== null}
+          inert={phoneSubmenuItem !== null}
+        >
           <>
             {/* Search */}
             {hasDeployments && !showPlaceholder && (

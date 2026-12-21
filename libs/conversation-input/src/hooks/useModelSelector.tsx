@@ -226,7 +226,8 @@ export const useModelSelector = ({
     ? (modelSelectorLabels?.unavailableTooltip ??
       'This deployment is no longer available')
     : undefined;
-  const baseSelectorAriaLabel = modelSelectorLabels?.ariaLabel ?? 'Select model';
+  const baseSelectorAriaLabel =
+    modelSelectorLabels?.ariaLabel ?? 'Select model';
   const selectionAriaLabel = selectedLabel
     ? `${baseSelectorAriaLabel}: ${selectedLabel}`
     : baseSelectorAriaLabel;

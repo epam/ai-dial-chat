@@ -271,8 +271,10 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
       deploymentId: string;
       schema: DeploymentConfigurationSchema;
     } | null>(null);
-  const [settledDeploymentConfigurationId, setSettledDeploymentConfigurationId] =
-    useState<string | null>(null);
+  const [
+    settledDeploymentConfigurationId,
+    setSettledDeploymentConfigurationId,
+  ] = useState<string | null>(null);
   const [selectedDeploymentDetails, setSelectedDeploymentDetails] =
     useState<DeploymentDetailsDto | null>(null);
   const [isDeploymentDetailsLoading, setIsDeploymentDetailsLoading] =
@@ -640,7 +642,9 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
 
     const loadDetails = async () => {
       try {
-        const details = await getDeploymentDetails(resolvedSelectedDeploymentId);
+        const details = await getDeploymentDetails(
+          resolvedSelectedDeploymentId,
+        );
         if (signal.isCancelled) return;
         setSelectedDeploymentDetails(details);
       } catch {
