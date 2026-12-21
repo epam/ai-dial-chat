@@ -851,6 +851,22 @@
     "uploadingLabel": "Uploading",
     "imageLoadingLabel": "Loading image",
     "expandPastedText": "Expand pasted text",
+    "trayAriaLabel": "Attached files",
+    "groupAriaLabel": "Attachments",
+    "count_one": "{{count}} attachment",
+    "count_other": "{{count}} attachments",
+    "type": {
+      "prompt": "Prompt",
+      "pasted": "Pasted",
+      "image": "Image"
+    },
+    "errorReason": {
+      "network": "Upload failed · network error",
+      "unsupportedType": "Upload failed · unsupported file type",
+      "fileTooLarge": "Upload failed · file too large"
+    },
+    "screenshotName": "Screenshot.png",
+    "pastedTextName": "Pasted text",
     "unsupportedType": {
       "title": "File extension not supported",
       "message": "This model can only process {{formats}}. Please upload a file in a supported format."

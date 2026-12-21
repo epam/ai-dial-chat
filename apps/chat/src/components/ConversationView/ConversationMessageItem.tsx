@@ -67,6 +67,7 @@ import {
   ConversationI18nKeys,
 } from '../../constants/translation-keys';
 import { useTheme } from '../../context/ThemeContext';
+import { useAttachmentLabels } from '../../hooks/attachment/useAttachmentLabels';
 import { useMcpAppHostAdapter } from '../../hooks/attachment/useMcpAppHostAdapter';
 import { useGroupedVisualizer } from '../../hooks/conversation/useGroupedVisualizer';
 import { useInlineHtmlWidgets } from '../../hooks/conversation/useInlineHtmlWidgets';
@@ -361,6 +362,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   fallbackCitationGroups = EMPTY_FALLBACK_CITATION_GROUPS,
 }) => {
   const { t } = useTranslation();
+  const { groupLabels: attachmentGroupLabels } = useAttachmentLabels();
   const { language } = useLanguage();
   const { colorScheme } = useTheme();
   const { openCanvas, isOpen: isCanvasOpen } = useAttachmentCanvas();
@@ -793,6 +795,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
           attachmentDownloadLabel,
           attachmentOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
           attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
+          attachmentLabels: attachmentGroupLabels,
           startersAriaLabel: quickReplyButtonsAriaLabel,
           thinkingLabel,
           codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),
