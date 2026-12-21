@@ -30,10 +30,10 @@ Before adding an enum, interface, constant or helper under `apps/*`, look for it
 
 ## Moving app code into a lib
 
-Delete an app copy of a type or enum a lib already exports instead of moving anything. When code does move, these traps broke earlier moves:
+Before moving, search `docs/` and `openspec/specs/` for the name and path; a doc that keeps it host-owned wins, and only the parts it calls shared move. Delete an app copy of a type or enum a lib already exports instead of moving anything. When code does move, these traps broke earlier moves:
 
 - **Keep every entry point's peers.** Export the code from the lib's root `index.ts` and from the `src/entry-points/` subpath whose peers already cover each package it imports (the README's entry-point-to-peer matrix). A relative import can pull in a module that adds a peer (`usage/usage-banner-source.ts` imports `@epam/ai-dial-conversation-input`): move the shared piece to a dependency-free module and re-export it from the old one. A new runtime import (`createPortal` needs `react-dom`) is declared in the lib's `package.json` in the same change (`.claude/rules/libs-manifest.md`).
-- **Object-literal test mocks hide new exports.** An app spec with `vi.mock('@epam/…', () => ({ … }))` drops every export it does not list, including what the app now imports from that lib. Grep `apps/**/*.spec.tsx` for such mocks of the target lib and switch them to `importOriginal`.
+- **Object-literal test mocks hide new exports.** An app spec with `vi.mock('@epam/…', () => ({ … }))` drops every export it does not list, including what the app now imports from that lib. Grep `apps/**/*.spec.{ts,tsx}` for such mocks of the target lib, subpath mocks (`@epam/<lib>/<entry>`) included, and switch them to `importOriginal`.
 - **No module-level reads of another lib.** A `Record` or `Set` built from another lib's enum at import time crashes every test that mocks that lib without the enum. Build it inside the function.
 - **Router internals are routing.** Reading react-router's `history.state.usr` is router knowledge even with no router import, so it stays; a pure query-string rewrite of `window.location` can move (`getCurrentRouterState` stayed, `getCleanedLocationTarget` moved).
 - **Move the tests with the code.** Move the matching `describe` blocks next to the new module, and move or delete the app spec, or typecheck fails on an import the app module no longer exports. When the lib returns a lib enum, the mapping to app copy stays in the app.
