@@ -67,8 +67,6 @@ interface Props {
   onChatCreateFailed?: () => void;
   /** The page's Outputs section, rendered between the chat input and the Chats list; omitted when unset. */
   outputs?: ReactNode;
-  /** Whether the Outputs section shows content, so an empty Chats list hides its "No outputs or chats yet" state. */
-  hasOutputs?: boolean;
 }
 
 const ProjectConversationsSection: FC<Props> = ({
@@ -80,13 +78,12 @@ const ProjectConversationsSection: FC<Props> = ({
   onChatCreateStart,
   onChatCreateFailed,
   outputs,
-  hasOutputs,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { language } = useLanguage();
   const { showErrorNotification, showSuccessNotification } = useNotification();
-  const labels = useProjectConversationsPanelLabels();
+  const labels = useProjectConversationsPanelLabels(canEdit);
   const {
     items,
     isLoading,
@@ -350,7 +347,7 @@ const ProjectConversationsSection: FC<Props> = ({
           ) : undefined
         }
         outputs={outputs}
-        hasOutputs={hasOutputs}
+        isEmptyHeadingShown
         items={lastUsedItems}
         isLoading={isLoading}
         hasError={hasError}

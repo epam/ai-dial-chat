@@ -764,8 +764,10 @@ describe('ProjectCreateForm', () => {
 
       await userEvent.upload(getDropzoneInput(), makeFile('c.csv', 800_000));
 
-      expect(getRejectionsCaption()?.textContent).toBe(
-        'c.csv: not enough capacity',
+      await waitFor(() =>
+        expect(getRejectionsCaption()?.textContent).toBe(
+          'c.csv: not enough capacity',
+        ),
       );
       expect(props.onContextFilesChange).not.toHaveBeenCalled();
     });
@@ -951,10 +953,10 @@ describe('ProjectCreateForm', () => {
       renderForm();
 
       await userEvent.upload(getDropzoneInput(), makeFile('c.csv', 2_000_000));
-      expect(getRejectionsCaption()).toBeTruthy();
+      await waitFor(() => expect(getRejectionsCaption()).toBeTruthy());
       await userEvent.upload(getDropzoneInput(), makeFile('d.csv', 10));
 
-      expect(getRejectionsCaption()).toBeNull();
+      await waitFor(() => expect(getRejectionsCaption()).toBeNull());
     });
 
     it('keeps a rejection when an unrelated file is removed', async () => {

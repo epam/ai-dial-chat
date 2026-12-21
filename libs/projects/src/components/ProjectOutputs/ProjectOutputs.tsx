@@ -4,9 +4,19 @@ import {
   type DisplayAttachment,
   getAttachmentTypeFromMime,
   mergeClasses,
+  PanelEmptyState,
   RequestStatus,
 } from '@epam/ai-dial-chat-shared';
-import { GhostButton, LinkButton, LiveRegion } from '@epam/ai-dial-ui-kit';
+import {
+  GhostButton,
+  LinkButton,
+  LiveRegion,
+  Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
+  SkeletonVariant,
+  useSkeletonTiming,
+} from '@epam/ai-dial-ui-kit';
 import {
   type FC,
   memo,
@@ -38,6 +48,8 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   onOpenOutput,
   onDownloadOutput,
   selectedOutputName,
+  isLoading = false,
+  isEmptyStateShown = false,
   hasError = false,
   onRetry,
   previewLimit = DEFAULT_PREVIEW_LIMIT,
@@ -47,6 +59,7 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   const headingId = useId();
   const listId = useId();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const retryButtonRef = useRef<HTMLButtonElement | null>(null);
   /* Set when Retry is activated, so focus can follow the button it removes. */
   const isRetryingRef = useRef(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -55,6 +68,18 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   const helperClassName = typography?.helperClassName ?? 'dial-tiny-text';
   const title = labels?.title ?? 'Outputs';
   const errorLabel = labels?.errorLabel ?? 'Could not load outputs';
+  const loadingLabel = labels?.loadingLabel ?? 'Loading outputs';
+  const emptyTitle = labels?.emptyTitle ?? 'No outputs yet';
+  const emptyDescription =
+    labels?.emptyDescription ??
+    "Outputs from this project's chats will appear here.";
+  const {
+    showPlaceholder,
+    showSkeleton,
+    showContent,
+    placeholderClassName,
+    contentClassName,
+  } = useSkeletonTiming(isLoading, { crossfade: true });
   const cssVars = useMemo(
     () =>
       buildCssVars({
@@ -69,17 +94,22 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   );
   const handleRetry = useCallback(() => {
     isRetryingRef.current = true;
+    headingRef.current?.focus();
     onRetry?.();
   }, [onRetry]);
 
-  /* A successful retry removes the focused Retry button; focus moves to the section heading instead of the page body. */
+  /* The heading holds focus while Retry is absent; a failure returns it to the replacement button. */
   useEffect(() => {
-    if (hasError || !isRetryingRef.current) return;
+    if (!showContent || !isRetryingRef.current) return;
     isRetryingRef.current = false;
-    headingRef.current?.focus();
-  }, [hasError]);
+    if (document.activeElement !== headingRef.current) return;
+    if (hasError) retryButtonRef.current?.focus();
+    else headingRef.current?.focus();
+  }, [hasError, showContent]);
 
-  const isVisible = hasError || items.length > 0;
+  const isEmpty =
+    isEmptyStateShown && showContent && !hasError && items.length === 0;
+  const isVisible = hasError || items.length > 0 || showPlaceholder || isEmpty;
   const hasMore = items.length > previewLimit;
   const visibleItems =
     isExpanded || !hasMore ? items : items.slice(0, previewLimit);
@@ -91,7 +121,70 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
     labels?.seeAllLabel?.(items.length) ?? `See all (${items.length})`;
   const showLessLabel = labels?.showLessLabel ?? 'Show less';
 
-  /* The live region stays mounted while the section is hidden, so an error is announced when it appears; the visible copy is hidden from assistive tech to be read once. */
+  const renderBody = () => {
+    if (hasError) {
+      return (
+        <>
+          <p
+            aria-hidden
+            className={mergeClasses('m-0', styles.secondary, helperClassName)}
+          >
+            {errorLabel}
+          </p>
+          {onRetry && (
+            <GhostButton
+              ref={retryButtonRef}
+              className="self-start"
+              label={labels?.retryLabel ?? 'Retry'}
+              onClick={handleRetry}
+            />
+          )}
+        </>
+      );
+    }
+
+    if (isEmpty) {
+      return (
+        <div aria-hidden>
+          <PanelEmptyState label={emptyTitle} description={emptyDescription} />
+        </div>
+      );
+    }
+
+    return (
+      <ul
+        id={listId}
+        className={mergeClasses(
+          'm-0 flex min-w-0 list-none gap-2 p-0',
+          isExpanded ? 'flex-wrap' : 'flex-nowrap overflow-x-auto',
+          listClassName,
+        )}
+      >
+        {visibleItems.map((item) => (
+          <li key={item.id ?? item.name} className="shrink-0">
+            <AttachmentCard
+              attachment={toDisplayAttachment(item)}
+              onClick={onOpenOutput}
+              onDownload={onDownloadOutput}
+              isSelected={(item.id ?? item.name) === selectedOutputName}
+              labels={{
+                clickLabel: openOutputLabel(item.name, item.id),
+                downloadLabel: downloadOutputLabel(item.name, item.id),
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  const renderStatus = () => {
+    if (!showContent) return '';
+    if (hasError) return errorLabel;
+    if (isEmpty) return `${emptyTitle} ${emptyDescription}`;
+    return '';
+  };
+
   return (
     <div className="contents" style={cssVars}>
       {isVisible && (
@@ -108,7 +201,7 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
             >
               {title}
             </h2>
-            {!hasError && hasMore && (
+            {showContent && !hasError && hasMore && (
               <LinkButton
                 label={isExpanded ? showLessLabel : seeAllLabel}
                 aria-expanded={isExpanded}
@@ -117,54 +210,52 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
               />
             )}
           </div>
-          {hasError ? (
-            <>
-              <p
-                aria-hidden
+          <div className="relative min-w-0">
+            {showPlaceholder && (
+              <SkeletonShimmer
                 className={mergeClasses(
-                  'm-0',
-                  styles.secondary,
-                  helperClassName,
+                  'flex flex-nowrap gap-2 overflow-hidden',
+                  placeholderClassName,
+                )}
+                label={showSkeleton ? loadingLabel : undefined}
+              >
+                <Skeleton
+                  variant={SkeletonVariant.Rectangular}
+                  width={100}
+                  height={100}
+                  tone={SkeletonTone.Sunken}
+                  className="shrink-0 rounded-xl"
+                />
+                <Skeleton
+                  variant={SkeletonVariant.Rectangular}
+                  width={100}
+                  height={100}
+                  tone={SkeletonTone.Base}
+                  className="shrink-0 rounded-xl"
+                />
+                <Skeleton
+                  variant={SkeletonVariant.Rectangular}
+                  width={100}
+                  height={100}
+                  tone={SkeletonTone.Sunken}
+                  className="shrink-0 rounded-xl"
+                />
+              </SkeletonShimmer>
+            )}
+            {showContent && (
+              <div
+                className={mergeClasses(
+                  'flex min-w-0 flex-col gap-2',
+                  contentClassName,
                 )}
               >
-                {errorLabel}
-              </p>
-              {onRetry && (
-                <GhostButton
-                  className="self-start"
-                  label={labels?.retryLabel ?? 'Retry'}
-                  onClick={handleRetry}
-                />
-              )}
-            </>
-          ) : (
-            <ul
-              id={listId}
-              className={mergeClasses(
-                'm-0 flex min-w-0 list-none gap-2 p-0',
-                isExpanded ? 'flex-wrap' : 'flex-nowrap overflow-x-auto',
-                listClassName,
-              )}
-            >
-              {visibleItems.map((item) => (
-                <li key={item.id ?? item.name} className="shrink-0">
-                  <AttachmentCard
-                    attachment={toDisplayAttachment(item)}
-                    onClick={onOpenOutput}
-                    onDownload={onDownloadOutput}
-                    isSelected={(item.id ?? item.name) === selectedOutputName}
-                    labels={{
-                      clickLabel: openOutputLabel(item.name, item.id),
-                      downloadLabel: downloadOutputLabel(item.name, item.id),
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
+                {renderBody()}
+              </div>
+            )}
+          </div>
         </section>
       )}
-      <LiveRegion visuallyHidden>{hasError ? errorLabel : ''}</LiveRegion>
+      <LiveRegion visuallyHidden>{renderStatus()}</LiveRegion>
     </div>
   );
 };

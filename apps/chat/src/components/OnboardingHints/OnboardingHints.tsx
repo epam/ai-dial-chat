@@ -134,7 +134,7 @@ const OnboardingHints: FC = () => {
     unpin: t(ButtonsI18nKeys.Unpin),
     sort: t(ButtonsI18nKeys.Sort),
     projectContext: t(ProjectsI18nKeys.CreateContextLabel),
-    projectContextSearch: t(ProjectsI18nKeys.ViewContextSearchAriaLabel),
+    projectContextSearch: t(ProjectsI18nKeys.ViewProjectFilesSearch),
     /* The button reads "Back to <project>"; keep the part before the name. */
     projectChatBack: t(ProjectsI18nKeys.ChatBackToProject, {
       name: '\u0000',

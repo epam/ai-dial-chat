@@ -126,6 +126,7 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 | `isLoadingMore` | optional `boolean`, default `false`: disables the See more link |
 | `onLoadMore` | optional `() => void`; the See more link is hidden when omitted |
 | `isEmptyStateShown` | optional `boolean`, default `true`: with `false`, an empty list renders nothing instead of the empty state |
+| `isEmptyHeadingShown` | optional `boolean`, default `false`: keeps the Chats heading above the displayed empty state |
 | `onOpen` | `(id: string) => void` |
 | `onRename` | optional `(id: string) => void`; the menu item is hidden when omitted |
 | `onDelete` | optional `(id: string) => void`; the menu item is hidden when omitted |
@@ -134,7 +135,7 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 | `colors` | optional `ProjectConversationListColors` `{ rowBackground?: string; readDot?: string; unreadDot?: string; rowHoverBackground?: string; lastUsedText?: string }`, applied with `buildCssVars` as `--pcl-row-bg`, `--pcl-read-dot`, `--pcl-unread-dot`, `--pcl-row-hover` and `--pcl-last-used-text` |
 
 **Rendering:**
-- a `<section>` named by its `<h2>` `labels.title` ("Chats"). While the project has no chats (not loading, no error, no items) the heading is not rendered and the section is named by `aria-label={labels.title}` instead, so only the empty state shows, as in the design;
+- a `<section>` named by its `<h2>` `labels.title` ("Chats"). When the list is empty, `isEmptyHeadingShown` keeps the heading visible. The default empty state names the section through `aria-label={labels.title}`;
 - the section has `12px` top padding and `8px` between the heading, the rows and the See more link, as in the design (Figma *DIAL Chat 2.0 — Projects*, frame "Chat - View project - Unpinned", node `1:2407`);
 - a `<ul>` with one `<li>` per item, `8px` apart. Each row is a button named `labels.openLabel(title, authorName)`, with `12px` padding, a `12px` radius and `12px` between its parts, containing:
   - the **status point**, an `aria-hidden` `16px` slot holding a `7.11px` circle: an outline when the chat is read (`.readDot { border: 1.5px solid var(--pcl-read-dot, var(--stroke-secondary, #d1dbea)); }`) and a fill when it is unread (`.unreadDot { background: var(--pcl-unread-dot, var(--text-accent, #1d4ed8)); }`), both in `ProjectConversationList.module.scss`. It replaces the author avatar of the earlier design; the author stays in the accessible name. An item's host-rendered `leading` node (a deployment avatar, say) replaces the status point, and the unread state then shows as a `24px` slot at the end of the row button holding the same `.unreadDot` circle, as in the conversation panel's rows; a host `trailing` node replaces that dot;
@@ -146,9 +147,9 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 - an optional, already-localized `lastUsedText` inside the opening button at its inline end, in `lastUsedClassName` and `colors.lastUsedText` (default `--text-secondary`). It SHALL be hidden below desktop. On desktop, hover, keyboard focus or an open menu SHALL hide the text and show the separate action trigger without changing the slot width. Read-only rows keep the text visible; omitted or empty text adds no slot. Clicking the text or surrounding opening-button area SHALL open the chat; using the menu SHALL NOT open it. Raw timestamps, locale and clock are not fields or behavior of the UI item.
 - with `hasMore` and `onLoadMore`, a kit `LinkButton` (`labels.loadMoreLabel`, default `'See more'`) at the inline start follows the rows, disabled while `isLoadingMore`.
 - **States:**
-  - loading: `Spinner` with `labels.loadingLabel`;
+  - loading: the kit `SkeletonListRows` icon-and-text row recipe with `labels.loadingLabel`, timed by `useSkeletonTiming` with its defaults and crossfade; resolved rows, errors and empty states wait for `showContent`;
   - error: `labels.errorLabel` and a retry `Button`;
-  - empty: `PanelEmptyState` with the list illustration, `labels.emptyTitle` ("No outputs or chats yet") and `labels.emptyDescription` ("Your outputs and chats will appear here once started.").
+  - empty: `PanelEmptyState` with the list illustration, `labels.emptyTitle` and `labels.emptyDescription`. DIAL Chat uses "No chats yet" and supplies copy appropriate to whether the viewer can start a chat.
 - Error and empty text are in a `role="status"` region.
 - Rows are keyed by `id`, so an item that changes title or unread state in place keeps its DOM node and any focus inside it.
 
@@ -174,7 +175,7 @@ The component's stylesheet ships in the lib's existing `./styles.css` export, an
 #### Scenario: Empty state
 
 - **WHEN** `items` is empty and neither `isLoading` nor `hasError` is set
-- **THEN** "No outputs or chats yet" and its description render
+- **THEN** the host's empty title and description render beneath the heading when `isEmptyHeadingShown` is set
 
 #### Scenario: Keyboard opens a row
 
@@ -235,7 +236,7 @@ The section renders:
 2. **The Outputs section, when `outputs` is set**, for every reader (owner or not).
    - The section passes `outputs` to `ProjectConversationsPanel`'s new `outputs?: ReactNode` slot (`libs/projects/src/models/project-conversations-panel-props.ts`, documented as "Content between `composer` and the Chats list; omitted when unset").
    - The panel renders `composer`, then `outputs`, then `ProjectConversationList`, with no wrapper of its own around `outputs`, so the host's node sits in the column's flow. The panel knows nothing about outputs beyond the slot and its `hasOutputs` flag (default `false`), which it passes to the list as `isEmptyStateShown={!hasOutputs}`.
-   - `ProjectViewPage` sets `hasOutputs` while the Outputs section shows files or its error, so a project with outputs but no chats does not say "No outputs or chats yet".
+   - DIAL Chat sets `isEmptyHeadingShown` and leaves `hasOutputs` at its default, so Chats has its own heading and empty state independently of Outputs.
 3. **`ProjectConversationList`**, fed by the `conversations` prop.
    - The hook owns `{ items, isLoading, hasError, hasMore, isLoadingMore, retry, loadMore, rename, generateTitle, remove, refresh, markViewed }` in local state. It follows the `useFavicon` pattern: `AbortController` cleanup, async/await.
    - DIAL Core cannot page a project's conversations in display order, so the hook reads the whole list once (`listProjectConversations(projectId, signal)`, no paging) and pages it locally: `items` is the first 20 rows, as in the design (node `23:24330`), and `hasMore` is whether more rows are loaded than shown. While `hasMore`, the list ends with a See more link (`buttons.seeMore`).
@@ -347,8 +348,9 @@ New strings SHALL be added to `apps/chat/src/i18n/locales/en.json` and to `Proje
 
 - `projects.view.mainContent` ("Project chats");
 - `projects.chats.title` ("Chats");
-- `projects.chats.empty` ("No outputs or chats yet");
-- `projects.chats.emptyDescription` ("Your outputs and chats will appear here once started.");
+- `projects.chats.empty` ("No chats yet");
+- `projects.chats.emptyDescription` ("Start a chat using the chat input. Your chats will appear here.");
+- `projects.chats.emptyReadOnlyDescription` ("Chats from this project will appear here.");
 - `projects.chats.loading`, `projects.chats.error`;
 - `projects.chats.openLabel` ("{{title}}, by {{author}}") and `projects.chats.openLabelNoAuthor` ("{{title}}");
 - `projects.chats.moreActions` ("More actions for {{title}}");

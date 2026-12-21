@@ -41,6 +41,8 @@ export interface ProjectConversationsPanelProps {
   outputs?: ReactNode;
   /** Whether `outputs` shows content; the Chats list then renders nothing while empty instead of its empty state. Defaults to `false`. */
   hasOutputs?: boolean;
+  /** Keeps the Chats heading visible above a displayed empty state. Defaults to `false`. */
+  isEmptyHeadingShown?: boolean;
   /** Conversations, in display order. */
   items: ProjectConversationListItem[];
   /** Shows the list's loading state. Defaults to `false`. */
