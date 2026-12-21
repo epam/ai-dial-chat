@@ -142,9 +142,9 @@ and `license: "Apache-2.0"` at the head of the manifest, next to `name` and `ver
 workflow step, so run `validate:specs` locally before opening a PR:
 
 ```sh
-npm run validate:specs        # local check; fails on drift
-npm run spec:impact           # advisory; --base <ref>, default origin/development
-npm run validate:specs:test   # unit tests for both
+npm run validate:specs  # local check; fails on drift
+node scripts/spec-impact.mjs  # advisory; --base <ref>, default origin/development
+node --test scripts/validate-spec-references.spec.mjs scripts/spec-impact.spec.mjs
 ```
 
 `validate:specs` reads every inline `code` span and **fails** only on
@@ -170,7 +170,7 @@ nowhere under `apps/ libs/ tools/ scripts/`.
   `reason` is required; an entry that matches nothing is reported so it can be
   removed.
 
-`spec:impact` lists specs whose referenced files changed in the diff while
+`scripts/spec-impact.mjs` lists specs whose referenced files changed in the diff while
 neither the spec nor a delta spec for that capability did, ranked by changed
 files. Broad directories (fewer than four literal segments), hub files cited by
 more than 20 specs, and `openspec/` references are ignored. It never fails.
