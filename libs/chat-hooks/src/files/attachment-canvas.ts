@@ -626,8 +626,9 @@ export const resolveHtmlCanvasContent = async (
 /**
  * Resolves the HTML text of an inline HTML widget through the same text
  * resolver, cache and 1 MiB limit as `resolveHtmlCanvasContent`'s `srcdoc`
- * path. Returns `null` when the attachment has no text source or its text is
- * over the limit, so the host can show it another way, and rejects when the
+ * path. Returns `null` when the attachment has no text source, its text is
+ * over the limit or its text is empty or whitespace only, so the host can show
+ * it another way, and rejects when the
  * text cannot be fetched, so the widget can show its error state.
  * @param attachment - the widget's display attachment
  * @param resolvers - host-supplied DIAL URL resolvers
@@ -652,6 +653,7 @@ export const resolveInlineHtmlWidgetText = async (
     throw new Error(`Failed to load HTML content (${result.errorType})`);
   }
   if (result.length > HTML_SRCDOC_SIZE_LIMIT) return null;
+  if (result.trim() === '') return null;
   return result;
 };
 
