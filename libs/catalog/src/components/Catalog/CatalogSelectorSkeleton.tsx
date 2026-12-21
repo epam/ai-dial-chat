@@ -3,7 +3,9 @@ import { FC } from 'react';
 import {
   CATALOG_ROOT_LAYOUT_CLASS,
   CATALOG_SCROLL_BODY_CLASS,
+  CONTENT_COLUMN_CLASS,
   FAVORITES_ROW_CLASS,
+  FULL_WIDTH_CONTENT_CAP_CLASS,
   RESULTS_PADDING_CLASS,
   RESULTS_SLOT_CLASS,
   RESULTS_WIDTH_CAP_CLASS,
@@ -40,7 +42,7 @@ export interface CatalogSelectorSkeletonProps {
   placeholderClassName?: string;
   /** Whether the Favorites skeleton is drawn above the toolbar, as `Catalog` draws it while `isFavoritesLoading`. Default: `false`. */
   isFavoritesLoading?: boolean;
-  /** Whether the results span the full width, as `CatalogProps.isFullWidth`. Default: `false`. */
+  /** Whether the content column is full width (centered, at most 1600 px), as `CatalogProps.isFullWidth`. Default: `false`. */
   isFullWidth?: boolean;
   /** Height in px of each placeholder card, as `CatalogProps.cardHeight`. Default: the built-in card height. */
   cardHeight?: number;
@@ -66,44 +68,52 @@ export const CatalogSelectorSkeleton: FC<CatalogSelectorSkeletonProps> = ({
   return (
     <div className={mergeClasses(CATALOG_ROOT_LAYOUT_CLASS, styles.root)}>
       <div className={CATALOG_SCROLL_BODY_CLASS}>
-        {isFavoritesLoading && (
-          <div className={FAVORITES_ROW_CLASS}>
-            <FavoritesSkeleton
-              title={favoritesTitle}
-              className={placeholderClassName}
-            />
-          </div>
-        )}
-        {/* The toolbar works only once the catalog is there, so its row holds the height without drawing it. */}
-        <div
-          aria-hidden
-          inert
-          className={mergeClasses(TOOLBAR_ROW_CLASS, 'invisible')}
-        >
-          <Toolbar
-            viewMode={CatalogViewMode.Grid}
-            onViewModeChange={ignoreChange}
-            query=""
-            onQueryChange={ignoreChange}
-            folderTree={NO_FOLDERS}
-          />
-        </div>
-        {isTabRowHeld && <TabRowPlaceholder />}
+        {/* The same capped column as the loaded catalog, so a full-width catalog does not narrow when it takes over. */}
         <div
           className={mergeClasses(
-            RESULTS_SLOT_CLASS,
-            !isFullWidth && RESULTS_WIDTH_CAP_CLASS,
+            CONTENT_COLUMN_CLASS,
+            isFullWidth && FULL_WIDTH_CONTENT_CAP_CLASS,
           )}
         >
-          <CardGridSkeleton
+          {isFavoritesLoading && (
+            <div className={FAVORITES_ROW_CLASS}>
+              <FavoritesSkeleton
+                title={favoritesTitle}
+                className={placeholderClassName}
+              />
+            </div>
+          )}
+          {/* The toolbar works only once the catalog is there, so its row holds the height without drawing it. */}
+          <div
+            aria-hidden
+            inert
+            className={mergeClasses(TOOLBAR_ROW_CLASS, 'invisible')}
+          >
+            <Toolbar
+              viewMode={CatalogViewMode.Grid}
+              onViewModeChange={ignoreChange}
+              query=""
+              onQueryChange={ignoreChange}
+              folderTree={NO_FOLDERS}
+            />
+          </div>
+          {isTabRowHeld && <TabRowPlaceholder />}
+          <div
             className={mergeClasses(
-              RESULTS_PADDING_CLASS,
-              placeholderClassName,
+              RESULTS_SLOT_CLASS,
+              !isFullWidth && RESULTS_WIDTH_CAP_CLASS,
             )}
-            loadingLabel={isLoadingAnnounced ? loadingLabel : undefined}
-            isFullWidth={isFullWidth}
-            cardHeight={cardHeight}
-          />
+          >
+            <CardGridSkeleton
+              className={mergeClasses(
+                RESULTS_PADDING_CLASS,
+                placeholderClassName,
+              )}
+              loadingLabel={isLoadingAnnounced ? loadingLabel : undefined}
+              isFullWidth={isFullWidth}
+              cardHeight={cardHeight}
+            />
+          </div>
         </div>
       </div>
     </div>

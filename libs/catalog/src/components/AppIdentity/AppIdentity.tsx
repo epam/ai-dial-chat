@@ -5,7 +5,7 @@ import {
   EntityTypeLabel,
   mergeClasses,
 } from '@epam/ai-dial-chat-shared';
-import { EllipsisTooltip } from '@epam/ai-dial-ui-kit';
+import { EllipsisTooltip, Highlight } from '@epam/ai-dial-ui-kit';
 import { FC, ReactNode } from 'react';
 import { AppIdentityStyles } from '../../models/app-identity-styles';
 import { DeploymentSize } from '../../types/deployment-icon-size';
@@ -16,15 +16,17 @@ import styles from './AppIdentity.module.scss';
 export interface AppIdentityProps {
   /** Icon image URL. When absent, the DeploymentIcon renders a tinted fallback. */
   icon?: string | null;
-  /** Entity type — rendered via the shared EntityTypeLabel (plain uppercase text, no pill). */
-  type: CatalogEntityType;
-  /** Display name. Wraps onto at most two lines and shows the full name in a tooltip once it is clipped. */
+  /** Entity type, rendered above the name via the shared EntityTypeLabel (plain uppercase text, no pill). Omit it to render no type label. */
+  type?: CatalogEntityType;
+  /** Display name, always the full row width. It wraps onto at most two lines, or stays on one with `isNameOneLine`; either way the full name shows in a tooltip once it is clipped. */
   name: string;
-  /** Version string. In size 'sm' it is shown flush-end of the name, which takes up to 66% of the row while the version takes the remaining 34%, a shorter side handing the rest to the other; in size 'lg' it opens the meta row below the name, leaving the name the full row width. */
+  /** Keeps the name on one line instead of wrapping it onto two, as the narrow Favorites card does. Default: `false`. */
+  isNameOneLine?: boolean;
+  /** Version string, on one line at the start of the meta row below the name, truncated with a tooltip when it does not fit. */
   version?: string;
-  /** Relative time string shown on the meta row (size 'lg' only). */
+  /** Relative time string shown on the meta row after the version. */
   lastUsed?: string;
-  /** Size of the block, which controls the logo size and whether the meta row (version, last-used, trailing element) is shown below the name. */
+  /** Size of the block, which controls the logo size. */
   size: DeploymentSize;
   /** Search query used to highlight matching text in the name. */
   query?: string;
@@ -32,7 +34,7 @@ export interface AppIdentityProps {
   className?: string;
   /** Grouped color and typography overrides. */
   styles?: AppIdentityStyles;
-  /** Element rendered flush-end of the meta row (size 'lg' only). */
+  /** Element rendered flush-end of the meta row. */
   lastUsedTrailing?: ReactNode;
   /** Additional CSS class applied to the icon wrapper div (e.g. for hover-scale animations). */
   iconClassName?: string;
@@ -40,11 +42,12 @@ export interface AppIdentityProps {
   iconOverlay?: ReactNode;
 }
 
-/** Shared identity block: logo + type + name + version, with an optional meta row in size 'lg'. */
+/** Shared identity block: logo + optional type + name, with version, last-used time and a trailing element on the meta row below the name. */
 export const AppIdentity: FC<AppIdentityProps> = ({
   icon,
   type,
   name,
+  isNameOneLine = false,
   version,
   lastUsed,
   size,
@@ -63,9 +66,12 @@ export const AppIdentity: FC<AppIdentityProps> = ({
     ? 'size-[52px] rounded-[14px]'
     : 'size-[44px] rounded-lg';
   const logoSize = isLg ? 54 : 44;
-  const isVersionInline = !isLg && !!version;
   const isMetaRowVisible =
-    isLg && (!!version || lastUsed != null || lastUsedTrailing != null);
+    !!version || lastUsed != null || lastUsedTrailing != null;
+  const nameClassName = mergeClasses(
+    typography?.nameClassName ?? 'dial-body-semi-text',
+    styles.name,
+  );
   const versionClassName = mergeClasses(
     typography?.versionClassName ?? 'dial-tiny-text',
     styles.version,
@@ -100,38 +106,27 @@ export const AppIdentity: FC<AppIdentityProps> = ({
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <EntityTypeLabel type={type} className={typography?.typeClassName} />
+        {type != null && (
+          <EntityTypeLabel type={type} className={typography?.typeClassName} />
+        )}
 
         <div className="flex min-w-0 flex-col">
-          {/* With an inline version (size 'sm'), name and version grow from 0 in a 66:34 ratio,
-              each capped at its own content width (`max-w-max`): a short
-              side keeps only its width and the other gets the rest, and only
-              when both are long does the name stop at 66% of the row. A name
-              wider than its share wraps onto a second line before clipping. */}
-          <div className="flex min-w-0 items-start gap-1 overflow-hidden">
-            <ClampedName
-              name={name}
-              query={query}
-              className={mergeClasses(
-                isVersionInline ? 'max-w-max flex-[66_1_0%]' : 'flex-1',
-                typography?.nameClassName ?? 'dial-body-semi-text',
-                styles.name,
-              )}
+          {/* The name always takes the full row and the version sits on the
+              meta row below it, so neither shares a line with the other. A
+              long name wraps onto a second line before clipping, unless the
+              caller keeps it on one (the Favorites card). Both show the full
+              name in a tooltip once it is clipped. */}
+          {isNameOneLine ? (
+            <Highlight
+              text={name}
+              query={query ?? ''}
+              maxLines={1}
+              className={mergeClasses('min-w-0', nameClassName)}
             />
-            {isVersionInline && (
-              <EllipsisTooltip
-                text={version}
-                className={mergeClasses(
-                  'max-w-max min-w-0 flex-[34_1_0%] tabular-nums',
-                  versionClassName,
-                )}
-              />
-            )}
-          </div>
+          ) : (
+            <ClampedName name={name} query={query} className={nameClassName} />
+          )}
 
-          {/* Size 'lg' (Favorites cards) moves the version and the trailing
-              element onto the meta row below the name, so the name gets the
-              full width of the narrow card instead of 66% of it (#9325). */}
           {isMetaRowVisible && (
             <div className="flex min-w-0 items-center gap-2">
               {version && (

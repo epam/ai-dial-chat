@@ -51,3 +51,19 @@ export const MOBILE_COLUMNS = 1;
  * `ResizeObserver` reports the real container width.
  */
 export const CONTENT_MAX_WIDTH = 1180;
+
+/**
+ * Max width (px) of the whole catalog content column when the catalog is
+ * full-width. Mirrors the `max-w-[1600px]` class of
+ * `FULL_WIDTH_CONTENT_CAP_CLASS`.
+ */
+export const FULL_WIDTH_CONTENT_MAX_WIDTH = 1600;
+
+/** Minimum width (px) of a Browse card in a full-width grid; the column count is as many as fit. */
+export const CARD_MIN_WIDTH = 372;
+
+/** Minimum width (px) of a Favorites card in the desktop grid; the column count is as many as fit. */
+export const FAVORITE_CARD_MIN_WIDTH = 360;
+
+/** Horizontal gap (px) between Favorites cards, matching their `gap-5` grid spacing. */
+export const FAVORITE_CARD_GAP = 20;
