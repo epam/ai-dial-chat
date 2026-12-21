@@ -288,7 +288,7 @@ describe('BudgetAssignments', () => {
       const row = getRow('Chats');
       expect(row.classList.contains('flex-col')).toBe(true);
       expect(row.classList.contains('desktop:flex-row')).toBe(true);
-      expect(row.classList.contains('desktop:justify-between')).toBe(true);
+      expect(row.classList.contains('desktop:gap-4')).toBe(true);
     });
 
     it('uses logical classes only', () => {

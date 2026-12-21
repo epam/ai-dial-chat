@@ -7,6 +7,7 @@ import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   ElementSize,
+  EllipsisTooltip,
   LinkButton,
 } from '@epam/ai-dial-ui-kit';
 import { IconPencil } from '@tabler/icons-react';
@@ -71,18 +72,22 @@ const AssignmentRow: FC<RowProps> = ({
       role="group"
       aria-labelledby={labelId}
       className={mergeClasses(
-        'flex min-w-0 flex-col gap-2 border-b px-3 py-3 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-4',
+        'flex min-w-0 flex-col gap-2 border-b px-3 py-3 desktop:flex-row desktop:items-center desktop:gap-4',
         styles.row,
         BUDGET_ASSIGNMENTS_CLASS.assignmentRow,
       )}
     >
-      <span
-        id={labelId}
-        className={mergeClasses(typography.rowLabelClassName, styles.rowLabel)}
-      >
-        {label}
+      <span className="flex min-w-0 desktop:flex-1">
+        <EllipsisTooltip
+          id={labelId}
+          text={label}
+          className={mergeClasses(
+            typography.rowLabelClassName,
+            styles.rowLabel,
+          )}
+        />
       </span>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 desktop:justify-end">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 desktop:max-w-1/2 desktop:flex-nowrap desktop:justify-end">
         {beforeValue}
         {isReadOnly ? (
           <BudgetValueLabel

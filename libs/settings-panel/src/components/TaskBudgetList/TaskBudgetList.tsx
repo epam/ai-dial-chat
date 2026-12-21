@@ -7,6 +7,7 @@ import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   ElementSize,
+  EllipsisTooltip,
   ErrorText,
   GhostButton,
   GhostIconButton,
@@ -81,19 +82,19 @@ const TaskRow: FC<TaskRowProps> = ({
 }) => (
   <li
     className={mergeClasses(
-      'group flex min-w-0 flex-col gap-2 border-b px-3 py-2 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-4',
+      'group flex min-w-0 flex-col gap-2 border-b px-3 py-2 desktop:flex-row desktop:items-center desktop:gap-4',
       styles.row,
     )}
   >
-    <span className="flex min-w-0 items-center gap-2">
-      <span
-        className={mergeClasses(
-          'min-w-0 wrap-break-word',
-          typography.taskNameClassName,
-          styles.taskName,
-        )}
-      >
-        {task.name}
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <span className="flex min-w-0 shrink">
+        <EllipsisTooltip
+          text={task.name}
+          className={mergeClasses(
+            typography.taskNameClassName,
+            styles.taskName,
+          )}
+        />
       </span>
       <GhostButton
         size={ElementSize.Small}
@@ -111,27 +112,29 @@ const TaskRow: FC<TaskRowProps> = ({
         className="shrink-0 desktop:opacity-0 desktop:group-focus-within:opacity-100 desktop:group-hover:opacity-100"
       />
     </span>
-    {isReadOnly ? (
-      <BudgetValueLabel
-        value={task.value}
-        options={options}
-        defaultOption={defaultOption}
-        labelColors={labelColors}
-        valueClassName={typography.valueClassName}
-        costObjectClassName={typography.costObjectClassName}
-      />
-    ) : (
-      <BudgetSelect
-        ariaLabel={task.name}
-        options={options}
-        value={task.value}
-        onChange={(budgetId) => onTaskChange(task.id, budgetId)}
-        defaultOption={defaultOption}
-        labelColors={labelColors}
-        valueClassName={typography.valueClassName}
-        costObjectClassName={typography.costObjectClassName}
-      />
-    )}
+    <div className="flex min-w-0 justify-end desktop:max-w-1/2">
+      {isReadOnly ? (
+        <BudgetValueLabel
+          value={task.value}
+          options={options}
+          defaultOption={defaultOption}
+          labelColors={labelColors}
+          valueClassName={typography.valueClassName}
+          costObjectClassName={typography.costObjectClassName}
+        />
+      ) : (
+        <BudgetSelect
+          ariaLabel={task.name}
+          options={options}
+          value={task.value}
+          onChange={(budgetId) => onTaskChange(task.id, budgetId)}
+          defaultOption={defaultOption}
+          labelColors={labelColors}
+          valueClassName={typography.valueClassName}
+          costObjectClassName={typography.costObjectClassName}
+        />
+      )}
+    </div>
   </li>
 );
 

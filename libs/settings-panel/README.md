@@ -273,7 +273,7 @@ from data it already holds.
 
 On the Scheduled tasks row `isChangeForEachTaskVisible` shows a link-styled button (`labels.changeForEachTask`,
 `'Change for each task'`, with an edit icon) before the selector, which calls `onOpenTaskList`; it is never shown
-for a read-only row. On a phone each row stacks the label above the value; on desktop they sit side by side.
+for a read-only row. On a phone each row stacks the label above the value; on desktop they sit side by side, the label on one line (truncated with a tooltip when it does not fit) and the value taking at most half of the row.
 
 `styles.colors` (`BudgetAssignmentsColors`) takes `titleColor` (`--text-primary`, heading and row labels),
 `valueColor` (`--text-primary`) and `costObjectColor` (`--text-secondary`) for the budget text,
@@ -318,7 +318,7 @@ shown as its raw id with no icon. The selector is named by the task name; its op
 `labels.defaultOptionSuffix`, or `labels.defaultOptionNone` when `defaultBudget` is omitted), then `options` in the
 given order. The row's link (`taskHref`, `target="_blank"`, `rel="noopener noreferrer"`, named by
 `labels.openTask(name)`) is hidden until the row is hovered or holds focus on desktop and always shown on a phone;
-the lib only renders the URL, the host builds it. Long task names wrap.
+the lib only renders the URL, the host builds it. A task name stays on one line, truncated with an ellipsis and a tooltip with the full name while it is clipped; the selector takes its natural width up to half of the row (on desktop) and cuts a long budget id the same way.
 
 The header shows the back control (named `labels.back`, mirrored in RTL), the title and the counter
 `labels.changedCount(changed, total)`, where `changed` counts rows whose `value` is not `null`. The counter sits in

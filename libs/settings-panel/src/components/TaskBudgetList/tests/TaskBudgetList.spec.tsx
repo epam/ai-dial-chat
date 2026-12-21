@@ -140,7 +140,7 @@ describe('TaskBudgetList', () => {
   });
 
   describe('rows', () => {
-    it('shows one row per task in order with the task name, wrapping long names', () => {
+    it('shows one row per task in order with the task name on one line', () => {
       renderList();
 
       const rows = screen.getAllByRole('listitem');
@@ -150,7 +150,7 @@ describe('TaskBudgetList', () => {
         within(rows[0])
           .getByText('Weekly Report')
           .classList.contains('wrap-break-word'),
-      ).toBe(true);
+      ).toBe(false);
     });
 
     it('names each selector by the task name and shows Default with the tasks default budget', () => {
@@ -446,7 +446,7 @@ describe('TaskBudgetList', () => {
       const row = screen.getAllByRole('listitem')[0];
       expect(row.classList.contains('flex-col')).toBe(true);
       expect(row.classList.contains('desktop:flex-row')).toBe(true);
-      expect(row.classList.contains('desktop:justify-between')).toBe(true);
+      expect(row.classList.contains('desktop:gap-4')).toBe(true);
     });
   });
 
