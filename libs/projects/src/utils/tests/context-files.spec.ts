@@ -6,6 +6,7 @@ import {
   checkContextFiles,
   filterContextFileItems,
   findInvalidContentFiles,
+  findRejectedContextFile,
   getContextFilesSize,
   isStoredContextFile,
 } from '../context-files';
@@ -313,5 +314,49 @@ describe('findInvalidContentFiles', () => {
     expect(names(await findInvalidContentFiles([unreadable]))).toEqual([
       'broken.pdf',
     ]);
+  });
+});
+
+describe('findRejectedContextFile', () => {
+  const added = checkContextFiles(
+    [makeFile('bad.pdf', 4)],
+    [],
+    limits,
+  ).accepted;
+
+  it('returns the newly added file the host context error names', () => {
+    expect(
+      findRejectedContextFile(added, {
+        context: 'Rejected',
+        contextFileName: 'bad.pdf',
+      }),
+    ).toBe(added[0]);
+  });
+
+  it('returns nothing once the named file has left the list', () => {
+    expect(
+      findRejectedContextFile([], {
+        context: 'Rejected',
+        contextFileName: 'bad.pdf',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('never returns a stored file with that name', () => {
+    expect(
+      findRejectedContextFile([stored('bad.pdf', 4)], {
+        context: 'Rejected',
+        contextFileName: 'bad.pdf',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('returns nothing without a context error or a file name', () => {
+    expect(
+      findRejectedContextFile(added, { contextFileName: 'bad.pdf' }),
+    ).toBeUndefined();
+    expect(
+      findRejectedContextFile(added, { context: 'Rejected' }),
+    ).toBeUndefined();
   });
 });

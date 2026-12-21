@@ -73,6 +73,7 @@ export {
   checkContextFiles,
   filterContextFileItems,
   findInvalidContentFiles,
+  findRejectedContextFile,
   getContextFilesSize,
   isStoredContextFile,
   type ContextFileCheck,
