@@ -35,12 +35,18 @@ interface Props {
 }
 
 /**
- * The mobile header: the sidebar toggle and New chat on the start side, the
+ * The mobile header: the sidebar toggle and optional New chat on the start side, the
  * logo in the middle and the sources toggle on the end side, over a 1px divider.
  */
 const Header: FC<Props> = ({ onMenuToggle, isMenuOpen = false, onNewChat }) => {
   const { t } = useTranslation();
   const isRootRoute = !!useMatch(ROUTES.Root);
+  const isConversationRoute = !!useMatch(
+    `${ROUTES.Conversations}/:conversationId/*`,
+  );
+  const isConversationInvitation = !!useMatch(
+    ROUTES.ConversationSharedInvitation,
+  );
   const isHeaderEnabled = useUiFeature(OverlayFeature.Header);
   const isHeaderLogoShown = useUiFeature(OverlayFeature.ShowHeaderLogo);
   const isNewConversationHidden = useUiFeature(
@@ -86,19 +92,23 @@ const Header: FC<Props> = ({ onMenuToggle, isMenuOpen = false, onNewChat }) => {
             onClick={onMenuToggle}
           />
         )}
-        {isHeaderEnabled && onNewChat != null && !isNewConversationHidden && (
-          <GhostIconButton
-            icon={
-              <IconPlus
-                size={DIAL_ICON_SIZE.LG}
-                stroke={DIAL_KIT_ICON_STROKE}
-                aria-hidden
-              />
-            }
-            onClick={onNewChat}
-            aria-label={t(ButtonsI18nKeys.NewChat)}
-          />
-        )}
+        {isHeaderEnabled &&
+          onNewChat != null &&
+          !isNewConversationHidden &&
+          isConversationRoute &&
+          !isConversationInvitation && (
+            <GhostIconButton
+              icon={
+                <IconPlus
+                  size={DIAL_ICON_SIZE.LG}
+                  stroke={DIAL_KIT_ICON_STROKE}
+                  aria-hidden
+                />
+              }
+              onClick={onNewChat}
+              aria-label={t(ButtonsI18nKeys.NewChat)}
+            />
+          )}
       </div>
       <Logo />
       <div className="flex justify-end pe-3">

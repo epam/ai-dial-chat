@@ -24,6 +24,12 @@ export interface ProjectOutputsLabels {
   errorLabel?: string;
   /** Retry action label. Defaults to `'Retry'`. */
   retryLabel?: string;
+  /** Announced when the loading skeleton appears. Defaults to `'Loading outputs'`. */
+  loadingLabel?: string;
+  /** Empty-state title. Defaults to `'No outputs yet'`. */
+  emptyTitle?: string;
+  /** Empty-state description. Defaults to `"Outputs from this project's chats will appear here."`. */
+  emptyDescription?: string;
 }
 
 /**
@@ -65,6 +71,10 @@ export interface ProjectOutputsProps {
   onDownloadOutput?: (id: string) => void;
   /** Identity (`item.id ?? item.name`) of the selected output, retained under its legacy property name. No card is selected when unset. */
   selectedOutputName?: string;
+  /** Shows the loading skeleton while the first read is pending. Defaults to `false`. */
+  isLoading?: boolean;
+  /** Shows the Outputs heading and empty state after an empty read. Defaults to `false`. */
+  isEmptyStateShown?: boolean;
   /** Shows the error text, and the retry action when `onRetry` is set, instead of the cards; focus moves to the heading when it clears after a retry. Defaults to `false`. */
   hasError?: boolean;
   /** Called from the retry action of the error state; the action is hidden when omitted. */

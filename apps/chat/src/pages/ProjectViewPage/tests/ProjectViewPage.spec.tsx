@@ -7,7 +7,14 @@ import {
   type PublishHistoryEntryDto,
 } from '@epam/ai-dial-chat-api-client';
 import { triggerBrowserDownload } from '@epam/ai-dial-chat-hooks/utils';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -149,7 +156,6 @@ vi.mock(
       onChatCreateStart,
       onChatCreateFailed,
       outputs,
-      hasOutputs,
     }: {
       projectId: string;
       canEdit: boolean;
@@ -158,11 +164,9 @@ vi.mock(
       onChatCreateStart?: () => void;
       onChatCreateFailed?: () => void;
       outputs?: ReactNode;
-      hasOutputs?: boolean;
     }) => (
       <>
         <p>{`chats of ${projectId}, editable: ${String(canEdit)}`}</p>
-        <p>{`has outputs: ${String(hasOutputs)}`}</p>
         {outputs}
         <ul aria-label="chat rows">
           {conversations.items.map((item) => (
@@ -247,6 +251,10 @@ const openUnpublishMenuItem = async () =>
   within(await openMenu()).findByRole('menuitem', {
     name: ButtonsI18nKeys.Unpublish,
   });
+
+if (!document.elementFromPoint) {
+  document.elementFromPoint = () => null;
+}
 
 describe('ProjectViewPage', () => {
   beforeEach(() => {
@@ -974,13 +982,14 @@ describe('ProjectViewPage', () => {
 
   describe('context file preview', () => {
     const getCanvas = () => screen.getByLabelText('canvas');
-    const findCard = () =>
-      screen.findByRole('button', { name: ProjectsI18nKeys.ViewOpenFile });
+    const findFileRow = () =>
+      screen.findByRole('treeitem', { name: 'tickets.csv' });
 
     it('opens a context file in the canvas through the project file locator, not as a download', async () => {
       renderAt();
 
-      await userEvent.click(await findCard());
+      const row = await findFileRow();
+      await userEvent.click(within(row).getByText('tickets.csv'));
 
       await waitFor(() =>
         expect(getCanvas().textContent).toBe(`${PROJECT_ID}::tickets.csv`),
@@ -1000,25 +1009,44 @@ describe('ProjectViewPage', () => {
 
     it('marks the open file selected', async () => {
       renderAt();
-      const card = await findCard();
-      expect(card.getAttribute('aria-pressed')).toBe('false');
+      const row = await findFileRow();
+      expect(row.getAttribute('aria-selected')).toBe('false');
 
-      await userEvent.click(card);
+      await userEvent.click(within(row).getByText('tickets.csv'));
 
       await waitFor(() =>
-        expect(card.getAttribute('aria-pressed')).toBe('true'),
+        expect(row.getAttribute('aria-selected')).toBe('true'),
       );
     });
 
+    it.each(['Enter', ' '])(
+      'toggles a context-file preview from its tree row with %s',
+      async (key) => {
+        renderAt();
+        const row = await findFileRow();
+
+        fireEvent.keyDown(row, { key });
+        await waitFor(() =>
+          expect(getCanvas().textContent).toBe(`${PROJECT_ID}::tickets.csv`),
+        );
+        expect(row.getAttribute('aria-selected')).toBe('true');
+
+        fireEvent.keyDown(row, { key });
+
+        expect(getCanvas().textContent).toBe('closed');
+        expect(row.getAttribute('aria-selected')).toBe('false');
+      },
+    );
+
     it('stacks the Details panel under the chats while a file is open and restores it when the canvas closes', async () => {
       renderAt();
-      const card = await findCard();
+      const row = await findFileRow();
       const details = screen.getByRole('complementary', {
         name: ProjectsI18nKeys.ViewDetails,
       });
       expect(details.className).toContain('desktop:w-[488px]');
 
-      await userEvent.click(card);
+      await userEvent.click(within(row).getByText('tickets.csv'));
       await waitFor(() =>
         expect(details.className).not.toContain('desktop:w-[488px]'),
       );
@@ -1031,18 +1059,18 @@ describe('ProjectViewPage', () => {
       );
     });
 
-    it('closes the canvas when the card of the open file is activated again', async () => {
+    it('closes the canvas when the row of the open file is activated again', async () => {
       renderAt();
-      const card = await findCard();
+      const row = await findFileRow();
 
-      await userEvent.click(card);
+      await userEvent.click(within(row).getByText('tickets.csv'));
       await waitFor(() =>
         expect(getCanvas().textContent).toBe(`${PROJECT_ID}::tickets.csv`),
       );
-      await userEvent.click(card);
+      await userEvent.click(within(row).getByText('tickets.csv'));
 
       expect(getCanvas().textContent).toBe('closed');
-      expect(card.getAttribute('aria-pressed')).toBe('false');
+      expect(row.getAttribute('aria-selected')).toBe('false');
     });
 
     it('previews a file of a shared read-only project', async () => {
@@ -1051,12 +1079,50 @@ describe('ProjectViewPage', () => {
       );
       renderAt();
 
-      await userEvent.click(await findCard());
+      const row = await findFileRow();
+      await userEvent.click(within(row).getByText('tickets.csv'));
 
       await waitFor(() =>
         expect(getCanvas().textContent).toBe(`${PROJECT_ID}::tickets.csv`),
       );
     });
+  });
+
+  it('searches both branches and opens a nested output from the Details tree', async () => {
+    vi.mocked(listProjectArtifacts).mockResolvedValue({
+      items: [
+        { name: 'tickets.xlsx', path: 'analysis/tickets.xlsx', updatedAt: 1 },
+        { name: 'notes.pdf', path: 'analysis/notes.pdf', updatedAt: 0 },
+      ],
+    });
+    renderAt();
+
+    const tree = await screen.findByRole('tree', {
+      name: ProjectsI18nKeys.ViewProjectFiles,
+    });
+    const search = screen.getByRole('textbox', {
+      name: ProjectsI18nKeys.ViewProjectFilesSearch,
+    });
+    await userEvent.type(search, 'tickets');
+
+    expect(
+      within(tree).getByRole('treeitem', { name: 'tickets.csv' }),
+    ).toBeTruthy();
+    expect(
+      within(tree).queryByRole('treeitem', { name: 'notes.pdf' }),
+    ).toBeNull();
+    const output = await within(tree).findByRole('treeitem', {
+      name: 'tickets.xlsx',
+    });
+    expect(output.getAttribute('aria-level')).toBe('4');
+    fireEvent.keyDown(output, { key: 'Enter' });
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('canvas').textContent).toBe(
+        `${PROJECT_ID}::artifacts/analysis/tickets.xlsx`,
+      ),
+    );
+    expect(output.getAttribute('aria-selected')).toBe('true');
   });
 
   describe('outputs', () => {
@@ -1082,7 +1148,7 @@ describe('ProjectViewPage', () => {
         PROJECT_ID,
         expect.any(AbortSignal),
       );
-      const cards = within(region).getAllByRole('button', {
+      const cards = await within(region).findAllByRole('button', {
         name: ProjectsI18nKeys.ViewOpenFile,
       });
       expect(cards).toHaveLength(2);
@@ -1091,22 +1157,17 @@ describe('ProjectViewPage', () => {
       ).toBeNull();
     });
 
-    it('renders no Outputs section when the project has none', async () => {
+    it('shows the Outputs empty state after the project has loaded with no outputs', async () => {
       renderAt();
-      await screen.findByText(`chats of ${PROJECT_ID}, editable: true`);
-      await waitFor(() => expect(listProjectArtifacts).toHaveBeenCalled());
 
+      const region = await findOutputs();
       expect(
-        screen.queryByRole('region', { name: ProjectsI18nKeys.OutputsTitle }),
-      ).toBeNull();
-      expect(screen.getByText('has outputs: false')).toBeTruthy();
-    });
-
-    it('tells the Chats list that outputs are shown, so it drops the empty state', async () => {
-      vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
-      renderAt();
-
-      expect(await screen.findByText('has outputs: true')).toBeTruthy();
+        await within(region).findByText(ProjectsI18nKeys.OutputsEmpty),
+      ).toBeTruthy();
+      expect(
+        within(region).getByText(ProjectsI18nKeys.OutputsEmptyDescription),
+      ).toBeTruthy();
+      expect(within(region).queryByRole('list')).toBeNull();
     });
 
     it('announces a failed read and keeps the section and focus through Retry', async () => {
@@ -1118,13 +1179,19 @@ describe('ProjectViewPage', () => {
       const region = await findOutputs();
       /* The live region, not the visible aria-hidden copy, carries the announcement. */
       expect(
-        screen.getByText(ProjectsI18nKeys.OutputsError, {
+        await within(
+          screen.getByRole('region', {
+            name: ProjectsI18nKeys.ViewMainContent,
+          }),
+        ).findByText(ProjectsI18nKeys.OutputsError, {
           selector: '[role="status"]',
         }),
       ).toBeTruthy();
 
       await userEvent.click(
-        within(region).getByRole('button', { name: ButtonsI18nKeys.Retry }),
+        await within(region).findByRole('button', {
+          name: ButtonsI18nKeys.Retry,
+        }),
       );
 
       expect(
@@ -1151,7 +1218,11 @@ describe('ProjectViewPage', () => {
       vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
       renderAt();
 
-      expect(await findOutputs()).toBeTruthy();
+      expect(
+        await within(await findOutputs()).findByRole('button', {
+          name: ProjectsI18nKeys.ViewOpenFile,
+        }),
+      ).toBeTruthy();
     });
 
     it.each(['report.pdf', 'run-1/report.pdf'])(
@@ -1163,14 +1234,14 @@ describe('ProjectViewPage', () => {
         vi.mocked(listProjectArtifacts).mockResolvedValue(outputs(name));
         renderAt();
         const region = await findOutputs();
-        const outputCard = within(region).getByRole('button', {
+        const outputCard = await within(region).findByRole('button', {
           name: ProjectsI18nKeys.ViewOpenFile,
         });
         const detailsPanel = screen.getByRole('complementary', {
           name: ProjectsI18nKeys.ViewDetails,
         });
-        const contextCard = within(detailsPanel).getByRole('button', {
-          name: ProjectsI18nKeys.ViewOpenFile,
+        const [contextRow] = within(detailsPanel).getAllByRole('treeitem', {
+          name: 'report.pdf',
         });
 
         await userEvent.click(outputCard);
@@ -1192,7 +1263,7 @@ describe('ProjectViewPage', () => {
         await waitFor(() =>
           expect(outputCard.getAttribute('aria-pressed')).toBe('true'),
         );
-        expect(contextCard.getAttribute('aria-pressed')).toBe('false');
+        expect(contextRow.getAttribute('aria-selected')).toBe('false');
         expect(detailsPanel.className).not.toContain('desktop:w-[488px]');
         expect(triggerBrowserDownload).not.toHaveBeenCalled();
       },
@@ -1204,7 +1275,7 @@ describe('ProjectViewPage', () => {
       );
       renderAt();
       const region = await findOutputs();
-      const cards = within(region).getAllByRole('button', {
+      const cards = await within(region).findAllByRole('button', {
         name: ProjectsI18nKeys.ViewOpenFile,
       });
       expect(cards).toHaveLength(2);
@@ -1251,7 +1322,9 @@ describe('ProjectViewPage', () => {
       });
       renderAt();
       const region = await findOutputs();
-      expect(within(region).getAllByText('test_presentation')).toHaveLength(2);
+      expect(
+        await within(region).findAllByText('test_presentation'),
+      ).toHaveLength(2);
       expect(
         within(region).queryByText(`${prefix}/work/test_presentation`),
       ).toBeNull();
@@ -1266,7 +1339,7 @@ describe('ProjectViewPage', () => {
       const region = await findOutputs();
 
       await userEvent.click(
-        within(region).getByRole('button', {
+        await within(region).findByRole('button', {
           name: ProjectsI18nKeys.CreateContextDownload,
         }),
       );
@@ -1433,7 +1506,7 @@ describe('ProjectViewPage', () => {
     it('keeps the context search query through a refresh', async () => {
       const { watch } = await renderWatched();
       const search = screen.getByRole('textbox', {
-        name: ProjectsI18nKeys.ViewContextSearchAriaLabel,
+        name: ProjectsI18nKeys.ViewProjectFilesSearch,
       });
       await userEvent.type(search, 'tick');
       vi.mocked(getProject).mockResolvedValue(details({ etag: '"e2"' }));
@@ -1449,7 +1522,7 @@ describe('ProjectViewPage', () => {
       expect(
         (
           screen.getByRole('textbox', {
-            name: ProjectsI18nKeys.ViewContextSearchAriaLabel,
+            name: ProjectsI18nKeys.ViewProjectFilesSearch,
           }) as HTMLInputElement
         ).value,
       ).toBe('tick');

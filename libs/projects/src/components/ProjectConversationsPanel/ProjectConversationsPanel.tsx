@@ -32,6 +32,7 @@ const ProjectConversationsPanelComponent: FC<
   composer,
   outputs,
   hasOutputs = false,
+  isEmptyHeadingShown,
   items,
   isLoading = false,
   hasError = false,
@@ -259,6 +260,7 @@ const ProjectConversationsPanelComponent: FC<
           isLoadingMore={isLoadingMore}
           onLoadMore={onLoadMore}
           isEmptyStateShown={!hasOutputs}
+          isEmptyHeadingShown={isEmptyHeadingShown}
           onOpen={onOpen}
           onRename={onRename ? handleRenameRequest : undefined}
           onDelete={onDelete ? handleDeleteRequest : undefined}

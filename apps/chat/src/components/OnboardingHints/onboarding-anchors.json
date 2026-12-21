@@ -7,8 +7,8 @@
   },
   {
     "target": "new-chat",
-    "page": "Any page",
-    "element": "The New chat control: a sidebar link on desktop, a header button on mobile",
+    "page": "Any page with New chat visible. Open the drawer outside a regular conversation on mobile.",
+    "element": "The New chat control in the sidebar or the mobile header of a regular conversation",
     "lookup": "The first on-screen button or link named \"New chat\" anywhere on the page"
   },
   {

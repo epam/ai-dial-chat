@@ -264,6 +264,10 @@ import { cloneElement } from 'react';
 
 ### ProjectView
 
+Use the optional `filesContent` slot to render a host-owned files section in
+Details. When omitted, the Details panel renders the built-in context cards
+with their search, preview, and download props.
+
 A project's home page: a header with back (its arrow mirrored in RTL), the name (an `<h1>`, truncated with a tooltip), a Pin button (`IconPin` with `labels.pinLabel`, or a crossed-out `IconPin` with `labels.unpinLabel` while `isPinned`, still focusable while `isPinPending`), Share and Edit buttons with icons, and a ⋮ menu with Publish, Download and Delete (each with an icon), then a Details panel — an `<aside>` headed by an `<h2>`, a 488px column on the inline end on desktop framed only by an inline-start border (a top border when stacked under the header on mobile) — with the description, the instructions rendered as markdown, and the context: a search that filters and highlights the files and announces the match count, and one `AttachmentCard` per file. The view shows no capacity meter. On mobile, Pin, Share and Edit move into the ⋮ menu; Publish remains there at every width.
 
 When the host supplies `headerLeading` (any node, such as a toggle for its own side panel), it renders at the start of the header in place of the back button, and `onBack` is not called. The lib gives the node no label or behaviour of its own: the host names it and handles its activation.
@@ -345,7 +349,11 @@ import { ProjectView } from '@epam/ai-dial-projects';
 
 ### ProjectConversationList
 
-A project's conversations as a `<section>` named by its `<h2>` (`labels.title`; with no chats the heading is hidden and the section keeps the name through `aria-label`), with one row per item: a button named `labels.openLabel(title, authorName)` holding an `aria-hidden` status point (an outline when read, filled when unread; an item's `leading` node replaces it and an unread item then shows the dot at the row's end instead, which its `trailing` node replaces) and the title truncated with a tooltip. When `onRename` or `onDelete` is given, each row also has a ⋮ menu (`labels.moreActionsLabel(title)`) with those items — a dropdown, or on a phone a bottom sheet closed by `labels.closeLabel` (default `'Close'`) — shown on `desktop` only while the row is hovered or focused or the menu is open (always on `mobile`); without both it is read-only and rows only open. Exactly one state renders — loading, error with Retry, the empty state, or the rows — and the loading, error and empty states are a `role="status"` region. With `hasMore` and `onLoadMore`, a See more link button (`labels.loadMoreLabel`, default `'See more'`) follows the rows and is disabled while `isLoadingMore`. With `isEmptyStateShown={false}` (default `true`) an empty list renders nothing instead of the empty state. The lib loads nothing: the host passes the rows and handles the callbacks.
+Loading uses the kit's icon-and-text `SkeletonListRows` recipe, with its width
+rhythm and alternating tones. A timed crossfade reveals rows, errors or the
+empty state only after the skeleton's minimum display time finishes.
+
+A project's conversations as a `<section>` named by its `<h2>` (`labels.title`; set `isEmptyHeadingShown` to keep the heading above the empty state), with one row per item: a button named `labels.openLabel(title, authorName)` holding an `aria-hidden` status point (an outline when read, filled when unread; an item's `leading` node replaces it and an unread item then shows the dot at the row's end instead, which its `trailing` node replaces) and the title truncated with a tooltip. When `onRename` or `onDelete` is given, each row also has a ⋮ menu (`labels.moreActionsLabel(title)`) with those items — a dropdown, or on a phone a bottom sheet closed by `labels.closeLabel` (default `'Close'`) — shown on `desktop` only while the row is hovered or focused or the menu is open (always on `mobile`); without both it is read-only and rows only open. The list has a timed loading skeleton, an error with Retry, and an illustrated empty state. A live region announces loading, errors, and empty results. With `hasMore` and `onLoadMore`, a See more link button (`labels.loadMoreLabel`, default `'See more'`) follows the rows and is disabled while `isLoadingMore`. With `isEmptyStateShown={false}` (default `true`) an empty list renders nothing instead of the empty state. The lib loads nothing: the host passes the rows and handles the callbacks.
 
 ```tsx
 import { ProjectConversationList } from '@epam/ai-dial-projects';
@@ -370,8 +378,8 @@ import { ProjectConversationList } from '@epam/ai-dial-projects';
     loadingLabel: 'Loading chats',
     errorLabel: 'Could not load the chats',
     retryLabel: 'Retry',
-    emptyTitle: 'No outputs or chats yet',
-    emptyDescription: 'Your outputs and chats will appear here once started.',
+    emptyTitle: 'No chats yet',
+    emptyDescription: 'Chats from this project will appear here.',
     loadMoreLabel: 'See more',
   }}
 />;
@@ -395,7 +403,7 @@ An item with `isUnread: true` shows its title in `unreadRowTitleClassName` and a
 
 ### ProjectConversationsPanel
 
-A project's chat column for `ProjectView.mainContent`: the host's chat input (`composer`, any node), then the host's `outputs` node (any node, typically `ProjectOutputs`; nothing renders in its place when it is unset), then `ProjectConversationList`; `hasOutputs` (default `false`) tells it that `outputs` shows content, so an empty list drops its "No outputs or chats yet" state, plus the rename dialog (a labelled input seeded with the title, an inline error for an empty name, Cancel and Save buttons, Enter to save, the trimmed value sent to `onRename`) and the delete confirmation. `hasMore`, `isLoadingMore` and `onLoadMore` pass through to the list, and so do `listTypography` and `listColors` (as its `typography` and `colors`). A rename or delete dialog whose row disappears from `items` (a live refresh) closes, and focus moves to the list. Both dialogs return focus to the row's ⋮ trigger when they close; after a delete, whose row is gone, focus moves to the row now in its place, the one before it, or the list. They stay open, and cannot be closed, while the host's promise is pending, and stay open while it rejects, so the host only reports the failure. With `onGenerateTitle` (`(id) => Promise<string>`), the rename dialog also shows a sparkles button (`labels.renameWithAiLabel`, default `'Rename with AI'`) that fills the input with the returned title without saving it; a rejection shows `labels.renameWithAiError` (default `'Could not generate a name. Try again.'`), and a late answer after the dialog closed or reopened is ignored. Omitting `onGenerateTitle` hides the button. Omitting `onRename` and `onDelete` makes it read-only.
+A project's chat column for `ProjectView.mainContent`: the host's chat input (`composer`, any node), then the host's `outputs` node (any node, typically `ProjectOutputs`; nothing renders in its place when it is unset), then `ProjectConversationList`; `isEmptyHeadingShown` keeps the Chats heading above its empty state. Hosts that suppress the Chats empty state when outputs exist can use `hasOutputs` (default `false`). The panel also renders the rename dialog (a labelled input seeded with the title, an inline error for an empty name, Cancel and Save buttons, Enter to save, the trimmed value sent to `onRename`) and the delete confirmation. `hasMore`, `isLoadingMore` and `onLoadMore` pass through to the list, and so do `listTypography` and `listColors` (as its `typography` and `colors`). A rename or delete dialog whose row disappears from `items` (a live refresh) closes, and focus moves to the list. Both dialogs return focus to the row's ⋮ trigger when they close; after a delete, whose row is gone, focus moves to the row now in its place, the one before it, or the list. They stay open, and cannot be closed, while the host's promise is pending, and stay open while it rejects, so the host only reports the failure. With `onGenerateTitle` (`(id) => Promise<string>`), the rename dialog also shows a sparkles button (`labels.renameWithAiLabel`, default `'Rename with AI'`) that fills the input with the returned title without saving it; a rejection shows `labels.renameWithAiError` (default `'Could not generate a name. Try again.'`), and a late answer after the dialog closed or reopened is ignored. Omitting `onGenerateTitle` hides the button. Omitting `onRename` and `onDelete` makes it read-only.
 
 ```tsx
 import { ProjectConversationsPanel } from '@epam/ai-dial-projects';
@@ -419,8 +427,8 @@ import { ProjectConversationsPanel } from '@epam/ai-dial-projects';
       loadingLabel: 'Loading chats',
       errorLabel: 'Could not load the chats',
       retryLabel: 'Retry',
-      emptyTitle: 'No outputs or chats yet',
-      emptyDescription: 'Your outputs and chats will appear here once started.',
+      emptyTitle: 'No chats yet',
+      emptyDescription: 'Chats from this project will appear here.',
     },
     renameTitle: 'Rename chat',
     renameInputLabel: 'Chat name',
@@ -445,8 +453,8 @@ A project's outputs, the files the agents of its chats saved under the project's
 - **Identity and opening.** `name` is the displayed filename; optional `id` is opaque identity (defaults to `name`) used for keys and `onOpenOutput`. `selectedOutputName` selects by that same identity (`aria-pressed`), retaining the existing prop name and name-only fallback. Equal filenames can have distinct ids. Each card is named `labels.openOutputLabel(name, id?)` (default `` `Preview ${name}` ``); the host may include identity context in that accessible label without changing visible names.
 - **Downloading.** When `onDownloadOutput` is set, each card shows a download button named `labels.downloadOutputLabel(name, id?)` (default `` `Download ${name}` ``) that calls `onDownloadOutput` with the card's identity (`id ?? name`) without opening the file.
 - **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing itself; the host decides.
-- **Empty.** When `items` is empty and `hasError` is `false`, it renders no section, only an empty visually hidden live region, so render it unconditionally and let it decide.
-- **Error.** `hasError` shows `labels.errorLabel` (default `'Could not load outputs'`), announced through that always-mounted live region, plus a Retry button (`labels.retryLabel`, default `'Retry'`) when `onRetry` is set. When `hasError` clears after Retry, focus moves to the section heading.
+- **Loading and empty states.** Pass the request flag as `isLoading` to show the timed card skeleton. Its minimum display time and crossfade apply to successful, empty and failed reads. Enable `isEmptyStateShown` to render the Outputs heading and illustrated empty state after an empty read. Set `labels.loadingLabel`, `labels.emptyTitle`, and `labels.emptyDescription` for translations. The empty section is hidden by default.
+- **Error.** Once the loading skeleton finishes, `hasError` shows `labels.errorLabel` (default `'Could not load outputs'`), announced through that always-mounted live region, plus a Retry button (`labels.retryLabel`, default `'Retry'`) when `onRetry` is set. After Retry succeeds and its content is ready, focus moves to the section heading.
 
 ```tsx
 import { ProjectOutputs } from '@epam/ai-dial-projects';

@@ -471,7 +471,10 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
               onChange={addFiles}
               onReject={addFiles}
               errorText={dropZoneError || undefined}
-              className={styles.dropZone}
+              className={mergeClasses(
+                'min-h-[164px] gap-4 rounded-lg px-6 py-9',
+                styles.dropZone,
+              )}
             />
             {/* Mounted before a host context error arrives, so it is announced; the drop zone shows it. Client rejections go through the status region. */}
             <LiveRegion

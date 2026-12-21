@@ -1,6 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import type {
   ProjectOutputItem,
   ProjectOutputsProps,
@@ -37,6 +41,88 @@ describe('ProjectOutputs', () => {
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('holds the Outputs empty state until the loading skeleton is finished', () => {
+    vi.useFakeTimers();
+    const props = { items: [], onOpenOutput: vi.fn(), isEmptyStateShown: true };
+
+    try {
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(<ProjectOutputs {...props} isLoading />),
+        settle: ({ rerender }) => rerender(<ProjectOutputs {...props} />),
+        loadingLabel: 'Loading outputs',
+        querySettled: () => screen.queryByText('No outputs yet'),
+        crossfade: true,
+      });
+      expect(screen.getByRole('region', { name: 'Outputs' })).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toContain(
+        'No outputs yet',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('holds a failed Outputs read until the skeleton finishes and announces the error once', () => {
+    vi.useFakeTimers();
+    const props = { items: [], onOpenOutput: vi.fn(), onRetry: vi.fn() };
+    const errorLabel = 'Could not load outputs';
+
+    try {
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(<ProjectOutputs {...props} isLoading />),
+        settle: ({ rerender }) =>
+          rerender(<ProjectOutputs {...props} hasError />),
+        loadingLabel: 'Loading outputs',
+        querySettled: () => screen.queryByRole('button', { name: 'Retry' }),
+        crossfade: true,
+      });
+      const announcement = screen.getByRole('status');
+      expect(announcement.textContent).toBe(errorLabel);
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a previous Outputs error hidden while its retry is loading', () => {
+    vi.useFakeTimers();
+    const props = { items: [], onOpenOutput: vi.fn(), onRetry: vi.fn() };
+
+    try {
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          render(<ProjectOutputs {...props} isLoading hasError />),
+        settle: ({ rerender }) =>
+          rerender(<ProjectOutputs {...props} hasError />),
+        loadingLabel: 'Loading outputs',
+        querySettled: () => screen.queryByRole('button', { name: 'Retry' }),
+        crossfade: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows a fast Outputs failure without flashing or announcing loading', () => {
+    vi.useFakeTimers();
+    const props = { items: [], onOpenOutput: vi.fn(), onRetry: vi.fn() };
+
+    try {
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => render(<ProjectOutputs {...props} isLoading />),
+        settle: ({ rerender }) =>
+          rerender(<ProjectOutputs {...props} hasError />),
+        loadingLabel: 'Loading outputs',
+        querySettled: () => screen.queryByRole('button', { name: 'Retry' }),
+      });
+      expect(screen.getByRole('status').textContent).toBe(
+        'Could not load outputs',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders a section named by its Outputs heading', () => {

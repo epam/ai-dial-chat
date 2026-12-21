@@ -734,8 +734,10 @@ describe('ProjectCreateForm', () => {
 
       await userEvent.upload(getDropzoneInput(), makeFile('c.csv', 800_000));
 
-      expect(getDropzoneError()?.textContent).toBe(
-        'c.csv: not enough capacity',
+      await waitFor(() =>
+        expect(getDropzoneError()?.textContent).toBe(
+          'c.csv: not enough capacity',
+        ),
       );
       expect(props.onContextFilesChange).not.toHaveBeenCalled();
     });
@@ -918,10 +920,10 @@ describe('ProjectCreateForm', () => {
       renderForm();
 
       await userEvent.upload(getDropzoneInput(), makeFile('c.csv', 2_000_000));
-      expect(getDropzoneError()).toBeTruthy();
+      await waitFor(() => expect(getDropzoneError()).toBeTruthy());
       await userEvent.upload(getDropzoneInput(), makeFile('d.csv', 10));
 
-      expect(getDropzoneError()).toBeNull();
+      await waitFor(() => expect(getDropzoneError()).toBeNull());
     });
 
     it('shows a host context error as the drop zone error and announces it', () => {

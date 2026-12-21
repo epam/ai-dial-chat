@@ -15,6 +15,9 @@ describe('useProjectOutputsLabels', () => {
       showLessLabel: ButtonsI18nKeys.ShowLess,
       errorLabel: ProjectsI18nKeys.OutputsError,
       retryLabel: ButtonsI18nKeys.Retry,
+      loadingLabel: ProjectsI18nKeys.OutputsLoading,
+      emptyTitle: ProjectsI18nKeys.OutputsEmpty,
+      emptyDescription: ProjectsI18nKeys.OutputsEmptyDescription,
     });
     expect(result.current.seeAllLabel?.(9)).toBe(
       ProjectsI18nKeys.OutputsSeeAll,
