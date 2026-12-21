@@ -21,7 +21,7 @@ class TestMetricReader extends MetricReader {
  * `http-metrics.ts` calls `metrics.getMeter(...)` once at module scope, binding to whichever
  * MeterProvider is globally registered at that exact moment (the OTel API resolves the global
  * provider at call time, not lazily on each `.record()`) — exactly like production, where
- * `otel-sdk.ts` registers the real provider as `main.ts`'s first import, before the module graph
+ * `otel-sdk.ts` registers the real provider from `main.ts`'s only static import, before the module graph
  * reaches this file. So the test registers its in-memory reader first, then dynamically imports
  * `http-metrics.ts` to reproduce that same ordering; a static top-level import here would bind
  * the shared histogram to the API's default no-op meter instead.

@@ -425,7 +425,7 @@ setting is read at Core startup, so restart DIAL Core after changing it.
 | `MANAGED_CONFIG_MAX_STALENESS_SECONDS`       | — (no default)                     | Required unless the mode is `off`. How long a snapshot stays usable after its last successful verification (not after its publication). Beyond it, managed values fall back to explicit ENV or the registry default and active managed features are `false`. Integer from 3 × `MANAGED_CONFIG_REFRESH_INTERVAL_SECONDS` to 86400; an operator decision (900 is a reasonable dev starting point).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `MANAGED_CONFIG_REFRESH_INTERVAL_SECONDS`    | `60`                               | Seconds between runtime reads of each instance after a success (plus up to 10 % jitter); failures back off by doubling up to five intervals. Integer 15–3600. Core load is pods × instances ÷ interval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `MANAGED_CONFIG_CLIENT_REFRESH_SECONDS`      | `120`                              | The interval a visible browser tab refreshes client config at, sent as `metadata.nextRefreshAt` in `active` mode (clipped to the next availability boundary and staleness expiry). Integer 30–900.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `MANAGED_CONFIG_ACTIVE_KEYS`                 | — (none)                           | Comma-separated registry keys whose managed value or policy applies in `active` mode; there each must be a managed key of the current schema, or startup fails naming it. Outside `active` the list is ignored with a startup warning, so changing only the mode rolls back. The four `ui.celebrationDelivery.*` keys are listed or removed together; in `active` mode a list with only some of them fails startup naming the missing ones, so roll them back as a set. Every other key keeps its environment behavior. An explicit ENV variable still wins for a value; remove it to let the managed value apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `MANAGED_CONFIG_ACTIVE_KEYS`                 | — (none)                           | Comma-separated registry keys whose managed value or policy applies in `active` mode; there each must be a managed key of the current schema, or startup fails naming it. Outside `active` the list is ignored with a startup warning, so changing only the mode rolls back. The four `ui.celebrationDelivery.*` keys are listed or removed together; in `active` mode a list with only some of them fails startup naming the missing ones, so roll them back as a set. `accountMenu.applications` and `accountMenu.resources` follow the same rule. Every other key keeps its environment behavior. An explicit ENV variable still wins for a value; remove it to let the managed value apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `MANAGED_CONFIG_ENVIRONMENT`                 | —                                  | Optional. When set, a snapshot whose recorded `environment` differs is rejected. Lowercase identifier.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `CUSTOM_CORE_API_CONFIG`                     | — (disabled)                       | Server-only allowlist of exact Core paths (GET, or a configured POST/PUT/DELETE) exposed through `/api/v1/custom-api/:operationId`. Unset, empty, or whitespace-only disables the bridge entirely. See [Custom Core API operations](#custom-core-api-operations).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `CONTENT_SOURCES_CONFIG`                     | — (no sources)                     | Server-only registry of GitHub/GitLab Markdown sources served through `/api/v1/content-sources/:sourceId`. Unset or empty means every id answers 404. Invalid values fail startup. See [Content sources](#content-sources).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -467,8 +467,8 @@ setting is read at Core startup, so restart DIAL Core after changing it.
 | `PROJECTS_ENABLED_ROLES`                     | —                                  | Comma-separated roles allowed to use the feature above when it is enabled. Unset or empty means unrestricted (all authenticated users).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `PROJECT_CONTEXT_MAX_FILES`                  | `100`                              | Maximum context files after create or edit, including retained files. Published as `config.projectContextMaxFiles`. Exceeding the limit returns `400 too-many-files`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `PROJECT_ARCHIVE_READ_MAX_BYTES`             | `67108864`                         | Maximum ZIP bytes buffered per project snapshot. Allow space for context, manifest, conversations, artifacts and ZIP overhead. Up to four snapshot reads run concurrently per process.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `PROJECT_CONTEXT_FILE_MAX_BYTES`             | `1048576`                          | Maximum size (bytes) of one context file in `POST /api/v1/projects`, also sent to the browser as `config.projectContextFileMaxBytes`. Multer aborts a larger part mid-stream with `413` and `code: file-too-large`. Keep it at or below DIAL Core's `complexResource.types.projects.maxFileSizeBytes` (built-in 5 MiB).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `PROJECT_CONTEXT_TOTAL_MAX_BYTES`            | `10485760`                         | Maximum combined size (bytes) of a project's context files — the New project form's capacity — also sent as `config.projectContextTotalMaxBytes`. Over it, create answers `413` with `code: capacity-exceeded`. Must be at least `PROJECT_CONTEXT_FILE_MAX_BYTES` and at most `PROJECT_ARCHIVE_READ_MAX_BYTES - 1048576` (1 MiB reserved for `PROJECT.md`), or boot fails. Keep it at or below Core's `maxTotalBytes` for projects (built-in 64 MiB).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `PROJECT_CONTEXT_FILE_MAX_BYTES`             | `5242880`                          | Maximum size (bytes) of one context file in `POST /api/v1/projects`, also sent to the browser as `config.projectContextFileMaxBytes`. Multer aborts a larger part mid-stream with `413` and `code: file-too-large`. The default, 5 MiB, equals DIAL Core's built-in `complexResource.types.projects.maxFileSizeBytes`. It must not exceed the value Core uses.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `PROJECT_CONTEXT_TOTAL_MAX_BYTES`            | `66060288`                         | Maximum combined size (bytes) of a project's context files — the New project form's capacity — also sent as `config.projectContextTotalMaxBytes`. Over it, create answers `413` with `code: capacity-exceeded`. Must be at least `PROJECT_CONTEXT_FILE_MAX_BYTES` and at most `PROJECT_ARCHIVE_READ_MAX_BYTES - 1048576` (1 MiB reserved for `PROJECT.md`), or boot fails. The default, 63 MiB, leaves that 1 MiB below Core's built-in `maxTotalBytes` for projects (64 MiB). It must not exceed the value Core uses.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `PROJECT_CONTEXT_ALLOWED_EXTENSIONS`         | `csv,pdf,xlsx`                     | Comma-separated context file extensions (trimmed, lower-cased, leading `.` stripped; each must match `^[a-z0-9]{1,16}$`, or boot fails), also sent as `config.projectContextAllowedExtensions`. `csv`, `pdf` and `xlsx` are also checked against their content signature; any other configured extension is checked by extension only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `SCHEDULER_APP_ID`                           | —                                  | DIAL Core application id of the DIAL Scheduler routed deployment, used to build the `/v1/deployments/applications/{id}/route/v1/schedules` upstream path for the `/api/v1/scheduled-tasks*` endpoints. Required only when `features.scheduledTasksEnabled` is used; if unset, those endpoints fail fast with `503`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `SCHEDULER_SERVICE_ID`                       | —                                  | Upstream `service_id` sent to DIAL Scheduler on schedule create/update. Required only when `features.scheduledTasksEnabled` is used; if unset, create/update fail fast with `503` (list/get are unaffected).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -841,7 +841,7 @@ or a different `AUTH_COOKIE_SECURE` flipping the `__Host-` prefix), those cookie
 are never sent to the browser's own expiry logic by anything in this app — the
 service that originally set them is gone, so nothing will ever clear them
 unless this one does. List their exact names in `AUTH_LEGACY_COOKIE_NAMES`
-(comma-separated); a global middleware in `main.ts` checks every incoming
+(comma-separated); a global middleware in `bootstrap.ts` checks every incoming
 request for them and, only when one is actually present, responds with a
 `Max-Age=0` `Set-Cookie` to expire it. Leave it unset once no client still
 carries the old cookies.
@@ -860,6 +860,9 @@ npm run start:api          # same as: npm exec nx serve chat-api
 npm run start:api:dev
 ```
 
+`webpack.hmr.config.js` rebuilds the ES module bundle `dist/app.mjs` on every change and restarts
+the process through the same launcher `dist/main.js` that production uses.
+
 **Start both the frontend and the API:**
 
 ```bash
@@ -873,7 +876,14 @@ npm run build && npm run build:api
 ```
 
 Output lands in `apps/chat-api/dist/` (and `apps/chat/dist/` for the frontend it
-serves); run it with `node apps/chat-api/dist/main.js`.
+serves); run it with `node apps/chat-api/dist/main.js`. `main.js` is a small CommonJS
+launcher (`apps/chat-api/launcher/main.js`) that registers the OpenTelemetry ESM loader hook and
+then imports the native ES module bundle `app.mjs`. `app.mjs` starts the OpenTelemetry SDK and
+only then loads the application chunk `bootstrap.mjs` (`src/bootstrap.ts`), so Nest, Express and
+the HTTP clients load after the SDK. Always start `main.js`. Running `app.mjs` directly boots, and packages that load Node's
+`http`/`https` through `require` are still instrumented, but packages loaded as ES modules that
+import them (for example `jose`'s `node:https`) are not, so their outbound calls lose client
+spans, `traceparent` and metrics. That mode is unsupported.
 
 The API will be available at:
 
@@ -900,7 +910,7 @@ Interactive API documentation is available at `/api/docs` when the application i
 
 ## API Endpoints
 
-Business endpoints are URI-versioned: `main.ts` sets a global `api` prefix and
+Business endpoints are URI-versioned: `bootstrap.ts` sets a global `api` prefix and
 enables `VersioningType.URI`, so a controller declared as
 `@Controller({ path: 'conversations', version: '1' })` resolves to
 `/api/v1/conversations`. Infrastructure endpoints (health) are unversioned by
@@ -1046,10 +1056,19 @@ authorizes each call with the caller's token. All of them are gated by
 | `GET /api/v1/projects/:id`                     | `getProject`              | Name, description, instructions, context files with sizes, `etag`, `contentVersion`, `conversationCount`, `source`, `canEdit` and `canManage`                                                                                                                                                                                          |
 | `GET /api/v1/projects/:id/archive`             | `downloadProject`         | Streams Core's ZIP as an attachment                                                                                                                                                                                                                                                                                                    |
 | `GET /api/v1/projects/:id/files/:fileName`     | `downloadProjectFile`     | Streams `context/{fileName}` as an attachment with `X-Content-Type-Options: nosniff`; a `text/html` file is `inline` under the sandboxed HTML-preview CSP                                                                                                                                                                              |
-| `GET /api/v1/projects/:id/artifacts`           | `listProjectArtifacts`    | Lists the files directly under `artifacts/`, where the agents of the project's chats save their outputs, newest first; any reader may call it                                                                                                                                                                                          |
+| `GET /api/v1/projects/:id/artifacts`           | `listProjectArtifacts`    | Lists visible files recursively under `artifacts/`, excluding dotfiles and hidden-folder contents, newest first. Basename `name` is for display; full relative `path` is for identity/downloads; any reader may call it                                                                                                                |
 | `GET /api/v1/projects/:id/artifacts/:fileName` | `downloadProjectArtifact` | Streams `artifacts/{fileName}` as an attachment with `X-Content-Type-Options: nosniff` (a `text/html` output is `inline` under the sandboxed HTML-preview CSP); any reader may call it. `:fileName` is a path relative to `artifacts/` encoded into one segment (`run-1%2Fdata.csv`), and the download is named after its last segment |
 | `PUT /api/v1/projects/:id`                     | `updateProject`           | One atomic save; a different `name` then moves the project                                                                                                                                                                                                                                                                             |
 | `DELETE /api/v1/projects/:id`                  | `deleteProject`           | Conditional delete, then removes the caller's pin                                                                                                                                                                                                                                                                                      |
+
+The artifact listing is flat: `name` is the file basename for display, and
+`path` is its full location relative to `artifacts/` for identity/downloads.
+This BFF always emits `path`; its optional client typing supports older servers
+through `path ?? name`. Upgrade nested-output consumers alongside the BFF.
+A file is excluded when a path segment starts with `.`, including dotfiles and
+files inside hidden folders at any depth. Filtering is limited to this list:
+it does not remove stored files or change explicit authorized downloads, ZIP
+archive downloads, or project-save preservation.
 
 For 500 context files, 10 MiB per file and 100 MiB of context, use these chat-api settings:
 
@@ -1786,11 +1805,13 @@ When it lists more, the keys are its first 10 names other than `other`, plus `ot
 place that label frees goes to the next client only when that one has spend, so fewer than 10 can be named. A
 key with no spend and no requests that day is omitted, so a day without usage reads `{}`, and the values add up to the
 day's `spend` up to rounding. `unknown` covers the rows without an enrichment value. ADAS's join gives such a row an
-empty client type, never NULL; a NULL value or a literal `unknown` label, which the recommended catalog never
-produces, would count in `other` per day while the top level counts it in `unknown`. A per-day query that fails leaves out `byClient` and every `daily[].byClient`
-together, with one `warn` line, and the history stays available; a malformed per-day row makes it `unavailable`, as
-any malformed row does. The response is
-`Cache-Control: private, no-store` and is never cached by the BFF.
+empty client type, never NULL; on the usage log a NULL value or a literal `unknown` label, which the recommended catalog
+never produces, would count in `other` per day while the top level counts it in `unknown`. On the hourly rollup one query
+reads the client types of every day, and the window's are their sums, so both count it in `unknown`, unless that query
+fills its page and the client types are read as on the usage log. A client query that fails leaves out `byClient` and
+every `daily[].byClient` together, with one `warn` line, and the history stays available; a malformed row makes it
+`unavailable`, as any malformed row does. The response is `Cache-Control: private, no-store` and is never cached by the
+BFF.
 
 **Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
 (`analytics.collectFailedRequests`, epam/ai-dial-core#2320), and ADAS ingests them as they are. Those rows carry no
@@ -1827,14 +1848,26 @@ application's own usage report is never added on top of its models', and on an i
 reads zero. A row whose provider reported no cache counters adds its `prompt` and nothing else, so the hit rate is a
 lower bound. `cacheCreation` is `0` for rows written by DIAL Core older than 0.47.
 
-The sums come from one more single-row query, sent with the client split once the schema read shows the five columns
-it names. Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
+The sums come from one more single-row query, sent beside the client query once the schema read shows the columns it
+names (five on the usage log, three on the hourly rollup). Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
 column is hidden from the caller, when the schema read or the query fails, or when its row is malformed.
 
-**ADAS work per request.** A history request makes no retries and at most seven ADAS calls (eight with
-`ANALYTICS_BUDGET_BREAKDOWN=root`, nine with `root_nested`), in at most three sequential steps:
+**ADAS work per request.** A history request makes no retries and keeps at most four ADAS calls in flight. On the hourly
+rollup it makes at most four calls (five with `ANALYTICS_BUDGET_BREAKDOWN=root_nested`) in two sequential steps:
 
-- the schema read;
+- the schema read of `user_usage_hourly`;
+- together, the rows by UTC day and group (the root, or the deployment for a budget in `model`), the rows by UTC day and
+  client type, the token totals and, in `root_nested`, the rows by root and deployment. The BFF adds up the daily totals,
+  the ranking, the top 10 per day, `other` and `unattributed` from these rows.
+
+Each of these row queries asks for at most 1000 rows, the most ADAS answers. When one comes back full, rows may be missing
+and none of them is used: the separate queries listed below for the usage log answer for that part, with one `log` line.
+That is at most twelve calls in four steps. On both sources `byClient` lists at most 100 client types.
+
+On the usage log a request makes, after the schema read of `user_usage_hourly`, at most seven calls (eight with `root`,
+nine with `root_nested`) in at most three further steps:
+
+- the schema read of `dial_usage_log`;
 - the daily totals, the ranking, the client split and the token totals;
 - the per-day split of the top 10, plus, in a root breakdown, the rows without a root and, in `root_nested`, the
   models behind each root; and, once the client split has answered, the per-day split of its top 10 client types
@@ -1848,12 +1881,13 @@ columns `budget_cost_object`, `budget_policy`, `budget_outcome` from ai-dial-ana
 Core charged the budget. A call that failed after the budget check keeps the `paid` outcome but has no price, so it
 counts as a request and adds no spend. A call that spending limits refused has another outcome and is not counted.
 `requests` then counts those model calls, and `byModel` lists the models (including
-models an application called), not root deployments. `byClient` classifies each paid model call from its own request
-headers, so a model call made by an application may count toward that application's client rather than the client
-the user called the application from. Rows written
+models an application called), not root deployments. On `dial_usage_log`, `byClient` classifies each paid model call from
+its own request headers, so a model call made by an application may count toward that application's client rather than
+the client the user called the application from. On a `user_usage_hourly` that lists `root_client_type`, it counts
+under the client that started the request instead, so the same budget's `byClient` can differ between the two sources;
+its sum does not. Rows written
 before Core logged the budget carry none and are not counted. In `shadow` mode the paid budget is the one Core would
-have charged. A budget's sessions (the sessions route) still count only priced calls, so they can show fewer requests
-than its history.
+have charged. A budget's sessions (the sessions route) count the same paid calls, failed ones included.
 
 **One budget instance.** A policy path does not identify a budget over time: when an administrator points an assignment
 at another policy, DIAL Core's spend counter carries on, but `costObject` with `policy` finds only the calls made under
@@ -1864,18 +1898,19 @@ or which have no assignment and whose `budget_policy` is that id: a self-applyin
 instance id is its policy path. Everything else is as for `costObject` with `policy`. The response echoes
 `budget: { budget }` (with `breakdown` on this route), without `costObject` and `policy`.
 
-`budget_assignment` is a column of its own to grant, and has three limits:
+`budget_assignment` is a column of its own to grant, and has two limits:
 
 - **It can exist and be empty.** Where ADAS sets `SYNC_SENSITIVE_COLUMNS` without it, every row holds `NULL`, and the
   figures are wrong in both directions, with `available: true` and no error. The history of an assignment is empty or
   almost empty. The history of a self-applying policy can be too high: DIAL Core also accepts an assignment of such a
   policy, and without its id that assignment's calls count as the policy's own. chat-api cannot detect either. Check the setting before granting the column (prerequisite 4 below). Without the grant the answer is
   `budget_unsupported`, and a client can fall back to `costObject` with `policy`.
-- **Without it in the rollup, a history is read from the log.** Where `user_usage_hourly` is used but has no
-  `budget_assignment` (epam/ai-dial-analytics#133), a history by `budget` scans `dial_usage_log`, which is slow for a
-  month, and logs one `debug` line naming the column. A client should switch to `budget` there only once the rollup has it.
-- **Old rollup hours have no assignment.** Until the hours the rollup wrote before it had the column are rebuilt, they are
-  missing from an assignment's history, and can add an assignment's calls to a self-applying policy's. Grant the column there only after that (prerequisite 11 below).
+- **A rollup table created before the catalog had it.** The rollups of epam/ai-dial-analytics#134 have
+  `budget_assignment` (`''` for none), and a table imported from it computes every hour and day from the start of the
+  log. A `user_usage_hourly` created by hand before that may lack the column, so a history by `budget` scans
+  `dial_usage_log`, slow for a month, with one `debug` line naming it; or it may hold hours written before it had the
+  column, which are missing from an assignment's history and can add an assignment's calls to a self-applying policy's.
+  Rebuild such a table, or delete it and import it again, before granting the column (prerequisite 11 below).
 
 **Breakdown of a budget.** `ANALYTICS_BUDGET_BREAKDOWN` (server-only, read at startup) decides how a budget's paid model
 calls are grouped. The user's whole history ignores it, and every budget response echoes it as `budget.breakdown`.
@@ -1884,15 +1919,16 @@ calls are grouped. The user's whole history ignores it, and every budget respons
 - `root`: they name the deployment or route the user called, DIAL Core's `root_deployment`, which every row of one
   request carries (epam/ai-dial-core#2419; the DIAL Analytics column comes from epam/ai-dial-analytics#107). Spend is
   still the sum of `deployment_price`, and `requests` counts the paid model calls under each root. `byModel` lists the
-  top 10 roots, then `other`, then one `unattributed` entry for the paid calls whose rows have no root, which a
-  separate per-day query reads. `unattributed` is never folded into a named root or into `other`. In this mode a real
+  top 10 roots, then `other`, then one `unattributed` entry for the paid calls whose rows have no root, which on
+  the usage log a separate per-day query reads. `unattributed` is never folded into a named root or into `other`. In this mode a real
   root named `other` or `unattributed` is never listed by name: it counts in `other`, which then exists, so both names
   always mean the remainder and the calls without a root.
 - `root_nested`: as `root`, and every named root also has `servedBy`: the models that served its paid calls, by spend
   descending, then requests descending, then name. `other` and `unattributed` have none, and `daily[].byModel` stays
   keyed by roots. Each `servedBy` spend is rounded on its own, so the exact sums equal the root's while the rounded
-  values may differ from it by up to 0.0000005 per entry. The served-by query runs after the ranking, so calls
-  ingested in between can make a `servedBy` sum slightly above its root. That query reads at most 1000 (root, model)
+  values may differ from it by up to 0.0000005 per entry. On the usage log the served-by query runs after the ranking, so
+  calls ingested in between can make a `servedBy` sum slightly above its root. On the hourly rollup both are read at the
+  same time, so a refresh in between can also leave it slightly below. The served-by query reads at most 1000 (root, model)
   pairs for the top roots. Only when it returns that many may the lowest-spend pairs be cut: a root whose listed models
   then sum below its own figures ends its `servedBy` with an `other` entry holding the difference, into which a real
   model named `other` is folded. Below the limit every model is listed and no `other` is added.
@@ -1937,8 +1973,8 @@ that enabled budget logging recently `previous` reads low. In `shadow` mode the 
 charged. Money is exact in transit and rounded once to 6 decimals per window.
 
 One call costs one schema read and then two single-row aggregate queries sent together (`POST /v1/queries/execute`,
-each with the own-rows filter), three ADAS requests in two steps, against up to six for one whole-history request and
-eight for a `root_nested` budget history. The response is `Cache-Control: private, no-store`. Its unavailable reasons
+each with the own-rows filter), three ADAS requests in two steps on the hourly rollup ("ADAS work per request" above has
+those of a history). The response is `Cache-Control: private, no-store`. Its unavailable reasons
 are those of the table above: `not_configured`, `budget_unsupported` when the caller's schema lacks `budget_outcome` or
 `deployment_price`, `forbidden` and `unavailable`. If either window fails, the whole answer is unavailable; it is never
 partial. The route reads no other budget column, so it does not need `budget_policy`, which ADAS marks sensitive: it
@@ -1951,14 +1987,18 @@ those of one UTC date instead (see "One date" below). A session is a chat
 conversation or a coding-agent session: every counted row of the window that shares one
 `usage_client_identity.client_session_id`, the id the recommended catalog's enrichment normalises (the DIAL
 conversation id, else the Claude Code, Codex or OpenCode session header). Its `source` and `client` are the largest
-values over its rows, as the ADAS `sessions` rollup takes them. A row counts when it has a `deployment_price` (a model
-call that cost something, at any depth of the call chain) and a non-empty session id; with a budget it must also be
-that budget's paid row. The price, not `event_kind`, marks a model call, so Anthropic Messages and OpenAI Responses
-calls count although ADAS labels them `''` (epam/ai-dial-analytics#12). Each session has `firstRequestAt`,
+values over its rows, as the ADAS `sessions` rollup takes them. A row counts when it has a non-empty session id and is
+a model call, at any depth of the call chain, by the rule of the recommended catalog's `user_sessions_daily`: it has a
+`deployment_price` or a budget outcome (paid or refused), or it is a chat-completions, Messages, Responses or embedding
+call (`event_kind` `llm_call` or `embedding`) that failed outside `applications/`. With a budget it must be that
+budget's paid row, failed ones included, as in its history. Every priced row counts, so Anthropic Messages and OpenAI
+Responses calls that ADAS ingested before it labelled them `llm_call` (epam/ai-dial-analytics#111) count too. An
+application's own row, an MCP request, a route call and a `count_tokens` call are not model calls. Each session has `firstRequestAt`,
 `lastRequestAt`, `turns` (distinct `trace_id`), `requests` and `spend`. These differ from the history: a request to an
 application counts once there with its chain-inclusive `total_price`, while here each model call it made counts with
 its own price. When the caller's schema lists `prompt_tokens`, `cached_prompt_tokens` and `event_kind`, each session
-also has `promptTokens` and `cachedPromptTokens`: the sums over its counted rows other than embedding calls, so
+also has `promptTokens` and `cachedPromptTokens`: the sums over its priced rows other than embedding calls (tokens a
+failed call reported are not added), so
 `cachedPromptTokens / promptTokens` is the session's cache hit rate, Messages and Responses calls included. Their rows
 carry a price and application rows do not, so an application's own usage report is not added on top of its models'.
 When the schema lists `event_kind` and `mcp_method`, each listed session also has `mcpCalls`: the caller's own MCP
@@ -1978,19 +2018,38 @@ sessions too, and splits a session active across midnight into its span on each 
 counted rows that have no session id: calls from clients that send none, model calls an application made below a
 coding-agent session (DIAL Core passes only `X-CONVERSATION-ID` on to the calls an application makes, not the harness
 headers), and rows ingested in the last minute or so, which the enrichment has not reached yet. On an installation
-without `pricing` no row has a price, so the list is empty.
+without `pricing` and spending budgets no successful call has a price or a budget outcome, so only failed calls count.
 
-One request costs one schema read, then three aggregate queries sent together (the page, the window totals grouped by
-whether a row has a session id, and the daily series), then, together, the MCP count of the listed sessions and the
-day bounds: the first and last request of every (date, session) pair, read one range of whole UTC dates at a time.
+**Two sources.** A request first reads the caller's schema of the recommended catalog's `user_sessions_daily` (prerequisite
+12). When it lists the request's columns, every figure comes from that rollup; otherwise from `dial_usage_log` as below,
+with the same response. On the rollup a month is 5 ADAS requests in 3 steps: the schema read; the page, the totals and
+the first and last request of every (date, session) pair of the window, together; then the MCP count. The pairs give
+both the daily series and `durationMs`. When they fill their page of 1000 rows, they are not used: the daily series is
+read beside the MCP count, and the ranges it plans after it, as on the log (one `log` line). The rollup counts the same
+calls as the log, with three differences:
+
+- A session's `firstRequestAt`, `lastRequestAt` and `durationMs` cover every call other than MCP calls of the rollup
+  rows it counts, such as an application's own call that shares its row with a model call, so a session can start a
+  little earlier or last a little longer.
+- A session's `client` is the client that started its chain (`root_client_type`): a nested call with a conversation id
+  reads `chat`.
+- The rollup counts a call without a budget outcome among its model calls only when `event_kind` is `llm_call` or
+  `embedding`. Messages and Responses calls ingested before ADAS 0.24.0 have `''` there, so a session of such calls
+  without a budget is not listed from the rollup; one that shares a row with a counted call adds their spend but not
+  their requests and turns.
+
+On the log, one request costs the rollup's schema read and its own, then three aggregate queries sent together (the
+page, the window totals grouped by whether a row has a session id, and the daily series), then, together, the MCP
+count of the listed sessions and the day bounds: the first and last request of every (date, session) pair, read one range of whole UTC dates at a time.
 The daily series plans the ranges: consecutive dates are packed while a range holds at most 999 pairs, from the first
 date with a session, at most five ranges, none without a session. Each range is read whole by its own date bounds,
 never by offset, so a pair ingested between two reads is never read twice or pushed out of a read. That is at most
-ten ADAS requests in three steps, each with the own-rows filter; an ordinary month of sessions needs one range. ADAS
+eleven ADAS requests in four steps on either source, at most four of them in flight at once, each with the own-rows
+filter; an ordinary month of sessions needs one range. ADAS
 cannot subtract timestamps, so the BFF adds up the spans. A date with 1000 or more sessions, a window that needs more
 than five ranges, a range that comes back full (rows ingested between the reads) or a failed read answers
 `unavailable` with one `error` line, never a partial `durationMs`. The figures lag real use by the ingest delay plus about a
-minute of enrichment. The response is `Cache-Control: private, no-store`. Without the session columns in the caller's
+minute of enrichment, and up to 5 more minutes on the rollup. The response is `Cache-Control: private, no-store`. Without the session columns in the caller's
 schema of `dial_usage_log` the answer is `sessions_unsupported` and no query runs; the other unavailable reasons are
 those of the history, and the answer is never partial. ADAS's own Sessions tab reads the `sessions` rollup instead,
 which sums tokens over every hop and lags up to 15 minutes, so its figures can differ.
@@ -2006,7 +2065,7 @@ runs from that date's 00:00:00.000Z to the next midnight, or to the request time
 session's first and latest request, turns, requests, spend, token sums and MCP calls, the totals, `withoutSession` and
 the single `daily` entry. So, unless `truncated` is `true`, the listed sessions add up to `totals`, and `durationMs`
 is the sum of their `lastRequestAt − firstRequestAt`. The 100-session page and `truncated` apply as for a period. The
-queries are the period's with the date's bounds, so a date needs at most one day-bounds range and six ADAS requests;
+queries are the period's with the date's bounds, so a date needs at most one day-bounds range and seven ADAS requests;
 a date with 1000 or more sessions answers `unavailable`, as it does in a period. The body echoes the window as
 `period: { date, from, to }` instead of `{ name, from, to }`.
 
@@ -2124,10 +2183,22 @@ No line carries the token, the query document or any body.
     sees figures counted two ways on one page. A caller without the table, or without a grant on it, gets ADAS `404`
     to the schema read, which chat-api logs at `debug` and answers from `dial_usage_log`. Grant it only once the table
     holds the current and the previous month: chat-api cannot tell an unfilled table from no usage, and answers
-    `available: true` with zeros. Once the table has a `budget_assignment` column (epam/ai-dial-analytics#133), add it to
-    this allowlist only after the hours written before it are rebuilt: the grant is what makes a history by `budget` read
-    the rollup. Without an allowlist the `sensitive` clearance shows the column as soon as it exists. The rollup
-    refreshes every 5 minutes, so its figures lag by up to that.
+    `available: true` with zeros. The table of epam/ai-dial-analytics#134 has `budget_assignment` from its first
+    refresh, and it is sensitive there too; a table created by hand before that must be rebuilt before the column is added
+    to this allowlist, since the grant is what makes a history by `budget` read the rollup. Without an allowlist the
+    `sensitive` clearance shows the column as soon as it exists. The rollup refreshes every 5 minutes, so its figures lag
+    by up to that.
+12. For the sessions rollup: the recommended catalog's `user_sessions_daily` table and its `user_sessions_rollup`
+    pipeline (epam/ai-dial-analytics#134), enabled after `usage-client-identity-live`. The sessions route reads it
+    instead of `dial_usage_log` whenever the caller's schema of it lists the columns of the request
+    ([Columns each feature reads in `user_sessions_daily`](#columns-each-feature-reads-in-user_sessions_daily)), and
+    `dial_usage_log` otherwise. Grant `*` on it as on the other two tables: `get` and `read` with `rows`
+    `user_hash = caller.user_hash()`, and for a budget's sessions the `sensitive` clearance with a `columns` allowlist:
+    `budget_cost_object`, `budget_policy` and `budget_assignment` are all sensitive there. A caller without the table, or
+    without a grant on it, gets ADAS `404` to the schema read, which chat-api logs at `debug` and answers from
+    `dial_usage_log`. The pipeline starts without a cursor and computes every day from the start of `dial_usage_log`,
+    so grant the table only once it has caught up with the current and the previous month: chat-api cannot tell an
+    unfilled table from no sessions. It refreshes every 5 minutes, so its figures lag by up to that.
 
 ADAS with `SECURITY_MODE=none` fails every authorization check open and resolves no user hash, so every user gets
 `available: true` with zero usage, the same symptom as a `logging-*` mismatch. Use it only to exercise query mapping.
@@ -2151,6 +2222,7 @@ query" applies to all of them.
 | Budget history, `root_nested`                 | `budget_cost_object`, `budget_policy`, `budget_outcome`, `deployment_price`, `root_deployment`, `deployment`                                                  |
 | Totals route                                  | `budget_outcome`, `deployment_price`                                                                                                                          |
 | Sessions route                                | `usage_client_identity.client_session_id`, `usage_client_identity.client_session_source`, `usage_client_identity.client_type`, `trace_id`, `deployment_price` |
+| Sessions without a budget                     | `event_kind`, `success`, `deployment`, `budget_outcome`                                                                                                       |
 | Sessions `promptTokens`, `cachedPromptTokens` | `prompt_tokens`, `cached_prompt_tokens`, `event_kind`                                                                                                         |
 | Sessions `mcpCalls`                           | `event_kind`, `mcp_method`                                                                                                                                    |
 | Sessions with a budget                        | `budget_cost_object`, `budget_policy`, `budget_outcome`                                                                                                       |
@@ -2158,6 +2230,8 @@ query" applies to all of them.
 
 - **A budget named by `budget`.** Its row comes on top of the budget history or sessions row. Such a request does not read
   `budget_cost_object`: the instance id starts with the cost object.
+- **Sessions without a budget** read the columns of the model-call rule; a schema that hides one of them answers
+  `sessions_unsupported`. A budget's sessions do not read them: its paid outcome already selects the model calls.
 - **A missing column.** A required column of the history that is missing makes it unavailable: `forbidden`,
   `budget_unsupported` for a budget column, or `unavailable` for `root_deployment` in a root mode. The totals route
   answers `budget_unsupported`. A missing session column answers `sessions_unsupported`, and a missing budget column
@@ -2190,6 +2264,7 @@ query" applies to all of them.
     "cache_creation_tokens",
     "event_kind",
     "trace_id",
+    "success",
     "mcp_method",
     "usage_client_identity.client_type",
     "usage_client_identity.client_session_id",
@@ -2210,7 +2285,7 @@ queries.
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Every usage query                            | `user_hash`, `hour`                                                                                        |
 | Whole history (`daily`, `byModel`, `totals`) | `root_deployment`, `deployment`, `spend`, `requests`                                                       |
-| `byClient`                                   | `client_type`                                                                                              |
+| `byClient`                                   | `client_type`, or `root_client_type` where the table has it                                                |
 | `tokens`                                     | `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens`                                           |
 | Budget history, `model`                      | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `deployment`                    |
 | Budget history, `root`                       | `budget_cost_object`, `budget_policy`, `budget_outcome`, `spend`, `calls`, `root_deployment`               |
@@ -2218,25 +2293,51 @@ queries.
 | Totals route                                 | `budget_outcome`, `spend`, `calls`                                                                         |
 | Budget named by `budget`                     | `budget_assignment`                                                                                        |
 
-- **A budget named by `budget`.** Its row comes on top of the budget history row, without `budget_cost_object`. The rollup
-  has no `budget_assignment` yet (epam/ai-dial-analytics#133), and ADAS refuses an allowlist that names it before then.
-  Once it does, grant it only after the hours written before it are rebuilt (prerequisite 11).
+- **A budget named by `budget`.** Its row comes on top of the budget history row, without `budget_cost_object`. The table
+  of epam/ai-dial-analytics#134 has `budget_assignment`; on a table created by hand before that, grant it only after
+  the table is rebuilt (prerequisite 11).
 - **Figures on the rollup.** Spend is the sum of `deployment_price` in every scope (the whole history included, where
   the log sums each root span's `total_price`). The whole history also holds the spend of calls no budget paid for and
   of budgets the caller no longer has, so it can be above the sum of the listed budgets. The whole history
   groups `byModel` by the root the user called and lists rows without one as `unattributed`. The rollup has no request
   times, so a history read from it has no `latestRequestAt`, and the totals' previous window counts its last hour
   whole, up to an hour past its `to`: early in a day, `period=today` compares a few minutes with a full hour.
-- **`byClient` on the rollup.** Each call counts under the client type of its own row. The log counts a whole chain under
-  the client of its root, so a nested call can move to another client. The sum does not change.
+- **`byClient` on the rollup.** Where the caller's schema lists `root_client_type` (the table of
+  epam/ai-dial-analytics#134), each call counts under the client that started its request, as on the log: a root call
+  under its own client type, a nested call with a conversation id under `chat` (or `scheduler`). Otherwise each call
+  counts under the client type of its own row, so a nested call can move to another client. The sum does not change.
 - **Calls without a price on the rollup.** `requests` (the whole history) and `calls` (budget histories and the totals
   route) include failed calls and calls to a model without `pricing`, so the counts equal the log's. Only `tokens` is
   narrowed to rows with a `spend`. A row groups one hour's calls of one root, deployment, client and budget, so tokens a
   failed call reported are added only when it shares its row with a priced one. The whole history leaves out rows with an
   empty `deployment`: requests that reached no deployment, which the log leaves out too.
-- **Optional columns.** `byClient` and `tokens` depend only on their own columns: without `client_type`, `byClient` is
-  left out; without a token column, `tokens` is left out with one `warn`. Neither sends the request to
-  `dial_usage_log`.
+- **Optional columns.** `byClient` and `tokens` depend only on their own columns: without both `client_type` and
+  `root_client_type`, `byClient` is left out; without a token column, `tokens` is left out with one `warn`. Neither sends
+  the request to `dial_usage_log`.
+
+#### Columns each feature reads in `user_sessions_daily`
+
+The `user_sessions_daily` columns the sessions route reads from the rollup, for a deployment that narrows the `*` grant
+on it with a `columns` allowlist. Read it like the tables above. A request reads the rollup only when every column of its
+rows is listed, and otherwise reads `dial_usage_log` with one `warn` naming the missing columns.
+`apps/chat-api/src/usage-history/tests/usage-analytics-columns.spec.ts` checks this table against the rollup queries.
+
+| Feature                                       | Columns                                                                                                                                      |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every usage query                             | `user_hash`, `day`                                                                                                                           |
+| Sessions route                                | `client_session_id`, `client_session_source`, `root_client_type`, `first_request_at`, `last_request_at`, `model_calls`, `spend`, `trace_ids` |
+| Sessions `promptTokens`, `cachedPromptTokens` | `prompt_tokens`, `cached_prompt_tokens`                                                                                                      |
+| Sessions `mcpCalls`                           | `mcp_tool_calls`                                                                                                                             |
+| Sessions with a budget                        | `budget_cost_object`, `budget_policy`, `budget_outcome`                                                                                      |
+| Budget named by `budget`                      | `budget_assignment`                                                                                                                          |
+
+- **A budget named by `budget`.** Its row comes on top of the sessions with a budget row, without `budget_cost_object`.
+- **Sensitive columns.** `budget_cost_object`, `budget_policy` and `budget_assignment` are sensitive on this table, so a
+  budget's sessions need the `sensitive` clearance; the allowlist keeps it to the budget columns.
+- **`trace_ids`** is a `heavy` column: ADAS leaves it out of a `*` projection, but the route names it, so it must be
+  listed.
+- **Optional columns.** Without a token column the sessions have no `promptTokens` or `cachedPromptTokens`, and without
+  `mcp_tool_calls` no `mcpCalls`, each with one `warn`. Neither sends the request to `dial_usage_log`.
 
 ## Project Structure
 
@@ -2257,7 +2358,8 @@ apps/chat-api/src/
 │                            #   *.controller.ts, *.service.ts, *.module.ts, dto/, *.spec.ts
 ├── openapi-spec.ts          # Spec emission entry point
 ├── managed-config-schema.ts # Config Studio schema generator entry point
-└── main.ts                  # Application bootstrap
+├── main.ts                  # Entry: starts OpenTelemetry, then imports bootstrap.ts
+└── bootstrap.ts             # Application bootstrap
 ```
 
 Each domain folder follows the same NestJS layout: a thin controller carrying
@@ -2656,16 +2758,22 @@ processors, no additional listening port, and no outbound network calls for tele
 ### Architecture
 
 - **Bootstrap**: `apps/chat-api/src/telemetry/otel-sdk.ts` builds and starts an
-  `@opentelemetry/sdk-node` `NodeSDK` instance. It is imported as the very first statement in
-  `main.ts` (before `reflect-metadata`, NestJS, `cookie-parser`, `helmet`, and the DIAL SDK) so
-  that `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/`undici` modules
-  before anything else can `require()` them.
+  `@opentelemetry/sdk-node` `NodeSDK` instance. It is the only static import of
+  `main.ts`, which loads `bootstrap.ts` (`reflect-metadata`, NestJS, `cookie-parser`, `helmet`, and
+  the DIAL SDK) with a dynamic `import()` only after the SDK has started, so
+  `HttpInstrumentation`/`UndiciInstrumentation` patch Node's `http`/`https`/`undici` modules
+  before anything else loads them. A metric view (`buildMetricViews`) drops the
+  `http.server.request.duration` histogram that `HttpInstrumentation` always records, so
+  `MetricsInterceptor` stays its only source; the instrumentation's spans, `traceparent`
+  propagation and `http.client.request.duration` are kept. Requests rejected before Nest
+  interceptors run (unmatched routes, guard rejections) are counted by
+  `dial.chat.http.response.duration`.
 - **Traces**: automatic server spans for inbound HTTP requests and automatic W3C trace-context
   propagation into outbound calls (DIAL Core, `fetch`), with `GET /api/health` and
   `GET /metrics` excluded from span creation. A `traceparent` response header (W3C format) is set
   on every traced response — success or error — and exposed to browser callers via
   `Access-Control-Expose-Headers`. `apps/chat-api/src/common/filters/traceparent-error.filter.ts`
-  (a global exception filter registered in `main.ts`) mirrors that same value onto JSON error
+  (a global exception filter registered in `bootstrap.ts`) mirrors that same value onto JSON error
   response bodies as a `traceparent` property, so a client can correlate a failure with server
   traces/logs without reading response headers; it never alters `statusCode`/`message`/`error`,
   and adds nothing when no valid trace is active or the response isn't a fresh JSON error body
@@ -2725,7 +2833,7 @@ processors, no additional listening port, and no outbound network calls for tele
   reaches it via `localhost`, not the pod's external IP. Set `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`
   only when the scraper genuinely runs outside the container's network namespace, and rely on a
   firewall/NetworkPolicy to keep the port from being reachable externally.
-- **Shutdown**: `main.ts` calls `app.enableShutdownHooks()`; `TelemetryShutdownService` (a Nest
+- **Shutdown**: `bootstrap.ts` calls `app.enableShutdownHooks()`; `TelemetryShutdownService` (a Nest
   `OnApplicationShutdown` provider) flushes and shuts down all telemetry processors, bounded by
   an internal timeout (default 5s) so a hung exporter or unreachable collector can never block
   container termination. Runtime metric collection callbacks are removed on shutdown.

@@ -173,6 +173,16 @@ describe('evaluateUsageQuery', () => {
     expect(run([ROWS[1]], { select })).toEqual([{ sum: null, max: null }]);
   });
 
+  it('writes a small decimal without an exponent', () => {
+    const select: UsageColumn[] = [
+      { expr: fn('to_string', fn('sum', field('price'))), as: 'sum' },
+    ];
+
+    expect(run([{ price: 4e-7 }], { select })).toEqual([
+      { sum: '0.000000400000' },
+    ]);
+  });
+
   it('answers one row for a global aggregate over no row, and none for a grouped one', () => {
     expect(run([], {})).toEqual([{ n: 0 }]);
     expect(
@@ -258,6 +268,108 @@ describe('evaluateUsageQuery', () => {
     ],
   ])('throws on an unknown %s', (_label, parts) => {
     expect(() => run(ROWS, parts)).toThrow();
+  });
+
+  describe('booleans and text tests', () => {
+    const FALSE: UsageExpr = {
+      type: 'value',
+      value_type: 'boolean',
+      value: 'false',
+    };
+    const BOOLEAN_ROWS: UsageRow[] = [
+      { ok: false, name: 'applications/app' },
+      { ok: false, name: 'gpt-4o' },
+      { ok: true, name: 'gpt-4o' },
+      { ok: null, name: null },
+    ];
+
+    it('compares a boolean column with a boolean literal, NULL matching neither', () => {
+      expect(
+        run(BOOLEAN_ROWS, {
+          filter: [{ op: 'eq', args: [field('ok'), FALSE] }],
+        }),
+      ).toEqual([{ n: 2 }]);
+    });
+
+    it('compares starts_with with a boolean literal, NULL text matching neither', () => {
+      expect(
+        run(BOOLEAN_ROWS, {
+          filter: [
+            {
+              op: 'eq',
+              args: [
+                fn('starts_with', field('name'), text('applications/')),
+                FALSE,
+              ],
+            },
+          ],
+        }),
+      ).toEqual([{ n: 2 }]);
+    });
+
+    it('takes the else branch of if for not_empty of NULL', () => {
+      const select: UsageColumn[] = [
+        {
+          expr: fn(
+            'sum',
+            fn(
+              'if',
+              fn('not_empty', fn('to_string', field('price'))),
+              field('tokens'),
+              { type: 'value', value_type: 'integer', value: '0' },
+            ),
+          ),
+          as: 'tokens',
+        },
+      ];
+
+      expect(
+        run(
+          [
+            { price: 0.5, tokens: 10 },
+            { price: null, tokens: 7 },
+          ],
+          { select },
+        ),
+      ).toEqual([{ tokens: 10 }]);
+    });
+  });
+
+  it('gives the smallest value of min, skipping NULL', () => {
+    expect(
+      run([{ at: 3 }, { at: null }, { at: 1 }], {
+        select: [{ expr: fn('min', field('at')), as: 'min' }],
+      }),
+    ).toEqual([{ min: 1 }]);
+  });
+
+  it('merges array columns into distinct values and counts them', () => {
+    const select: UsageColumn[] = [
+      {
+        expr: fn('array_length', fn('groupUniqArrayArray', field('ids'))),
+        as: 'n',
+      },
+    ];
+
+    expect(
+      run([{ ids: ['t1', 't2'] }, { ids: ['t2', 't3'] }, { ids: [] }], {
+        select,
+      }),
+    ).toEqual([{ n: 3 }]);
+    expect(run([], { select })).toEqual([{ n: 0 }]);
+  });
+
+  it('throws when groupUniqArrayArray is given a text column', () => {
+    expect(() =>
+      run([{ ids: 't1' }], {
+        select: [
+          {
+            expr: fn('array_length', fn('groupUniqArrayArray', field('ids'))),
+            as: 'n',
+          },
+        ],
+      }),
+    ).toThrow();
   });
 
   it('cuts the rows at the page limit', () => {

@@ -118,7 +118,8 @@ export const Favorites: FC<FavoritesProps> = ({
   );
 
   const [favPage, setFavPage] = useState(1);
-  const favColumns = useFavColumns();
+  const sectionRef = useRef<HTMLElement>(null);
+  const favColumns = useFavColumns(sectionRef);
   /* Below the desktop breakpoint every favorite sits in one row the user
    * swipes through; a page is then one card, and the pager scrolls the row. */
   const isRow = useIsMobile();
@@ -147,7 +148,6 @@ export const Favorites: FC<FavoritesProps> = ({
    * paint → no visible flash).
    */
   const sectionWrapperRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [lockedGridHeight, setLockedGridHeight] = useState<
     number | undefined

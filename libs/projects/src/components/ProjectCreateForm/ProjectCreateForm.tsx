@@ -8,6 +8,7 @@ import {
   MARKDOWN_EDITOR_MAX_HEIGHT_CLASS_NAME,
   MARKDOWN_EDITOR_PREVIEW_LIST_CLASS_NAME,
   mergeClasses,
+  RequestStatus,
   TextRefinementField,
   useAvailableHeightCap,
   useTextRefinement,
@@ -39,6 +40,7 @@ import {
   Suspense,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -47,8 +49,11 @@ import {
 } from 'react';
 import { useFileDropSurface } from '../../hooks/useFileDropSurface';
 import type { ProjectCreateFormProps } from '../../models/project-create-form-props';
+import { ContextFileRejection } from '../../types/context-file-rejection';
 import {
   checkContextFiles,
+  findInvalidContentFiles,
+  isStoredContextFile,
   type RejectedContextFile,
 } from '../../utils/context-files';
 import {
@@ -68,6 +73,14 @@ const DEFAULT_DOWNLOAD_FILE_LABEL = (name: string): string =>
   `Download ${name}`;
 const DEFAULT_INSTRUCTIONS_TOO_LONG_ERROR = (maxLength: number): string =>
   `Use ${maxLength} characters or fewer.`;
+const DEFAULT_FILE_REJECTIONS: Partial<
+  Record<ContextFileRejection, (name: string) => string>
+> = {
+  [ContextFileRejection.TooManyFiles]: (name) =>
+    `${name}: too many context files`,
+  [ContextFileRejection.InvalidContent]: (name) =>
+    `${name}: the file content doesn't match its format`,
+};
 const DEFAULT_NAME_READ_ONLY_HINT =
   "The project name can't be changed after creation";
 
@@ -109,6 +122,21 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   const [isNameTouched, setIsNameTouched] = useState(false);
   const [rejections, setRejections] = useState<RejectedContextFile[]>([]);
   const [statusMessage, setStatusMessage] = useState('');
+  /* A pending content check appends against the latest list, not the one at drop time. */
+  const contextFilesRef = useRef(contextFiles);
+  const isMountedRef = useRef(true);
+
+  /* A layout effect, so a check that resolves before passive effects flush still sees the host's latest list. */
+  useLayoutEffect(() => {
+    contextFilesRef.current = contextFiles;
+  }, [contextFiles]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const instructionsRefinement = useTextRefinement({
     value: values.instructions,
@@ -162,19 +190,29 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   );
 
   const rejectionMessage = ({ name, reason }: RejectedContextFile) =>
-    labels.fileRejections[reason]?.(name) ?? `${name}: too many context files`;
+    (labels.fileRejections[reason] ?? DEFAULT_FILE_REJECTIONS[reason])?.(
+      name,
+    ) ?? name;
 
-  const addFiles = (incoming: File[]) => {
-    if (incoming.length === 0) return;
-    const { accepted, rejected } = checkContextFiles(incoming, contextFiles, {
+  /* The content check runs first; `checkContextFiles` rejects its failures before any limit. */
+  const addFilesAsync = async (incoming: File[]) => {
+    const invalid = new Set(await findInvalidContentFiles(incoming));
+    if (!isMountedRef.current) return;
+
+    const current = contextFilesRef.current;
+    const { accepted, rejected } = checkContextFiles(incoming, current, {
       allowedExtensions,
       maxFiles,
       maxFileBytes,
       maxTotalBytes,
+      invalidContent: invalid,
     });
+
     setRejections(rejected);
     if (accepted.length > 0) {
-      onContextFilesChange([...contextFiles, ...accepted]);
+      const next = [...current, ...accepted];
+      contextFilesRef.current = next;
+      onContextFilesChange(next);
     }
     setStatusMessage(
       [
@@ -184,6 +222,12 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
         .filter(Boolean)
         .join(' '),
     );
+  };
+
+  const addFiles = (incoming: File[]) => {
+    if (incoming.length === 0) return;
+    /* Fire-and-forget: the content check never rejects, and every outcome is shown by the form. */
+    void addFilesAsync(incoming);
   };
 
   const { isDragActive, handlers: dropSurfaceHandlers } =
@@ -233,6 +277,13 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   });
   const refinementLabels = labels.refinement;
   const contextError = errors.context;
+  /* The newly added file a host context error names renders as a rejected card. */
+  const rejectedFileId = contextError
+    ? contextFiles.find(
+        (file) =>
+          !isStoredContextFile(file) && file.name === errors.contextFileName,
+      )?.id
+    : undefined;
   /* The kit drop zone draws its error in the error color, below the area, and links it to the file input. */
   const dropZoneError = [...rejections.map(rejectionMessage), contextError]
     .filter(Boolean)
@@ -439,7 +490,15 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
                 {contextFiles.map((file) => (
                   <li key={file.id} className="min-w-0">
                     <AttachmentCard
-                      attachment={file}
+                      attachment={
+                        file.id === rejectedFileId
+                          ? {
+                              ...file,
+                              status: RequestStatus.Error,
+                              errorReason: undefined,
+                            }
+                          : file
+                      }
                       onClick={onContextFileClick}
                       isSelected={
                         onContextFileClick == null
@@ -452,6 +511,8 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
                         removeLabel: labels.removeFileLabel(file.name),
                         clickLabel: openFileLabel(file.name),
                         downloadLabel: downloadFileLabel(file.name),
+                        genericErrorLabel:
+                          file.id === rejectedFileId ? contextError : undefined,
                       }}
                     />
                   </li>

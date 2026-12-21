@@ -263,7 +263,7 @@ describe('rows of a budget instance', () => {
     },
   );
 
-  it('counts the sessions an assignment paid for before and after its policy changed, and no other', () => {
+  it('counts the sessions an assignment paid for before and after its policy changed, failed calls included, and no other', () => {
     const row = (session: string, changes: UsageRow = {}): UsageRow => ({
       user_hash: CALLER,
       request_time: new Date('2026-11-02T10:00:00.000Z'),
@@ -285,7 +285,7 @@ describe('rows of a budget instance', () => {
       }),
       row('refused', { budget_outcome: 'exhausted' }),
       row('other-caller', { user_hash: 'someone-else' }),
-      row('unpriced', { deployment_price: null }),
+      row('failed', { deployment_price: null }),
       row(''),
     ];
 
@@ -295,6 +295,6 @@ describe('rows of a budget instance', () => {
         rows,
         CALLER,
       ),
-    ).toEqual([{ usage_day: '2026-11-02 00:00:00.000', usage_sessions: 2 }]);
+    ).toEqual([{ usage_day: '2026-11-02 00:00:00.000', usage_sessions: 3 }]);
   });
 });

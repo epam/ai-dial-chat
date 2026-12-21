@@ -22,6 +22,8 @@ export interface ProjectCreateFormErrors {
   name?: string;
   /** Shown as the Context drop zone's error, after any client rejections. */
   context?: string;
+  /** The newly added context file `context` is about; its card renders in the error state while `context` is set. */
+  contextFileName?: string;
 }
 
 /**
@@ -85,13 +87,19 @@ export interface ProjectCreateFormLabels {
   openFileLabel?: (name: string) => string;
   /** Accessible name of a file card's download button; read only when `onContextFileDownload` is set. Defaults to `Download {name}`, e.g. "Download tickets.csv". */
   downloadFileLabel?: (name: string) => string;
-  /** Message per client-side file rejection, given the file name; shown as the drop zone's error, one per line. */
+  /** Message per client-side file rejection, given the file name; shown as the drop zone's error, one per line. `TooManyFiles` defaults to `${name}: too many context files` and `InvalidContent` to `${name}: the file content doesn't match its format`. */
   fileRejections: Record<
-    Exclude<ContextFileRejection, ContextFileRejection.TooManyFiles>,
+    Exclude<
+      ContextFileRejection,
+      ContextFileRejection.TooManyFiles | ContextFileRejection.InvalidContent
+    >,
     (name: string) => string
   > &
     Partial<
-      Record<ContextFileRejection.TooManyFiles, (name: string) => string>
+      Record<
+        ContextFileRejection.TooManyFiles | ContextFileRejection.InvalidContent,
+        (name: string) => string
+      >
     >;
   /** Announced after files are added, e.g. "2 files added". */
   filesAddedStatus: (count: number) => string;

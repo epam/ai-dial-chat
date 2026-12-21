@@ -28,8 +28,6 @@ export interface FavoriteCardProps {
   colors?: AppIdentityColors;
   /** Typography CSS class for the version string. Default: `'dial-tiny-text'`. */
   versionClassName?: string;
-  /** Typography CSS class for the last-used text. Default: `'dial-tiny-text'`. */
-  lastUsedClassName?: string;
   /** Search query string; matching text in the name is highlighted when provided. */
   query?: string;
   /** Accessible label for the star button when the item is not starred. Default: `'Add to favorites'`. */
@@ -44,7 +42,7 @@ export interface FavoriteCardProps {
   focusOutlineColor?: string;
 }
 
-/** Compact favorite card: logo + type + name + version + last-used, star aligned right. */
+/** Compact favorite card: logo + type + one-line name + one-line version, star aligned right. */
 export const FavoriteCard: FC<FavoriteCardProps> = ({
   item,
   initialIsStarred = true,
@@ -54,7 +52,6 @@ export const FavoriteCard: FC<FavoriteCardProps> = ({
   nameClassName,
   colors,
   versionClassName,
-  lastUsedClassName,
   query,
   addToFavoritesAriaLabel = 'Add to favorites',
   removeFromFavoritesAriaLabel = 'Remove from favorites',
@@ -120,8 +117,8 @@ export const FavoriteCard: FC<FavoriteCardProps> = ({
         type={item.type}
         name={item.name}
         version={item.version}
-        lastUsed={item.lastUsed}
         size={DeploymentSize.LG}
+        isNameOneLine
         query={query}
         className="min-w-0 flex-1 items-center"
         styles={{
@@ -129,7 +126,6 @@ export const FavoriteCard: FC<FavoriteCardProps> = ({
           typography: {
             nameClassName,
             versionClassName,
-            lastUsedClassName,
           },
         }}
         iconOverlay={

@@ -64,6 +64,7 @@ README behind. So the obligation is same-change, not follow-up:
 | Change a build output path, port, or npm script            | The root `README.md` and the affected app README                                          |
 | Bump a tooling major listed in a version table             | The root `README.md` tech-stack list and `docs/architecture.md`                           |
 | Delete a doc                                               | Every link to it — `npm run validate:docs` finds them                                     |
+| Add, rename, or remove a doc under `docs/`                 | Its row in the `docs/README.md` index — `npm run validate:docs` enforces it               |
 
 ## Keep `docs/architecture.md` current
 

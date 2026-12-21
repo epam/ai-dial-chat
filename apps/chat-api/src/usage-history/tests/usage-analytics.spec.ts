@@ -399,6 +399,14 @@ describe('usage analytics', () => {
       'budget_outcome',
     ];
     const TOKEN_COLUMNS = ['prompt_tokens', 'cached_prompt_tokens'];
+    /* The user scope's model-call condition reads these beside SESSION_COLUMNS. */
+    const USER_SCOPE_COLUMNS = [
+      ...SESSION_COLUMNS,
+      'event_kind',
+      'success',
+      'deployment',
+      'budget_outcome',
+    ];
     const schemaOf = (names: readonly string[]) =>
       ({ fields: names.map((name) => ({ name })) }) as never;
 
@@ -406,10 +414,9 @@ describe('usage analytics', () => {
       expect(
         discoverSessionSchema(
           schemaOf([
-            ...SESSION_COLUMNS,
+            ...USER_SCOPE_COLUMNS,
             ...BUDGET_COLUMNS,
             ...TOKEN_COLUMNS,
-            'event_kind',
             'mcp_method',
           ]),
         ),
@@ -421,16 +428,28 @@ describe('usage analytics', () => {
       });
     });
 
-    it.each(SESSION_COLUMNS)(
+    it.each(USER_SCOPE_COLUMNS)(
       'names the session column %s when the schema hides it',
       (hidden) => {
         expect(
           discoverSessionSchema(
-            schemaOf(SESSION_COLUMNS.filter((name) => name !== hidden)),
+            schemaOf(USER_SCOPE_COLUMNS.filter((name) => name !== hidden)),
           ).missingSessionColumns,
         ).toEqual([hidden]);
       },
     );
+
+    it('requires no model-call column but the budget ones for a budget', () => {
+      expect(
+        discoverSessionSchema(
+          schemaOf([...SESSION_COLUMNS, ...BUDGET_COLUMNS]),
+          {
+            costObject: 'engineering',
+            policy: 'policies/pro',
+          },
+        ),
+      ).toMatchObject({ missingSessionColumns: [], missingBudgetColumns: [] });
+    });
 
     it('names the budget column an allowlist hides', () => {
       expect(
@@ -470,7 +489,7 @@ describe('usage analytics', () => {
 
     it('reads a schema without a field list as listing nothing', () => {
       expect(discoverSessionSchema({} as never)).toEqual({
-        missingSessionColumns: SESSION_COLUMNS,
+        missingSessionColumns: USER_SCOPE_COLUMNS,
         missingBudgetColumns: [],
         missingTokenColumns: [...TOKEN_COLUMNS, 'event_kind'],
         missingMcpColumns: ['event_kind', 'mcp_method'],
@@ -551,6 +570,7 @@ describe('usage analytics', () => {
       'root_deployment',
       'deployment',
       'client_type',
+      'root_client_type',
       'budget_cost_object',
       'budget_policy',
       'budget_outcome',
@@ -630,6 +650,7 @@ describe('usage analytics', () => {
       ).toEqual({
         missingRequired: [],
         clientColumn: true,
+        rootClientColumn: true,
         missingTokenColumns: [],
       });
     });
@@ -653,7 +674,9 @@ describe('usage analytics', () => {
           schemaOf(
             EVERY_COLUMN.filter(
               (name) =>
-                name !== 'client_type' && name !== 'cache_creation_tokens',
+                name !== 'client_type' &&
+                name !== 'root_client_type' &&
+                name !== 'cache_creation_tokens',
             ),
           ),
           HOURLY_TOTALS_FIELDS,
@@ -661,6 +684,7 @@ describe('usage analytics', () => {
       ).toEqual({
         missingRequired: [],
         clientColumn: false,
+        rootClientColumn: false,
         missingTokenColumns: ['cache_creation_tokens'],
       });
     });
@@ -669,6 +693,7 @@ describe('usage analytics', () => {
       expect(discoverHourlySchema({} as never, HOURLY_TOTALS_FIELDS)).toEqual({
         missingRequired: [...HOURLY_TOTALS_FIELDS],
         clientColumn: false,
+        rootClientColumn: false,
         missingTokenColumns: [
           'prompt_tokens',
           'cached_prompt_tokens',

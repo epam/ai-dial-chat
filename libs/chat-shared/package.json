@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "ag-grid-community": "^35.3.0",
-    "@tabler/icons-react": "^3.50.0",
+    "@tabler/icons-react": "^3.59.0",
     "classnames": "2.5.1",
     "dompurify": "3.5.1",
     "katex": "^0.19.1",

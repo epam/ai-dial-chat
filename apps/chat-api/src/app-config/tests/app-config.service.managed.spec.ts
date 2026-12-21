@@ -123,7 +123,7 @@ describe('AppConfigService', () => {
           snapshotResolution(env),
         );
 
-        expect(CONFIG_DEFINITIONS.filter(isManagedKey)).toHaveLength(15);
+        expect(CONFIG_DEFINITIONS.filter(isManagedKey)).toHaveLength(17);
         expect(stripped).toEqual(withMetadata);
       },
     );
