@@ -760,6 +760,7 @@ Only the caller's own file is changed. A share recipient's entry under the old i
 - exclude a file when any segment of its artifact-relative path starts with `.`, whether the segment names a folder or the file itself. This SHALL exclude dotfiles, `.dial_folder` markers, and files beneath hidden ancestors at any depth, but SHALL NOT exclude names merely containing a dot;
 - return each retained file's basename in `name` and full artifact-relative identity in `path`, without the leading `artifacts/` or project locator, so a nested file has `name: 'report.pdf'` and `path: 'run-1/report.pdf'`;
 - evaluate encoded upstream locators in their decoded path space, without decoding already-plain metadata again. Supplied locators outside the requested project's artifact subtree, malformed locators, and unsafe relative paths SHALL NOT expose a file through an unrelated basename fallback;
+- omit entries when neither `url` nor `parentPath` supplies a locator; a basename alone SHALL NOT fabricate a root-level identity or bypass hidden-ancestor filtering;
 - resolve plain `parentPath` plus single-segment `name` against exactly `{projectPath}/files/artifacts/` in bucket-relative coordinates; preserve usable nested folders named `projects` or `artifacts` without guessing or removing scoped prefixes. Core-reserved segments such as `files` remain rejected by the existing safe-path validation, never retargeted;
 - sort newest first by `updatedAt` (a missing one counts as `0`), then by the full relative `path`;
 - return every retained item, without client pagination, because DIAL Core caps a project at 1,000 files. An empty page or a page whose entries are all excluded SHALL NOT terminate the listing while `nextToken` is present;
@@ -840,6 +841,12 @@ Status codes SHALL remain:
 - **WHEN** metadata supplies a locator outside the requested project's `artifacts/` subtree, an unusable encoded locator, or an unsafe relative path
 - **THEN** that entry is omitted rather than exposed through its basename
 
+#### Scenario: Metadata without a locator is omitted
+
+- **WHEN** recursive metadata supplies `name: 'report.pdf'` without `url` or `parentPath`
+- **THEN** that entry is omitted, because its location and ancestors cannot be established
+- **AND** an already-relative name without a locator is likewise omitted
+
 #### Scenario: The hidden rule applies only below the artifact root
 
 - **WHEN** an authorized caller lists a project whose project path contains a dot-prefixed folder, and its artifact-relative file path is `run-1/report.pdf`
@@ -858,7 +865,7 @@ Status codes SHALL remain:
 
 #### Scenario: Task output paths display real filenames
 
-- **WHEN** scoped metadata names end in `3f9c2a7e5b1d4e8f9a6c0d2b7e4f1a85/task/8d2e6b1f4a9c47e3b5d0f8a2c6e91b47/work/test_presentation.json` and `3f9c2a7e5b1d4e8f9a6c0d2b7e4f1a85/task/8d2e6b1f4a9c47e3b5d0f8a2c6e91b47/outputs/r1/test_presentation.pptx`
+- **WHEN** scoped metadata locators end in `3f9c2a7e5b1d4e8f9a6c0d2b7e4f1a85/task/8d2e6b1f4a9c47e3b5d0f8a2c6e91b47/work/test_presentation.json` and `3f9c2a7e5b1d4e8f9a6c0d2b7e4f1a85/task/8d2e6b1f4a9c47e3b5d0f8a2c6e91b47/outputs/r1/test_presentation.pptx`
 - **THEN** names are `test_presentation.json` and `test_presentation.pptx`, while `path` retains each complete artifact-relative location
 
 #### Scenario: A project without outputs

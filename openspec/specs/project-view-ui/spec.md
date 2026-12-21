@@ -667,8 +667,7 @@ The page always renders `ProjectOutputs` once the project is loaded, and passes 
 | `items` | `ProjectOutputItem[]` (`{ id?: string; name: string; contentType: string }`; `id` is opaque identity, falling back to `name`), in display order. The lib does not sort. |
 | `onOpenOutput` | `(id: string) => void`, called with `item.id ?? item.name` when a card is activated. The host decides what opens. |
 | `onDownloadOutput` | optional `(id: string) => void`, called with `item.id ?? item.name` from a card's download button. The cards show no download button when omitted. The host decides how the file downloads. |
-| `selectedOutputId` | optional `string`: the card identity that renders selected; takes precedence over `selectedOutputName`. |
-| `selectedOutputName` | optional `string`: legacy display-name selection, used only when `selectedOutputId` is unset. |
+| `selectedOutputName` | optional `string`: the card identity (`item.id ?? item.name`) that renders selected, retained under the existing prop name. |
 | `hasError` | optional `boolean`, default `false`: renders the error text and the retry action instead of cards. |
 | `onRetry` | optional `() => void`: the retry action, hidden when omitted. |
 | `previewLimit` | optional `number`, default `6`: the cards shown before "See all". |
@@ -681,7 +680,7 @@ Rendering:
 - **Section.** Otherwise it renders a `<section aria-labelledby>` whose `<h2>` is `labels.title`, styled with `typography.titleClassName`, default `'dial-body-semi-text'`. This is the same level as the Chats heading.
 - **Cards.** The first `previewLimit` items render as a `<ul>` of `AttachmentCard`s from `@epam/ai-dial-attachment-input`, the same 100×100 cards as the Details panel's context files, with 8 px gaps (`gap-2`).
   - Each card is a `DisplayAttachment` with `id: item.id ?? item.name`, `status: RequestStatus.Idle` and `type: getAttachmentTypeFromMime(contentType)`.
-  - It takes `onClick` → `onOpenOutput`, `onDownload` → `onDownloadOutput`, `isSelected` when its identity matches `selectedOutputId` (otherwise legacy `name === selectedOutputName`), `labels.clickLabel = openOutputLabel(name, id)` and `labels.downloadLabel = downloadOutputLabel(name, id)`, so a card downloads the way a context file card does. The visible filename remains `name` and keys use identity.
+  - It takes `onClick` → `onOpenOutput`, `onDownload` → `onDownloadOutput`, `isSelected` when `item.id ?? item.name` matches `selectedOutputName`, `labels.clickLabel = openOutputLabel(name, id)` and `labels.downloadLabel = downloadOutputLabel(name, id)`, so a card downloads the way a context file card does. The visible filename remains `name` and keys use identity.
   - A card offers no rename, delete or upload action, and the section has no add control.
 - **Collapsed row.** The row is `flex-nowrap` with `overflow-x-auto` at every width, inside a `min-w-0` container, so only the row scrolls.
 - **See all.** When `items.length > previewLimit`, a kit `LinkButton` after the heading reads `seeAllLabel(items.length)`. Activating it renders every item in a wrapping (`flex-wrap`) list, and the button then reads `showLessLabel` and collapses again.
@@ -730,14 +729,14 @@ Rendering:
 
 #### Scenario: Duplicate display names retain separate identities
 
-- **WHEN** two cards named `report.pdf` have ids `run-1/report.pdf` and `run-2/report.pdf`, and `selectedOutputId` is the second id
+- **WHEN** two cards named `report.pdf` have ids `run-1/report.pdf` and `run-2/report.pdf`, and `selectedOutputName` is the second id
 - **THEN** only the second card is selected, and activating it calls `onOpenOutput('run-2/report.pdf')`
 - **AND** both display only `report.pdf`, and the host may distinguish their accessible names through the optional label id argument
 
-#### Scenario: Id selection takes precedence over legacy name selection
+#### Scenario: A display name does not select an output with a different identity
 
-- **WHEN** both selection props are supplied
-- **THEN** only the card matching `selectedOutputId` renders selected
+- **WHEN** `selectedOutputName` is `report.pdf` and a card has id `run-1/report.pdf` and display name `report.pdf`
+- **THEN** that card is not selected; name-only cards continue to select by their name
 
 #### Scenario: Nothing to show
 
@@ -763,7 +762,7 @@ Rendering:
 
 Its `onDownloadOutput(id)` is `onOutputDownload` from `useProjectFilePreview`, which passes the same attachment to `downloadProjectFileAttachment` with `resolveProjectFileDownloadUrl`, as a context card's download button does. It downloads the file from the artifacts route below without opening the canvas.
 
-The shared `toStoredProjectFileAttachment` (`libs/chat-hooks/src/project/project-file-preview.ts`, exported from `@epam/ai-dial-chat-hooks/project`) SHALL take the locator builder for the folder as a required parameter, so that context and output cards share it; `apps/chat/src/utils/project-file-preview.ts` binds it to the app's locator builders.
+The shared `toStoredProjectFileAttachment` and `toProjectOutputAttachment` (`libs/chat-hooks/src/project/project-file-preview.ts`, exported from `@epam/ai-dial-chat-hooks/project`) SHALL take a host locator builder as a required parameter. The output helper SHALL build its attachment directly with display `name` and `url: toLocator(projectId, id ?? name)`, without passing an identity as a display name to the stored-file helper. `apps/chat/src/utils/project-file-preview.ts` binds both helpers to the app's locator builders.
 
 `resolveDialUrl` SHALL map an output locator to `GET /api/v1/projects/{encodeURIComponent(projectId)}/artifacts/{encodeURIComponent(relativePath)}` (see the `project-detail-api` capability), through `resolveProjectFileDownloadUrl`:
 
@@ -778,7 +777,7 @@ The shared `toStoredProjectFileAttachment` (`libs/chat-hooks/src/project/project
 
 The Outputs section SHALL render the flat visible-output list returned by the artifact API. `mapProjectArtifactsToOutputs` in `libs/chat-hooks/src/project/project-mapping.ts` SHALL map `path ?? name` to opaque card `id` and the final segment of `name` to its display name, keeping legacy name-only responses usable. The callback value, preview identity and selected-output identity SHALL preserve the full artifact-relative path; equal basenames in different folders SHALL remain distinct. A nested path SHALL work from an output card as well as from a message attachment. No new folder-tree UI or second hidden-path policy is added to the page or presentation library.
 
-The page derives `selectedOutputId` from the preview hook's existing `selectedOutputName`: the card id after the `artifacts/` prefix in the project scope, or `undefined`. It passes this to `ProjectOutputs.selectedOutputId`, and `isDetailsStacked` to `ProjectView` while either a context file or an output is open. The host's translated `openOutputLabel(name, id)` retains full-path accessible context; visible card and canvas names remain basenames.
+The page passes the preview hook's `selectedOutputName` directly to `ProjectOutputs.selectedOutputName`: the card identity after the `artifacts/` prefix in the project scope, or `undefined`. It passes `isDetailsStacked` to `ProjectView` while either a context file or an output is open. The host's translated `openOutputLabel(name, id)` retains full-path accessible context; visible card and canvas names remain basenames.
 
 Handlers are memoised with `useCallback`. The existing page-owned `useProjectArtifacts` state, translated labels, loading/empty/error behavior, keyboard access, logical layout, and RTL treatment SHALL remain unchanged. Presentation libraries SHALL continue to receive plain output data and callbacks; the host retains locator and download-route knowledge. The existing `PROJECTS_ENABLED` / `PROJECTS_ENABLED_ROLES` gate is unchanged, and no new analytics event is introduced.
 
