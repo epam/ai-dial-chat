@@ -1,0 +1,27 @@
+---
+config:
+  flowchart:
+    wrappingWidth: 400
+---
+%% Migration from per-bucket documents to the graph store, driven by the static setting
+%% sharing.store. Solid arrows move forward; dashed arrows roll back.
+
+flowchart TB
+    Legacy["<b>legacy</b><br/>documents only, as today"]
+    Dual["<b>dual</b><br/>mutations write the documents, then the graph<br/>checks and lists read the documents"]
+    Shadow["<b>shadow</b><br/>checks run both ways and log differences<br/>the documents still decide"]
+    Graph["<b>graph</b><br/>the graph decides<br/>documents are still written,<br/>so a rollback is a setting change"]
+    Cleanup["<b>cleanup</b><br/>document writes stop<br/>documents are kept read-only, then deleted"]
+
+    Legacy -->|"release N, all pods"| Dual
+    Dual -->|"backfill finished,<br/>reconciliation report reviewed"| Shadow
+    Shadow -->|"mismatch rate accepted"| Graph
+    Graph -->|"soak period over"| Cleanup
+
+    Shadow -.->|"mismatches:<br/>fix, re-run backfill"| Dual
+    Graph -.->|"rollback switch"| Shadow
+
+    classDef state fill:#e8eaf6,stroke:#5c6bc0,color:#222
+    classDef final fill:#e8f5e9,stroke:#43a047,stroke-width:2px,color:#222
+    class Legacy,Dual,Shadow,Graph state
+    class Cleanup final

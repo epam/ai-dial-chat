@@ -1,0 +1,28 @@
+%% Variant A backfill and reconcile of one bucket, run in the background
+%% with the token of the user whose request triggered it.
+
+sequenceDiagram
+    autonumber
+    participant API as chat-api pod
+    participant PG as PostgreSQL
+    participant C as DIAL Core
+
+    Note over API: Trigger: first list request (backfill), stale state,<br/>or a Core resource event for a watched conversation
+    API->>PG: UPDATE bucket_index_state SET lease_until = now() + lease<br/>WHERE bucket = $1 AND lease_until < now()
+    alt another pod holds the lease
+        PG-->>API: 0 rows, skip
+    else lease acquired
+        API->>API: listingStartedAt = now()
+        loop every metadata page, user's token
+            API->>C: GET /v1/metadata/conversations/{bucket}/?recursive=true
+        end
+        API->>PG: SELECT id, core_updated_at WHERE bucket = $1
+        API->>API: diff by url and updatedAt: new, changed, gone
+        loop new and changed ids, shared read gate
+            API->>C: GET /v1/conversations/{id}
+            API->>PG: guarded UPSERT
+        end
+        API->>PG: DELETE gone rows indexed before listingStartedAt
+        API->>PG: status = indexed, last_reconciled_at = listingStartedAt, release lease
+    end
+    Note over API,C: If the token expires midway the run stops.<br/>Rows already written stay valid and the next request resumes.

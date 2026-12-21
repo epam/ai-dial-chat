@@ -1,0 +1,25 @@
+%% Rough plan in weeks. The start date is nominal: 2027-01-04 is Monday of ISO week 1,
+%% so the axis labels read as weeks from the start.
+
+gantt
+    title Plan in weeks from the start (rough)
+    dateFormat YYYY-MM-DD
+    axisFormat W%V
+    tickInterval 1week
+    weekday monday
+
+    section dial-sharing
+    Skeleton, app definition, DB auth            :s0, 2027-01-04, 2w
+    Data model, public and internal API          :s1, after s0, 3w
+    Mirror intake, backfill, reconcile report    :s2, after s1, 2w
+    Shadow in staging, then production           :s3, after s2 c1, 2w
+    Cutover to remote                            :s4, after s3, 2w
+    Dependencies, per-user revoke, cleanup       :s5, after s4, 3w
+
+    section DIAL Core
+    OpenSpec change agreed                       :c0, 2027-01-04, 2w
+    Check provider, forwarding, events, export   :c1, after c0, 3w
+
+    section DIAL Chat
+    chat-api on the new API, lists from the service :h1, after s1, 3w
+    Drop client-side attachment sharing          :h2, after s4, 1w

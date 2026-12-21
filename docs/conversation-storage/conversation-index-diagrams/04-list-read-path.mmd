@@ -1,0 +1,32 @@
+%% Variant A list path. Own conversations come from the index; public and shared
+%% items still come from Core, which alone decides access, and get titles from the index.
+
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant API as chat-api pod
+    participant PG as PostgreSQL
+    participant C as DIAL Core
+
+    B->>API: GET /api/v1/conversations/list
+    API->>PG: SELECT bucket_index_state for the session bucket
+    alt bucket indexed
+        par own bucket
+            API->>PG: SELECT rows WHERE bucket = session bucket
+        and public and shared, access decided by Core
+            API->>C: public metadata pages, share/list (with me)
+        and client data files
+            API->>C: pins, viewed ids, read baseline
+        end
+        API->>PG: SELECT title, lastActivityAt WHERE id = ANY(urls Core returned)
+        API-->>B: same response shape as today<br/>isTitlePending only for index misses
+        opt last reconcile older than the reconcile interval
+            API--)API: schedule reconcile (diagram 05)
+        end
+    else not indexed yet, or PostgreSQL unavailable
+        API->>C: today's path (diagram 01)
+        API-->>B: today's response
+        API--)API: schedule backfill (diagram 05)
+    end
+
+    Note over API,PG: Phase 3 adds a cursor page over the own bucket:<br/>ORDER BY last_activity_at DESC, id DESC LIMIT n, plus title search

@@ -1,0 +1,33 @@
+---
+config:
+  flowchart:
+    wrappingWidth: 400
+---
+%% Phases of proposal B. Each phase ends when the workspace decides for its modules; workspace-only
+%% follows one release later, in parallel with the next phase.
+%% Edge labels are the gates; the notes name temporary contracts that appear or go.
+
+flowchart TB
+    P0["<b>0. Foundations</b><br/>identity assertion, route switch, resource event feed,<br/>workspace skeleton, compatibility suite"]
+    P1["<b>1. Access and sharing</b><br/>grants, invitations, dependency edges,<br/>access/check from the gateway, share cache"]
+    P2["<b>2. Shared space</b><br/>org units, public rules, publications and review,<br/>notifications: access chain complete"]
+    P3a["<b>3a. Conversations and prompts</b><br/>variant B model behind v1 semantics,<br/>listing and search, subscription split"]
+    C["<b>Chat</b><br/>chat-api and the sidebar use<br/>the new list and search"]
+    P3b["<b>3b. Applications, toolsets, skills, projects</b><br/>gateway reads definitions from the workspace,<br/>application deployment"]
+    P3c["<b>3c. Files</b><br/>blob objects indexed in place,<br/>bridge release"]
+    S["<b>Soak</b><br/>one more release with both stores,<br/>then event feed and body reads are switched off"]
+    P4["<b>4. Trim the gateway</b><br/>moved code and temporary contracts deleted,<br/>gateway release"]
+
+    P0 -->|"assertion and switch in production"| P1
+    P1 -->|"sharing in workspace"| P2
+    P2 -->|"shared space in workspace"| P3a
+    P3a -->|"both types in workspace"| P3b
+    P3a -->|"new routes"| C
+    P3b -->|"all four in workspace"| P3c
+    P3c -->|"files in workspace"| S
+    S -->|"every module workspace-only"| P4
+
+    classDef phase fill:#e8eaf6,stroke:#5c6bc0,color:#222
+    classDef value fill:#e8f5e9,stroke:#43a047,stroke-width:2px,color:#222
+    class P0,P2,P3a,P3b,P3c,S,P4 phase
+    class P1,C value

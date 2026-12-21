@@ -1,0 +1,24 @@
+%% Variant A write path: Core first, then a guarded upsert of the index row.
+%% An index failure never fails the request; the next reconcile repairs the row.
+
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant API as chat-api pod
+    participant C as DIAL Core
+    participant PG as PostgreSQL
+
+    B->>API: PUT /api/v1/conversations (body)
+    API->>C: PUT /v1/conversations/{bucket}/{path}<br/>If-Match: stored ETag
+    alt 200 OK
+        C-->>API: metadata (etag, updatedAt)
+        API->>PG: UPSERT row from the saved body<br/>title, deploymentId, lastActivityAt, coreUpdatedAt, etag<br/>only if stored coreUpdatedAt is not newer
+        opt PostgreSQL error or timeout
+            API->>API: count index_write_failed, keep going
+            Note over API,PG: Core holds the write. The bucket is<br/>reconciled on its next list request.
+        end
+        API-->>B: 200 conversation
+    else 412 Precondition Failed
+        C-->>API: newer version exists
+        API-->>B: today's retry / conflict handling, index untouched
+    end

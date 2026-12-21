@@ -1,0 +1,26 @@
+%% Target: Core derives dependency edges from the stored body on every write,
+%% and recomputes them for a subtree when a folder is shared.
+
+sequenceDiagram
+    autonumber
+    participant Cl as Client
+    participant RC as ResourceController
+    participant DX as DependencyExtractor
+    participant RS as ResourceService
+    participant GS as GrantStore (PostgreSQL)
+
+    Cl->>RC: PUT /v1/conversations/A/work/chat
+    RC->>DX: extract(conversation body)
+    Note over DX,GS: messages[].custom_content.attachments[].url<br/>and stages[].attachments[].url<br/>keep files/A/... only (same bucket), normalise
+    DX-->>RC: target URLs
+    RC->>RS: putResource (Redis, then blob)
+    RS-->>RC: metadata
+    RC->>GS: replace the edges of conversations/A/work/chat<br/>in one transaction
+    opt edge update failed
+        GS-->>RC: error
+        Note over RC,DX: log, enqueue a repair for this source
+        Note over RC,GS: Missing edges deny access. The repair rebuilds them<br/>and removes stale ones.
+    end
+    RC-->>Cl: 200 metadata
+
+    Note over Cl,GS: share/create of a folder recomputes the edges of every conversation<br/>and application under it before the invitation is stored

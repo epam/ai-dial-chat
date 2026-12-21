@@ -1,0 +1,34 @@
+%% What a conversation gets from DIAL Core today because it is one of Core's resource types,
+%% and where each piece goes in variant B.
+
+flowchart TB
+    subgraph Core["DIAL Core today"]
+        RC["ResourceController<br/>GET / PUT / DELETE /v1/conversations<br/>schema check: Conversation.java"]
+        Meta["Metadata listing<br/>/v1/metadata/conversations"]
+        ShareS["ShareService + InvitationService<br/>links, accept, revoke, shared with me"]
+        PubS["PublicationService<br/>review bucket, approval, public copy,<br/>attachment link rewrite"]
+        Ops["ResourceOperationService<br/>move / copy, moves share grants"]
+        Topic["ResourceTopic<br/>events for /v1/ops/resource/subscribe"]
+        Org["OrgUnitService<br/>unit folders in the shared space"]
+        RS["ResourceService<br/>ETag, locks, Redis write-behind"]
+        Blob[("S3 / blob store<br/>gzip body + blob metadata")]
+        RC --> RS
+        ShareS --> RS
+        PubS --> RS
+        Ops --> RS
+        Org --> RS
+        RS --> Topic
+        RS --> Blob
+        Meta --> Blob
+    end
+
+    Service["Rebuilt in conversation-service<br/>CRUD, listing, ETag, move / copy,<br/>sharing, change events"]
+    Keep["Stays in Core<br/>files and attachments, publications via snapshots,<br/>public bucket, org units"]
+
+    RC -.-> Service
+    Meta -.-> Service
+    ShareS -.-> Service
+    Ops -.-> Service
+    Topic -.-> Service
+    PubS -.-> Keep
+    Org -.-> Keep

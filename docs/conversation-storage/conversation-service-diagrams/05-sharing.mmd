@@ -1,0 +1,32 @@
+%% Variant B sharing. The service owns conversation grants; attachments are Core files,
+%% so the service also creates and accepts a Core invitation for them. The user sees one link.
+
+sequenceDiagram
+    autonumber
+    participant O as Owner via chat-api
+    participant S as conversation-service
+    participant PG as PostgreSQL
+    participant C as DIAL Core
+    participant R as Recipient via chat-api
+
+    O->>S: POST /v1/shares/invitations (conversations, folders)
+    S->>PG: read bodies, collect attachment file URLs
+    alt there are attachments
+        S->>C: POST /v1/ops/resource/share/create (owner token, files only)
+        C-->>S: Core invitation id
+    end
+    S->>PG: INSERT share_invitation + items (core_invitation_id)
+    S-->>O: invitation link (service invitation id)
+
+    R->>S: POST /v1/shares/invitations/{id}/accept
+    opt the invitation has a Core part
+        S->>C: GET /v1/invitations/{coreId}?accept=true (recipient token)
+    end
+    alt Core accept succeeded or not needed
+        S->>PG: INSERT share_grant (grantee_bucket), idempotent
+        S-->>R: shared items
+    else Core accept failed
+        S-->>R: 502, nothing granted, a retry is safe
+    end
+
+    Note over S,C: Revoke and discard delete share_grant rows first, then queue the Core revoke<br/>in the outbox. A failed Core step is retried, never silently dropped.

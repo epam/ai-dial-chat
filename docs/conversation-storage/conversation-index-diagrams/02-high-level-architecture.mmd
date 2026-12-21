@@ -1,0 +1,34 @@
+%% Variant A: DIAL Core stays the source of truth; chat-api keeps an optional
+%% PostgreSQL index of the fields Core metadata listing cannot return.
+
+flowchart LR
+    Browser["Browser<br/>apps/chat"]
+
+    subgraph BFF["chat-api (stateless pods)"]
+        Conv["Conversation module<br/>listing / lifecycle / persistence"]
+        Repo["ConversationRepository port<br/>Core implementation"]
+        Index["ConversationIndex module<br/>optional"]
+        Rec["Reconciler<br/>per-bucket lease"]
+    end
+
+    PG[("PostgreSQL<br/>conversation_index<br/>bucket_index_state")]
+
+    subgraph Core["DIAL Core - source of truth"]
+        RS["ResourceService<br/>ETag, locks, Redis write-behind"]
+        S3[("S3 / blob store<br/>gzip body + blob metadata")]
+    end
+
+    Sched["dial-scheduler"]
+    Admin["DIAL Admin<br/>publication approval"]
+
+    Browser -->|"/api/v1/conversations/*"| Conv
+    Conv --> Repo
+    Conv -->|"list pages, titles"| Index
+    Repo -->|"SDK get / save / delete / metadata"| RS
+    Repo -.->|"after each successful write"| Index
+    Index --> PG
+    Rec --> PG
+    Rec -->|"metadata pages + changed bodies"| RS
+    RS --> S3
+    Sched -->|"PUT /v1/conversations"| RS
+    Admin -->|"approve: copy to public bucket"| RS

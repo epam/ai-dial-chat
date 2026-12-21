@@ -1,0 +1,34 @@
+%% Today: GET /api/v1/conversations/list without pagination parameters.
+%% Every request walks every Core metadata page; titles the path cannot give are read from bodies.
+
+sequenceDiagram
+    autonumber
+    participant B as Browser (apps/chat)
+    participant API as chat-api pod
+    participant C as DIAL Core
+    participant S as Redis + S3
+
+    B->>API: GET /api/v1/conversations/list
+    par user bucket
+        loop every page (limit 1000, recursive)
+            API->>C: GET /v1/metadata/conversations/{bucket}/
+            C->>S: list blob keys
+        end
+    and public bucket
+        loop every page
+            API->>C: GET /v1/metadata/conversations/public/
+        end
+    and shared with me
+        API->>C: POST /v1/ops/resource/share/list
+    and client data files
+        API->>C: GET pins, viewed ids, read baseline (.client_data)
+    end
+    API->>API: title from file name, merge, sort by Core updatedAt
+    API-->>B: items, isTitlePending where the body may hold another name
+
+    B->>API: POST /api/v1/conversations/titles (up to 25 ids)
+    loop each pending id, at most 25 reads in flight per pod
+        API->>C: GET /v1/conversations/{bucket}/{path} (whole body)
+    end
+    API->>API: per-pod title cache (5 min TTL, 5000 entries)
+    API-->>B: titles

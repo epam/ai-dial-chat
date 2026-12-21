@@ -1,0 +1,23 @@
+---
+config:
+  flowchart:
+    wrappingWidth: 400
+---
+%% Where the sharing graph sits relative to the conversation storage variants.
+%% Dashed: optional steps.
+
+flowchart LR
+    S0["<b>1. Sharing graph in Core</b><br/>this design"]
+    A["<b>2. Conversation index, variant A</b><br/>gets shared lists with real timestamps<br/>and attachments recipients can read<br/>without client-side sharing"]
+    Ext["<b>Optional Core extension</b><br/>external services register<br/>resources and dependency edges"]
+    B["<b>3. Conversation service, variant B</b><br/>asks Core for access<br/>instead of rebuilding sharing"]
+
+    S0 --> A
+    S0 -.-> Ext
+    Ext -.-> B
+    A -.->|"only if the source<br/>of truth must move"| B
+
+    classDef step fill:#e8eaf6,stroke:#5c6bc0,color:#222
+    classDef optional fill:#fafafa,stroke:#9e9e9e,stroke-dasharray:5 4,color:#333
+    class S0,A,B step
+    class Ext optional

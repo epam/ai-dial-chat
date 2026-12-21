@@ -1,0 +1,63 @@
+%% Variant B data model. resource_url keeps today's conversations/{bucket}/{path} ids valid
+%% for the frontend, pins, read state, share links and scheduled-task runs.
+
+erDiagram
+    CONVERSATION {
+        uuid id PK
+        text resource_url UK "conversations/bucket/path"
+        text owner_bucket
+        text folder_path
+        text leaf_name
+        text title "body.name"
+        text deployment_id "body.model.id"
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz last_activity_at
+        bigint version "ETag source"
+        jsonb body
+        int body_bytes
+        tsvector search "generated from title and message text"
+    }
+    FOLDER {
+        text owner_bucket PK
+        text path PK
+        timestamptz created_at
+    }
+    SHARE_INVITATION {
+        uuid id PK
+        text owner_bucket
+        timestamptz expires_at
+        text core_invitation_id "attachment grants"
+    }
+    SHARE_INVITATION_ITEM {
+        uuid invitation_id FK
+        uuid conversation_id FK "or folder_path"
+        text folder_path
+    }
+    SHARE_GRANT {
+        uuid id PK
+        uuid conversation_id FK "or folder_path"
+        text owner_bucket
+        text folder_path
+        text grantee_bucket
+        text permissions "READ or READ_WRITE"
+        timestamptz accepted_at
+    }
+    OUTBOX {
+        bigint id PK
+        text kind "core_share, core_revoke, core_publish"
+        jsonb payload
+        int attempts
+        timestamptz next_attempt_at
+    }
+    BUCKET_MIGRATION {
+        text owner_bucket PK
+        text state "legacy, copying, shadow, migrated, core_cleaned"
+        bigint legacy_count
+        timestamptz updated_at
+    }
+
+    FOLDER ||--o{ CONVERSATION : holds
+    CONVERSATION ||--o{ SHARE_GRANT : "shared as"
+    SHARE_INVITATION ||--|{ SHARE_INVITATION_ITEM : contains
+    CONVERSATION ||--o{ SHARE_INVITATION_ITEM : "invited in"

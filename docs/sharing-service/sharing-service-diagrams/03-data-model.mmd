@@ -1,0 +1,66 @@
+%% dial-sharing tables. The grant, dependency and invitation tables follow the sharing graph
+%% design; snapshots, lifecycle events and audit are new. Buckets are stored encrypted, as in URLs.
+
+erDiagram
+    share_invitation ||--|{ share_invitation_resource : offers
+    share_invitation ||--o{ share_invitation_acceptance : "accepted by"
+    share_invitation ||--o{ share_grant : "creates"
+    share_grant |o--o{ share_grant : "parent of"
+    resource_snapshot ||--o{ share_grant : "granted on"
+    resource_snapshot ||--o{ share_dependency : "source of"
+    resource_snapshot ||--o| share_limit : "limited by"
+    lifecycle_event }o--|| resource_snapshot : updates
+
+    share_grant {
+        bigint id PK
+        text owner_bucket
+        text resource_url
+        text subject_bucket
+        smallint permissions "READ 1, WRITE 2, SHARE 4"
+        text granted_by_bucket
+        text invitation_id FK
+        bigint parent_grant_id FK
+        timestamptz accepted_at
+    }
+    share_dependency {
+        text owner_bucket PK
+        text target_url PK
+        text source_url PK
+        text kind "ATTACHMENT, APPLICATION_FILE"
+    }
+    share_invitation {
+        text id PK
+        text owner_bucket
+        text author_name
+        smallint permissions
+        timestamptz expire_at
+    }
+    share_invitation_resource {
+        text invitation_id PK
+        text resource_url PK
+    }
+    share_invitation_acceptance {
+        text invitation_id PK
+        text subject_bucket PK
+        timestamptz accepted_at
+    }
+    share_limit {
+        text resource_url PK
+        int max_accepted_users
+    }
+    resource_snapshot {
+        text url PK
+        text owner_bucket
+        text type
+        text name
+        text etag
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+    lifecycle_event {
+        text event_id PK
+        text kind "UPDATED, MOVED, DELETED"
+        text url
+        text to_url
+        timestamptz processed_at
+    }

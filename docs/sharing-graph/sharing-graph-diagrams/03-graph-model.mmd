@@ -1,0 +1,56 @@
+---
+config:
+  layout: elk
+  flowchart:
+    wrappingWidth: 400
+---
+%% Target model. Subjects, grants, invitations and resources are nodes.
+%% Thick arrows: a stored grant row (subject → grant → resource).
+%% Thin arrows: stored dependency edges and grant provenance.
+%% Dotted arrows: folder containment implied by the URL, never stored.
+%% The owner A needs no grant: ownership comes from the bucket.
+
+flowchart TB
+    B(["Users/B/"])
+    Inv{{"invitation i1<br/>READ on 2 resources"}}
+    C(["Users/C/"])
+
+    G1["grant g1<br/>B: READ<br/>granted_by A"]
+    G3["grant g3<br/>B: READ<br/>granted_by A"]
+    G2["grant g2<br/>C: READ<br/>granted_by B"]
+
+    subgraph ABucket["Bucket of Users/A/"]
+        F1["conversations/A/work/"]
+        AppR["applications/A/my-app"]
+        Conv["conversations/A/work/chat"]
+        AppF["files/A/app/config.json"]
+        Img["files/A/img.png"]
+        Docs["files/A/docs/"]
+        Pdf["files/A/docs/spec.pdf"]
+    end
+
+    B ==> G1
+    B ==> G3
+    C ==> G2
+    Inv -->|"accepted as"| G1
+    Inv -->|"accepted as"| G3
+    G1 -->|"parent of"| G2
+
+    G1 ==> F1
+    G2 ==> F1
+    G3 ==> AppR
+
+    F1 -.->|"contains"| Conv
+    Docs -.->|"contains"| Pdf
+    Conv -->|"attachment"| Img
+    Conv -->|"attachment folder"| Docs
+    AppR -->|"application file"| AppF
+
+    classDef subject fill:#e3f2fd,stroke:#1e88e5,color:#222
+    classDef grant fill:#fff3e0,stroke:#fb8c00,color:#222
+    classDef invite fill:#f3e5f5,stroke:#8e24aa,color:#222
+    classDef resource fill:#ffffff,stroke:#757575,color:#222
+    class B,C subject
+    class G1,G2,G3 grant
+    class Inv invite
+    class F1,AppR,Conv,AppF,Img,Docs,Pdf resource

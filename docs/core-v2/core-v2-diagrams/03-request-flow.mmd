@@ -1,0 +1,28 @@
+%% A read of a shared conversation, then a model request with a shared attachment.
+%% The gateway authenticates and signs; the workspace decides access and serves the data.
+
+sequenceDiagram
+    autonumber
+    participant C as chat-api for user A
+    participant GW as Gateway
+    participant WS as Workspace
+    participant DB as PostgreSQL
+    participant AD as Model adapter
+
+    C->>GW: GET /v1/conversations/B/work/chat<br/>with A's token
+    Note over C,GW: authenticate A, resolve roles and bucket,<br/>sign X-Dial-Identity for 60 s
+    GW->>WS: same request + X-Dial-Identity
+    Note over WS,DB: verify the signature, run the access chain:<br/>not A's bucket, a grant for A covers the URL
+    WS->>DB: read the row
+    WS-->>GW: 200, v1 body and ETag
+    GW-->>C: 200
+
+    C->>GW: POST /openai/deployments/gpt/chat/completions<br/>attachment files/B/report.pdf
+    GW->>WS: POST /internal/v1/access/check<br/>{urls} + X-Dial-Identity<br/>unless a share answer is cached for under 15 s
+    WS-->>GW: READ, cacheable: allowed by a share
+    GW->>AD: forward with a per-request key
+    AD->>GW: GET /v1/files/B/report.pdf<br/>with the per-request key
+    GW->>WS: forward + identity with the per-request grant
+    WS-->>GW: bytes streamed from blob storage
+    GW-->>AD: bytes
+    Note over GW,WS: a revoke writes access.changed to the outbox,<br/>and the gateway evicts the cached share answer.<br/>Without the event it expires after 15 s

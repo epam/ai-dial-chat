@@ -1,0 +1,21 @@
+%% Variant A phase 4: once the index is mandatory, the path no longer carries the title.
+
+flowchart TB
+    subgraph Today["Today"]
+        T1["Path leaf<br/>deployment__title or deployment__title__uuid"]
+        T2["Rename (PATCH)<br/>writes body name only, path title goes stale"]
+        T3["List title<br/>parsed from the path, then a body read"]
+        T1 --> T2 --> T3
+    end
+
+    subgraph Phase4["Phase 4 - index mandatory"]
+        P1["Path leaf for new conversations<br/>deployment__uuid"]
+        P2["Rename<br/>body name + index row, path never changes"]
+        P3["List title<br/>from the index"]
+        P1 --> P2 --> P3
+    end
+
+    Readers["Readers that parse the title from the path<br/>dial-scheduler leaf deployment__name__runId<br/>DIAL Admin asset lists<br/>older Chat releases"]
+
+    Today -->|"existing conversations keep their paths"| Phase4
+    Readers -.->|"must read body name or the index first"| Phase4

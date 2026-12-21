@@ -1,0 +1,24 @@
+%% Variant B publication stays in Core: the service writes a snapshot of the private conversation
+%% into the author's Core bucket and submits an ordinary Core publication for it.
+
+sequenceDiagram
+    autonumber
+    participant U as Author via chat-api
+    participant S as conversation-service
+    participant C as DIAL Core
+    participant A as DIAL Admin
+
+    U->>S: POST /v1/conversations/{id}/publish (target folder, rules)
+    S->>C: PUT /v1/conversations/{bucket}/.publication-snapshots/{uuid} (author token)
+    S->>C: POST /v1/ops/publication/create (snapshot + attachment files)
+    C-->>S: publication url
+    S->>S: record conversation id, snapshot url, publication url
+    S-->>U: publication url
+
+    A->>C: review the snapshot, approve
+    C->>C: copy into the public bucket, rewrite attachment links
+
+    Note over U,C: Public conversations remain Core resources. chat-api merges<br/>service-owned private items with Core public items, as it merges buckets today.
+    opt approved, rejected or deleted
+        S->>C: DELETE the snapshot (outbox)
+    end

@@ -1,0 +1,60 @@
+---
+config:
+  layout: elk
+  flowchart:
+    wrappingWidth: 400
+---
+%% Proposal B target: the Java gateway is the only entry point and keeps the data plane;
+%% the workspace service owns users' resources and the access model on PostgreSQL.
+
+flowchart TB
+    subgraph Clients["Clients"]
+        Chat["DIAL Chat<br/>browser → chat-api"]
+        Apps["Applications and adapters<br/>per-request keys"]
+        Other["SDK, DIAL Admin,<br/>customer clients"]
+    end
+
+    subgraph GW["Gateway: today's Core in Java, trimmed"]
+        Entry["Entry<br/>authentication, CORS, body limits"]
+        Data["Data plane<br/>completions, Responses, Messages, embeddings,<br/>routing, limits, budgets, MCP proxy,<br/>application route, client channel, code interpreter"]
+        Conf["Config store and admin API"]
+        WsClient["Workspace client<br/>forwarding, share and definition caches"]
+    end
+
+    subgraph WS["Workspace service: TypeScript on Bun, one image"]
+        Api["api<br/>resource API, access model, sharing,<br/>publications, org units, notifications,<br/>application deployment"]
+        Worker["worker<br/>dependency edges, expiry,<br/>outbox delivery, reconcile"]
+    end
+
+    Redis[("Redis<br/>keys, counters, caches, pub/sub")]
+    GwBlob[("Blob storage<br/>config, credentials")]
+    PG[("PostgreSQL<br/>resources, access graph,<br/>collaboration, outbox, audit, jobs")]
+    Bytes[("Blob storage<br/>file bytes")]
+    Up["Models, applications,<br/>MCP servers"]
+    AppCtl["Application controller"]
+
+    Chat --> Entry
+    Apps --> Entry
+    Other --> Entry
+    Entry --> Data
+    Entry -->|"workspace routes"| WsClient
+    Data -->|"access checks, definitions"| WsClient
+    WsClient -->|"forward with X-Dial-Identity"| Api
+    WsClient -->|"POST /internal/v1/access/check,<br/>GET /internal/v1/definitions"| Api
+    Api -->|"event stream, opened by the gateway:<br/>access.changed, definition.changed"| WsClient
+    Data --> Up
+    Data --> Redis
+    Conf --> GwBlob
+    Api --> PG
+    Api --> Bytes
+    Worker --> PG
+    Api -->|"deploy, undeploy"| AppCtl
+
+    classDef gw fill:#e8eaf6,stroke:#5c6bc0,color:#222
+    classDef ws fill:#e8f5e9,stroke:#43a047,color:#222
+    classDef client fill:#f5f5f5,stroke:#9e9e9e,color:#222
+    classDef db fill:#fff8e1,stroke:#f9a825,color:#222
+    class Entry,Data,Conf,WsClient gw
+    class Api,Worker ws
+    class Chat,Apps,Other,Up,AppCtl client
+    class Redis,GwBlob,PG,Bytes db

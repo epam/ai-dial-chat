@@ -1,0 +1,29 @@
+%% Creating and accepting a share through the new API. The service learns the caller from the
+%% per-request key Core forwards on the application route, as DIAL Scheduler does.
+
+sequenceDiagram
+    autonumber
+    participant UI as Chat in the browser
+    participant BFF as chat-api
+    participant Core as DIAL Core
+    participant SA as dial-sharing api
+    participant DB as PostgreSQL
+
+    UI->>BFF: A: POST /api/v1/share {resources, permissions}
+    BFF->>Core: POST …/applications/dial_sharing/route/v1/invitations
+    Core->>SA: route call, Api-Key = per-request key of A
+    SA->>Core: GET /v1/user/info and GET /v1/bucket with that key
+    Core-->>SA: A: bucket, roles, display name
+    Note over SA,DB: own bucket or a SHARE grant,<br/>limits and TTL from the role configuration
+    SA->>DB: INSERT invitation, resources, limits, audit
+    SA-->>BFF: invitation id (through Core)
+    BFF-->>UI: share link
+
+    UI->>BFF: B opens the link: accept
+    BFF->>Core: POST …/route/v1/invitations/{id}/accept
+    Core->>SA: route call, per-request key of B
+    SA->>Core: resolve B (cached for the key's lifetime)
+    SA->>DB: one transaction: lock the invitation, check expiry and limits,<br/>INSERT grants with provenance, acceptance, audit
+    SA-->>BFF: 200 and the shared resources (through Core)
+    BFF-->>UI: open the shared resource
+    Note over UI,DB: B reads A's resources by their Core URLs. Core checks each read through the service.

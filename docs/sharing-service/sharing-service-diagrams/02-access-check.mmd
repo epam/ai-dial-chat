@@ -1,0 +1,28 @@
+%% A read of a foreign private resource. Only the shared step of AccessService changes:
+%% it asks dial-sharing through a short-lived cache and fails closed.
+
+sequenceDiagram
+    autonumber
+    participant Cl as Client of B
+    participant AS as DIAL Core<br/>AccessService
+    participant CC as Core check cache
+    participant SA as dial-sharing api
+    participant DB as PostgreSQL
+
+    Cl->>AS: GET /v1/files/A/docs/spec.pdf
+    Note over AS,SA: the earlier rules give no READ: own bucket, admin, global reader,<br/>per-request key, public folders. A public or review-bucket resource<br/>skips the service here: nothing there can be shared.
+    AS->>CC: get(B, files/A/docs/spec.pdf)
+    alt cached
+        CC-->>AS: READ
+    else not cached
+        AS->>SA: POST /internal/v1/access/check<br/>subject B, resources [url], timeout 200 ms
+        SA->>DB: grants on the url and its ancestors,<br/>then dependency edges, depth ≤ 2
+        DB-->>SA: READ through conversations/A/work/
+        SA-->>AS: url → [READ]
+        AS->>CC: put for 15 s (5 s when empty)
+    end
+    alt READ
+        AS-->>Cl: 200 and the file
+    else no READ, timeout or service unavailable
+        AS-->>Cl: 403, fail closed
+    end

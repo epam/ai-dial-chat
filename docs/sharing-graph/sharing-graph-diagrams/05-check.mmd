@@ -1,0 +1,23 @@
+%% Target check for a foreign private resource: direct and folder grants first,
+%% then READ through dependency edges inside the owner's bucket.
+
+sequenceDiagram
+    autonumber
+    participant AS as AccessService
+    participant AG as AccessGraph
+    participant GS as GrantStore (PostgreSQL)
+
+    AS->>AG: permissions(Users/B/, files/A/docs/spec.pdf)
+    Note over AG,GS: keys = the url and its ancestors:<br/>files/A/docs/spec.pdf, files/A/docs/, files/A/
+    AG->>GS: SELECT permissions FROM share_grant<br/>WHERE owner = A AND subject = B<br/>AND resource_url = ANY(keys)
+    alt READ found
+        GS-->>AG: READ, maybe WRITE and SHARE
+    else no READ
+        AG->>GS: SELECT source_url FROM share_dependency<br/>WHERE owner = A AND target_url = ANY(keys)
+        GS-->>AG: conversations/A/work/chat<br/>(it attaches files/A/docs/)
+        Note over AG,GS: recurse into the source, depth 1 of 2
+        AG->>GS: grants of B on conversations/A/work/chat<br/>and its ancestors
+        GS-->>AG: READ on conversations/A/work/, granted by A
+        Note over AG,GS: spec.pdf gets READ only, never WRITE or SHARE
+    end
+    AG-->>AS: permissions

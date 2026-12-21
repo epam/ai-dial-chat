@@ -1,0 +1,28 @@
+%% Variant B migration: each bucket moves on its own through these states.
+
+stateDiagram-v2
+    [*] --> Legacy
+    Legacy --> Copying: job or first visit picks the bucket
+    Copying --> Shadow: every conversation and grant copied
+    Shadow --> Migrated: verification passed
+    Migrated --> CoreCleaned: soak period over
+    CoreCleaned --> [*]
+
+    Copying --> Legacy: failure, retried later
+    Shadow --> Copying: diff found, re-copy
+    Migrated --> Legacy: rollback switch
+
+    note right of Copying
+        Reads and writes still use Core.
+        Bodies are read through the Core API,
+        so unsynced Redis writes are included.
+    end note
+    note right of Shadow
+        Core is primary, the service is written second.
+        The job compares both copies.
+    end note
+    note right of Migrated
+        The service is primary.
+        Core is still written second during the soak,
+        so a rollback is a switch, not a data move.
+    end note

@@ -1,0 +1,66 @@
+---
+config:
+  layout: elk
+  flowchart:
+    wrappingWidth: 400
+---
+%% Proposal A target: Core stays one Java service with every route. A store per resource type
+%% under ResourceService, and store interfaces in the collaboration services, move data to PostgreSQL.
+
+flowchart TB
+    subgraph Clients["Clients"]
+        Chat["DIAL Chat<br/>browser → chat-api"]
+        Apps["Applications and adapters<br/>per-request keys"]
+        Other["SDK, DIAL Admin,<br/>customer clients"]
+    end
+
+    subgraph Core["DIAL Core: one Java service on Vert.x"]
+        Ctl["Controllers<br/>v1 routes unchanged,<br/>new listing and search routes"]
+        DataPlane["Data plane<br/>completions, routing, limits, MCP proxy,<br/>client channel, code interpreter"]
+        Collab["Collaboration services<br/>AccessService, sharing, publications,<br/>org units, notifications"]
+        RS["ResourceService<br/>same API for every caller,<br/>LockService in front of both stores"]
+        Router["Store per resource type<br/>resources.store.&lt;type&gt;:<br/>legacy, dual, shadow, postgres, postgres-only"]
+        Legacy["Legacy store<br/>Redis write-behind cache and blob"]
+        PgStore["PostgreSQL store<br/>rows, keyset listings,<br/>transactions, outbox"]
+        Grants["Grant and collaboration stores<br/>sharing graph, units, rules,<br/>publications, notifications"]
+        Topic["ResourceTopic<br/>subscription events"]
+    end
+
+    Redis[("Redis<br/>keys, counters, caches, pub/sub,<br/>legacy cache")]
+    Blob[("Blob storage<br/>file bytes, large bodies,<br/>legacy documents, config")]
+    PG[("PostgreSQL<br/>resources, sharing graph,<br/>collaboration, outbox, audit")]
+    Up["Models, applications,<br/>MCP servers"]
+
+    Chat --> Ctl
+    Apps --> Ctl
+    Other --> Ctl
+    Ctl --> DataPlane
+    Ctl --> Collab
+    Ctl --> RS
+    DataPlane -->|"attachment and deployment checks,<br/>in process"| Collab
+    Collab --> RS
+    Collab --> Grants
+    RS --> Router
+    Router --> Legacy
+    Router --> PgStore
+    Legacy --> Topic
+    PgStore -->|"after commit, from the outbox"| Topic
+    Legacy --> Redis
+    Legacy --> Blob
+    PgStore --> PG
+    PgStore -->|"file bytes, large bodies"| Blob
+    Grants --> PG
+    Topic --> Redis
+    DataPlane --> Redis
+    DataPlane --> Up
+
+    classDef core fill:#e8eaf6,stroke:#5c6bc0,color:#222
+    classDef fresh fill:#e8f5e9,stroke:#43a047,color:#222
+    classDef old fill:#fff3e0,stroke:#fb8c00,color:#222
+    classDef client fill:#f5f5f5,stroke:#9e9e9e,color:#222
+    classDef db fill:#fff8e1,stroke:#f9a825,color:#222
+    class Ctl,DataPlane,Collab,RS,Topic core
+    class Router,PgStore,Grants fresh
+    class Legacy old
+    class Chat,Apps,Other,Up client
+    class Redis,Blob,PG db

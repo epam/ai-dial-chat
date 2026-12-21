@@ -1,0 +1,33 @@
+---
+config:
+  flowchart:
+    wrappingWidth: 400
+---
+%% AccessService evaluates permission rules in order and stops once all requested
+%% permissions are collected. Only the "shared" step changes: it moves onto the access graph.
+
+flowchart TB
+    Start(["lookupPermissions(resources, context)"])
+
+    Before["<b>Unchanged rules, in order</b><br/>1. Own bucket: READ, WRITE, SHARE<br/>2. Admin rules<br/>3. Global reader rules<br/>4. Auto-shared attachments of a per-request key<br/>5. Per-request permissions<br/>6. Application resources<br/>7. Publication review copies<br/>8. Public folder rules"]
+
+    subgraph SharedStep["9. Shared access: the only step that changes"]
+        direction LR
+        Legacy["<b>Today</b><br/>parse the caller's whole<br/>shared_with_me document"]
+        Graph["<b>Target: AccessGraph</b><br/>grants on the url and its ancestors,<br/>then dependency edges, READ only"]
+        Legacy -.->|"replaced by"| Graph
+    end
+
+    After["<b>Unchanged rules, in order</b><br/>10. Application self access<br/>11. Chained schema-rich application<br/>12. Org-unit roles"]
+
+    Done(["permissions per resource"])
+
+    Start --> Before --> SharedStep --> After --> Done
+
+    classDef unchanged fill:#f5f5f5,stroke:#9e9e9e,color:#222
+    classDef legacy fill:#fafafa,stroke:#9e9e9e,stroke-dasharray:5 4,color:#555
+    classDef target fill:#e8f5e9,stroke:#43a047,stroke-width:2px,color:#222
+    class Before,After unchanged
+    class Legacy legacy
+    class Graph target
+    style SharedStep fill:#fffde7,stroke:#f9a825

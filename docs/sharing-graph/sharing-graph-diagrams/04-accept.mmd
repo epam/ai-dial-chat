@@ -1,0 +1,33 @@
+%% Target accept: one database transaction replaces the invitation update, two bucket locks
+%% and three document rewrites.
+
+sequenceDiagram
+    autonumber
+    participant R as Recipient client
+    participant SS as ShareService
+    participant GS as GrantStore (PostgreSQL)
+
+    R->>SS: GET /v1/invitations/{id}?accept=true<br/>via InvitationController, on taskExecutor
+    SS->>GS: BEGIN
+    SS->>GS: SELECT invitation FOR UPDATE
+    GS-->>SS: invitation row, or none
+    alt unknown or expired
+        SS->>GS: ROLLBACK
+        Note over SS,GS: expired rows are deleted by the sweeper
+        SS-->>R: 404 No invitation found for ID
+    else resource in the recipient's own bucket
+        SS->>GS: ROLLBACK
+        SS-->>R: 400 Resource ... already belong to you
+    else valid
+        SS->>GS: lock share_limit rows,<br/>count distinct acceptors per resource
+        GS-->>SS: counts
+        alt a limit is reached
+            SS->>GS: ROLLBACK
+            SS-->>R: 400 Limit is exceeded ...
+        else within limits
+            SS->>GS: INSERT share_grant per resource<br/>granted_by, invitation_id,<br/>parent_grant_id for a re-share
+            SS->>GS: INSERT share_invitation_acceptance
+            SS->>GS: COMMIT
+            SS-->>R: 200
+        end
+    end

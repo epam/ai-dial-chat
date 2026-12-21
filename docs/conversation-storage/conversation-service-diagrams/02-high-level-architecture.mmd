@@ -1,0 +1,43 @@
+%% Variant B: a conversation service with PostgreSQL as the source of truth
+%% for private conversations. Files, publications and the public bucket stay in Core.
+
+flowchart TB
+    Browser["Browser<br/>apps/chat"]
+    API["chat-api<br/>stateless BFF"]
+    Sched["dial-scheduler"]
+
+    subgraph SVC["conversation-service (new, NestJS)"]
+        HTTP["HTTP API<br/>conversations, folders, shares, watch"]
+        Ident["Identity resolver<br/>cached per token"]
+        Store["Repository<br/>version = ETag"]
+        Notif["LISTEN / NOTIFY<br/>fan-out"]
+        Out["Outbox worker<br/>Core side effects"]
+    end
+
+    PG[("PostgreSQL<br/>conversations, shares, invitations,<br/>outbox, migration state")]
+    Mig["Migration job"]
+    Admin["DIAL Admin"]
+
+    subgraph Core["DIAL Core"]
+        Auth["Identity endpoints<br/>/v1/bucket, /v1/user/info"]
+        ShareF["Share API<br/>file grants"]
+        Pub["Publications<br/>public bucket"]
+        Rest["Files, models,<br/>applications, completions"]
+        Legacy[("Legacy conversations<br/>Redis + S3")]
+    end
+
+    Browser -->|"/api/v1/conversations/*"| API
+    API -->|"user bearer + service credential"| HTTP
+    Sched -->|"run results"| HTTP
+    API -->|"unchanged calls"| Rest
+    HTTP --> Ident
+    HTTP --> Store
+    Ident --> Auth
+    Store --> PG
+    Notif --> PG
+    Out --> PG
+    Out -->|"attachment invitations, revokes"| ShareF
+    Out -->|"publication snapshots"| Pub
+    Admin -->|"review, approve"| Pub
+    Mig -->|"read through Core API"| Legacy
+    Mig --> PG

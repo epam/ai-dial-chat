@@ -1,0 +1,31 @@
+%% Rough plan. The start date is nominal (2027-01-04); the axis shows months from it,
+%% not a commitment. Durations are judgements in weeks.
+
+gantt
+    title Proposal B plan, rough, nominal start
+    dateFormat YYYY-MM-DD
+    axisFormat %b %Y
+    tickInterval 1month
+    weekday monday
+
+    section Workspace team
+    0 Skeleton, compatibility suite              :w0, 2027-01-04, 9w
+    1 Access and sharing                         :w1, after w0, 19w
+    2 Shared space                               :w2, after w1, 14w
+    3a Conversations and prompts                 :w3a, after w2, 15w
+    3b Applications, toolsets, skills, projects  :w3b, after w3a, 13w
+    3c Files                                     :w3c, after w3b, 11w
+    Soak, one release with both stores           :w5, after w3c, 4w
+
+    section Chat team
+    New lists and search in Chat                 :c1, after w3a, 4w
+
+    section Core team, gateway
+    OpenSpec change, ADR                         :g0, 2027-01-04, 3w
+    Assertion, body URLs, route switch, feed     :g1, after g0, 6w
+    Access check, share cache, share export      :g2, after g1, 6w
+    Unit and publication export, copy            :g3, after w1, 5w
+    Conversation export, subscription split      :g6, after w2, 4w
+    Definitions from the workspace, export       :g4, after w3a, 5w
+    File export and byte write-back              :g7, after w3b, 3w
+    4 Trim the gateway                           :g5, after w5, 7w

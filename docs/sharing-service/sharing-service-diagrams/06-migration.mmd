@@ -1,0 +1,27 @@
+---
+config:
+  flowchart:
+    wrappingWidth: 400
+---
+%% Moving sharing from Core documents to dial-sharing, driven by the Core setting
+%% sharing.provider. Solid arrows move forward; dashed arrows roll back.
+
+flowchart TB
+    Legacy["<b>legacy</b><br/>Core documents only, as today"]
+    Mirror["<b>mirror</b><br/>Core decides and writes documents<br/>every share operation and lifecycle event is mirrored to the service<br/>a one-time export backfills it"]
+    Shadow["<b>shadow</b><br/>Core checks both ways and logs differences<br/>the documents still decide"]
+    Remote["<b>remote</b><br/>the service decides and serves the share routes<br/>Core still writes documents for old-route operations<br/>features the documents cannot hold stay off"]
+    Only["<b>remote-only</b><br/>documents frozen, then deleted<br/>dependency propagation, per-user revoke, folder shares on"]
+
+    Legacy -->|"Core release with the hook,<br/>service deployed"| Mirror
+    Mirror -->|"backfill done,<br/>reconcile report clean"| Shadow
+    Shadow -->|"mismatch rate accepted"| Remote
+    Remote -->|"soak period over"| Only
+
+    Shadow -.->|"mismatches:<br/>fix, re-run backfill"| Mirror
+    Remote -.->|"rollback switch,<br/>documents still complete"| Shadow
+
+    classDef state fill:#e8eaf6,stroke:#5c6bc0,color:#222
+    classDef final fill:#e8f5e9,stroke:#43a047,stroke-width:2px,color:#222
+    class Legacy,Mirror,Shadow,Remote state
+    class Only final

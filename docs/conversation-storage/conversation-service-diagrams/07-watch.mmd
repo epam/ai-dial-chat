@@ -1,0 +1,23 @@
+%% Variant B change notifications replace Core's resource subscription for service-owned conversations.
+
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant API as chat-api
+    participant S1 as service pod 1
+    participant S2 as service pod 2
+    participant PG as PostgreSQL
+
+    B->>API: POST /api/v1/conversations/watch (path)
+    API->>S2: GET /v1/watch?ids=... (SSE, user token)
+    S2->>S2: check read access for each id
+    Note over S2,PG: Each pod holds one LISTEN conversation_changes connection
+
+    Note over S1: Another request saves the conversation
+    S1->>PG: UPDATE conversation ... then NOTIFY in the same transaction<br/>payload: id, version, owner bucket hash
+    PG-->>S2: notification after commit
+    S2->>S2: match local subscribers
+    S2-->>API: event: id, version
+    API-->>B: SSE event in today's shape
+
+    Note over S2,API: NOTIFY is not durable. On reconnect the client re-reads<br/>the conversation version, so a missed event costs one GET.

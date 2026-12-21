@@ -1,0 +1,26 @@
+%% Core reports writes, moves and deletes of shareable resources. The service records
+%% each event once, then the worker updates dependency edges and rewrites grants on a move.
+
+sequenceDiagram
+    autonumber
+    participant Cl as Client of A
+    participant Core as DIAL Core
+    participant SA as dial-sharing api
+    participant DB as PostgreSQL
+    participant W as dial-sharing worker
+
+    Cl->>Core: PUT /v1/conversations/A/work/chat
+    Core-->>Cl: 200
+    Core->>SA: POST /internal/v1/resources/events<br/>{eventId, UPDATED, url, etag}
+    SA->>DB: INSERT lifecycle_event ON CONFLICT DO NOTHING,<br/>enqueue a dependency job
+    SA-->>Core: 202
+    W->>DB: take the job (SKIP LOCKED)
+    W->>Core: GET the conversation body with the indexer key
+    Note over W,Core: collect files/A/… URLs of attachments, stage attachments<br/>and sources, same bucket only
+    W->>DB: replace the conversation's edges, update its snapshot
+
+    Cl->>Core: rename the chat: a move, because the title is in the path
+    Core->>SA: {eventId, MOVED, from, to}
+    SA->>DB: one transaction: rewrite grants, edges, invitation resources<br/>and snapshots under the old URL or prefix
+    SA-->>Core: 202
+    Note over Core,W: A lost event is caught by the reconcile job, which checks the URLs grants point to

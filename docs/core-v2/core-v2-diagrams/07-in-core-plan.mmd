@@ -1,0 +1,27 @@
+%% Proposal A rough plan. The start date is nominal (2027-01-04); the axis shows months from it,
+%% not a commitment. Durations are judgements in weeks for two Core engineers.
+
+gantt
+    title Proposal A plan, rough, nominal start
+    dateFormat YYYY-MM-DD
+    axisFormat %b %Y
+    tickInterval 1month
+    weekday monday
+
+    section Core engineer 1
+    0 Foundations, PostgreSQL, store seam, outbox  :a0, 2027-01-04, 9w
+    1a Sharing graph                               :a1a, after a0, 13w
+    2 Shared space                                 :a2, after a1a, 13w
+
+    section Core engineer 2
+    0 OpenSpec change, ADR, test setup             :b0, 2027-01-04, 9w
+    1b Conversations and prompts                   :a1b, after b0, 13w
+    3 Applications, toolsets, skills, projects     :a3, after a1b, 9w
+    4 Files                                        :a4, after a3, 9w
+
+    section Both
+    Soak, one release with both stores             :s1, after a4, 4w
+    5 Remove legacy store paths                    :a5, after s1, 4w
+
+    section Chat engineer
+    New lists and search in Chat                   :c1, after a1b, 4w

@@ -1,0 +1,27 @@
+%% Variant B identity: chat-api calls the service directly with the user's token.
+%% DIAL Core stays the only authority for who the caller is and which bucket they own.
+
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant API as chat-api
+    participant S as conversation-service
+    participant C as DIAL Core
+    participant PG as PostgreSQL
+
+    B->>API: GET /api/v1/conversations/list (session cookie)
+    API->>S: GET /v1/conversations<br/>Authorization: Bearer user token<br/>service credential (mTLS or signed header)
+    S->>S: verify the service credential
+    alt identity cached: sha256(token), until token expiry
+        S->>S: bucket, userId, roles from cache
+    else cache miss
+        S->>C: GET /v1/bucket (user token)
+        S->>C: GET /v1/user/info (user token)
+        C-->>S: bucket, user, roles
+        S->>S: cache, bounded LRU
+    end
+    S->>PG: SELECT ... WHERE owner_bucket = resolved bucket
+    S-->>API: page
+    API-->>B: page
+
+    Note over S,C: Alternative: register the service as a Core application (Config Studio runner pattern).<br/>Core admits by userRoles and issues a per-request key. Verifying it costs three Core calls<br/>per request and the key cannot use the Share API - too expensive for save-after-every-message.
