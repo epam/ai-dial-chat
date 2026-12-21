@@ -19,7 +19,7 @@ import {
 import {
   IconArrowLeft,
   IconExternalLink,
-  IconRotate,
+  IconRestore,
 } from '@tabler/icons-react';
 import { memo, useMemo, type FC } from 'react';
 import type { BudgetSelectDefaultOption } from '../../models/budget-select-props';
@@ -81,7 +81,7 @@ const TaskRow: FC<TaskRowProps> = ({
 }) => (
   <li
     className={mergeClasses(
-      'group flex min-w-0 flex-col gap-2 border-b px-3 py-3 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-4',
+      'group flex min-w-0 flex-col gap-2 border-b px-3 py-2 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-4',
       styles.row,
     )}
   >
@@ -281,7 +281,7 @@ const TaskBudgetListView: FC<TaskBudgetListProps> = ({
             size={ElementSize.Small}
             label={labels.resetToDefault}
             iconBefore={
-              <IconRotate
+              <IconRestore
                 size={DIAL_ICON_SIZE.SM}
                 stroke={DIAL_KIT_ICON_STROKE}
                 aria-hidden

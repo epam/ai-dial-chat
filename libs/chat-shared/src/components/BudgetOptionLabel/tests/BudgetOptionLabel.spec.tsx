@@ -36,6 +36,15 @@ describe('BudgetOptionLabel', () => {
     expect(container.textContent).toBe('Default (Team A PRJ)');
   });
 
+  it('is bounded by its container so a long id is cut instead of overflowing', () => {
+    const { container } = render(
+      <BudgetOptionLabel title={'a'.repeat(120)} costObject="ORG" />,
+    );
+
+    expect(container.firstElementChild?.className).toContain('max-w-full');
+    expect(container.firstElementChild?.className).toContain('min-w-0');
+  });
+
   it('leads with no icon by default', () => {
     const { container } = render(<BudgetOptionLabel title="Team A" />);
 

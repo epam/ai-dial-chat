@@ -420,7 +420,7 @@ describe('TaskBudgetList', () => {
           ?.getAttribute('class'),
       ).not.toContain('scale-x');
       expect(
-        container.querySelector('.tabler-icon-rotate')?.getAttribute('class'),
+        container.querySelector('.tabler-icon-restore')?.getAttribute('class'),
       ).not.toContain('scale-x');
     });
 

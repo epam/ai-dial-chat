@@ -1,4 +1,8 @@
-import { DIAL_ICON_SIZE, DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';
+import {
+  DIAL_ICON_SIZE,
+  DIAL_KIT_ICON_STROKE,
+  EllipsisTooltip,
+} from '@epam/ai-dial-ui-kit';
 import { IconPackage } from '@tabler/icons-react';
 import { memo, type CSSProperties, type FC } from 'react';
 import type { AvatarColorEntry } from '../../utils/avatar-color';
@@ -50,7 +54,7 @@ export interface BudgetOptionLabelProps {
   className?: string;
 }
 
-/** A budget as one line of a selector or a detail row: an optional package icon, the title and the cost object in secondary text. */
+/** A budget as one line of a selector or a detail row: an optional package icon, the title and the cost object in secondary text. A line wider than its container is cut with an ellipsis and shows the full text in a tooltip. */
 export const BudgetOptionLabel: FC<BudgetOptionLabelProps> = memo(
   ({
     title,
@@ -72,10 +76,12 @@ export const BudgetOptionLabel: FC<BudgetOptionLabelProps> = memo(
       '--bol-icon-fg': iconTint?.foreground,
     });
 
+    const fullText = `${prefix ?? ''}${title}${costObject ? ` ${costObject}` : ''}${suffix ?? ''}`;
+
     return (
       <span
         className={mergeClasses(
-          'inline-flex min-w-0 items-center gap-2',
+          'inline-flex max-w-full min-w-0 items-center gap-2',
           className,
         )}
         style={cssVars}
@@ -103,31 +109,39 @@ export const BudgetOptionLabel: FC<BudgetOptionLabelProps> = memo(
             />
           </span>
         )}
-        <span className="min-w-0 truncate">
-          {prefix && (
-            <span className={mergeClasses(titleClassName, styles.title)}>
-              {prefix}
-            </span>
-          )}
-          <span className={mergeClasses(titleClassName, styles.title)}>
-            {title}
-          </span>
-          {costObject && (
+        <EllipsisTooltip
+          customTooltipContent={fullText}
+          text={
             <>
-              {' '}
-              <span
-                className={mergeClasses(costObjectClassName, styles.costObject)}
-              >
-                {costObject}
+              {prefix && (
+                <span className={mergeClasses(titleClassName, styles.title)}>
+                  {prefix}
+                </span>
+              )}
+              <span className={mergeClasses(titleClassName, styles.title)}>
+                {title}
               </span>
+              {costObject && (
+                <>
+                  {' '}
+                  <span
+                    className={mergeClasses(
+                      costObjectClassName,
+                      styles.costObject,
+                    )}
+                  >
+                    {costObject}
+                  </span>
+                </>
+              )}
+              {suffix && (
+                <span className={mergeClasses(titleClassName, styles.title)}>
+                  {suffix}
+                </span>
+              )}
             </>
-          )}
-          {suffix && (
-            <span className={mergeClasses(titleClassName, styles.title)}>
-              {suffix}
-            </span>
-          )}
-        </span>
+          }
+        />
       </span>
     );
   },
