@@ -84,6 +84,7 @@ export const UserMessageBubble: FC<UserMessageBubbleProps> = ({
     attachmentRetryLabel,
     attachmentOpenInNewTabLabel,
     attachmentImageLoadingLabel,
+    attachmentLabels,
     userMessageAriaLabel = 'User message',
     codeBlockCopyLabel,
     codeBlockCopiedLabel,
@@ -196,6 +197,7 @@ export const UserMessageBubble: FC<UserMessageBubbleProps> = ({
             retryLabel: attachmentRetryLabel,
             openInNewTabLabel: attachmentOpenInNewTabLabel,
             loadingLabel: attachmentImageLoadingLabel,
+            ...attachmentLabels,
           }}
           styles={{
             ...attachmentGroupStyles,

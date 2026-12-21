@@ -1,4 +1,7 @@
-import type { AttachmentGroupStyles } from '@epam/ai-dial-attachment-input';
+import type {
+  AttachmentGroupLabels,
+  AttachmentGroupStyles,
+} from '@epam/ai-dial-attachment-input';
 import type {
   CodeBlockTheme,
   DisplayAttachment,
@@ -75,6 +78,15 @@ export interface MessageBubbleLabels {
   attachmentOpenInNewTabLabel?: string;
   /** Announced while an image tile's preview skeleton is drawn (a preview that loads within the kit's show delay announces nothing). Defaults to `'Loading image'`. */
   attachmentImageLoadingLabel?: string;
+  /**
+   * Every other text of the message's attachment group: its region name
+   * (`ariaLabel`), `downloadAllLabel`, the count header
+   * (`getHeaderLabel(count)`), the type names (`promptLabel`, `pastedLabel`,
+   * `imageLabel`) and the error titles of a failed tile (`genericErrorLabel`,
+   * `errorReasonLabels`). A field set here wins over the matching
+   * `attachment*` label above.
+   */
+  attachmentLabels?: AttachmentGroupLabels;
   /** Bold prefix for the status banner. Used when `role === MessageRole.Status`. Defaults to `"Model switched."`. */
   statusTitleText?: string;
   /** Body text for the status banner. Required when `role === MessageRole.Status`. */
