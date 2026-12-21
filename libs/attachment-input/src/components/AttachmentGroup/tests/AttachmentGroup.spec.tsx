@@ -28,6 +28,27 @@ const makeFile = (
 });
 
 describe('AttachmentGroup', () => {
+  it('forwards the host error title to a failed file tile', () => {
+    render(
+      <AttachmentGroup
+        attachments={[makeFile('bad', { status: RequestStatus.Error })]}
+        onRetry={vi.fn()}
+        labels={{
+          retryLabel: 'Retry',
+          genericErrorLabel: 'Échec du téléversement',
+        }}
+      />,
+    );
+
+    const descriptionId = screen
+      .getByRole('button', { name: 'Retry' })
+      .getAttribute('aria-describedby');
+    expect(
+      screen.queryByText((_, element) => element?.id === descriptionId)
+        ?.textContent,
+    ).toBe('Échec du téléversement');
+  });
+
   it('renders nothing for an empty attachment list', () => {
     render(<AttachmentGroup attachments={[]} />);
     expect(document.body.textContent).toBe('');
