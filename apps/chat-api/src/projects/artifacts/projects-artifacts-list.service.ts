@@ -61,7 +61,7 @@ const resolveArtifactPath = (
     return path.startsWith(prefix) ? path.slice(prefix.length) : undefined;
   }
 
-  return item.name ?? undefined;
+  return undefined;
 };
 
 interface CoreFileListing {
