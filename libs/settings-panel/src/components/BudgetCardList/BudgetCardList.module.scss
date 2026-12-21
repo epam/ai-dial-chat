@@ -1,6 +1,8 @@
 /*
- * The doubled class keeps the card fill and the resting look ahead of `CardShell`'s own single-class
- * utilities. The cards are read-only, so the hover lift and its stronger shadow are cancelled.
+ * The cards are read-only, so nothing may change on hover. `CardShell` lifts a card with the `translate`
+ * property (not `transform`) and swaps `--tw-shadow` for a larger one, so the hover rule cancels both: it
+ * clears `translate` and restores `shadow-md`'s own value. The resting shadow and the transparent border
+ * stay `CardShell`'s. The doubled class keeps this ahead of its single-class utilities.
  */
 .card.card,
 .card.card:hover {
@@ -10,12 +12,14 @@
     )
     padding-box;
   color: var(--sp-budget-title, var(--text-primary, #161b2d));
-  transform: none;
-  box-shadow: var(
-    --shadow-md,
-    0 4px 6px -1px rgb(0 0 0 / 10%),
-    0 2px 4px -2px rgb(0 0 0 / 10%)
-  );
+}
+
+.card.card:hover {
+  translate: none;
+  --tw-shadow:
+    0 10px 30px 9px
+      var(--tw-shadow-color, var(--shadow-md-2, var(--shadow-md, #2764d90f))),
+    0 0 8px 2px var(--tw-shadow-color, var(--shadow-md-1, #2764d90a));
 }
 
 .heading {

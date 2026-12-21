@@ -71,7 +71,7 @@ const AssignmentRow: FC<RowProps> = ({
       role="group"
       aria-labelledby={labelId}
       className={mergeClasses(
-        'flex min-w-0 flex-col gap-2 border-b px-3 py-4 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-4',
+        'flex min-w-0 flex-col gap-2 border-b px-3 py-3 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-4',
         styles.row,
         BUDGET_ASSIGNMENTS_CLASS.assignmentRow,
       )}
@@ -220,7 +220,7 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
   );
 };
 
-/** Assignments of the user's budgets to Chats and Scheduled tasks: one row each with a compact selector, read-only text, and a link to the per-task view. */
+/** Assignments of the user's budgets to Chats and Scheduled tasks: one row each with a selector, read-only text, and a link to the per-task view. */
 export const BudgetAssignments: FC<BudgetAssignmentsProps> = memo(
   BudgetAssignmentsView,
 );

@@ -6,7 +6,7 @@ import styles from './BudgetSelect.module.scss';
 
 const DEFAULT_OPTION_VALUE = '__default__';
 
-/** A compact, borderless selector of the user's budgets, with an optional leading Default option. */
+/** A borderless selector of the user's budgets (its border shows on hover), with an optional leading Default option. */
 export const BudgetSelect: FC<BudgetSelectProps> = ({
   ariaLabel,
   options,
@@ -82,7 +82,7 @@ export const BudgetSelect: FC<BudgetSelectProps> = ({
   return (
     <Select
       ariaLabel={ariaLabel}
-      size={ElementSize.Small}
+      size={ElementSize.Standard}
       options={selectOptions}
       value={selected}
       customSelectedValue={isUnheld ? value : undefined}

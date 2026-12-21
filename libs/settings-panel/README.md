@@ -29,7 +29,7 @@ Provides presentational, host-agnostic surfaces for a chat application's Setting
   reset date. Each card is the kit `CardShell` with its hover lift cancelled, since a card cannot be picked.
   Every figure and string is prepared by the host; the lib knows nothing of DIAL Core or the endpoint.
 - `BudgetAssignments`, the Assignments rows of the Budget Assignments tab: a Chats row and an optional Scheduled
-  tasks row, each with a compact borderless selector or, when read-only, plain text; a "Change for each task"
+  tasks row, each with a borderless selector or, when read-only, plain text; a "Change for each task"
   link on the Scheduled tasks row. The rows are built from data the host already holds, so they have no loading state.
 - `TaskBudgetList`, the "Budget for each task" view that "Change for each task" opens: a header with a back
   control, a live "N/M changed" counter and a reset action, and one row per scheduled task with its name, a link
@@ -262,7 +262,7 @@ const options: BudgetOption[] = [
 ```
 
 The component renders `labels.title` as an `<h3>` and one row per assignment (`role="group"` named by its row
-label). A row shows a compact borderless selector (the kit `Select`, small size) whose first option is Default
+label). A row shows a borderless selector (the kit `Select`, standard size; the kit's hover border shows) whose first option is Default
 (`labels.defaultOptionPrefix` + the `defaultBudget` title and cost object in secondary text +
 `labels.defaultOptionSuffix`, or `labels.defaultOptionNone` when `defaultBudget` is omitted), then `options` in the
 given order, each as the tinted package icon, the title and the cost object in secondary text. A `value` of `null`

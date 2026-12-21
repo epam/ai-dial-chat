@@ -63,8 +63,8 @@ export const BudgetCard: FC<BudgetCardProps> = ({
   return (
     <CardShell
       className={mergeClasses(
-        // Radius, padding, the transparent 2px border and the shadow are `CardShell`'s own; its hover lift is removed in the stylesheet.
-        'min-w-0 flex-row items-center gap-3 desktop:min-h-28',
+        // Radius, the transparent 2px border and the resting shadow are `CardShell`'s own; its hover lift and stronger shadow are cancelled in the stylesheet. `py-4.5` (18px) replaces its 20px block padding so the content row (72px) plus padding and border lands on 112px.
+        'min-w-0 flex-row items-center gap-3 py-4.5 desktop:min-h-28',
         styles.card,
         BUDGET_ASSIGNMENTS_CLASS.card,
       )}

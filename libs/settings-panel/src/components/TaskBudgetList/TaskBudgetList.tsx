@@ -81,7 +81,7 @@ const TaskRow: FC<TaskRowProps> = ({
 }) => (
   <li
     className={mergeClasses(
-      'group flex min-w-0 flex-col gap-2 border-b px-3 py-4 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-4',
+      'group flex min-w-0 flex-col gap-2 border-b px-3 py-3 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-4',
       styles.row,
     )}
   >

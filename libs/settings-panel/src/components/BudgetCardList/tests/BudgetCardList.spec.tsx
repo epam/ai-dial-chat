@@ -111,6 +111,14 @@ describe('BudgetCardList', () => {
     expect(hasClass(card, BUDGET_ASSIGNMENTS_CLASS.card)).toBe(true);
   });
 
+  it('trims the shell block padding to 18px so a desktop card is 112px tall', () => {
+    renderList({ items: [personal] });
+
+    const card = screen.getByRole('article');
+    expect(hasClass(card, 'py-4.5')).toBe(true);
+    expect(hasClass(card, 'desktop:min-h-28')).toBe(true);
+  });
+
   it('draws the bar of a limited card with its accessible value', () => {
     render(<BudgetCardList items={[personal, team, unlimited]} />);
 

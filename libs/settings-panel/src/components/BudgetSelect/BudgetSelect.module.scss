@@ -1,12 +1,16 @@
 /*
- * A compact, borderless trigger: the kit field's border, fill and shadow are cleared and the
- * open list tints the trigger. The doubled class keeps this ahead of the field's own utilities.
+ * A borderless trigger at rest: the kit field's border, fill and shadow are cleared and the open list
+ * tints the trigger. The border is cleared only while the pointer is away, so the kit's own hover border
+ * shows. The doubled class keeps this ahead of the field's own utilities.
  */
 .selector.selector {
-  border-color: transparent;
   background: transparent;
   box-shadow: none;
   padding-inline: 0.5rem;
+
+  &:not(:hover) {
+    border-color: transparent;
+  }
 
   &:has([aria-expanded='true']) {
     background: var(
