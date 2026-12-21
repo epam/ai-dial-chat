@@ -595,418 +595,628 @@
       "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
     },
     {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-canvas/src/components/PdfContent/PdfContent.tsx",
-      "detail": "PdfContentLabels.hideThumbnailsLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-canvas/src/components/PdfContent/PdfContent.tsx",
-      "detail": "PdfContentLabels.pageNumberLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-canvas/src/components/PdfContent/PdfContent.tsx",
-      "detail": "PdfContentLabels.showThumbnailsLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-canvas/src/components/PdfContent/PdfContent.tsx",
-      "detail": "PdfContentLabels.thumbnailsLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/hooks/useClipboardPaste.ts",
-      "detail": "UseClipboardPasteLabels.pastedTextName",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/hooks/useClipboardPaste.ts",
-      "detail": "UseClipboardPasteLabels.screenshotName",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-card.ts",
-      "detail": "AttachmentCardLabels.openInNewTabLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-card.ts",
-      "detail": "AttachmentCardLabels.genericErrorLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-card.ts",
-      "detail": "AttachmentTypeLabels.imageLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-card.ts",
-      "detail": "AttachmentTypeLabels.pastedLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-card.ts",
-      "detail": "AttachmentTypeLabels.promptLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-file-row.ts",
-      "detail": "FileAttachmentLabels.errorReasonLabels",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-file-row.ts",
-      "detail": "FileAttachmentLabels.genericErrorLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-file-row.ts",
-      "detail": "FileAttachmentLabels.openInNewTabLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-file-row.ts",
-      "detail": "FileAttachmentLabels.sizeLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-group.ts",
-      "detail": "AttachmentGroupLabels.getHeaderLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/attachment-input/src/models/attachment-group.ts",
-      "detail": "AttachmentGroupLabels.openInNewTabLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/builder-form/src/models/builder-form-actions-props.ts",
-      "detail": "BuilderFormActionsLabels.submitButtonLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/components/AddOnCatalogModal/AddOnCatalogModal.tsx",
-      "detail": "AddOnCatalogModalLabels.selectAll",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/components/AddOnCatalogModal/AddOnCatalogModal.tsx",
-      "detail": "AddOnCatalogModalLabels.selectRow",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/components/AddOnListItem/AddOnListItem.tsx",
-      "detail": "AddOnListItemLabels.credentialsBadge",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/components/CatalogPickerModal/CatalogPickerModal.tsx",
-      "detail": "CatalogPickerModalLabels.appliedTopics",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/components/CatalogPickerModal/CatalogPickerModal.tsx",
-      "detail": "CatalogPickerModalLabels.failedToLoad",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/components/CatalogPickerModal/CatalogPickerModal.tsx",
-      "detail": "CatalogPickerModalLabels.formatRemoveTopic",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/components/CatalogPickerModal/CatalogPickerModal.tsx",
-      "detail": "CatalogPickerModalLabels.sortUpdated",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-data.ts",
-      "detail": "ToolsLabels.annotationKey",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-data.ts",
-      "detail": "ToolsLabels.annotationValue",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-data.ts",
-      "detail": "ToolsLabels.inputName",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-data.ts",
-      "detail": "ToolsLabels.inputRequired",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-data.ts",
-      "detail": "ToolsLabels.inputType",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.backToDetailsAriaLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.copyLinkFailedLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.copyLinkLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.entityTypeLabels",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.limitReachedLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.limitRunningLowLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.linkCopiedLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.overviewNoLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.overviewYesLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.tabAboutLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.tabOverviewLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/catalog/src/models/item-details-props.ts",
-      "detail": "ItemDetailsTexts.tabPricingLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/chat-shared/src/components/MarkdownRenderer/Table/table-serialization.ts",
-      "detail": "MarkdownTableActionLabels.downloadCsvLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/chat-shared/src/file-manager/labels.ts",
-      "detail": "FileManagerDestinationPanelLabels.copyHeading",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/chat-shared/src/file-manager/labels.ts",
-      "detail": "FileManagerDestinationPanelLabels.getCopyTitle",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/chat-shared/src/file-manager/labels.ts",
-      "detail": "FileManagerDestinationPanelLabels.getMoveTitle",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/chat-shared/src/file-manager/labels.ts",
-      "detail": "FileManagerDestinationPanelLabels.moveButtonLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/chat-shared/src/file-manager/labels.ts",
-      "detail": "FileManagerDestinationPanelLabels.moveHeading",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/chat-shared/src/file-manager/labels.ts",
-      "detail": "FileManagerDestinationPanelLabels.sourceFolderTooltip",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/conversation-messages/src/components/MessageBubble/StatusMessageBubble.tsx",
-      "detail": "StatusMessageBubbleLabels.bodyText",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/conversation-messages/src/models/message-bubble.ts",
-      "detail": "MarkdownContentLabels.tableDownloadFilename",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/conversation-messages/src/models/message-bubble.ts",
-      "detail": "MessageBubbleLabels.attachmentRetryLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/conversation-messages/src/models/message-bubble.ts",
-      "detail": "UserMessageBubbleLabels.deploymentIconFallbackLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/conversation-panel/src/models/panel-props.ts",
-      "detail": "ConversationPanelLabels.newChatLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
-      "detail": "PromptEditorLabels.folderCreateLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
-      "detail": "PromptEditorLabels.folderDeleteConfirmMessage",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
-      "detail": "PromptEditorLabels.folderDeleteConfirmTitle",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
-      "detail": "PromptEditorLabels.folderDeleteLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
-      "detail": "PromptEditorLabels.folderEmptyState",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
-      "detail": "PromptEditorLabels.folderNameLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
-      "detail": "PromptEditorLabels.folderRenameLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/prompt-editor/src/models/prompt-editor-props.ts",
-      "detail": "PromptEditorLabels.folderRootOption",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/scheduled-tasks/src/models/scheduled-task-conversation-banner-props.ts",
-      "detail": "ScheduledTaskConversationBannerLabels.taskDeletedLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/scheduled-tasks/src/models/scheduled-task-detail-view-props.ts",
-      "detail": "ScheduledTaskDetailViewLabels.historyLoadMoreErrorLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/scheduled-tasks/src/models/scheduled-task-history-section-props.ts",
-      "detail": "ScheduledTaskHistorySectionLabels.historyLoadMoreErrorLabel",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/share/src/models/share-popover-props.ts",
-      "detail": "SharePopoverLabels.nestedItemsNote",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/skill-editor/src/models/skill-editor-props.ts",
-      "detail": "SkillEditorLabels.selectedFileHeading",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
-      "signal": "label-not-translated",
-      "file": "libs/toolset-editor/src/models/auth-section-props.ts",
-      "detail": "AuthSectionLabels.clientSecretHintPlaceholder",
-      "reason": "Untriaged when the gate was added: the app does not fill this label, so every user sees the English default. Fill it with t(), or replace this reason with why it is exempt."
-    },
-    {
       "signal": "literal-text-field",
       "file": "apps/chat/src/hooks/conversation/useConversationListBridge.ts",
       "detail": "message: 'Conversation name must not be blank.'",
       "reason": "Machine-facing overlay protocol error (code INVALID_ARGUMENT) read by the integrator, never rendered."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/utils/publish.ts",
+      "detail": "PublishDependenciesLabels.loadingLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
+      "detail": "PublishPanelLabels.searchPlaceholder",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
+      "detail": "PublishPanelLabels.credentialsLabel",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
+      "detail": "PublishPanelLabels.credentialsHint",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
+      "detail": "PublishPanelLabels.directWriteNote",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
+      "detail": "PublishPanelLabels.folderEmptyStateLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.codeContentLoadingLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.codeContentErrorLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.ooxmlHighlightsLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.ooxmlHighlightNavigatedLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.loadErrorRetryLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.visualizerErrorLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.codeContentRetryLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.tableCopyLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.tableCopiedLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillFilePreview/SkillFilePreview.tsx",
+      "detail": "AttachmentCanvasBodyLabels.tableDownloadCsvLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "Partial<CatalogFolderLabels>.allEntities",
+      "reason": "The catalog sets allEntities from browseTitle, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/utils/share.ts",
+      "detail": "ShareDependenciesLabels.notShared.loadingLabel",
+      "reason": "The not-shared list never loads: only the included list gets isLoading."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SharePopoverContainer/SharePopoverContainer.tsx",
+      "detail": "<SharePopover labels>.nestedItemsNote",
+      "reason": "Opt-in note with no default: this host has no nested items to warn about."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.startersAriaLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.thinkingLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.deploymentIconFallbackLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.assistantMessageAriaLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentRetryLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusTitleText",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusBodyText",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockCopyLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockCopiedLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockDownloadLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableCopyLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableCopiedLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadCsvLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableOpenInCanvasLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadFilename",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableScrollRegionAriaLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.mathScrollRegionAriaLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.deploymentIconFallbackLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.userMessageAriaLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.assistantMessageAriaLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentRetryLabel",
+      "reason": "Attachment retry renders only with onAttachmentRetry, which history messages do not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusTitleText",
+      "reason": "Set through statusProps for a status message only; no other role renders it."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusBodyText",
+      "reason": "Set through statusProps for a status message only; no other role renders it."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadFilename",
+      "reason": "A download file name (table.csv), not text read on screen."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/projects/useProjectCreateFormLabels.ts",
+      "detail": "ProjectCreateFormLabels.nameReadOnlyHint",
+      "reason": "Shown only with isNameReadOnly: the create page never sets it and the edit page fills the hint."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.startersAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.thinkingLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.deploymentIconFallbackLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.showMoreLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.showLessLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.showMoreAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.showLessAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.userMessageAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentClickLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentDownloadLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentRetryLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentOpenInNewTabLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentImageLoadingLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusTitleText",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusBodyText",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockCopyLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockCopiedLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockDownloadLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableCopyLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableCopiedLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadCsvLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableOpenInCanvasLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadFilename",
+      "reason": "A download file name (table.csv), not text read on screen."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableScrollRegionAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.mathScrollRegionAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ResourceSavePanelContainer/ResourceSavePanelContainer.tsx",
+      "detail": "<StandaloneSaveToFolderPanel panelLabels>.createFolderLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx",
+      "detail": "ToolsetEditorLabels.settings.auth.clientSecretHintPlaceholder",
+      "reason": "The default is the masked hint '******<hint>', which has no words to translate."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx",
+      "detail": "PublishPanelLabels.searchPlaceholder",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx",
+      "detail": "PublishPanelLabels.credentialsLabel",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx",
+      "detail": "PublishPanelLabels.credentialsHint",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx",
+      "detail": "PublishPanelLabels.directWriteNote",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx",
+      "detail": "PublishPanelLabels.folderEmptyStateLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ShareConversationPopoverContainer/ShareConversationPopoverContainer.tsx",
+      "detail": "<SharePopover labels>.visibilityNoteEdit",
+      "reason": "Conversation links are view-only (canEditAccess is false), so the Edit note never shows."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ShareConversationPopoverContainer/ShareConversationPopoverContainer.tsx",
+      "detail": "<SharePopover labels>.nestedItemsNote",
+      "reason": "Opt-in note with no default: this host has no nested items to warn about."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.sharedEmptyDescription",
+      "reason": "Falls back to noResultsLabel / noResultsDescription, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.tabEmptyLabels.all",
+      "reason": "Falls back to noResultsLabel / noResultsDescription, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.tabEmptyLabels.pinned",
+      "reason": "Falls back to noResultsLabel / noResultsDescription, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.showMoreLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.showLessLabel",
+      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/DeploymentSelector/DeploymentSelectorFieldTrigger.tsx",
+      "detail": "DeploymentSelectorFieldLabels.browseLabel",
+      "reason": "Rendered only with onBrowse, which this trigger does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ProjectsPage/ProjectsPage.tsx",
+      "detail": "ProjectsLabels.subtitle",
+      "reason": "Optional subtitle with no default: the projects page shows none."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ScheduledTaskConversationBanner/ScheduledTaskConversationBanner.tsx",
+      "detail": "ScheduledTaskConversationBannerLabels.taskDeletedLabel",
+      "reason": "Rendered only with isTaskDeleted, which the app never passes."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ScheduledTaskCreatePage/ScheduledTaskCreatePage.tsx",
+      "detail": "<ScheduledTaskCreateForm labels>.instructionsPlaceholder",
+      "reason": "Optional placeholder with no default: the scheduled task form shows none."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ScheduledTaskDetailPage/ScheduledTaskDetailPage.tsx",
+      "detail": "<ScheduledTaskDetailView labels>.historyLoadMoreErrorLabel",
+      "reason": "Falls back to historyErrorLabel, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ScheduledTaskEditPage/ScheduledTaskEditPage.tsx",
+      "detail": "<ScheduledTaskCreateForm labels>.instructionsPlaceholder",
+      "reason": "Optional placeholder with no default: the scheduled task form shows none."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderRootOption",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderEmptyState",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderCreateLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderRenameLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderDeleteLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderNameLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderDeleteConfirmTitle",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderDeleteConfirmMessage",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.discardTitle",
+      "reason": "The editor's own leave guard is off when the host passes onDirtyChange, as the app does; the app's unsaved-changes dialog shows instead."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.discardMessage",
+      "reason": "The editor's own leave guard is off when the host passes onDirtyChange, as the app does; the app's unsaved-changes dialog shows instead."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.discardConfirmLabel",
+      "reason": "The editor's own leave guard is off when the host passes onDirtyChange, as the app does; the app's unsaved-changes dialog shows instead."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.discardCancelLabel",
+      "reason": "The editor's own leave guard is off when the host passes onDirtyChange, as the app does; the app's unsaved-changes dialog shows instead."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/SkillEditor/SkillEditor.tsx",
+      "detail": "SkillEditorLabels.selectedFileHeading",
+      "reason": "Falls back to the file name itself, which needs no translation."
     }
   ]
 }

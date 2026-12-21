@@ -3,7 +3,9 @@
  * Finds user-visible text that does not go through translation: in libs/*,
  * text that is not a `*Labels` prop with an English default; in apps/chat,
  * text that is not `t()` with a key from `translation-keys.ts`; plus lib label
- * fields the app never fills and English text repeated under two en.json keys.
+ * fields an app site leaves to the English default (validate-i18n-labels.mjs,
+ * which reads the app's TypeScript program) and English text repeated under
+ * two en.json keys.
  * The rules are in `.claude/rules/all-tsx.md` "User-visible strings go
  * through i18n".
  *
@@ -20,6 +22,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { findUnfilledLabels } from './validate-i18n-labels.mjs';
 
 const ROOT = process.cwd();
 const LIBS_DIR = join(ROOT, 'libs');
@@ -215,34 +218,6 @@ const scanFile = (file, text, isApp, findings) => {
   });
 };
 
-/* `*Labels` / `*Texts` fields of a lib the app renders but never fills in. */
-const scanUntranslatedLabels = (lib, libFiles, appText, findings) => {
-  const pkg = JSON.parse(
-    readFileSync(join(LIBS_DIR, lib, 'package.json'), 'utf8'),
-  ).name;
-  if (!appText.includes(pkg)) return;
-  for (const file of libFiles) {
-    const text = readFileSync(file, 'utf8');
-    const re =
-      /export interface (\w*(?:Labels|Texts|AriaLabels))\b[^{]*\{([\s\S]*?)\n\}/g;
-    for (const match of text.matchAll(re)) {
-      const bodyStart = match.index + match[0].indexOf('{');
-      for (const field of match[2].matchAll(/^\s+(\w+)\??\s*:([^\n]*)/gm)) {
-        const name = field[1];
-        /* Only text: `string`, or a formatter returning one. */
-        if (!/\bstring\b|=>\s*string/.test(field[2])) continue;
-        if (new RegExp(`\\b${name}\\b`).test(appText)) continue;
-        findings.push({
-          file,
-          line: text.slice(0, bodyStart + field.index).split('\n').length + 1,
-          signal: 'label-not-translated',
-          detail: `${match[1]}.${name}`,
-        });
-      }
-    }
-  }
-};
-
 const libs = readdirSync(LIBS_DIR).filter(
   (lib) =>
     !SKIPPED_LIBS.has(lib) &&
@@ -251,7 +226,6 @@ const libs = readdirSync(LIBS_DIR).filter(
 );
 const isAppInScope = scopeFilter.length === 0 || scopeFilter.includes(APP);
 const appFiles = walk(APP_DIR);
-const appText = appFiles.map((file) => readFileSync(file, 'utf8')).join('\n');
 const onlyFiles = changedFiles();
 const report = [];
 
@@ -274,7 +248,6 @@ for (const lib of libs) {
   for (const file of files) {
     scanFile(file, readFileSync(file, 'utf8'), false, findings);
   }
-  scanUntranslatedLabels(lib, files, appText, findings);
   collect(lib, findings);
 }
 
@@ -337,6 +310,7 @@ if (isAppInScope) {
   for (const file of appFiles) {
     scanFile(file, readFileSync(file, 'utf8'), true, findings);
   }
+  findings.push(...findUnfilledLabels(ROOT));
   collect(`apps/${APP}`, findings);
   /* Collected outside `collect`'s changed-file filter: en.json is one file. */
   const duplicates = [];
@@ -359,7 +333,7 @@ const findingId = ({ signal, file, detail }) => `${signal} ${file} ${detail}`;
 const HOW_TO_FIX = `
 Fix each one per .claude/rules/all-tsx.md "User-visible strings go through i18n":
   lib text            → a *Labels field with an English default, threaded to the component
-  lib label unfilled  → the app passes it, built with t() (build*Labels(t) or a useMemo)
+  lib label unfilled  → the app sets it at that site with t(); type a full set with AppFilledLabels
   app text / raw key  → t(<Namespace>I18nKeys.<Member>) plus the en.json entry
   duplicate en.json   → reuse ButtonsI18nKeys or the existing key
 Add it to scripts/i18n.allow.json with a reason only when it is not a defect:

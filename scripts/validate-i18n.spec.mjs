@@ -1,5 +1,6 @@
 /*
- * Fixture tests for validate-i18n.mjs: every signal fires on its pattern and
+ * Fixture tests for validate-i18n.mjs (and validate-i18n-labels.mjs, which it
+ * runs for label-not-filled): every signal fires on its pattern and
  * stays quiet on the translated or exempt variant, and --check holds findings
  * against scripts/i18n.allow.json.
  * Run: node --test scripts/validate-i18n.spec.mjs
@@ -32,12 +33,21 @@ const FIXTURES = {
 );
 export const load = (): Promise<Result> => fetchResult();
 `,
-  'libs/demo/src/labels.ts': `export interface PanelLabels {
+  'libs/demo/src/labels.ts': `export enum Tone {
+  Info = 'info',
+}
+export interface NestedLabels {
+  heading?: string;
+}
+export interface PanelLabels {
   title?: string;
   close?: string;
   count?: number;
   formatCount?: (count: number) => string;
+  tone?: Tone;
+  nestedLabels?: NestedLabels;
 }
+export const Card = (props: { labels?: PanelLabels }) => null;
 `,
   'libs/demo/src/i18n.ts': `import { useTranslation } from 'react-i18next';
 `,
@@ -65,6 +75,40 @@ export const errors = {
   translated: { message: t(PanelI18nKeys.Blank) },
   code: { message: 'ok' },
 };
+`,
+  'apps/chat/tsconfig.app.json': JSON.stringify({
+    compilerOptions: {
+      jsx: 'preserve',
+      strict: true,
+      types: [],
+      module: 'esnext',
+      moduleResolution: 'bundler',
+      paths: { '@epam/demo': ['../../libs/demo/src/labels.ts'] },
+    },
+    include: ['src/**/*.ts', 'src/**/*.tsx'],
+  }),
+  'apps/chat/src/label-sites.tsx': `import { Card, type PanelLabels } from '@epam/demo';
+type AppFilledLabels<T> = T & Required<T>;
+declare const t: (key: string) => string;
+declare const K: Record<string, string>;
+declare const titleOnly: { title: string };
+declare global {
+  namespace JSX {
+    interface Element {}
+    interface IntrinsicElements {
+      [name: string]: unknown;
+    }
+  }
+}
+export const full: PanelLabels = {
+  title: t(K.title),
+  close: t(K.close),
+  formatCount: () => t(K.count),
+  nestedLabels: { heading: t(K.heading) },
+};
+export const partial: PanelLabels = { title: t(K.title), nestedLabels: {} };
+export const checked = { title: t(K.title) } satisfies AppFilledLabels<PanelLabels>;
+export const view = <Card labels={titleOnly} />;
 `,
   'apps/chat/src/i18n/locales/en.json': JSON.stringify(
     {
@@ -138,14 +182,45 @@ describe('validate-i18n.mjs', () => {
     );
   });
 
-  it('flags text label fields the app never fills, only for libs the app imports', () => {
-    const report = runScan();
-    assert.deepEqual(details(report, 'label-not-translated'), [
-      'PanelLabels.close',
-      'PanelLabels.formatCount',
+  it('flags lib label text an app literal leaves out, field by field into nested labels', () => {
+    const report = runScan('chat');
+    const partial = report.filter(
+      (f) =>
+        f.signal === 'label-not-filled' && f.detail.startsWith('PanelLabels.'),
+    );
+    assert.deepEqual(
+      partial.map((f) => f.detail),
+      [
+        'PanelLabels.close',
+        'PanelLabels.formatCount',
+        'PanelLabels.nestedLabels.heading',
+      ],
+    );
+    assert.deepEqual(
+      [partial[0].file, partial[0].line],
+      ['apps/chat/src/label-sites.tsx', 20],
+    );
+  });
+
+  it('flags label text missing from a value passed to a labels prop', () => {
+    const details = runScan('chat')
+      .filter((f) => f.signal === 'label-not-filled')
+      .map((f) => f.detail)
+      .filter((detail) => detail.startsWith('<Card labels>'));
+    assert.deepEqual(details, [
+      '<Card labels>.close',
+      '<Card labels>.formatCount',
+      '<Card labels>.nestedLabels',
     ]);
-    const close = report.find((f) => f.detail === 'PanelLabels.close');
-    assert.deepEqual([close.file, close.line], ['libs/demo/src/labels.ts', 3]);
+  });
+
+  it('skips non-text fields, enum values, a fully filled literal and an AppFilledLabels literal', () => {
+    const report = runScan('chat').filter(
+      (f) => f.signal === 'label-not-filled',
+    );
+    assert.ok(!report.some((f) => /\.(count|tone)$/.test(f.detail)));
+    /* Only the partial literal and the Card prop: not `full`, not `checked`. */
+    assert.deepEqual([...new Set(report.map((f) => f.line))], [20, 22]);
   });
 
   it('flags a raw translation key and a literal text field in the app', () => {
