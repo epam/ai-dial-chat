@@ -75,7 +75,7 @@ export interface ProjectOutputsProps {
   isLoading?: boolean;
   /** Shows the Outputs heading and empty state after an empty read. Defaults to `false`. */
   isEmptyStateShown?: boolean;
-  /** Shows the error text, and the retry action when `onRetry` is set, instead of the cards; focus moves to the heading when it clears after a retry. Defaults to `false`. */
+  /** Shows error text and the retry action when `onRetry` is set; retry focus stays on the heading during loading and returns to Retry on failure unless moved elsewhere. Defaults to `false`. */
   hasError?: boolean;
   /** Called from the retry action of the error state; the action is hidden when omitted. */
   onRetry?: () => void;

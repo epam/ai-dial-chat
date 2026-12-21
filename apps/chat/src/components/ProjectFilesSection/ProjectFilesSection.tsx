@@ -13,7 +13,15 @@ import {
   Search,
   type DropdownItem,
 } from '@epam/ai-dial-ui-kit';
-import { memo, useMemo, useState, type FC } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FC,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
@@ -66,6 +74,9 @@ const ProjectFilesSection: FC<ProjectFilesSectionProps> = ({
   onRetryOutputs,
 }) => {
   const { t } = useTranslation();
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const retryButtonRef = useRef<HTMLButtonElement | null>(null);
+  const isRetryingRef = useRef(false);
   const [query, setQuery] = useState('');
   const [expandedPaths, setExpandedPaths] = useState(INITIAL_EXPANDED_PATHS);
   const [searchExpandedPaths, setSearchExpandedPaths] = useState<Set<string>>();
@@ -97,6 +108,20 @@ const ProjectFilesSection: FC<ProjectFilesSectionProps> = ({
     ],
   );
   const isSearching = search !== '';
+  const handleRetryOutputs = useCallback(() => {
+    isRetryingRef.current = true;
+    headingRef.current?.focus();
+    onRetryOutputs();
+  }, [onRetryOutputs]);
+
+  useEffect(() => {
+    if (isLoadingOutputs || !isRetryingRef.current) return;
+    isRetryingRef.current = false;
+    if (document.activeElement !== headingRef.current) return;
+    if (hasOutputsError) retryButtonRef.current?.focus();
+    else headingRef.current?.focus();
+  }, [isLoadingOutputs, hasOutputsError]);
+
   let selectedPath: string | undefined;
   if (selectedOutputId != null) {
     selectedPath = `${PROJECT_OUTPUTS_FOLDER}${selectedOutputId}`;
@@ -143,7 +168,13 @@ const ProjectFilesSection: FC<ProjectFilesSectionProps> = ({
 
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <h3 className="dial-tiny-text text-secondary">{title}</h3>
+      <h3
+        ref={headingRef}
+        tabIndex={-1}
+        className="dial-tiny-text text-secondary"
+      >
+        {title}
+      </h3>
       <div role="search">
         <Search
           value={query}
@@ -182,8 +213,9 @@ const ProjectFilesSection: FC<ProjectFilesSectionProps> = ({
             {errorLabel}
           </p>
           <GhostButton
+            ref={retryButtonRef}
             label={t(ButtonsI18nKeys.Retry)}
-            onClick={onRetryOutputs}
+            onClick={handleRetryOutputs}
           />
         </div>
       )}

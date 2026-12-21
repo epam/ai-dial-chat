@@ -3,10 +3,13 @@ import {
   UnpublishOutcome,
   PublishHistoryEntryDtoEntityTypeEnum,
   ResponseError,
+  OnboardingHintPage,
+  OnboardingHintTarget,
   type ProjectDetailsDto,
   type PublishHistoryEntryDto,
 } from '@epam/ai-dial-chat-api-client';
 import { triggerBrowserDownload } from '@epam/ai-dial-chat-hooks/utils';
+import { ONBOARDING_START_DELAY_MS } from '@epam/ai-dial-onboarding-tour';
 import {
   act,
   fireEvent,
@@ -19,6 +22,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import OnboardingHints from '../../../components/OnboardingHints/OnboardingHints';
 import {
   BasicI18nKeys,
   ButtonsI18nKeys,
@@ -54,6 +58,7 @@ import {
   getShareRecipientsCount,
   revokeSharedAccess,
 } from '../../../server-api/share.api';
+import { StorageKey } from '../../../types/storage-key';
 import ProjectViewPage from '../ProjectViewPage';
 
 vi.mock(
@@ -220,13 +225,26 @@ const details = (
 
 const READY_CONFIG = {
   status: 'ready',
-  config: { projectContextTotalMaxBytes: 10_485_760 },
+  config: { projectContextTotalMaxBytes: 10_485_760, onboardingHints: [] },
 };
 
-const renderAt = (path = '/projects/view/a1b2c3/marketing/q4') => {
+const renderAt = (
+  path = '/projects/view/a1b2c3/marketing/q4',
+  withOnboarding = false,
+) => {
+  const page = withOnboarding ? (
+    <>
+      <main id="main-content">
+        <ProjectViewPage />
+      </main>
+      <OnboardingHints />
+    </>
+  ) : (
+    <ProjectViewPage />
+  );
   const router = createMemoryRouter(
     [
-      { path: '/projects/view/:bucket/*', element: <ProjectViewPage /> },
+      { path: '/projects/view/:bucket/*', element: page },
       { path: '/projects/edit/:bucket/*', element: <p>edit page</p> },
       { path: '/projects', element: <p>projects list</p> },
     ],
@@ -1124,6 +1142,117 @@ describe('ProjectViewPage', () => {
     );
     expect(output.getAttribute('aria-selected')).toBe('true');
   });
+
+  it('resolves the context-search onboarding hint against the real Details tree search', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    localStorage.removeItem(StorageKey.SeenOnboardingHints);
+    const rectangles = vi
+      .spyOn(Element.prototype, 'getClientRects')
+      .mockReturnValue([
+        { top: 0, left: 0, width: 10, height: 10 },
+      ] as unknown as DOMRectList);
+    useAppConfigMock.mockReturnValue({
+      ...READY_CONFIG,
+      config: {
+        ...READY_CONFIG.config,
+        onboardingHints: [
+          {
+            id: 'project-file-search',
+            target: OnboardingHintTarget.ProjectContextSearch,
+            title: 'Find project files',
+            description: 'Search the project files tree',
+            pages: [OnboardingHintPage.Projects],
+          },
+        ],
+      },
+    });
+
+    try {
+      renderAt(undefined, true);
+      expect(
+        await screen.findByRole('textbox', {
+          name: ProjectsI18nKeys.ViewProjectFilesSearch,
+        }),
+      ).toBeTruthy();
+      await act(async () => {
+        vi.advanceTimersByTime(ONBOARDING_START_DELAY_MS);
+      });
+
+      expect(
+        screen.getByRole('dialog', { name: 'Find project files' }),
+      ).toBeTruthy();
+    } finally {
+      rectangles.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { outcome: 'failure', hasError: true, changeFocus: false },
+    { outcome: 'success', hasError: false, changeFocus: false },
+    {
+      outcome: 'failure after moving to search',
+      hasError: true,
+      changeFocus: true,
+    },
+  ])(
+    'keeps Details retry focus through loading and $outcome',
+    async ({ hasError, changeFocus }) => {
+      let settleRetry!: () => void;
+      const pendingRetry = new Promise<
+        Awaited<ReturnType<typeof listProjectArtifacts>>
+      >((resolve, reject) => {
+        settleRetry = () => {
+          if (hasError) reject(new Error('still unavailable'));
+          else resolve({ items: [] });
+        };
+      });
+      vi.mocked(listProjectArtifacts)
+        .mockRejectedValueOnce(new Error('unavailable'))
+        .mockReturnValueOnce(pendingRetry);
+      renderAt();
+      const detailsPanel = await screen.findByRole('complementary', {
+        name: ProjectsI18nKeys.ViewDetails,
+      });
+      const heading = within(detailsPanel).getByRole('heading', {
+        name: ProjectsI18nKeys.ViewProjectFiles,
+      });
+      await userEvent.click(
+        await within(detailsPanel).findByRole('button', {
+          name: ButtonsI18nKeys.Retry,
+        }),
+      );
+      await waitFor(() =>
+        expect(listProjectArtifacts).toHaveBeenCalledTimes(2),
+      );
+      expect(
+        within(detailsPanel).queryByRole('button', {
+          name: ButtonsI18nKeys.Retry,
+        }),
+      ).toBeNull();
+      // eslint-disable-next-line testing-library/no-node-access -- The Details heading must hold keyboard focus while Retry is absent.
+      expect(document.activeElement).toBe(heading);
+
+      const search = within(detailsPanel).getByRole('textbox', {
+        name: ProjectsI18nKeys.ViewProjectFilesSearch,
+      });
+      if (changeFocus) await userEvent.click(search);
+
+      await act(async () => {
+        settleRetry();
+      });
+      const retryTarget = hasError
+        ? await within(detailsPanel).findByRole('button', {
+            name: ButtonsI18nKeys.Retry,
+          })
+        : heading;
+      const expectedFocus = changeFocus ? search : retryTarget;
+      await waitFor(() => {
+        // eslint-disable-next-line testing-library/no-node-access -- The retry result must preserve focus in the initiating Details section.
+        expect(document.activeElement).toBe(expectedFocus);
+      });
+    },
+  );
 
   describe('outputs', () => {
     const findOutputs = () =>

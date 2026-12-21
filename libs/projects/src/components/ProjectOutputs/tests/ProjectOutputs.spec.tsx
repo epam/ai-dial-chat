@@ -1,7 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
   expectDrawnSkeletonLifecycle,
   expectFastLoadWithoutSkeleton,
 } from '../../../../../../tools/testing/skeleton.mjs';
@@ -369,6 +371,88 @@ describe('ProjectOutputs', () => {
       screen.getByRole('heading', { name: 'Outputs' }),
     );
   });
+
+  it.each([
+    { outcome: 'failure', hasError: true, changeFocus: false },
+    { outcome: 'success', hasError: false, changeFocus: false },
+    {
+      outcome: 'failure after moving focus',
+      hasError: true,
+      changeFocus: true,
+    },
+  ])(
+    'keeps retry focus through loading and $outcome',
+    ({ hasError, changeFocus }) => {
+      vi.useFakeTimers();
+      const onRetry = vi.fn();
+
+      try {
+        const onOpenOutput = vi.fn();
+        const { rerender } = render(
+          <ProjectOutputs
+            items={[]}
+            hasError
+            onRetry={onRetry}
+            onOpenOutput={onOpenOutput}
+          />,
+          {
+            wrapper: ({ children }) => (
+              <>
+                <button type="button">Other action</button>
+                {children}
+              </>
+            ),
+          },
+        );
+        const heading = screen.getByRole('heading', { name: 'Outputs' });
+
+        const retryButton = screen.getByRole('button', { name: 'Retry' });
+        act(() => retryButton.focus());
+        fireEvent.click(retryButton);
+        expect(onRetry).toHaveBeenCalledOnce();
+        // eslint-disable-next-line testing-library/no-node-access -- The regression is keyboard focus leaving the section.
+        expect(document.activeElement).toBe(heading);
+
+        rerender(
+          <ProjectOutputs
+            items={[]}
+            isLoading
+            hasError
+            onRetry={onRetry}
+            onOpenOutput={onOpenOutput}
+          />,
+        );
+        advancePastSkeletonDelay();
+        expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+        // eslint-disable-next-line testing-library/no-node-access -- The persistent heading must hold focus during loading.
+        expect(document.activeElement).toBe(heading);
+
+        const otherAction = screen.getByRole('button', {
+          name: 'Other action',
+        });
+        if (changeFocus) act(() => otherAction.focus());
+
+        rerender(
+          <ProjectOutputs
+            items={hasError ? [] : itemsOf(1)}
+            hasError={hasError}
+            onRetry={onRetry}
+            onOpenOutput={onOpenOutput}
+          />,
+        );
+        advancePastSkeletonMinDuration();
+
+        const retryTarget = hasError
+          ? screen.getByRole('button', { name: 'Retry' })
+          : heading;
+        const expectedFocus = changeFocus ? otherAction : retryTarget;
+        // eslint-disable-next-line testing-library/no-node-access -- A failed retry must return focus to its replacement Retry button.
+        expect(document.activeElement).toBe(expectedFocus);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('does not move focus when the outputs change without a retry', () => {
     const onOpenOutput = vi.fn();

@@ -62,6 +62,9 @@ The Chats list enables `isEmptyHeadingShown` and shows its own "No chats yet"
 state even when the project has outputs. Each section settles independently.
 Both sections use the kit's timed crossfade. Errors and their announcements wait
 for the skeleton's minimum display time just like empty or successful results.
+Retry moves focus to the initiating section's heading while its control is
+absent. Success keeps focus there; failure returns it to that section's Retry.
+If the user moves focus elsewhere while waiting, the result leaves it there.
 
 DIAL Chat passes a searchable **Project files** tree to `ProjectView.filesContent`.
 The tree uses the same context and output preview and download callbacks as the

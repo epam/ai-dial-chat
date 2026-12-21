@@ -59,6 +59,7 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   const headingId = useId();
   const listId = useId();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const retryButtonRef = useRef<HTMLButtonElement | null>(null);
   /* Set when Retry is activated, so focus can follow the button it removes. */
   const isRetryingRef = useRef(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -93,14 +94,17 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   );
   const handleRetry = useCallback(() => {
     isRetryingRef.current = true;
+    headingRef.current?.focus();
     onRetry?.();
   }, [onRetry]);
 
-  /* A successful retry removes the focused Retry button; focus moves to the section heading instead of the page body. */
+  /* The heading holds focus while Retry is absent; a failure returns it to the replacement button. */
   useEffect(() => {
-    if (!showContent || hasError || !isRetryingRef.current) return;
+    if (!showContent || !isRetryingRef.current) return;
     isRetryingRef.current = false;
-    headingRef.current?.focus();
+    if (document.activeElement !== headingRef.current) return;
+    if (hasError) retryButtonRef.current?.focus();
+    else headingRef.current?.focus();
   }, [hasError, showContent]);
 
   const isEmpty =
@@ -129,6 +133,7 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
           </p>
           {onRetry && (
             <GhostButton
+              ref={retryButtonRef}
               className="self-start"
               label={labels?.retryLabel ?? 'Retry'}
               onClick={handleRetry}

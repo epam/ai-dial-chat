@@ -251,6 +251,11 @@ for both file kinds. The tree highlights the active preview independently of
 identically named files in other folders. The Outputs branch shows the tree's
 loading placeholder while artifacts are loading and shows an error with Retry
 if the listing fails. The Context branch remains usable throughout.
+Activating the tree's Retry SHALL move focus to the persistent Project files
+heading while the request is pending. When the request settles, success keeps
+focus there and failure returns it to the tree's Retry button.
+If the user moves focus away from the heading while waiting, the result SHALL
+leave the user's new focus target unchanged.
 
 #### Scenario: Empty description and instructions are omitted
 
@@ -715,7 +720,7 @@ Rendering:
   - The expanded state is the component's own state, so a new `items` array does not reset it.
 - **Error.** Once `showContent` is true, `hasError` renders `errorLabel` in the section, in `typography.helperClassName` (default `'dial-tiny-text'`), with that visible copy `aria-hidden`. The always-mounted polite `LiveRegion` announces the same text; neither the error nor its announcement interrupts a drawn skeleton's minimum display time.
   - When `onRetry` is set, the section also renders a kit `GhostButton` labelled `retryLabel`.
-  - When the retry has succeeded and `showContent` is true, focus moves to the section's `<h2>` (`tabIndex={-1}`) instead of falling to the page body.
+  - Activating Retry moves focus to the section's persistent `<h2>` (`tabIndex={-1}`) while loading. Once `showContent` is true, success keeps focus on the heading and failure returns it to the replacement Retry button, unless the user has already moved focus elsewhere. Only the section whose Retry was activated changes focus.
 
 **Colors** (`ProjectOutputsColors`, set with `buildCssVars` and read in `ProjectOutputs.module.scss`): `headingText` → `--po-heading-text`, fallback `--text-primary`, and `secondaryText` → `--po-secondary-text`, fallback `--text-secondary`.
 
@@ -779,6 +784,24 @@ Rendering:
 
 - **WHEN** the user activates Retry and the next render has items and no error
 - **THEN** focus is on the Outputs heading
+
+#### Scenario: Focus survives a failed retry
+
+- **GIVEN** the Outputs section shows an error and Retry
+- **WHEN** the user activates Retry and its request is loading
+- **THEN** focus is on the Outputs heading, not the document body
+- **AND** when the failed request and timed skeleton finish, focus returns to Retry
+
+#### Scenario: Details retry restores its own focus
+
+- **WHEN** the user activates the Details tree's Retry while the main Outputs section shows the same failure
+- **THEN** focus stays on the Project files heading during loading
+- **AND** a failed retry returns focus to Details Retry rather than to the main Outputs Retry
+
+#### Scenario: A retry result does not override a new focus target
+
+- **WHEN** a retry is pending and the user focuses the project-file search
+- **THEN** settling that retry leaves focus on the search, including when the retry fails
 
 ### Requirement: An output opens in the attachment canvas, as a context file does
 

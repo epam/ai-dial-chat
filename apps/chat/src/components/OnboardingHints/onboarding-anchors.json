@@ -295,9 +295,9 @@
   },
   {
     "target": "project-context-search",
-    "page": "Project view, with context files",
-    "element": "The search over the project's context files",
-    "lookup": "The search field named \"Search context files\" inside the `aside` named \"Details\""
+    "page": "Project view",
+    "element": "The search over the project's context files and chat outputs",
+    "lookup": "The search field named \"Search project files\" inside the `aside` named \"Details\""
   },
   {
     "target": "projects-sort",
