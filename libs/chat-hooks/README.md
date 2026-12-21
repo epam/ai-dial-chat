@@ -7743,8 +7743,12 @@ falls back to its English default. The hook owns no client, localization or UI.
 ### useOfflineCredentialsGate
 
 Offline-credentials status check behind a host's offline-credentials surfaces
-(a login banner, a settings tab): fires once on mount, aborts the in-flight
-request on unmount, and re-runs any time via `refetch`. A failed check never
+(a login banner, a settings tab): fires on mount while `isEnabled` is `true`
+(the default) and again when `isEnabled` turns `true` or the client changes,
+aborts the in-flight request on unmount, and re-runs any time via `refetch`.
+While `isEnabled` is `false` the hook sends no request and `status` is
+`Checking` until a check has settled; turning it off aborts an in-flight
+request and keeps the last status (`refetch` still works). A failed check never
 collapses into `connected: false` — a failed check must not trigger a
 login-required surface.
 
@@ -7757,6 +7761,8 @@ const { status, connect, connected, schedulerServiceConsent, refetch } =
 
 `UseOfflineCredentialsGateOptions` is exported. The host-configured client is
 required (only `getOfflineCredentials`); the hook owns no client configuration.
+`isEnabled` (optional, `true`) lets a host defer the check until its surface is
+needed, for example the first time a settings subview opens.
 `status` is the `OfflineCredentialsGateStatus` enum (`Checking`/`Hidden`/
 `Available`/`Unavailable`/`Error`); `connect` carries usable OAuth client
 settings only while `status` is `Available`. `schedulerServiceConsent` is the

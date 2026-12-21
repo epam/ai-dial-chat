@@ -266,7 +266,7 @@ The tab SHALL meet these accessibility, direction and layout rules.
   the end. The trending-up icon and the back arrow are mirrored; the reset, package and open-in-new-tab icons are
   not.
 - **Phone.** The cards stack at full width, and the month, On pace and reset lines wrap instead of truncating; an
-  assignment row and a per-task row stack the label above the selector; long task names wrap instead of truncating.
+  assignment row and a per-task row stack the label above the selector; a long task name is cut to one line with an ellipsis, and the kit `EllipsisTooltip` shows the full name only while it is cut.
 - **Lib boundary.** Cards, assignment rows and the per-task list live in `libs/settings-panel` and receive every
   string through a `*Labels` prop, every color through a `*Colors` prop with `var(--…, fallback)` defaults, and the
   prepared values (amounts, percent, dates, tint pairs, options, task rows, loading flags) as props, with typed
@@ -416,7 +416,7 @@ When the user holds exactly one budget, the Assignments rows SHALL show that bud
 "Change for each task" SHALL replace the tab body (the dialog rail and footer stay) with the subview:
 
 - a header with a back control (arrow icon, mirrored in RTL) that returns to the Assignments view keeping the drafts, the title `settings.budgets.budgetForEachTask` ("Budget for each task"), the counter `settings.budgets.changedCount` ("{{changed}}/{{total}} changed") and the action `settings.budgets.resetToDefault` ("Reset to default", with a reset icon);
-- one row per task of `GET /api/v1/scheduled-tasks/budgets/tasks` (capability `scheduled-tasks-api`), in its order: the task name (wrapping), and a selector at the end whose options are first the Default option — a neutral outline package icon and `settings.budgets.defaultOption` ("Default ({{name}})"), where `{{name}}` renders the Scheduled tasks default as in the mockup: the Scheduled tasks draft when the user holds it, else DIAL Core's `defaultBudget` when held, as its title followed by its cost object in secondary text, e.g. "Default (Team A PRJ)" (`settings.budgets.defaultOptionNone`, "Default", when neither applies). The app computes the name from `UserConfigContext`, the drafts and `UserBudgetsContext`, with no BFF call. The other options are the budgets as in the assignment selectors. A task's initial draft is its `budget` (`null` is Default); a budget the user no longer holds shows its raw id and is not offered.
+- one row per task of `GET /api/v1/scheduled-tasks/budgets/tasks` (capability `scheduled-tasks-api`), in its order: the task name (one line, cut with an ellipsis and a tooltip with the full name while clipped), and a selector at the end whose options are first the Default option — a neutral outline package icon and `settings.budgets.defaultOption` ("Default ({{name}})"), where `{{name}}` renders the Scheduled tasks default as in the mockup: the Scheduled tasks draft when the user holds it, else DIAL Core's `defaultBudget` when held, as its title followed by its cost object in secondary text, e.g. "Default (Team A PRJ)" (`settings.budgets.defaultOptionNone`, "Default", when neither applies). The app computes the name from `UserConfigContext`, the drafts and `UserBudgetsContext`, with no BFF call. The other options are the budgets as in the assignment selectors. A task's initial draft is its `budget` (`null` is Default); a budget the user no longer holds shows its raw id and is not offered.
 - On row hover and on focus within the row, an open-in-new-tab icon link after the task name opens the task's detail page in a new browser tab (`target="_blank"`, `rel="noopener noreferrer"`). The app passes an absolute URL built from `getScheduledTaskDetailRoute` through the router (`useHref`), so a router basename survives in the new tab; the lib only renders it. The drafts in the dialog are not affected.
 
 `{{changed}}` counts tasks whose draft is not Default; `{{total}}` counts the listed tasks. "Reset to default" sets every task draft to Default; it is disabled while `{{changed}}` is 0. Changes are drafts until Save.
@@ -474,6 +474,7 @@ While Budget Assignments is active the dialog footer SHALL show Cancel and Save,
    - Tasks in `updated` take their drafts as loaded values. When `repauseFailed` is not empty, those tasks are saved too, and the dialog shows a warning notification that they are active again.
    - An empty `failed`: done.
    - A non-empty `failed`: the dialog stays open, the failed tasks keep their drafts, and the dialog shows `settings.budgets.partialSaveError` (plural keys `_one` "Could not update {{count}} scheduled task. Try again." and `_other` "Could not update {{count}} scheduled tasks. Try again."). When a failure has `code: "signInRequired"`, the access status is read again, so the login banner of the subview appears.
+   - **Read-only subview with drafts.** When the per-task view is read-only (the user must sign in, or consent is missing) and at least one task draft differs from its loaded value, Save SHALL send no per-task request. It shows `settings.budgets.signInRequiredToSave` ("Sign in to save the task budgets.") or, with limited access (consent missing), `settings.budgets.accessLimitedToSave` ("Task budgets can't be saved without access to scheduled tasks."), keeps every task draft so it can be saved after signing in, and keeps the dialog open. Step 1 has already run, so a changed default stays saved; Preferences are not applied while the dialog stays open. While the access status is still being read, the same situation shows `settings.budgets.partialSaveError` with the count of drafted tasks.
    - Any error status (including `400` for more than 500 changed tasks): the dialog stays open on the drafts with `settings.budgets.saveError`; the defaults of step 1 stay saved.
 3. **Preferences**: applied only when steps 1 and 2 succeeded, then the dialog closes. `UserBudgetsContext` does not reload the budget list after Save.
 
@@ -507,7 +508,12 @@ Changing a default never sends a per-task request: tasks on Default follow it th
 #### Scenario: Partial failure keeps the dialog open
 
 - **WHEN** the per-task save answers `200` with one task in `failed`
-- **THEN** the dialog stays open, shows "Could not update 1 scheduled tasks. Try again.", the failed task keeps its draft, and Save again resends only what is still changed
+- **THEN** the dialog stays open, shows "Could not update 1 scheduled task. Try again.", the failed task keeps its draft, and Save again resends only what is still changed
+
+#### Scenario: Save while the per-task view is read-only
+
+- **WHEN** a sign-in failure turned the per-task subview read-only, its task drafts remain, and the user presses Save
+- **THEN** no `PUT /api/v1/scheduled-tasks/budgets` is sent, the dialog shows "Sign in to save the task budgets." (with limited access: "Task budgets can't be saved without access to scheduled tasks."), the drafts are kept and the dialog stays open
 
 #### Scenario: Retry after a failed per-task save
 

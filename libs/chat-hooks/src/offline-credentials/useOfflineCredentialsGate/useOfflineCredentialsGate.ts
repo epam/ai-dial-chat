@@ -60,16 +60,20 @@ export interface UseOfflineCredentialsGateOptions {
     OfflineCredentialsApi,
     'getOfflineCredentials'
   >;
-  /** Whether the check runs on mount. While `false` no request is sent and `status` stays `Checking`. Defaults to `true`. */
+  /** Whether the check runs. While `false` the hook sends no request and `status` stays as it was (`Checking` before any check settled); turning it off aborts an in-flight request. Defaults to `true`. */
   isEnabled?: boolean;
 }
 
 /**
  * Offline-credentials status check behind a host's offline-credentials
- * surfaces (a login banner, a settings tab): fires on mount, cancels the
- * in-flight request on unmount, and never collapses a fetch failure into
- * `connected: false` — a failed check must not incorrectly trigger a
- * login-required surface. Re-fire the check at any time via `refetch`.
+ * surfaces (a login banner, a settings tab): fires when `isEnabled` is `true`
+ * (on mount, and again when it turns `true` or the client changes), and never
+ * collapses a fetch failure into `connected: false` — a failed check must not
+ * incorrectly trigger a login-required surface. While `isEnabled` is `false`
+ * the hook sends no request. Turning it off, like unmounting, aborts the
+ * in-flight request and keeps the last status the hook holds (`Checking` when
+ * no check has settled). `refetch` re-fires the check at any time, whatever
+ * `isEnabled` says.
  */
 export const useOfflineCredentialsGate = ({
   offlineCredentialsClient,

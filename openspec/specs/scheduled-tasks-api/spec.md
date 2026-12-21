@@ -1568,7 +1568,7 @@ After a successful `PUT` of a paused task the BFF SHALL call `POST .../schedules
 
 ### Requirement: List scheduled task budgets
 
-The BFF SHALL expose `GET /api/v1/scheduled-tasks/budgets/tasks` (operationId `listScheduledTaskBudgets`, normal generated method, response `ScheduledTaskBudgetListDto`), authenticated and gated as above. It SHALL read every list page of the caller's schedules with `limit=100` and increasing `offset` until a page is short (the upstream `next` link is built from the Scheduler's own base path and is not followed), drop deleted and finished schedules (per "Updates keep a paused task paused"), read each remaining schedule with the Scheduler GET at most 4 at a time (through `mapWithConcurrency` in `apps/chat-api/src/common/utils/map-with-concurrency.ts`), and answer one entry per schedule in the list order:
+The BFF SHALL expose `GET /api/v1/scheduled-tasks/budgets/tasks` (operationId `listScheduledTaskBudgets`, normal generated method, response `ScheduledTaskBudgetListDto`), authenticated and gated as above. It SHALL read the list pages of the caller's schedules with `limit=100` and increasing `offset` (the upstream `next` link is built from the Scheduler's own base path and is not followed) and stop at the first of: a bare-array response (no paging, taken once), a response whose `next` is `null`, a response with `count` where `offset + items >= count`, a short page, or 50 pages (`MAX_LIST_PAGES`), the last logged as a warning. A schedule listed on more than one page counts once, the first entry winning. It SHALL then drop deleted and finished schedules (per "Updates keep a paused task paused"), read each remaining schedule with the Scheduler GET at most 4 at a time (through `mapWithConcurrency` in `apps/chat-api/src/common/utils/map-with-concurrency.ts`), and answer one entry per schedule in the list order:
 
 ```json
 {
@@ -1579,7 +1579,7 @@ The BFF SHALL expose `GET /api/v1/scheduled-tasks/budgets/tasks` (operationId `l
 }
 ```
 
-`budget` follows the read rule of "Scheduled task carries its budget". A schedule whose GET fails SHALL make the whole request fail with the mapped status; the route SHALL NOT answer a partial list. Not cached; `Cache-Control: private, no-store`.
+`budget` follows the read rule of "Scheduled task carries its budget". A schedule whose GET answers `404` while the list is read was deleted meanwhile; it is not live and SHALL be dropped from `tasks`. A schedule whose GET fails with any other error SHALL make the whole request fail with the mapped status; the route SHALL NOT answer a partial list. Not cached; `Cache-Control: private, no-store`.
 
 #### Scenario: Tasks listed with their budgets
 
@@ -1601,6 +1601,36 @@ The BFF SHALL expose `GET /api/v1/scheduled-tasks/budgets/tasks` (operationId `l
 - **WHEN** a `cron` task is paused and its window has not ended
 - **THEN** it is in `tasks`
 
+#### Scenario: Task deleted while the list is read
+
+- **WHEN** the list names three schedules and the Scheduler GET of one answers `404`
+- **THEN** `tasks` holds the other two, in list order, and the response is `200`
+
+#### Scenario: Another read error still fails the request
+
+- **WHEN** the Scheduler GET of one listed schedule answers `500`
+- **THEN** the response carries the mapped error status and no partial list
+
+#### Scenario: A bare-array list is read once
+
+- **WHEN** the Scheduler answers the list with a bare array of 100 schedules
+- **THEN** the BFF sends one list request and answers with those schedules
+
+#### Scenario: Paging ends by count or next
+
+- **WHEN** the list response carries `count: 200` and the second page ends at offset 100 plus 100 items, or carries `next: null`
+- **THEN** no further page is requested
+
+#### Scenario: Pages that never end are capped
+
+- **WHEN** every page the Scheduler answers is full and none carries `count` or `next: null`
+- **THEN** the BFF reads 50 pages, logs a warning and answers with what it read
+
+#### Scenario: A schedule listed twice counts once
+
+- **WHEN** the same schedule id appears on two pages
+- **THEN** it is in `tasks` once, in the position of its first appearance
+
 ### Requirement: Save scheduled task budget assignments
 
 The BFF SHALL expose `PUT /api/v1/scheduled-tasks/budgets` (operationId `saveScheduledTaskBudgets`, normal generated method, request `SaveScheduledTaskBudgetsRequestDto`, response `SaveScheduledTaskBudgetsResponseDto`), authenticated, gated as above and CSRF-protected like every state-changing route. Body:
@@ -1611,7 +1641,7 @@ The BFF SHALL expose `PUT /api/v1/scheduled-tasks/budgets` (operationId `saveSch
 }
 ```
 
-`tasks` is required and holds 1 to 500 entries; each `id` matches `^[A-Za-z0-9_-]{1,128}$`; each `budget` is `null` (follow Default) or a budget id matching the `X-DIAL-BUDGET` value rule. Unknown properties (including the former `defaultBudget`) are rejected with `400`. The client sends one request with only the changed tasks; it does not split a save into several requests.
+`tasks` is required and holds 1 to 500 entries, each task `id` at most once (a repeated `id` is `400`); each `id` matches `^[A-Za-z0-9_-]{1,128}$`; each `budget` is `null` (follow Default) or a budget id matching the `X-DIAL-BUDGET` value rule. Unknown properties (including the former `defaultBudget`) are rejected with `400`. The client sends one request with only the changed tasks; it does not split a save into several requests.
 
 The BFF SHALL:
 
@@ -1679,6 +1709,11 @@ Only the named tasks are written: a change of the Chats or Scheduled tasks defau
 
 - **WHEN** the body names `"budget": "PRJ/other"` for one entry, which the caller does not hold
 - **THEN** the response is `400` with `code: "budgetNotHeld"` and no schedule is written
+
+#### Scenario: Duplicate task ids are rejected
+
+- **WHEN** the body names `sched_2` twice, with the same or with different budgets
+- **THEN** the response is `400` and no schedule is written
 
 #### Scenario: Former default field is rejected
 

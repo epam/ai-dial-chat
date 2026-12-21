@@ -200,10 +200,23 @@ The component renders an `<h3>` (`labels.title`, default `'Budgets'`) over a `<u
 (default `'Budgets'`); every card is a non-interactive `<li>` holding the title, subtitle and month block as text,
 with no radio, no selection and no hover state. The only focus stop in a card is the per-model info button.
 
-**Breaking change from `PackageSelector`:** `PackageSelector`, `PackageCard`, `PackageStatus`,
+**Breaking change from `PackageSelector`:** `PackageSelector`, `PackageStatus`,
 `PACKAGE_SELECTOR_CLASS` and the `Package*` prop types are gone. Use `BudgetCardList` with `BudgetCardItem`,
 `BudgetStatus` (same members) and `BUDGET_ASSIGNMENTS_CLASS`; `value` and `onChange` no longer exist, `labels.title`
 is new and the CSS custom properties are `--sp-budget-*` (were `--sp-package-*`).
+
+Public class names a host may have styled change too. Every class keeps its `dial-settings…` prefix (shortened
+here, because the docs check accepts only the full class names the lib declares today); the suffix changes, from the
+old `PACKAGE_SELECTOR_CLASS` key to the new `BUDGET_ASSIGNMENTS_CLASS` key:
+
+| Was (`PACKAGE_SELECTOR_CLASS`)                 | Now (`BUDGET_ASSIGNMENTS_CLASS`)          |
+| ---------------------------------------------- | ----------------------------------------- |
+| `list`: suffix `package-list`                  | `list`: `dial-settings-panel-budget-list` |
+| `card`: suffix `package-card`                  | `card`: `dial-settings-panel-budget-card` |
+| `cardSelected`: suffix `package-card-selected` | none                                      |
+
+`cardSelected` has no replacement: budget cards are read-only and never selected. `assignments` and
+`assignmentRow` are new.
 
 Per card, all prepared by the host: `amountLabel`, `amountCaption` and `percentLabel` form the month line;
 `progress` draws the kit `ProgressBar` as a `meter` (omit it for an unlimited budget or one with no
