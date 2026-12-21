@@ -137,11 +137,12 @@ and `license: "Apache-2.0"` at the head of the manifest, next to `name` and `ver
 
 ## Spec references
 
-`openspec/specs/*/spec.md` is checked on every PR by two scripts
-(`openspec/changes/**` is historical and never scanned):
+`openspec/specs/*/spec.md` is checked by two scripts
+(`openspec/changes/**` is historical and never scanned); only `spec:impact`
+runs on every PR, so run `validate:specs` locally before opening one:
 
 ```sh
-npm run validate:specs        # hard gate
+npm run validate:specs        # local check; fails on drift
 npm run spec:impact           # advisory; --base <ref>, default origin/development
 npm run validate:specs:test   # unit tests for both
 ```

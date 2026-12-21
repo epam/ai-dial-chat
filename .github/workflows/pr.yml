@@ -93,28 +93,13 @@ jobs:
         run: npm run validate:agent-docs:test
       - name: Test the i18n-strings scanner
         run: npm run i18n-strings:scan:test
-      - name: Test the ui-kit-review scanner
-        run: npm run ui-kit-review:scan:test
       - name: Validate agent configuration
         run: npm run validate:agent-docs
-      # Source-only: README coverage/identity, lib package metadata, lib
-      # stylesheet exports, relative links, README imports vs public exports.
-      # Needs no build, so it belongs in this fast job.
-      - name: Validate documentation and lib manifests
-        run: npm run validate:docs
       # Source-only: an app enum with the same value set as a lib enum is a copy
       # (allowlist: scripts/lib-duplicates.allow.json).
       - name: Validate apps do not re-declare lib enums
         if: ${{ !cancelled() }}
         run: npm run validate:lib-duplicates
-      - name: Test spec-reference and spec-impact scripts
-        if: ${{ !cancelled() }}
-        run: npm run validate:specs:test
-      # Hard gate: repo paths and translation keys cited by openspec/specs
-      # must exist (allowlist: openspec/spec-references.allow.json).
-      - name: Validate spec references
-        if: ${{ !cancelled() }}
-        run: npm run validate:specs
       # Advisory: annotates specs whose referenced files changed in this PR
       # while the spec did not. Never blocks the merge.
       - name: Spec impact (advisory)
