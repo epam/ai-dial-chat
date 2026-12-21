@@ -911,7 +911,7 @@
       "newProject": "New project"
     },
     "toolbar": {
-      "searchPlaceholder": "Search projects",
+      "searchPlaceholder": "Search projects…",
       "searchAriaLabel": "Search projects",
       "sortNewest": "Newest",
       "sortOldest": "Oldest",
@@ -957,6 +957,8 @@
         "label": "Context",
         "dropZone": "Drag&drop context, upload <device>from device</device> or <manager>file manager</manager>",
         "dropZoneDeviceOnly": "Drag&drop context or upload <device>from device</device>",
+        "dropZoneMobile": "Upload <device>from device</device> or <manager>file manager</manager>",
+        "dropZoneMobileDeviceOnly": "Upload <device>from device</device>",
         "uploadFromDevice": "Upload context from device",
         "hint": "File formats {{extensions}} (max {{maxSize}})",
         "fileManagerTitle": "Add context from file manager",
@@ -998,6 +1000,8 @@
       "description": "Description",
       "instructions": "Instructions",
       "context": "Context",
+      "projectFiles": "Project files",
+      "projectFilesSearch": "Search project files",
       "contextSearchPlaceholder": "Search files",
       "contextSearchAriaLabel": "Search context files",
       "contextResultCount_one": "{{count}} file found",
@@ -1057,8 +1061,9 @@
     },
     "chats": {
       "title": "Chats",
-      "empty": "No outputs or chats yet",
-      "emptyDescription": "Your outputs and chats will appear here once started.",
+      "empty": "No chats yet",
+      "emptyDescription": "Start a chat using the chat input. Your chats will appear here.",
+      "emptyReadOnlyDescription": "Chats from this project will appear here.",
       "loading": "Loading chats",
       "error": "Could not load the chats",
       "openLabel": "{{title}}, by {{author}}",
@@ -1078,6 +1083,9 @@
     },
     "outputs": {
       "title": "Outputs",
+      "loading": "Loading outputs",
+      "empty": "No outputs yet",
+      "emptyDescription": "Outputs from this project's chats will appear here.",
       "seeAll": "See all ({{count}})",
       "error": "Could not load outputs"
     },

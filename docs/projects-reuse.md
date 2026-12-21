@@ -56,6 +56,25 @@ display name without sharing selection or download targets. The optional
 `openOutputLabel(name, id)` lets the host add translated path context to the
 accessible name. The presentation library interprets neither paths nor routes.
 
+DIAL Chat passes the artifact loading flag to `ProjectOutputs.isLoading` and
+enables `isEmptyStateShown` to show "No outputs yet" under the Outputs heading.
+The Chats list enables `isEmptyHeadingShown` and shows its own "No chats yet"
+state even when the project has outputs. Each section settles independently.
+Both sections use the kit's timed crossfade. Errors and their announcements wait
+for the skeleton's minimum display time just like empty or successful results.
+Retry moves focus to the initiating section's heading while its control is
+absent. Success keeps focus there; failure returns it to that section's Retry.
+If the user moves focus elsewhere while waiting, the result leaves it there.
+
+DIAL Chat passes a searchable **Project files** tree to `ProjectView.filesContent`.
+The tree uses the same context and output preview and download callbacks as the
+rest of the page. It groups files under Context and Outputs and expands matching
+folders during search. Output rows retain the artifact-relative path, so files
+with the same basename open independently. The slot also lets other hosts provide
+their own files section. The built-in context cards are the default.
+In DIAL Chat the tree uses roving keyboard focus and `aria-selected` for the
+active preview. Create/edit cards and the library fallback keep `aria-pressed`.
+
 ## What stays in the host
 
 Project chat IDs use `projects/{bucket}/{projectPath}/.conversations/{name}`.

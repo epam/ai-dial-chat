@@ -471,7 +471,10 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
               onChange={addFiles}
               onReject={addFiles}
               errorText={contextError || undefined}
-              className={styles.dropZone}
+              className={mergeClasses(
+                'min-h-[164px] gap-4 rounded-lg px-6 py-9',
+                styles.dropZone,
+              )}
             />
             {/* Without `onContextFilesRejected`, one rejection per line until the next add; the status region announces them. */}
             {rejectionsCaption && (
