@@ -17,12 +17,14 @@ import {
 import {
   MANAGED_CONFIG_APP_ID,
   MANAGED_CONFIG_SCHEMA_VERSION,
+  MANAGED_CONFIG_SECTIONS,
   MAX_MANAGED_SCHEMA_BYTES,
   SUPPORTED_MANAGED_CONFIG_SCHEMA_VERSIONS,
 } from '../../managed-config/managed-config.constants';
 import { KeyManagementKind } from '../../managed-config/managed-config.types';
 import {
   createStudioAjv,
+  findSectionViolations,
   findStudioStructuralViolations,
   findStudioUploadViolations,
 } from './studio-contract.fixtures';
@@ -68,7 +70,7 @@ describe('buildManagedConfigSchema', () => {
     expect(schema['$schema']).toBe(
       'https://json-schema.org/draft/2020-12/schema',
     );
-    expect(schema['$id']).toBe('urn:dial:ai-dial-chat:managed-config:1.4.0');
+    expect(schema['$id']).toBe('urn:dial:ai-dial-chat:managed-config:1.4.1');
     expect(managedConfigSchemaId('2.3.4')).toBe(
       'urn:dial:ai-dial-chat:managed-config:2.3.4',
     );
@@ -88,7 +90,7 @@ describe('buildManagedConfigSchema', () => {
     }
   });
 
-  it('exports exactly the 1.4.0 managed keys and feature, in display order', () => {
+  it('exports exactly the 1.4.1 managed keys and feature, in display order', () => {
     const schema = generate();
     expect(Object.keys(propertiesOf(schema, 'config'))).toEqual([
       'announcement.title',
@@ -131,13 +133,74 @@ describe('buildManagedConfigSchema', () => {
       'onboarding.hints'
     ] as JsonSchemaObject;
     expect(hints['title']).toBe('Onboarding tour');
-    expect(hints['dial:meta']).toEqual({ 'dial:propertyOrder': 15 });
+    expect(hints['dial:meta']).toEqual({
+      'dial:propertyOrder': 15,
+      'dial:section': 'onboarding-tour',
+    });
     expect(hints).not.toHaveProperty('isHidden');
     const feature = propertiesOf(schema, 'features')[
       'features.usageLimitsControl'
     ] as JsonSchemaObject;
     expect(feature['$ref']).toBe('#/$defs/featureState');
     expect(feature['title']).toBe('Usage-limits control');
+  });
+
+  it('declares the sections of the config object in display order', () => {
+    const config = (generate()['properties'] as JsonSchemaObject)[
+      'config'
+    ] as JsonSchemaObject;
+    expect(config['dial:meta']).toEqual({
+      'dial:propertyOrder': 1,
+      'dial:sections': MANAGED_CONFIG_SECTIONS,
+    });
+    expect(MANAGED_CONFIG_SECTIONS.map(({ id, title }) => [id, title])).toEqual(
+      [
+        ['announcements', 'Announcements'],
+        ['welcome-screen', 'Welcome screen'],
+        ['onboarding-tour', 'Onboarding tour'],
+        ['celebrations', 'Celebrations'],
+        ['file-manager', 'File Manager'],
+        ['usage-limits', 'Usage limits'],
+        ['account-menu', 'Account menu'],
+      ],
+    );
+  });
+
+  it('meets the section contract for every config key', () => {
+    expect(findSectionViolations(generate())).toEqual([]);
+  });
+
+  it('puts the six celebration keys, and only them, in Celebrations', () => {
+    const celebrations = Object.entries(propertiesOf(generate(), 'config'))
+      .filter(
+        ([, node]) =>
+          ((node as JsonSchemaObject)['dial:meta'] as JsonSchemaObject)[
+            'dial:section'
+          ] === 'celebrations',
+      )
+      .map(([key]) => key);
+    expect(celebrations).toEqual([
+      'ui.activeEventId',
+      'ui.celebrationsEnabledByDefault',
+      'ui.celebrationDelivery.mode',
+      'ui.celebrationDelivery.revision',
+      'ui.celebrationDelivery.externalScenes',
+      'ui.celebrationDelivery.externalEvents',
+    ]);
+  });
+
+  it('leaves the features object and its keys without sections', () => {
+    const features = (generate()['properties'] as JsonSchemaObject)[
+      'features'
+    ] as JsonSchemaObject;
+    expect(features['dial:meta']).toEqual({ 'dial:propertyOrder': 2 });
+    expect(
+      (
+        propertiesOf(generate(), 'features')[
+          'features.usageLimitsControl'
+        ] as JsonSchemaObject
+      )['dial:meta'],
+    ).toEqual({ 'dial:propertyOrder': 1 });
   });
 
   it('emits isHidden only for a hidden key', () => {
@@ -265,13 +328,13 @@ describe('buildManagedConfigSchema', () => {
     expect(index).toMatchObject({
       format: 'dial-managed-config-schema-index@1',
       appId: 'ai-dial-chat',
-      current: '1.4.0',
+      current: '1.4.1',
       supported: SUPPORTED_MANAGED_CONFIG_SCHEMA_VERSIONS,
     });
     expect(index.versions).toEqual([
       {
-        schemaVersion: '1.4.0',
-        file: 'ai-dial-chat-1.4.0.json',
+        schemaVersion: '1.4.1',
+        file: 'ai-dial-chat-1.4.1.json',
         schemaSha256: expect.stringMatching(/^[0-9a-f]{64}$/),
         canonicalBytes: canonicalByteLength(artifact.schema),
       },
@@ -305,4 +368,138 @@ describe('buildManagedConfigSchema', () => {
       ).toThrow(TypeError);
     },
   );
+});
+
+describe('findSectionViolations', () => {
+  interface CraftedKey {
+    readonly order: number;
+    readonly section?: string;
+  }
+
+  const craft = (
+    sections: unknown,
+    keys: Readonly<Record<string, CraftedKey>>,
+  ): JsonSchemaObject => ({
+    type: 'object',
+    properties: {
+      config: {
+        type: 'object',
+        'dial:meta': {
+          'dial:propertyOrder': 1,
+          'dial:sections': sections as JsonSchemaObject[],
+        },
+        properties: Object.fromEntries(
+          Object.entries(keys).map(([key, { order, section }]) => [
+            key,
+            {
+              type: 'string',
+              'dial:meta': {
+                'dial:propertyOrder': order,
+                ...(section === undefined ? {} : { 'dial:section': section }),
+              },
+            },
+          ]),
+        ),
+      },
+    },
+  });
+
+  const twoSections = [
+    { id: 'news', title: 'News' },
+    { id: 'limits', title: 'Limits' },
+  ];
+
+  it('accepts sections that follow the display order', () => {
+    expect(
+      findSectionViolations(
+        craft(twoSections, {
+          'news.title': { order: 1, section: 'news' },
+          'news.text': { order: 2, section: 'news' },
+          'limits.max': { order: 10, section: 'limits' },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('names a key whose section is not declared', () => {
+    expect(
+      findSectionViolations(
+        craft(twoSections, {
+          'news.title': { order: 1, section: 'news' },
+          'limits.max': { order: 10, section: 'quota' },
+          'limits.min': { order: 11, section: 'limits' },
+        }),
+      ),
+    ).toEqual(['limits.max: section quota is not declared']);
+  });
+
+  it('names a key without a section', () => {
+    expect(
+      findSectionViolations(
+        craft([{ id: 'news', title: 'News' }], {
+          'news.title': { order: 1, section: 'news' },
+          'news.text': { order: 2 },
+        }),
+      ),
+    ).toEqual(['news.text: section undefined is not declared']);
+  });
+
+  it('names declarations Config Studio would ignore', () => {
+    expect(
+      findSectionViolations(
+        craft(
+          [
+            { id: 'a b', title: 'Spaces' },
+            { id: 'news', title: '   ' },
+            { id: 'long', title: 'x'.repeat(101) },
+            { id: 'map', title: { en: 'Map' } },
+            { id: 'news', title: 'Again' },
+          ],
+          {
+            'a.key': { order: 1, section: 'a b' },
+            'news.title': { order: 2, section: 'news' },
+            'long.key': { order: 3, section: 'long' },
+            'map.key': { order: 4, section: 'map' },
+          },
+        ),
+      ),
+    ).toEqual([
+      'section a b: id is not 1-64 letters, digits, - or _',
+      'section news: title is not a non-blank string of at most 100 characters',
+      'section long: title is not a non-blank string of at most 100 characters',
+      'section map: title is not a non-blank string of at most 100 characters',
+      'section news: repeated id',
+    ]);
+  });
+
+  it('names a declared section that holds no key', () => {
+    expect(
+      findSectionViolations(
+        craft(twoSections, { 'news.title': { order: 1, section: 'news' } }),
+      ),
+    ).toEqual(['section limits: no key']);
+  });
+
+  it('names a key that interleaves two sections', () => {
+    expect(
+      findSectionViolations(
+        craft(twoSections, {
+          'news.title': { order: 1, section: 'news' },
+          'limits.max': { order: 10, section: 'limits' },
+          'news.text': { order: 11, section: 'news' },
+        }),
+      ),
+    ).toEqual(['news.text: section news comes after limits in display order']);
+  });
+
+  it('reports a missing declaration list', () => {
+    expect(
+      findSectionViolations(
+        craft(undefined, { 'news.title': { order: 1, section: 'news' } }),
+      ),
+    ).toEqual([
+      'config: dial:sections is not an array',
+      'news.title: section news is not declared',
+    ]);
+  });
 });

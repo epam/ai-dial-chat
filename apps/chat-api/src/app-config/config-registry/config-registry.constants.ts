@@ -13,6 +13,7 @@ import {
 } from '../managed-config/key-management';
 import {
   LocalOnlyReason,
+  ManagedConfigSection,
   ManagedSchemaType,
   type ManagedValueSchema,
 } from '../managed-config/managed-config.types';
@@ -435,6 +436,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Plain text in bold at the start of the announcement banner; markup is shown as typed. Omit it for a banner without a heading.',
       order: 1,
+      section: ManagedConfigSection.Announcements,
       value: boundedText(200),
     }),
   },
@@ -453,6 +455,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       title: 'Banner text',
       description: `Shown after the banner title. ${ANNOUNCEMENT_HTML_HELP}`,
       order: 2,
+      section: ManagedConfigSection.Announcements,
       value: boundedText(2000),
     }),
   },
@@ -472,6 +475,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Listed, in this order, behind the banner\'s "+N announcements" pill; at most 10. An entry whose link address cannot be opened is dropped.',
       order: 3,
+      section: ManagedConfigSection.Announcements,
       value: ANNOUNCEMENT_ITEMS_SCHEMA,
     }),
   },
@@ -491,6 +495,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Hints shown one at a time, in this order, to users who have not seen them. Each points at an on-screen element; at most 50. A hint whose id repeats an earlier one is dropped.',
       order: 15,
+      section: ManagedConfigSection.OnboardingTour,
       value: ONBOARDING_HINTS_SCHEMA,
     }),
   },
@@ -509,6 +514,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Links to other applications, shown in this order near the top of the account menu; at most 20. An entry whose address cannot be opened is not shown.',
       order: 50,
+      section: ManagedConfigSection.AccountMenu,
       value: ACCOUNT_MENU_APPLICATIONS_SCHEMA,
     }),
   },
@@ -527,6 +533,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Help and documentation links, shown in this order after the applications and always opening in a new tab; at most 20.',
       order: 51,
+      section: ManagedConfigSection.AccountMenu,
       value: ACCOUNT_MENU_RESOURCES_SCHEMA,
     }),
   },
@@ -546,6 +553,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Plain text below the greeting on the new-chat screen; markup is shown as typed.',
       order: 10,
+      section: ManagedConfigSection.WelcomeScreen,
       value: boundedText(1000),
     }),
   },
@@ -692,6 +700,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'The seasonal celebration shown on the start page: halloween or new-year, or none to turn celebrations off. An event without a built-in module plays only when it is listed under external events and its pack is available; an unknown event shows nothing.',
       order: 20,
+      section: ManagedConfigSection.Celebrations,
       value: CELEBRATION_EVENT_ID_SCHEMA,
     }),
   },
@@ -711,6 +720,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Whether users who never changed the celebrations switch in Settings see the celebration event. A choice a user saved always wins.',
       order: 21,
+      section: ManagedConfigSection.Celebrations,
       value: { type: ManagedSchemaType.Boolean },
     }),
   },
@@ -730,6 +740,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'For built-in events: bundled plays only built-in scenes; prefer-external also takes the scenes listed under Scenes from packs from the celebration packs this deployment serves, and keeps the built-in scenes when a pack is unavailable. External events come from their pack either way.',
       order: 22,
+      section: ManagedConfigSection.Celebrations,
       value: {
         type: ManagedSchemaType.String,
         enum: Object.values(CelebrationDeliveryMode),
@@ -752,6 +763,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Change it to restart a scene that is already playing; changing the event, the source or the allowed scenes restarts it anyway. 1–64 letters, digits, dot, dash or underscore.',
       order: 23,
+      section: ManagedConfigSection.Celebrations,
       value: {
         type: ManagedSchemaType.String,
         maxLength: CELEBRATION_ID_MAX_LENGTH,
@@ -775,6 +787,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Scenes of built-in events that may come from a celebration pack, each as eventId/sceneId, for example new-year/snowman-delivery; at most 64. Used only when the scene source is prefer-external.',
       order: 24,
+      section: ManagedConfigSection.Celebrations,
       value: CELEBRATION_EXTERNAL_SCENES_SCHEMA,
     }),
   },
@@ -794,6 +807,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Events without a built-in module that may come entirely from a celebration pack this deployment serves, for example company-anniversary; at most 64. An external event that is selected but not listed here shows nothing.',
       order: 25,
+      section: ManagedConfigSection.Celebrations,
       value: CELEBRATION_EXTERNAL_EVENTS_SCHEMA,
     }),
   },
@@ -865,6 +879,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Which File Manager tabs users see. Tabs always appear in the order All, My files, Shared, Organization; the order here does not matter. All appears only with at least two other tabs.',
       order: 30,
+      section: ManagedConfigSection.FileManager,
       value: FILE_MANAGER_TABS_SCHEMA,
     }),
   },
@@ -1157,6 +1172,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Share of a capped day, week or month limit at which the usage banner appears above the message box. The usage dial and the Usage page keep their own 75% mark.',
       order: 40,
+      section: ManagedConfigSection.UsageLimits,
       value: { type: ManagedSchemaType.Integer, minimum: 1, maximum: 99 },
     }),
   },
@@ -1176,6 +1192,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         "Must equal DIAL Core's spending-limits mode. off: budgets are hidden. shadow: budgets are shown as not yet enforced. enforce: only budgets are shown. It changes what Chat shows, not what DIAL Core enforces.",
       order: 41,
+      section: ManagedConfigSection.UsageLimits,
       value: {
         type: ManagedSchemaType.String,
         enum: Object.values(SpendingLimitsMode),
