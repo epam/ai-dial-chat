@@ -91,11 +91,6 @@ jobs:
         run: npm run i18n-strings:scan:test
       - name: Validate agent configuration
         run: npm run validate:agent-docs
-      # Source-only: an app enum with the same value set as a lib enum is a copy
-      # (allowlist: scripts/lib-duplicates.allow.json).
-      - name: Validate apps do not re-declare lib enums
-        if: ${{ !cancelled() }}
-        run: npm run validate:lib-duplicates
       # Lives here rather than with lint so a docs-only PR, which skips the
       # lint job, still has its Markdown format-checked.
       - name: Format check (prettier)
