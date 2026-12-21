@@ -247,8 +247,8 @@ in `ConversationInputUsageBannerI18nKeys` in `apps/chat/src/constants/translatio
 | Token | Reached | `reachedTokenDay` — "Daily token limit reached." | `reachedTokenWeek` — "Weekly token limit reached." | `reachedTokenMonth` — "Monthly token limit reached." |
 | Cost | Warning | `warningCostDay` — "Daily cost limit {{percent}}% used." | `warningCostWeek` — "Weekly cost limit {{percent}}% used." | `warningCostMonth` — "Monthly cost limit {{percent}}% used." |
 | Cost | Reached | `reachedCostDay` — "Daily cost limit reached." | `reachedCostWeek` — "Weekly cost limit reached." | `reachedCostMonth` — "Monthly cost limit reached." |
-| Package | Warning | `warningPackageDay` — "Daily package limit {{percent}}% used." | none: a package has no week window | `warningPackageMonth` — "Monthly package limit {{percent}}% used." |
-| Package | Reached | `reachedPackageDay` — "Daily package limit reached." | none: a package has no week window | `reachedPackageMonth` — "Monthly package limit reached." |
+| Package | Warning | `warningPackageDay` — "Daily budget limit {{percent}}% used." | none: a package has no week window | `warningPackageMonth` — "Monthly budget limit {{percent}}% used." |
+| Package | Reached | `reachedPackageDay` — "Daily budget limit reached." | none: a package has no week window | `reachedPackageMonth` — "Monthly budget limit reached." |
 
 Every key in the table is prefixed `conversationInput.usageBanner.`. The unqualified keys
 `warningDay`, `warningWeek`, `warningMonth`, `reachedDay`, `reachedWeek` and `reachedMonth` SHALL NOT
@@ -256,7 +256,7 @@ exist, nor `warningPackageWeek` and `reachedPackageWeek`, in the key table, the 
 renders through `useUsageLimitBanner` SHALL define the 16 keys above in its translation bundle.
 
 The select-a-package state (requirement "Select-a-package state") uses one more full sentence,
-`conversationInput.usageBanner.selectPackage` — "Select a package in Settings to send messages." —
+`conversationInput.usageBanner.selectPackage` — "Select a budget in Settings to send messages." —
 listed in `ConversationInputUsageBannerI18nKeys` and `USAGE_BANNER_I18N_KEYS`. It renders with the
 `Reached` severity and no reset sentence.
 
@@ -288,7 +288,7 @@ sentence, nor the live region of requirement "Banner accessibility, direction, a
 #### Scenario: Package wording
 
 - **WHEN** the source row is the picked package's `windows.month` at 90%
-- **THEN** the banner reads "Monthly package limit 90% used." followed by the reset sentence
+- **THEN** the banner reads "Monthly budget limit 90% used." followed by the reset sentence
 
 #### Scenario: Token and cost limits are told apart
 
@@ -450,17 +450,17 @@ and so on), and the dismissal rules of "Dismissal until the situation worsens" a
 #### Scenario: Picked package near its month limit
 
 - **WHEN** the effective mode is `enforce`, the picked package's `windows.month` is `{ "used": 450, "total": 500 }`, every other row is lower, and the threshold is 75
-- **THEN** the banner shows the Warning severity for the Monthly period at 90%, with "Monthly package limit 90% used."
+- **THEN** the banner shows the Warning severity for the Monthly period at 90%, with "Monthly budget limit 90% used."
 
 #### Scenario: Day limit reached
 
 - **WHEN** the effective mode is `enforce` and the picked package's `windows.day` is `{ "used": 20, "total": 20 }`
-- **THEN** the banner shows "Daily package limit reached." with the day reset sentence
+- **THEN** the banner shows "Daily budget limit reached." with the day reset sentence
 
 #### Scenario: Slice of the selected model
 
 - **WHEN** the picked package has slices `gpt-4o` at $61 of $300 and `claude` at $290 of $300 for the month, and the selected deployment is `gpt-4o`
-- **THEN** no package row raises the banner; after the user selects `claude`, the banner shows "Monthly package limit 97% used."
+- **THEN** no package row raises the banner; after the user selects `claude`, the banner shows "Monthly budget limit 97% used."
 
 #### Scenario: Agent selected on a per-model package
 
@@ -475,7 +475,7 @@ and so on), and the dismissal rules of "Dismissal until the situation worsens" a
 ### Requirement: Select-a-package state
 
 The banner SHALL show the Reached severity with the sentence `conversationInput.usageBanner.selectPackage`
-("Select a package in Settings to send messages."), and no reset sentence, when all of these hold:
+("Select a budget in Settings to send messages."), and no reset sentence, when all of these hold:
 
 - `budgetMandatory` is `true`;
 - `budgets` is not empty;
@@ -494,8 +494,8 @@ while the condition holds. The banner SHALL never render DIAL Core's own error t
 
 #### Scenario: Mandatory without a pick
 
-- **WHEN** `GET /api/v1/user/budgets` answers `budgetMandatory: true`, two packages, and `defaultBudget: null`
-- **THEN** the composer shows "Select a package in Settings to send messages." as an error banner, whatever the selected model
+- **WHEN** `GET /api/v1/user/budgets` answers `budgetMandatory: true`, two packages, and `defaultBudget: null`, and the user config holds no `chat.budget`
+- **THEN** the composer shows "Select a budget in Settings to send messages." as an error banner, whatever the selected model
 
 #### Scenario: Mandatory with no packages at all
 
@@ -504,10 +504,21 @@ while the condition holds. The banner SHALL never render DIAL Core's own error t
 
 #### Scenario: Pick made
 
-- **WHEN** the user then saves a package in Settings
+- **WHEN** the user then saves a Chats budget in Settings (stored as `chat.budget`)
 - **THEN** the select-a-package banner disappears without a reload
 
 #### Scenario: Not mandatory
 
 - **WHEN** `budgetMandatory` is `false` and nothing is picked
 - **THEN** no select-a-package banner is shown
+
+### Requirement: Budget wording in the banner
+
+The banner's user-visible sentences SHALL say "budget" where they said "package", matching the Settings tab: the
+English values of `conversationInput.usageBanner.warningPackageDay`, `warningPackageMonth`, `reachedPackageDay`,
+`reachedPackageMonth` and `selectPackage` change; the keys, enum members, thresholds and logic stay unchanged.
+
+#### Scenario: Select-a-budget sentence
+
+- **WHEN** budget selection is mandatory and nothing is picked
+- **THEN** the banner reads "Select a budget in Settings to send messages."

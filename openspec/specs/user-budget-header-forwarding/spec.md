@@ -9,18 +9,20 @@ DIAL Core as `X-DIAL-BUDGET` on every call that DIAL Core checks for a budget.
 
 ### Requirement: Browser attaches the pick to its BFF requests
 
-While the app holds a non-null `selectedBudget`, every request the browser sends to the BFF SHALL carry the
-request header `X-DIAL-BUDGET: <selectedBudget>`, with the exact `budget` value from `GET /api/v1/user/budgets`.
-This covers:
+While the app holds a non-null `selectedBudget` — the Chats budget of `UserBudgetsContext` (capability
+`settings-package-tab`): `chat.budget` from the user config when the user still holds it, else DIAL Core's
+`defaultBudget` — every request the browser sends to the BFF SHALL carry the request header
+`X-DIAL-BUDGET: <selectedBudget>`, with the exact `budget` value from `GET /api/v1/user/budgets`. This covers:
 
 - requests through the generated client;
 - the completion streams built by `createChatStreamApi` in `libs/chat-hooks/src/conversation/create-chat-stream-api.ts`,
   for ordinary and project conversations;
 - the legacy helpers of `apps/chat/src/server-api/base.ts`.
 
-With `selectedBudget` `null` the header SHALL be absent. A completion stream SHALL read the value when the request
+With `selectedBudget` `null` the header SHALL be absent. While the Chats budget is pending — until both the user config and the budget list have loaded — `selectedBudget` is `null`, so no request carries the header, rather than one carrying DIAL Core's default while `chat.budget` names another budget. A completion stream SHALL read the value when the request
 starts, so a pick changed during a stream applies from the next request. Libraries SHALL receive the value through
-a getter parameter, never by reading app state themselves.
+a getter parameter, never by reading app state themselves. The Scheduled tasks default (`scheduler.budget`) is never
+sent as this header.
 
 #### Scenario: Pick present
 
@@ -31,6 +33,21 @@ a getter parameter, never by reading app state themselves.
 
 - **WHEN** `selectedBudget` is `null`
 - **THEN** no BFF request carries `X-DIAL-BUDGET`
+
+#### Scenario: Chats budget from the user config
+
+- **WHEN** the user config has `chat.budget: "ORG/personal"`, the user holds it, and DIAL Core's `defaultBudget` is `PRJ/team-a`
+- **THEN** the next completion request carries `X-DIAL-BUDGET: ORG/personal`
+
+#### Scenario: Stale Chats budget falls back to the DIAL Core default
+
+- **WHEN** the user config has `chat.budget: "PRJ/old"`, which the user no longer holds, and DIAL Core's `defaultBudget` is `PRJ/team-a`
+- **THEN** the next completion request carries `X-DIAL-BUDGET: PRJ/team-a`; with `defaultBudget` `null` it carries no `X-DIAL-BUDGET`
+
+#### Scenario: No header while the Chats budget is pending
+
+- **WHEN** the budget list has loaded with `defaultBudget` `PRJ/team-a` but the user config has not loaded yet, and the user sends a message
+- **THEN** the completion request carries no `X-DIAL-BUDGET`; once the user config loads with `chat.budget: "ORG/personal"`, the next request carries `X-DIAL-BUDGET: ORG/personal`
 
 ### Requirement: BFF validates the incoming budget header
 
@@ -69,7 +86,8 @@ on each DIAL Core call made with the user's access token for that request on the
 | `POST /api/v1/text-refinement` | Chat Completions to the utility model |
 | `POST /api/v1/conversations/generate-title` and the project variant | Chat Completions to the naming model |
 | `POST /api/v1/toolsets/:toolsetName/mcp-app-tool-call`, `GET /api/v1/toolsets/mcp-apps/tools` and `GET /api/v1/toolsets/mcp-apps/tool-names` (`apps/chat-api/src/toolsets/mcp-app.controller.ts`) | every MCP proxy call for the request (`initialize`, `tools/list`, `tools/call`) |
-| `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` | none: the Scheduler route call carries no header; the value is stored as a snapshot in the schedule's `properties.extra_headers` (capability `scheduled-tasks-api`) |
+
+`POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` read the incoming header only while `features.scheduledTaskBudgetsEnabled` is off (capability `scheduled-tasks-api`, "Scheduled-task budgets are behind a feature flag"): then they validate it as above and store it as a snapshot in the schedule's `properties.extra_headers`, as before this change. While the flag is on they ignore it (no validation, no storing) and take the task's budget from the request body ("Scheduled task budget is a body field written to properties.dial"). In both states the Scheduler route call itself carries no `X-DIAL-BUDGET`.
 
 Calls that DIAL Core does not check for a budget SHALL NOT carry it. These include:
 
@@ -114,3 +132,13 @@ telemetry is added.
 
 - **WHEN** a conversation is renamed automatically after its first reply
 - **THEN** the naming call carries no `X-DIAL-BUDGET`
+
+#### Scenario: Scheduled task routes ignore the header
+
+- **WHEN** `features.scheduledTaskBudgetsEnabled` is on and `POST /api/v1/scheduled-tasks` carries `X-DIAL-BUDGET: PRJ/team-a` and its body has `"budget": "ORG/personal"`
+- **THEN** the schedule stores `ORG/personal` in `properties.dial.budget` and `extra_headers`, and no DIAL Core or Scheduler route call for the request carries `X-DIAL-BUDGET`
+
+#### Scenario: Scheduled task routes store the header with the flag off
+
+- **WHEN** `features.scheduledTaskBudgetsEnabled` is off and `POST /api/v1/scheduled-tasks` carries `X-DIAL-BUDGET: PRJ/team-a`
+- **THEN** the schedule stores `{ "X-DIAL-BUDGET": "PRJ/team-a" }` in `properties.extra_headers`, and the Scheduler route call carries no `X-DIAL-BUDGET`

@@ -116,7 +116,7 @@ once at the end of the change and `npm run verify:full` once before the PR.
 
 ## 11. Integration checks
 
-- [ ] 11.1 `npm run validate:specs` and `npm run spec:impact`; resolve any spec whose referenced files changed
+- [x] 11.1 `npm run validate:specs` and `npm run spec:impact`; resolve any spec whose referenced files changed
   without a delta.
-- [ ] 11.2 `npm run build:quiet` and `node scripts/measure-initial-bundle.mjs` compared with development.
-- [ ] 11.3 `npm run verify:changed`, then `npm run verify:full` once.
+- [x] 11.2 `npm run build:quiet` and `node scripts/measure-initial-bundle.mjs` compared with development.
+- [x] 11.3 `npm run verify:changed`, then `npm run verify:full` once.
