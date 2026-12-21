@@ -145,7 +145,9 @@ export const useProjectDraft = (
   const onContextFilesChange = useCallback((files: ProjectContextFile[]) => {
     setContextFiles(files);
     setErrors((prev) =>
-      prev.context ? { ...prev, context: undefined } : prev,
+      prev.context || prev.contextFileName
+        ? { ...prev, context: undefined, contextFileName: undefined }
+        : prev,
     );
   }, []);
 

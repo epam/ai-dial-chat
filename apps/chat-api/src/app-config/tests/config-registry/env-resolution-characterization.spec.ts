@@ -468,8 +468,8 @@ const KEY_EXPECTATIONS: Readonly<
     },
   },
   'projects.contextFileMaxBytes': {
-    [EnvCaseName.Absent]: { provider: undefined, effective: 1048576 },
-    [EnvCaseName.TypedDefault]: { provider: 1048576, effective: 1048576 },
+    [EnvCaseName.Absent]: { provider: undefined, effective: 5242880 },
+    [EnvCaseName.TypedDefault]: { provider: 5242880, effective: 5242880 },
     [EnvCaseName.NonDefault]: { provider: 2048, effective: 2048 },
     [EnvCaseName.Empty]: {
       bootError:
@@ -477,9 +477,9 @@ const KEY_EXPECTATIONS: Readonly<
     },
   },
   'projects.contextTotalMaxBytes': {
-    [EnvCaseName.Absent]: { provider: undefined, effective: 10485760 },
-    [EnvCaseName.TypedDefault]: { provider: 10485760, effective: 10485760 },
-    [EnvCaseName.NonDefault]: { provider: 4194304, effective: 4194304 },
+    [EnvCaseName.Absent]: { provider: undefined, effective: 66060288 },
+    [EnvCaseName.TypedDefault]: { provider: 66060288, effective: 66060288 },
+    [EnvCaseName.NonDefault]: { provider: 33554432, effective: 33554432 },
     [EnvCaseName.Empty]: {
       bootError:
         'Environment validation failed:\nPROJECT_CONTEXT_TOTAL_MAX_BYTES must not be less than 1',

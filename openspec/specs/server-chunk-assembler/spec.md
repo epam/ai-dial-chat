@@ -82,7 +82,7 @@ The server SHALL preserve optional `body.selector` and supplied annotation index
 
 Office range selectors SHALL survive the backend's validation pipeline and appear in the generated OpenAPI client, so a citation's document location reaches the frontend instead of being discarded.
 
-`apps/chat-api/src/main.ts` installs `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })`, so any selector field missing from `AnnotationSelectorDto` (`apps/chat-api/src/conversations/dto/annotation.dto.ts`) would be stripped or would reject the save with 400. The Office fields are therefore declared on the DTO itself; this SHALL NOT be addressed by adding an endpoint.
+`apps/chat-api/src/bootstrap.ts` installs `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })`, so any selector field missing from `AnnotationSelectorDto` (`apps/chat-api/src/conversations/dto/annotation.dto.ts`) would be stripped or would reject the save with 400. The Office fields are therefore declared on the DTO itself; this SHALL NOT be addressed by adding an endpoint.
 
 `AnnotationSelectorDto` SHALL declare, besides `type`, `page`, `x1`, `y1`, `x2`, `y2`, `tag` and `id`, the Office selector fields, each optional and each validated:
 

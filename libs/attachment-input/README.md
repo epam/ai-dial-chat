@@ -53,6 +53,7 @@ import { AttachmentCard } from '@epam/ai-dial-attachment-input';
   labels={{
     removeLabel: 'Remove attachment',
     retryLabel: 'Retry upload',
+    genericErrorLabel: 'Upload failed',
     openInNewTabLabel: 'Open in new tab',
     downloadLabel: 'Download attachment',
     uploadingLabel: 'Uploading',

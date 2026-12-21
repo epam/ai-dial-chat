@@ -65,7 +65,7 @@ vi.mock('../../../hooks/attachment/useAttachmentCanvasResolvers', async () => {
 
 interface FakeFormProps {
   values: { name: string; instructions: string };
-  errors: { name?: string; context?: string };
+  errors: { name?: string; context?: string; contextFileName?: string };
   onFieldChange: (field: string, value: string) => void;
   contextFiles: ProjectContextFile[];
   onContextFilesChange: (files: ProjectContextFile[]) => void;
@@ -748,6 +748,23 @@ describe('ProjectEditPage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       ProjectsI18nKeys.CreateErrorFilesRejected,
     );
+  });
+
+  it('names a rejected new file under Context', async () => {
+    vi.mocked(updateProject).mockRejectedValue(
+      responseError(400, { code: 'unsupported-file-type', field: 'bad.pdf' }),
+    );
+    renderAt();
+    await screen.findByRole('heading', { name: ProjectsI18nKeys.EditTitle });
+
+    await userEvent.click(screen.getByRole('button', { name: 'add file' }));
+    await userEvent.click(screen.getByRole('button', { name: 'buttons.save' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      ProjectsI18nKeys.CreateErrorInvalidContent,
+    );
+    expect(formProps.current?.errors.contextFileName).toBe('bad.pdf');
+    expect(showNotificationMock).not.toHaveBeenCalled();
   });
 
   it('shows the not-found state for a missing project', async () => {

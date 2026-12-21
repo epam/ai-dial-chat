@@ -114,12 +114,121 @@ describe('ProjectOutputs', () => {
     expect(onOpenOutput).toHaveBeenCalledWith('report-2.pdf');
   });
 
+  it('calls onDownloadOutput with the file name from a card download button', async () => {
+    const onDownloadOutput = vi.fn();
+    const { onOpenOutput } = renderOutputs({ onDownloadOutput });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Download report-2.pdf' }),
+    );
+
+    expect(onDownloadOutput).toHaveBeenCalledWith('report-2.pdf');
+    expect(onOpenOutput).not.toHaveBeenCalled();
+  });
+
+  it('calls onDownloadOutput with the output identity, not its display name', async () => {
+    const onDownloadOutput = vi.fn();
+    renderOutputs({
+      onDownloadOutput,
+      items: [
+        {
+          id: 'run-2/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+      ],
+      labels: { downloadOutputLabel: (name, id) => `Download ${id ?? name}` },
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Download run-2/report.pdf' }),
+    );
+
+    expect(onDownloadOutput).toHaveBeenCalledWith('run-2/report.pdf');
+  });
+
+  it('names the download button with the host label', () => {
+    renderOutputs({
+      onDownloadOutput: vi.fn(),
+      labels: { downloadOutputLabel: (name) => `Save ${name}` },
+    });
+
+    expect(
+      screen.getByRole('button', { name: 'Save report-1.pdf' }),
+    ).toBeTruthy();
+  });
+
+  it('shows no download button without onDownloadOutput', () => {
+    renderOutputs();
+
+    expect(screen.queryByRole('button', { name: /^Download / })).toBeNull();
+  });
+
   it('offers no rename, delete or upload action', () => {
     renderOutputs();
 
     expect(
       screen.queryByRole('button', { name: /rename|delete|remove|upload/i }),
     ).toBeNull();
+  });
+
+  it('opens and selects duplicate filenames by opaque identity without showing the path', async () => {
+    const { onOpenOutput } = renderOutputs({
+      items: [
+        {
+          id: 'run-1/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+        {
+          id: 'run-2/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+      ],
+      selectedOutputName: 'run-2/report.pdf',
+      labels: { openOutputLabel: (name, id) => `Preview ${name} (${id})` },
+    });
+    const first = screen.getByRole('button', {
+      name: 'Preview report.pdf (run-1/report.pdf)',
+    });
+    const second = screen.getByRole('button', {
+      name: 'Preview report.pdf (run-2/report.pdf)',
+    });
+    expect(first.getAttribute('aria-pressed')).toBe('false');
+    expect(second.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByText('report')).toHaveLength(2);
+    expect(screen.queryByText('run-1/report')).toBeNull();
+    await userEvent.click(second);
+    expect(onOpenOutput).toHaveBeenCalledWith('run-2/report.pdf');
+  });
+
+  it('retains legacy name-only selection', () => {
+    renderOutputs({ selectedOutputName: 'report-2.pdf' });
+    expect(
+      screen
+        .getByRole('button', { name: 'Preview report-2.pdf' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('does not select a path-qualified card by its display name', () => {
+    renderOutputs({
+      items: [
+        {
+          id: 'run-1/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+      ],
+      selectedOutputName: 'report.pdf',
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Preview report.pdf' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
   });
 
   it('announces a failure through the live region that was mounted before it', () => {

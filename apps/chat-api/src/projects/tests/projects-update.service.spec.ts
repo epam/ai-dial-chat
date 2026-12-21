@@ -515,7 +515,7 @@ describe('ProjectsUpdateService', () => {
   it('enforces the capacity against the stored files', async () => {
     const { service, client } = makeService({
       snapshot: snapshotOf({
-        contextFiles: [{ name: 'big.csv', size: 9.5 * MIB }],
+        contextFiles: [{ name: 'big.csv', size: 62.5 * MIB }],
       }),
     });
 

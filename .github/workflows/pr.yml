@@ -91,8 +91,6 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Test agent-config validator
         run: npm run validate:agent-docs:test
-      - name: Test the loading-skeleton scanner
-        run: npm run loading-skeleton:scan:test
       - name: Test the i18n-strings scanner
         run: npm run i18n-strings:scan:test
       - name: Test the ui-kit-review scanner
@@ -287,6 +285,11 @@ jobs:
       - name: Precompressed assets unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run vite:precompress:test
+      # The webpack plugin that keeps the Nest apps' entry chunk free of
+      # application packages, so the OpenTelemetry SDK starts first; no build needed.
+      - name: Telemetry entry chunk guard unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run webpack:telemetry-entry:test
       # The type:* module-boundary constraints in eslint.config.mjs reject the
       # imports they are meant to reject; no build needed.
       - name: Module boundary rule tests

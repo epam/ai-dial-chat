@@ -52,7 +52,7 @@ import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { toEditorTheme } from '../../utils/color-scheme';
 import { resolveProjectFileDownloadUrl } from '../../utils/dial-file';
-import { mapProjectCreateError } from '../../utils/project-create-errors';
+import { getProjectCreateFormErrors } from '../../utils/project-create-errors';
 import { toProjectContextFileAttachment } from '../../utils/project-file-preview';
 import NotFoundPage from '../NotFound/NotFound';
 
@@ -234,9 +234,14 @@ const ProjectEditPage: FC = () => {
       });
       return;
     }
-    const fieldError = mapProjectCreateError(outcome.code);
-    if (fieldError) {
-      setErrors((prev) => ({ ...prev, [fieldError.field]: t(fieldError.key) }));
+    const formErrors = getProjectCreateFormErrors(
+      outcome.code,
+      { field: outcome.field, allowedExtensions },
+      labels.fileRejections,
+      (key) => t(key),
+    );
+    if (formErrors) {
+      setErrors((prev) => ({ ...prev, ...formErrors }));
       return;
     }
     showErrorNotification({
@@ -248,6 +253,8 @@ const ProjectEditPage: FC = () => {
     values,
     newFiles,
     removedFileNames,
+    allowedExtensions,
+    labels.fileRejections,
     setErrors,
     save,
     showSuccessNotification,

@@ -104,6 +104,77 @@ const ONBOARDING_HINTS_SCHEMA: ManagedValueSchema = {
   },
 };
 
+/* Schema 1.4.0: the account menu links. */
+
+/* A link target: https only, no whitespace. Stricter than the frontend parser,
+ * which also takes loopback http for local development. */
+const ACCOUNT_MENU_HREF_PATTERN = '^https://\\S+$';
+/* An icon key, an absolute URL or a themes-service file name; the frontend
+ * decides which. The key list is not enumerated so a new key needs no schema
+ * version. */
+const ACCOUNT_MENU_ICON_PATTERN = '^\\S+$';
+const ACCOUNT_MENU_MAX_ENTRIES = 20;
+
+/* One link row. Sized so that both lists at their maximum (20 entries of about
+ * 1.2 KB) fit the 57,344-byte payload limit together. */
+const accountMenuEntrySchema = (
+  isApplication: boolean,
+): ManagedValueSchema => ({
+  type: ManagedSchemaType.Object,
+  additionalProperties: false,
+  required: ['label', 'href'],
+  properties: {
+    label: boundedText(60, {
+      title: 'Label',
+      description: 'Plain text shown in the menu.',
+      order: 1,
+    }),
+    href: {
+      type: ManagedSchemaType.String,
+      maxLength: 512,
+      pattern: ACCOUNT_MENU_HREF_PATTERN,
+      title: 'Address',
+      description:
+        'An https:// address. A link to this application itself is not shown.',
+      'dial:meta': { 'dial:propertyOrder': 2 },
+    },
+    icon: {
+      type: ManagedSchemaType.String,
+      minLength: 1,
+      maxLength: 512,
+      pattern: ACCOUNT_MENU_ICON_PATTERN,
+      title: 'Icon',
+      description:
+        'Optional: a built-in icon key (apps, book, bug, code, external-link, key, layout-grid, message-chatbot, player-play, plug-connected, shield-lock, or dial-chat, the only product icon), an https:// image address or the file name of an image in the themes service. Without one, or with an unknown key, the menu shows a default icon.',
+      'dial:meta': { 'dial:propertyOrder': 3 },
+    },
+    ...(isApplication
+      ? {
+          opensInNewTab: {
+            type: ManagedSchemaType.Boolean,
+            title: 'Open in a new tab',
+            description: 'Optional. The link opens in the same tab by default.',
+            'dial:meta': { 'dial:propertyOrder': 4 },
+          },
+        }
+      : {}),
+  },
+});
+
+/* The frontend parser (`toAccountMenuSections`) keeps validating each entry,
+ * so a value Studio accepts can still be dropped there, as with the tour. */
+const ACCOUNT_MENU_APPLICATIONS_SCHEMA: ManagedValueSchema = {
+  type: ManagedSchemaType.Array,
+  maxItems: ACCOUNT_MENU_MAX_ENTRIES,
+  items: accountMenuEntrySchema(true),
+};
+
+const ACCOUNT_MENU_RESOURCES_SCHEMA: ManagedValueSchema = {
+  type: ManagedSchemaType.Array,
+  maxItems: ACCOUNT_MENU_MAX_ENTRIES,
+  items: accountMenuEntrySchema(false),
+};
+
 /* Schema 1.1.0: the announcement banner, its list and the celebrations. */
 
 /* Both sanitizers (`sanitizeAnnouncementHtml` on the server, DOMPurify in the
@@ -243,7 +314,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     defaultValue: {},
     critical: false,
     description:
-      'Public, client-owned configuration values. Keys have no BFF-defined semantics.',
+      'Public, client-owned configuration values. Keys have no BFF-defined semantics, except launchpad.accountMenu, to which the BFF adds the managed accountMenu.* lists.',
     owner: 'chat-team',
     envVar: 'CUSTOM_CLIENT_VARIABLES',
     management: localOnlyKey(LocalOnlyReason.Opaque),
@@ -421,6 +492,42 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
         'Hints shown one at a time, in this order, to users who have not seen them. Each points at an on-screen element; at most 50. A hint whose id repeats an earlier one is dropped.',
       order: 15,
       value: ONBOARDING_HINTS_SCHEMA,
+    }),
+  },
+  {
+    key: 'accountMenu.applications',
+    type: 'config',
+    valueType: 'json',
+    visibility: 'client',
+    defaultValue: [],
+    critical: false,
+    description:
+      'Product links shown in the sidebar account menu. JSON array of { label, href, icon?, opensInNewTab? }. Merged into customVariables.launchpad.accountMenu.applications unless CUSTOM_CLIENT_VARIABLES already holds that list; the frontend drops invalid entries. Managed only: there is no variable of its own.',
+    owner: 'chat-team',
+    management: managedConfigKey({
+      title: 'Account menu: applications',
+      description:
+        'Links to other applications, shown in this order near the top of the account menu; at most 20. An entry whose address cannot be opened is not shown.',
+      order: 50,
+      value: ACCOUNT_MENU_APPLICATIONS_SCHEMA,
+    }),
+  },
+  {
+    key: 'accountMenu.resources',
+    type: 'config',
+    valueType: 'json',
+    visibility: 'client',
+    defaultValue: [],
+    critical: false,
+    description:
+      'Help links shown in the sidebar account menu, always opening in a new tab. JSON array of { label, href, icon? }. Merged into customVariables.launchpad.accountMenu.resources unless CUSTOM_CLIENT_VARIABLES already holds that list; the frontend drops invalid entries. Managed only: there is no variable of its own.',
+    owner: 'chat-team',
+    management: managedConfigKey({
+      title: 'Account menu: resources',
+      description:
+        'Help and documentation links, shown in this order after the applications and always opening in a new tab; at most 20.',
+      order: 51,
+      value: ACCOUNT_MENU_RESOURCES_SCHEMA,
     }),
   },
   {

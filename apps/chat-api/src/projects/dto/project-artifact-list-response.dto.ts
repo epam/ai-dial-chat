@@ -1,14 +1,23 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsOptional, IsString, ValidateNested } from 'class-validator';
 
-/** One file directly under a project's `artifacts/` folder. */
+/** One visible file at any depth under a project's `artifacts/` folder. */
 export class ProjectArtifactItemDto {
   @ApiProperty({
-    description: 'File name under the project `artifacts/` folder.',
+    description: 'File basename for display, without its containing folders.',
     example: 'report.pdf',
   })
   @IsString()
   name!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Full path relative to the project artifacts folder, used for downloads and identity; no segment starts with a dot. Always returned by this BFF; optional for older-server compatibility.',
+    example: 'run-1/report.pdf',
+  })
+  @IsOptional()
+  @IsString()
+  path?: string;
 
   @ApiPropertyOptional({
     description: 'Last update time, in epoch milliseconds.',
@@ -32,7 +41,7 @@ export class ProjectArtifactListResponseDto {
   @ApiProperty({
     type: [ProjectArtifactItemDto],
     description:
-      'Files directly under `artifacts/`, newest first; nested paths are not listed.',
+      'Visible files at every depth under artifacts, newest first; dotfiles and files inside dot-folders are excluded.',
   })
   @ValidateNested({ each: true })
   items!: ProjectArtifactItemDto[];

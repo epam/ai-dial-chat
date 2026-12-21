@@ -124,10 +124,11 @@ const settle = async <T>(
 /*
  * The rollup's discovery in the log discovery's shape: its required columns
  * (the budget and root ones included) are already listed, so only the client
- * field and the token columns remain optional.
+ * field and the token columns remain optional. Either client column gives
+ * `byClient`; the source groups by the root client when it is listed.
  */
 const fromHourly = (hourly: HourlySchemaDiscovery): SchemaDiscovery => ({
-  exposed: hourly.clientColumn,
+  exposed: hourly.clientColumn || hourly.rootClientColumn,
   missingBudgetColumns: [],
   rootColumn: true,
   missingTokenColumns: hourly.missingTokenColumns,
@@ -574,14 +575,14 @@ export class UsageHistoryService {
     request: HistoryRequest,
     discovery: Promise<SchemaDiscovery>,
   ): Promise<ClientBreakdown | undefined> {
-    const { subject, window, budget } = request;
+    const { subject, window, budget, source } = request;
     const { exposed } = await discovery;
     if (!exposed) return undefined;
     let body: StructuredQueryResultDto;
     try {
       body = await this.runQuery(
         request,
-        buildDailyClientsQuery(window, budget),
+        buildDailyClientsQuery(window, budget, source),
       );
     } catch (queryError) {
       this.logger.warn(

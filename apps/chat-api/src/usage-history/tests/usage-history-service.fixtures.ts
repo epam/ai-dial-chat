@@ -5,6 +5,7 @@ import type {
 } from '../../dial/tests/fake-analytics.server';
 import {
   COMBINED_PAGE_LIMIT,
+  SESSION_DAY_BOUNDS_LIMIT,
   type UsageQuery,
 } from '../queries/usage-history.queries';
 import { evaluateUsageQuery, type UsageRow } from './usage-query-evaluator';
@@ -451,8 +452,8 @@ export const LOG_SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
 
 /*
  * Every column of the hourly rollup a history or totals request can read,
- * `budget_assignment` included, which today's rollup lacks
- * (ai-dial-analytics#133).
+ * `budget_assignment` included, which the rollup of ai-dial-analytics#134 has
+ * and a table created by hand before it may lack.
  */
 export const HOURLY_COLUMNS: readonly string[] = [
   'user_hash',
@@ -479,6 +480,21 @@ export const hourlySchemaWithout = (...hidden: string[]): FakeResponse => ({
     fields: HOURLY_COLUMNS.filter((name) => !hidden.includes(name)).map(
       (name) => ({ name }),
     ),
+  },
+});
+
+/*
+ * The caller's schema of a rollup imported from ai-dial-analytics#134, which
+ * also lists `root_client_type`, without the named columns.
+ */
+export const hourlyRootClientSchemaWithout = (
+  ...hidden: string[]
+): FakeResponse => ({
+  status: 200,
+  body: {
+    fields: [...HOURLY_COLUMNS, 'root_client_type']
+      .filter((name) => !hidden.includes(name))
+      .map((name) => ({ name })),
   },
 });
 
@@ -674,7 +690,19 @@ export interface UsageCall {
   /** The chain's price on the user's own call; the call's own price unless given. */
   totalPrice?: number;
   promptTokens?: number;
+  cachedTokens?: number;
   userHash?: string;
+  /** The client's session id from `usage_client_identity`; none when absent. */
+  session?: string;
+  /** The field the session id was read from. */
+  sessionSource?: string;
+  /** The conversation id DIAL Core logged, which names the root client of a nested call. */
+  chatId?: string;
+  trace?: string;
+  /** The call failed after DIAL Core accepted it (`success = false`). */
+  failed?: boolean;
+  /** The MCP JSON-RPC method of an MCP call (`kind: 'mcp'`). */
+  mcpMethod?: string;
 }
 
 const toLogRow = (call: UsageCall): UsageRow => ({
@@ -692,8 +720,14 @@ const toLogRow = (call: UsageCall): UsageRow => ({
   deployment_price: call.price ?? null,
   total_price: call.totalPrice ?? call.price ?? null,
   prompt_tokens: call.promptTokens ?? null,
-  cached_prompt_tokens: null,
+  cached_prompt_tokens: call.cachedTokens ?? null,
   cache_creation_tokens: null,
+  /* A row the enrichment has no value for reads '' through ADAS's join. */
+  'usage_client_identity.client_session_id': call.session ?? '',
+  'usage_client_identity.client_session_source': call.sessionSource ?? '',
+  trace_id: call.trace ?? null,
+  success: !call.failed,
+  mcp_method: call.mcpMethod ?? null,
 });
 
 /* A sum that skips NULL and is NULL over no value, as in SQL. */
@@ -720,6 +754,7 @@ const toHourlyRows = (calls: readonly UsageCall[]): UsageRow[] => {
       root_deployment: log.root_deployment ?? '',
       deployment: log.deployment,
       client_type: log['usage_client_identity.client_type'],
+      root_client_type: rootClientOf(call),
       budget_cost_object: log.budget_cost_object ?? '',
       budget_policy: log.budget_policy ?? '',
       budget_outcome: log.budget_outcome ?? '',
@@ -753,6 +788,7 @@ const toHourlyRows = (calls: readonly UsageCall[]): UsageRow[] => {
 export const adasWithCalls = (
   source: 'rollup' | 'log',
   calls: readonly UsageCall[],
+  hourlySchema: FakeResponse = hourlySchemaWithout(),
 ): ((request: RecordedRequest) => FakeResponse) => {
   const logRows = calls.map(toLogRow);
   const hourlyRows = toHourlyRows(calls);
@@ -767,7 +803,7 @@ export const adasWithCalls = (
   return (request: RecordedRequest): FakeResponse => {
     switch (request.path) {
       case HOURLY_SCHEMA_PATH:
-        return source === 'rollup' ? hourlySchemaWithout() : { status: 404 };
+        return source === 'rollup' ? hourlySchema : { status: 404 };
       case LOG_SCHEMA_PATH:
         return source === 'log' ? logSchema : { status: 500 };
       case '/v1/queries/execute': {
@@ -783,5 +819,192 @@ export const adasWithCalls = (
       default:
         return { status: 404 };
     }
+  };
+};
+
+/* The sessions rollup schema read: `404` (no rollup for the caller) unless a test lists it. */
+export const SESSIONS_DAILY_SCHEMA_PATH =
+  '/v1/queries/entities/schema/user_sessions_daily';
+
+const MODEL_CALL_KINDS: readonly string[] = ['llm_call', 'embedding'];
+
+/*
+ * Whether the sessions rollup counts a call among `model_calls` and
+ * `trace_ids`: it has a budget outcome, or it is a chat-completions, Messages,
+ * Responses or embedding call that has a price or failed outside an
+ * application (epam/ai-dial-analytics#134).
+ */
+const isRollupModelCall = (call: UsageCall): boolean =>
+  call.outcome !== undefined ||
+  (MODEL_CALL_KINDS.includes(call.kind ?? 'llm_call') &&
+    (call.price !== undefined ||
+      (call.failed === true && !call.deployment.startsWith('applications/'))));
+
+/* The client that started the chain, as the sessions rollup names it. */
+const rootClientOf = (call: UsageCall): string => {
+  const own = call.client ?? 'chat';
+  if (call.parent === undefined) return own;
+  if (call.chatId?.includes('/.scheduler/')) return 'scheduler';
+  return call.chatId ? 'chat' : own;
+};
+
+const instantOf = (
+  calls: readonly UsageCall[],
+  pick: (a: number, b: number) => number,
+): Date | null => {
+  const times = calls
+    .filter((call) => call.kind !== 'mcp')
+    .map((call) => Date.parse(call.time));
+  return times.length === 0
+    ? null
+    : new Date(times.reduce((a, b) => pick(a, b)));
+};
+
+/*
+ * The calls as `user_sessions_daily` holds them: one row per user, UTC day,
+ * session, budget, session source and root client, a missing text as ''. This
+ * is our model of the `user_sessions_rollup` pipeline of
+ * epam/ai-dial-analytics#134, not the pipeline
+ * (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D8).
+ */
+export const toSessionsDailyRows = (
+  calls: readonly UsageCall[],
+): UsageRow[] => {
+  const groups = new Map<string, { key: UsageRow; calls: UsageCall[] }>();
+  for (const call of calls) {
+    const day = new Date(call.time);
+    day.setUTCHours(0, 0, 0, 0);
+    const key: UsageRow = {
+      user_hash: call.userHash ?? CALLER_HASH,
+      day,
+      client_session_id: call.session ?? '',
+      budget_cost_object: call.budget?.costObject ?? '',
+      budget_policy: call.budget?.policy ?? '',
+      budget_assignment: call.assignment ?? '',
+      budget_outcome: call.outcome ?? '',
+      client_session_source: call.sessionSource ?? '',
+      root_client_type: rootClientOf(call),
+    };
+    const id = JSON.stringify(key);
+    const group = groups.get(id) ?? { key, calls: [] };
+    group.calls.push(call);
+    groups.set(id, group);
+  }
+  return [...groups.values()].map(({ key, calls: grouped }) => {
+    const modelCalls = grouped.filter(isRollupModelCall);
+    const pricedTokens = (pick: (call: UsageCall) => number | undefined) =>
+      sumOf(
+        grouped
+          .filter(
+            (call) => call.price !== undefined && call.kind !== 'embedding',
+          )
+          .map(pick),
+      );
+    const traces = [
+      ...new Set(
+        modelCalls.flatMap((call) => (call.trace ? [call.trace] : [])),
+      ),
+    ].sort();
+    return {
+      ...key,
+      first_request_at: instantOf(grouped, Math.min),
+      last_request_at: instantOf(grouped, Math.max),
+      spend: sumOf(grouped.map((call) => call.price)),
+      model_calls: modelCalls.length,
+      prompt_tokens: pricedTokens((call) => call.promptTokens),
+      cached_prompt_tokens: pricedTokens((call) => call.cachedTokens),
+      turns: traces.length,
+      trace_ids: traces,
+      mcp_tool_calls: grouped.filter((call) => call.mcpMethod === 'tools/call')
+        .length,
+    };
+  });
+};
+
+/* Every column of `user_sessions_daily` (epam/ai-dial-analytics#134). */
+export const SESSIONS_DAILY_COLUMNS: readonly string[] = Object.keys(
+  toSessionsDailyRows([{ time: NOW.toISOString(), deployment: 'any' }])[0],
+);
+
+/* The caller's schema of `user_sessions_daily` without the `hidden` columns. */
+export const sessionsDailySchemaWithout = (
+  ...hidden: string[]
+): FakeResponse => ({
+  status: 200,
+  body: {
+    fields: SESSIONS_DAILY_COLUMNS.filter((name) => !hidden.includes(name)).map(
+      (name) => ({ name }),
+    ),
+  },
+});
+
+/**
+ * ADAS holding these calls for the sessions route, for a caller with the
+ * sessions rollup or without it (a 404 to its schema read). It runs each query
+ * it gets over the calls, so a figure depends on the conditions of the
+ * document.
+ */
+export const sessionsAdasWithCalls = (
+  source: 'rollup' | 'log',
+  calls: readonly UsageCall[],
+): ((request: RecordedRequest) => FakeResponse) => {
+  const logRows = calls.map(toLogRow);
+  const dailyRows = toSessionsDailyRows(calls);
+  const logSchema: FakeResponse = {
+    status: 200,
+    body: {
+      fields: Object.keys(
+        toLogRow({ time: NOW.toISOString(), deployment: 'any' }),
+      ).map((name) => ({ name })),
+    },
+  };
+  return (request: RecordedRequest): FakeResponse => {
+    switch (request.path) {
+      case SESSIONS_DAILY_SCHEMA_PATH:
+        return source === 'rollup'
+          ? sessionsDailySchemaWithout()
+          : { status: 404 };
+      case LOG_SCHEMA_PATH:
+        return source === 'log' ? logSchema : { status: 500 };
+      case '/v1/queries/execute': {
+        const query = request.body as UsageQuery;
+        return rows(
+          ...evaluateUsageQuery(
+            query,
+            query.entity === 'user_sessions_daily' ? dailyRows : logRows,
+            CALLER_HASH,
+          ),
+        );
+      }
+      default:
+        return { status: 404 };
+    }
+  };
+};
+
+/**
+ * The same ADAS, but the first (day, session) bounds read of the sessions
+ * rollup, the one over the whole window, fills its page, so the route has to
+ * read the daily series and the planned ranges instead. Its rows are empty, so
+ * a response built from them would be unavailable.
+ */
+export const withFullSessionBounds = (
+  handler: (request: RecordedRequest) => FakeResponse,
+): ((request: RecordedRequest) => FakeResponse) => {
+  let isFirst = true;
+  return (request: RecordedRequest): FakeResponse => {
+    const body = request.body as Partial<UsageQuery> | undefined;
+    if (
+      request.path === '/v1/queries/execute' &&
+      body?.entity === 'user_sessions_daily' &&
+      body.group_by?.join() === 'usage_day,usage_session_id' &&
+      isFirst
+    ) {
+      isFirst = false;
+      return rows(
+        ...Array.from({ length: SESSION_DAY_BOUNDS_LIMIT }, () => ({})),
+      );
+    }
+    return handler(request);
   };
 };

@@ -36,7 +36,10 @@ import SidebarNavigation from '../components/Navigation/SidebarNavigation';
 import NewVersionFallback from '../components/NewVersionFallback/NewVersionFallback';
 import RouteFallback from '../components/RouteFallback/RouteFallback';
 import SigninInterruptGate from '../components/SigninInterruptGate/SigninInterruptGate';
-import { MIN_CONTENT_AREA_WIDTH } from '../constants/layout';
+import {
+  CONVERSATION_CANVAS_MIN_WIDTH,
+  MIN_CONTENT_AREA_WIDTH,
+} from '../constants/layout';
 import {
   getConversationRoute,
   isConversationPagePath,
@@ -58,6 +61,8 @@ import { usePdfPreviewLoader } from '../hooks/attachment/usePdfPreviewLoader';
 import { useConversationListBridge } from '../hooks/conversation/useConversationListBridge';
 import { useConversationPanelRouteState } from '../hooks/conversation-panel/useConversationPanelRouteState';
 import { useOverlayPendingModel } from '../hooks/overlay/useOverlayPendingModel';
+import { useSourcesPanelHandOffWidth } from '../hooks/sources-sidebar/useSourcesPanelHandOffWidth';
+import { useSourcesPanelMaxWidth } from '../hooks/sources-sidebar/useSourcesPanelWidth';
 import { useDeferredOverlayMount } from '../hooks/useDeferredOverlayMount';
 import { useIsAfterLoadIdle } from '../hooks/useIsAfterLoadIdle';
 import { useUiFeature } from '../hooks/useUiFeature';
@@ -66,6 +71,7 @@ import { ApplicationEditorKind } from '../types/application-editor';
 import { ROUTES } from '../types/routes';
 import {
   getNavigationSidebarWidth,
+  resolveCanvasHandOffWidth,
   resolveCanvasWidth,
 } from '../utils/canvas-width';
 import { toCodeBlockTheme } from '../utils/color-scheme';
@@ -269,6 +275,25 @@ const App: FC = () => {
       viewportWidth,
       maxWidth: canvasMaxWidth,
     });
+  /* A canvas that replaces the open sources panel takes the width the user
+     gave the panel, so the right-hand column does not jump (#10361). On a
+     phone both fill the viewport, so there is nothing to keep. */
+  const effectiveCanvasMinWidth =
+    canvasMinWidth ?? CONVERSATION_CANVAS_MIN_WIDTH;
+  const sourcesPanelMaxWidth = useSourcesPanelMaxWidth();
+  const sourcesPanelHandOffWidth = useSourcesPanelHandOffWidth(
+    isCanvasOpen,
+    isSourcesPanelOpen,
+  );
+  const canvasWidth =
+    sourcesPanelHandOffWidth != null && !(isMobile && !isTablet)
+      ? resolveCanvasHandOffWidth({
+          sourcesPanelWidth: sourcesPanelHandOffWidth,
+          sourcesPanelMaxWidth,
+          canvasMinWidth: effectiveCanvasMinWidth,
+          canvasMaxWidth,
+        })
+      : canvasDefaultWidth;
 
   useEffect(() => {
     clearAttachmentCache();
@@ -761,8 +786,8 @@ const App: FC = () => {
               }
               isMobile={isMobile}
               isBoundedOverlay={isTablet}
-              defaultWidth={canvasDefaultWidth}
-              minWidth={canvasMinWidth}
+              defaultWidth={canvasWidth}
+              minWidth={effectiveCanvasMinWidth}
               maxWidth={canvasMaxWidth}
               isFullWidthToggleEnabled
               codeBlockTheme={codeBlockTheme}

@@ -176,7 +176,7 @@ describe('acceptSnapshot', () => {
   });
 
   it('rejects a version this build does not support', () => {
-    expect(rejectionOf(snapshotBody({ schemaVersion: '1.4.0' }))).toBe(
+    expect(rejectionOf(snapshotBody({ schemaVersion: '1.5.0' }))).toBe(
       ManagedRejectionReason.UnsupportedSchema,
     );
   });
@@ -250,7 +250,42 @@ describe('acceptSnapshot', () => {
     const result = acceptSnapshot(snapshotBody({ payload }), chatContext());
     expect(result.accepted).toBe(true);
     if (!result.accepted) return;
-    expect(result.snapshot.schemaVersion).toBe('1.3.0');
+    expect(result.snapshot.schemaVersion).toBe('1.4.0');
+  });
+
+  it('accepts a 1.4.0 snapshot with the account menu lists', () => {
+    const payload = {
+      config: {
+        'accountMenu.applications': [
+          {
+            label: 'Application A',
+            href: 'https://app-a.example.com/',
+            icon: 'apps',
+            opensInNewTab: true,
+          },
+        ],
+        'accountMenu.resources': [
+          { label: 'Documentation', href: 'https://docs.example.com/' },
+        ],
+      },
+      features: {},
+    };
+    const result = acceptSnapshot(snapshotBody({ payload }), chatContext());
+    expect(result.accepted).toBe(true);
+  });
+
+  it('rejects an http account menu address Studio would never publish', () => {
+    const payload = {
+      config: {
+        'accountMenu.applications': [
+          { label: 'Application A', href: 'http://app-a.example.com/' },
+        ],
+      },
+      features: {},
+    };
+    expect(rejectionOf(snapshotBody({ payload }))).toBe(
+      ManagedRejectionReason.InvalidPayload,
+    );
   });
 
   it('rejects an announcement title Studio would never publish', () => {
@@ -413,6 +448,7 @@ describe('compileManagedPayloadValidators', () => {
       '1.1.0',
       '1.2.0',
       '1.3.0',
+      '1.4.0',
     ]);
   });
 

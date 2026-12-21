@@ -33,7 +33,7 @@ export interface UseProjectFilePreviewOptions {
   startRequest: () => ProjectPreviewCommitGuard;
   /** Returns the attachment to open for a context card id, or `undefined` for a card the page does not hold; it should keep its identity while the cards are unchanged. */
   resolveContextAttachment: (cardId: string) => DisplayAttachment | undefined;
-  /** Returns the attachment to open for an output name; omit it where outputs are not shown. */
+  /** Returns the attachment to open for an output identity; omit it where outputs are not shown. */
   resolveOutputAttachment?: (name: string) => DisplayAttachment | undefined;
   /** Resolves a stored file's locator to its download URL; when omitted, only files added in this session download. */
   resolveDownloadUrl?: ProjectFileDownloadUrlResolver;
@@ -45,7 +45,7 @@ export interface UseProjectFilePreviewResult {
   selectedCardId: string | undefined;
   /** Card id of the open context file; `undefined` while an output or nothing is open. */
   selectedContextFileId: string | undefined;
-  /** Name of the open output; `undefined` while a context file or nothing is open. */
+  /** Identity of the open output, retained under its legacy property name; `undefined` while a context file or nothing is open. */
   selectedOutputName: string | undefined;
   /** Opens a context card, or closes the canvas when that card is already open. */
   onContextFileClick: (cardId: string) => void;
@@ -53,6 +53,8 @@ export interface UseProjectFilePreviewResult {
   onOutputClick: (name: string) => void;
   /** Downloads a context card's file without opening it in the canvas. */
   onContextFileDownload: (cardId: string) => void;
+  /** Downloads an output without opening it in the canvas. */
+  onOutputDownload: (name: string) => void;
   /** Closes the canvas when the open context card is no longer among the page's cards. */
   closeIfRemoved: (cards: readonly { id: string }[]) => void;
 }
@@ -69,7 +71,7 @@ export const useProjectFilePreview = ({
   resolveDownloadUrl,
 }: UseProjectFilePreviewOptions): UseProjectFilePreviewResult => {
   const selectedCardId = fromProjectPreviewKey(scope, attachmentId);
-  /* An output's card id is `artifacts/{name}`, which no context file name can match. */
+  /* An output's card id is `artifacts/{identity}`, which no context file name can match. */
   const selectedOutputName = fromProjectOutputCardId(selectedCardId);
   const selectedContextFileId =
     selectedOutputName == null ? selectedCardId : undefined;
@@ -132,6 +134,15 @@ export const useProjectFilePreview = ({
     [resolveContextAttachment, resolveDownloadUrl],
   );
 
+  const onOutputDownload = useCallback(
+    (name: string) => {
+      const attachment = resolveOutputAttachment?.(name);
+      if (!attachment) return;
+      downloadProjectFileAttachment(attachment, resolveDownloadUrl);
+    },
+    [resolveOutputAttachment, resolveDownloadUrl],
+  );
+
   const closeIfRemoved = useCallback(
     (cards: readonly { id: string }[]) => {
       /* Removing the file the canvas shows closes it. */
@@ -152,6 +163,7 @@ export const useProjectFilePreview = ({
     onContextFileClick,
     onOutputClick,
     onContextFileDownload,
+    onOutputDownload,
     closeIfRemoved,
   };
 };

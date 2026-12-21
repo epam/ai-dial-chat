@@ -72,9 +72,11 @@ export { ProjectNameError } from './types/project-name-error';
 export {
   checkContextFiles,
   filterContextFileItems,
+  findInvalidContentFiles,
   getContextFilesSize,
   isStoredContextFile,
   type ContextFileCheck,
+  type ContextFileCheckOptions,
   type ContextFileLimits,
   type RejectedContextFile,
 } from './utils/context-files';

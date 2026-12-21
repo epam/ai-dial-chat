@@ -193,8 +193,10 @@ const ProjectViewPage: FC = () => {
     [viewModel, projectId],
   );
   const resolveOutputAttachment = useCallback(
-    (name: string) => {
-      const item = outputItems.find((output) => output.name === name);
+    (id: string) => {
+      const item = outputItems.find(
+        (output) => (output.id ?? output.name) === id,
+      );
       if (!item || projectId == null) return undefined;
       return toProjectOutputAttachment(item, projectId);
     },
@@ -207,6 +209,7 @@ const ProjectViewPage: FC = () => {
     onContextFileClick: handleContextFileClick,
     onContextFileDownload: handleContextFileDownload,
     onOutputClick: handleOpenOutput,
+    onOutputDownload: handleDownloadOutput,
   } = useProjectFilePreview({
     scope: projectId ?? '',
     attachmentId,
@@ -340,6 +343,7 @@ const ProjectViewPage: FC = () => {
                 <ProjectOutputs
                   items={outputItems}
                   onOpenOutput={handleOpenOutput}
+                  onDownloadOutput={handleDownloadOutput}
                   selectedOutputName={selectedOutputName}
                   hasError={artifacts.hasError}
                   onRetry={artifacts.retry}
