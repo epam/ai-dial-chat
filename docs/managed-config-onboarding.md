@@ -107,9 +107,18 @@ upload body as it is (`appId`, `schemaVersion`, `schema`).
 | `1.2.0` | The welcome text, the File Manager tabs, the usage values and the usage-limits control |
 | `1.3.0` | Eight tour targets in the project view and the scheduled task form                     |
 | `1.4.0` | The account menu application and resource lists                                        |
+| `1.4.1` | Names sections for the Configuration tab; no new keys                                  |
 
 Each version includes everything before it. The keys behind each step are in
 [managed-config-schema.md](managed-config-schema.md#rollout).
+
+Deploy a Chat build that supports a version before anyone publishes against
+it: a build that does not pin the version rejects the revision and keeps the
+previous one until it goes stale. For `1.4.1` the steps are: deploy the build,
+upload `ai-dial-chat-1.4.1.json`, then republish the current content once with
+**Change schema version** set to `1.4.1` to see the sections on the
+**Configuration** tab (the **Edit** form does not use them yet). To roll back,
+publish against `1.4.0` first, then deploy the older build.
 
 ### Upload it in Studio
 

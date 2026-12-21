@@ -43,7 +43,7 @@ const isOutsideCardEvent = (
   !(event.target instanceof Node) ||
   !event.currentTarget.contains(event.target);
 
-/** Browse grid card: AppIdentity header + description + topic chips + breadcrumbs + star. */
+/** Browse grid card: AppIdentity header (name with the version below, no type label) + description + topic chips + breadcrumbs + star. */
 export const Card: FC<CardProps> = ({
   item,
   query = '',
@@ -176,7 +176,6 @@ export const Card: FC<CardProps> = ({
 
       <AppIdentity
         icon={item.iconUrl}
-        type={displayType}
         name={item.name}
         version={item.version}
         size={DeploymentSize.SM}

@@ -121,8 +121,8 @@ import {
 
 The layout is mobile-first:
 
-- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a single column with a 16px gap.
-- From the `desktop` breakpoint, the title row is shown, the search is large, and the grid has three columns with a 20px gap, at most 1116px wide and centred.
+- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a 16px gap: one column on phones, two once two 372px cards fit.
+- From the `desktop` breakpoint, the title row is shown, the search is large, and the grid fits as many cards of at least 372px as the column holds (three at a 1920px viewport) with a 20px gap. The heading, toolbar and cards share one centred column at most 1600px wide; below 372px one column takes the whole width.
 - The empty and no-results states sit at the top of the content area; loading and error states are centred in it.
 
 Only logical properties are used, so the layout follows the inherited `dir`.
@@ -442,7 +442,7 @@ A project's outputs, the files the agents of its chats saved under the project's
 - **Layout.** A `<section>` named by its `<h2>` (`labels.title`, default `'Outputs'`), then one `AttachmentCard` per item: the same 100×100 file cards as the Details panel's context, with the name and the type icon.
 - **Preview row.** The first `previewLimit` items (default `6`) render in one row that scrolls horizontally inside its column at every width, so the page itself never scrolls sideways.
 - **See all.** When there are more items, a See all link (`labels.seeAllLabel(count)`, default `` `See all (${count})` ``, with `aria-expanded` and `aria-controls`) expands the section in place into a wrapping grid of every item. Show less (`labels.showLessLabel`, default `'Show less'`) collapses it again. A new `items` array keeps the expanded state.
-- **Identity and opening.** `name` is the displayed filename; optional `id` is opaque identity (defaults to `name`) used for keys and `onOpenOutput`. `selectedOutputId` selects by identity (`aria-pressed`) and takes precedence over legacy `selectedOutputName` selection. Equal filenames can have distinct ids. Each card is named `labels.openOutputLabel(name, id?)` (default `` `Preview ${name}` ``); the host may include identity context in that accessible label without changing visible names.
+- **Identity and opening.** `name` is the displayed filename; optional `id` is opaque identity (defaults to `name`) used for keys and `onOpenOutput`. `selectedOutputName` selects by that same identity (`aria-pressed`), retaining the existing prop name and name-only fallback. Equal filenames can have distinct ids. Each card is named `labels.openOutputLabel(name, id?)` (default `` `Preview ${name}` ``); the host may include identity context in that accessible label without changing visible names.
 - **Downloading.** When `onDownloadOutput` is set, each card shows a download button named `labels.downloadOutputLabel(name, id?)` (default `` `Download ${name}` ``) that calls `onDownloadOutput` with the card's identity (`id ?? name`) without opening the file.
 - **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing itself; the host decides.
 - **Empty.** When `items` is empty and `hasError` is `false`, it renders no section, only an empty visually hidden live region, so render it unconditionally and let it decide.
@@ -458,7 +458,7 @@ import { ProjectOutputs } from '@epam/ai-dial-projects';
   ]}
   onOpenOutput={(id) => {}}
   onDownloadOutput={(id) => {}}
-  selectedOutputId={undefined}
+  selectedOutputName="output-2"
   previewLimit={6}
   labels={{
     title: 'Outputs',

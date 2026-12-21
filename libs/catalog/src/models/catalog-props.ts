@@ -694,10 +694,12 @@ export interface CatalogProps {
   /** Initial Browse view mode (`Grid` renders the card grid, `Cards` the list view). Default: `CatalogViewMode.Grid`. */
   initialViewMode?: CatalogViewMode;
   /**
-   * Lets the Browse content (card grid and list view) span the full width of
-   * its container instead of sitting in a centered, 1180 px-wide column with
-   * empty gutters on wide screens. The 32 px side padding is kept either way,
-   * and the wider container yields more card columns. Default: false.
+   * Switches to the full-width layout: the heading and the whole content
+   * column (Favorites, toolbar, tabs, card grid and list view) take the width
+   * of the container up to a centered 1600 px, instead of the Browse content
+   * sitting in a centered 1180 px column. The card grid then shows as many
+   * columns of at least 372 px as fit, instead of fixed breakpoints. The 32 px
+   * side padding is kept either way. Default: false.
    */
   isFullWidth?: boolean;
   /** Drops the favorites pager: the desktop grid shows every favorite at once, and the mobile row is only swiped. Default: false. */

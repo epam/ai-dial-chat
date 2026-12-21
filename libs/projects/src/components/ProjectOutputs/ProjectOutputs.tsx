@@ -37,7 +37,6 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
   items,
   onOpenOutput,
   onDownloadOutput,
-  selectedOutputId,
   selectedOutputName,
   hasError = false,
   onRetry,
@@ -153,11 +152,7 @@ const ProjectOutputsComponent: FC<ProjectOutputsProps> = ({
                     attachment={toDisplayAttachment(item)}
                     onClick={onOpenOutput}
                     onDownload={onDownloadOutput}
-                    isSelected={
-                      selectedOutputId != null
-                        ? (item.id ?? item.name) === selectedOutputId
-                        : item.name === selectedOutputName
-                    }
+                    isSelected={(item.id ?? item.name) === selectedOutputName}
                     labels={{
                       clickLabel: openOutputLabel(item.name, item.id),
                       downloadLabel: downloadOutputLabel(item.name, item.id),

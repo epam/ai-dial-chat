@@ -69,6 +69,7 @@ the two usage values and the first managed feature, `features.usageLimitsControl
 (see
 [Welcome text, File Manager and usage limits](#welcome-text-file-manager-and-usage-limits)).
 Schema 1.4.0 adds the two account menu lists (see [The account menu](#the-account-menu)).
+Schema 1.4.1 manages the same keys and names their [sections](#sections).
 Of the 60 registry keys, 17 are managed, 34 are local-only, and the other 9 are
 eligible but unmanaged.
 
@@ -85,6 +86,7 @@ the third adds smaller settings and the first managed feature.
 | 1.1.0  | `announcement.title`, `announcement.description`, `announcement.items` with `severity` on its entries, `ui.activeEventId`, `ui.celebrationsEnabledByDefault`, and the four `ui.celebrationDelivery.*` keys | Nothing. The four delivery keys are managed and activated together                                                                                      |
 | 1.2.0  | `welcomeScreen.description`, `fileManager.availableTabs`, `usageLimits.warningThresholdPercent`, `usageLimits.spendingLimitsMode` and the feature `features.usageLimitsControl`                            | Config Studio enforces `calendar_date` and `window_order` (met). Texts and lists are activated before the feature                                       |
 | 1.4.0  | `accountMenu.applications` and `accountMenu.resources`, activated together                                                                                                                                 | Nothing. Applies to `appId` `ai-dial-chat` only                                                                                                         |
+| 1.4.1  | No key changes: [section](#sections) annotations on the `config` object (PATCH)                                                                                                                            | A Chat build that supports 1.4.1, deployed before anyone publishes against it                                                                           |
 | Next   | `mcpApps.theme`                                                                                                                                                                                            | Nothing                                                                                                                                                 |
 | Next   | `features.projectsEnabled`                                                                                                                                                                                 | `features.usageLimitsControl` active on a deployment, proving the managed feature path                                                                  |
 | Next   | `footer.html`; `uiFeatures.enabledUiFeatures`; `deployments.defaultDeploymentId` with `features.defaultDeploymentPinned`                                                                                   | Footer: `features.footer` derived from the effective `footer.html`, decided together with `announcement.html`. The deployment pair moves in one version |
@@ -115,8 +117,11 @@ still does not activate it (see
    - `description`: operator-facing English help, with no environment-variable
      name, environment value, secret or deployment URL (a test checks every
      `EnvironmentVariables` name);
-   - `order`: the position within its section;
+   - `order`: the position within its object (`config` or `features`);
    - `isHidden`: optional, exported as `isHidden: true`;
+   - `section` (config keys only): the `ManagedConfigSection` Config Studio
+     shows the key in (see [Sections](#sections)). A new topic adds a
+     declaration to `MANAGED_CONFIG_SECTIONS`;
    - `value` (config keys only): a `ManagedValueSchema`. A feature has none,
      because its value is always a feature state.
 2. Bound every string (`maxLength` or `enum`) and every array (`maxItems`).
@@ -128,7 +133,8 @@ still does not activate it (see
    hand in `PINNED_MANAGED_CONFIG_SCHEMA_SHA256`.
 4. Import the new artifact in `managed-runtime/snapshot-acceptance.ts`
    (`BUNDLED_ARTIFACTS`), or the version is rejected at startup. Give the key
-   an `order` no other managed key of its section has.
+   an `order` no other managed key of its object (`config` or `features`) has,
+   inside the range of its section.
 5. Add the version's contract fixtures under
    `apps/chat-api/src/app-config/tests/managed-config/fixtures/`.
 
@@ -136,6 +142,41 @@ The managed bounds apply only to managed admission. Environment variables keep
 their existing fail-open parsing: `ONBOARDING_HINTS` with 60 hints or a
 300-character title still works. Moving a key from ENV to managed values means
 fitting its bounds.
+
+### Sections
+
+From 1.4.1 the `config` object tells Config Studio how to group its keys, with
+the annotation contract Studio defines (`config-schema-sections`):
+`dial:meta["dial:sections"]` on `config` is an ordered list of
+`{ "id", "title" }`, and each config key names its section in
+`dial:meta["dial:section"]`. Chat declares the list in
+`MANAGED_CONFIG_SECTIONS` (`managed-config.constants.ts`) and each key's
+section in its `managedConfigKey({ section })`:
+
+| Section         | Keys                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| Announcements   | `announcement.title`, `announcement.description`, `announcement.items`                             |
+| Welcome screen  | `welcomeScreen.description`                                                                        |
+| Onboarding tour | `onboarding.hints`                                                                                 |
+| Celebrations    | `ui.activeEventId`, `ui.celebrationsEnabledByDefault` and the four `ui.celebrationDelivery.*` keys |
+| File Manager    | `fileManager.availableTabs`                                                                        |
+| Usage limits    | `usageLimits.warningThresholdPercent`, `usageLimits.spendingLimitsMode`                            |
+| Account menu    | `accountMenu.applications`, `accountMenu.resources`                                                |
+
+- Titles are plain English, like every other title in the schema. Studio
+  shows the `features` object after them as "Features"; it has no sections,
+  so `features.usageLimitsControl` stays there.
+- Sections follow the keys' `order`: sorted by `order`, each section's keys
+  come together and the sections come in their declared order. A new topic
+  gets a new declaration and an `order` range of its own.
+- Studio ignores a declaration it cannot read and shows its keys under
+  "Configuration", without an error. `managed-config-schema.spec.ts` checks
+  the generated schema instead: a valid id (1–64 letters, digits, `-` or `_`)
+  and title (non-blank, at most 100 characters), no repeated id, no section
+  without a key, no key without a declared section, and the order rule.
+- The annotation changes no validation, no publication and no runtime read,
+  so adding or renaming a section is a PATCH. Studio shows the sections only
+  for a revision published against 1.4.1 or later.
 
 ### The onboarding tour
 
@@ -384,8 +425,8 @@ without the client-supplied `operationId`. `index.json` sits next to it:
 {
   "format": "dial-managed-config-schema-index@1",
   "appId": "ai-dial-chat",
-  "current": "1.4.0",
-  "supported": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"],
+  "current": "1.4.1",
+  "supported": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.4.1"],
   "versions": [
     {
       "schemaVersion": "1.0.0",
@@ -416,6 +457,12 @@ without the client-supplied `operationId`. `index.json` sits next to it:
       "file": "ai-dial-chat-1.4.0.json",
       "schemaSha256": "f8fa7fe2f187220dcea89c847f5b50a697e138836b7b773ce07d9962ce33d229",
       "canonicalBytes": 14705
+    },
+    {
+      "schemaVersion": "1.4.1",
+      "file": "ai-dial-chat-1.4.1.json",
+      "schemaSha256": "19249cce9690fe830db7cc1b47f641de7fac5c853964abed42b01e4eb8e7897a",
+      "canonicalBytes": 15538
     }
   ]
 }

@@ -186,8 +186,7 @@ describe('ProjectOutputs', () => {
           contentType: 'application/pdf',
         },
       ],
-      selectedOutputId: 'run-2/report.pdf',
-      selectedOutputName: 'report.pdf',
+      selectedOutputName: 'run-2/report.pdf',
       labels: { openOutputLabel: (name, id) => `Preview ${name} (${id})` },
     });
     const first = screen.getByRole('button', {
@@ -211,6 +210,25 @@ describe('ProjectOutputs', () => {
         .getByRole('button', { name: 'Preview report-2.pdf' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  it('does not select a path-qualified card by its display name', () => {
+    renderOutputs({
+      items: [
+        {
+          id: 'run-1/report.pdf',
+          name: 'report.pdf',
+          contentType: 'application/pdf',
+        },
+      ],
+      selectedOutputName: 'report.pdf',
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Preview report.pdf' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
   });
 
   it('announces a failure through the live region that was mounted before it', () => {

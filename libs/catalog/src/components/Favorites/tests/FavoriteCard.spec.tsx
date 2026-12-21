@@ -80,33 +80,39 @@ describe('FavoriteCard — favorite visibility', () => {
   });
 });
 
-describe('FavoriteCard — name width (#9325)', () => {
-  it('gives the name the whole row and moves the version and star below it', () => {
+describe('FavoriteCard — name and version', () => {
+  it('keeps the name on its own row, with the version and star on the row below', () => {
     render(
       <FavoriteCard
         item={makeItem({
           name: 'Anthropic Claude 3.5 Sonnet',
           version: 'V2',
-          lastUsed: '2 days ago',
         })}
       />,
     );
 
     const name = screen.getByText('Anthropic Claude 3.5 Sonnet');
-    expect(name.className).toContain('flex-1');
-    expect(name.className).not.toContain('flex-[66_1_0%]');
-    expect(name.parentElement?.textContent).not.toContain('V2');
+    expect(name.textContent).not.toContain('V2');
 
-    /* The version, last-used time and star share the meta row below the name.
-       DOM traversal is the only way to assert which row each sits on. */
+    /* The version and star share the meta row below the name. DOM traversal
+       is the only way to assert which row each sits on. */
     // eslint-disable-next-line testing-library/no-node-access
-    const metaRow = screen.getByText('2 days ago').parentElement;
-    expect(metaRow?.textContent).toContain('V2');
+    const metaRow = screen.getByText('V2').parentElement as HTMLElement;
     expect(
-      within(metaRow as HTMLElement).getByRole('button', {
-        name: 'Remove from favorites',
-      }),
+      within(metaRow).getByRole('button', { name: 'Remove from favorites' }),
     ).toBeTruthy();
+  });
+
+  it('does not render the last-used time', () => {
+    render(<FavoriteCard item={makeItem({ lastUsed: '2 days ago' })} />);
+
+    expect(screen.queryByText('2 days ago')).toBeNull();
+  });
+
+  it('shows the entity type above the name', () => {
+    render(<FavoriteCard item={makeItem({ type: CatalogEntityType.Agent })} />);
+
+    expect(screen.getByText(CatalogEntityType.Agent)).toBeTruthy();
   });
 });
 
