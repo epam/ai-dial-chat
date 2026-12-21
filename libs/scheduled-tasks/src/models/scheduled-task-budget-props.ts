@@ -49,10 +49,8 @@ export interface ScheduledTaskCreateFormBudget {
   options: ScheduledTaskBudgetOption[];
   /** The budget the Default option stands for; omit it and the Default option reads `labels.defaultOptionNone`. */
   defaultBudget?: ScheduledTaskBudgetOption;
-  /** When `true` the field shows `readOnlyDisplay` as text instead of a selector. Defaults to `false`. */
+  /** When `true` the field shows the form's value as text instead of a selector: the held budget it names, else its raw id, else the Default wording. Defaults to `false`. */
   isReadOnly?: boolean;
-  /** The budget shown as read-only text while `isReadOnly` is `true`. */
-  readOnlyDisplay?: ScheduledTaskBudgetOption;
   /** When `true` the field shows a placeholder bar in place of the selector while the host is still preparing the budgets and the Default option. Defaults to `false`. */
   isLoading?: boolean;
   /** Localized strings, each with an English default. */

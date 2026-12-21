@@ -1,4 +1,5 @@
 import {
+  BudgetValueLabel,
   buildCssVars,
   mergeClasses,
   type BudgetOptionLabelColors,
@@ -20,7 +21,6 @@ import type {
 } from '../../models/budget-assignments-props';
 import type { BudgetSelectDefaultOption } from '../../models/budget-select-props';
 import { BudgetSelect } from '../BudgetSelect/BudgetSelect';
-import { BudgetValueLabel } from '../BudgetSelect/BudgetValueLabel';
 import styles from './BudgetAssignments.module.scss';
 
 const DEFAULT_LABELS: Required<BudgetAssignmentsLabels> = {
@@ -93,8 +93,8 @@ const AssignmentRow: FC<RowProps> = ({
             value={value}
             options={options}
             defaultOption={defaultOption}
-            labelColors={labelColors}
-            valueClassName={typography.valueClassName}
+            colors={labelColors}
+            titleClassName={typography.valueClassName}
             costObjectClassName={typography.costObjectClassName}
           />
         ) : (

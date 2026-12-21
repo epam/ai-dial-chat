@@ -19,16 +19,22 @@ const MIN_BUDGETS_FOR_CHOICE = 2;
 /**
  * Builds the Budget field group of the task form from the budgets the user holds and the
  * Scheduled tasks default, with no request of its own. It returns `undefined` while the
- * scheduled-task budgets feature is off and for a user who holds no budget, a read-only group for one budget and a selector for several; the
- * group is memoised because the form is.
+ * scheduled-task budgets feature is off and for a user whose budgets failed to load or who holds none, a
+ * loading group while the budgets have not loaded yet, a read-only group for one budget and a selector
+ * for several; the group is memoised because the form is.
  */
 export const useScheduledTaskBudgetField = ():
   ScheduledTaskCreateFormBudget | undefined => {
   const { t } = useTranslation() as {
     t: (key: string, params?: Record<string, unknown>) => string;
   };
-  const { budgets, tasksDefaultBudget, isAssignmentsPending } =
-    useUserBudgetsContext();
+  const {
+    budgets,
+    tasksDefaultBudget,
+    isAssignmentsPending,
+    hasLoaded,
+    loadError,
+  } = useUserBudgetsContext();
   const isEnabled = useFeatureFlag('scheduledTaskBudgetsEnabled');
   const hasChoice = budgets.length >= MIN_BUDGETS_FOR_CHOICE;
 
@@ -50,9 +56,11 @@ export const useScheduledTaskBudgetField = ():
   }, [t]);
 
   return useMemo((): ScheduledTaskCreateFormBudget | undefined => {
-    if (!isEnabled || options.length === 0) return undefined;
-    if (!hasChoice) {
-      return { options, isReadOnly: true, readOnlyDisplay: options[0], labels };
+    if (!isEnabled) return undefined;
+    if (options.length === 0) {
+      return !hasLoaded && loadError == null
+        ? { options, isLoading: true, labels }
+        : undefined;
     }
     const defaultBudget = options.find(
       (option) => option.id === tasksDefaultBudget,
@@ -60,6 +68,7 @@ export const useScheduledTaskBudgetField = ():
     return {
       options,
       defaultBudget,
+      isReadOnly: !hasChoice,
       isLoading: isAssignmentsPending,
       labels,
     };
@@ -70,5 +79,7 @@ export const useScheduledTaskBudgetField = ():
     labels,
     tasksDefaultBudget,
     isAssignmentsPending,
+    hasLoaded,
+    loadError,
   ]);
 };

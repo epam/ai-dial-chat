@@ -700,6 +700,25 @@ import { BudgetOptionIcon, BudgetOptionLabel } from '@epam/ai-dial-chat-shared';
 />;
 ```
 
+#### Budget option builder
+
+One builder shared by every budget selector and read-only budget value, so the Default entry, the tinted held budgets and the raw id of a budget the user no longer holds look the same everywhere. `buildBudgetSelectOptions({ options, defaultOption?, colors?, titleClassName?, costObjectClassName? })` returns the kit `Select` options: the Default option first (value `BUDGET_DEFAULT_OPTION_VALUE`, the one Default sentinel), then one tinted option per held budget. `getBudgetSelectValue(value, options, hasDefaultOption)` gives the `value` and `customSelectedValue` for the `Select` (an unheld id is shown raw), and `toBudgetId(selected)` maps the reported value back to a budget id (`null` for Default). `getBudgetLabelProps` and the `BudgetValueLabel` component render one value as read-only text: a held budget with its tinted icon, an unheld id as its raw id with no icon, `null` as the Default wording (nothing when there is no `defaultOption`). The inputs are `BudgetChoice` (`id`, `title`, `costObject`, `iconTint`) and `BudgetDefaultOption` (`prefix`, `suffix`, `noneLabel`, optional `budget`); every word comes from the host.
+
+```tsx
+import {
+  BudgetValueLabel,
+  buildBudgetSelectOptions,
+} from '@epam/ai-dial-chat-shared';
+
+const selectOptions = buildBudgetSelectOptions({ options, defaultOption });
+
+<BudgetValueLabel
+  value={value}
+  options={options}
+  defaultOption={defaultOption}
+/>;
+```
+
 ### ActionMenu
 
 Action menu around a trigger: the kit `Dropdown` on tablet and desktop, a titled

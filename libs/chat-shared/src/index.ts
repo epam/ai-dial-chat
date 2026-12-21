@@ -59,6 +59,7 @@ export * from './constants/breakpoint';
 export * from './components/DeploymentIcon/DeploymentIcon';
 export * from './components/InitialsAvatar/InitialsAvatar';
 export * from './components/BudgetOptionLabel/BudgetOptionLabel';
+export * from './components/BudgetOptionLabel/budget-options';
 export * from './components/InlinePreviewFrame/InlinePreviewFrame';
 export * from './components/CopyButton/CopyButton';
 export * from './utils/initials';

@@ -9,10 +9,17 @@ const NO_BUDGETS: UserBudgetDto[] = [];
 const toError = (reason: unknown): Error =>
   reason instanceof Error ? reason : new Error(String(reason));
 
-/** Host-supplied call {@link useUserBudgets} loads through. */
+/** Host-supplied calls {@link useUserBudgets} loads through. */
 export interface UserBudgetsApi {
   /** Reads the budgets (packages) the caller holds and DIAL Core's default budget. */
   getUserBudgets: () => Promise<UserBudgetsResponseDto>;
+  /**
+   * Saves the pick as the caller's default budget; `null` clears it. Resolves with the stored value.
+   * @deprecated Settings no longer changes the DIAL Core default. Only `saveDefaultBudget` uses it; removed in a future release.
+   */
+  putUserDefaultBudget?: (
+    budget: string | null,
+  ) => Promise<{ budget?: string | null }>;
 }
 
 /** State and actions returned by {@link useUserBudgets}. */
@@ -21,6 +28,11 @@ export interface UseUserBudgetsResult {
   budgets: UserBudgetDto[];
   /** The `budget` id of DIAL Core's default budget, or `null` when it has none or nothing is loaded. */
   defaultBudget: string | null;
+  /**
+   * The `budget` id of DIAL Core's default budget, or `null` when it has none or nothing is loaded.
+   * @deprecated Alias of `defaultBudget`; removed in a future release. The Chats budget is resolved by the host from the user config.
+   */
+  selectedBudget: string | null;
   /** Whether DIAL Core refuses model calls that declare no budget. `false` until the first load succeeds. */
   budgetMandatory: boolean;
   /**
@@ -40,6 +52,14 @@ export interface UseUserBudgetsResult {
   /** Reads the budgets again. The last value stays in use while the read runs and if it fails. */
   reload: () => void;
   /**
+   * Saves the pick as DIAL Core's default budget, then reloads. The stored value replaces `defaultBudget`
+   * only when the save succeeds; a failed save rejects and leaves the state unchanged. Rejects when the
+   * host passed no `putUserDefaultBudget`.
+   * @param budget - the `budget` id to pick, or `null` to clear the pick
+   * @deprecated Settings no longer changes the DIAL Core default; removed in a future release.
+   */
+  saveDefaultBudget: (budget: string | null) => Promise<void>;
+  /**
    * Reports that a model response finished, so the spend is read again. Reports that overlap share one
    * read; one that arrives while a read is in flight adds a single read after it, so its spend is not missed.
    */
@@ -51,7 +71,7 @@ export interface UseUserBudgetsResult {
  * `reload()`. A newer read supersedes an older one, so a slow reply never overwrites fresher
  * data. A failed read keeps the last value and is reported through `loadError`; a failed first read leaves
  * the list empty and `hasLoaded` false.
- * @param api - the host-supplied `getUserBudgets` call
+ * @param api - the host-supplied `getUserBudgets` call (and the deprecated `putUserDefaultBudget`)
  */
 export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
   const [data, setData] = useState<UserBudgetsResponseDto | null>(null);
@@ -108,18 +128,46 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
     }
   }, [reload]);
 
+  const saveDefaultBudget = useCallback(
+    async (budget: string | null): Promise<void> => {
+      const put = apiRef.current.putUserDefaultBudget;
+      if (!put) {
+        throw new Error(
+          'saveDefaultBudget requires the putUserDefaultBudget api call',
+        );
+      }
+      const stored = await put(budget);
+      setData((previous) =>
+        previous
+          ? { ...previous, defaultBudget: stored.budget ?? null }
+          : previous,
+      );
+      reload();
+    },
+    [reload],
+  );
+
   return useMemo(
     () => ({
       budgets: data?.budgets ?? NO_BUDGETS,
       defaultBudget: data?.defaultBudget ?? null,
+      selectedBudget: data?.defaultBudget ?? null,
       budgetMandatory: data?.budgetMandatory ?? false,
       costObject: data?.costObject,
       hasLoaded: data != null,
       loadError,
       isLoading,
       reload,
+      saveDefaultBudget,
       notifyGenerationCompleted,
     }),
-    [data, isLoading, loadError, reload, notifyGenerationCompleted],
+    [
+      data,
+      isLoading,
+      loadError,
+      reload,
+      saveDefaultBudget,
+      notifyGenerationCompleted,
+    ],
   );
 };

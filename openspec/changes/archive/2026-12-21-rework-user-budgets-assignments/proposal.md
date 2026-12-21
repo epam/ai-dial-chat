@@ -40,6 +40,7 @@ need this to keep project work on the project budget without moving their chats 
   turns it on together with a Scheduler that supports `properties.dial`. The Chats part is not under the flag.
 - **Wording**: user-visible "package" becomes "budget", composer banner included (keys unchanged).
 - **Breaking lib API**: `libs/settings-panel` replaces `PackageSelector` with budget components (README).
+- `libs/chat-hooks` budgets members of 1.4.19 (`selectedBudget`, `saveDefaultBudget`, `UserBudgetsApi.putUserDefaultBudget`, `reconcilePackageDraft`, `PackageDraftState`) are kept as deprecated aliases and removed in a future release.
 
 Alternatives considered (details in design.md): write only `properties.dial` (explicit budgets would be ignored on
 today's Scheduler); keep a resolved snapshot for Default tasks with follower rewrites (unneeded once the Scheduler

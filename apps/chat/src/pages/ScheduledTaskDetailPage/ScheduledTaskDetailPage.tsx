@@ -55,7 +55,10 @@ import { useNotification } from '../../context/NotificationContext';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useOfflineCredentialsGate } from '../../hooks/offlineCredentials/useOfflineCredentialsGate';
 import { useOfflineCredentialsLogin } from '../../hooks/offlineCredentials/useOfflineCredentialsLogin';
-import { useScheduledTaskBudgetDisplay } from '../../hooks/scheduled-tasks/useScheduledTaskBudgetDisplay';
+import {
+  useHasScheduledTaskBudgetRow,
+  useScheduledTaskBudgetDisplay,
+} from '../../hooks/scheduled-tasks/useScheduledTaskBudgetDisplay';
 import { useScheduledTaskDetail } from '../../hooks/scheduled-tasks/useScheduledTaskDetail';
 import { useScheduledTaskDetailActions } from '../../hooks/scheduled-tasks/useScheduledTaskDetailActions';
 import { useScheduledTaskModelPreview } from '../../hooks/scheduled-tasks/useScheduledTaskModelPreview';
@@ -354,6 +357,7 @@ const ScheduledTaskDetailPage: FC = () => {
   } = useScheduledTaskModelPreview(task?.model);
   const isModelLoading = Boolean(task?.model) && isDeploymentsLoading;
   const budgetDisplay = useScheduledTaskBudgetDisplay(task);
+  const showBudgetRow = useHasScheduledTaskBudgetRow();
 
   const repeatsLabel = useMemo(
     () =>
@@ -741,6 +745,7 @@ const ScheduledTaskDetailPage: FC = () => {
         activeWindowLabel={activeWindowLabel}
         completedLabel={completedLabel}
         budget={budgetDisplay}
+        showBudgetRow={showBudgetRow}
         nextRunLabel={nextRunLabel}
         instructionsMarkdown={task?.prompt}
         skillDisplayNames={skillDisplayNames}

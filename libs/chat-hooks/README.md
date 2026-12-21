@@ -3438,6 +3438,13 @@ Loads the caller's DIAL Core budgets (packages) and DIAL Core's default budget o
 - A failed read keeps the last value, and a newer read supersedes an older one.
 - `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
 
+**Deprecated** (kept for hosts on 1.4.19, removed in a future release):
+
+- `selectedBudget` is an alias of `defaultBudget`. The Chats budget is host-resolved from the user-config `chat.budget` (see `resolveChatsBudget`).
+- `saveDefaultBudget(budget)` calls the optional `putUserDefaultBudget` of the api, applies the stored value and reloads; it rejects with an `Error` when the host passes no `putUserDefaultBudget`. Settings no longer changes the DIAL Core default, so a new host does not pass it.
+- `UserBudgetsApi.putUserDefaultBudget` is the optional call behind `saveDefaultBudget`.
+- `reconcilePackageDraft` and `PackageDraftState` (`budgets/package-pick`) served the old default-package draft in Settings, which no longer exists.
+
 ```tsx
 import { useUserBudgets } from '@epam/ai-dial-chat-hooks/usage-limits';
 // host-owned configured call: GET /user/budgets

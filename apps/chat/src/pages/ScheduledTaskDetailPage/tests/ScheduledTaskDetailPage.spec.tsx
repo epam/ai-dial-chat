@@ -231,6 +231,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
     activeWindowLabel,
     completedLabel,
     budget,
+    showBudgetRow,
     nextRunLabel,
     runs,
     runsError,
@@ -288,6 +289,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
     activeWindowLabel?: string;
     completedLabel?: string;
     budget?: unknown;
+    showBudgetRow?: boolean;
     nextRunLabel?: string;
     runs: { id: string; conversationId?: string; isUnread?: boolean }[];
     runsError?: Error | null;
@@ -318,6 +320,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
       )}
       <span>nextRunLabel:{nextRunLabel}</span>
       <span>budget:{JSON.stringify(budget ?? null)}</span>
+      <span>showBudgetRow:{String(Boolean(showBudgetRow))}</span>
       <span>budgetLabel:{labels.budgetLabel}</span>
       <span>runs:{runs.length}</span>
       <span>openConversationLabel:{labels.openConversationLabel}</span>
@@ -2572,6 +2575,40 @@ describe('ScheduledTaskDetailPage — completed state', () => {
           '',
         ),
       );
+
+    describe('details skeleton row', () => {
+      const readShowBudgetRow = () =>
+        screen.getByText(/^showBudgetRow:/).textContent;
+
+      it('announces the budget row before the task loads when the feature is on and the user holds a budget', () => {
+        useFeatureFlagMock.mockReturnValue(true);
+        holdBudgets([personal]);
+        getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+        renderDetailPage();
+
+        expect(readShowBudgetRow()).toBe('showBudgetRow:true');
+      });
+
+      it('does not announce it when the user holds no budget', () => {
+        useFeatureFlagMock.mockReturnValue(true);
+        holdBudgets([]);
+        getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+        renderDetailPage();
+
+        expect(readShowBudgetRow()).toBe('showBudgetRow:false');
+      });
+
+      it('does not announce it while the feature is off', () => {
+        useFeatureFlagMock.mockImplementation(
+          (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
+        );
+        holdBudgets([personal]);
+        getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+        renderDetailPage();
+
+        expect(readShowBudgetRow()).toBe('showBudgetRow:false');
+      });
+    });
 
     it('renders no Budget row while the scheduled-task budgets feature is off', async () => {
       holdBudgets([personal, teamA]);

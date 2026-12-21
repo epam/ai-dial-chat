@@ -1,4 +1,5 @@
 import {
+  BudgetValueLabel,
   buildCssVars,
   mergeClasses,
   type BudgetOptionLabelColors,
@@ -31,7 +32,6 @@ import type {
   TaskBudgetRow,
 } from '../../models/task-budget-list-props';
 import { BudgetSelect } from '../BudgetSelect/BudgetSelect';
-import { BudgetValueLabel } from '../BudgetSelect/BudgetValueLabel';
 import styles from './TaskBudgetList.module.scss';
 
 const DEFAULT_LABELS: Required<TaskBudgetListLabels> = {
@@ -118,8 +118,8 @@ const TaskRow: FC<TaskRowProps> = ({
           value={task.value}
           options={options}
           defaultOption={defaultOption}
-          labelColors={labelColors}
-          valueClassName={typography.valueClassName}
+          colors={labelColors}
+          titleClassName={typography.valueClassName}
           costObjectClassName={typography.costObjectClassName}
         />
       ) : (

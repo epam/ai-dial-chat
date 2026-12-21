@@ -75,6 +75,7 @@ const budgetsState = vi.hoisted(() => ({
   budgets: [] as UserBudgetDto[],
   selectedBudget: null as string | null,
   budgetMandatory: false,
+  isAssignmentsPending: false,
 }));
 
 vi.mock('../../../context/UserBudgetsContext', () => ({
@@ -170,6 +171,7 @@ describe('UsageLimitBanner', () => {
     budgetsState.budgets = [];
     budgetsState.selectedBudget = null;
     budgetsState.budgetMandatory = false;
+    budgetsState.isAssignmentsPending = false;
   });
 
   afterEach(() => {
@@ -445,6 +447,22 @@ describe('UsageLimitBanner', () => {
       await renderBanner(DEPLOYMENT_ID);
 
       expect(bannerText()).toBe('');
+    });
+
+    it('shows no select-a-budget banner while the assignments are pending, then shows it', async () => {
+      prepare();
+      budgetsState.budgets = [personal, team];
+      budgetsState.budgetMandatory = true;
+      budgetsState.isAssignmentsPending = true;
+      const { rerender } = await renderBanner(DEPLOYMENT_ID);
+      expect(bannerText()).toBe('');
+
+      budgetsState.isAssignmentsPending = false;
+      await remountBanner(rerender, DEPLOYMENT_ID);
+
+      expect(bannerText()).toBe(
+        'Select a budget in Settings to send messages.',
+      );
     });
 
     it('shows no select-a-package banner without a deployment', async () => {

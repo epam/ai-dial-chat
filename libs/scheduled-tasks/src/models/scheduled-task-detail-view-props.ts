@@ -197,8 +197,10 @@ export interface ScheduledTaskDetailViewProps {
   activeWindowLabel?: string;
   /** Pre-formatted completed-state value shown as a field in the Details section, e.g. "Completed" — for a task that can no longer produce a future run. Omit to hide. */
   completedLabel?: string;
-  /** The task's budget, already prepared by the host. Omit to hide the field. While `isLoading` the Details skeleton holds one row for it. */
+  /** The task's budget, already prepared by the host. Omit to hide the field. */
   budget?: ScheduledTaskBudgetDisplay;
+  /** Whether the host will show a Budget row once the task loads. Known before the task, so the Details skeleton holds a row for it: 5 placeholder rows with it, 4 without. Defaults to `false`. */
+  showBudgetRow?: boolean;
   /** Color overrides of the budget value. */
   budgetColors?: BudgetOptionLabelColors;
   /** Raw instructions markdown, passed to `renderInstructions` when supplied, or rendered via the default `MDMessageViewer` otherwise. Omit to hide the field entirely. */

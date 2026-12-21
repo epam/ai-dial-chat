@@ -60,8 +60,8 @@ const TITLE_WIDTH_CLASS_NAME = 'min-w-0 max-w-[600px]';
  */
 const TITLE_SKELETON_WIDTH_CLASS_NAME = 'w-[600px]';
 
-/* Placeholder shape of the Details fields (description, model, repeats, window, budget) and the Instructions paragraph. */
-const DETAILS_SKELETON_FIELD_COUNT = 5;
+/* Placeholder shape of the Details fields (description, model, repeats, window; budget when the host shows it) and the Instructions paragraph. */
+const DETAILS_SKELETON_FIELD_COUNT = 4;
 const INSTRUCTIONS_SKELETON_LINE_COUNT = 4;
 
 /**
@@ -104,6 +104,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   activeWindowLabel,
   completedLabel,
   budget,
+  showBudgetRow = false,
   budgetColors,
   nextRunLabel,
   instructionsMarkdown,
@@ -390,7 +391,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   const detailsSlot = renderTaskSlot(
     detailsSection,
     <ScheduledTaskFieldsSkeleton
-      fieldCount={DETAILS_SKELETON_FIELD_COUNT}
+      fieldCount={DETAILS_SKELETON_FIELD_COUNT + (showBudgetRow ? 1 : 0)}
       className={placeholderClassName}
     />,
   );

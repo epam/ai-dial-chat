@@ -75,3 +75,13 @@ export const useScheduledTaskBudgetDisplay = (
     t,
   ]);
 };
+
+/**
+ * Whether the task detail page will show a Budget row: the scheduled-task budgets feature is on and the
+ * user holds at least one budget. Known before the task loads, so the details skeleton can hold the row.
+ */
+export const useHasScheduledTaskBudgetRow = (): boolean => {
+  const isEnabled = useFeatureFlag('scheduledTaskBudgetsEnabled');
+  const { budgets } = useUserBudgetsContext();
+  return isEnabled && budgets.length > 0;
+};

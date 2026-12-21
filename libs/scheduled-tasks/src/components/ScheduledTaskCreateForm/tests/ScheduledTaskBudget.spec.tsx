@@ -220,22 +220,47 @@ describe('ScheduledTaskCreateForm: Budget field', () => {
     ).toBeTruthy();
   });
 
-  it('shows one budget as read-only text instead of a selector', () => {
-    render(
-      <ScheduledTaskCreateForm
-        {...buildProps({
-          budget: budgetGroup({
-            isReadOnly: true,
-            readOnlyDisplay: personal,
-          }),
-        })}
-      />,
-    );
+  describe('read-only state (the user holds one budget)', () => {
+    const readOnlyGroup = (): ScheduledTaskCreateFormBudget =>
+      budgetGroup({
+        options: [personal],
+        defaultBudget: personal,
+        isReadOnly: true,
+      });
+    const renderReadOnly = (budget: string | null) =>
+      render(
+        <ScheduledTaskCreateForm
+          {...buildProps({
+            budget: readOnlyGroup(),
+            values: { ...baseValues, budget },
+          })}
+        />,
+      );
 
-    expect(screen.queryByRole('combobox', { name: /Budget/ })).toBeNull();
-    expect(screen.getByRole('group', { name: 'Budget' }).textContent).toBe(
-      'Personal ORG',
-    );
+    it('shows the held budget the task is pinned to instead of a selector', () => {
+      renderReadOnly('ORG/personal');
+
+      expect(screen.queryByRole('combobox', { name: /Budget/ })).toBeNull();
+      expect(screen.getByRole('group', { name: 'Budget' }).textContent).toBe(
+        'Personal ORG',
+      );
+    });
+
+    it('shows the raw id of a budget the task is pinned to but the user no longer holds', () => {
+      renderReadOnly('PRJ/old');
+
+      expect(screen.getByRole('group', { name: 'Budget' }).textContent).toBe(
+        'PRJ/old',
+      );
+    });
+
+    it('shows the Default wording when the task follows Default', () => {
+      renderReadOnly(null);
+
+      expect(screen.getByRole('group', { name: 'Budget' }).textContent).toBe(
+        'Default (Personal ORG)',
+      );
+    });
   });
 
   it('shows the field error under the selector', () => {

@@ -57,16 +57,73 @@ describe('useScheduledTaskBudgetField', () => {
     expect(result.current).toBeUndefined();
   });
 
-  it('builds a read-only group for one budget', () => {
+  it('builds a read-only group for one budget, with the Default it stands for', () => {
     holdBudgets([personal]);
+    useUserBudgetsContext.mockReturnValue(
+      buildUserBudgetsValue([personal], null, {
+        tasksDefaultBudget: 'ORG/personal',
+      }),
+    );
 
     const { result } = renderHook(() => useScheduledTaskBudgetField());
 
     expect(result.current?.isReadOnly).toBe(true);
-    expect(result.current?.readOnlyDisplay).toMatchObject({
-      id: 'ORG/personal',
-      title: 'Personal',
-      costObject: 'ORG',
+    expect(result.current).not.toHaveProperty('readOnlyDisplay');
+    expect(result.current?.options.map((option) => option.id)).toEqual([
+      'ORG/personal',
+    ]);
+    expect(result.current?.defaultBudget?.id).toBe('ORG/personal');
+  });
+
+  describe('before the budgets answer', () => {
+    const notLoaded = (overrides: Partial<UserBudgetsContextValue> = {}) =>
+      useUserBudgetsContext.mockReturnValue(
+        buildUserBudgetsValue([], null, {
+          hasLoaded: false,
+          isAssignmentsPending: true,
+          ...overrides,
+        }),
+      );
+
+    it('builds a loading group so the field slot shows the skeleton', () => {
+      notLoaded();
+
+      const { result } = renderHook(() => useScheduledTaskBudgetField());
+
+      expect(result.current).toMatchObject({ options: [], isLoading: true });
+      expect(result.current?.labels?.loadingLabel).toBe(
+        'scheduledTasks.form.budgetLoading',
+      );
+    });
+
+    it('builds no group once the load failed', () => {
+      notLoaded({ loadError: new Error('500') });
+
+      const { result } = renderHook(() => useScheduledTaskBudgetField());
+
+      expect(result.current).toBeUndefined();
+    });
+
+    it('builds no group when the feature is off, even while loading', () => {
+      mocks.isBudgetsFeatureOn = false;
+      notLoaded();
+
+      const { result } = renderHook(() => useScheduledTaskBudgetField());
+
+      expect(result.current).toBeUndefined();
+    });
+
+    it('drops the group once the budgets loaded empty', () => {
+      notLoaded();
+      const { result, rerender } = renderHook(() =>
+        useScheduledTaskBudgetField(),
+      );
+      expect(result.current?.isLoading).toBe(true);
+
+      holdBudgets([]);
+      rerender();
+
+      expect(result.current).toBeUndefined();
     });
   });
 

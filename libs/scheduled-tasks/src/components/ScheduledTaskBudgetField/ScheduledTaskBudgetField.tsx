@@ -1,7 +1,10 @@
 import {
-  BudgetOptionIcon,
-  BudgetOptionLabel,
+  BudgetValueLabel,
+  buildBudgetSelectOptions,
+  getBudgetSelectValue,
   mergeClasses,
+  toBudgetId,
+  type BudgetDefaultOption,
 } from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_BAR_CLASS_NAME,
@@ -14,21 +17,16 @@ import {
   SkeletonTone,
   SkeletonVariant,
   useSkeletonTiming,
-  type SelectOption,
 } from '@epam/ai-dial-ui-kit';
 import { useId, useMemo, type FC } from 'react';
 import { DEFAULT_BUDGET_LOADING_LABEL } from '../../constants/loading-labels';
 import {
-  BUDGET_DEFAULT_OPTION_VALUE,
   DEFAULT_BUDGET_LABEL,
   DEFAULT_BUDGET_OPTION_NONE,
   DEFAULT_BUDGET_OPTION_PREFIX,
   DEFAULT_BUDGET_OPTION_SUFFIX,
 } from '../../constants/scheduled-task-budget';
-import type {
-  ScheduledTaskBudgetOption,
-  ScheduledTaskCreateFormBudget,
-} from '../../models/scheduled-task-budget-props';
+import type { ScheduledTaskCreateFormBudget } from '../../models/scheduled-task-budget-props';
 
 /** Props for `ScheduledTaskBudgetField`. */
 interface ScheduledTaskBudgetFieldProps {
@@ -45,9 +43,6 @@ interface ScheduledTaskBudgetFieldProps {
   /** Disables the selector, e.g. while the form is submitting. */
   disabled?: boolean;
 }
-
-const toPlainLabel = ({ title, costObject }: ScheduledTaskBudgetOption) =>
-  `${title} ${costObject}`;
 
 /** The form's Budget field: a selector whose first option is Default, a read-only value for one budget, or a placeholder bar while the host loads. */
 export const ScheduledTaskBudgetField: FC<ScheduledTaskBudgetFieldProps> = ({
@@ -69,62 +64,34 @@ export const ScheduledTaskBudgetField: FC<ScheduledTaskBudgetFieldProps> = ({
     contentClassName,
   } = useSkeletonTiming(Boolean(budget.isLoading));
 
-  const options = useMemo((): SelectOption[] => {
-    const prefix = labels?.defaultOptionPrefix ?? DEFAULT_BUDGET_OPTION_PREFIX;
-    const suffix = labels?.defaultOptionSuffix ?? DEFAULT_BUDGET_OPTION_SUFFIX;
-    const none = labels?.defaultOptionNone ?? DEFAULT_BUDGET_OPTION_NONE;
-    const { defaultBudget } = budget;
-    const defaultOption: SelectOption = defaultBudget
-      ? {
-          value: BUDGET_DEFAULT_OPTION_VALUE,
-          label: `${prefix}${toPlainLabel(defaultBudget)}${suffix}`,
-          labelNode: (
-            <BudgetOptionLabel
-              title={defaultBudget.title}
-              costObject={defaultBudget.costObject}
-              icon={BudgetOptionIcon.Neutral}
-              prefix={prefix}
-              suffix={suffix}
-              colors={colors}
-              titleClassName={classNames?.titleClassName}
-              costObjectClassName={classNames?.costObjectClassName}
-            />
-          ),
-        }
-      : {
-          value: BUDGET_DEFAULT_OPTION_VALUE,
-          label: none,
-          labelNode: (
-            <BudgetOptionLabel
-              title={none}
-              icon={BudgetOptionIcon.Neutral}
-              colors={colors}
-              titleClassName={classNames?.titleClassName}
-            />
-          ),
-        };
-    return [
-      defaultOption,
-      ...budget.options.map((option): SelectOption => ({
-        value: option.id,
-        label: toPlainLabel(option),
-        labelNode: (
-          <BudgetOptionLabel
-            title={option.title}
-            costObject={option.costObject}
-            icon={BudgetOptionIcon.Tinted}
-            iconTint={option.iconTint}
-            colors={colors}
-            titleClassName={classNames?.titleClassName}
-            costObjectClassName={classNames?.costObjectClassName}
-          />
-        ),
-      })),
-    ];
-  }, [budget, labels, colors, classNames]);
+  const defaultOption = useMemo(
+    (): BudgetDefaultOption => ({
+      prefix: labels?.defaultOptionPrefix ?? DEFAULT_BUDGET_OPTION_PREFIX,
+      suffix: labels?.defaultOptionSuffix ?? DEFAULT_BUDGET_OPTION_SUFFIX,
+      noneLabel: labels?.defaultOptionNone ?? DEFAULT_BUDGET_OPTION_NONE,
+      budget: budget.defaultBudget,
+    }),
+    [labels, budget.defaultBudget],
+  );
+  const labelStyle = useMemo(
+    () => ({
+      colors,
+      titleClassName: classNames?.titleClassName,
+      costObjectClassName: classNames?.costObjectClassName,
+    }),
+    [colors, classNames],
+  );
+  const options = useMemo(
+    () =>
+      buildBudgetSelectOptions({
+        options: budget.options,
+        defaultOption,
+        ...labelStyle,
+      }),
+    [budget.options, defaultOption, labelStyle],
+  );
 
-  if (budget.isReadOnly) {
-    const { readOnlyDisplay } = budget;
+  if (budget.isReadOnly && !budget.isLoading) {
     return (
       <div className="flex min-w-0 flex-col gap-1">
         <Label id={labelId} label={fieldLabel} />
@@ -136,24 +103,18 @@ export const ScheduledTaskBudgetField: FC<ScheduledTaskBudgetFieldProps> = ({
             classNames?.readOnlyValueClassName ?? 'dial-small-text',
           )}
         >
-          {readOnlyDisplay && (
-            <BudgetOptionLabel
-              title={readOnlyDisplay.title}
-              costObject={readOnlyDisplay.costObject}
-              icon={BudgetOptionIcon.Tinted}
-              iconTint={readOnlyDisplay.iconTint}
-              colors={colors}
-              titleClassName={classNames?.titleClassName}
-              costObjectClassName={classNames?.costObjectClassName}
-            />
-          )}
+          <BudgetValueLabel
+            value={value ?? null}
+            options={budget.options}
+            defaultOption={defaultOption}
+            {...labelStyle}
+          />
         </div>
       </div>
     );
   }
 
-  const selectedValue = value ?? BUDGET_DEFAULT_OPTION_VALUE;
-  const isUnheld = !options.some((option) => option.value === selectedValue);
+  const selection = getBudgetSelectValue(value, budget.options, true);
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -188,13 +149,9 @@ export const ScheduledTaskBudgetField: FC<ScheduledTaskBudgetFieldProps> = ({
             id={id}
             labelProps={{ label: fieldLabel, required: true }}
             options={options}
-            value={selectedValue}
-            customSelectedValue={isUnheld ? selectedValue : undefined}
-            onChange={(next) =>
-              onChange(
-                next === BUDGET_DEFAULT_OPTION_VALUE ? null : (next as string),
-              )
-            }
+            value={selection.value}
+            customSelectedValue={selection.customSelectedValue}
+            onChange={(next) => onChange(toBudgetId(next as string))}
             disabled={disabled}
             invalid={Boolean(error)}
             error={error}

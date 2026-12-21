@@ -306,4 +306,64 @@ describe('useUserBudgets', () => {
 
     expect(result.current.defaultBudget).toBeNull();
   });
+  describe('deprecated 1.4.19 members', () => {
+    it('keeps selectedBudget equal to defaultBudget', async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+      const { result } = render();
+
+      expect(result.current.selectedBudget).toBeNull();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      expect(result.current.selectedBudget).toBe('PRJ/team-a');
+      expect(result.current.selectedBudget).toBe(result.current.defaultBudget);
+    });
+
+    it('saves the pick through putUserDefaultBudget, shows the stored value and reloads', async () => {
+      const putUserDefaultBudget = vi
+        .fn()
+        .mockResolvedValue({ budget: 'ORG/personal' });
+      getUserBudgets
+        .mockResolvedValueOnce(response(null))
+        .mockResolvedValueOnce(response('ORG/personal'));
+      const { result } = renderHook(() =>
+        useUserBudgets({ getUserBudgets, putUserDefaultBudget }),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await act(() => result.current.saveDefaultBudget('ORG/personal'));
+
+      expect(putUserDefaultBudget).toHaveBeenCalledWith('ORG/personal');
+      expect(result.current.defaultBudget).toBe('ORG/personal');
+      expect(result.current.selectedBudget).toBe('ORG/personal');
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+    });
+
+    it('rejects and keeps the state when the save fails', async () => {
+      const putUserDefaultBudget = vi.fn().mockRejectedValue(new Error('400'));
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+      const { result } = renderHook(() =>
+        useUserBudgets({ getUserBudgets, putUserDefaultBudget }),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await expect(
+        act(() => result.current.saveDefaultBudget('ORG/personal')),
+      ).rejects.toThrow('400');
+
+      expect(result.current.selectedBudget).toBe('PRJ/team-a');
+      expect(getUserBudgets).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects saveDefaultBudget when the host passes no putUserDefaultBudget', async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+      const { result } = render();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await expect(
+        act(() => result.current.saveDefaultBudget('ORG/personal')),
+      ).rejects.toThrow('putUserDefaultBudget');
+
+      expect(result.current.defaultBudget).toBe('PRJ/team-a');
+    });
+  });
 });
