@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { safeDecodeURIComponent } from '../common/utils/uri';
 import { DialClientService } from '../dial/dial-client.service';
 import {
   ClientDataJsonFile,
@@ -48,7 +49,15 @@ export class ScheduledTaskUnreadService {
   ): Promise<void> {
     const config = await this.readConfig(token, bucket);
 
-    if (config.conversationIds.includes(conversationId)) {
+    /*
+     * Ids reach this list in more than one encoding (the list id DIAL Core
+     * returns, and the url chat-api builds from a plain path), so they are
+     * compared after decoding each once.
+     */
+    const target = safeDecodeURIComponent(conversationId);
+    if (
+      config.conversationIds.some((id) => safeDecodeURIComponent(id) === target)
+    ) {
       await this.writeConfig(config, token, bucket);
       return;
     }

@@ -1,3 +1,4 @@
+import { SIDEBAR_CLASS } from '@epam/ai-dial-sidebar';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -75,6 +76,33 @@ describe('AttachmentCanvas', () => {
   it('shows the file name as the panel title', () => {
     render(<AttachmentCanvas {...defaultProps} />);
     expect(screen.getByText('notes.txt')).toBeDefined();
+  });
+
+  it.each([false, true])(
+    'renders the header without a divider when isMobile is %s',
+    (isMobile) => {
+      render(<AttachmentCanvas {...defaultProps} isMobile={isMobile} />);
+      const header = closestWithClass(
+        screen.getByRole('button', { name: /close/i }),
+        SIDEBAR_CLASS.header,
+      );
+      expect(header).not.toBeNull();
+      expect(header?.classList.contains('border-b')).toBe(false);
+    },
+  );
+
+  it('preserves a host-supplied header border', () => {
+    render(
+      <AttachmentCanvas
+        {...defaultProps}
+        styles={{ panelStyles: { headerClassName: 'border-b' } }}
+      />,
+    );
+    const header = closestWithClass(
+      screen.getByRole('button', { name: /close/i }),
+      SIDEBAR_CLASS.header,
+    );
+    expect(header?.classList.contains('border-b')).toBe(true);
   });
 
   it('renders plain text content', () => {
@@ -291,6 +319,174 @@ describe('AttachmentCanvas', () => {
 const closestWithClass = (from: Element, className: string): Element | null =>
   // eslint-disable-next-line testing-library/no-node-access -- see above
   from.closest(`.${className}`);
+
+describe('AttachmentCanvas — full width', () => {
+  const expandButton = () =>
+    screen.queryByRole('button', { name: 'Expand to full width' });
+  const exitButton = () =>
+    screen.queryByRole('button', { name: 'Exit full width' });
+  const resizeHandle = () =>
+    screen.queryByRole('separator', { name: 'Resize panel' });
+
+  it('offers full width on desktop and reports the click', async () => {
+    const onToggleFullWidth = vi.fn();
+    render(
+      <AttachmentCanvas
+        {...defaultProps}
+        onToggleFullWidth={onToggleFullWidth}
+      />,
+    );
+
+    await userEvent.click(expandButton() as HTMLElement);
+
+    expect(onToggleFullWidth).toHaveBeenCalledTimes(1);
+    expect(resizeHandle()).not.toBeNull();
+  });
+
+  it('offers full width while the content is still loading', () => {
+    render(
+      <AttachmentCanvas
+        {...defaultProps}
+        isLoading
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+
+    expect(expandButton()).not.toBeNull();
+  });
+
+  it('offers to exit full width and drops the resize handle while full width', () => {
+    render(
+      <AttachmentCanvas
+        {...defaultProps}
+        isFullWidth
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+
+    expect(exitButton()).not.toBeNull();
+    expect(expandButton()).toBeNull();
+    expect(resizeHandle()).toBeNull();
+  });
+
+  it('keeps the panel content mounted when full width flips', () => {
+    const { rerender } = render(
+      <AttachmentCanvas {...defaultProps} onToggleFullWidth={vi.fn()} />,
+    );
+    const panel = screen.getByRole('complementary');
+
+    rerender(
+      <AttachmentCanvas
+        {...defaultProps}
+        isFullWidth
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('complementary')).toBe(panel);
+    expect(resizeHandle()).toBeNull();
+
+    rerender(
+      <AttachmentCanvas {...defaultProps} onToggleFullWidth={vi.fn()} />,
+    );
+    expect(screen.getByRole('complementary')).toBe(panel);
+    expect(resizeHandle()).not.toBeNull();
+  });
+
+  it('places the toggle directly before the close button', () => {
+    render(
+      <AttachmentCanvas
+        {...defaultProps}
+        labels={{ ariaLabel: 'Attachment canvas', closeLabel: 'Close' }}
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+
+    const buttons = screen.getAllByRole('button');
+    const toggleIndex = buttons.indexOf(expandButton() as HTMLElement);
+    expect(buttons[toggleIndex + 1]).toBe(
+      screen.getByRole('button', { name: 'Close' }),
+    );
+  });
+
+  it('uses the labels the host passes', () => {
+    const { rerender } = render(
+      <AttachmentCanvas
+        {...defaultProps}
+        labels={{
+          ariaLabel: 'Attachment canvas',
+          fullWidthLabel: 'Plein écran',
+          exitFullWidthLabel: 'Quitter le plein écran',
+        }}
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Plein écran' })).toBeDefined();
+
+    rerender(
+      <AttachmentCanvas
+        {...defaultProps}
+        isFullWidth
+        labels={{
+          ariaLabel: 'Attachment canvas',
+          fullWidthLabel: 'Plein écran',
+          exitFullWidthLabel: 'Quitter le plein écran',
+        }}
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'Quitter le plein écran' }),
+    ).toBeDefined();
+  });
+
+  it('offers the same unmirrored toggle in a right-to-left page', () => {
+    render(
+      <div dir="rtl">
+        <AttachmentCanvas {...defaultProps} onToggleFullWidth={vi.fn()} />
+      </div>,
+    );
+
+    const toggle = expandButton() as HTMLElement;
+    expect(toggle).not.toBeNull();
+    expect(toggle.innerHTML).not.toContain('scale-x');
+  });
+
+  it('has no toggle without a handler', () => {
+    render(<AttachmentCanvas {...defaultProps} />);
+
+    expect(expandButton()).toBeNull();
+  });
+
+  it('has no toggle on mobile, even when full width was set on desktop', () => {
+    render(
+      <AttachmentCanvas
+        {...defaultProps}
+        isMobile
+        isFullWidth
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+
+    expect(expandButton()).toBeNull();
+    expect(exitButton()).toBeNull();
+  });
+
+  it('has no toggle in the tablet overlay and keeps it resizable', () => {
+    render(
+      <AttachmentCanvas
+        {...defaultProps}
+        isMobile
+        isBoundedOverlay
+        isFullWidth
+        onToggleFullWidth={vi.fn()}
+      />,
+    );
+
+    expect(expandButton()).toBeNull();
+    expect(exitButton()).toBeNull();
+    expect(resizeHandle()).not.toBeNull();
+  });
+});
 
 describe('AttachmentCanvas — public class names', () => {
   it('stamps the canvas panel, open or closed', () => {

@@ -12,6 +12,25 @@ export const CATALOG_ROOT_LAYOUT_CLASS =
 export const CATALOG_SCROLL_BODY_CLASS =
   'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto';
 
+/**
+ * Inline padding of the details panel's sections: 24px unless the host sets
+ * `--cat-details-padding-inline` (for example on `.dial-catalog-details-panel`
+ * in a media query). The library never sets the variable.
+ */
+export const DETAILS_PADDING_INLINE_CLASS =
+  'px-[var(--cat-details-padding-inline,1.5rem)]';
+
+/** Column inside the scroll body holding Favorites, the toolbar, the tabs and the results; fills the body's height so the results slot can grow. */
+export const CONTENT_COLUMN_CLASS = 'flex w-full min-w-0 flex-1 flex-col';
+
+/*
+ * Tailwind's JIT cannot scan a variable, so the cap is a literal here and
+ * `FULL_WIDTH_CONTENT_MAX_WIDTH` in `constants/virtual-grid.ts` — which the
+ * virtualizer reads to guess the column count. Change both together.
+ */
+/** Width cap of the heading row and the content column when the catalog is full width: centered, at most 1600 px. */
+export const FULL_WIDTH_CONTENT_CAP_CLASS = 'mx-auto max-w-[1600px]';
+
 /** Row around the Favorites strip. */
 export const FAVORITES_ROW_CLASS = 'w-full px-4 desktop:px-8';
 

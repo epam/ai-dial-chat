@@ -2,6 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DialAnalyticsClientService } from '../dial/dial-analytics-client.service';
 import type { UserUsageSessionsResponseDto } from './dto/user-usage-sessions-response.dto';
 import {
+  buildDailySessionBoundsQuery,
+  buildDailySessionCountsQuery,
+  buildDailySessionMcpCallsQuery,
+  buildDailySessionPageQuery,
+  buildDailySessionTotalsQuery,
   buildSessionDailyQuery,
   buildSessionDayBoundsQuery,
   buildSessionMcpCallsQuery,
@@ -9,28 +14,36 @@ import {
   buildSessionTotalsQuery,
   SESSION_DAY_BOUNDS_LIMIT,
   SESSION_DAY_BOUNDS_MAX_RANGES,
+  USAGE_LOG_ENTITY,
+  USAGE_SESSIONS_DAILY_ENTITY,
   type UsageBudgetRequest,
   type UsageQuery,
 } from './queries/usage-history.queries';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
+import { UsageSessionsSource } from './types/usage-sessions-source';
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import { UsageSessionsUnavailableReason } from './types/usage-sessions-unavailable-reason';
 import {
-  BUDGET_COLUMNS_HINT,
+  ANALYTICS_REQUEST_CONCURRENCY,
+  type AnalyticsCallLimiter,
+  chooseSessionSource,
+  createAnalyticsCallLimiter,
   describeAnalyticsOutcome,
+  describeMissingBudgetColumns,
   discoverSessionSchema,
   readUsageSchema,
   reportQueryFailure,
   reportSchemaFailure,
   runUsageQuery,
   type SessionSchemaDiscovery,
+  type SessionSourceChoice,
+  type SessionsDailySchemaDiscovery,
   type StructuredQueryResultDto,
 } from './usage-analytics';
 import { UsageHistoryMappingError } from './usage-history.mapper';
 import {
   resolveUsageDayWindow,
   resolveUsageWindow,
-  type UsageInterval,
   type UsageWindow,
 } from './usage-period';
 import {
@@ -38,13 +51,37 @@ import {
   mapMcpCalls,
   mapSessionDaily,
   mapSessionDayBounds,
+  mapSessionDays,
   mapSessionPage,
   mapSessionTotals,
   planSessionDayBounds,
   type SessionDayCount,
+  type SessionDays,
   type SessionPage,
   type SessionTotals,
 } from './usage-sessions.mapper';
+
+/* What every ADAS call of one sessions request needs. */
+interface SessionsCaller {
+  accessToken: string;
+  /* At most ANALYTICS_REQUEST_CONCURRENCY calls of this request in flight. */
+  limiter: AnalyticsCallLimiter;
+}
+
+/* One sessions request after its source was chosen. */
+interface SessionsRequest {
+  caller: SessionsCaller;
+  subject: string;
+  span: UsageSessionsSpan;
+  window: UsageWindow;
+  budget?: UsageBudgetRequest;
+}
+
+/* The optional columns a source lacks, as both discoveries report them. */
+type OptionalColumns = Pick<
+  SessionSchemaDiscovery | SessionsDailySchemaDiscovery,
+  'missingTokenColumns' | 'missingMcpColumns'
+>;
 
 const unavailable = (
   reason: UsageSessionsUnavailableReason,
@@ -83,6 +120,11 @@ const resolveSpanWindow = (span: UsageSessionsSpan, now: Date): UsageWindow =>
  * predicate and failure mapping: every failure becomes an `available: false`
  * body with a reason, and the page, totals and daily series are returned
  * together or not at all. See openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md (D6).
+ * It keeps at most four ADAS calls in flight, as the other usage routes do
+ * (openspec/changes/archive/2026-12-17-reduce-usage-history-queries/design.md, D6).
+ * It reads the per-user daily sessions rollup when the caller's schema lists
+ * its columns, and the usage log otherwise
+ * (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D1-D6).
  */
 @Injectable()
 export class UsageSessionsService {
@@ -93,7 +135,7 @@ export class UsageSessionsService {
   /**
    * @param span the period or the one date whose rows every figure counts.
    * @param budget narrows every session figure to the model calls this budget
-   * paid for; without it every priced model call with a session id counts.
+   * paid for; without it every model call with a session id counts.
    * Sessions group by session, so ANALYTICS_BUDGET_BREAKDOWN does not apply.
    */
   async getUsageSessions(
@@ -107,7 +149,53 @@ export class UsageSessionsService {
       return unavailable(UsageSessionsUnavailableReason.NotConfigured);
     }
     const window = resolveSpanWindow(span, new Date());
+    const caller: SessionsCaller = {
+      accessToken,
+      limiter: createAnalyticsCallLimiter(ANALYTICS_REQUEST_CONCURRENCY),
+    };
+    const request: SessionsRequest = { caller, subject, span, window, budget };
 
+    /*
+     * Step 0: the rollup when the caller's schema of it lists the request's
+     * columns; a refused or failing read ends the request, so the log scan is
+     * never the answer to a struggling ADAS (design D1).
+     */
+    let choice: SessionSourceChoice;
+    try {
+      choice = await chooseSessionSource(
+        this.analytics,
+        accessToken,
+        caller.limiter,
+        this.logger,
+        subject,
+        budget,
+      );
+    } catch (error) {
+      return unavailable(
+        toSessionsReason(
+          reportSchemaFailure(
+            this.logger,
+            subject,
+            USAGE_SESSIONS_DAILY_ENTITY,
+            error,
+          ),
+        ),
+      );
+    }
+    return choice.source === UsageSessionsSource.Rollup
+      ? this.getRollupSessions(request, choice.discovery)
+      : this.getLogSessions(request);
+  }
+
+  /* Today's reads of `dial_usage_log`, unchanged by the rollup. */
+  private async getLogSessions({
+    caller,
+    subject,
+    span,
+    window,
+    budget,
+  }: SessionsRequest): Promise<UserUsageSessionsResponseDto> {
+    const { accessToken } = caller;
     /*
      * Step 1: every query names a `usage_client_identity` field, so the schema
      * must list the session columns before any query is sent, or ADAS would
@@ -116,11 +204,16 @@ export class UsageSessionsService {
     let discovery: SessionSchemaDiscovery;
     try {
       discovery = discoverSessionSchema(
-        await readUsageSchema(this.analytics, accessToken),
+        await caller.limiter.run(() =>
+          readUsageSchema(this.analytics, accessToken),
+        ),
+        budget,
       );
     } catch (error) {
       return unavailable(
-        toSessionsReason(reportSchemaFailure(this.logger, subject, error)),
+        toSessionsReason(
+          reportSchemaFailure(this.logger, subject, USAGE_LOG_ENTITY, error),
+        ),
       );
     }
     if (discovery.missingSessionColumns.length > 0) {
@@ -132,11 +225,10 @@ export class UsageSessionsService {
       );
       return unavailable(UsageSessionsUnavailableReason.SessionsUnsupported);
     }
-    if (budget && !discovery.budgetColumns) {
+    if (budget && discovery.missingBudgetColumns.length > 0) {
       this.logger.warn(
-        `${subject} for a budget unsupported: the caller's DIAL Analytics schema of ` +
-          'dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308); ' +
-          BUDGET_COLUMNS_HINT,
+        `${subject} for a budget unsupported: ` +
+          describeMissingBudgetColumns(budget, discovery.missingBudgetColumns),
       );
       return unavailable(UsageSessionsUnavailableReason.BudgetUnsupported);
     }
@@ -148,7 +240,7 @@ export class UsageSessionsService {
      */
     const hasTokens = discovery.missingTokenColumns.length === 0;
     const hasMcp = discovery.missingMcpColumns.length === 0;
-    this.warnOptionalFieldsOmitted(subject, discovery);
+    this.warnOptionalFieldsOmitted(subject, USAGE_LOG_ENTITY, discovery);
 
     /*
      * Step 2: the page, the window totals and the daily series at once. All
@@ -162,11 +254,11 @@ export class UsageSessionsService {
     try {
       const [pageBody, totalsBody, dailyBody] = await Promise.all([
         this.runQuery(
-          accessToken,
+          caller,
           buildSessionPageQuery(window, budget, { tokens: hasTokens }),
         ),
-        this.runQuery(accessToken, buildSessionTotalsQuery(window, budget)),
-        this.runQuery(accessToken, buildSessionDailyQuery(window, budget)),
+        this.runQuery(caller, buildSessionTotalsQuery(window, budget)),
+        this.runQuery(caller, buildSessionDailyQuery(window, budget)),
       ]);
       page = mapSessionPage(pageBody, window, hasTokens);
       totals = mapSessionTotals(totalsBody);
@@ -174,7 +266,13 @@ export class UsageSessionsService {
     } catch (error) {
       return unavailable(
         toSessionsReason(
-          reportQueryFailure(this.logger, subject, error, false),
+          reportQueryFailure(
+            this.logger,
+            subject,
+            USAGE_LOG_ENTITY,
+            error,
+            false,
+          ),
         ),
       );
     }
@@ -185,27 +283,37 @@ export class UsageSessionsService {
      * fit, the answer is unavailable before any range is read
      * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D5).
      */
-    const { pairs, ranges } = planSessionDayBounds(daily, window);
+    const ranges = this.planRanges(subject, daily, window);
     if (ranges === undefined) {
-      this.logger.error(
-        `${subject} unavailable: the window has ${pairs} (day, session) pairs, more than its ` +
-          `day-bounds reads hold (at most ${SESSION_DAY_BOUNDS_MAX_RANGES} ranges of whole days, ` +
-          `each under ${SESSION_DAY_BOUNDS_LIMIT} pairs)`,
-      );
       return unavailable(UsageSessionsUnavailableReason.Unavailable);
     }
     const sessionIds = page.sessions.map((session) => session.id);
     const mcpCalls =
       hasMcp && sessionIds.length > 0
-        ? this.queryMcpCalls(accessToken, subject, window, sessionIds)
+        ? this.queryMcpCalls(
+            caller,
+            subject,
+            buildSessionMcpCallsQuery(window, sessionIds),
+            sessionIds,
+          )
         : Promise.resolve(undefined);
     let durations: Map<string, number>;
     try {
-      durations = await this.queryDayBounds(accessToken, budget, ranges);
+      durations = await this.queryDayBounds(caller, ranges, (range) =>
+        buildSessionDayBoundsQuery(range, budget),
+      );
     } catch (error) {
       /* S1-S3 have run the own-rows filter, so a 400 here is not `forbidden`. */
       return unavailable(
-        toSessionsReason(reportQueryFailure(this.logger, subject, error, true)),
+        toSessionsReason(
+          reportQueryFailure(
+            this.logger,
+            subject,
+            USAGE_LOG_ENTITY,
+            error,
+            true,
+          ),
+        ),
       );
     }
     return buildAvailableSessions({
@@ -221,24 +329,157 @@ export class UsageSessionsService {
   }
 
   /*
-   * The time in sessions per date: every planned range at once, mapped
-   * together. Rejects on any failed read or unexpected row.
+   * The reads of `user_sessions_daily`: the page, the totals and the (day,
+   * session) bounds over the whole window together, then the MCP sum. A full
+   * bounds page is not used: the daily series is read beside the MCP sum and
+   * its ranges after it (design D3). Failures keep the log path's reasons
+   * (design D6).
+   */
+  private async getRollupSessions(
+    { caller, subject, span, window, budget }: SessionsRequest,
+    discovery: SessionsDailySchemaDiscovery,
+  ): Promise<UserUsageSessionsResponseDto> {
+    const hasTokens = discovery.missingTokenColumns.length === 0;
+    const hasMcp = discovery.missingMcpColumns.length === 0;
+    this.warnOptionalFieldsOmitted(
+      subject,
+      USAGE_SESSIONS_DAILY_ENTITY,
+      discovery,
+    );
+
+    let page: SessionPage;
+    let totals: SessionTotals;
+    let days: SessionDays | undefined;
+    try {
+      const [pageBody, totalsBody, boundsBody] = await Promise.all([
+        this.runQuery(
+          caller,
+          buildDailySessionPageQuery(window, budget, { tokens: hasTokens }),
+        ),
+        this.runQuery(caller, buildDailySessionTotalsQuery(window, budget)),
+        this.runQuery(caller, buildDailySessionBoundsQuery(window, budget)),
+      ]);
+      page = mapSessionPage(pageBody, window, hasTokens);
+      totals = mapSessionTotals(totalsBody);
+      days = mapSessionDays(boundsBody, window);
+    } catch (error) {
+      return this.rollupQueryFailed(subject, error, false);
+    }
+
+    const sessionIds = page.sessions.map((session) => session.id);
+    const mcpCalls =
+      hasMcp && sessionIds.length > 0
+        ? this.queryMcpCalls(
+            caller,
+            subject,
+            buildDailySessionMcpCallsQuery(window, sessionIds),
+            sessionIds,
+          )
+        : Promise.resolve(undefined);
+    let daily: SessionDayCount[];
+    let durations: Map<string, number>;
+    if (days) {
+      ({ daily, durations } = days);
+    } else {
+      this.logger.log(
+        `${subject}: the (day, session) bounds of the window filled their page of ` +
+          `${SESSION_DAY_BOUNDS_LIMIT} rows; reading the daily series and its ranges instead`,
+      );
+      try {
+        daily = mapSessionDaily(
+          await this.runQuery(
+            caller,
+            buildDailySessionCountsQuery(window, budget),
+          ),
+          window,
+        );
+      } catch (error) {
+        return this.rollupQueryFailed(subject, error, true);
+      }
+      const ranges = this.planRanges(subject, daily, window);
+      if (ranges === undefined) {
+        return unavailable(UsageSessionsUnavailableReason.Unavailable);
+      }
+      try {
+        durations = await this.queryDayBounds(caller, ranges, (range) =>
+          buildDailySessionBoundsQuery(range, budget),
+        );
+      } catch (error) {
+        return this.rollupQueryFailed(subject, error, true);
+      }
+    }
+    return buildAvailableSessions({
+      span,
+      window,
+      budget,
+      page,
+      totals,
+      daily,
+      durations,
+      mcpCalls: await mcpCalls,
+    });
+  }
+
+  /*
+   * A failed or malformed rollup query: a `400` is `forbidden` only before ADAS
+   * has run the own-rows filter for this request.
+   */
+  private rollupQueryFailed(
+    subject: string,
+    error: unknown,
+    ownRowsAccepted: boolean,
+  ): UserUsageSessionsResponseDto {
+    return unavailable(
+      toSessionsReason(
+        reportQueryFailure(
+          this.logger,
+          subject,
+          USAGE_SESSIONS_DAILY_ENTITY,
+          error,
+          ownRowsAccepted,
+        ),
+      ),
+    );
+  }
+
+  /*
+   * The time in sessions per date: every planned range, as many at once as the
+   * limiter lets through, mapped together. Rejects on any failed read or
+   * unexpected row.
    */
   private async queryDayBounds(
-    accessToken: string,
-    budget: UsageBudgetRequest | undefined,
+    caller: SessionsCaller,
     ranges: readonly UsageWindow[],
+    build: (range: UsageWindow) => UsageQuery,
   ): Promise<Map<string, number>> {
     const reads = await Promise.all(
       ranges.map(async (range) => ({
         range,
-        body: await this.runQuery(
-          accessToken,
-          buildSessionDayBoundsQuery(range, budget),
-        ),
+        body: await this.runQuery(caller, build(range)),
       })),
     );
     return mapSessionDayBounds(reads);
+  }
+
+  /*
+   * The day-bounds ranges the daily series plans; undefined, with one `error`
+   * line, when its pairs do not fit
+   * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D5).
+   */
+  private planRanges(
+    subject: string,
+    daily: readonly SessionDayCount[],
+    window: UsageWindow,
+  ): UsageWindow[] | undefined {
+    const { pairs, ranges } = planSessionDayBounds(daily, window);
+    if (ranges === undefined) {
+      this.logger.error(
+        `${subject} unavailable: the window has ${pairs} (day, session) pairs, more than its ` +
+          `day-bounds reads hold (at most ${SESSION_DAY_BOUNDS_MAX_RANGES} ranges of whole days, ` +
+          `each under ${SESSION_DAY_BOUNDS_LIMIT} pairs)`,
+      );
+    }
+    return ranges;
   }
 
   /*
@@ -248,7 +489,8 @@ export class UsageSessionsService {
    */
   private warnOptionalFieldsOmitted(
     subject: string,
-    { missingTokenColumns, missingMcpColumns }: SessionSchemaDiscovery,
+    entity: string,
+    { missingTokenColumns, missingMcpColumns }: OptionalColumns,
   ): void {
     const fields = [
       ...(missingTokenColumns.length > 0
@@ -262,7 +504,7 @@ export class UsageSessionsService {
     ];
     this.logger.warn(
       `${subject}: ${fields.join(', ')} omitted, the caller's DIAL Analytics schema of ` +
-        `dial_usage_log does not list ${columns.join(', ')}; add them to the columns ` +
+        `${entity} does not list ${columns.join(', ')}; add them to the columns ` +
         'allowlist of its `*` grant to read them',
     );
   }
@@ -274,19 +516,13 @@ export class UsageSessionsService {
    * read as `forbidden` (design D6).
    */
   private async queryMcpCalls(
-    accessToken: string,
+    caller: SessionsCaller,
     subject: string,
-    window: UsageInterval,
+    query: UsageQuery,
     sessionIds: readonly string[],
   ): Promise<Map<string, number> | undefined> {
     try {
-      return mapMcpCalls(
-        await this.runQuery(
-          accessToken,
-          buildSessionMcpCallsQuery(window, sessionIds),
-        ),
-        sessionIds,
-      );
+      return mapMcpCalls(await this.runQuery(caller, query), sessionIds);
     } catch (queryError) {
       const cause =
         queryError instanceof UsageHistoryMappingError
@@ -298,9 +534,9 @@ export class UsageSessionsService {
   }
 
   private runQuery(
-    accessToken: string,
+    { accessToken, limiter }: SessionsCaller,
     query: UsageQuery,
   ): Promise<StructuredQueryResultDto> {
-    return runUsageQuery(this.analytics, accessToken, query);
+    return limiter.run(() => runUsageQuery(this.analytics, accessToken, query));
   }
 }

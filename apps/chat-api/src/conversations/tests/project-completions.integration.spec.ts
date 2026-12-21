@@ -29,7 +29,7 @@ import { ConversationStreamingService } from '../streaming/conversation-streamin
 import { ForegroundDeferredWrites } from '../streaming/foreground-deferred-writes';
 import { staticCredentials } from '../streaming/tests/conversation-streaming.fixtures';
 
-const LOCATOR = 'projects/a1b2c3/support-quality/conversations/gpt-4o__Hi__1';
+const LOCATOR = 'projects/a1b2c3/support-quality/.conversations/gpt-4o__Hi__1';
 const TOP_LEVEL = 'a1b2c3/gpt-4o__Hi__1';
 const GEN = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
 

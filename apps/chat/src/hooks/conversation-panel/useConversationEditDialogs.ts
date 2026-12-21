@@ -15,7 +15,7 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import { conversationIdsMatch } from '../../utils/conversation-id-match';
+import { matchesPanelConversationId } from '../../utils/conversation-id-match';
 
 interface DialogParams {
   items: ConversationListItemDto[];
@@ -88,7 +88,7 @@ export const useConversationEditDialogs = ({
         );
         if (
           panelActiveConversationId != null &&
-          conversationIdsMatch(idToDelete, panelActiveConversationId)
+          matchesPanelConversationId(idToDelete, panelActiveConversationId)
         ) {
           navigate(ROUTES.Root);
         }

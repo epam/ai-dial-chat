@@ -44,6 +44,12 @@ const SCHEMA = {
         url: { 'dial:file': true, type: 'string' },
       },
     },
+    FolderContextConfig: {
+      properties: {
+        type: { const: 'folder', type: 'string' },
+        url: { 'dial:file': true, type: 'string' },
+      },
+    },
     DialDeploymentConfig: {
       properties: {
         deployment_id: { 'dial:resource': true, type: 'string' },
@@ -75,7 +81,14 @@ const SCHEMA = {
     system_prompt_ref: {
       anyOf: [{ 'dial:resource': true, type: 'string' }, { type: 'null' }],
     },
-    contexts: { items: { oneOf: [{ $ref: '#/$defs/FileContextConfig' }] } },
+    contexts: {
+      items: {
+        oneOf: [
+          { $ref: '#/$defs/FileContextConfig' },
+          { $ref: '#/$defs/FolderContextConfig' },
+        ],
+      },
+    },
     tool_sets: {
       items: {
         oneOf: [
@@ -141,12 +154,73 @@ describe('collectSchemaResources', () => {
     ).toEqual(['toolsets/b/Legacy__1.0.0']);
   });
 
-  it('ignores a dial:file context', () => {
+  it('ignores a dial:file context by default, so publishing leaves it to DIAL Core', () => {
     expect(
       collectSchemaResources(SCHEMA, {
-        contexts: [{ type: 'file', url: 'files/b/notes.txt' }],
+        contexts: [
+          { type: 'file', url: 'files/b/notes.txt' },
+          { type: 'folder', url: 'files/b/Docs/' },
+        ],
       }),
     ).toEqual([]);
+    expect(
+      collectSchemaResources(
+        SCHEMA,
+        { contexts: [{ type: 'file', url: 'files/b/notes.txt' }] },
+        { includeDialFile: false },
+      ),
+    ).toEqual([]);
+  });
+
+  describe('with includeDialFile', () => {
+    const SHARE = { includeDialFile: true };
+
+    it('collects the file and the folder of the knowledge base, in the shape of the Quick App 2.0 schema', () => {
+      expect(
+        collectSchemaResources(
+          SCHEMA,
+          {
+            contexts: [
+              {
+                url: 'files/bucket-1/uploads/docs/a%20b.pdf',
+                type: 'file',
+              },
+              { url: 'files/bucket-1/uploads/docs/', type: 'folder' },
+            ],
+          },
+          SHARE,
+        ),
+      ).toEqual([
+        'files/bucket-1/uploads/docs/a%20b.pdf',
+        'files/bucket-1/uploads/docs/',
+      ]);
+    });
+
+    it('still collects the dial:resource values, in schema order with the files', () => {
+      expect(
+        collectSchemaResources(
+          SCHEMA,
+          {
+            skills: [{ type: 'dial-skill', url: 'skills/b/Docs' }],
+            contexts: [{ type: 'file', url: 'files/b/notes.txt' }],
+          },
+          SHARE,
+        ),
+      ).toEqual(['skills/b/Docs', 'files/b/notes.txt']);
+    });
+
+    it('ignores an unmarked url and an empty context list', () => {
+      expect(
+        collectSchemaResources(
+          SCHEMA,
+          {
+            contexts: [],
+            tool_sets: [{ type: 'rest-api', url: 'https://example.com/api' }],
+          },
+          SHARE,
+        ),
+      ).toEqual([]);
+    });
   });
 
   it('ignores an entry whose type matches no branch', () => {

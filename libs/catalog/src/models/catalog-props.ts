@@ -22,7 +22,10 @@ import type { CatalogSortKey } from '../types/sort';
 import type { CredentialsLevel } from '../types/toolset-auth';
 import type { UnpublishOutcome } from '../types/unpublish-outcome';
 import type { CatalogViewMode } from '../types/view-mode';
-import type { CatalogCardRenderProps } from './card-props';
+import type {
+  CatalogCardRenderProps,
+  CatalogFavoriteCardRenderProps,
+} from './card-props';
 import type { CatalogFolderLabels } from './catalog-folders';
 import type { CatalogItem } from './catalog-item';
 import type { CatalogStyles } from './catalog-styles';
@@ -233,6 +236,17 @@ export interface CatalogProps {
    * height of the host's cards. Default: 248, the built-in card's height.
    */
   cardHeight?: number;
+  /**
+   * Draws each card of the Favorites strip in place of the built-in
+   * `FavoriteCard`, so a host can give favorites its own design. It receives
+   * the item, whether it is selected, starred or leaving, whether the star is
+   * offered, and `onToggleFavorite` / `onClick` actions. The strip keeps
+   * owning each card's cell, keys and animations, including the fade-out
+   * after an unstar; keep this function stable (memoized). It does not affect
+   * the Browse grid (see `renderCard`). When omitted, the built-in favorite
+   * cards render and nothing changes.
+   */
+  renderFavoriteCard?: (props: CatalogFavoriteCardRenderProps) => ReactNode;
   /** Whether catalog data is loading; a timed skeleton replaces the browse results, the result and tab counts are hidden, and the tab-row height is held while the page chrome stays rendered. Pass it for the first load only. Default: false. */
   isLoading?: boolean;
   /** Whether the favorites are loading; a timed skeleton strip stands in for the Favorites section. Default: false. */
@@ -680,10 +694,12 @@ export interface CatalogProps {
   /** Initial Browse view mode (`Grid` renders the card grid, `Cards` the list view). Default: `CatalogViewMode.Grid`. */
   initialViewMode?: CatalogViewMode;
   /**
-   * Lets the Browse content (card grid and list view) span the full width of
-   * its container instead of sitting in a centered, 1180 px-wide column with
-   * empty gutters on wide screens. The 32 px side padding is kept either way,
-   * and the wider container yields more card columns. Default: false.
+   * Switches to the full-width layout: the heading and the whole content
+   * column (Favorites, toolbar, tabs, card grid and list view) take the width
+   * of the container up to a centered 1600 px, instead of the Browse content
+   * sitting in a centered 1180 px column. The card grid then shows as many
+   * columns of at least 372 px as fit, instead of fixed breakpoints. The 32 px
+   * side padding is kept either way. Default: false.
    */
   isFullWidth?: boolean;
   /** Drops the favorites pager: the desktop grid shows every favorite at once, and the mobile row is only swiped. Default: false. */

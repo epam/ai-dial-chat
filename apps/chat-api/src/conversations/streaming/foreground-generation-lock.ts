@@ -345,6 +345,7 @@ export class ForegroundGenerationLock {
     const mutate = (): ServerOwnedMessageFields => ({
       content: partialMessage.content,
       custom_content: partialMessage.custom_content,
+      custom_fields: partialMessage.custom_fields,
       responseId: partialMessage.responseId,
       streamErrorMessage: partialMessage.streamErrorMessage,
       wasStoppedByUser: partialMessage.wasStoppedByUser,

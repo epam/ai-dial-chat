@@ -15,8 +15,8 @@ import {
   ProjectConversationStore,
 } from '../project-conversation.store';
 
-const LOCATOR = 'projects/a1b2c3/support-quality/conversations/gpt-4o__Hi__1';
-const SHARED_LOCATOR = 'projects/z9y8x7/research/conversations/x';
+const LOCATOR = 'projects/a1b2c3/support-quality/.conversations/gpt-4o__Hi__1';
+const SHARED_LOCATOR = 'projects/z9y8x7/research/.conversations/x';
 
 const body = (name = 'Hi') =>
   ({
@@ -85,7 +85,7 @@ describe('ProjectConversationStore', () => {
     expect(client.downloadProjectFile).toHaveBeenCalledWith(
       'a1b2c3',
       'support-quality',
-      'conversations/gpt-4o__Hi__1',
+      '.conversations/gpt-4o__Hi__1',
       expect.objectContaining({ parseAs: 'text' }),
     );
   });
@@ -99,7 +99,7 @@ describe('ProjectConversationStore', () => {
     expect(client.downloadProjectFile).toHaveBeenCalledWith(
       'z9y8x7',
       'research',
-      'conversations/x',
+      '.conversations/x',
       expect.anything(),
     );
   });
@@ -151,7 +151,7 @@ describe('ProjectConversationStore', () => {
     expect(saved.id).toBe(LOCATOR);
     expect(saved.folderId).toBe('projects/a1b2c3/support-quality');
     const [, , filePath, init] = client.uploadProjectFile.mock.calls[0];
-    expect(filePath).toBe('conversations/gpt-4o__Hi__1');
+    expect(filePath).toBe('.conversations/gpt-4o__Hi__1');
     expect(init.headers['If-Match']).toBe('*');
     expect(init.body).toBeInstanceOf(FormData);
   });

@@ -851,7 +851,7 @@ export type ArchiveItemDtoNodeTypeEnum =
  */
 export interface AttachGenerationDto {
   /**
-   * Conversation sub-path (bucket-stripped), e.g. "gpt-4o__My Chat".
+   * Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. "gpt-4o__My Chat".
    * @type {string}
    * @memberof AttachGenerationDto
    */
@@ -2813,6 +2813,12 @@ export interface ConversationMessageDto {
    * @memberof ConversationMessageDto
    */
   deploymentId?: string;
+  /**
+   * Raw custom fields in the DIAL wire format. `configuration` carries a key-value dictionary an assistant message uses to set tools-menu toggle values.
+   * @type {{ [key: string]: unknown }}
+   * @memberof ConversationMessageDto
+   */
+  customFields?: { [key: string]: unknown };
 }
 
 /**
@@ -3866,6 +3872,12 @@ export interface CreateShareLinkDto {
    * @memberof CreateShareLinkDto
    */
   access: Array<CreateShareLinkDtoAccessEnum>;
+  /**
+   * Whether the link also grants what the shared item uses. Applies to conversations only and defaults to `true`; `false` shares the conversation and its attachment files without its agents, toolsets and skills, which DIAL Core counts accepted users against separately. Ignored for every other kind of item.
+   * @type {boolean}
+   * @memberof CreateShareLinkDto
+   */
+  includeDependencies?: boolean;
 }
 
 /**
@@ -6620,6 +6632,19 @@ export interface GetOfflineCredentialsResponseDto {
 /**
  *
  * @export
+ * @interface GrantResourceConsentDto
+ */
+export interface GrantResourceConsentDto {
+  /**
+   * Rights to consent to on the application's star (`*`): everything the user can reach, with the user's rights, limited to these.
+   * @type {Array<ResourceAccess>}
+   * @memberof GrantResourceConsentDto
+   */
+  access: Array<ResourceAccess>;
+}
+/**
+ *
+ * @export
  * @interface LimitStatsDto
  */
 export interface LimitStatsDto {
@@ -8165,11 +8190,17 @@ export interface OrgUnitsResponseDto {
  */
 export interface ProjectArtifactItemDto {
   /**
-   * File name under the project `artifacts/` folder.
+   * File basename for display, without its containing folders.
    * @type {string}
    * @memberof ProjectArtifactItemDto
    */
   name: string;
+  /**
+   * Full path relative to the project artifacts folder, used for downloads and identity; no segment starts with a dot. Always returned by this BFF; optional for older-server compatibility.
+   * @type {string}
+   * @memberof ProjectArtifactItemDto
+   */
+  path?: string;
   /**
    * Last update time, in epoch milliseconds.
    * @type {number}
@@ -8190,7 +8221,7 @@ export interface ProjectArtifactItemDto {
  */
 export interface ProjectArtifactListResponseDto {
   /**
-   * Files directly under `artifacts/`, newest first; nested paths are not listed.
+   * Visible files at every depth under artifacts, newest first; dotfiles and files inside dot-folders are excluded.
    * @type {Array<ProjectArtifactItemDto>}
    * @memberof ProjectArtifactListResponseDto
    */
@@ -8222,13 +8253,13 @@ export interface ProjectContextFileDto {
  */
 export interface ProjectConversationItemDto {
   /**
-   * Locator of the conversation, `projects/{bucket}/{projectPath}/conversations/{name}`; it is the conversation id.
+   * Locator of the conversation, `projects/{bucket}/{projectPath}/.conversations/{name}`; it is the conversation id.
    * @type {string}
    * @memberof ProjectConversationItemDto
    */
   id: string;
   /**
-   * File name under the project `conversations/` folder.
+   * File name under the project `.conversations/` folder.
    * @type {string}
    * @memberof ProjectConversationItemDto
    */
@@ -8284,7 +8315,7 @@ export interface ProjectConversationListResponseDto {
  */
 export interface ProjectConversationTitlesBodyDto {
   /**
-   * File names under the project `conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.
+   * File names under the project `.conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.
    * @type {Array<string>}
    * @memberof ProjectConversationTitlesBodyDto
    */
@@ -9380,6 +9411,93 @@ export interface RequestSkillDto {
    */
   url: string;
 }
+
+/**
+ * Rights the application declares for this entry.
+ * @export
+ */
+export const ResourceAccess = {
+  Read: 'read',
+  Write: 'write',
+} as const;
+export type ResourceAccess =
+  (typeof ResourceAccess)[keyof typeof ResourceAccess];
+
+/**
+ *
+ * @export
+ * @interface ResourceConsentDocumentDto
+ */
+export interface ResourceConsentDocumentDto {
+  /**
+   * Whether the deployment consent (`features.consentRequired`) is accepted or not required.
+   * @type {boolean}
+   * @memberof ResourceConsentDocumentDto
+   */
+  accepted: boolean;
+  /**
+   * The calling user's resource-consent status for the application.
+   * @type {ResourceConsentStatusDto}
+   * @memberof ResourceConsentDocumentDto
+   */
+  resourceConsentStatus: ResourceConsentStatusDto;
+}
+/**
+ *
+ * @export
+ * @interface ResourceConsentEntryDto
+ */
+export interface ResourceConsentEntryDto {
+  /**
+   * The entry: `*` for the star, otherwise a declared resource or folder URL.
+   * @type {string}
+   * @memberof ResourceConsentEntryDto
+   */
+  url: string;
+  /**
+   * Rights the application declares for this entry.
+   * @type {Array<ResourceAccess>}
+   * @memberof ResourceConsentEntryDto
+   */
+  access: Array<ResourceAccess>;
+  /**
+   * Rights the calling user has consented to.
+   * @type {Array<ResourceAccess>}
+   * @memberof ResourceConsentEntryDto
+   */
+  consented: Array<ResourceAccess>;
+  /**
+   * Rights the application actually gets: the administrator's approval or the user's consent, within the declared ones.
+   * @type {Array<ResourceAccess>}
+   * @memberof ResourceConsentEntryDto
+   */
+  covered: Array<ResourceAccess>;
+  /**
+   * Whether the application declares the entry `required`.
+   * @type {boolean}
+   * @memberof ResourceConsentEntryDto
+   */
+  required?: boolean;
+}
+/**
+ *
+ * @export
+ * @interface ResourceConsentStatusDto
+ */
+export interface ResourceConsentStatusDto {
+  /**
+   * Whether an administrator approved the application's resource dependencies.
+   * @type {boolean}
+   * @memberof ResourceConsentStatusDto
+   */
+  adminConsented: boolean;
+  /**
+   * One entry per declared resource dependency, and one for a consented star the list does not declare.
+   * @type {Array<ResourceConsentEntryDto>}
+   * @memberof ResourceConsentStatusDto
+   */
+  entries: Array<ResourceConsentEntryDto>;
+}
 /**
  *
  * @export
@@ -9838,7 +9956,7 @@ export interface ScheduledTaskRunDto {
    */
   durationSeconds?: number;
   /**
-   *
+   * Conversation resource url of the run, each path segment percent-encoded once (the form of a conversation list id).
    * @type {string}
    * @memberof ScheduledTaskRunDto
    */
@@ -9951,7 +10069,7 @@ export interface SendCompletionDto {
    */
   generationId: string;
   /**
-   * Conversation path ({deploymentId}__{name}__{uuid}). May contain slashes.
+   * Plain conversation path (not percent-encoded), {deploymentId}__{name}__{uuid}. May contain slashes.
    * @type {string}
    * @memberof SendCompletionDto
    */
@@ -10007,6 +10125,88 @@ export type SendCompletionDtoModeEnum =
   (typeof SendCompletionDtoModeEnum)[keyof typeof SendCompletionDtoModeEnum];
 
 /**
+ *
+ * @export
+ * @interface ShareDependenciesDto
+ */
+export interface ShareDependenciesDto {
+  /**
+   * `false` when the dependencies of an application could not be fully read, so the lists may be incomplete.
+   * @type {boolean}
+   * @memberof ShareDependenciesDto
+   */
+  isComplete: boolean;
+  /**
+   * Dependencies in the bucket that owns the item (for a normal share, the sharer’s own) that the invitation covers, in the order they were found.
+   * @type {Array<ResourceDependencyDto>}
+   * @memberof ShareDependenciesDto
+   */
+  shared: Array<ResourceDependencyDto>;
+  /**
+   * Dependencies that were not sent to DIAL Core, each with the reason.
+   * @type {Array<ShareNotSharedDependencyDto>}
+   * @memberof ShareDependenciesDto
+   */
+  notShared: Array<ShareNotSharedDependencyDto>;
+  /**
+   * `true` when `shared` holds an application whose own dependencies were not read, so they are not granted: every application of an application share, a second-level application of a conversation share.
+   * @type {boolean}
+   * @memberof ShareDependenciesDto
+   */
+  hasUnexpandedApplications?: boolean;
+}
+
+/**
+ * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user.
+ * @export
+ */
+export const ShareDependencyErrorCode = {
+  ShareDependencyNotFound: 'shareDependencyNotFound',
+  ShareDependencyRejected: 'shareDependencyRejected',
+  ShareApplicationFileRejected: 'shareApplicationFileRejected',
+} as const;
+export type ShareDependencyErrorCode =
+  (typeof ShareDependencyErrorCode)[keyof typeof ShareDependencyErrorCode];
+
+/**
+ *
+ * @export
+ * @interface ShareDependencyErrorDto
+ */
+export interface ShareDependencyErrorDto {
+  /**
+   *
+   * @type {number}
+   * @memberof ShareDependencyErrorDto
+   */
+  statusCode: number;
+  /**
+   *
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  error: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  message: string;
+  /**
+   * `shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user.
+   * @type {ShareDependencyErrorCode}
+   * @memberof ShareDependencyErrorDto
+   */
+  code: ShareDependencyErrorCode;
+  /**
+   * DIAL Core resource url of the application the code is about: a dependency application, or the shared application for `shareApplicationFileRejected`.
+   * @type {string}
+   * @memberof ShareDependencyErrorDto
+   */
+  resourceUrl?: string;
+}
+
+/**
  * Why DIAL Core refused the invitation. `shareInvitationNotFound`: the link expired, was revoked, or never existed. `shareInvitationAcceptedUsersLimitReached`: the shared resource has already been accepted by its maximum number of users.
  * @export
  */
@@ -10048,6 +10248,12 @@ export interface ShareLinkResponseDto {
    * @memberof ShareLinkResponseDto
    */
   access: Array<ShareLinkResponseDtoAccessEnum>;
+  /**
+   * What the link grants besides the item and what it does not. Present for an application or a conversation, absent for every other kind of item.
+   * @type {ShareDependenciesDto}
+   * @memberof ShareLinkResponseDto
+   */
+  dependencies?: ShareDependenciesDto;
 }
 
 /**
@@ -10059,6 +10265,37 @@ export const ShareLinkResponseDtoAccessEnum = {
 } as const;
 export type ShareLinkResponseDtoAccessEnum =
   (typeof ShareLinkResponseDtoAccessEnum)[keyof typeof ShareLinkResponseDtoAccessEnum];
+
+/**
+ *
+ * @export
+ * @interface ShareNotSharedDependencyDto
+ */
+export interface ShareNotSharedDependencyDto {
+  /**
+   *
+   * @type {ResourceDependencyDto}
+   * @memberof ShareNotSharedDependencyDto
+   */
+  dependency: ResourceDependencyDto;
+  /**
+   * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.
+   * @type {ShareNotSharedReason}
+   * @memberof ShareNotSharedDependencyDto
+   */
+  reason: ShareNotSharedReason;
+}
+
+/**
+ * `notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.
+ * @export
+ */
+export const ShareNotSharedReason = {
+  NotOwned: 'notOwned',
+  Unavailable: 'unavailable',
+} as const;
+export type ShareNotSharedReason =
+  (typeof ShareNotSharedReason)[keyof typeof ShareNotSharedReason];
 
 /**
  *
@@ -10494,7 +10731,7 @@ export interface StopCompletionDto {
    */
   generationId: string;
   /**
-   * Conversation path of the active generation.
+   * Plain conversation path (not percent-encoded) of the active generation.
    * @type {string}
    * @memberof StopCompletionDto
    */
@@ -12080,7 +12317,7 @@ export interface UploadArchiveResponseDto {
 }
 
 /**
- * How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server with `budget`; optional so that a client also reads a server without it.
+ * How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server for a budget; optional so that a client also reads a server without it.
  * @export
  */
 export const UsageHistoryBudgetBreakdown = {
@@ -12098,19 +12335,25 @@ export type UsageHistoryBudgetBreakdown =
  */
 export interface UsageHistoryBudgetDto {
   /**
-   * Cost object of the budget the history is narrowed to.
+   * Instance id of the budget the history is narrowed to. Sent exactly when the request named `budget`, without `costObject` and `policy`.
    * @type {string}
    * @memberof UsageHistoryBudgetDto
    */
-  costObject: string;
+  budget?: string;
   /**
-   * Policy of the budget the history is narrowed to.
+   * Cost object of the budget the history is narrowed to. Always sent when the request named `costObject` and `policy`, never when it named `budget`.
    * @type {string}
    * @memberof UsageHistoryBudgetDto
    */
-  policy: string;
+  costObject?: string;
   /**
-   * How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server with `budget`; optional so that a client also reads a server without it.
+   * Policy of the budget the history is narrowed to. Sent exactly when `costObject` is.
+   * @type {string}
+   * @memberof UsageHistoryBudgetDto
+   */
+  policy?: string;
+  /**
+   * How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server for a budget; optional so that a client also reads a server without it.
    * @type {UsageHistoryBudgetBreakdown}
    * @memberof UsageHistoryBudgetDto
    */
@@ -12130,13 +12373,13 @@ export interface UsageHistoryClientEntryDto {
    */
   client: string;
   /**
-   * Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.
+   * Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.
    * @type {number}
    * @memberof UsageHistoryClientEntryDto
    */
   spend: number;
   /**
-   * Number from this client. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
+   * Number from this client. Failed requests count. For the whole history, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; narrowed to a budget, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.
    * @type {number}
    * @memberof UsageHistoryClientEntryDto
    */
@@ -12155,13 +12398,13 @@ export interface UsageHistoryDailyEntryDto {
    */
   date: string;
   /**
-   * Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.
+   * Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.
    * @type {number}
    * @memberof UsageHistoryDailyEntryDto
    */
   spend: number;
   /**
-   * Number on that date. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
+   * Number on that date. Failed requests count. For the whole history, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; narrowed to a budget, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.
    * @type {number}
    * @memberof UsageHistoryDailyEntryDto
    */
@@ -12173,7 +12416,7 @@ export interface UsageHistoryDailyEntryDto {
    */
   byModel: { [key: string]: number };
   /**
-   * That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other`, plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.
+   * That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other` (fewer when a client without spend would take the place of a paid `other`), plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.
    * @type {{ [key: string]: number; }}
    * @memberof UsageHistoryDailyEntryDto
    */
@@ -12186,25 +12429,25 @@ export interface UsageHistoryDailyEntryDto {
  */
 export interface UsageHistoryModelEntryDto {
   /**
-   * Without `budget`: the root deployment the user called. With `budget` and `breakdown` `model`: the model the budget paid for. With `breakdown` `root` or `root_nested`: the deployment or route the user called (DIAL Core's `root_deployment`). Reserved names: `other` holds the remainder beyond the top 10 by spend; `unattributed` (budget with a root breakdown only, always last) holds the paid calls whose rows carry no root, for example rows written before DIAL Core recorded it. In a root breakdown a real root named `other` or `unattributed` is never listed by name: it is counted in `other`, so both names always mean the remainder and the calls without a root.
+   * For the whole history: the root deployment the user called. Narrowed to a budget with `breakdown` `model`: the model the budget paid for. With `breakdown` `root` or `root_nested`: the deployment or route the user called (DIAL Core's `root_deployment`). Reserved names: `other` holds the remainder beyond the top 10 by spend; `unattributed` (a budget with a root breakdown, or the whole history read from the hourly rollup; always last) holds the calls whose rows carry no root, for example rows written before DIAL Core recorded it. In a root breakdown, and in the whole history read from the hourly rollup, a real root named `other` or `unattributed` is never listed by name: it is counted in `other`, so both names always mean the remainder and the calls without a root.
    * @type {string}
    * @memberof UsageHistoryModelEntryDto
    */
   deployment: string;
   /**
-   * Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.
+   * Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.
    * @type {number}
    * @memberof UsageHistoryModelEntryDto
    */
   spend: number;
   /**
-   * Number for this entry. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
+   * Number for this entry. Failed requests count. For the whole history, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; narrowed to a budget, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
    * @type {number}
    * @memberof UsageHistoryModelEntryDto
    */
   requests: number;
   /**
-   * Present only with `budget` and `breakdown` `root_nested`, on every named root (never on `other` or `unattributed`). The models that served the paid calls of this root in the window, by spend descending, then requests descending, then name. Their exact spend and requests sum to this entry's, except for paid calls ingested between the two DIAL Analytics reads, which can make them sum slightly above it. Each spend is rounded on its own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be cut, and a final `other` entry holds what the listed models leave of this entry.
+   * Present only when narrowed to a budget with `breakdown` `root_nested`, on every named root (never on `other` or `unattributed`). The models that served the paid calls of this root in the window, by spend descending, then requests descending, then name. Their exact spend and requests sum to this entry's, except for paid calls that become visible between the two DIAL Analytics reads, which can make them sum slightly above it or, on the hourly rollup, below it. Each spend is rounded on its own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be cut, and a final `other` entry holds what the listed models leave of this entry.
    * @type {Array<UsageHistoryServedByEntryDto>}
    * @memberof UsageHistoryModelEntryDto
    */
@@ -12236,7 +12479,7 @@ export interface UsageHistoryServedByEntryDto {
    */
   deployment: string;
   /**
-   * Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.
+   * Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.
    * @type {number}
    * @memberof UsageHistoryServedByEntryDto
    */
@@ -12255,7 +12498,7 @@ export interface UsageHistoryServedByEntryDto {
  */
 export interface UsageHistoryTokensDto {
   /**
-   * Prompt (input) tokens. Summed over the caller's priced model calls of the window (rows with a `deployment_price`) at every depth of the call chain, whatever their DIAL Analytics `event_kind`, so Anthropic Messages and OpenAI Responses calls count: unlike `totals`, it includes the model calls an application made. Embedding calls add 0. An application's own row, failed and refused calls, and calls to a model without pricing carry no price and add nothing. With `budget`, only that budget's priced paid calls. DIAL Core accounts them the OpenAI way: this number includes `cached` and `cacheCreation`, so `cached / prompt` is the cache hit rate. Rows whose provider reported no cache counters add only to this number, so that rate is a lower bound.
+   * Prompt (input) tokens. Summed over the caller's priced model calls of the window (rows with a `deployment_price`) at every depth of the call chain, whatever their DIAL Analytics `event_kind`, so Anthropic Messages and OpenAI Responses calls count: unlike `totals`, it includes the model calls an application made. Embedding calls add 0. An application's own row, failed and refused calls, and calls to a model without pricing carry no price and add nothing. Narrowed to a budget, only that budget's priced paid calls. DIAL Core accounts them the OpenAI way: this number includes `cached` and `cacheCreation`, so `cached / prompt` is the cache hit rate. Rows whose provider reported no cache counters add only to this number, so that rate is a lower bound.
    * @type {number}
    * @memberof UsageHistoryTokensDto
    */
@@ -12280,13 +12523,13 @@ export interface UsageHistoryTokensDto {
  */
 export interface UsageHistoryTotalsDto {
   /**
-   * Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.
+   * Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.
    * @type {number}
    * @memberof UsageHistoryTotalsDto
    */
   spend: number;
   /**
-   * Number in the window. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
+   * Number in the window. Failed requests count. For the whole history, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; narrowed to a budget, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.
    * @type {number}
    * @memberof UsageHistoryTotalsDto
    */
@@ -12294,7 +12537,7 @@ export interface UsageHistoryTotalsDto {
 }
 
 /**
- * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
+ * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, for a budget in a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: a budget was requested, but the caller's DIAL Analytics schema of the usage log does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.
  * @export
  */
 export const UsageHistoryUnavailableReason = {
@@ -12313,24 +12556,40 @@ export type UsageHistoryUnavailableReason =
  */
 export interface UsageHistoryWindowDto {
   /**
-   * The requested period.
+   * The requested period; present exactly when the request named `period`.
    * @type {UsageHistoryPeriod}
    * @memberof UsageHistoryWindowDto
    */
-  name: UsageHistoryPeriod;
+  name?: UsageHistoryPeriod;
   /**
-   * Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st.
+   * `range`; present exactly when the request named `from` and `to`, instead of `name`.
+   * @type {UsageHistoryWindowKind}
+   * @memberof UsageHistoryWindowDto
+   */
+  kind?: UsageHistoryWindowKind;
+  /**
+   * Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st, or of the requested `from`.
    * @type {string}
    * @memberof UsageHistoryWindowDto
    */
   from: string;
   /**
-   * Exclusive window end: the request time.
+   * Exclusive window end: the request time, or, for a range that ended before the current UTC date, the 00:00:00.000Z after its last date (the `to` parameter, which is inclusive).
    * @type {string}
    * @memberof UsageHistoryWindowDto
    */
   to: string;
 }
+
+/**
+ * `range`; present exactly when the request named `from` and `to`, instead of `name`.
+ * @export
+ */
+export const UsageHistoryWindowKind = {
+  Range: 'range',
+} as const;
+export type UsageHistoryWindowKind =
+  (typeof UsageHistoryWindowKind)[keyof typeof UsageHistoryWindowKind];
 
 /**
  *
@@ -12351,19 +12610,19 @@ export interface UsageSessionEntryDto {
    */
   source: string;
   /**
-   * Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the session's rows, so a session whose hops are labelled `chat` and a harness reads as the harness; `unknown` when the enrichment has no value.
+   * Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the session's rows, so a session whose hops are labelled `chat` and a harness reads as the harness; `unknown` when the enrichment has no value. Read from the `user_sessions_daily` rollup, it is the largest client that started a chain (`root_client_type`): a nested call with a conversation id reads `chat`, or `scheduler` for a scheduled task.
    * @type {string}
    * @memberof UsageSessionEntryDto
    */
   client: string;
   /**
-   * `request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window (with `date`, before that date) starts here at its first request in the window.
+   * `request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window (with `date`, before that date) starts here at its first request in the window. Read from the rollup, it is the earliest call other than an MCP call of the rollup rows the session counts, such as the own call of an application that shares a row with its model call, so it can be a little earlier.
    * @type {string}
    * @memberof UsageSessionEntryDto
    */
   firstRequestAt: string;
   /**
-   * `request_time` of the session's latest counted row in the window (with `date`, on that date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist.
+   * `request_time` of the session's latest counted row in the window (with `date`, on that date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist; the rollup adds up to 5 minutes more. Read from the rollup, it is the latest call other than an MCP call of the rollup rows the session counts, so it can be a little later.
    * @type {string}
    * @memberof UsageSessionEntryDto
    */
@@ -12375,19 +12634,19 @@ export interface UsageSessionEntryDto {
    */
   turns: number;
   /**
-   * Number of counted rows: model calls, including those an application or router made and embedding calls. The usage history counts a user request to an application once; here each model call it made counts.
+   * Number of counted rows: model calls, including those an application or router made, embedding calls, and failed and refused calls, which add no spend. The usage history counts a user request to an application once; here each model call it made counts.
    * @type {number}
    * @memberof UsageSessionEntryDto
    */
   requests: number;
   /**
-   * Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without `budget` it can differ from the usage history, which sums root spans' chain-inclusive `total_price`.
+   * Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without a budget it can differ from the usage history, which sums root spans' chain-inclusive `total_price`.
    * @type {number}
    * @memberof UsageSessionEntryDto
    */
   spend: number;
   /**
-   * Prompt (input) tokens of the session's counted rows other than embedding calls, including the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / promptTokens` is the cache hit rate, a lower bound when a provider reports no cache counters. Applications are not counted on top of their models. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens` and `event_kind`; absent otherwise, not zero-filled.
+   * Prompt (input) tokens of the session's priced rows other than embedding calls, including the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / promptTokens` is the cache hit rate, a lower bound when a provider reports no cache counters. Applications are not counted on top of their models. Present on every session only when the caller's DIAL Analytics schema of the source lists the token columns: `prompt_tokens`, `cached_prompt_tokens` and `event_kind` on the usage log, `prompt_tokens` and `cached_prompt_tokens` on the `user_sessions_daily` rollup; absent otherwise, not zero-filled.
    * @type {number}
    * @memberof UsageSessionEntryDto
    */
@@ -12399,7 +12658,7 @@ export interface UsageSessionEntryDto {
    */
   cachedPromptTokens?: number;
   /**
-   * Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that date) that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so with `budget` this is not narrowed: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count was read; absent otherwise, not zero-filled.
+   * Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that date) that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call` (on the `user_sessions_daily` rollup, the sum of its `mcp_tool_calls`), whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so this is never narrowed to one: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the source lists its columns (`event_kind` and `mcp_method` on the usage log, `mcp_tool_calls` on the rollup) and the count was read; absent otherwise, not zero-filled.
    * @type {number}
    * @memberof UsageSessionEntryDto
    */
@@ -12412,17 +12671,23 @@ export interface UsageSessionEntryDto {
  */
 export interface UsageSessionsBudgetDto {
   /**
-   * Cost object of the budget the sessions are narrowed to.
+   * Instance id of the budget the sessions are narrowed to. Sent exactly when the request named `budget`, without `costObject` and `policy`.
    * @type {string}
    * @memberof UsageSessionsBudgetDto
    */
-  costObject: string;
+  budget?: string;
   /**
-   * Policy of the budget the sessions are narrowed to.
+   * Cost object of the budget the sessions are narrowed to. Always sent when the request named `costObject` and `policy`, never when it named `budget`.
    * @type {string}
    * @memberof UsageSessionsBudgetDto
    */
-  policy: string;
+  costObject?: string;
+  /**
+   * Policy of the budget the sessions are narrowed to. Sent exactly when `costObject` is.
+   * @type {string}
+   * @memberof UsageSessionsBudgetDto
+   */
+  policy?: string;
 }
 /**
  *
@@ -12443,7 +12708,7 @@ export interface UsageSessionsDailyEntryDto {
    */
   sessions: number;
   /**
-   * Time in sessions on that date, in milliseconds: for each session counted on that date, the time from its first to its last counted request on that date (pauses included), summed over those sessions. It covers every session of the window, not only the listed ones; a session active across midnight adds its span on each date, never the gap across midnight.
+   * Time in sessions on that date, in milliseconds: for each session counted on that date, the time from its first to its last counted request on that date (pauses included), summed over those sessions. It covers every session of the window, not only the listed ones; a session active across midnight adds its span on each date, never the gap across midnight. Read from the rollup, the span covers every call other than MCP calls of the rollup rows the session counts, so it can be a little longer.
    * @type {number}
    * @memberof UsageSessionsDailyEntryDto
    */
@@ -12468,13 +12733,13 @@ export interface UsageSessionsTotalsDto {
    */
   turns: number;
   /**
-   * Number of counted rows: model calls, including those an application or router made and embedding calls. The usage history counts a user request to an application once; here each model call it made counts. Over every session of the window.
+   * Number of counted rows: model calls, including those an application or router made, embedding calls, and failed and refused calls, which add no spend. The usage history counts a user request to an application once; here each model call it made counts. Over every session of the window.
    * @type {number}
    * @memberof UsageSessionsTotalsDto
    */
   requests: number;
   /**
-   * Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without `budget` it can differ from the usage history, which sums root spans' chain-inclusive `total_price`. Over every session of the window.
+   * Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without a budget it can differ from the usage history, which sums root spans' chain-inclusive `total_price`. Over every session of the window.
    * @type {number}
    * @memberof UsageSessionsTotalsDto
    */
@@ -12482,7 +12747,7 @@ export interface UsageSessionsTotalsDto {
 }
 
 /**
- * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: `costObject` and `policy` were given, but that schema has no budget columns.
+ * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log or the `user_sessions_daily` rollup it has, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a budget was requested, but that schema does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.
  * @export
  */
 export const UsageSessionsUnavailableReason = {
@@ -12534,7 +12799,7 @@ export interface UsageSessionsWindowDto {
  */
 export interface UsageSessionsWithoutSessionDto {
   /**
-   * Number of priced model calls of the window, in the same scope, that have no session id: from clients that send no conversation or session id, model calls an application made below a coding-agent session (DIAL Core does not pass the harness header on), and calls ingested in the last minute or so, which the enrichment has not reached yet.
+   * Number of counted model calls of the window, in the same scope, that have no session id: from clients that send no conversation or session id, model calls an application made below a coding-agent session (DIAL Core does not pass the harness header on), and calls ingested in the last minute or so, which the enrichment has not reached yet.
    * @type {number}
    * @memberof UsageSessionsWithoutSessionDto
    */
@@ -12559,19 +12824,19 @@ export interface UsageTotalsWindowDto {
    */
   from: string;
   /**
-   * Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. `previous`: its start plus the time elapsed in `current`, or the start of `current` when the previous period is shorter.
+   * Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. `previous`: its start plus the time elapsed in `current`, or the start of `current` when the previous period is shorter. Read from the hourly rollup, the window counts its last UTC hour whole, so `previous` can include up to an hour of usage after its `to`.
    * @type {string}
    * @memberof UsageTotalsWindowDto
    */
   to: string;
   /**
-   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
+   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
    * @type {number}
    * @memberof UsageTotalsWindowDto
    */
   spend: number;
   /**
-   * Number of model calls budgets paid for in the window. Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
+   * Number of model calls budgets paid for in the window. Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
    * @type {number}
    * @memberof UsageTotalsWindowDto
    */
@@ -12769,6 +13034,12 @@ export interface UserBudgetsResponseDto {
    */
   budgetMandatory: boolean;
   /**
+   * The cost object the caller's model calls are charged to, with the same meaning as the top-level `costObject` of `GET /api/v1/user/limits`. Sent by DIAL Core from epam/ai-dial-core#2523 and omitted when spending limits are off. The BFF forwards it verbatim.
+   * @type {string}
+   * @memberof UserBudgetsResponseDto
+   */
+  costObject?: string;
+  /**
    * The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default.
    * @type {string}
    * @memberof UserBudgetsResponseDto
@@ -12929,13 +13200,13 @@ export interface UserProfileDto {
  */
 export interface UserUsageHistoryResponseDto {
   /**
-   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` and every `daily[].byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row, `tokens` when the token totals were read). `false`: only `reason` is present.
+   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` and every `daily[].byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row and the history is read from the usage log, `tokens` when the token totals were read). `false`: only `reason` is present.
    * @type {boolean}
    * @memberof UserUsageHistoryResponseDto
    */
   available: boolean;
   /**
-   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, for a budget in a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: a budget was requested, but the caller's DIAL Analytics schema of the usage log does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.
    * @type {UsageHistoryUnavailableReason}
    * @memberof UserUsageHistoryResponseDto
    */
@@ -12953,7 +13224,7 @@ export interface UserUsageHistoryResponseDto {
    */
   period?: UsageHistoryWindowDto;
   /**
-   * Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest priced root span, with `budget` the latest priced model call that budget paid for), ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted.
+   * Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (for the whole history the latest user request, narrowed to a budget the latest model call it paid for), failed or not, ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted, and when the history is read from the hourly rollup, which keeps no request times.
    * @type {string}
    * @memberof UserUsageHistoryResponseDto
    */
@@ -12983,7 +13254,7 @@ export interface UserUsageHistoryResponseDto {
    */
   daily?: Array<UsageHistoryDailyEntryDto>;
   /**
-   * Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment (`breakdown` `model`), or the deployments or routes the user called (`root`, `root_nested`), then `other`, then `unattributed` for paid calls without a root.
+   * Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage, then, when the history is read from the hourly rollup, `unattributed` for calls without a root. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment (`breakdown` `model`), or the deployments or routes the user called (`root`, `root_nested`), then `other`, then `unattributed` for paid calls without a root.
    * @type {Array<UsageHistoryModelEntryDto>}
    * @memberof UserUsageHistoryResponseDto
    */
@@ -13009,7 +13280,7 @@ export interface UserUsageSessionsResponseDto {
    */
   available: boolean;
   /**
-   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: `costObject` and `policy` were given, but that schema has no budget columns.
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log or the `user_sessions_daily` rollup it has, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a budget was requested, but that schema does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.
    * @type {UsageSessionsUnavailableReason}
    * @memberof UserUsageSessionsResponseDto
    */
@@ -13033,13 +13304,13 @@ export interface UserUsageSessionsResponseDto {
    */
   currency?: string;
   /**
-   * Present only when `available` is `true`. Every session of the window. Counted rows are the caller's priced model calls of the window (a `deployment_price`, as DIAL Core writes it for a call that cost something) at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics; with `budget`, only the calls that budget paid for. Application, router, MCP and route rows, failed and refused calls, and calls to a model without pricing carry no price and are not counted.
+   * Present only when `available` is `true`. Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.
    * @type {UsageSessionsTotalsDto}
    * @memberof UserUsageSessionsResponseDto
    */
   totals?: UsageSessionsTotalsDto;
   /**
-   * Present only when `available` is `true`. The priced model calls of the window that no session lists, so a client can say what the list leaves out.
+   * Present only when `available` is `true`. The counted model calls of the window that no session lists, so a client can say what the list leaves out.
    * @type {UsageSessionsWithoutSessionDto}
    * @memberof UserUsageSessionsResponseDto
    */
@@ -13166,7 +13437,7 @@ export interface VersionStatusEntryDto {
  */
 export interface WatchConversationBodyDto {
   /**
-   * Conversation sub-path (bucket-stripped), e.g. "gpt-4o__My Chat".
+   * Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. "gpt-4o__My Chat".
    * @type {string}
    * @memberof WatchConversationBodyDto
    */

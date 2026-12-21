@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StorageKey } from '../../types/storage-key';
 import App from '../app';
 
 const BUMP_LABEL = 'bump sidebar value';
@@ -22,18 +23,29 @@ const SidebarValueContext = createContext<{ revision: number }>({
   revision: 0,
 });
 
+/*
+ * Stands in for AttachmentCanvasContext and the overlay feature state: App is
+ * memoized with no props, so a test changes `mocks.canvas` or
+ * `mocks.enabledFeatures` and provides a new revision to re-render it, as a
+ * context update would.
+ */
+const CanvasRevisionContext = createContext(0);
+
 const mocks = vi.hoisted(() => ({
   panelCommits: 0,
+  activeConversationId: undefined as string | undefined,
   closeSourcesPanel: () => undefined,
   closePanel: vi.fn(),
   togglePanel: () => undefined,
-  canvas: { closeCanvas: () => undefined, isOpen: false },
+  canvas: { closeCanvas: () => undefined, isOpen: false, isFullWidth: false },
   enabledFeatures: new Set<string>(),
   canvasProps: null as {
     minWidth?: number;
+    defaultWidth?: number;
     leftActions?: ReactNode;
     isMobile?: boolean;
     isBoundedOverlay?: boolean;
+    isFullWidthToggleEnabled?: boolean;
   } | null,
   isMobile: false,
   isTablet: false,
@@ -44,14 +56,19 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@epam/ai-dial-attachment-canvas', () => ({
   AttachmentCanvasContainer: (props: {
     minWidth?: number;
+    defaultWidth?: number;
     leftActions?: ReactNode;
     isMobile?: boolean;
     isBoundedOverlay?: boolean;
+    isFullWidthToggleEnabled?: boolean;
   }) => {
     mocks.canvasProps = props;
     return <aside aria-label="attachment canvas" />;
   },
-  useAttachmentCanvas: () => mocks.canvas,
+  useAttachmentCanvas: () => {
+    useContext(CanvasRevisionContext);
+    return mocks.canvas;
+  },
 }));
 vi.mock('../../hooks/attachment/useMcpAppHostAdapter', () => ({
   useMcpAppHostAdapter: () => ({ hostContext: undefined }),
@@ -114,7 +131,10 @@ vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => ({
   useAppVersionCheck: () => ({ isNewVersionAvailable: false }),
 }));
 vi.mock('../../hooks/useUiFeature', () => ({
-  useUiFeature: (feature: string) => mocks.enabledFeatures.has(feature),
+  useUiFeature: (feature: string) => {
+    useContext(CanvasRevisionContext);
+    return mocks.enabledFeatures.has(feature);
+  },
 }));
 vi.mock('../../utils/pdf', () => ({ configurePdfWorker: vi.fn() }));
 
@@ -123,10 +143,13 @@ vi.mock(
   async () => {
     const { memo } = await import('react');
     return {
-      default: memo(() => {
-        mocks.panelCommits += 1;
-        return null;
-      }),
+      default: memo(
+        ({ activeConversationId }: { activeConversationId?: string }) => {
+          mocks.panelCommits += 1;
+          mocks.activeConversationId = activeConversationId;
+          return null;
+        },
+      ),
     };
   },
 );
@@ -210,6 +233,7 @@ describe('app', () => {
     mocks.isSourcesOpen = false;
     mocks.isAfterLoadIdle = false;
     mocks.canvas.isOpen = false;
+    mocks.canvas.isFullWidth = false;
   });
 
   describe('App — conversation panel memo boundary', () => {
@@ -221,6 +245,25 @@ describe('app', () => {
 
       expect(mocks.panelCommits).toBe(commitsAfterMount);
     });
+  });
+
+  describe('App — active conversation id', () => {
+    it.each([
+      ['bkt/gpt-4o__50%2525%20done%252FQ1__r1'],
+      ['bkt/gpt-4o__My%20chat__r2'],
+    ])(
+      'passes the panel the encoded route id %s, the form of its list ids',
+      async (id) => {
+        render(
+          <MemoryRouter initialEntries={[`/conversations/${id}`]}>
+            <App />
+          </MemoryRouter>,
+        );
+        await screen.findByRole('main');
+
+        expect(mocks.activeConversationId).toBe(id);
+      },
+    );
   });
 
   describe('App — attachment canvas container mounting', () => {
@@ -271,10 +314,10 @@ describe('app', () => {
       expect(queryCanvas()).toBeTruthy();
     });
 
-    it('keeps the canvas default minimum on a conversation route', async () => {
+    it('gives a conversation route the 600 px conversation minimum', async () => {
       await renderWithCanvas('/', [OverlayFeature.AttachmentsManager]);
 
-      expect(mocks.canvasProps?.minWidth).toBeUndefined();
+      expect(mocks.canvasProps?.minWidth).toBe(600);
     });
 
     it('does not render the canvas on a conversation route when AttachmentsManager is disabled', async () => {
@@ -311,7 +354,7 @@ describe('app', () => {
     it('keeps the conversation default width on a project page', async () => {
       await renderWithCanvas('/projects/new');
 
-      expect(mocks.canvasProps?.minWidth).toBeUndefined();
+      expect(mocks.canvasProps?.minWidth).toBe(600);
     });
 
     it('opts project previews into a bounded overlay without changing the mobile layout signal', async () => {
@@ -343,6 +386,152 @@ describe('app', () => {
       await renderWithCanvas('/', [OverlayFeature.AttachmentsManager]);
 
       expect(mocks.canvasProps?.leftActions).toBeTruthy();
+    });
+  });
+
+  describe('App — canvas replacing the sources panel', () => {
+    beforeEach(() => {
+      mocks.isAfterLoadIdle = true;
+      mocks.enabledFeatures = new Set([OverlayFeature.AttachmentsManager]);
+      localStorage.setItem(StorageKey.ConversationSourcesWidth, '814');
+    });
+
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    const conversationPage = (revision: number) => (
+      <CanvasRevisionContext.Provider value={revision}>
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>
+      </CanvasRevisionContext.Provider>
+    );
+
+    const openCanvas = async (isSourcesOpen: boolean) => {
+      mocks.isSourcesOpen = isSourcesOpen;
+      const { rerender } = render(conversationPage(0));
+      await screen.findByLabelText('attachment canvas');
+      mocks.canvas.isOpen = true;
+      mocks.isSourcesOpen = false;
+      rerender(conversationPage(1));
+    };
+
+    it('opens the canvas at the width the user gave the sources panel', async () => {
+      await openCanvas(true);
+
+      expect(mocks.canvasProps?.defaultWidth).toBe(814);
+    });
+
+    it('opens the canvas at the conversation default when the user never resized the panel', async () => {
+      localStorage.removeItem(StorageKey.ConversationSourcesWidth);
+      await openCanvas(true);
+
+      expect(mocks.canvasProps?.defaultWidth).toBe(800);
+    });
+
+    it('opens the canvas at the conversation default with the panel closed', async () => {
+      await openCanvas(false);
+
+      expect(mocks.canvasProps?.defaultWidth).toBe(800);
+    });
+  });
+
+  describe('App — full-width canvas', () => {
+    beforeEach(() => {
+      mocks.isAfterLoadIdle = true;
+      mocks.enabledFeatures = new Set([OverlayFeature.AttachmentsManager]);
+      mocks.canvas.isOpen = true;
+    });
+
+    const conversationPage = (revision: number) => (
+      <CanvasRevisionContext.Provider value={revision}>
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>
+      </CanvasRevisionContext.Provider>
+    );
+
+    /* Renders a conversation with the canvas open; `update` applies a canvas
+       or feature state change (Expand, Exit, Close) and re-renders the same
+       tree, as the context update would. */
+    const renderConversation = async () => {
+      let revision = 0;
+      const { rerender } = render(conversationPage(revision));
+      await screen.findByLabelText('attachment canvas');
+      const update = (change: () => void) => {
+        change();
+        revision += 1;
+        rerender(conversationPage(revision));
+      };
+      return { update };
+    };
+
+    it('offers the full-width toggle to the canvas', async () => {
+      await renderConversation();
+
+      expect(mocks.canvasProps?.isFullWidthToggleEnabled).toBe(true);
+    });
+
+    it('keeps the page shown while the canvas is beside it', async () => {
+      await renderConversation();
+
+      expect(screen.getByRole('main')).toBeTruthy();
+    });
+
+    it('hides the page on Expand and shows the same page again on Exit', async () => {
+      const { update } = await renderConversation();
+      const page = screen.getByRole('main');
+
+      update(() => {
+        mocks.canvas.isFullWidth = true;
+      });
+
+      expect(screen.queryByRole('main')).toBeNull();
+      /* Hidden, not unmounted, so the page keeps its state. */
+      expect(screen.getByRole('main', { hidden: true })).toBe(page);
+
+      update(() => {
+        mocks.canvas.isFullWidth = false;
+      });
+
+      expect(screen.getByRole('main')).toBe(page);
+    });
+
+    it('shows the same page again when the full-width canvas closes', async () => {
+      const { update } = await renderConversation();
+      const page = screen.getByRole('main');
+      update(() => {
+        mocks.canvas.isFullWidth = true;
+      });
+
+      update(() => {
+        mocks.canvas.isOpen = false;
+      });
+
+      expect(screen.getByRole('main')).toBe(page);
+    });
+
+    it('shows the page when the host turns the attachments manager off in full width', async () => {
+      const { update } = await renderConversation();
+      update(() => {
+        mocks.canvas.isFullWidth = true;
+      });
+
+      update(() => {
+        mocks.enabledFeatures = new Set();
+      });
+
+      expect(screen.queryByLabelText('attachment canvas')).toBeNull();
+      expect(screen.getByRole('main')).toBeTruthy();
+    });
+
+    it('keeps the page shown on mobile even when full width was set on desktop', async () => {
+      mocks.isMobile = true;
+      mocks.canvas.isFullWidth = true;
+      await renderConversation();
+
+      expect(screen.getByRole('main')).toBeTruthy();
     });
   });
 

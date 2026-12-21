@@ -15,6 +15,7 @@ export * from '../shared/external-services';
 export * from '../shared/formatting';
 export * from '../shared/locale';
 export * from '../shared/string-utils';
+export { PROJECT_CONVERSATIONS_SEGMENT } from '../project/project-conversation';
 export * from '../shared/client-channel';
 export * from '../shared/theme-colors';
 export * from '../usage/useUsageData/useUsageData';

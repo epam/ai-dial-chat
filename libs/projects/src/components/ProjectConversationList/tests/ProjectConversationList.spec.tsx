@@ -47,6 +47,118 @@ describe('ProjectConversationList', () => {
     document.documentElement.dir = 'ltr';
   });
 
+  it.each(['now', 'today', 'yesterday', '2 minutes ago', 'Dec 13, 2026'])(
+    'opens the chat when its last-used text is clicked (%s)',
+    async (lastUsedText) => {
+      const { onOpen } = renderList({
+        items: [{ id: 'c1', title: 'Weekly summary', lastUsedText }],
+        onRename: vi.fn(),
+      });
+      const row = screen.getByRole('button', { name: 'Weekly summary' });
+      expect(row.classList.contains('p-3')).toBe(true);
+      expect(row.classList.contains('pe-2')).toBe(false);
+
+      await userEvent.click(screen.getByText(lastUsedText));
+
+      expect(onOpen).toHaveBeenCalledWith('c1');
+    },
+  );
+
+  it('shows last-used text only on desktop until the row is hovered or focused', () => {
+    renderList({
+      items: [
+        { id: 'c1', title: 'Weekly summary', lastUsedText: '2 minutes ago' },
+      ],
+      onRename: vi.fn(),
+    });
+
+    const timestamp = screen.getByText('2 minutes ago');
+    expect(timestamp.classList.contains('hidden')).toBe(true);
+    expect(timestamp.classList.contains('desktop:inline')).toBe(true);
+    expect(timestamp.className).toContain('dial-body-text');
+    expect(timestamp.className).toContain('desktop:group-hover/row:invisible');
+    expect(timestamp.className).toContain(
+      'desktop:group-focus-within/row:invisible',
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Weekly summary',
+        description: '2 minutes ago',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'More actions for Weekly summary' })
+        .className,
+    ).toContain('desktop:opacity-0');
+  });
+
+  it('keeps the timestamp hidden and menu trigger visible while the menu is open', async () => {
+    const onRename = vi.fn();
+    const { onOpen } = renderList({
+      items: [{ id: 'c1', title: 'Weekly summary', lastUsedText: 'now' }],
+      onRename,
+    });
+
+    const trigger = screen.getByRole('button', {
+      name: 'More actions for Weekly summary',
+    });
+    await userEvent.click(trigger);
+
+    expect(screen.getByText('now').className).toContain('desktop:invisible');
+    expect(trigger.className).not.toContain('desktop:opacity-0');
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(onOpen).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+
+    expect(onRename).toHaveBeenCalledWith('c1');
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('keeps last-used text visible and clickable on read-only desktop rows', async () => {
+    const { onOpen } = renderList({
+      items: [{ id: 'c1', title: 'Weekly summary', lastUsedText: 'yesterday' }],
+    });
+
+    expect(screen.getByText('yesterday').className).not.toContain('invisible');
+    expect(
+      screen.queryByRole('button', { name: /More actions for/ }),
+    ).toBeNull();
+
+    await userEvent.click(screen.getByText('yesterday'));
+
+    expect(onOpen).toHaveBeenCalledWith('c1');
+  });
+
+  it('allows the host to override last-used color and typography', () => {
+    renderList({
+      items: [
+        { id: 'c1', title: 'Weekly summary', lastUsedText: 'Dec 13, 2026' },
+      ],
+      colors: { lastUsedText: 'purple' },
+      typography: { lastUsedClassName: 'dial-small-text' },
+    });
+
+    expect(screen.getByText('Dec 13, 2026').className).toContain(
+      'dial-small-text',
+    );
+    expect(
+      screen
+        .getByRole('region', { name: 'Chats' })
+        .style.getPropertyValue('--pcl-last-used-text'),
+    ).toBe('purple');
+  });
+
+  it('allows separate background overrides for resting and hovered rows', () => {
+    renderList({
+      colors: { rowBackground: 'gray', rowHoverBackground: 'blue' },
+    });
+
+    const section = screen.getByRole('region', { name: 'Chats' });
+    expect(section.style.getPropertyValue('--pcl-row-bg')).toBe('gray');
+    expect(section.style.getPropertyValue('--pcl-row-hover')).toBe('blue');
+  });
+
   it('renders the trailing node of an item inside its row button', () => {
     renderList({
       items: [
@@ -138,15 +250,17 @@ describe('ProjectConversationList', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'More actions for Login article' }),
     );
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Rename' }),
-    );
+    const rename = await screen.findByRole('menuitem', { name: 'Rename' });
+    // eslint-disable-next-line testing-library/no-node-access -- the decorative icon has no accessible role
+    expect(rename.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    await userEvent.click(rename);
     await userEvent.click(
       screen.getByRole('button', { name: 'More actions for Login article' }),
     );
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Delete' }),
-    );
+    const deleteItem = await screen.findByRole('menuitem', { name: 'Delete' });
+    // eslint-disable-next-line testing-library/no-node-access -- the decorative icon has no accessible role
+    expect(deleteItem.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    await userEvent.click(deleteItem);
 
     expect(onRename).toHaveBeenCalledWith('c2');
     expect(onDelete).toHaveBeenCalledWith('c2');
@@ -241,10 +355,11 @@ describe('ProjectConversationList', () => {
     const row = screen.getByRole('button', { name: 'Login article' });
     expect(row.className).toContain('text-start');
     expect(row.className).not.toMatch(/\btext-left\b|\bpl-|\bml-/);
-    expect(
-      screen.getByRole('button', { name: 'More actions for Login article' })
-        .className,
-    ).toContain('me-2');
+    const trigger = screen.getByRole('button', {
+      name: 'More actions for Login article',
+    });
+    // eslint-disable-next-line testing-library/no-node-access -- logical spacing belongs to the shared timestamp/actions slot
+    expect(trigger.closest('[class~="me-2"]')).toBeTruthy();
   });
 
   describe('unread rows', () => {

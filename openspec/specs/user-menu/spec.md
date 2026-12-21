@@ -2,116 +2,80 @@
 
 ## Purpose
 
-The avatar dropdown pinned to the bottom of the desktop navigation rail: the identity header, the single-select preference submenus and optional one-shot actions the host supplies, the Settings entry, and Log out.
+The account menu pinned to the foot of the navigation sidebar: the identity header, the product and help links an operator configures, Chat's own actions, the Appearance submenu and Log out.
 
 ## Overview
 
-`UserMenu` (`libs/navigation-panel/src/components/UserMenu/UserMenu.tsx`) is a presentational library component. It renders an avatar trigger and a dropdown assembled from host-provided `profile`, a `groups` array of single-select preference submenus, an optional `actions` array of one-shot entries, and the `onSettings` / `onLogout` callbacks. The library owns the menu's order and dividers; the host (`apps/chat/src/components/Navigation/SidebarNavigation.tsx`) owns which groups and actions exist, whether Settings is offered, and every label. The app passes one action, "Reset tour progress", while the onboarding tour has hints.
-
-A Logout confirmation dialog guards the logout action.
-
----
+`SidebarNavigation` (`apps/chat/src/components/Navigation/SidebarNavigation.tsx`) renders the `UserMenu` of `@epam/ai-dial-ui-kit` (0.17.8 and later) in the sidebar's `userMenu` slot, the same menu the other DIAL applications render. The kit draws the trigger, the header and the panel; the app supplies the data. `useAccountMenu` (`apps/chat/src/hooks/navigation/useAccountMenu.tsx`) builds the `sections` and the `appearance` prop, and `SidebarNavigation` owns the identity, the Log out flow and the focus return. The menu replaced the former `UserMenu` of `@epam/ai-dial-navigation-panel`.
 
 ## Requirements
 
-### Requirement: Avatar trigger opens the dropdown
+### Requirement: Account trigger opens the menu
 
-`UserMenu` SHALL render the kit `Button` carrying `aria-label={labels.trigger}` — the host passes `t('auth.signedInAs', { email })` — with `iconBefore` set to the `UserAvatar` and `tooltipProps={{ tooltip: profile.email, hideTooltip: isTooltipHidden }}`, so the email tooltip is attached to the button itself. The button SHALL open a `Dropdown` with `placement="top-end"` and `matchReferenceWidth={false}`. This is the `UserMenuTriggerVariant.Avatar` trigger, the default when `triggerVariant` is omitted.
+`SidebarNavigation` SHALL render the kit `UserMenu` only when `useUser().status` is `AuthStatus.Authenticated` with a user, `OverlayFeature.HideUserMenu` is off and the navigation is shown (`OverlayFeature.HideNavigationMenu` off in the mobile drawer). It SHALL pass `name` (the display name), `email`, `avatarSrc` (the profile picture), `avatarColor` (`AVATAR_PALETTE[AvatarColor.Blue]`), `placement="top-start"`, `logoutLabel` (`buttons.logOut`) and `triggerAriaLabel` (`t(AuthI18nKeys.AccountMenuTrigger, { name })`, i18n key `auth.accountMenuTrigger`, "Account menu, <name>"). `compact` SHALL be `true` only while the desktop sidebar is collapsed, so the trigger shows the avatar alone in the rail and the avatar with the name in the expanded sidebar and the mobile drawer. The accessible name keeps the user's name (WCAG 2.5.3).
 
-`UserMenu` itself has no viewport logic. Placement is the host's: `SidebarNavigation` renders `UserMenu` as `NavigationSidebar`'s `userMenu` slot, in the desktop column and in the mobile drawer. A library host that composes `NavigationPanel` passes it as the rail's `footer`, and one that composes `NavigationSheet` uses the sheet's own profile page.
+#### Scenario: Expanded sidebar shows the name
+- **GIVEN** a signed-in user and an expanded sidebar
+- **THEN** the trigger shows the avatar and the display name, and is named "Account menu, <name>"
 
-`UserMenu` SHALL additionally be suppressed by the host when `OverlayFeature.HideUserMenu` is enabled, or when the user is not authenticated.
+#### Scenario: Collapsed sidebar shows the avatar alone
+- **GIVEN** the desktop sidebar is collapsed
+- **THEN** `compact` is `true`
 
-i18n keys: `auth.signedInAs`, `auth.userAvatar`, `buttons.logOut`, `basic.settings`
+#### Scenario: The menu is absent without a session
+- **GIVEN** authentication is loading, or `hide-user-menu` is on
+- **THEN** no user menu is rendered
 
-#### Scenario: User menu is absent on mobile
-- **WHEN** the viewport is mobile
-- **THEN** the user menu is in the drawer's footer, so it is reachable only while the drawer is open (the scenario's name predates the drawer)
+### Requirement: Menu row order
 
-#### Scenario: Trigger names the signed-in user
-- **WHEN** the navigation sidebar is rendered for an authenticated user
-- **THEN** a button whose accessible name contains `t('auth.signedInAs', { email })` is present in its footer
+The menu SHALL show, top to bottom: the kit's identity header (name and email); the configured product links; the configured help links; Chat's own actions (Settings, then Reset tour progress); the Appearance submenu; Log out. `useAccountMenu` SHALL return the sections `applications`, `resources` and `actions` in that order (`AccountMenuSectionId`); the kit skips an empty section and its divider.
 
-### Requirement: Menu item order
+#### Scenario: Nothing configured
+- **GIVEN** the client config carries no `launchpad.accountMenu`
+- **THEN** the menu shows the header, Settings, Appearance and Log out
 
-`UserMenu` SHALL assemble its dropdown items in exactly this order:
+### Requirement: Product and help links come from the client config
 
-1. `identity` — a `DropdownItemType.PlainText` row (see below), present unless the host passes
-   `isIdentityHidden`.
-2. One item per entry of `groups` whose `options` array is non-empty, in the order given, each
-   rendered as a submenu via `DropdownItem.children`.
-3. `divider-1` — a single `DropdownItemType.Divider`, present only when at least one item (the
-   identity row or a group) precedes it.
-4. One item per entry of `actions`, in the supplied order.
-5. `settings` — present only when the host passes `onSettings`.
-6. `logout` — always present, last.
+The contract is implemented by `toAccountMenuSections` (`apps/chat/src/utils/account-menu.ts`) and exposed as `useAppConfig().config.accountMenuSections`, SHALL read `customVariables.launchpad.accountMenu` of the client config (`CUSTOM_CLIENT_VARIABLES`, forwarded by the BFF, which merges the managed `accountMenu.applications` and `accountMenu.resources` lists into it when managed config supplies them), the same value the other DIAL applications read:
 
-There is at most **one** divider, and it sits **after** the preference groups, separating them from
-the actions, Settings and Log out. The dropdown SHALL NOT open on a divider. A group whose `options` array is
-empty is dropped entirely, so a host that supplies no groups or actions yields
-`identity → divider → [settings] → logout`. A host that also passes `isIdentityHidden` yields
-`[settings] → logout`.
+- Only `launchpad.version === 1` with an `accountMenu` object counts; anything else yields no links.
+- `applications` then `resources` become two sections; the first 20 valid entries of each list are kept and an invalid entry takes no place.
+- An entry needs a non-empty trimmed `label` and an `href` that is an absolute `https:` URL (or `http:` on `localhost`, `127.0.0.1`, `[::1]`) without credentials. A link to Chat's own origin is left out, so one value serves every application.
+- An application opens in the same tab unless `opensInNewTab` is `true` or the chat runs inside the overlay, where every configured link gets `target: '_blank'` so that it never replaces the embedded chat (a non-boolean value rejects the entry). A resource always opens a new tab (`target: '_blank'`). A resource with `page` is dropped, because Chat has no content pages.
+- `icon` is one of the 12 keys of the contract (eleven Tabler glyphs and `dial-chat`), else an absolute URL, else a themes-service filename served by `ApiEndpoints.THEME_ICON`; otherwise the section default (the apps glyph, or a link glyph for a resource). `dial-chat` prefers the resolved theme's favicon; while the theme has none it shows a Tabler glyph, as no image is bundled; another product names an absolute URL or a themes-service filename.
+- Labels are operator text and are not translated. Rows are links (`href`), never `onClick` rows.
 
-`Navigation` passes `groups={languageGroup ? [languageGroup] : undefined}` — `undefined` in every
-shipping build, since only one locale ships — and passes `onSettings` unless
-`OverlayFeature.HideSettingsPage` is enabled, so the rendered menu is
-`identity → divider → Settings → Log out` (or `identity → divider → Log out` when the overlay hides
-the settings page). With `OverlayFeature.HideUserMenuIdentity` enabled it is `Settings → Log out`
-(or `Log out` alone). While the client config has onboarding hints, "Reset tour progress" sits
-between the divider and Settings (see "The app offers Reset tour progress").
+#### Scenario: A product link
+- **GIVEN** an application entry with an `https:` `href` that is not Chat's origin
+- **THEN** the menu shows a link row that opens in the same tab
 
-#### Scenario: Desktop order in this app
-- **WHEN** a signed-in user opens the dropdown
-- **THEN** the items are, in order: identity header, a divider, Settings, Log out
+#### Scenario: Links inside the overlay
+- **GIVEN** the chat is embedded through the overlay and an application entry without `opensInNewTab`
+- **THEN** its row has `target="_blank"`
 
-#### Scenario: Empty groups are dropped
-- **GIVEN** a group is supplied whose `options` array is empty
-- **WHEN** the dropdown is rendered
-- **THEN** no item is rendered for that group
+#### Scenario: A help link
+- **GIVEN** a resource entry with an `https:` `href`
+- **THEN** the menu shows a link row with `target="_blank"`
 
-#### Scenario: Settings is omitted when the host offers no handler
-- **GIVEN** a host passes no `onSettings`
-- **WHEN** the dropdown is rendered
-- **THEN** no Settings item appears and Log out immediately follows the divider
+#### Scenario: Invalid entries are dropped
+- **GIVEN** an entry with a `javascript:` `href`, a blank label, or Chat's own origin
+- **THEN** that entry is not shown and the others are
 
-#### Scenario: Hidden identity with no groups drops the divider
-- **GIVEN** a host passes `isIdentityHidden` and no non-empty group
-- **WHEN** the dropdown is rendered
-- **THEN** the items are, in order: Settings (when `onSettings` is passed), Log out, with no divider
+### Requirement: Settings entry
 
-#### Scenario: Hidden identity with groups keeps the divider
-- **GIVEN** a host passes `isIdentityHidden` and one non-empty group
-- **WHEN** the dropdown is rendered
-- **THEN** the items are, in order: the group's submenu, a divider, Settings (when `onSettings` is passed), Log out
+The Chat-actions section SHALL contain a Settings row (`BasicI18nKeys.Settings`, `IconSettings`) that opens the Settings dialog (`SettingsModal`) instead of navigating, unless `OverlayFeature.HideSettingsPage` is on. Closing the dialog returns focus to the trigger.
 
----
+#### Scenario: Settings opens as a dialog
+- **WHEN** the user chooses Settings
+- **THEN** the Settings dialog opens
 
-### Requirement: Host-provided one-shot actions
-
-`UserMenuProps` SHALL accept `actions?: NavigationMenuAction[]`. `NavigationMenuAction`, exported from `libs/navigation-panel/src/index.ts`, SHALL contain `id: string`, `label: string`, `icon?: ReactNode` and `onSelect: () => void`. The host supplies each translated label, optional decorative icon and behavior; the library SHALL NOT perform host-specific persistence, feature gating or integration work. No built-in action label or new app translation key is introduced.
-
-Actions SHALL render as ordinary keyboard-accessible menu items, not submenus or selectable preference rows, with the existing menu typography and colors. They SHALL retain the supplied order and render when `isIdentityHidden` is true. The dropdown SHALL close before calling the selected action's `onSelect` once. Dismissal without selection SHALL NOT invoke any action. Omitted or empty `actions` SHALL leave the existing menu unchanged.
-
-**RTL:** action rows inherit the menu's direction; the host supplies any required mirroring for its optional directional icons. `UserMenu` continues to have no viewport logic or language lookup.
-
-#### Scenario: Actions precede Settings and Log out
-- **GIVEN** a host supplies two actions
-- **WHEN** the menu opens
-- **THEN** the two action items appear in their supplied order after any divider and before Settings and Log out
-
-#### Scenario: Selecting an action closes the menu first
-- **GIVEN** the dropdown is open with a host-provided action
-- **WHEN** the user selects it by pointer or keyboard
-- **THEN** the menu closes before the action callback runs once
-
-#### Scenario: Dismissal does not run an action
-- **GIVEN** the dropdown is open with a host-provided action
-- **WHEN** the user dismisses the menu without selecting an item
-- **THEN** no action callback runs
+#### Scenario: Settings is hidden by the overlay feature
+- **GIVEN** `hide-settings-page` is on
+- **THEN** no Settings row is present
 
 ### Requirement: The app offers Reset tour progress
 
-`SidebarNavigation` SHALL pass `actions` to `UserMenu` with exactly one entry while `useAppConfig().config.onboardingHints` is non-empty, and `undefined` otherwise: `id: 'reset-tour'`, `label: t(NavigationI18nKeys.ResetTour)`, an `IconRefresh` icon (`DIAL_ICON_SIZE.SM`, `stroke={DIAL_KIT_ICON_STROKE}`, `aria-hidden`) and `onSelect: resetOnboardingTour`. The same entry is offered in the desktop sidebar and the mobile drawer.
+`useAccountMenu` SHALL add a row to the menu's Chat-actions section while `useAppConfig().config.onboardingHints` is non-empty, and none otherwise: `id: 'reset-tour'`, `label: t(NavigationI18nKeys.ResetTour)`, an `IconRefresh` icon (`DIAL_ICON_SIZE.MD`, `stroke={DIAL_KIT_ICON_STROKE}`, `aria-hidden`) and `onClick: resetOnboardingTour`. The same row is offered in the desktop sidebar and the mobile drawer.
 
 `resetOnboardingTour` (`apps/chat/src/utils/onboarding-tour-reset.ts`) SHALL write an empty list to the `seenOnboardingHints` local-storage key, logging a warning instead of throwing when the storage is blocked, and SHALL then dispatch `ONBOARDING_TOUR_RESET_EVENT` on `window`. The menu and the tour talk through this event, not through a shared module, because `OnboardingHints` is lazy-loaded and the menu SHALL NOT import it.
 
@@ -122,12 +86,12 @@ i18n keys: `navigation.resetTour`
 #### Scenario: The action is offered while the tour has hints
 - **GIVEN** the client config has at least one onboarding hint
 - **WHEN** a signed-in user opens the dropdown
-- **THEN** "Reset tour progress" appears after the divider and before Settings and Log out
+- **THEN** "Reset tour progress" appears in the Chat-actions section, after Settings
 
 #### Scenario: No tour, no action
 - **GIVEN** the client config has no onboarding hints
 - **WHEN** a signed-in user opens the dropdown
-- **THEN** the menu is unchanged and no "Reset tour progress" item appears
+- **THEN** no "Reset tour progress" row appears
 
 #### Scenario: Selecting it restarts a skipped or closed tour
 - **GIVEN** the user skipped the tour, or closed it with Escape
@@ -139,65 +103,31 @@ i18n keys: `navigation.resetTour`
 - **WHEN** the user selects "Reset tour progress"
 - **THEN** a warning is logged, no error is thrown, and the mounted tour still restarts
 
-### Requirement: User identity header
+### Requirement: Appearance submenu
 
-Unless the host passes `isIdentityHidden`, the first item SHALL be a non-interactive `DropdownItemType.PlainText` row showing `AvatarInitials` built from `profile.shortName` alongside `profile.displayName` rendered through `EllipsisTooltip`, so an over-long name truncates and reveals itself on hover.
+`useAccountMenu` SHALL pass `appearance` to the kit with `label` `t(NavigationI18nKeys.Appearance)` (`navigation.appearance`), the options of `useThemeOptions` (`id` is the theme id), `selectedId` the user's selected theme and `onSelect` `setTheme`, the same hook the Settings Preferences tab writes through. The kit hides the row with fewer than two options. `appearance` SHALL be omitted when `OverlayFeature.HideUserSettings` is on.
 
-`UserMenuProps` SHALL accept `isIdentityHidden?: boolean`, defaulting to `false`. When it is `true`, the identity row SHALL NOT be rendered. The trigger is unaffected: it keeps its avatar, its `Profile` display name, its email tooltip and its accessible name. `UserMenu` does not read overlay features itself. `SidebarNavigation` passes `isIdentityHidden` as `useUiFeature(OverlayFeature.HideUserMenuIdentity)`, in the desktop column and in the mobile drawer.
+#### Scenario: Choosing a theme
+- **WHEN** the user chooses a theme in the Appearance submenu
+- **THEN** `setTheme` is called with its id
 
-#### Scenario: Identity header is not actionable
-- **WHEN** the dropdown is open
-- **THEN** its first row shows the avatar and display name as plain text
-- **AND** the row is not focusable and activating it neither closes the menu nor triggers an action
+#### Scenario: Hidden user settings
+- **GIVEN** `hide-user-settings` is on
+- **THEN** no Appearance row is offered
 
-#### Scenario: Display name truncates with tooltip
-- **WHEN** the user's display name is too long to fit on one line
-- **THEN** the name is truncated with an ellipsis and a tooltip shows the full name on hover
+### Requirement: Choices the menu does not offer
 
-#### Scenario: The host hides the identity header
-- **GIVEN** `UserMenu` renders with `isIdentityHidden`
-- **WHEN** the dropdown is open
-- **THEN** no row shows the avatar initials or the display name
-- **AND** the trigger still shows the avatar (and, for `UserMenuTriggerVariant.Profile`, the display name) and keeps its accessible name
+The menu SHALL NOT offer language or Send-on-Enter submenus: both live only in Settings → Preferences, where the language row appears once a second locale ships. It SHALL NOT show the budget package caption under the name. `OverlayFeature.HideUserMenuIdentity` is deprecated and no longer changes the menu, because the kit always draws its header; the feature name remains accepted so existing overlay hosts keep working (see `ui-feature-toggles`).
 
----
+#### Scenario: Preferences-only choices and the budget caption are absent
+- **WHEN** a signed-in user opens the account menu
+- **THEN** no language or Send-on-Enter submenu is offered
+- **AND** no budget package caption is shown under the user's name
 
-### Requirement: Settings entry
-
-When the host passes `onSettings`, `UserMenu` SHALL render a `settings` item with `IconSettings` (`DIAL_ICON_SIZE.SM`, `aria-hidden`, `stroke={DIAL_KIT_ICON_STROKE}`) and the label `labels.settings`, placed between the divider and Log out.
-
-The host SHALL pass `onSettings` unless `OverlayFeature.HideSettingsPage` is enabled, and its handler SHALL open the Settings dialog (it no longer navigates to `ROUTES.Settings`). `labels.settings` (`t('basic.settings')`) is always passed. The same entry is offered in the desktop sidebar and the mobile drawer.
-
-#### Scenario: Settings navigates to the settings route
-- **GIVEN** `OverlayFeature.HideSettingsPage` is not enabled
-- **WHEN** the user activates the Settings item
-- **THEN** the Settings dialog opens (the scenario's name predates the dialog)
-
-#### Scenario: Settings is hidden by the overlay feature
-- **GIVEN** `OverlayFeature.HideSettingsPage` is enabled
-- **WHEN** the dropdown is rendered
-- **THEN** no Settings item appears
-
-### Requirement: Theme selection is not offered in the user menu
-
-No Theme group SHALL be built. The `TODO` in `useNavigationMenuGroups` that recorded the intent to
-reinstate one from `useThemeOptions` SHALL be **deleted**: the intent is discharged elsewhere, by the
-theme selector in the Settings page's Preferences tab (`settings-preferences-tab`), which is
-`useThemeOptions`' first call site.
-
-The user menu SHALL NOT render a Theme item. `ThemeContext`'s resolved-versus-stored-preference
-behaviour continues to be specified by the theming documentation rather than here.
-
-#### Scenario: No Theme item is present
-- **WHEN** the dropdown is rendered
-- **THEN** no Theme item appears
-
-#### Scenario: The reinstatement TODO no longer exists
-- **WHEN** `useNavigationMenuGroups.tsx` is read
-- **THEN** it carries no `TODO` about building a theme group, because `useThemeOptions` now has a
-  real consumer
-
----
+#### Scenario: The deprecated identity feature leaves the header visible
+- **GIVEN** an overlay host supplies `hide-user-menu-identity` and the account menu is otherwise enabled
+- **WHEN** the user opens the account menu
+- **THEN** the kit's identity header is still shown
 
 ### Requirement: Logout confirmation modal
 
@@ -219,10 +149,12 @@ Confirming SHALL run `performLogout`, which lives in `useLogout` (`apps/chat/src
 
 Cancelling and closing SHALL call `onClose` without logging out.
 
-The Log out entry of `UserMenu` (in `SidebarNavigation`, on desktop and in the mobile drawer) SHALL open this modal only while no builder has unsaved changes (`useUnsavedChanges().hasUnsavedChanges` is `false`). While a builder is dirty, Log out SHALL instead open the shared "Discard unsaved changes?" dialog (see `builder-unsaved-changes-guard`):
+The Log out row of the kit `UserMenu` (in `SidebarNavigation`, on desktop and in the mobile drawer) SHALL open this modal only while no builder has unsaved changes (`useUnsavedChanges().hasUnsavedChanges` is `false`). While a builder is dirty, Log out SHALL instead open the shared "Discard unsaved changes?" dialog (see `builder-unsaved-changes-guard`):
 
 - **Keep editing** cancels the logout.
 - **Discard changes** runs `performLogout` directly, without this modal and without the browser's native unload prompt.
+
+When this modal closes, `SidebarNavigation` SHALL return focus to the menu's trigger through the kit's `triggerRef`.
 
 i18n keys: `auth.logOutConfirmTitle`, `auth.logOutConfirmDescription`, `buttons.logOut`
 
@@ -246,129 +178,3 @@ i18n keys: `auth.logOutConfirmTitle`, `auth.logOutConfirmDescription`, `buttons.
 #### Scenario: Unsaved builder changes are asked about first
 - **WHEN** a builder has unsaved changes and the user activates Log out
 - **THEN** the "Discard unsaved changes?" dialog opens instead of this modal; Keep editing leaves the user signed in, and Discard changes logs out without opening this modal
-
-### Requirement: Profile and compact trigger variants
-
-`UserMenu` SHALL accept `triggerVariant?: UserMenuTriggerVariant`. The string enum has the members `Avatar = 'avatar'` (default), `Profile = 'profile'` and `Compact = 'compact'`.
-
-`UserMenu` SHALL also accept an optional `caption?: string`: a host-resolved secondary line, for example the package the user picked. The lib does not know what the text means.
-
-The `Profile` trigger SHALL render:
-- the `UserAvatar`;
-- `profile.displayName`, truncated with an ellipsis tooltip when it overflows;
-- when `caption` is a non-empty string, the caption on a second line under the name, also truncated with an ellipsis tooltip when it overflows. Its color comes from a new `UserMenuColors.captionText` field (CSS variable with a `var(--text-secondary, …)` fallback). Its type class comes from a new `UserMenuTypography.captionClassName` field, defaulting to the kit's `dial-tiny-text`, one step below the name, as in the mockup. Both fields are listed in the lib README;
-- a chevron that points up while the dropdown is open and down otherwise. It is decorative and `aria-hidden`; the open state is exposed by the trigger's `aria-expanded`.
-
-The `Compact` and `Avatar` triggers SHALL ignore `caption`. The `Compact` trigger SHALL render the `UserAvatar` alone in a 40px pill, without the 60px square wrapper of the `Avatar` trigger.
-
-Both SHALL keep the email tooltip and dropdown items of the `Avatar` trigger, and open the dropdown with `placement="top-start"`. `Compact` SHALL keep `aria-label={labels.trigger}`. `Profile` SHALL carry no `aria-label`. Its accessible name is the visible `profile.displayName`, then the `caption` when present, then `labels.trigger` as visually hidden text. Its avatar has an empty `alt`, so the name a voice-control user reads off the screen activates it (WCAG 2.5.3). `UserMenuTriggerVariant` SHALL be exported from `@epam/ai-dial-navigation-panel`.
-
-**RTL:** the trigger lays out with logical properties, so the name and caption follow the avatar in reading order and align to the start edge. The chevron is vertical and is not mirrored.
-
-#### Scenario: Expanded sidebar footer shows the user's name
-
-- **WHEN** `UserMenu` renders with `triggerVariant={UserMenuTriggerVariant.Profile}` for a user whose display name is "Natalia Sudko"
-- **THEN** the trigger shows the avatar and "Natalia Sudko", and its accessible name is "Natalia Sudko" followed by `t('auth.signedInAs', { email })`
-
-#### Scenario: Caption under the name
-
-- **WHEN** the `Profile` trigger renders for "Alex Doe" with `caption="Team A"`
-- **THEN** "Team A" is shown under "Alex Doe", and the accessible name is "Alex Doe", "Team A", then the signed-in-as text
-
-#### Scenario: Long caption truncates
-
-- **WHEN** the caption does not fit the trigger width
-- **THEN** it ends in an ellipsis and its full text is shown in a tooltip
-
-#### Scenario: Empty caption renders no line
-
-- **WHEN** `caption` is omitted or `""`
-- **THEN** the trigger renders exactly as before
-
-#### Scenario: Collapsed sidebar footer shows the avatar alone
-
-- **WHEN** `UserMenu` renders with `triggerVariant={UserMenuTriggerVariant.Compact}`
-- **THEN** the trigger shows only the avatar, its accessible name is still `t('auth.signedInAs', { email })`, and the dropdown opens at the start edge
-
-#### Scenario: Default trigger is unchanged
-
-- **WHEN** `UserMenu` renders without `triggerVariant`
-- **THEN** it renders the avatar-only trigger with `placement="top-end"`, exactly as before
-
-### Requirement: Preference groups are built by the app and passed by the sidebar
-
-The submenus in the dropdown SHALL NOT be built by `UserMenu`. `useNavigationMenuGroups`
-(`apps/chat/src/hooks/navigation/useNavigationMenuGroups.tsx`) builds them as `NavigationMenuGroup`
-values — `{ id, label, icon, options }`, each option carrying `{ id, label, isActive, onSelect }` —
-and `SidebarNavigation` passes them to the menu.
-
-`useNavigationMenuGroups` SHALL return two fields:
-
-- `languageGroup?` (`id: 'language'`, `IconLanguage`, label `t('settings.language')`) — one option
-  per entry of `SUPPORTED_LANGUAGES`, selecting one calls `changeLanguage(code)`. Built only when
-  `SUPPORTED_LANGUAGES.length > 1` **and** `OverlayFeature.HideUserSettings` is off. `SidebarNavigation`
-  passes it to the user menu at every width.
-- `keyboardGroup?` (`id: 'keyboard-shortcuts'`, `IconKeyboard`) — the send-on-Enter picker for the
-  **mobile drawer's menu**, suppressed by `OverlayFeature.HideUserSettings` or
-  `OverlayFeature.HideKeyboardShortcuts`. `SidebarNavigation` passes `[languageGroup, keyboardGroup]`
-  (those that exist) on a mobile viewport and `[languageGroup]` on desktop.
-
-The locale picker is therefore offered on **two** surfaces — this menu and the Preferences fields —
-while theme and "Default agent for new chats" are offered only in the Preferences fields. Both language surfaces
-write through the same `useLanguage().changeLanguage`, so they cannot disagree; the duplication is
-deliberate, so that a multi-locale deployment keeps the quick picker it has always had.
-
-Since `SUPPORTED_LANGUAGES` holds one entry today, `languageGroup` is `undefined` in every shipping
-build and the rendered menu is `identity → divider → Settings → Log out`. The field stays wired so
-the group appears the moment a second locale is registered.
-
-The `settingsPageEnabled` gating that briefly conditioned these fields is removed along with the
-flag; neither field is gated on it.
-
-The active option of a group SHALL be visually indicated from its `isActive` flag: in the
-`UserMenu` dropdown each option is rendered with `mark: MenuItemMark.Check` and
-`checked: option.isActive` (a trailing check announced as a radio item).
-
-i18n keys: `settings.language`, `settings.keyboardShortcuts`, `settings.shortcutEnter`,
-`settings.shortcutMetaEnter`
-
-#### Scenario: The user menu offers no submenus while one locale ships
-- **GIVEN** `SUPPORTED_LANGUAGES` holds a single entry — the shipping state
-- **WHEN** a signed-in user opens the `UserMenu` dropdown
-- **THEN** no Language, Keyboard shortcuts, or Theme item appears, and the items are
-  `identity → divider → Settings → Log out`
-
-#### Scenario: The user menu offers the language group once a second locale is registered
-- **GIVEN** `SUPPORTED_LANGUAGES` holds two or more entries
-- **WHEN** a signed-in user opens the `UserMenu` dropdown
-- **THEN** a Language item appears above the divider, with one option per entry
-
-#### Scenario: The mobile drawer's menu has the keyboard group
-- **WHEN** a signed-in user opens the `UserMenu` dropdown in the mobile drawer
-- **THEN** a Keyboard shortcuts item is present with its two options
-
-#### Scenario: The desktop menu has no keyboard group
-- **WHEN** a signed-in user opens the `UserMenu` dropdown in the desktop sidebar
-- **THEN** no Keyboard shortcuts item appears — the Preferences fields are its only surface there
-
-#### Scenario: Selecting a shortcut option persists it
-- **WHEN** the user activates a keyboard-shortcut option in the drawer's menu
-- **THEN** `setPreference` is called with the corresponding `SendOnEnter` value and the chat input
-  reflects the new shortcut immediately
-
-#### Scenario: Platform-aware modifier key label
-- **WHEN** the user is on macOS
-- **THEN** the meta option's label interpolates the Command symbol as its modifier
-- **WHEN** the user is on Windows or Linux
-- **THEN** it interpolates `Ctrl`
-
-#### Scenario: Hiding user settings removes both groups
-- **GIVEN** `OverlayFeature.HideUserSettings` is enabled
-- **WHEN** navigation renders
-- **THEN** both `languageGroup` and `keyboardGroup` are `undefined`; no Language item appears in the
-  menu and the drawer's menu offers no Keyboard shortcuts item
-
-#### Scenario: Hiding keyboard shortcuts leaves the language group alone
-- **GIVEN** `OverlayFeature.HideKeyboardShortcuts` is enabled and two or more locales are registered
-- **WHEN** navigation renders
-- **THEN** `keyboardGroup` is `undefined` and `languageGroup` is still built

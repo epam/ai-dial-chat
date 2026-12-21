@@ -3,11 +3,13 @@
 ## Purpose
 
 Decomposition of `CatalogView.tsx` into focused sub-hooks, each owning exactly one concern's state, memoized derivations, and backend calls — preserving the component's public contract, error-handling behavior, and memoization dependencies.
+
 ## Requirements
+
 ### Requirement: Sub-hook ownership map
 `CatalogView.tsx` SHALL be composed from nine focused hooks, each owning exactly one concern's state, memoized derivations, and backend calls, with no concern's state or handler duplicated across two hooks. Seven live in the app (`apps/chat/src/hooks/`); two (`useCatalogToolsetCredentials`, `useCatalogEditNavigation`) live in `libs/chat-hooks/src/catalog/` behind an injected-adapter contract (labels, notification callback, and — for `useCatalogEditNavigation` — an editor-route URL-builder adapter) to keep them free of app-owned i18n keys, routing, and server-api imports, per the library isolation rule:
 
-- `useCatalogItems` (`apps/chat/src/hooks/`) SHALL own: `quickAppSchemaId`, `runnerSchemaIds`, `quickAppDeploymentIds`, the label memos (`promptOverviewLabels`, `skillOverviewLabels`, `deploymentLimitsLabels`), `catalogDetailsApi`, `combinedSkills`, the `useCatalogItemDetails` call (`onFetchDetails`, `onLoadContentFile`, `onLoadSkillDetailsFile`), `catalogItems`, `visibleCatalogItems`, `reconciledFilterTopics`, `reconciledFolderSelection`, `availableTabIds`, and `favorites`.
+- `useCatalogItems` (`apps/chat/src/hooks/`) SHALL own: `quickAppSchemaId`, `runnerSchemaIds`, the label memos (`promptOverviewLabels`, `skillOverviewLabels`, `deploymentLimitsLabels`), `catalogDetailsApi`, `combinedSkills`, the `useCatalogItemDetails` call (`onFetchDetails`, `onLoadContentFile`, `onLoadSkillDetailsFile`), `catalogItems`, `visibleCatalogItems`, `reconciledFilterTopics`, `reconciledFolderSelection`, `availableTabIds`, and `favorites`.
 - `useCatalogToolsetCredentials` (`libs/chat-hooks/src/catalog/`) SHALL own: `getLevelStatus`, `showLoginSuccess`, `showLogoutSuccess`, `handleLogin`, `handleLogout` (including its `useToolsetLogin` call), and `handleRepair`.
 - `useCatalogPublishing` (`apps/chat/src/hooks/`) SHALL own: `getPublishHistory`, `getPublishDependencies`, `handlePublish`, `handleFetchExistingRules`, `handlePublishDirectly`, `handleUnpublish`, `handlePublishSuccess`, `handlePublishError`, `checkTargetExists`, `isTargetTakenError`, `isPublishVisible`, `isUnpublishVisible`.
 - `useCatalogSharing` (`apps/chat/src/hooks/`) SHALL own: `isShareVisible`, `isUnshareVisible`, `isRevokeShareVisible`, `handleUnshare`, `handleRevokeShare`, `handleFetchRecipientsCount`.
@@ -75,4 +77,3 @@ Each extracted `useCallback`/`useMemo` SHALL keep the same dependency array (adj
 #### Scenario: Labels change with the language
 - **WHEN** the active language changes and `t` changes identity
 - **THEN** `useCatalogViewLabels` SHALL return new `titles` and `detailsTexts` objects whose strings come from the new language
-

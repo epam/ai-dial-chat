@@ -105,8 +105,8 @@ describe('LogoutConfirmationModal', () => {
       refresh: vi.fn(),
       reset: resetMock,
     } as ReturnType<typeof useUser>);
-    window.sessionStorage.setItem('conversationDrafts:alice', '{}');
-    window.sessionStorage.setItem('conversationDrafts:bob', '{}');
+    window.sessionStorage.setItem('conversationDrafts:v2:alice', '{}');
+    window.sessionStorage.setItem('conversationDrafts:v2:bob', '{}');
     render(<LogoutConfirmationModal isOpen onClose={vi.fn()} />);
 
     await userEvent.click(
@@ -115,9 +115,11 @@ describe('LogoutConfirmationModal', () => {
 
     await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalledWith('/login'));
     expect(
-      window.sessionStorage.getItem('conversationDrafts:alice'),
+      window.sessionStorage.getItem('conversationDrafts:v2:alice'),
     ).toBeNull();
-    expect(window.sessionStorage.getItem('conversationDrafts:bob')).toBe('{}');
+    expect(window.sessionStorage.getItem('conversationDrafts:v2:bob')).toBe(
+      '{}',
+    );
     window.sessionStorage.clear();
   });
 

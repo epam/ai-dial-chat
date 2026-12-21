@@ -7,6 +7,10 @@ import {
   RequestStatus,
   type Attachment,
 } from '@epam/ai-dial-chat-shared';
+import {
+  ContextFileRejection,
+  type ProjectCreateFormLabels,
+} from '@epam/ai-dial-projects';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -62,7 +66,7 @@ vi.mock('../../../hooks/attachment/useAttachmentCanvasResolvers', async () => {
 
 interface FakeFormProps {
   values: { name: string; instructions: string };
-  errors: { name?: string; context?: string };
+  errors: { name?: string; context?: string; contextFileName?: string };
   onFieldChange: (field: string, value: string) => void;
   contextFiles: Attachment[];
   onContextFilesChange: (files: Attachment[]) => void;
@@ -80,7 +84,7 @@ interface FakeFormProps {
   onCancel: () => void;
   onSubmit: () => void;
   isSubmitting?: boolean;
-  labels: { title: string };
+  labels: Pick<ProjectCreateFormLabels, 'title' | 'fileRejections'>;
 }
 
 const formProps: { current?: FakeFormProps } = {};
@@ -215,6 +219,17 @@ describe('ProjectCreatePage', () => {
     });
   });
 
+  it('names the file in a content rejection message', () => {
+    renderAtRoute();
+
+    const message =
+      formProps.current?.labels.fileRejections[
+        ContextFileRejection.InvalidContent
+      ]?.('bad.pdf');
+
+    expect(message).toContain(ProjectsI18nKeys.CreateErrorInvalidContent);
+  });
+
   it('refines the instructions with the project purpose', async () => {
     vi.mocked(refineText).mockResolvedValue('Refined');
     renderAtRoute();
@@ -333,6 +348,30 @@ describe('ProjectCreatePage', () => {
     expect(formProps.current?.errors.context).toBe(
       ProjectsI18nKeys.CreateErrorFilesRejected,
     );
+    expect(formProps.current?.errors.contextFileName).toBeUndefined();
+  });
+
+  it('names the file a server rejection is about', async () => {
+    vi.mocked(createProject).mockRejectedValue(
+      responseError(400, {
+        statusCode: 400,
+        error: 'Bad Request',
+        code: 'unsupported-file-type',
+        field: 'bad.pdf',
+        message: 'Unsupported context file type: bad.pdf',
+      }),
+    );
+    renderAtRoute();
+    typeName('Handbook');
+    await userEvent.click(screen.getByRole('button', { name: 'add file' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'create' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      ProjectsI18nKeys.CreateErrorInvalidContent,
+    );
+    expect(formProps.current?.errors.contextFileName).toBe('bad.pdf');
+    expect(showNotificationMock).not.toHaveBeenCalled();
   });
 
   it('shows a toast for an upstream failure and keeps the draft', async () => {

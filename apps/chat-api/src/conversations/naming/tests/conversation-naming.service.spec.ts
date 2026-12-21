@@ -226,7 +226,7 @@ describe('ConversationNamingService', () => {
   });
 
   it("carries the caller's viewed version of a project chat over its display-name write", async () => {
-    const locator = 'projects/a1b2c3/q4/conversations/gpt-4o__Hello__1';
+    const locator = 'projects/a1b2c3/q4/.conversations/gpt-4o__Hello__1';
     mockConversationPersistence.readConversationWithEtag
       .mockResolvedValueOnce({
         conversation: makeConversation({ name: 'Hello' }),

@@ -2,6 +2,7 @@ import { EntityHeader, mergeClasses } from '@epam/ai-dial-chat-shared';
 import { DIAL_ICON_SIZE, DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';
 import { IconBuildingCommunity, IconUser } from '@tabler/icons-react';
 import type { FC } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../../../constants/catalog-layout';
 import type { CatalogItem } from '../../../../models/catalog-item';
 import type {
   ItemDetailsStyles,
@@ -94,14 +95,19 @@ export const CredentialsManagementPanel: FC<
   return (
     <div className="flex flex-col">
       {/* Padding matches Figma's "Identity" section (px-24 py-16) — a separate section from the description/rows below, not one contiguous gap. */}
-      <div className="px-6 py-4">
+      <div className={mergeClasses(DETAILS_PADDING_INLINE_CLASS, 'py-4')}>
         {/* Background matches the Publish flow's agent summary card (`bg-layer-sunken`), not the shared InfoCard's info/danger tint — this is a neutral identity chip, not a warning. */}
         <div className={mergeClasses('rounded-xl p-3', styles.surface)}>
           <EntityHeader item={item} iconSize={40} hasFeaturedTag={false} />
         </div>
       </div>
       {/* Padding and gap match Figma's "Authorisation" section (px-24 py-16, gap-20). */}
-      <div className="flex flex-col gap-5 px-6 py-4">
+      <div
+        className={mergeClasses(
+          'flex flex-col gap-5 py-4',
+          DETAILS_PADDING_INLINE_CLASS,
+        )}
+      >
         <span
           className={mergeClasses(
             credentialsDescriptionClassName,

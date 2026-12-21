@@ -36,6 +36,8 @@ class RejectingSessionGuard implements CanActivate {
 
 const SESSIONS_PATH = '/api/v1/user/usage/sessions';
 const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+/* The sessions rollup's schema read: `404`, the caller has none. */
+const ROLLUP_SCHEMA_PATH = '/v1/queries/entities/schema/user_sessions_daily';
 const QUERY_PATH = '/v1/queries/execute';
 const BUDGET_QUERY = 'costObject=engineering&policy=policies%2Fcompany%2Fpro';
 
@@ -100,14 +102,19 @@ const SCHEMA = ok({
     { name: 'usage_client_identity.client_type' },
     { name: 'trace_id' },
     { name: 'deployment_price' },
+    { name: 'event_kind' },
+    { name: 'success' },
+    { name: 'deployment' },
     { name: 'budget_cost_object' },
     { name: 'budget_policy' },
     { name: 'budget_outcome' },
+    { name: 'budget_assignment' },
   ],
 });
 
 /* A caller with one Codex session on the Monday of the week. */
 const adas = (recorded: RecordedRequest): FakeResponse => {
+  if (recorded.path === ROLLUP_SCHEMA_PATH) return { status: 404 };
   if (recorded.path === SCHEMA_PATH) return SCHEMA;
   const groupBy = (recorded.body as { group_by: string[] }).group_by;
   const [group] = groupBy;
@@ -195,6 +202,18 @@ describe('UserUsageSessionsController (integration)', () => {
         `?period=today&costObject=eng&policy=${'p'.repeat(1025)}`,
       ],
       ['a repeated policy', '?period=today&costObject=eng&policy=a&policy=b'],
+      ['an empty budget', '?period=today&budget='],
+      ['an over-long budget', `?period=today&budget=${'b'.repeat(1025)}`],
+      ['a repeated budget', '?period=today&budget=eng%2Fa&budget=eng%2Fb'],
+      [
+        'a budget with a cost object',
+        '?period=today&budget=eng%2Fa&costObject=eng',
+      ],
+      ['a budget with a policy', '?period=today&budget=eng%2Fa&policy=p'],
+      [
+        'a budget with a cost object and a policy',
+        '?period=today&budget=eng%2Fa&costObject=eng&policy=p',
+      ],
       ['a search parameter', '?period=week&search=abc'],
       ['an offset parameter', '?period=week&offset=100'],
     ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
@@ -221,6 +240,11 @@ describe('UserUsageSessionsController (integration)', () => {
         ['an empty date', '?date='],
         ['a repeated date', '?date=2026-12-08&date=2026-12-09'],
         ['a date with a cost object alone', '?date=2026-12-08&costObject=eng'],
+        ['a date with an empty budget', '?date=2026-12-08&budget='],
+        [
+          'a date with a budget, a cost object and a policy',
+          '?date=2026-12-08&budget=eng%2Fa&costObject=eng&policy=p',
+        ],
       ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
         await request(app?.getHttpServer())
           .get(`${SESSIONS_PATH}${query}`)
@@ -296,7 +320,8 @@ describe('UserUsageSessionsController (integration)', () => {
       ],
       truncated: false,
     });
-    expect(analytics.requests).toHaveLength(5);
+    /* The rollup schema read (404), the log schema read and four queries. */
+    expect(analytics.requests).toHaveLength(6);
     for (const recorded of analytics.requests) {
       expect(recorded.headers.authorization).toBe('Bearer test-access-token');
     }
@@ -375,6 +400,32 @@ describe('UserUsageSessionsController (integration)', () => {
     }
   });
 
+  it.each(['period=week', 'date=2026-11-30'])(
+    'passes the budget instance of a %s request to every query and echoes it',
+    async (span) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+      configureAnalytics(analytics.url);
+      app = await buildApp();
+
+      const response = await request(app.getHttpServer())
+        .get(`${SESSIONS_PATH}?${span}&budget=engineering%2Falice`)
+        .expect(200);
+
+      expect(response.body.available).toBe(true);
+      expect(response.body.budget).toEqual({ budget: 'engineering/alice' });
+      const queries = analytics.requests.filter(
+        (recorded) => recorded.path === QUERY_PATH,
+      );
+      expect(queries).toHaveLength(4);
+      for (const recorded of queries) {
+        expect(JSON.stringify(recorded.body)).toContain(
+          '"value":"engineering/alice"',
+        );
+      }
+    },
+  );
+
   it('passes the budget to every query and echoes it', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
@@ -417,11 +468,12 @@ describe('UserUsageSessionsController (integration)', () => {
   });
 
   it('answers sessions_unsupported with no-store when ADAS has no session columns', async () => {
-    analytics.setHandler((recorded) =>
-      recorded.path === SCHEMA_PATH
+    analytics.setHandler((recorded) => {
+      if (recorded.path === ROLLUP_SCHEMA_PATH) return { status: 404 };
+      return recorded.path === SCHEMA_PATH
         ? ok({ fields: [{ name: 'deployment' }] })
-        : { status: 500 },
-    );
+        : { status: 500 };
+    });
     configureAnalytics(analytics.url);
     app = await buildApp();
 
@@ -435,6 +487,7 @@ describe('UserUsageSessionsController (integration)', () => {
     });
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+      ROLLUP_SCHEMA_PATH,
       SCHEMA_PATH,
     ]);
   });

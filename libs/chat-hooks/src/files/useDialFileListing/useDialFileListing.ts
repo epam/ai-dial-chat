@@ -137,7 +137,7 @@ export interface UseDialFileListingResult {
     created: CreateFolderResponseDto,
     inheritedPermissions?: string[],
   ) => void;
-  /** Forces the listing effect to re-fetch the currently browsed folder. */
+  /** Forces the listing effect to re-fetch the currently browsed folder and re-runs the active search, if any. */
   bumpRetry: () => void;
   /**
    * Drops the named root rows from the Shared tab's cached listing, so an
@@ -219,6 +219,8 @@ export const useDialFileListing = ({
   const [searchResults, setSearchResults] = useState<DialFile[] | null>(null);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchCancelRef = useRef<(() => void) | null>(null);
+  /** Re-runs the search whose results are on screen in its own tab and folder scope, `null` when none can be re-run. */
+  const rerunSearchRef = useRef<(() => void) | null>(null);
   const expandingApiPathsRef = useRef<Set<string>>(new Set());
   /*
    * Folder api paths whose last expand fetch failed — excluded from auto-retry
@@ -251,14 +253,6 @@ export const useDialFileListing = ({
     erroredApiPathsRef.current = new Set();
     setFolderPopupLoadingPaths(new Set());
     setFolderPopupPaths(new Set());
-    if (searchDebounceRef.current != null) {
-      clearTimeout(searchDebounceRef.current);
-      searchDebounceRef.current = null;
-    }
-    searchCancelRef.current?.();
-    searchCancelRef.current = null;
-    setSearchResults(null);
-    setIsSearching(false);
     setExpandedPaths(new Set());
     /*
      * The cache was just emptied, but a session change that keeps `activeTab`,
@@ -267,15 +261,6 @@ export const useDialFileListing = ({
      */
     setRetryCounter((c) => c + 1);
   }, [sessionId]);
-
-  useEffect(() => {
-    return () => {
-      if (searchDebounceRef.current != null) {
-        clearTimeout(searchDebounceRef.current);
-      }
-      searchCancelRef.current?.();
-    };
-  }, []);
 
   /* Fires on mount for every variant (including Standalone) because
    * `folderPath` initializes to `''` above — no separate mount-effect is
@@ -470,11 +455,72 @@ export const useDialFileListing = ({
     [rootLabel],
   );
 
+  /**
+   * Fetches the unfiltered recursive listing under `searchFolderPath` into `searchResults`.
+   * A refresh keeps the results already shown on failure instead of showing an empty list.
+   * @param searchFolderPath - bucket-relative folder the search is scoped to
+   * @param isRefresh - true when re-running an active search; on failure the shown results are kept if there are any
+   */
+  const loadSearchResults = useCallback(
+    (searchFolderPath: string, isRefresh: boolean) => {
+      searchCancelRef.current?.();
+      let cancelled = false;
+      searchCancelRef.current = () => {
+        cancelled = true;
+      };
+      setIsSearching(true);
+      const runSearch = async (): Promise<void> => {
+        try {
+          const { items: searchItems } = await fetchForSearch(
+            filesApi,
+            activeTab,
+            bucket,
+            searchFolderPath,
+            sharedRootMetaRef.current,
+          );
+          if (cancelled) return;
+          const scope =
+            activeTab === DialFileManagerTabs.Shared
+              ? buildSharedSearchScope(
+                  rootLabel,
+                  searchFolderPath,
+                  sharedRootMetaRef.current,
+                )
+              : undefined;
+          setSearchResults(
+            searchItems.map((item) =>
+              mapSearchItem(item, item.bucket ?? bucket, rootLabel, scope),
+            ),
+          );
+        } catch {
+          if (!cancelled) {
+            setSearchResults((previous) =>
+              isRefresh && previous != null ? previous : [],
+            );
+            if (isRefresh) {
+              onNotification?.({
+                variant: NotificationVariant.Error,
+                reason: FileManagerNotificationReason.FolderLoadFailed,
+              });
+            }
+          }
+        } finally {
+          if (!cancelled) setIsSearching(false);
+        }
+      };
+      void runSearch();
+    },
+    [activeTab, bucket, filesApi, onNotification, rootLabel],
+  );
+
   const retry = useCallback(() => {
     setRetryCounter((c) => c + 1);
   }, []);
 
-  const bumpRetry = retry;
+  const bumpRetry = useCallback(() => {
+    retry();
+    rerunSearchRef.current?.();
+  }, [retry]);
 
   const invalidateFolders = useCallback(
     (apiPaths: string[]) => {
@@ -597,6 +643,10 @@ export const useDialFileListing = ({
         prev?.filter(
           (id) => !names.some((name) => id === `/${rootLabel}/${name}`),
         ),
+      );
+      /* A Shared root search lists the root items only, so a name identifies the removed row. */
+      setSearchResults(
+        (prev) => prev?.filter((file) => !removed.has(file.name)) ?? null,
       );
     },
     [rootLabel],
@@ -760,9 +810,16 @@ export const useDialFileListing = ({
     }
     searchCancelRef.current?.();
     searchCancelRef.current = null;
+    rerunSearchRef.current = null;
     setSearchResults(null);
     setIsSearching(false);
   }, []);
+
+  /* A search ends when its folder, the session or `isActive` changes, and on unmount. */
+  useEffect(
+    () => clearSearchResults,
+    [folderPath, isActive, sessionId, clearSearchResults],
+  );
 
   const onSearchFiles = useCallback(
     (_folder: string, query: string) => {
@@ -779,8 +836,7 @@ export const useDialFileListing = ({
       searchCancelRef.current = null;
 
       if (!query.trim()) {
-        setSearchResults(null);
-        setIsSearching(false);
+        clearSearchResults();
         return;
       }
       /*
@@ -808,44 +864,20 @@ export const useDialFileListing = ({
           return;
         }
 
-        let cancelled = false;
-        searchCancelRef.current = () => {
-          cancelled = true;
-        };
-        setIsSearching(true);
-        const runSearch = async (): Promise<void> => {
-          try {
-            const { items: searchItems } = await fetchForSearch(
-              filesApi,
-              activeTab,
-              bucket,
-              folderPath,
-              sharedRootMetaRef.current,
-            );
-            if (cancelled) return;
-            const scope =
-              activeTab === DialFileManagerTabs.Shared
-                ? buildSharedSearchScope(
-                    rootLabel,
-                    folderPath,
-                    sharedRootMetaRef.current,
-                  )
-                : undefined;
-            setSearchResults(
-              searchItems.map((item) =>
-                mapSearchItem(item, item.bucket ?? bucket, rootLabel, scope),
-              ),
-            );
-          } catch {
-            if (!cancelled) setSearchResults([]);
-          } finally {
-            if (!cancelled) setIsSearching(false);
-          }
-        };
-        void runSearch();
+        rerunSearchRef.current = () => loadSearchResults(folderPath, true);
+        loadSearchResults(folderPath, false);
       }, 300);
     },
-    [activeTab, bucket, cache, filesApi, folderPath, isActive, rootLabel],
+    [
+      activeTab,
+      bucket,
+      cache,
+      clearSearchResults,
+      folderPath,
+      isActive,
+      loadSearchResults,
+      rootLabel,
+    ],
   );
 
   const path = folderPath ? `/${rootLabel}/${folderPath}` : `/${rootLabel}`;

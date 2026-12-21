@@ -6,7 +6,8 @@
  *
  *   node .claude/skills/ui-kit-review/scan-diff.mjs              # working tree vs HEAD
  *   node .claude/skills/ui-kit-review/scan-diff.mjs --base origin/development
- *   node .claude/skills/ui-kit-review/scan-diff.mjs --pr 1234    # needs `gh`
+ *   node .claude/skills/ui-kit-review/scan-diff.mjs --base origin/development --head <rev>
+ *   node .claude/skills/ui-kit-review/scan-diff.mjs --pr 1234    # needs `gh`; fetches the PR head
  *   node .claude/skills/ui-kit-review/scan-diff.mjs --all        # every tracked file at HEAD
  */
 import { execFileSync } from 'node:child_process';
@@ -208,17 +209,40 @@ const readKitTypography = () => {
 };
 
 const parseArgs = (argv) => {
-  const args = { base: null, pr: null, all: false };
+  const args = { base: null, head: null, pr: null, all: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--base') args.base = argv[(i += 1)];
+    else if (argv[i] === '--head') args.head = argv[(i += 1)];
     else if (argv[i] === '--pr') args.pr = argv[(i += 1)];
     else if (argv[i] === '--all') args.all = true;
   }
   return args;
 };
 
-const readDiff = ({ base, pr, all }) => {
-  const options = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 };
+const GIT_OPTIONS = { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 };
+
+/* A PR is scanned as `--base origin/<base> --head <head sha>`: `gh` names the
+   two refs and `git fetch` brings the head commit in, so the loading checks
+   read unchanged lines at the PR head exactly as `--base` reads them at HEAD. */
+const resolvePullRequest = (args) => {
+  if (!args.pr) return args;
+  const { baseRefName, headRefOid } = JSON.parse(
+    execFileSync(
+      'gh',
+      ['pr', 'view', args.pr, '--json', 'baseRefName,headRefOid'],
+      GIT_OPTIONS,
+    ),
+  );
+  execFileSync(
+    'git',
+    ['fetch', '--quiet', 'origin', baseRefName, `pull/${args.pr}/head`],
+    { ...GIT_OPTIONS, stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  return { ...args, base: `origin/${baseRefName}`, head: headRefOid };
+};
+
+const readDiff = ({ base, head, all }) => {
+  const options = GIT_OPTIONS;
   if (all) {
     /* HEAD against the empty tree reports every tracked line as added. */
     const emptyTree = execFileSync(
@@ -232,10 +256,7 @@ const readDiff = ({ base, pr, all }) => {
       options,
     );
   }
-  if (pr) {
-    return execFileSync('gh', ['pr', 'diff', pr], options);
-  }
-  const range = base ? [`${base}...HEAD`] : ['HEAD'];
+  const range = base ? [`${base}...${head ?? 'HEAD'}`] : ['HEAD'];
   return execFileSync('git', ['diff', '--unified=0', ...range], options);
 };
 
@@ -260,18 +281,26 @@ const LOADING_GATE_RE =
 /* `if (isLoading) { return … }` earlier in the same render gates what follows. */
 const LOADING_EARLY_RETURN_RE =
   /if\s*\([^)]*\b(?:is\w*(?:Loading|Fetching|Pending)\w*|showSkeleton|showPlaceholder)\b[^)]*\)\s*\{?\s*return\b/;
+/* Loading states that skip the skeleton (`.claude/rules/loading-skeleton.md`). */
+const LOADING_WORD_RE = /\bis\w*(?:Loading|Fetching|Pending)\w*\b|\bloading\b/;
+/* A timed skeleton within 60 lines usually belongs to the same surface. */
+const TIMED_SKELETON_RE = /\buseSkeletonTiming\b|\bSkeletonShimmer\b/;
+const NOTHING_WHILE_LOADING_RE =
+  /\bif\s*\(\s*(?:props\.)?is\w*Loading\w*\s*\)\s*\{?\s*return\s+null\b|\bis\w*Loading\w*\s*\?\s*null\b|!\s*(?:props\.)?is\w*Loading\w*\s*&&\s*[(<]/;
+const OVERLAY_RE =
+  /<(?:Dropdown|Popup|BottomSheet|Popover|Menu)\b|\brenderOverlay\b/;
+const SKELETON_SHORTCUT_RE = /\b(?:paragraph|showTitle|avatar|color)=/;
 
 /* Returns a reader for whole files at the revision the diff's `+` lines come
    from, so a check can read the unchanged lines around an added one at the
-   same line numbers: the working tree for the default diff, `HEAD` for
-   `--base` and `--all`, and nothing for `--pr` (its head is not checked out). */
-const createFileReader = ({ base, pr, all }) => {
+   same line numbers: the working tree for the default diff, `--head` (the
+   fetched PR head under `--pr`, otherwise `HEAD`) for `--base` and `--all`. */
+const createFileReader = ({ base, head, all }) => {
   const cache = new Map();
   const read = (path) => {
-    if (pr) return null;
     if (base || all) {
       try {
-        return execFileSync('git', ['show', `HEAD:${path}`], {
+        return execFileSync('git', ['show', `${head ?? 'HEAD'}:${path}`], {
           encoding: 'utf8',
           maxBuffer: 64 * 1024 * 1024,
           stdio: ['ignore', 'pipe', 'ignore'],
@@ -384,20 +413,63 @@ const scan = (diff, typography, readFileLines) => {
 
     if (isSpec) continue;
 
-    /* Unchanged lines count too: the gate may sit outside the hunk. The file
-       is read only for a line that names an empty state. */
-    if (lastGateHit !== `${path}:${line - 1}` && EMPTY_STATE_RE.test(text)) {
+    /* Unchanged lines count too: a gate or a timed skeleton may sit outside
+       the hunk. The file is read only for a line a loading check looks at. */
+    const fileWindow = (from, to) => {
       const fileLines = readFileLines(path);
-      const fileWindow = (from, to) =>
-        fileLines
-          ? fileLines.slice(Math.max(0, line - 1 + from), line + to).join('\n')
-          : nearby(from, to + 1);
-      const wholeFile = fileLines ? fileLines.join('\n') : nearby(-40, 40);
+      return fileLines
+        ? fileLines.slice(Math.max(0, line - 1 + from), line + to).join('\n')
+        : nearby(from, to + 1);
+    };
+    const wholeFile = () => readFileLines(path)?.join('\n') ?? nearby(-40, 40);
+    const isNearTimedSkeleton = () =>
+      TIMED_SKELETON_RE.test(fileWindow(-60, 60));
+
+    if (
+      /<Spinner\b/.test(text) &&
+      LOADING_WORD_RE.test(fileWindow(-8, 8)) &&
+      !isNearTimedSkeleton()
+    ) {
+      add(
+        'spinner-for-loading',
+        'Spinner beside loading state — a skeleton when it replaces server data; keep it for action progress (submit, upload, refresh button), a whole-route load or a viewer boot',
+        entry,
+      );
+    }
+
+    if (NOTHING_WHILE_LOADING_RE.test(text) && !isNearTimedSkeleton()) {
+      add(
+        'nothing-while-loading',
+        'renders nothing while loading — a content-sized container collapses, then jumps; draw a skeleton in the same slot unless something else holds the space',
+        entry,
+      );
+    }
+
+    if (/fallback=\{null\}/.test(text) && OVERLAY_RE.test(wholeFile())) {
+      add(
+        'null-fallback-in-overlay',
+        'Suspense fallback={null} in a file with a popup/dropdown — the open surface is 0 px high until the chunk loads; reuse the panel skeleton as the fallback',
+        entry,
+      );
+    }
+
+    if (
+      /<Skeleton\b/.test(text) &&
+      SKELETON_SHORTCUT_RE.test(jsxTagText(lines, index))
+    ) {
+      add(
+        'non-compliant-skeleton',
+        'Skeleton with paragraph/showTitle/avatar/color — rebuild from explicit bars under one SkeletonShimmer per the kit guide (getEntityDetails("skeleton"))',
+        entry,
+      );
+    }
+
+    if (lastGateHit !== `${path}:${line - 1}` && EMPTY_STATE_RE.test(text)) {
       if (
         LENGTH_ZERO_RE.test(fileWindow(-6, 6)) &&
         !LOADING_GATE_RE.test(fileWindow(-6, 6)) &&
         !LOADING_EARLY_RETURN_RE.test(fileWindow(-40, 0)) &&
-        LOADING_GATE_RE.test(wholeFile)
+        LOADING_GATE_RE.test(wholeFile())
       ) {
         /* A multi-line tag matches on consecutive lines; report it once. */
         lastGateHit = `${path}:${line}`;
@@ -473,7 +545,7 @@ const scan = (diff, typography, readFileLines) => {
 };
 
 const main = () => {
-  const args = parseArgs(process.argv.slice(2));
+  const args = resolvePullRequest(parseArgs(process.argv.slice(2)));
   const typography = readKitTypography();
   const hits = scan(readDiff(args), typography, createFileReader(args));
 

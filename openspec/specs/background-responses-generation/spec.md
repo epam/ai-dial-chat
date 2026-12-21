@@ -63,7 +63,7 @@ A background generation's assistant message SHALL carry the existing optional `r
 
 `backgroundGeneration.generationId` SHALL be the identity of that message on the background path: every backend read, precondition, and write for a background generation SHALL locate the message by it, not by its position, and SHALL replace that one message in place, leaving every other message — including messages appended after it, such as a model-changed status message — unchanged.
 
-The message's fields are split by owner. **Server-owned:** `content`, `custom_content`, `responseId`, `backgroundGeneration`, `streamErrorMessage`, `wasStoppedByUser`. **Client-owned:** every other message field (for example `rating`). Background-path writes change only server-owned fields and keep the stored client-owned fields.
+The message's fields are split by owner. **Server-owned:** `content`, `custom_content`, `custom_fields`, `responseId`, `backgroundGeneration`, `streamErrorMessage`, `wasStoppedByUser`. **Client-owned:** every other message field (for example `rating`). Background-path writes change only server-owned fields and keep the stored client-owned fields — `custom_fields` (raw DIAL wire-format fields such as `annotations` and `configuration`) is server-owned because the streamed answer carries it and a client save must not erase it.
 
 #### Scenario: Placeholder is saved before the job is created
 

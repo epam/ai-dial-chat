@@ -10,6 +10,7 @@ import { ConversationStreamingService } from './streaming/conversation-streaming
 import {
   buildConversationUrl,
   qualifySessionConversationPath,
+  toConversationRequestPath,
 } from './utils/conversation.utils';
 
 /*
@@ -146,7 +147,7 @@ export class ConversationService {
     bucket: string,
   ): Promise<void> {
     return this.conversationReadStateService.markUnviewed(
-      buildConversationUrl(bucket, conversationPath),
+      buildConversationUrl(bucket, toConversationRequestPath(conversationPath)),
       token,
       bucket,
     );
@@ -158,7 +159,7 @@ export class ConversationService {
     bucket: string,
   ): Promise<void> {
     return this.conversationReadStateService.markViewed(
-      buildConversationUrl(bucket, conversationPath),
+      buildConversationUrl(bucket, toConversationRequestPath(conversationPath)),
       token,
       bucket,
     );

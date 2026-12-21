@@ -40,7 +40,9 @@ Root container. Renders the header bar and a scrollable content area.
 `isOpen`, `orientation`, `labels`, and `children` are required. `onClose` is what
 makes the close button appear — omit it to hide the button. With `resizable`, the
 handle sits on the edge opposite `orientation`, and width defaults to `360` px
-(min `280`, max `600`).
+(min `280`, max `600`). `isResizeLocked` turns the handle off for a while,
+for example while the panel fills the row, without remounting the panel
+content; the width a user dragged to comes back once it is unlocked.
 
 By default the panel opens and closes by animating its layout width, so it pushes
 the content it sits beside. Pass `isOverlay` when the host positions the panel

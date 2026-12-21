@@ -155,7 +155,7 @@ reported.
    For both:
    - Export any new type reachable from a public prop from `src/index.ts`.
    - A lib that gets its first stylesheet needs the `./styles.css` export and
-     README import line (`.claude/rules/libs.md`).
+     README import line (`.claude/rules/libs-manifest.md`).
    - Update the lib README where it lists the `*Colors` fields or `*ClassName`
      defaults.
 

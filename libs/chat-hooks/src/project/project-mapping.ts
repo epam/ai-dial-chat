@@ -84,11 +84,12 @@ export const mapStoredContextFiles = (
     };
   });
 
-/** Maps a project's BFF artifact listing to the output cards the project view renders, keeping its order; content types come from the file names. */
+/** Maps BFF artifacts to basename output cards with full-path identities, preserving order and legacy name-only responses. */
 export const mapProjectArtifactsToOutputs = (
   items: ProjectArtifactItemDto[],
 ): ProjectOutputItem[] =>
-  items.map(({ name }) => ({
-    name,
-    contentType: inferMimeTypeFromPath(name) ?? UNKNOWN_CONTENT_TYPE,
+  items.map(({ name, path }) => ({
+    id: path ?? name,
+    name: name.slice(name.lastIndexOf('/') + 1),
+    contentType: inferMimeTypeFromPath(path ?? name) ?? UNKNOWN_CONTENT_TYPE,
   }));

@@ -101,6 +101,8 @@ export const useProjectCreateFormLabels = ({
           t(ProjectsI18nKeys.CreateErrorDuplicate, { name }),
         [ContextFileRejection.InvalidName]: (name) =>
           t(ProjectsI18nKeys.CreateErrorInvalidFileName, { name }),
+        [ContextFileRejection.InvalidContent]: (name) =>
+          t(ProjectsI18nKeys.CreateErrorInvalidContent, { name }),
       },
       filesAddedStatus: (count) =>
         t(ProjectsI18nKeys.CreateStatusAdded, { count }),

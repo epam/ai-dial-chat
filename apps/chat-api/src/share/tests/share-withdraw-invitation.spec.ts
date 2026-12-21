@@ -13,6 +13,7 @@ import type { DeploymentsService } from '../../deployments/deployments.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import type { SkillsLookupService } from '../../skills/lookup/skills-lookup.service';
 import type { ToolsetsService } from '../../toolsets/toolsets.service';
+import { ShareDependencyCollector } from '../dependencies/share-dependency-collector.service';
 import { ShareInvitationService } from '../invitation/share-invitation.service';
 import { ShareController } from '../share.controller';
 import { ShareService } from '../share.service';
@@ -29,6 +30,7 @@ const makeInvitationService = () => {
     {} as DeploymentsService,
     {} as ToolsetsService,
     {} as SkillsLookupService,
+    {} as ShareDependencyCollector,
   );
   return { service, dialClient };
 };

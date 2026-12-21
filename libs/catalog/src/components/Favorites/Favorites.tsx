@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { CATALOG_CLASS } from '../../constants/public-class-names';
 import { FavoritesProps } from '../../models/favorites';
 import {
   getRowActiveIndex,
@@ -26,6 +27,7 @@ import {
 } from '../../utils/favorites-row';
 import { useFavColumns } from '../../utils/use-fav-columns';
 import { FavoriteCard } from './FavoriteCard';
+import { FavoriteCardSlot } from './FavoriteCardSlot';
 import styles from './Favorites.module.scss';
 
 /** Number of rows shown in the Favorites grid per page. */
@@ -81,6 +83,7 @@ export const Favorites: FC<FavoritesProps> = ({
   selectedItemId,
   credentialsBadgeLoggedOutLabel,
   isPaginationHidden = false,
+  renderFavoriteCard,
 }) => {
   /* Entrance is a mount decision; later prop updates must not replay it. */
   const [shouldAnimateEnter] = useState(isEnterAnimationEnabled);
@@ -115,7 +118,8 @@ export const Favorites: FC<FavoritesProps> = ({
   );
 
   const [favPage, setFavPage] = useState(1);
-  const favColumns = useFavColumns();
+  const sectionRef = useRef<HTMLElement>(null);
+  const favColumns = useFavColumns(sectionRef);
   /* Below the desktop breakpoint every favorite sits in one row the user
    * swipes through; a page is then one card, and the pager scrolls the row. */
   const isRow = useIsMobile();
@@ -144,7 +148,6 @@ export const Favorites: FC<FavoritesProps> = ({
    * paint → no visible flash).
    */
   const sectionWrapperRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [lockedGridHeight, setLockedGridHeight] = useState<
     number | undefined
@@ -493,6 +496,7 @@ export const Favorites: FC<FavoritesProps> = ({
           styles.section,
           shouldAnimateEnter && styles.sectionEntering,
           isLeaving && styles.sectionLeaving,
+          CATALOG_CLASS.favorites,
         )}
         style={{ ...cssVars, minHeight: lockedSectionHeight }}
         onAnimationEnd={(e) => {
@@ -578,21 +582,37 @@ export const Favorites: FC<FavoritesProps> = ({
           onScrollEnd={isRow ? handleRowScrollRelease : undefined}
           onPointerDown={isRow ? handleRowScrollRelease : undefined}
         >
-          {favSlice.map((item) => (
-            <FavoriteCard
-              /* A paged grid remounts its cards per page to replay the
-                 fade-in; a row keeps them, or every swipe would re-animate. */
-              key={isPaged ? `${favPage}-${item.id}` : item.id}
-              item={item}
-              onToggle={onToggleFavorite}
-              isFavoriteVisible={isFavoriteVisible}
-              onClick={onItemClick}
-              addToFavoritesAriaLabel={addToFavoritesAriaLabel}
-              removeFromFavoritesAriaLabel={removeFromFavoritesAriaLabel}
-              isSelected={item.id === selectedItemId}
-              credentialsBadgeLoggedOutLabel={credentialsBadgeLoggedOutLabel}
-            />
-          ))}
+          {favSlice.map((item) => {
+            /* A paged grid remounts its cards per page to replay the
+               fade-in; a row keeps them, or every swipe would re-animate. */
+            const cardKey = isPaged ? `${favPage}-${item.id}` : item.id;
+            if (renderFavoriteCard) {
+              return (
+                <FavoriteCardSlot
+                  key={cardKey}
+                  item={item}
+                  renderFavoriteCard={renderFavoriteCard}
+                  isSelected={item.id === selectedItemId}
+                  isFavoriteVisible={isFavoriteVisible}
+                  onToggleFavorite={onToggleFavorite}
+                  onItemClick={onItemClick}
+                />
+              );
+            }
+            return (
+              <FavoriteCard
+                key={cardKey}
+                item={item}
+                onToggle={onToggleFavorite}
+                isFavoriteVisible={isFavoriteVisible}
+                onClick={onItemClick}
+                addToFavoritesAriaLabel={addToFavoritesAriaLabel}
+                removeFromFavoritesAriaLabel={removeFromFavoritesAriaLabel}
+                isSelected={item.id === selectedItemId}
+                credentialsBadgeLoggedOutLabel={credentialsBadgeLoggedOutLabel}
+              />
+            );
+          })}
         </div>
       </section>
     </div>

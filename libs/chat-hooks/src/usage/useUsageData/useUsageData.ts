@@ -7,7 +7,7 @@ export interface UseUsageDataResult {
   usage: UserLimitStatsResponseDto | undefined;
   /** `true` while a fetch is in flight, including a `refreshToken`-triggered re-fetch. */
   isLoading: boolean;
-  /** Set when the `getUserUsage` call rejects. */
+  /** Set when the latest `getUserUsage` call rejected; cleared when a later call succeeds. */
   usageError: Error | undefined;
 }
 
@@ -28,7 +28,9 @@ const toError = (reason: unknown): Error =>
  * caller decides when to change the token. A previously resolved `usage` value
  * is retained while a token-triggered re-fetch is in flight, so the consumer
  * can keep rendering the last known figures and suppress a full-page loading
- * state for a refresh.
+ * state for a refresh. `usageError` describes the latest read only: it is set
+ * when a read rejects and cleared when a later read succeeds, and the last
+ * `usage` is kept while it is set.
  */
 export const useUsageData = (
   getUserUsage: () => Promise<UserLimitStatsResponseDto>,
@@ -53,6 +55,7 @@ export const useUsageData = (
         const result = await getUserUsage();
         if (cancelled) return;
         setUsage(result);
+        setUsageError(undefined);
       } catch (reason) {
         if (cancelled) return;
         setUsageError(toError(reason));

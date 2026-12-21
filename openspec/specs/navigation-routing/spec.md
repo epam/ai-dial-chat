@@ -266,7 +266,7 @@ Every item MUST carry an accessible name equal to the item's `label`, which `use
 
 ### Requirement: The sidebar's user menu renders for authenticated users only
 
-`SidebarNavigation` SHALL render the `UserMenu` from `@epam/ai-dial-navigation-panel` in the sidebar footer only when `useUser().status` is `AuthStatus.Authenticated` with a user and `OverlayFeature.HideUserMenu` is off (and, in the mobile drawer, `OverlayFeature.HideNavigationMenu` is off). Its trigger MUST be named from the profile's display name followed by the i18n key `auth.signedInAs` interpolated with the profile email from `useNavigationUserProfile`. The dropdown MUST offer Settings (unless `OverlayFeature.HideSettingsPage` is on) and Log out. Log out MUST open `LogoutConfirmationModal`, whose confirm action calls `logout()` from `apps/chat/src/server-api/auth.api.ts` — a `fetch` `POST` to `ApiEndpoints.AUTH_LOGOUT` with the `X-CSRF-Token` header — and then, outside the overlay, replaces the document location with `ROUTES.Login` (inside the overlay it calls `useUser().reset()` instead).
+`SidebarNavigation` SHALL render the kit `UserMenu` in the sidebar footer only when `useUser().status` is `AuthStatus.Authenticated` with a user and `OverlayFeature.HideUserMenu` is off (and, in the mobile drawer, `OverlayFeature.HideNavigationMenu` is off). The trigger, the menu rows, Settings, Appearance and the Log out confirmation are specified in the `user-menu` spec.
 
 #### Scenario: Unauthenticated state renders nothing
 
@@ -278,15 +278,10 @@ Every item MUST carry an accessible name equal to the item's `label`, which `use
 - **WHEN** authentication is still loading
 - **THEN** no user menu is rendered
 
-#### Scenario: Authenticated state shows the user button
+#### Scenario: Authenticated state shows the account trigger
 
-- **WHEN** the user is authenticated with email `user@example.com`
-- **THEN** the footer renders a user-menu trigger whose accessible name contains `'user@example.com'` via the `auth.signedInAs` i18n interpolation
-
-#### Scenario: Log out asks for confirmation
-
-- **WHEN** the user chooses Log out in the user menu
-- **THEN** the log-out confirmation dialog opens, and only confirming it sends the logout `POST` request
+- **WHEN** the user is authenticated with display name `Ada`
+- **THEN** the footer renders a user-menu trigger whose accessible name is the `auth.accountMenuTrigger` value interpolated with `Ada`
 
 ### Requirement: SidebarNavigation has a co-located spec
 
@@ -416,24 +411,24 @@ The static `chat` segment keeps the route disjoint from `ProjectView`, `ProjectE
 `apps/chat/src/constants/routes.ts` SHALL add:
 
 - **`getProjectConversationRoute(conversationId)`.**
-  - It takes a project conversation id `projects/{bucket}/{projectPath…}/conversations/{name}`.
-  - It returns `/projects/chat/{bucket}/{projectPath…}/conversations/{name}`, with every segment re-encoded as `buildProjectRoute` does.
-  - An id whose second-to-last segment is not `conversations`, or with an unsafe segment (`isSafePathSegment`), falls back to `ROUTES.Projects`.
+  - It takes a project conversation id `projects/{bucket}/{projectPath…}/.conversations/{name}`.
+  - It returns `/projects/chat/{bucket}/{projectPath…}/.conversations/{name}`, with every segment re-encoded as `buildProjectRoute` does.
+  - An id whose second-to-last segment is not `.conversations`, or with an unsafe segment (`isSafePathSegment`), falls back to `ROUTES.Projects`.
 - **`parseProjectConversationRouteParams({ bucket, '*': splat })`.**
   - It returns `{ projectId, conversationId }`.
-  - The splat's last segment is the conversation name, the one before it must be `conversations`, and every segment before that is the project path. A project path that itself contains a `conversations` segment is therefore unambiguous.
-  - It returns `null` for an empty or unsafe splat, or one whose second-to-last segment is not `conversations`.
+  - The splat's last segment is the conversation name, the one before it must be `.conversations`, and every segment before that is the project path. A project path that itself contains a `.conversations` segment is therefore unambiguous.
+  - It returns `null` for an empty or unsafe splat, or one whose second-to-last segment is not `.conversations`.
 - **`isConversationPagePath(pathname)`:** `true` for `/conversations/…` and for `/projects/chat/…`.
 
 #### Scenario: Building a project chat route
 
-- **WHEN** `getProjectConversationRoute('projects/a1b2c3/marketing/Q4 launch/conversations/gpt-4o__Summary__1b2c')` is called
-- **THEN** it returns `/projects/chat/a1b2c3/marketing/Q4%20launch/conversations/gpt-4o__Summary__1b2c`
+- **WHEN** `getProjectConversationRoute('projects/a1b2c3/marketing/Q4 launch/.conversations/gpt-4o__Summary__1b2c')` is called
+- **THEN** it returns `/projects/chat/a1b2c3/marketing/Q4%20launch/.conversations/gpt-4o__Summary__1b2c`
 
 #### Scenario: A project folder named conversations
 
-- **WHEN** the route `/projects/chat/a1b2c3/conversations/team/conversations/gpt-4o__Plan__9f` is parsed
-- **THEN** `projectId` is `projects/a1b2c3/conversations/team` and `conversationId` is `projects/a1b2c3/conversations/team/conversations/gpt-4o__Plan__9f`
+- **WHEN** the route `/projects/chat/a1b2c3/conversations/team/.conversations/gpt-4o__Plan__9f` is parsed
+- **THEN** `projectId` is `projects/a1b2c3/conversations/team` and `conversationId` is `projects/a1b2c3/conversations/team/.conversations/gpt-4o__Plan__9f`
 
 #### Scenario: A splat without a conversations segment
 
@@ -442,8 +437,18 @@ The static `chat` segment keeps the route disjoint from `ProjectView`, `ProjectE
 
 #### Scenario: Flag off
 
-- **WHEN** `projectsEnabled` is false and the user opens `/projects/chat/a1b2c3/q4/conversations/x`
+- **WHEN** `projectsEnabled` is false and the user opens `/projects/chat/a1b2c3/q4/.conversations/x`
 - **THEN** `NotFoundPage` renders
+
+#### Scenario: Former project-chat route is rejected
+
+- **WHEN** `/projects/chat/a1b2c3/q4/conversations/x` is parsed
+- **THEN** no project conversation is returned and no hidden-folder redirect is performed
+
+#### Scenario: Hidden-folder segment in the project path is unambiguous
+
+- **WHEN** `/projects/chat/a1b2c3/.conversations/team/.conversations/x` is parsed
+- **THEN** the project id is `projects/a1b2c3/.conversations/team` and the conversation id is `projects/a1b2c3/.conversations/team/.conversations/x`
 
 ### Requirement: Conversation-page route matchers recognise the project chat route
 
@@ -458,7 +463,7 @@ The sidebar's `activeConversationId` stays derived from `/conversations/` only, 
 
 #### Scenario: Toolset sign-in works in a project chat
 
-- **WHEN** the user is on `/projects/chat/a1b2c3/q4/conversations/x`
+- **WHEN** the user is on `/projects/chat/a1b2c3/q4/.conversations/x`
 - **THEN** the client channel is open, and the sources toggle renders
 
 #### Scenario: No sidebar highlight

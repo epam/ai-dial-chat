@@ -68,7 +68,9 @@ manages a feature. Schema 1.2.0 adds the welcome text, the File Manager tabs,
 the two usage values and the first managed feature, `features.usageLimitsControl`
 (see
 [Welcome text, File Manager and usage limits](#welcome-text-file-manager-and-usage-limits)).
-Of the 53 registry keys, 15 are managed, 29 are local-only, and the other 9 are
+Schema 1.4.0 adds the two account menu lists (see [The account menu](#the-account-menu)).
+Schema 1.4.1 manages the same keys and names their [sections](#sections).
+Of the 60 registry keys, 17 are managed, 34 are local-only, and the other 9 are
 eligible but unmanaged.
 
 ### Rollout
@@ -83,6 +85,8 @@ the third adds smaller settings and the first managed feature.
 | 1.0.0  | `onboarding.hints`                                                                                                                                                                                         | Nothing                                                                                                                                                 |
 | 1.1.0  | `announcement.title`, `announcement.description`, `announcement.items` with `severity` on its entries, `ui.activeEventId`, `ui.celebrationsEnabledByDefault`, and the four `ui.celebrationDelivery.*` keys | Nothing. The four delivery keys are managed and activated together                                                                                      |
 | 1.2.0  | `welcomeScreen.description`, `fileManager.availableTabs`, `usageLimits.warningThresholdPercent`, `usageLimits.spendingLimitsMode` and the feature `features.usageLimitsControl`                            | Config Studio enforces `calendar_date` and `window_order` (met). Texts and lists are activated before the feature                                       |
+| 1.4.0  | `accountMenu.applications` and `accountMenu.resources`, activated together                                                                                                                                 | Nothing. Applies to `appId` `ai-dial-chat` only                                                                                                         |
+| 1.4.1  | No key changes: [section](#sections) annotations on the `config` object (PATCH)                                                                                                                            | A Chat build that supports 1.4.1, deployed before anyone publishes against it                                                                           |
 | Next   | `mcpApps.theme`                                                                                                                                                                                            | Nothing                                                                                                                                                 |
 | Next   | `features.projectsEnabled`                                                                                                                                                                                 | `features.usageLimitsControl` active on a deployment, proving the managed feature path                                                                  |
 | Next   | `footer.html`; `uiFeatures.enabledUiFeatures`; `deployments.defaultDeploymentId` with `features.defaultDeploymentPinned`                                                                                   | Footer: `features.footer` derived from the effective `footer.html`, decided together with `announcement.html`. The deployment pair moves in one version |
@@ -113,8 +117,11 @@ still does not activate it (see
    - `description`: operator-facing English help, with no environment-variable
      name, environment value, secret or deployment URL (a test checks every
      `EnvironmentVariables` name);
-   - `order`: the position within its section;
+   - `order`: the position within its object (`config` or `features`);
    - `isHidden`: optional, exported as `isHidden: true`;
+   - `section` (config keys only): the `ManagedConfigSection` Config Studio
+     shows the key in (see [Sections](#sections)). A new topic adds a
+     declaration to `MANAGED_CONFIG_SECTIONS`;
    - `value` (config keys only): a `ManagedValueSchema`. A feature has none,
      because its value is always a feature state.
 2. Bound every string (`maxLength` or `enum`) and every array (`maxItems`).
@@ -124,13 +131,52 @@ still does not activate it (see
    `SUPPORTED_MANAGED_CONFIG_SCHEMA_VERSIONS`, and run
    `npm run managed-config-schema`. It prints the new version's hash; pin it by
    hand in `PINNED_MANAGED_CONFIG_SCHEMA_SHA256`.
-4. Add the version's contract fixtures under
+4. Import the new artifact in `managed-runtime/snapshot-acceptance.ts`
+   (`BUNDLED_ARTIFACTS`), or the version is rejected at startup. Give the key
+   an `order` no other managed key of its object (`config` or `features`) has,
+   inside the range of its section.
+5. Add the version's contract fixtures under
    `apps/chat-api/src/app-config/tests/managed-config/fixtures/`.
 
 The managed bounds apply only to managed admission. Environment variables keep
 their existing fail-open parsing: `ONBOARDING_HINTS` with 60 hints or a
 300-character title still works. Moving a key from ENV to managed values means
 fitting its bounds.
+
+### Sections
+
+From 1.4.1 the `config` object tells Config Studio how to group its keys, with
+the annotation contract Studio defines (`config-schema-sections`):
+`dial:meta["dial:sections"]` on `config` is an ordered list of
+`{ "id", "title" }`, and each config key names its section in
+`dial:meta["dial:section"]`. Chat declares the list in
+`MANAGED_CONFIG_SECTIONS` (`managed-config.constants.ts`) and each key's
+section in its `managedConfigKey({ section })`:
+
+| Section         | Keys                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| Announcements   | `announcement.title`, `announcement.description`, `announcement.items`                             |
+| Welcome screen  | `welcomeScreen.description`                                                                        |
+| Onboarding tour | `onboarding.hints`                                                                                 |
+| Celebrations    | `ui.activeEventId`, `ui.celebrationsEnabledByDefault` and the four `ui.celebrationDelivery.*` keys |
+| File Manager    | `fileManager.availableTabs`                                                                        |
+| Usage limits    | `usageLimits.warningThresholdPercent`, `usageLimits.spendingLimitsMode`                            |
+| Account menu    | `accountMenu.applications`, `accountMenu.resources`                                                |
+
+- Titles are plain English, like every other title in the schema. Studio
+  shows the `features` object after them as "Features"; it has no sections,
+  so `features.usageLimitsControl` stays there.
+- Sections follow the keys' `order`: sorted by `order`, each section's keys
+  come together and the sections come in their declared order. A new topic
+  gets a new declaration and an `order` range of its own.
+- Studio ignores a declaration it cannot read and shows its keys under
+  "Configuration", without an error. `managed-config-schema.spec.ts` checks
+  the generated schema instead: a valid id (1–64 letters, digits, `-` or `_`)
+  and title (non-blank, at most 100 characters), no repeated id, no section
+  without a key, no key without a declared section, and the order rule.
+- The annotation changes no validation, no publication and no runtime read,
+  so adding or renaming a section is a PATCH. Studio shows the sections only
+  for a revision published against 1.4.1 or later.
 
 ### The onboarding tour
 
@@ -293,6 +339,38 @@ same client-config mapping.
   policy with 50 roles of 128 characters; each fits on its own, and a
   representative publication with every content key fits easily.
 
+### The account menu
+
+The sidebar account menu reads its application and resource links from
+`customVariables.launchpad.accountMenu`. `customVariables` is opaque and
+local-only, so schema 1.4.0 manages two typed keys instead:
+
+| Key                        | Value                                                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `accountMenu.applications` | Up to 20 entries: `label` (1–60 characters), `href` (`https://`, up to 512), `icon` (no whitespace, up to 512), `opensInNewTab` (boolean) |
+| `accountMenu.resources`    | Up to 20 entries: `label`, `href`, `icon` as above                                                                                        |
+
+The BFF merges an active list into `config.customVariables.launchpad.accountMenu`
+(adding `version: 1`), so the client parser is unchanged. Rules:
+
+- The two keys activate together: a `MANAGED_CONFIG_ACTIVE_KEYS` with only one
+  fails startup in `active` mode.
+- An environment list wins per list: a list already present in
+  `CUSTOM_CLIENT_VARIABLES.launchpad.accountMenu` is kept, and the managed one
+  is ignored. With no such list, or with managed config off, the environment
+  value is the fallback.
+- In `active` mode the BFF logs a warning naming the key when an environment
+  list wins over a published one. In `shadow` mode the comparison is made on
+  top of the environment `customVariables`: a list the environment already
+  holds is reported as `env_shadowed`, not `differs`.
+- An empty managed list changes nothing. A `launchpad` value that is not a
+  version-1 object is left untouched and logged once.
+- Only `appId` `ai-dial-chat` receives the managed lists. Another served
+  `appId` sees the environment value only.
+
+**What Config Studio needs:** upload `ai-dial-chat-1.4.0.json` to the instance
+with `appId` `ai-dial-chat`, then publish a revision with the two lists.
+
 ## Payload contract
 
 A publication is `{ "config": { … }, "features": { … } }`. Both members are
@@ -347,8 +425,8 @@ without the client-supplied `operationId`. `index.json` sits next to it:
 {
   "format": "dial-managed-config-schema-index@1",
   "appId": "ai-dial-chat",
-  "current": "1.3.0",
-  "supported": ["1.0.0", "1.1.0", "1.2.0", "1.3.0"],
+  "current": "1.4.1",
+  "supported": ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.4.1"],
   "versions": [
     {
       "schemaVersion": "1.0.0",
@@ -373,6 +451,18 @@ without the client-supplied `operationId`. `index.json` sits next to it:
       "file": "ai-dial-chat-1.3.0.json",
       "schemaSha256": "cf11cb878aeedfbfdb4b8d38254dabe1542de7a0abfab1cf8817800d128c4a41",
       "canonicalBytes": 12055
+    },
+    {
+      "schemaVersion": "1.4.0",
+      "file": "ai-dial-chat-1.4.0.json",
+      "schemaSha256": "f8fa7fe2f187220dcea89c847f5b50a697e138836b7b773ce07d9962ce33d229",
+      "canonicalBytes": 14705
+    },
+    {
+      "schemaVersion": "1.4.1",
+      "file": "ai-dial-chat-1.4.1.json",
+      "schemaSha256": "19249cce9690fe830db7cc1b47f641de7fac5c853964abed42b01e4eb8e7897a",
+      "canonicalBytes": 15538
     }
   ]
 }

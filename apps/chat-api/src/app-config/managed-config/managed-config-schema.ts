@@ -1,5 +1,8 @@
 import type { ConfigDefinition } from '../app-config.types';
-import { MANAGED_CONFIG_APP_ID } from './managed-config.constants';
+import {
+  MANAGED_CONFIG_APP_ID,
+  MANAGED_CONFIG_SECTIONS,
+} from './managed-config.constants';
 import {
   KeyManagementKind,
   ManagedSchemaType,
@@ -42,8 +45,11 @@ const ROOT_DESCRIPTION =
 export const UTC_TIMESTAMP_PATTERN =
   '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,3})?Z$';
 
-const meta = (order: number): JsonSchemaObject => ({
-  'dial:meta': { 'dial:propertyOrder': order },
+const meta = (
+  order: number,
+  extra: Readonly<Record<string, JsonValue>> = {},
+): JsonSchemaObject => ({
+  'dial:meta': { 'dial:propertyOrder': order, ...extra },
 });
 
 const FEATURE_STATE_DEFINITION: JsonSchemaObject = {
@@ -193,21 +199,28 @@ const registryDefault = (definition: ConfigDefinition): JsonSchemaObject => {
 
 const keyAnnotations = (
   annotations: ManagedKeyAnnotations,
+  extraMeta: Readonly<Record<string, JsonValue>> = {},
 ): JsonSchemaObject => ({
   title: annotations.title,
   description: annotations.description,
   ...(annotations.isHidden ? { isHidden: true } : {}),
-  ...meta(annotations.order),
+  ...meta(annotations.order, extraMeta),
 });
 
+/* A config key also names its Config Studio section, beside its order. */
 const configProperty = (
   definition: ConfigDefinition,
   contract: ManagedConfigKeyContract,
 ): JsonSchemaObject => ({
   ...toJsonSchema(contract.value),
   ...registryDefault(definition),
-  ...keyAnnotations(contract),
+  ...keyAnnotations(contract, { 'dial:section': contract.section }),
 });
+
+/* The `config` object's sections, in display order. */
+const CONFIG_SECTIONS: JsonValue = MANAGED_CONFIG_SECTIONS.map(
+  ({ id, title }) => ({ id, title }),
+);
 
 /* Per-key title/description are siblings of the reference; SchemaRenderer
  * merges them over the shared definition. */
@@ -303,7 +316,7 @@ export const buildManagedConfigSchema = (
             configProperty(definition, contract),
           ]),
         ),
-        ...meta(1),
+        ...meta(1, { 'dial:sections': CONFIG_SECTIONS }),
       },
       features: {
         type: 'object',

@@ -286,11 +286,14 @@ describe('ConversationLifecycleService', () => {
     });
   });
 
-  describe('encoded conversation resource paths — mutations', () => {
+  describe('plain conversation paths — mutations', () => {
+    /* The BFF receives a plain path; DIAL Core receives it encoded once. */
     const conversationPath =
-      'applications/catalog/Team%2FApp%20One__0.0.1__hello';
+      'applications/catalog/App One__0.0.1__50%25 done%2FQ1';
+    const coreConversationPath =
+      'applications/catalog/App%20One__0.0.1__50%2525%20done%252FQ1';
 
-    it('does not double-encode delete paths', async () => {
+    it('encodes the plain delete path once without decoding it first', async () => {
       const deleteSpy = vi
         .spyOn(mockDialClient.client, 'deleteConversation')
         .mockResolvedValue({ data: {} } as never);
@@ -303,8 +306,27 @@ describe('ConversationLifecycleService', () => {
 
       expect(deleteSpy).toHaveBeenCalledWith(
         'test-bucket',
-        conversationPath,
+        coreConversationPath,
         expect.any(Object),
+      );
+    });
+
+    it('removes the pin at the plain path encoded once', async () => {
+      vi.spyOn(mockDialClient.client, 'deleteConversation').mockResolvedValue({
+        data: {},
+      } as never);
+
+      await service.deleteConversation(
+        conversationPath,
+        'test-token',
+        'test-bucket',
+      );
+
+      expect(mockUserConfigService.updatePin).toHaveBeenCalledWith(
+        `conversations/test-bucket/${coreConversationPath}`,
+        false,
+        'test-token',
+        'test-bucket',
       );
     });
   });

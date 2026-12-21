@@ -65,14 +65,14 @@ Open any `.mmd` file at <https://mermaid.live> by pasting its content. Useful fo
 
 ## Generating SVGs
 
-We use the official Mermaid CLI (`mmdc`). It runs Headless Chrome and produces clean SVGs.
+We use the official Mermaid CLI (`mmdc`), pinned to 11.4.2. It runs Headless Chrome and produces clean SVGs. Newer versions embed the "Recursive" web font as base64 and switch to a different look, which makes each SVG about five times larger and visually inconsistent with the rest of the set — keep the pin until every diagram is regenerated together.
 
 ### One-off (recommended)
 
 From the repo root:
 
 ```bash
-npx -y @mermaid-js/mermaid-cli \
+npx -y @mermaid-js/mermaid-cli@11.4.2 \
   -i docs/auth/auth-diagrams/01-high-level-architecture.mmd \
   -o docs/auth/auth-diagrams/01-high-level-architecture.svg \
   -b transparent
@@ -83,7 +83,7 @@ npx -y @mermaid-js/mermaid-cli \
 ```bash
 cd docs/auth/auth-diagrams
 for f in *.mmd; do
-  npx -y @mermaid-js/mermaid-cli -i "$f" -o "${f%.mmd}.svg" -b transparent
+  npx -y @mermaid-js/mermaid-cli@11.4.2 -i "$f" -o "${f%.mmd}.svg" -b transparent
 done
 ```
 
@@ -94,7 +94,7 @@ Add to the workspace `package.json`:
 ```json
 {
   "scripts": {
-    "docs:diagrams": "for f in docs/auth/auth-diagrams/*.mmd; do npx -y @mermaid-js/mermaid-cli -i \"$f\" -o \"${f%.mmd}.svg\" -b transparent; done"
+    "docs:diagrams": "for f in docs/auth/auth-diagrams/*.mmd; do npx -y @mermaid-js/mermaid-cli@11.4.2 -i \"$f\" -o \"${f%.mmd}.svg\" -b transparent; done"
   }
 }
 ```
@@ -135,7 +135,7 @@ This is overkill for the current size but worth considering if the doc set grows
 Pass `--theme` (`default`, `dark`, `neutral`, `forest`) or a JSON config:
 
 ```bash
-npx -y @mermaid-js/mermaid-cli -i diagram.mmd -o diagram.svg --theme dark
+npx -y @mermaid-js/mermaid-cli@11.4.2 -i diagram.mmd -o diagram.svg --theme dark
 ```
 
 For consistent project styling, drop a `mermaidrc.json` next to the diagrams and reference it via `-c mermaidrc.json`.

@@ -13,6 +13,7 @@ import {
 } from '@epam/ai-dial-chat-hooks/attachments';
 import {
   getEffectiveDeploymentIds,
+  isChatMessageInputDisabledByLastMessage,
   normalizeResponseFormat,
   useChatSettingsFormConfig,
   useMessageSelectionReply,
@@ -151,6 +152,13 @@ interface Props {
   isVoiceRecordingSupported?: boolean;
   onTranscribeAudio?: (file: File, signal: AbortSignal) => Promise<string>;
   conversation: Conversation;
+  /**
+   * Id the composer draft is kept under: the page's route id, encoded like a
+   * list id. Defaults to `conversation.id`, the stored body id, which a
+   * scheduler writes as plain text, so a name holding a literal `%25` would be
+   * decoded a second time when the draft store canonicalises it.
+   */
+  draftConversationId?: string;
   onConversationChange: (conv: Conversation) => void;
   /**
    * Externally-driven text to seed into the message input (e.g. overlay
@@ -241,6 +249,7 @@ const ConversationView: FC<Props> = ({
   isVoiceRecordingSupported = false,
   onTranscribeAudio,
   conversation,
+  draftConversationId,
   onConversationChange,
   fixedModel,
   inputContent,
@@ -278,9 +287,20 @@ const ConversationView: FC<Props> = ({
     usageDeploymentId,
     deploymentItems,
     fixedDeploymentItems,
-    isInputDisabled,
     modelSelectorLabels,
   } = useConversationDeploymentState({ fixedModel });
+  /*
+   * The last assistant message is the single authority for the in-conversation
+   * input: its `form_schema` may carry `dial:chatMessageInputDisabled`, making
+   * the widgets it carries (form, buttons, ...) the only reply path, and the
+   * next reply without the flag re-enables the input. The configuration
+   * endpoint's flag governs the welcome screen only — see the
+   * `chat-input-disabled-state` spec.
+   */
+  const isInputDisabled = useMemo(
+    () => isChatMessageInputDisabledByLastMessage(messages),
+    [messages],
+  );
   /* Set only while the reload notification is shown. */
   const retryConversationReload = hasConversationReloadError
     ? onRetryConversationReload
@@ -381,7 +401,7 @@ const ConversationView: FC<Props> = ({
     handleDraftChange,
     sendWithDraft,
   } = useComposerDraftWiring({
-    conversationId: conversation.id,
+    conversationId: draftConversationId ?? conversation.id,
     inputContent,
     inputContentRevision,
     selectedDeployment,
@@ -754,7 +774,7 @@ const ConversationView: FC<Props> = ({
                     editingMessageIndexes={editingMessageIndexes}
                     onSelectStarter={onSelectStarter}
                     /* A read-only conversation is not the viewer's to continue,
-                       so its form buttons stay visible but inert (#6878). */
+                       so its starter buttons stay visible but inert (#6878). */
                     isStarterSelectionDisabled={isReadOnly}
                     isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
                     onVisualizerSendMessage={onVisualizerSendMessage}

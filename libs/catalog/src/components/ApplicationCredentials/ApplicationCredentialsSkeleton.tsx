@@ -1,6 +1,7 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import { SkeletonListRow, SkeletonShimmer } from '@epam/ai-dial-ui-kit';
 import { FC } from 'react';
+import { DETAILS_PADDING_INLINE_CLASS } from '../../constants/catalog-layout';
 
 /* The real rows lead with the 32px (`size-8`) identity chip of `CredentialsIdentityIcon`, so the circle takes its size rather than the 24px list size. */
 const ROW_ICON_SIZE = 32;
@@ -31,7 +32,8 @@ export const ApplicationCredentialsSkeleton: FC<
     aria-hidden={isLeaving || undefined}
     inert={isLeaving || undefined}
     className={mergeClasses(
-      'flex min-w-0 flex-col gap-5 overflow-clip px-6 py-4',
+      'flex min-w-0 flex-col gap-5 overflow-clip py-4',
+      DETAILS_PADDING_INLINE_CLASS,
       className,
     )}
   >

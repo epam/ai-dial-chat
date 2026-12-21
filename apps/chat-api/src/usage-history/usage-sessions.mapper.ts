@@ -316,27 +316,24 @@ export interface SessionDayBoundsRead {
 /* The UTC date of an instant, as `YYYY-MM-DD`. */
 const utcDateOf = (instant: Date): string => instant.toISOString().slice(0, 10);
 
-/**
- * S5 reads → the time in sessions of each date: for every (date, session)
- * pair, the milliseconds from its first to its last counted request on that
- * date, summed per date. A full page, a date outside its range, an instant
- * off its row's date or outside the range, a first instant after the last, an
- * empty session id or a pair listed twice is an unexpected response.
+/* The (date, session) pairs of the reads, per date: how many and their summed spans. */
+interface DayBoundsTotals {
+  sessions: number;
+  durationMs: number;
+}
+
+/*
+ * Reads every (date, session) row of the reads with the checks of
+ * mapSessionDayBounds; a full page is left to the caller.
  */
-export const mapSessionDayBounds = (
+const readDayBounds = (
   reads: readonly SessionDayBoundsRead[],
-): Map<string, number> => {
-  const durations = new Map<string, number>();
+): Map<string, DayBoundsTotals> => {
+  const totals = new Map<string, DayBoundsTotals>();
   const seen = new Set<string>();
   for (const { range, body } of reads) {
-    const rows = readRows(body);
-    if (rows.length >= SESSION_DAY_BOUNDS_LIMIT) {
-      throw new UsageHistoryMappingError(
-        'A day-bounds range holds more (day, session) pairs than the daily series counted',
-      );
-    }
     const dates = new Set(range.dates);
-    for (const row of rows) {
+    for (const row of readRows(body)) {
       const date = parseDay(row[DAY_ALIAS], dates);
       const id = parseName(row[SESSION_ID_ALIAS], 'session id');
       const first = parseWindowInstant(row[FIRST_REQUEST_ALIAS], range);
@@ -358,13 +355,68 @@ export const mapSessionDayBounds = (
         );
       }
       seen.add(key);
-      durations.set(
-        date,
-        (durations.get(date) ?? 0) + (last.getTime() - first.getTime()),
+      const day = totals.get(date) ?? { sessions: 0, durationMs: 0 };
+      totals.set(date, {
+        sessions: day.sessions + 1,
+        durationMs: day.durationMs + (last.getTime() - first.getTime()),
+      });
+    }
+  }
+  return totals;
+};
+
+/**
+ * S5 reads → the time in sessions of each date: for every (date, session)
+ * pair, the milliseconds from its first to its last counted request on that
+ * date, summed per date. A full page, a date outside its range, an instant
+ * off its row's date or outside the range, a first instant after the last, an
+ * empty session id or a pair listed twice is an unexpected response.
+ */
+export const mapSessionDayBounds = (
+  reads: readonly SessionDayBoundsRead[],
+): Map<string, number> => {
+  for (const { body } of reads) {
+    if (readRows(body).length >= SESSION_DAY_BOUNDS_LIMIT) {
+      throw new UsageHistoryMappingError(
+        'A day-bounds range holds more (day, session) pairs than the daily series counted',
       );
     }
   }
-  return durations;
+  return new Map(
+    [...readDayBounds(reads)].map(([date, { durationMs }]) => [
+      date,
+      durationMs,
+    ]),
+  );
+};
+
+/** The daily series and the time in sessions per date, from one read of the whole window. */
+export interface SessionDays {
+  daily: SessionDayCount[];
+  durations: Map<string, number>;
+}
+
+/**
+ * The rollup's (day, session) bounds over the whole window (R3) → the daily
+ * series and the time in sessions per date, by the checks of
+ * mapSessionDayBounds; undefined when the read filled its page, which is then
+ * not used (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D3).
+ */
+export const mapSessionDays = (
+  body: StructuredQueryResultDto,
+  window: UsageWindow,
+): SessionDays | undefined => {
+  if (readRows(body).length >= SESSION_DAY_BOUNDS_LIMIT) return undefined;
+  const totals = readDayBounds([{ range: window, body }]);
+  return {
+    daily: window.dates.map((date) => ({
+      date,
+      sessions: totals.get(date)?.sessions ?? 0,
+    })),
+    durations: new Map(
+      [...totals].map(([date, { durationMs }]) => [date, durationMs]),
+    ),
+  };
 };
 
 /**
@@ -446,9 +498,7 @@ export const buildAvailableSessions = (
       from: window.from.toISOString(),
       to: window.to.toISOString(),
     },
-    ...(budget && {
-      budget: { costObject: budget.costObject, policy: budget.policy },
-    }),
+    ...(budget && { budget }),
     currency: USAGE_CURRENCY,
     totals: {
       sessions: totals.sessions,

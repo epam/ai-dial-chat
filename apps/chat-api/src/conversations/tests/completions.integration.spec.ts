@@ -393,7 +393,7 @@ describe('POST /conversations/completions (integration)', () => {
       .post('/conversations/completions')
       .send({
         ...VALID_COMPLETION_BODY,
-        path: 'projects/a1b2c3/q4/conversations/gpt-4o__Hi__1',
+        path: 'projects/a1b2c3/q4/.conversations/gpt-4o__Hi__1',
       })
       .expect(400);
 

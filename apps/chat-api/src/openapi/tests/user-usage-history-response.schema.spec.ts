@@ -51,15 +51,18 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
     ]);
   });
 
-  it('requires a period query parameter typed by the named UsageHistoryPeriod enum', () => {
+  it('takes an optional period typed by the named UsageHistoryPeriod enum, or a range of dates', () => {
     const parameters = (operation()?.parameters ?? []) as QueryParameter[];
 
     expect(parameters.map((parameter) => parameter.name)).toEqual([
       'period',
+      'from',
+      'to',
       'costObject',
       'policy',
+      'budget',
     ]);
-    expect(parameters[0]).toMatchObject({ in: 'query', required: true });
+    expect(parameters[0]).toMatchObject({ in: 'query', required: false });
     /* `@nestjs/swagger` 12 wraps a `$ref` that has a sibling `example` in `allOf`. */
     expect(parameters[0].schema).toMatchObject({
       allOf: [{ $ref: '#/components/schemas/UsageHistoryPeriod' }],
@@ -68,12 +71,46 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
       type: 'string',
       enum: ['today', 'week', 'month'],
     });
+    for (const [parameter, example] of [
+      [parameters[1], '2026-11-27'],
+      [parameters[2], '2026-12-03'],
+    ] as const) {
+      expect(parameter).toMatchObject({ in: 'query', required: false });
+      /* No `format`: the generator would turn a date into a local `Date`. */
+      expect(parameter.schema).toEqual({
+        type: 'string',
+        pattern: '^\\d{4}-\\d{2}-\\d{2}$',
+        example,
+      });
+    }
   });
 
-  it('accepts an optional budget as costObject and policy string query parameters', () => {
+  it('names the window by a period or by the range kind, with both bounds required', () => {
+    const window = schemas['UsageHistoryWindowDto'];
+
+    expect(window.required).toEqual(['from', 'to']);
+    expect(Object.keys(window.properties ?? {})).toEqual([
+      'name',
+      'kind',
+      'from',
+      'to',
+    ]);
+    expect(JSON.stringify(window.properties?.['name'])).toContain(
+      '"#/components/schemas/UsageHistoryPeriod"',
+    );
+    expect(JSON.stringify(window.properties?.['kind'])).toContain(
+      '"#/components/schemas/UsageHistoryWindowKind"',
+    );
+    expect(schemas['UsageHistoryWindowKind']).toMatchObject({
+      type: 'string',
+      enum: ['range'],
+    });
+  });
+
+  it('accepts an optional budget, as budget or as costObject and policy, in string query parameters', () => {
     const parameters = (operation()?.parameters ?? []) as QueryParameter[];
 
-    for (const name of ['costObject', 'policy']) {
+    for (const name of ['costObject', 'policy', 'budget']) {
       expect(
         parameters.find((parameter) => parameter.name === name),
       ).toMatchObject({
@@ -151,13 +188,17 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
     });
   });
 
-  it('echoes the budget as UsageHistoryBudgetDto with both fields required', () => {
+  it('echoes the budget as UsageHistoryBudgetDto with every field optional, as the request named it', () => {
     expect(
       schemas['UserUsageHistoryResponseDto'].properties?.['budget'],
     ).toMatchObject({
       allOf: [{ $ref: '#/components/schemas/UsageHistoryBudgetDto' }],
     });
-    expect(schemas['UsageHistoryBudgetDto'].required).toEqual([
+    const budget = schemas['UsageHistoryBudgetDto'];
+    expect(budget.required).toBeUndefined();
+    expect(Object.keys(budget.properties ?? {}).sort()).toEqual([
+      'breakdown',
+      'budget',
       'costObject',
       'policy',
     ]);

@@ -6,7 +6,7 @@ Presentational Projects pages for a host app: the Projects list, the New project
 
 `ProjectCreateForm` is the New project form: a name, markdown instructions (with optional Refine with AI), and context files added from the device, by drag and drop, or from a host-supplied file picker. It checks names and files with the same rules the chat's BFF enforces, so it rejects early. Given stored context files, the same form edits an existing project.
 
-`ProjectView` is one project's page: a header with Pin, Publish, Edit and a more-actions menu, and a Details panel with the description, the markdown instructions and a searchable list of context files.
+`ProjectView` is one project's page: a header with Pin, Share, Edit and a more-actions menu containing Publish, and a Details panel with the description, the markdown instructions and a searchable list of context files.
 
 The lib knows nothing about routing, feature flags, i18n or any backend API; the project requests and data hooks a host wires to it live in `@epam/ai-dial-chat-hooks/project` (see [Projects reuse](../../docs/projects-reuse.md)). The host loads and creates the projects, owns the search query, sort key and form values, resolves every string, formats dates, and opens its own file manager. Use it when a host app needs the Projects pages. Wire data fetching, submission and feature gating at the app level, then render `<Projects />`, `<ProjectCreateForm />` or `<ProjectView />` with the resolved strings, values and handlers.
 
@@ -121,8 +121,8 @@ import {
 
 The layout is mobile-first:
 
-- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a single column with a 16px gap.
-- From the `desktop` breakpoint, the title row is shown, the search is large, and the grid has three columns with a 20px gap, at most 1116px wide and centred.
+- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a 16px gap: one column on phones, two once two 372px cards fit.
+- From the `desktop` breakpoint, the title row is shown, the search is large, and the grid fits as many cards of at least 372px as the column holds (three at a 1920px viewport) with a 20px gap. The heading, toolbar and cards share one centred column at most 1600px wide; below 372px one column takes the whole width.
 - The empty and no-results states sit at the top of the content area; loading and error states are centred in it.
 
 Only logical properties are used, so the layout follows the inherited `dir`.
@@ -158,7 +158,7 @@ Controlled New project form inside the builder-form shell: a header with a back 
 
 - **Name** is required. `validateProjectName` checks it after the field is first blurred; a host `errors.name` (for example a taken name) takes precedence, is announced as an alert, and moves focus back to the field when editable. The error is linked through `aria-describedby`. With `isNameReadOnly` (default `false`) the input gets the native `readOnly` and `disabled` attributes, so it cannot be edited and is skipped in the tab order. `onFieldChange('name', …)` is never called. `labels.nameReadOnlyHint` (default `"The project name can't be changed after creation"`) is the input's hover tooltip and renders under it as a `CaptionText` that the input's `aria-describedby` also names, keeping the explanation available on touch devices. The lib does not decide when to lock the name: the host sets the flag.
 - **Instructions** (the kit markdown editor) get a Refine with AI action when `onRefineInstructions` is supplied. The form has no description field.
-- **Context** files come from the kit `FileDropzone` (a click or a drop opens and takes the device picker) or a drag anywhere over the form. `labels.dropZoneLabel` places two link elements in its sentence: an underlined "from device" span — the whole zone opens the device picker — and, when `onPickFromFileManager` is supplied, a "file manager" button that opens the host's picker instead. `labels.dropZoneAriaLabel` names the zone's file input. `checkContextFiles` checks the optional `maxFiles` count, `maxFileBytes` and `maxTotalBytes`; each rejection, and a host `errors.context` after them, shows as the kit drop zone's `errorText` — one per line in the error color, with an error border, linked to the file input through `aria-describedby` / `aria-invalid` — and is announced. Each file renders as an `AttachmentCard` with a named remove button. When the host passes `onContextFileClick`, each card is also a button named `labels.openFileLabel(name)` (optional, defaulting to `Preview {name}`) that reports the card's `ProjectContextFile.id`, and the card whose id equals `selectedContextFileId` renders selected (`aria-pressed`); what a click opens, and where its bytes come from, is the host's decision, so the lib never loads a file. When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that reports the card's `ProjectContextFile.id`; the lib downloads nothing itself. The form shows no capacity meter.
+- **Context** files come from the kit `FileDropzone` (a click or a drop opens and takes the device picker) or a drag anywhere over the form. `labels.dropZoneLabel` places two link elements in its sentence: an underlined "from device" span — the whole zone opens the device picker — and, when `onPickFromFileManager` is supplied, a "file manager" button that opens the host's picker instead. `labels.dropZoneAriaLabel` names the zone's file input. Every added file first goes through `findInvalidContentFiles`, which finds a `.pdf`, `.xlsx` or `.csv` file whose first bytes do not match its extension, then through `checkContextFiles`, which rejects those first (`ContextFileRejection.InvalidContent`) and checks the optional `maxFiles` count, `maxFileBytes` and `maxTotalBytes`; each rejection, and a host `errors.context` after them, shows as the kit drop zone's `errorText` — one per line in the error color, with an error border, linked to the file input through `aria-describedby` / `aria-invalid` — and is announced. Each file renders as an `AttachmentCard` with a named remove button. While `errors.context` is set, the newly added (never a stored) file named by `errors.contextFileName` renders in the card's error state, with `errors.context` as its error title, so the user sees which file to remove. When the host passes `onContextFileClick`, each card is also a button named `labels.openFileLabel(name)` (optional, defaulting to `Preview {name}`) that reports the card's `ProjectContextFile.id`, and the card whose id equals `selectedContextFileId` renders selected (`aria-pressed`); what a click opens, and where its bytes come from, is the host's decision, so the lib never loads a file. When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that reports the card's `ProjectContextFile.id`; the lib downloads nothing itself. The form shows no capacity meter.
 - **Create** is disabled while the name is invalid, the host reports `errors.name` on an editable name (the host clears it when the name changes), a refinement is pending, or `isSubmitting` is true.
 
 The form shows no unsaved-changes dialog: leaving is the host's decision through `onBack` / `onCancel`.
@@ -232,6 +232,8 @@ import { cloneElement } from 'react';
         `${name}: not enough capacity left`,
       [ContextFileRejection.Duplicate]: (name) => `${name}: already added`,
       [ContextFileRejection.InvalidName]: (name) => `${name}: invalid name`,
+      [ContextFileRejection.InvalidContent]: (name) =>
+        `${name}: the file content doesn't match its format`,
     },
     filesAddedStatus: (count) => `${count} files added`,
     fileRemovedStatus: (name) => `${name} removed`,
@@ -262,11 +264,11 @@ import { cloneElement } from 'react';
 
 ### ProjectView
 
-A project's home page: a header with back (its arrow mirrored in RTL), the name (an `<h1>`, truncated with a tooltip), a Pin button (`IconPin` with `labels.pinLabel`, or a crossed-out `IconPin` with `labels.unpinLabel` while `isPinned`, still focusable while `isPinPending`), Publish and Edit buttons with icons and a ⋮ menu (Share, Download, Delete, each with an icon), then a Details panel — an `<aside>` headed by an `<h2>`, a 488px column on the inline end on desktop framed only by an inline-start border (a top border when stacked under the header on mobile) — with the description, the instructions rendered as markdown, and the context: a search that filters and highlights the files and announces the match count, and one `AttachmentCard` per file. The view shows no capacity meter. On mobile, Publish and Edit move into the ⋮ menu.
+A project's home page: a header with back (its arrow mirrored in RTL), the name (an `<h1>`, truncated with a tooltip), a Pin button (`IconPin` with `labels.pinLabel`, or a crossed-out `IconPin` with `labels.unpinLabel` while `isPinned`, still focusable while `isPinPending`), Share and Edit buttons with icons, and a ⋮ menu with Publish, Download and Delete (each with an icon), then a Details panel — an `<aside>` headed by an `<h2>`, a 488px column on the inline end on desktop framed only by an inline-start border (a top border when stacked under the header on mobile) — with the description, the instructions rendered as markdown, and the context: a search that filters and highlights the files and announces the match count, and one `AttachmentCard` per file. The view shows no capacity meter. On mobile, Pin, Share and Edit move into the ⋮ menu; Publish remains there at every width.
 
 When the host supplies `headerLeading` (any node, such as a toggle for its own side panel), it renders at the start of the header in place of the back button, and `onBack` is not called. The lib gives the node no label or behaviour of its own: the host names it and handles its activation.
 
-When the host supplies `onUnpublish`, an Unpublish action (`IconWorldOff`, `labels.unpublishLabel`, default `'Unpublish'`) takes Publish's place in both placements and Publish is not rendered, whatever `onPublish` is. The lib knows nothing about publish history or who may unpublish: the host decides and passes one callback or the other.
+When the host supplies `onUnpublish`, an Unpublish action (`IconWorldOff`, `labels.unpublishLabel`, default `'Unpublish'`) takes Publish's place in the ⋮ menu and Publish is not rendered, whatever `onPublish` is. The lib knows nothing about publish history or who may unpublish: the host decides and passes one callback or the other.
 
 When the host supplies `onRemoveFromMyList` (a project shared with the user, which they cannot delete), a non-danger "Remove from My List" item (`IconTrashX`, `labels.removeFromMyListLabel`, default `'Remove from My List'`) sits in the ⋮ menu where Delete sits for an owner. The lib sends no request and knows nothing about sharing: the host decides who may remove and confirms before acting.
 
@@ -375,9 +377,11 @@ import { ProjectConversationList } from '@epam/ai-dial-projects';
 />;
 ```
 
-`typography` defaults to `'dial-body-semi-text'` (`titleClassName`), `'dial-body-text'` (`rowTitleClassName`), `'dial-body-semi-text'` (`unreadRowTitleClassName`) and `'dial-small-text'` (`messageClassName`).
+`typography` defaults to `'dial-body-semi-text'` (`titleClassName`), `'dial-body-text'` (`rowTitleClassName`, `lastUsedClassName`), `'dial-body-semi-text'` (`unreadRowTitleClassName`) and `'dial-small-text'` (`messageClassName`).
 
-An item with `isUnread: true` shows its title in `unreadRowTitleClassName` and a filled status point, and its row button is described by `labels.unreadLabel` (default `'Unread'`) through `aria-describedby`, so its accessible name does not change. `colors.readDot` sets the read point's outline (`--pcl-read-dot`, default `var(--stroke-secondary, #d1dbea)`), `colors.unreadDot` the unread point's fill (`--pcl-unread-dot`, default `var(--text-accent, #1d4ed8)`), and `colors.rowHoverBackground` the background of a hovered or focused row (`--pcl-row-hover`, default `var(--bg-control-accent-alpha-hover, #2764d924)`).
+An item's optional, already-formatted `lastUsedText` supplies its last activity text. Raw timestamps and formatting belong to the host; `ProjectConversationListItem` has no `updatedAt` field. On desktop the text occupies a stable trailing slot inside the row's opening button, so clicking the text or its surrounding area opens the chat, and describes the row for assistive technology. Hover or keyboard focus replaces the timestamp with the actions trigger; an open menu keeps the timestamp hidden. The actions trigger is separate from the opening button, so menu interactions do not open the chat. On mobile, the timestamp is hidden and the trigger stays available because touch has no hover. Read-only desktop rows keep their timestamp visible and clickable. Omitted or empty text renders no timestamp. Its default typography is regular 16px/24px (`lastUsedClassName`), and `colors.lastUsedText` sets `--pcl-last-used-text`, defaulting to `var(--text-secondary, #57647a)`.
+
+An item with `isUnread: true` shows its title in `unreadRowTitleClassName` and a filled status point, and its row button is described by `labels.unreadLabel` (default `'Unread'`) through `aria-describedby`, so its accessible name does not change. Every row has a layer-sunken background at rest: `colors.rowBackground` overrides `--pcl-row-bg`, defaulting to `var(--bg-layer-sunken, #eef1f7)`. `colors.readDot` sets the read point's outline (`--pcl-read-dot`, default `var(--stroke-secondary, #d1dbea)`), `colors.unreadDot` the unread point's fill (`--pcl-unread-dot`, default `var(--text-accent, #1d4ed8)`), and `colors.rowHoverBackground` the background of a hovered or focused row (`--pcl-row-hover`, default `var(--bg-control-accent-alpha-hover, #2764d924)`).
 
 ```tsx
 <ProjectConversationList
@@ -438,8 +442,9 @@ A project's outputs, the files the agents of its chats saved under the project's
 - **Layout.** A `<section>` named by its `<h2>` (`labels.title`, default `'Outputs'`), then one `AttachmentCard` per item: the same 100×100 file cards as the Details panel's context, with the name and the type icon.
 - **Preview row.** The first `previewLimit` items (default `6`) render in one row that scrolls horizontally inside its column at every width, so the page itself never scrolls sideways.
 - **See all.** When there are more items, a See all link (`labels.seeAllLabel(count)`, default `` `See all (${count})` ``, with `aria-expanded` and `aria-controls`) expands the section in place into a wrapping grid of every item. Show less (`labels.showLessLabel`, default `'Show less'`) collapses it again. A new `items` array keeps the expanded state.
-- **Opening.** Activating a card calls `onOpenOutput` with the file name. The card whose name equals `selectedOutputName` renders selected (`aria-pressed`). Each card is named `labels.openOutputLabel(name)` (default `` `Preview ${name}` ``).
-- **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing; the host decides.
+- **Identity and opening.** `name` is the displayed filename; optional `id` is opaque identity (defaults to `name`) used for keys and `onOpenOutput`. `selectedOutputName` selects by that same identity (`aria-pressed`), retaining the existing prop name and name-only fallback. Equal filenames can have distinct ids. Each card is named `labels.openOutputLabel(name, id?)` (default `` `Preview ${name}` ``); the host may include identity context in that accessible label without changing visible names.
+- **Downloading.** When `onDownloadOutput` is set, each card shows a download button named `labels.downloadOutputLabel(name, id?)` (default `` `Download ${name}` ``) that calls `onDownloadOutput` with the card's identity (`id ?? name`) without opening the file.
+- **Read-only.** The section offers no rename, delete or upload action. The lib downloads and opens nothing itself; the host decides.
 - **Empty.** When `items` is empty and `hasError` is `false`, it renders no section, only an empty visually hidden live region, so render it unconditionally and let it decide.
 - **Error.** `hasError` shows `labels.errorLabel` (default `'Could not load outputs'`), announced through that always-mounted live region, plus a Retry button (`labels.retryLabel`, default `'Retry'`) when `onRetry` is set. When `hasError` clears after Retry, focus moves to the section heading.
 
@@ -449,16 +454,18 @@ import { ProjectOutputs } from '@epam/ai-dial-projects';
 <ProjectOutputs
   items={[
     { name: 'summary.md', contentType: 'text/markdown' },
-    { name: 'report.pdf', contentType: 'application/pdf' },
+    { id: 'output-2', name: 'report.pdf', contentType: 'application/pdf' },
   ]}
-  onOpenOutput={(name) => {}}
-  selectedOutputName={undefined}
+  onOpenOutput={(id) => {}}
+  onDownloadOutput={(id) => {}}
+  selectedOutputName="output-2"
   previewLimit={6}
   labels={{
     title: 'Outputs',
     seeAllLabel: (count) => `See all (${count})`,
     showLessLabel: 'Show less',
     openOutputLabel: (name) => `Preview ${name}`,
+    downloadOutputLabel: (name) => `Download ${name}`,
     errorLabel: 'Could not load outputs',
     retryLabel: 'Retry',
   }}
@@ -526,16 +533,28 @@ isProjectInstructionsTooLong('a'.repeat(32001)); // true
 
 ### checkContextFiles
 
-Splits incoming `File`s into staged `Attachment`s to append and `{ name, reason }` rejections, against the files already present — stored or newly added: an allowed extension, the per-file limit, the running total, a unique name and a valid name. `getContextFilesSize` sums the bytes of every context file (a stored file's `size`, an added file's `File.size`), `isStoredContextFile` tells a `StoredProjectContextFile` from an added `Attachment`, and `filterContextFileItems` keeps the files whose name contains a trimmed query.
+Splits incoming `File`s into staged `Attachment`s to append and `{ name, reason }` rejections, against the files already present — stored or newly added: an allowed extension, the per-file limit, the running total, a unique name and a valid name. The optional `invalidContent` set holds the files a content check failed: each is rejected with `ContextFileRejection.InvalidContent` before any other rule, in drop order, and uses up none of the count or capacity. `getContextFilesSize` sums the bytes of every context file (a stored file's `size`, an added file's `File.size`), `isStoredContextFile` tells a `StoredProjectContextFile` from an added `Attachment`, and `filterContextFileItems` keeps the files whose name contains a trimmed query.
 
 ```ts
 import { checkContextFiles } from '@epam/ai-dial-projects';
 
+const invalidContent = new Set(await findInvalidContentFiles(files));
 const { accepted, rejected } = checkContextFiles(files, contextFiles, {
   allowedExtensions: ['csv', 'pdf', 'xlsx'],
   maxFileBytes: 1048576,
   maxTotalBytes: 10485760,
+  invalidContent,
 });
+```
+
+### findInvalidContentFiles
+
+Resolves to the incoming files, in input order, whose first bytes do not match their extension: a `.pdf` must start with `%PDF-`, an `.xlsx` with the ZIP header `PK\x03\x04`, and a `.csv` must have no NUL byte in its first 8 KiB (an empty CSV passes). It reads at most the first 8 KiB of each file. Any other extension passes, and a file that cannot be read counts as invalid. These are the rules the DIAL Chat BFF applies on create and save. `ProjectCreateForm` runs it first and passes the result to `checkContextFiles` as `invalidContent`.
+
+```ts
+import { findInvalidContentFiles } from '@epam/ai-dial-projects';
+
+const invalid = await findInvalidContentFiles(files);
 ```
 
 ## Enums
@@ -554,7 +573,7 @@ Why a name was rejected: `Required` (`'required'`), `InvalidCharacters` (`'inval
 
 ### ContextFileRejection
 
-Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `UnsupportedType` (`'unsupported-type'`), `TooLarge` (`'too-large'`), `CapacityExceeded` (`'capacity-exceeded'`), `Duplicate` (`'duplicate'`), `InvalidName` (`'invalid-name'`).
+Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `UnsupportedType` (`'unsupported-type'`), `TooLarge` (`'too-large'`), `CapacityExceeded` (`'capacity-exceeded'`), `Duplicate` (`'duplicate'`), `InvalidName` (`'invalid-name'`), `InvalidContent` (`'invalid-content'`).
 
 ## Types
 
@@ -563,18 +582,18 @@ Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `Unsuppor
 - `ProjectsProps` — the props of `Projects`.
 - `ProjectsStyles`, `ProjectsColors`, `ProjectsTypography` — style overrides.
 - `ProjectCreateFormValues` — `{ name, instructions }`.
-- `ProjectCreateFormErrors` — `{ name?, context? }`, host-supplied errors.
-- `ProjectCreateFormLabels` — every string of the form, including the `nameErrors` and `fileRejections` maps.
+- `ProjectCreateFormErrors` — `{ name?, context?, contextFileName? }`, host-supplied errors; `contextFileName` names the file `context` is about.
+- `ProjectCreateFormLabels` — every string of the form, including the `nameErrors` and `fileRejections` maps; `fileRejections` may omit `TooManyFiles` (default `${name}: too many context files`) and `InvalidContent` (default `${name}: the file content doesn't match its format`).
 - `ProjectDropZoneLinks` — `{ fromDevice, fileManager? }`, the link elements `labels.dropZoneLabel` places in its sentence.
 - `ProjectCreateFormProps` — the props of `ProjectCreateForm`.
 - `ProjectCreateFormStyles`, `ProjectCreateFormColors`, `ProjectCreateFormTypography` — style overrides.
-- `ContextFileLimits`, `ContextFileCheck`, `RejectedContextFile` — the input and result of `checkContextFiles`.
+- `ContextFileLimits`, `ContextFileCheckOptions`, `ContextFileCheck`, `RejectedContextFile` — the input and result of `checkContextFiles`; `ContextFileCheckOptions` adds the optional `invalidContent` set to the limits.
 - `ProjectContextFile` — `Attachment | StoredProjectContextFile`, the type of `ProjectCreateForm`'s `contextFiles`; `StoredProjectContextFile` is a file already in the project (`size`, `isStored: true`, no `File`), so the same form edits a project.
 - `ProjectViewProps`, `ProjectViewLabels`, `ProjectViewModel`, `ProjectContextFileItem` — the props, strings and content of `ProjectView`.
 - `ProjectViewStyles`, `ProjectViewColors`, `ProjectViewTypography` — style overrides of `ProjectView`.
 - `ProjectConversationListProps`, `ProjectConversationListItem`, `ProjectConversationListLabels`, `ProjectConversationListTypography`, `ProjectConversationListColors` — the props, rows, strings, typography and colours of `ProjectConversationList`.
 - `ProjectConversationsPanelProps`, `ProjectConversationsPanelLabels` — the props and strings of `ProjectConversationsPanel`.
-- `ProjectOutputsProps`, `ProjectOutputItem`, `ProjectOutputsLabels` — the props, cards (`{ name, contentType }`) and strings of `ProjectOutputs`.
+- `ProjectOutputsProps`, `ProjectOutputItem`, `ProjectOutputsLabels` — the props, cards (`{ id?, name, contentType }`) and strings of `ProjectOutputs`.
 - `ProjectOutputsStyles`, `ProjectOutputsColors`, `ProjectOutputsTypography` — style overrides of `ProjectOutputs`.
 - `ProjectChatHeaderProps` — the props of `ProjectChatHeader`.
 

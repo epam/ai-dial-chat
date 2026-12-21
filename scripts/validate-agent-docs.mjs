@@ -11,6 +11,14 @@
 //   - unterminated frontmatter blocks
 //   - required frontmatter keys (skills/commands need `name` + `description`)
 //   - cross-agent frontmatter field shapes (paths/applyTo), and no Cursor keys
+//   - a rule's `paths` (Claude) and `applyTo` (Copilot) name the same globs,
+//     so neither agent loads it everywhere while the other scopes it
+//   - every `.claude/skills/<name>/` has its `.agents/skills/<name>` link,
+//     without which Codex and opencode cannot load the skill, and every rule
+//     with `applyTo` its `.github/instructions` link, without which Copilot
+//     never reads it; every link in both folders names its target exactly and
+//     the target exists. Git-ignored (local, private) skills, rules and links
+//     are skipped: they never reach a clean checkout or CI
 //   - duplicate Claude skill names (one would silently shadow the other)
 //   - broken `@file` references in docs
 //   - hidden/invisible characters — bidi controls, zero-width chars, BOM, and
@@ -41,8 +49,15 @@
 //
 // With no file arguments, every tracked agent-config location is validated.
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { extname, resolve } from 'node:path';
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+} from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { dirname, extname, resolve } from 'node:path';
 import { parse } from 'yaml';
 import * as prettier from 'prettier';
 
@@ -51,6 +66,7 @@ const fail = (file, msg) => errors.push(`${file}: ${msg}`);
 
 const AGENT_CONFIG_DIRECTORIES = [
   '.agents/skills',
+  '.github/instructions',
   '.claude/commands',
   '.claude/rules',
   '.claude/skills',
@@ -337,6 +353,179 @@ const checkSourceBreakpoints = () => {
   return sourceFiles.length;
 };
 
+// Claude reads `paths`, Copilot reads `applyTo`. A rule with only one of them
+// is global for the other agent — `applyTo` alone makes Claude load the rule in
+// every session — and two lists that differ scope one rule two ways. A rule
+// with neither key is deliberately global for both.
+const splitApplyTo = (applyTo) =>
+  applyTo
+    .split(',')
+    .map((glob) => glob.trim())
+    .filter(Boolean);
+
+const checkRuleScope = (fm, file) => {
+  const hasPaths = Array.isArray(fm.paths);
+  const hasApplyTo = typeof fm.applyTo === 'string';
+  if (!hasPaths && !hasApplyTo) return;
+
+  if (!hasPaths) {
+    fail(
+      file,
+      '`applyTo` without `paths`: Claude loads this rule in every session — add the same globs as `paths`',
+    );
+    return;
+  }
+  if (!hasApplyTo) {
+    fail(
+      file,
+      '`paths` without `applyTo`: add the same globs as a comma-separated `applyTo` for Copilot',
+    );
+    return;
+  }
+  if (fm.paths.some((glob) => /[{}]/.test(glob))) {
+    fail(
+      file,
+      '`paths` uses a `{a,b}` brace set, which a comma-separated `applyTo` cannot repeat — list each glob',
+    );
+    return;
+  }
+
+  const paths = [...fm.paths].sort();
+  const applyTo = splitApplyTo(fm.applyTo).sort();
+  if (paths.join('\n') !== applyTo.join('\n')) {
+    fail(
+      file,
+      `\`paths\` and \`applyTo\` list different globs (paths: ${paths.join(', ')}; applyTo: ${applyTo.join(', ')})`,
+    );
+  }
+};
+
+// A link's target text. Git checks a symlink out as a plain file holding that
+// text when `core.symlinks` is false (the Windows default), so read either form.
+// Returns null when nothing is there and undefined for a real directory.
+const linkTarget = (path) => {
+  let stat;
+  try {
+    stat = lstatSync(path);
+  } catch {
+    return null;
+  }
+  if (stat.isSymbolicLink()) return readlinkSync(path).replaceAll('\\', '/');
+  if (stat.isFile()) return readFileSync(path, 'utf8');
+  return undefined;
+};
+
+// The target must match byte for byte: a trailing newline still opens as text
+// on Windows but makes a symlink that resolves nowhere on Linux and macOS. An
+// exact target must also exist: a link to a local, git-excluded skill resolves
+// nowhere on a clean checkout.
+const checkLinkTarget = (file, link, expected) => {
+  const target = linkTarget(link);
+  if (target === undefined || target === null) return;
+  if (target !== expected) {
+    fail(
+      file,
+      `\`${link}\` points to ${JSON.stringify(target)}, not ${JSON.stringify(expected)}; the link resolves nowhere on Linux and macOS`,
+    );
+    return;
+  }
+  if (!existsSync(resolve(dirname(link), target))) {
+    fail(
+      file,
+      `\`${link}\` points to ${JSON.stringify(target)}, which is not in the repository — delete the link or commit its target`,
+    );
+  }
+};
+
+// Paths git ignores: a contributor's private skill or rule, or a generated
+// link such as `.github/instructions/nx.instructions.md`. They never reach a
+// clean checkout or CI, so the link checks skip them instead of blocking a
+// commit. One `git check-ignore` call answers every candidate; without git,
+// nothing counts as ignored.
+const gitIgnoredPaths = (paths) => {
+  if (paths.length === 0) return new Set();
+  const result = spawnSync('git', ['check-ignore', '--stdin'], {
+    input: paths.join('\n'),
+    encoding: 'utf8',
+  });
+  if (result.error || result.status > 1) return new Set();
+  return new Set(
+    result.stdout
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((path) => path.replaceAll('\\', '/')),
+  );
+};
+let ignoredPaths = new Set();
+const isGitIgnored = (path) => ignoredPaths.has(path);
+
+// `.claude/skills` is canonical; `.agents/skills/<name>` is a link to it, so
+// Codex and opencode load the same skill. Without the link the skill is
+// invisible to them. Nx-plugin skills live only under `.agents/skills`, so only
+// this direction is checked.
+const CLAUDE_SKILL_FILE = /^(.*?)\.claude\/skills\/([^/]+)\/SKILL\.md$/;
+
+const checkAgentsSkillLink = (file) => {
+  const match = CLAUDE_SKILL_FILE.exec(file);
+  if (!match || isGitIgnored(file)) return;
+
+  const [, root, name] = match;
+  const link = `${root}.agents/skills/${name}`;
+  if (linkTarget(link) === null) {
+    fail(
+      file,
+      `no \`.agents/skills/${name}\` link, so Codex and opencode cannot load this skill — add a symlink to ../../.claude/skills/${name}`,
+    );
+    return;
+  }
+  checkLinkTarget(file, link, `../../.claude/skills/${name}`);
+};
+
+// `.github/instructions/<rule>.instructions.md` links a Claude rule for Copilot.
+const COPILOT_INSTRUCTION_FILE =
+  /^(?:.*\/)?\.github\/instructions\/([^/]+)\.instructions\.md$/;
+
+const checkCopilotInstructionLink = (file) => {
+  if (isGitIgnored(file)) return;
+  const [, rule] = COPILOT_INSTRUCTION_FILE.exec(file);
+  checkLinkTarget(file, file, `../../.claude/rules/${rule}.md`);
+};
+
+// A rule with `applyTo` reaches Copilot only through its
+// `.github/instructions/<rule>.instructions.md` link.
+const CLAUDE_RULE_FILE = /^(.*?)\.claude\/rules\/([^/]+)\.md$/;
+const copilotLinkOf = ([, root, rule]) =>
+  `${root}.github/instructions/${rule}.instructions.md`;
+
+const checkCopilotLinkForRule = (fm, file) => {
+  const match = CLAUDE_RULE_FILE.exec(file);
+  if (!match || typeof fm.applyTo !== 'string' || isGitIgnored(file)) return;
+  if (linkTarget(copilotLinkOf(match)) !== null) return;
+  const rule = match[2];
+  fail(
+    file,
+    `no \`.github/instructions/${rule}.instructions.md\` link, so Copilot never reads this rule or its \`applyTo\` — add a symlink to ../../.claude/rules/${rule}.md`,
+  );
+};
+
+// `.agents/skills/<name>` is a link to `../../.claude/skills/<name>`, or a
+// real directory for an Nx-plugin skill. Dot-files (`.openspec-target`) are
+// tool markers, not links.
+const AGENTS_SKILL_LINK = /^(?:.*\/)?\.agents\/skills\/([^/.][^/]*)$/;
+
+const checkAgentsSkillsLink = (link) => {
+  if (isGitIgnored(link)) return;
+  const [, name] = AGENTS_SKILL_LINK.exec(link);
+  checkLinkTarget(link, link, `../../.claude/skills/${name}`);
+};
+
+const agentsSkillsLinks = () =>
+  existsSync('.agents/skills')
+    ? readdirSync('.agents/skills')
+        .map((name) => `.agents/skills/${name}`)
+        .filter((path) => AGENTS_SKILL_LINK.test(path))
+    : [];
+
 const checkUniqueClaudeSkillNames = (skillNames) => {
   const seen = new Map();
   for (const { file, name } of skillNames) {
@@ -355,11 +544,38 @@ const checkUniqueClaudeSkillNames = (skillNames) => {
 // Tailwind breakpoint scan is a full-scan concern (CI), so it is skipped here:
 // editing a config file cannot introduce a source breakpoint regression.
 const explicitFiles = process.argv.length > 2;
-const files = explicitFiles ? process.argv.slice(2) : allAgentConfigFiles();
+// Windows passes `\` separators; every check below matches `/` paths.
+const files = (
+  explicitFiles
+    ? process.argv.slice(2)
+    : [...allAgentConfigFiles(), ...agentsSkillsLinks()]
+).map((file) => file.replaceAll('\\', '/'));
 const skillNames = [];
 let checkedConfigFiles = 0;
 
+// Every path a link check looks up, answered by one `git check-ignore`.
+ignoredPaths = gitIgnoredPaths(
+  files.flatMap((file) => {
+    const rule = CLAUDE_RULE_FILE.exec(file);
+    return rule ? [file, copilotLinkOf(rule)] : [file];
+  }),
+);
+
 for (const file of files) {
+  if (AGENTS_SKILL_LINK.test(file)) {
+    // A real directory is an Nx-plugin skill, validated through its SKILL.md.
+    if (linkTarget(file) !== undefined) {
+      checkedConfigFiles += 1;
+      checkAgentsSkillsLink(file);
+    }
+    continue;
+  }
+  if (COPILOT_INSTRUCTION_FILE.test(file)) {
+    // Its content is the rule, which is validated under .claude/rules.
+    checkedConfigFiles += 1;
+    checkCopilotInstructionLink(file);
+    continue;
+  }
   let src;
   try {
     src = readFileSync(file, 'utf8');
@@ -406,6 +622,7 @@ for (const file of files) {
     if (!fm.name) fail(file, 'skill frontmatter missing `name`');
     if (!fm.description) fail(file, 'skill frontmatter missing `description`');
     if (fm.name) skillNames.push({ file, name: fm.name });
+    checkAgentsSkillLink(file);
   }
 
   if (kind === 'command') {
@@ -422,6 +639,10 @@ for (const file of files) {
   }
   if (fm.applyTo !== undefined && typeof fm.applyTo !== 'string') {
     fail(file, '`applyTo` (Copilot) must be a comma-separated string');
+  }
+  if (kind === 'rule') {
+    checkRuleScope(fm, file);
+    checkCopilotLinkForRule(fm, file);
   }
   for (const key of ['globs', 'alwaysApply']) {
     if (fm[key] !== undefined) {
@@ -447,5 +668,5 @@ if (errors.length) {
 
 console.log(`Agent-config validation passed (${summary}).`);
 console.log(
-  'Checks: formatting, JSON/YAML/frontmatter, hidden characters, secrets, settings permissions, file references, Nx commands, skill names, MCP versions, Tailwind breakpoints.',
+  'Checks: formatting, JSON/YAML/frontmatter, rule scope parity, hidden characters, secrets, settings permissions, file references, Nx commands, skill names, .agents skill links, MCP versions, Tailwind breakpoints.',
 );

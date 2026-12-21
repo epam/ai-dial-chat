@@ -48,7 +48,7 @@ Each list consumer gets one optional string, merged as the last argument of the 
 - Why class names and not a column count: columns are a design decision (2, 3 or 4 depending on the screen) and a numeric prop would need breakpoints, gaps and min widths too. A class string covers all of them and uses the mechanism the libs already offer (`className`, `bodyClassName`).
 - Why merged last: `twMerge` drops the default utility that conflicts, so `'grid grid-cols-3'` replaces `flex`, and `'grid-cols-3'` replaces the arbitrary 5-column template. A non-conflicting default such as `flex-wrap` stays and is inert on a grid.
 - Message bubbles take a typed `AttachmentGroupStyles` rather than two flat strings, per the "wrapper forwards inner styles as a typed field" rule in `.claude/rules/libs.md`. The user bubble merges the host's `className` after its own `max-w-[640px]`, otherwise the group could never be wider than 640 px.
-- The host's Tailwind build must see the class strings. The libs ship only the utilities they use themselves, so a host writes the class names in its own source (pg-chat: a constants module), which its Tailwind scans.
+- The host's Tailwind build must see the class strings. The libs ship only the utilities they use themselves, so a host writes the class names in its own source (for example, a constants module), which its Tailwind scans.
 
 ### D4. No change for hosts that do nothing
 

@@ -266,8 +266,9 @@ vi.mock('@epam/ai-dial-chat-hooks/viewport-layout', async (importOriginal) => {
   };
 });
 
-vi.mock('../../../hooks/useLocalStorage', () => ({
-  default: () => [360, vi.fn()],
+vi.mock('../../../hooks/sources-sidebar/useSourcesPanelWidth', () => ({
+  useSourcesPanelWidth: () => [undefined, vi.fn()],
+  useSourcesPanelMaxWidth: () => 800,
 }));
 
 vi.mock('../../../utils/dial-file', async (importOriginal) => ({

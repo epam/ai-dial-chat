@@ -841,11 +841,11 @@ describe('validate', () => {
     });
   });
   describe('project context limits', () => {
-    it('defaults to 1 MiB per file, 10 MiB in total and csv, pdf, xlsx', () => {
+    it('defaults to 5 MiB per file, 63 MiB in total and csv, pdf, xlsx', () => {
       const config = validate({ ...baseConfig });
 
-      expect(config.PROJECT_CONTEXT_FILE_MAX_BYTES).toBe(1_048_576);
-      expect(config.PROJECT_CONTEXT_TOTAL_MAX_BYTES).toBe(10_485_760);
+      expect(config.PROJECT_CONTEXT_FILE_MAX_BYTES).toBe(5_242_880);
+      expect(config.PROJECT_CONTEXT_TOTAL_MAX_BYTES).toBe(66_060_288);
       expect(config.PROJECT_CONTEXT_ALLOWED_EXTENSIONS).toEqual([
         'csv',
         'pdf',

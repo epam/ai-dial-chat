@@ -44,6 +44,7 @@ export const hasGeneratedPayload = (message: Message): boolean => {
     !!customContent?.stages?.length ||
     !!customContent?.annotations?.length ||
     !!customContent?.form_schema ||
+    !!message.custom_fields?.configuration ||
     customContent?.state != null
   );
 };

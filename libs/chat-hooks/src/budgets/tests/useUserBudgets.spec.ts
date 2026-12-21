@@ -9,9 +9,11 @@ const budget = (id: string) =>
 const response = (
   defaultBudget: string | null | undefined,
   ids = ['PRJ/team-a', 'ORG/personal'],
+  costObject?: string,
 ): UserBudgetsResponseDto =>
   ({
     defaultBudget,
+    ...(costObject == null ? {} : { costObject }),
     budgetMandatory: true,
     autoBudgetSelection: false,
     budgets: ids.map(budget),
@@ -79,6 +81,111 @@ describe('useUserBudgets', () => {
 
     expect(result.current.selectedBudget).toBe('PRJ/team-a');
     expect(result.current.budgets).toHaveLength(2);
+  });
+
+  describe('load state', () => {
+    it('reports a loaded first read with no error', async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+
+      const { result } = render();
+      expect(result.current.hasLoaded).toBe(false);
+      expect(result.current.loadError).toBeUndefined();
+
+      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+      expect(result.current.loadError).toBeUndefined();
+    });
+
+    it('reports a failed first read: not loaded, error set, list empty', async () => {
+      const failure = new Error('503');
+      getUserBudgets.mockRejectedValue(failure);
+
+      const { result } = render();
+
+      await waitFor(() => expect(result.current.loadError).toBe(failure));
+      expect(result.current.hasLoaded).toBe(false);
+      expect(result.current.budgets).toEqual([]);
+    });
+
+    it('wraps a rejection that is not an Error', async () => {
+      getUserBudgets.mockRejectedValue('boom');
+
+      const { result } = render();
+
+      await waitFor(() => expect(result.current.loadError).toBeDefined());
+      expect(result.current.loadError).toBeInstanceOf(Error);
+      expect(result.current.loadError?.message).toBe('boom');
+    });
+
+    it('keeps the list and hasLoaded when a reload fails, and sets the error', async () => {
+      getUserBudgets.mockResolvedValueOnce(response('PRJ/team-a'));
+      const { result } = render();
+      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+
+      const failure = new Error('503');
+      getUserBudgets.mockRejectedValueOnce(failure);
+      act(() => result.current.reload());
+
+      await waitFor(() => expect(result.current.loadError).toBe(failure));
+      expect(result.current.hasLoaded).toBe(true);
+      expect(result.current.budgets).toHaveLength(2);
+      expect(result.current.selectedBudget).toBe('PRJ/team-a');
+    });
+
+    it('keeps the error while the next read is in flight and clears it when that read succeeds', async () => {
+      const failure = new Error('503');
+      getUserBudgets.mockRejectedValueOnce(failure);
+      const { result } = render();
+      await waitFor(() => expect(result.current.loadError).toBe(failure));
+
+      let resolveRead: (value: UserBudgetsResponseDto) => void = () =>
+        undefined;
+      getUserBudgets.mockImplementationOnce(
+        () => new Promise((resolve) => (resolveRead = resolve)),
+      );
+      act(() => result.current.reload());
+
+      await waitFor(() => expect(result.current.isLoading).toBe(true));
+      expect(result.current.loadError).toBe(failure);
+
+      await act(async () => resolveRead(response('PRJ/team-a')));
+
+      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+      expect(result.current.loadError).toBeUndefined();
+    });
+
+    it('replaces the error with a new one when the next read fails too', async () => {
+      const first = new Error('503');
+      const second = new Error('502');
+      getUserBudgets.mockRejectedValueOnce(first);
+      const { result } = render();
+      await waitFor(() => expect(result.current.loadError).toBe(first));
+
+      getUserBudgets.mockRejectedValueOnce(second);
+      act(() => result.current.reload());
+
+      await waitFor(() => expect(result.current.loadError).toBe(second));
+      expect(result.current.hasLoaded).toBe(false);
+    });
+
+    it('forwards the costObject of the response', async () => {
+      getUserBudgets.mockResolvedValue(
+        response('PRJ/team-a', undefined, 'ORG'),
+      );
+
+      const { result } = render();
+      expect(result.current.costObject).toBeUndefined();
+
+      await waitFor(() => expect(result.current.costObject).toBe('ORG'));
+    });
+
+    it('leaves costObject undefined when the response omits it', async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+
+      const { result } = render();
+
+      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+      expect(result.current.costObject).toBeUndefined();
+    });
   });
 
   it('picks up a changed pick on reload', async () => {

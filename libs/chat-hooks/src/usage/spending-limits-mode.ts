@@ -1,7 +1,4 @@
-import type {
-  BudgetStatsDto,
-  LimitStatsDto,
-} from '@epam/ai-dial-chat-api-client';
+import type { LimitStatsDto } from '@epam/ai-dial-chat-api-client';
 
 /** DIAL Core's `spendingLimits.mode`, as the host's operator declares it. */
 export enum SpendingLimitsMode {
@@ -13,12 +10,10 @@ export enum SpendingLimitsMode {
   Enforce = 'enforce',
 }
 
-/** The parts of a user usage or limits response that decide the effective mode. */
+/** The part of a user usage, limits or budgets response that decides the effective mode. */
 export interface SpendingLimitsEvidence {
   /** The cost object whose budgets the caller's model calls are charged to. */
   costObject?: string;
-  /** Every budget that applies to the caller. */
-  budgets?: BudgetStatsDto[];
 }
 
 /** The top-level role cost stats `omitAccountCostStats` removes. */
@@ -50,7 +45,10 @@ export const parseSpendingLimitsMode = (value: unknown): SpendingLimitsMode =>
     ? (value as SpendingLimitsMode)
     : SpendingLimitsMode.Off;
 
-/** Returns `configured` when `usage` carries a `budgets` array and a non-empty `costObject`, otherwise `SpendingLimitsMode.Off`. */
+const isNonBlank = (value: string | undefined): value is string =>
+  typeof value === 'string' && value.trim() !== '';
+
+/** Returns `configured` when `usage` carries a non-blank `costObject`, otherwise `SpendingLimitsMode.Off`. */
 export const resolveSpendingLimitsMode = (
   configured: SpendingLimitsMode,
   usage: SpendingLimitsEvidence | undefined,
@@ -60,15 +58,20 @@ export const resolveSpendingLimitsMode = (
    * it predates epam/ai-dial-core#2284), so a chat configured for budgets
    * falls back to the role cost limit that Core still enforces.
    */
-  if (
-    !Array.isArray(usage?.budgets) ||
-    typeof usage.costObject !== 'string' ||
-    usage.costObject.trim() === ''
-  ) {
-    return SpendingLimitsMode.Off;
-  }
-  return configured;
+  return isNonBlank(usage?.costObject) ? configured : SpendingLimitsMode.Off;
 };
+
+/**
+ * Returns the cost object the caller's model calls are charged to: the first
+ * non-blank of `budgetsCostObject` (from `GET /user/budgets`) and
+ * `usageCostObject` (from the usage or limits response), otherwise `undefined`.
+ * @param budgetsCostObject - the top-level `costObject` of the budgets response
+ * @param usageCostObject - the top-level `costObject` of the usage or limits response
+ */
+export const resolveChargedCostObject = (
+  budgetsCostObject?: string,
+  usageCostObject?: string,
+): string | undefined => [budgetsCostObject, usageCostObject].find(isNonBlank);
 
 /** Returns a copy of `usage` without the four top-level role cost stats; every other field is kept. */
 export const omitAccountCostStats = <T extends AccountCostStats>(

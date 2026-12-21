@@ -62,9 +62,17 @@ The backend SHALL expose `POST /api/v1/client-channel/report` and `POST /api/v1/
 
 `POST /api/v1/client-channel/report`:
 - Request header: `X-DIAL-CLIENT-CHANNEL-ID` (required).
-- Request body (`ReportClientChannelDto`): `{ "id": string, "result": "success" | "denied" }` — validated with `class-validator`: `id` allowlisted to a safe opaque-id character set (letters, digits, dashes, underscores, dots, `%`, and slashes — the `%` is required because a `toolset/signin`/`external-service/signin` event's `id` is a percent-encoded resource path, e.g. an application name containing spaces), `result` restricted to the enum.
+- Request body (`ReportClientChannelDto`): `{ "id": string, "result": "success" | "denied" }`, validated with `class-validator`:
+  - `id` is allowlisted to a safe opaque-id character set: letters, digits, dashes, underscores, dots, `%` and slashes. The `%` is required because a `toolset/signin` or `external-service/signin` event's `id` is a percent-encoded resource path, e.g. an application name containing spaces.
+  - `id` is at most 1024 characters, so that a `resource/consent` id (`<asking application id>/<id chosen by the application>`, the application id percent-encoded) fits.
+  - `result` is restricted to the enum.
 - Response: `200` with an empty body on success (the handler returns `void`).
-- Error codes: `400` invalid/missing channel id or malformed body; `401` no valid BFF session; `403` when the `liveChatInteraction` flag resolves `false` (see below). A Core error status is mapped through the shared `mapDialHttpStatus` (`apps/chat-api/src/common/dial/dial-error.mapper.ts`) — e.g. Core `400`/`401`/`403`/`404`/`409`/`429` keep their status, any Core `5xx` becomes `502` — and an unreachable Core becomes `503` via `handleDialFetchError`.
+- Error codes:
+  - `400` for an invalid or missing channel id, or a malformed body (an `id` over the length limit included);
+  - `401` with no valid BFF session;
+  - `403` when the `liveChatInteraction` flag resolves `false` (see below);
+  - a Core error status mapped through the shared `mapDialHttpStatus` (`apps/chat-api/src/common/dial/dial-error.mapper.ts`): Core `400`/`401`/`403`/`404`/`409`/`429` keep their status, any Core `5xx` becomes `502`;
+  - `503` when Core cannot be reached, via `handleDialFetchError`.
 
 `POST /api/v1/client-channel/unsubscribe`:
 - Request header: `X-DIAL-CLIENT-CHANNEL-ID` (required).
@@ -85,8 +93,16 @@ Generated-client impact: both endpoints SHALL be exposed through the generated `
 - **THEN** the backend returns `400` without forwarding the value to Core or writing it to logs verbatim
 
 #### Scenario: Report with a percent-encoded event id
-- **WHEN** the frontend posts `{ id: "applications/<bucket>/My%20App__1.0/1", result: "denied" }` — an `id` containing `%` from percent-encoded path segments
+- **WHEN** the frontend posts `{ id: "applications/<bucket>/My%20App__1.0/1", result: "denied" }`, an `id` containing `%` from percent-encoded path segments
 - **THEN** the `id` allowlist accepts it and the backend forwards the report to Core
+
+#### Scenario: Report with a long consent event id
+- **WHEN** the frontend posts a `resource/consent` id of 400 allowlisted characters (an application in a deep folder whose percent-encoded Cyrillic name takes most of it, followed by `/<uuid4>`)
+- **THEN** the backend accepts it and forwards the report to Core
+
+#### Scenario: Report with an id over the length limit
+- **WHEN** the frontend posts an `id` of 1025 characters
+- **THEN** the backend returns `400` and does not call Core
 
 #### Scenario: Unsubscribe on a channel Core has already dropped
 - **WHEN** `POST /api/v1/client-channel/unsubscribe` targets a channel id Core responds to with 404

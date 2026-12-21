@@ -9,7 +9,7 @@ import { IsNotProjectConversationLocator } from './not-project-conversation-loca
 export class AttachGenerationDto {
   @ApiProperty({
     description:
-      'Conversation sub-path (bucket-stripped), e.g. "gpt-4o__My Chat".',
+      'Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. "gpt-4o__My Chat".',
     example: 'gpt-4o__My Chat',
   })
   @IsString()

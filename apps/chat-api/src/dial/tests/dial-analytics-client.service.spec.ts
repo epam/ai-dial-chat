@@ -22,7 +22,10 @@ import {
   initializeUpstreamRequestTiming,
   stopUpstreamRequestTiming,
 } from '../../telemetry/upstream-request-timing';
-import { DialAnalyticsClientService } from '../dial-analytics-client.service';
+import {
+  DialAnalyticsClientService,
+  EXPECTED_STATUS_HEADER,
+} from '../dial-analytics-client.service';
 import { describeDialAnalyticsFailure } from '../dial-analytics-failure';
 import {
   handleDialAnalyticsFailure,
@@ -587,6 +590,74 @@ describe('DialAnalyticsClientService', () => {
   });
   describe('outcome logging', () => {
     const EXECUTE = 'DIAL Analytics POST /v1/queries/execute';
+    const HOURLY_SCHEMA =
+      'DIAL Analytics GET /v1/queries/entities/schema/user_usage_hourly';
+
+    /* A schema read of an optional entity that names `404` as expected. */
+    const readOptionalSchema = (service: DialAnalyticsClientService) =>
+      run(() =>
+        service.client.getEntitySchema('user_usage_hourly', {
+          headers: {
+            ...getBearerAuthHeaders(TOKEN),
+            [EXPECTED_STATUS_HEADER]: '404',
+          },
+        }),
+      );
+
+    it('logs a status the call expects at debug and maps it as before', async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ status: 404 }));
+      const service = buildService(analytics.url);
+
+      await expect(readOptionalSchema(service)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'debug',
+          message: expect.stringMatching(
+            new RegExp(`^${HOURLY_SCHEMA} answered 404 in \\d+ms$`),
+          ),
+        },
+      ]);
+    });
+
+    it('still logs a status the call does not expect at warn', async () => {
+      const logs = captureLogs();
+      analytics.setHandler(() => ({ status: 503 }));
+      const service = buildService(analytics.url);
+
+      await expect(readOptionalSchema(service)).rejects.toBeInstanceOf(
+        HttpException,
+      );
+
+      expect(logs.transport()).toEqual([
+        {
+          level: 'warn',
+          message: expect.stringMatching(
+            new RegExp(`^${HOURLY_SCHEMA} answered 503 in \\d+ms$`),
+          ),
+        },
+      ]);
+    });
+
+    it('never sends the expected-status marker to ADAS', async () => {
+      analytics.setHandler(() => ({ status: 404 }));
+      const service = buildService(analytics.url);
+
+      await expect(readOptionalSchema(service)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+
+      expect(analytics.requests).toHaveLength(1);
+      expect(Object.keys(analytics.requests[0].headers)).not.toContain(
+        EXPECTED_STATUS_HEADER.toLowerCase(),
+      );
+      expect(analytics.requests[0].headers.authorization).toBe(
+        `Bearer ${TOKEN}`,
+      );
+    });
 
     it('logs one debug line once the body of a successful call is read', async () => {
       const logs = captureLogs();

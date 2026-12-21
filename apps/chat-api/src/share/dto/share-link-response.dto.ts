@@ -1,5 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ShareAccess } from './create-share-link.dto';
+import { ShareDependenciesDto } from './share-dependencies.dto';
 
 /** Response body for `POST /api/v1/share`. */
 export class ShareLinkResponseDto {
@@ -33,4 +34,11 @@ export class ShareLinkResponseDto {
     example: [ShareAccess.View],
   })
   access!: ShareAccess[];
+
+  @ApiPropertyOptional({
+    type: ShareDependenciesDto,
+    description:
+      'What the link grants besides the item and what it does not. Present for an application or a conversation, absent for every other kind of item.',
+  })
+  dependencies?: ShareDependenciesDto;
 }

@@ -10,7 +10,7 @@ Which hook or section owns each concern of `ConversationView` and `ConversationM
 
 | Module | Owns |
 | --- | --- |
-| `apps/chat/src/hooks/conversation/useConversationDeploymentState.ts` | the fixed or selected deployment, the hidden-model and usage ids, the selector items and visibility, quick-app starters, `isInputDisabled`, the model-selector labels |
+| `apps/chat/src/hooks/conversation/useConversationDeploymentState.ts` | the fixed or selected deployment, the hidden-model and usage ids, the selector items and visibility, quick-app starters, the model-selector labels |
 | `apps/chat/src/hooks/conversation/useComposerDraftWiring.ts` | the composer seed, the draft store and restore, the mount skip-restore state and its render-phase reset, `handleDraftChange`, the draft-skills and mount-content effects, both `useComposerSeedSource` calls |
 | `apps/chat/src/hooks/conversation/useAnchoredMessageActions.ts` | `handleSendWithAnchor`, `latestRef` and its layout effect, anchored regenerate, start, cancel and edit |
 | `apps/chat/src/hooks/conversation/useConversationMcpApps.ts` | the MCP response cache, the fullscreen host adapter, canvas labels, `openMcpAppCanvas`, `mcpAppTools` (with `mcpAppsApiClient`) |

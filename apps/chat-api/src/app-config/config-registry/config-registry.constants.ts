@@ -13,6 +13,7 @@ import {
 } from '../managed-config/key-management';
 import {
   LocalOnlyReason,
+  ManagedConfigSection,
   ManagedSchemaType,
   type ManagedValueSchema,
 } from '../managed-config/managed-config.types';
@@ -28,6 +29,12 @@ import {
 import { FILE_MANAGER_ALLOWED_TABS } from '../types/file-manager-tabs';
 import { OnboardingHintTarget } from '../types/onboarding-hint-target';
 import { SpendingLimitsMode } from '../types/spending-limits-mode';
+import {
+  DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
+  DEFAULT_PUBLICATION_FILTER_SOURCES,
+  DEFAULT_TRANSCRIBE_SIZE_LIMIT_BYTES,
+  DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT,
+} from './client-config-defaults';
 
 /* Non-blank: at least one non-whitespace character. */
 const NON_BLANK_PATTERN = '\\S';
@@ -96,6 +103,77 @@ const ONBOARDING_HINTS_SCHEMA: ManagedValueSchema = {
       },
     },
   },
+};
+
+/* Schema 1.4.0: the account menu links. */
+
+/* A link target: https only, no whitespace. Stricter than the frontend parser,
+ * which also takes loopback http for local development. */
+const ACCOUNT_MENU_HREF_PATTERN = '^https://\\S+$';
+/* An icon key, an absolute URL or a themes-service file name; the frontend
+ * decides which. The key list is not enumerated so a new key needs no schema
+ * version. */
+const ACCOUNT_MENU_ICON_PATTERN = '^\\S+$';
+const ACCOUNT_MENU_MAX_ENTRIES = 20;
+
+/* One link row. Sized so that both lists at their maximum (20 entries of about
+ * 1.2 KB) fit the 57,344-byte payload limit together. */
+const accountMenuEntrySchema = (
+  isApplication: boolean,
+): ManagedValueSchema => ({
+  type: ManagedSchemaType.Object,
+  additionalProperties: false,
+  required: ['label', 'href'],
+  properties: {
+    label: boundedText(60, {
+      title: 'Label',
+      description: 'Plain text shown in the menu.',
+      order: 1,
+    }),
+    href: {
+      type: ManagedSchemaType.String,
+      maxLength: 512,
+      pattern: ACCOUNT_MENU_HREF_PATTERN,
+      title: 'Address',
+      description:
+        'An https:// address. A link to this application itself is not shown.',
+      'dial:meta': { 'dial:propertyOrder': 2 },
+    },
+    icon: {
+      type: ManagedSchemaType.String,
+      minLength: 1,
+      maxLength: 512,
+      pattern: ACCOUNT_MENU_ICON_PATTERN,
+      title: 'Icon',
+      description:
+        'Optional: a built-in icon key (apps, book, bug, code, external-link, key, layout-grid, message-chatbot, player-play, plug-connected, shield-lock, or dial-chat, the only product icon), an https:// image address or the file name of an image in the themes service. Without one, or with an unknown key, the menu shows a default icon.',
+      'dial:meta': { 'dial:propertyOrder': 3 },
+    },
+    ...(isApplication
+      ? {
+          opensInNewTab: {
+            type: ManagedSchemaType.Boolean,
+            title: 'Open in a new tab',
+            description: 'Optional. The link opens in the same tab by default.',
+            'dial:meta': { 'dial:propertyOrder': 4 },
+          },
+        }
+      : {}),
+  },
+});
+
+/* The frontend parser (`toAccountMenuSections`) keeps validating each entry,
+ * so a value Studio accepts can still be dropped there, as with the tour. */
+const ACCOUNT_MENU_APPLICATIONS_SCHEMA: ManagedValueSchema = {
+  type: ManagedSchemaType.Array,
+  maxItems: ACCOUNT_MENU_MAX_ENTRIES,
+  items: accountMenuEntrySchema(true),
+};
+
+const ACCOUNT_MENU_RESOURCES_SCHEMA: ManagedValueSchema = {
+  type: ManagedSchemaType.Array,
+  maxItems: ACCOUNT_MENU_MAX_ENTRIES,
+  items: accountMenuEntrySchema(false),
 };
 
 /* Schema 1.1.0: the announcement banner, its list and the celebrations. */
@@ -221,7 +299,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'number',
     visibility: 'client',
-    defaultValue: 5 * 1024 * 1024,
+    defaultValue: DEFAULT_TRANSCRIBE_SIZE_LIMIT_BYTES,
     critical: false,
     description:
       'Maximum audio file size in bytes accepted by the transcription endpoint.',
@@ -237,7 +315,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     defaultValue: {},
     critical: false,
     description:
-      'Public, client-owned configuration values. Keys have no BFF-defined semantics.',
+      'Public, client-owned configuration values. Keys have no BFF-defined semantics, except launchpad.accountMenu, to which the BFF adds the managed accountMenu.* lists.',
     owner: 'chat-team',
     envVar: 'CUSTOM_CLIENT_VARIABLES',
     management: localOnlyKey(LocalOnlyReason.Opaque),
@@ -358,6 +436,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Plain text in bold at the start of the announcement banner; markup is shown as typed. Omit it for a banner without a heading.',
       order: 1,
+      section: ManagedConfigSection.Announcements,
       value: boundedText(200),
     }),
   },
@@ -376,6 +455,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       title: 'Banner text',
       description: `Shown after the banner title. ${ANNOUNCEMENT_HTML_HELP}`,
       order: 2,
+      section: ManagedConfigSection.Announcements,
       value: boundedText(2000),
     }),
   },
@@ -395,6 +475,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Listed, in this order, behind the banner\'s "+N announcements" pill; at most 10. An entry whose link address cannot be opened is dropped.',
       order: 3,
+      section: ManagedConfigSection.Announcements,
       value: ANNOUNCEMENT_ITEMS_SCHEMA,
     }),
   },
@@ -414,7 +495,46 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Hints shown one at a time, in this order, to users who have not seen them. Each points at an on-screen element; at most 50. A hint whose id repeats an earlier one is dropped.',
       order: 15,
+      section: ManagedConfigSection.OnboardingTour,
       value: ONBOARDING_HINTS_SCHEMA,
+    }),
+  },
+  {
+    key: 'accountMenu.applications',
+    type: 'config',
+    valueType: 'json',
+    visibility: 'client',
+    defaultValue: [],
+    critical: false,
+    description:
+      'Product links shown in the sidebar account menu. JSON array of { label, href, icon?, opensInNewTab? }. Merged into customVariables.launchpad.accountMenu.applications unless CUSTOM_CLIENT_VARIABLES already holds that list; the frontend drops invalid entries. Managed only: there is no variable of its own.',
+    owner: 'chat-team',
+    management: managedConfigKey({
+      title: 'Account menu: applications',
+      description:
+        'Links to other applications, shown in this order near the top of the account menu; at most 20. An entry whose address cannot be opened is not shown.',
+      order: 50,
+      section: ManagedConfigSection.AccountMenu,
+      value: ACCOUNT_MENU_APPLICATIONS_SCHEMA,
+    }),
+  },
+  {
+    key: 'accountMenu.resources',
+    type: 'config',
+    valueType: 'json',
+    visibility: 'client',
+    defaultValue: [],
+    critical: false,
+    description:
+      'Help links shown in the sidebar account menu, always opening in a new tab. JSON array of { label, href, icon? }. Merged into customVariables.launchpad.accountMenu.resources unless CUSTOM_CLIENT_VARIABLES already holds that list; the frontend drops invalid entries. Managed only: there is no variable of its own.',
+    owner: 'chat-team',
+    management: managedConfigKey({
+      title: 'Account menu: resources',
+      description:
+        'Help and documentation links, shown in this order after the applications and always opening in a new tab; at most 20.',
+      order: 51,
+      section: ManagedConfigSection.AccountMenu,
+      value: ACCOUNT_MENU_RESOURCES_SCHEMA,
     }),
   },
   {
@@ -433,6 +553,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Plain text below the greeting on the new-chat screen; markup is shown as typed.',
       order: 10,
+      section: ManagedConfigSection.WelcomeScreen,
       value: boundedText(1000),
     }),
   },
@@ -579,6 +700,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'The seasonal celebration shown on the start page: halloween or new-year, or none to turn celebrations off. An event without a built-in module plays only when it is listed under external events and its pack is available; an unknown event shows nothing.',
       order: 20,
+      section: ManagedConfigSection.Celebrations,
       value: CELEBRATION_EVENT_ID_SCHEMA,
     }),
   },
@@ -598,6 +720,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Whether users who never changed the celebrations switch in Settings see the celebration event. A choice a user saved always wins.',
       order: 21,
+      section: ManagedConfigSection.Celebrations,
       value: { type: ManagedSchemaType.Boolean },
     }),
   },
@@ -617,6 +740,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'For built-in events: bundled plays only built-in scenes; prefer-external also takes the scenes listed under Scenes from packs from the celebration packs this deployment serves, and keeps the built-in scenes when a pack is unavailable. External events come from their pack either way.',
       order: 22,
+      section: ManagedConfigSection.Celebrations,
       value: {
         type: ManagedSchemaType.String,
         enum: Object.values(CelebrationDeliveryMode),
@@ -639,6 +763,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Change it to restart a scene that is already playing; changing the event, the source or the allowed scenes restarts it anyway. 1–64 letters, digits, dot, dash or underscore.',
       order: 23,
+      section: ManagedConfigSection.Celebrations,
       value: {
         type: ManagedSchemaType.String,
         maxLength: CELEBRATION_ID_MAX_LENGTH,
@@ -662,6 +787,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Scenes of built-in events that may come from a celebration pack, each as eventId/sceneId, for example new-year/snowman-delivery; at most 64. Used only when the scene source is prefer-external.',
       order: 24,
+      section: ManagedConfigSection.Celebrations,
       value: CELEBRATION_EXTERNAL_SCENES_SCHEMA,
     }),
   },
@@ -681,6 +807,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Events without a built-in module that may come entirely from a celebration pack this deployment serves, for example company-anniversary; at most 64. An external event that is selected but not listed here shows nothing.',
       order: 25,
+      section: ManagedConfigSection.Celebrations,
       value: CELEBRATION_EXTERNAL_EVENTS_SCHEMA,
     }),
   },
@@ -752,6 +879,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Which File Manager tabs users see. Tabs always appear in the order All, My files, Shared, Organization; the order here does not matter. All appears only with at least two other tabs.',
       order: 30,
+      section: ManagedConfigSection.FileManager,
       value: FILE_MANAGER_TABS_SCHEMA,
     }),
   },
@@ -956,7 +1084,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'json',
     visibility: 'client',
-    defaultValue: ['title', 'role', 'dial_roles'],
+    defaultValue: [...DEFAULT_PUBLICATION_FILTER_SOURCES],
     critical: false,
     description:
       "Allowed claim/category names selectable as a publication access rule's source. Sourced from PUBLICATION_FILTER_SOURCES (comma-separated); falls back to the legacy default when unset or empty.",
@@ -981,7 +1109,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'number',
     visibility: 'client',
-    defaultValue: 536_870_912,
+    defaultValue: DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
     critical: false,
     description:
       'Maximum attachment/upload file size in bytes, surfaced to the client so it can reject an oversized file before attempting to upload it. Sourced from FILE_UPLOAD_MAX_BYTES — the same variable that already bounds the POST /api/v1/files Multer limit — so the frontend pre-check and the backend enforcement can never diverge.',
@@ -1033,7 +1161,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'number',
     visibility: 'client',
-    defaultValue: 75,
+    defaultValue: DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT,
     critical: false,
     description:
       'Percentage (1–99) of a capped day/week/month token or cost limit at which the composer shows its usage banner above the input. Governs the banner only — the usage dial and the Settings → Usage page keep their fixed 75% running-low mark.',
@@ -1044,6 +1172,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         'Share of a capped day, week or month limit at which the usage banner appears above the message box. The usage dial and the Usage page keep their own 75% mark.',
       order: 40,
+      section: ManagedConfigSection.UsageLimits,
       value: { type: ManagedSchemaType.Integer, minimum: 1, maximum: 99 },
     }),
   },
@@ -1063,6 +1192,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       description:
         "Must equal DIAL Core's spending-limits mode. off: budgets are hidden. shadow: budgets are shown as not yet enforced. enforce: only budgets are shown. It changes what Chat shows, not what DIAL Core enforces.",
       order: 41,
+      section: ManagedConfigSection.UsageLimits,
       value: {
         type: ManagedSchemaType.String,
         enum: Object.values(SpendingLimitsMode),

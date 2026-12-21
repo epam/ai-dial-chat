@@ -234,10 +234,19 @@ const renderAt = (path = '/projects/view/a1b2c3/marketing/q4') => {
 
 const openMenu = async () => {
   await userEvent.click(
-    screen.getAllByRole('button', { name: ButtonsI18nKeys.MoreActions })[0],
+    (
+      await screen.findAllByRole('button', {
+        name: ButtonsI18nKeys.MoreActions,
+      })
+    )[0],
   );
   return screen.findByRole('menu');
 };
+
+const openUnpublishMenuItem = async () =>
+  within(await openMenu()).findByRole('menuitem', {
+    name: ButtonsI18nKeys.Unpublish,
+  });
 
 describe('ProjectViewPage', () => {
   beforeEach(() => {
@@ -561,36 +570,31 @@ describe('ProjectViewPage', () => {
     );
   });
 
-  it('opens the share overlay and the publish panel for the owner', async () => {
+  it('opens the share overlay for the owner', async () => {
     renderAt();
     await screen.findByRole('heading', { level: 1, name: 'q4' });
 
     await userEvent.click(
-      await screen.findByRole('button', { name: ButtonsI18nKeys.Publish }),
-    );
-    expect(screen.getByRole('dialog', { name: 'publish' }).textContent).toBe(
-      PROJECT_ID,
-    );
-
-    const menu = await openMenu();
-    await userEvent.click(
-      within(menu).getByRole('menuitem', { name: ButtonsI18nKeys.Share }),
+      screen.getByRole('button', { name: ButtonsI18nKeys.Share }),
     );
     expect(screen.getByRole('dialog', { name: 'share' }).textContent).toBe(
       PROJECT_ID,
     );
   });
 
-  it('mounts the publish panel only once it is first opened', async () => {
+  it('does not offer Publish until project publishing is supported', async () => {
     renderAt();
     await screen.findByRole('heading', { level: 1, name: 'q4' });
 
     expect(screen.queryByText('publish panel mounted')).toBeNull();
-    await userEvent.click(
-      await screen.findByRole('button', { name: ButtonsI18nKeys.Publish }),
-    );
-
-    expect(screen.getByRole('dialog', { name: 'publish' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: ButtonsI18nKeys.Publish }),
+    ).toBeNull();
+    const menu = await openMenu();
+    expect(
+      within(menu).queryByRole('menuitem', { name: ButtonsI18nKeys.Publish }),
+    ).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'publish' })).toBeNull();
   });
 
   describe('unpublish', () => {
@@ -627,45 +631,58 @@ describe('ProjectViewPage', () => {
       renderAt('/projects/view/public/Data/q4');
       await screen.findByRole('heading', { level: 1, name: 'q4' });
 
+      const menu = await openMenu();
       expect(
-        screen.queryByRole('button', { name: ButtonsI18nKeys.Publish }),
+        within(menu).queryByRole('menuitem', { name: ButtonsI18nKeys.Publish }),
       ).toBeNull();
       expect(
-        screen.queryByRole('button', { name: ButtonsI18nKeys.Unpublish }),
+        within(menu).queryByRole('menuitem', {
+          name: ButtonsI18nKeys.Unpublish,
+        }),
       ).toBeNull();
 
       resolveAccess({ canUnpublish: true });
       expect(
-        await screen.findByRole('button', { name: ButtonsI18nKeys.Unpublish }),
+        await within(menu).findByRole('menuitem', {
+          name: ButtonsI18nKeys.Unpublish,
+        }),
       ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: ButtonsI18nKeys.Publish }),
       ).toBeNull();
     });
 
-    it('keeps offering Publish, never Unpublish, on a personal project that has a published copy', async () => {
+    it('keeps Publish disabled on a personal project that has a published copy', async () => {
       vi.mocked(getCatalogPublishHistory).mockResolvedValue([
         historyEntry('Organization/Data'),
       ]);
       renderAt();
+      await screen.findByRole('heading', { level: 1, name: 'q4' });
+      const menu = await openMenu();
 
       expect(
-        await screen.findByRole('button', { name: ButtonsI18nKeys.Publish }),
-      ).toBeTruthy();
+        within(menu).queryByRole('menuitem', { name: ButtonsI18nKeys.Publish }),
+      ).toBeNull();
       expect(
-        screen.queryByRole('button', { name: ButtonsI18nKeys.Unpublish }),
+        within(menu).queryByRole('menuitem', {
+          name: ButtonsI18nKeys.Unpublish,
+        }),
       ).toBeNull();
       expect(getCatalogPublishHistory).not.toHaveBeenCalled();
     });
 
-    it('offers Publish to the owner of an unpublished project', async () => {
+    it('keeps Publish disabled for the owner of an unpublished project', async () => {
       renderAt();
+      await screen.findByRole('heading', { level: 1, name: 'q4' });
+      const menu = await openMenu();
 
       expect(
-        await screen.findByRole('button', { name: ButtonsI18nKeys.Publish }),
-      ).toBeTruthy();
+        within(menu).queryByRole('menuitem', { name: ButtonsI18nKeys.Publish }),
+      ).toBeNull();
       expect(
-        screen.queryByRole('button', { name: ButtonsI18nKeys.Unpublish }),
+        within(menu).queryByRole('menuitem', {
+          name: ButtonsI18nKeys.Unpublish,
+        }),
       ).toBeNull();
     });
 
@@ -694,9 +711,7 @@ describe('ProjectViewPage', () => {
       givenPublicCopy();
       renderAt('/projects/view/public/Data/q4');
 
-      expect(
-        await screen.findByRole('button', { name: ButtonsI18nKeys.Unpublish }),
-      ).toBeTruthy();
+      expect(await openUnpublishMenuItem()).toBeTruthy();
       expect(getCatalogUnpublishAccess).not.toHaveBeenCalled();
     });
 
@@ -709,9 +724,7 @@ describe('ProjectViewPage', () => {
       vi.mocked(unpublishCatalogEntity).mockResolvedValue({} as never);
       renderAt('/projects/view/public/Data/q4');
 
-      await userEvent.click(
-        await screen.findByRole('button', { name: ButtonsI18nKeys.Unpublish }),
-      );
+      await userEvent.click(await openUnpublishMenuItem());
       const dialog = await screen.findByRole('dialog', {
         name: ProjectsI18nKeys.UnpublishConfirmTitle,
       });
@@ -740,9 +753,7 @@ describe('ProjectViewPage', () => {
 
     const openUnpublishDialog = async () => {
       renderAt('/projects/view/public/Data/q4');
-      await userEvent.click(
-        await screen.findByRole('button', { name: ButtonsI18nKeys.Unpublish }),
-      );
+      await userEvent.click(await openUnpublishMenuItem());
       return screen.findByRole('dialog', {
         name: ProjectsI18nKeys.UnpublishConfirmTitle,
       });
@@ -866,7 +877,7 @@ describe('ProjectViewPage', () => {
     expect(deleteProject).toHaveBeenCalledWith(PROJECT_ID, '"cv1"');
   });
 
-  it('confirms the delete in a side panel with the catalog copy', async () => {
+  it('confirms the delete of a project without chats in a side panel with the catalog copy', async () => {
     renderAt();
     await screen.findByRole('heading', { level: 1, name: 'q4' });
 
@@ -888,6 +899,67 @@ describe('ProjectViewPage', () => {
       BasicI18nKeys.ConsequenceCannotBeUndone,
     ]);
   });
+
+  it('says first that the project chats are deleted with it', async () => {
+    vi.mocked(getProject).mockResolvedValue(details({ conversationCount: 2 }));
+    renderAt();
+    await screen.findByRole('heading', { level: 1, name: 'q4' });
+
+    const menu = await openMenu();
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: ButtonsI18nKeys.Delete }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: ButtonsI18nKeys.Delete,
+    });
+
+    expect(
+      within(drawer)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      ProjectsI18nKeys.ActionsDeleteChatsConsequence,
+      CatalogI18nKeys.DetailsDeleteConsequenceSharedConfigurations,
+      CatalogI18nKeys.DetailsDeleteConsequenceUsersLoseAccess,
+      BasicI18nKeys.ConsequenceCannotBeUndone,
+    ]);
+  });
+
+  /* The watch is unavailable in this suite, so only the re-read on open can see chats changed since load. */
+  it.each([
+    ['names the chats created since the page loaded', 0, 1, true],
+    ['leaves out the chats line once the only chat was deleted', 1, 0, false],
+  ])(
+    '%s in the delete confirmation without a watch',
+    async (_name, loadedCount, currentCount, hasChatsLine) => {
+      vi.mocked(getProject)
+        .mockResolvedValueOnce(details({ conversationCount: loadedCount }))
+        .mockResolvedValue(details({ conversationCount: currentCount }));
+      renderAt();
+      await screen.findByRole('heading', { level: 1, name: 'q4' });
+
+      const menu = await openMenu();
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: ButtonsI18nKeys.Delete }),
+      );
+      const drawer = await screen.findByRole('dialog', {
+        name: ButtonsI18nKeys.Delete,
+      });
+
+      expect(getProject).toHaveBeenCalledTimes(2);
+      await waitFor(() =>
+        expect(
+          within(drawer)
+            .getAllByRole('listitem')
+            .some(
+              (item) =>
+                item.textContent ===
+                ProjectsI18nKeys.ActionsDeleteChatsConsequence,
+            ),
+        ).toBe(hasChatsLine),
+      );
+    },
+  );
 
   it('fills the main column with the project chats', async () => {
     renderAt();
@@ -992,7 +1064,8 @@ describe('ProjectViewPage', () => {
       screen.findByRole('region', { name: ProjectsI18nKeys.OutputsTitle });
     const outputs = (...names: string[]) => ({
       items: names.map((name, index) => ({
-        name,
+        name: name.slice(name.lastIndexOf('/') + 1),
+        path: name,
         updatedAt: names.length - index,
       })),
     });
@@ -1081,45 +1154,131 @@ describe('ProjectViewPage', () => {
       expect(await findOutputs()).toBeTruthy();
     });
 
-    it('opens an output in the canvas through the artifact locator and selects only its card', async () => {
-      vi.mocked(getProject).mockResolvedValue(
-        details({ contextFiles: [{ name: 'report.pdf', size: 10 }] }),
+    it.each(['report.pdf', 'run-1/report.pdf'])(
+      'opens output %s through its full artifact locator and selects only its card',
+      async (name) => {
+        vi.mocked(getProject).mockResolvedValue(
+          details({ contextFiles: [{ name: 'report.pdf', size: 10 }] }),
+        );
+        vi.mocked(listProjectArtifacts).mockResolvedValue(outputs(name));
+        renderAt();
+        const region = await findOutputs();
+        const outputCard = within(region).getByRole('button', {
+          name: ProjectsI18nKeys.ViewOpenFile,
+        });
+        const detailsPanel = screen.getByRole('complementary', {
+          name: ProjectsI18nKeys.ViewDetails,
+        });
+        const contextCard = within(detailsPanel).getByRole('button', {
+          name: ProjectsI18nKeys.ViewOpenFile,
+        });
+
+        await userEvent.click(outputCard);
+
+        await waitFor(() =>
+          expect(screen.getByLabelText('canvas').textContent).toBe(
+            `${PROJECT_ID}::artifacts/${name}`,
+          ),
+        );
+        await waitFor(() =>
+          expect(previewResolvers.resolvePdfContent).toHaveBeenCalledOnce(),
+        );
+        expect(
+          previewResolvers.resolvePdfContent.mock.calls[0][0],
+        ).toMatchObject({
+          name: name.slice(name.lastIndexOf('/') + 1),
+          url: `${PROJECT_ID}/files/artifacts/${name}`,
+        });
+        await waitFor(() =>
+          expect(outputCard.getAttribute('aria-pressed')).toBe('true'),
+        );
+        expect(contextCard.getAttribute('aria-pressed')).toBe('false');
+        expect(detailsPanel.className).not.toContain('desktop:w-[488px]');
+        expect(triggerBrowserDownload).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps previews of equal basenames in different folders distinct', async () => {
+      vi.mocked(listProjectArtifacts).mockResolvedValue(
+        outputs('run-1/report.pdf', 'run-2/report.pdf'),
       );
-      vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
       renderAt();
       const region = await findOutputs();
-      const outputCard = within(region).getByRole('button', {
+      const cards = within(region).getAllByRole('button', {
         name: ProjectsI18nKeys.ViewOpenFile,
       });
-      const detailsPanel = screen.getByRole('complementary', {
-        name: ProjectsI18nKeys.ViewDetails,
-      });
-      const contextCard = within(detailsPanel).getByRole('button', {
-        name: ProjectsI18nKeys.ViewOpenFile,
-      });
+      expect(cards).toHaveLength(2);
+      const [firstCard, secondCard] = cards;
 
-      await userEvent.click(outputCard);
-
+      await userEvent.click(firstCard);
       await waitFor(() =>
         expect(screen.getByLabelText('canvas').textContent).toBe(
-          `${PROJECT_ID}::artifacts/report.pdf`,
+          `${PROJECT_ID}::artifacts/run-1/report.pdf`,
+        ),
+      );
+      await userEvent.click(secondCard);
+      await waitFor(() =>
+        expect(screen.getByLabelText('canvas').textContent).toBe(
+          `${PROJECT_ID}::artifacts/run-2/report.pdf`,
         ),
       );
       await waitFor(() =>
-        expect(previewResolvers.resolvePdfContent).toHaveBeenCalledOnce(),
+        expect(previewResolvers.resolvePdfContent).toHaveBeenCalledTimes(2),
       );
-      expect(previewResolvers.resolvePdfContent.mock.calls[0][0]).toMatchObject(
+      expect(previewResolvers.resolvePdfContent.mock.calls[1][0]).toMatchObject(
         {
           name: 'report.pdf',
-          url: `${PROJECT_ID}/files/artifacts/report.pdf`,
+          url: `${PROJECT_ID}/files/artifacts/run-2/report.pdf`,
         },
       );
       await waitFor(() =>
-        expect(outputCard.getAttribute('aria-pressed')).toBe('true'),
+        expect(secondCard.getAttribute('aria-pressed')).toBe('true'),
       );
-      expect(contextCard.getAttribute('aria-pressed')).toBe('false');
-      expect(detailsPanel.className).not.toContain('desktop:w-[488px]');
-      expect(triggerBrowserDownload).not.toHaveBeenCalled();
+      expect(firstCard.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('displays only real filenames for long task output paths and legacy responses', async () => {
+      const prefix =
+        '3f9c2a7e5b1d4e8f9a6c0d2b7e4f1a85/task/8d2e6b1f4a9c47e3b5d0f8a2c6e91b47';
+      vi.mocked(listProjectArtifacts).mockResolvedValue({
+        items: [
+          { name: `${prefix}/work/test_presentation.json` },
+          {
+            name: 'test_presentation.pptx',
+            path: `${prefix}/outputs/r1/test_presentation.pptx`,
+          },
+        ],
+      });
+      renderAt();
+      const region = await findOutputs();
+      expect(within(region).getAllByText('test_presentation')).toHaveLength(2);
+      expect(
+        within(region).queryByText(`${prefix}/work/test_presentation`),
+      ).toBeNull();
+    });
+
+    it('downloads an output from its card through the artifact route without opening it', async () => {
+      vi.mocked(listProjectArtifacts).mockResolvedValue(outputs('report.pdf'));
+      const anchorClick = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+      renderAt();
+      const region = await findOutputs();
+
+      await userEvent.click(
+        within(region).getByRole('button', {
+          name: ProjectsI18nKeys.CreateContextDownload,
+        }),
+      );
+
+      expect(anchorClick).toHaveBeenCalledOnce();
+      const anchor = anchorClick.mock.contexts[0] as HTMLAnchorElement;
+      expect(anchor.getAttribute('href')).toBe(
+        `/api/v1/projects/${encodeURIComponent(PROJECT_ID)}/artifacts/report.pdf`,
+      );
+      expect(anchor.download).toBe('report.pdf');
+      expect(screen.getByLabelText('canvas').textContent).toBe('closed');
+      anchorClick.mockRestore();
     });
   });
 
@@ -1146,7 +1305,8 @@ describe('ProjectViewPage', () => {
       within(dialog).getByRole('button', { name: ButtonsI18nKeys.Delete }),
     );
 
-    await waitFor(() => expect(getProject).toHaveBeenCalledTimes(2));
+    /* The load, the re-read when the confirmation opens, and the reload after the conflict. */
+    await waitFor(() => expect(getProject).toHaveBeenCalledTimes(3));
     expect(showNotificationMock).toHaveBeenCalled();
   });
 

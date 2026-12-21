@@ -99,9 +99,10 @@ interface Props {
    */
   isFallbackSkeletonDrawn?: boolean;
   /**
-   * Renders the Browse cards and list across the full width of the content
-   * area instead of the centered 1180 px column, so wide screens show no
-   * empty gutters beside the cards. Default: false.
+   * Passed to `Catalog` as `isFullWidth`: the heading and the content column
+   * take the width of the content area up to a centered 1600 px, instead of
+   * the centered 1180 px Browse column, with as many card columns of at least
+   * 372 px as fit. Wider screens keep gutters beside the column. Default: false.
    */
   isFullWidth?: boolean;
 }
@@ -305,7 +306,6 @@ const CatalogView: FC<Props> = ({
   }, [isPromptsEnabled, promptsError, showErrorNotification, t]);
 
   const {
-    quickAppDeploymentIds,
     catalogItems,
     visibleCatalogItems,
     reconciledFilterTopics,
@@ -532,7 +532,6 @@ const CatalogView: FC<Props> = ({
           <SharePopoverContainer
             itemId={item.id}
             canEditAccess={canEditShareAccess(item.type)}
-            isQuickApp={quickAppDeploymentIds.has(item.id)}
             onClose={onClose}
           />
         )}
