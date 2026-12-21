@@ -273,7 +273,7 @@ from data it already holds.
 
 On the Scheduled tasks row `isChangeForEachTaskVisible` shows a link-styled button (`labels.changeForEachTask`,
 `'Change for each task'`, with an edit icon) before the selector, which calls `onOpenTaskList`; it is never shown
-for a read-only row. On a phone each row stacks the label above the value; on desktop they sit side by side, the label on one line (truncated with a tooltip when it does not fit) and the value taking at most half of the row.
+for a read-only row. On a phone each row stacks the label above the value; on desktop they sit side by side: the label keeps its width on one line, and the link and the selector take the rest of the row aligned to the end edge (the link never wraps; the selector keeps its width and cuts its value only when the row is too narrow).
 
 `styles.colors` (`BudgetAssignmentsColors`) takes `titleColor` (`--text-primary`, heading and row labels),
 `valueColor` (`--text-primary`) and `costObjectColor` (`--text-secondary`) for the budget text,

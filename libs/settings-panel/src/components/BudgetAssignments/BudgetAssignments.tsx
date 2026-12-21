@@ -7,7 +7,6 @@ import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   ElementSize,
-  EllipsisTooltip,
   LinkButton,
 } from '@epam/ai-dial-ui-kit';
 import { IconPencil } from '@tabler/icons-react';
@@ -77,17 +76,17 @@ const AssignmentRow: FC<RowProps> = ({
         BUDGET_ASSIGNMENTS_CLASS.assignmentRow,
       )}
     >
-      <span className="flex min-w-0 desktop:flex-1">
-        <EllipsisTooltip
-          id={labelId}
-          text={label}
-          className={mergeClasses(
-            typography.rowLabelClassName,
-            styles.rowLabel,
-          )}
-        />
+      <span
+        id={labelId}
+        className={mergeClasses(
+          'whitespace-nowrap desktop:shrink-0',
+          typography.rowLabelClassName,
+          styles.rowLabel,
+        )}
+      >
+        {label}
       </span>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 desktop:max-w-1/2 desktop:flex-nowrap desktop:justify-end">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 desktop:flex-1 desktop:flex-nowrap desktop:justify-end">
         {beforeValue}
         {isReadOnly ? (
           <BudgetValueLabel
@@ -164,18 +163,20 @@ const BudgetAssignmentsView: FC<BudgetAssignmentsProps> = ({
 
   const link =
     scheduledTasks?.isChangeForEachTaskVisible && !scheduledTasks.isReadOnly ? (
-      <LinkButton
-        size={ElementSize.Small}
-        label={labels.changeForEachTask}
-        iconBefore={
-          <IconPencil
-            size={DIAL_ICON_SIZE.SM}
-            stroke={DIAL_KIT_ICON_STROKE}
-            aria-hidden
-          />
-        }
-        onClick={onOpenTaskList}
-      />
+      <span className="shrink-0 whitespace-nowrap">
+        <LinkButton
+          size={ElementSize.Small}
+          label={labels.changeForEachTask}
+          iconBefore={
+            <IconPencil
+              size={DIAL_ICON_SIZE.SM}
+              stroke={DIAL_KIT_ICON_STROKE}
+              aria-hidden
+            />
+          }
+          onClick={onOpenTaskList}
+        />
+      </span>
     ) : undefined;
 
   return (
