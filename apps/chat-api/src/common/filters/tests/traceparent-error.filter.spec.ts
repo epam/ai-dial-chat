@@ -10,14 +10,21 @@ import { context, propagation, trace } from '@opentelemetry/api';
 import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { TraceparentErrorFilter } from '../traceparent-error.filter';
+import {
+  NOT_FOUND_MESSAGE,
+  TraceparentErrorFilter,
+} from '../traceparent-error.filter';
 
-const createHost = (response: Response): ArgumentsHost =>
+const createHost = (
+  response: Response,
+  request: Partial<Request> = { method: 'GET', originalUrl: '/' },
+): ArgumentsHost =>
   ({
     switchToHttp: () => ({
       getResponse: () => response,
+      getRequest: () => request,
     }),
   }) as unknown as ArgumentsHost;
 
@@ -196,6 +203,41 @@ describe('TraceparentErrorFilter', () => {
 
     const body = sentBody(response);
     expect(body).not.toHaveProperty('traceparent');
+  });
+
+  it("replaces Nest's unmatched-route message, which echoes the path", () => {
+    const response = createResponse();
+    const originalUrl = '/api?"><script>alert(1)</script>';
+
+    filter.catch(
+      new NotFoundException(`Cannot GET ${originalUrl}`),
+      createHost(response, { method: 'GET', originalUrl }),
+    );
+
+    expect(sentBody(response).message).toBe(NOT_FOUND_MESSAGE);
+  });
+
+  it('keeps the message of a 404 a handler throws', () => {
+    const response = createResponse();
+
+    filter.catch(
+      new NotFoundException('Cannot GET /other'),
+      createHost(response, { method: 'GET', originalUrl: '/api/v1/missing' }),
+    );
+
+    expect(sentBody(response).message).toBe('Cannot GET /other');
+  });
+
+  it('escapes markup that a message carries, keeping the parsed text', () => {
+    const response = createResponse();
+    const message = 'Unknown provider: <b>&</b>';
+
+    filter.catch(new NotFoundException(message), createHost(response));
+
+    const raw = vi.mocked(response.send).mock.calls[0][0] as string;
+    expect(raw).not.toMatch(/[<>&]/);
+    expect(raw).toContain('\\u003cb\\u003e\\u0026');
+    expect(sentBody(response).message).toBe(message);
   });
 
   it('does not attempt to write a response once headers have already been sent', () => {

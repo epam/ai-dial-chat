@@ -27,8 +27,14 @@ import {
   it,
   vi,
 } from 'vitest';
-import { TraceparentErrorFilter } from '../../filters/traceparent-error.filter';
-import { createGlobalValidationPipe } from '../global-validation.pipe';
+import {
+  NOT_FOUND_MESSAGE,
+  TraceparentErrorFilter,
+} from '../../filters/traceparent-error.filter';
+import {
+  createGlobalValidationPipe,
+  UNKNOWN_PROPERTY_MESSAGE,
+} from '../global-validation.pipe';
 
 /*
  * Pins the global 400 validation contract end to end: the production pipe
@@ -144,13 +150,13 @@ describe('global validation error contract (e2e)', () => {
     expect(response.status).toBe(HttpStatus.BAD_REQUEST);
     expect(response.body).toEqual({
       statusCode: 400,
-      message: ['property bogus should not exist'],
+      message: [UNKNOWN_PROPERTY_MESSAGE],
       error: 'Bad Request',
     });
   });
 
-  it('escapes markup echoed from an unknown property name', async () => {
-    const property = '"><script>alert(1)</script>&';
+  it('does not echo an unknown property name', async () => {
+    const property = '"><script>alert(1)</script>\u0000';
     const response = await post({
       name: 'a',
       child: { name: 'b' },
@@ -159,13 +165,11 @@ describe('global validation error contract (e2e)', () => {
 
     expect(response.status).toBe(HttpStatus.BAD_REQUEST);
     expect(response.headers['content-type']).toMatch(/^application\/json/);
-    expect(response.text).not.toMatch(/[<>&]/);
-    expect(response.body.message).toEqual([
-      `property ${property} should not exist`,
-    ]);
+    expect(response.text).not.toContain('script');
+    expect(response.body.message).toEqual([UNKNOWN_PROPERTY_MESSAGE]);
   });
 
-  it('escapes markup echoed from an unmatched route path', async () => {
+  it('does not echo the path of an unmatched route', async () => {
     /* Sent unencoded, as scanners do; supertest would percent-encode it. */
     const server = createServer(app.getHttpAdapter().getInstance()).listen(0);
     const { port } = server.address() as AddressInfo;
@@ -194,10 +198,12 @@ describe('global validation error contract (e2e)', () => {
 
       expect(response.status).toBe(HttpStatus.NOT_FOUND);
       expect(response.type).toMatch(/^application\/json/);
-      expect(response.text).not.toMatch(/[<>&]/);
-      expect(JSON.parse(response.text).message).toContain(
-        '<script>alert(1)</script>',
-      );
+      expect(response.text).not.toContain('script');
+      expect(JSON.parse(response.text)).toEqual({
+        statusCode: 404,
+        message: NOT_FOUND_MESSAGE,
+        error: 'Not Found',
+      });
     } finally {
       server.close();
     }

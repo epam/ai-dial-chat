@@ -3,6 +3,22 @@ import type { ValidationError } from 'class-validator';
 
 const validationLogger = new Logger('ValidationPipe');
 
+/*
+ * class-validator's own message for an unknown property is
+ * `property <name> should not exist`, with the name the client sent. The
+ * response would then echo request input (scanners report it as reflected
+ * XSS on every query key), so the 400 body uses this fixed text instead. The
+ * warn log still names the property.
+ */
+export const UNKNOWN_PROPERTY_MESSAGE = 'request contains an unknown property';
+
+const WHITELIST_CONSTRAINT = 'whitelistValidation';
+
+const toResponseMessages = (constraints: Record<string, string> = {}) =>
+  Object.entries(constraints).map(([constraint, message]) =>
+    constraint === WHITELIST_CONSTRAINT ? UNKNOWN_PROPERTY_MESSAGE : message,
+  );
+
 export interface FlattenedValidationError {
   property: string;
   constraints?: Record<string, string>;
@@ -37,7 +53,8 @@ export const flattenValidationErrors = (
  *   value (see {@link flattenValidationErrors});
  * - the 400 body's `message` is a flat `string[]` of constraint messages with
  *   no property-path prefix, which `getApiErrorDetails` in
- *   `libs/chat-hooks` reads as-is.
+ *   `libs/chat-hooks` reads as-is;
+ * - an unknown property gets {@link UNKNOWN_PROPERTY_MESSAGE}, never its name.
  *
  * Nest 12's `errorFormat` and `maxErrorMessagesLength` are deliberately not
  * set: both are read only by Nest's built-in exception factory, so they would
@@ -57,9 +74,7 @@ export const createGlobalValidationPipe = (): ValidationPipe =>
         `Request body validation failed: ${JSON.stringify(flattened)}`,
       );
       return new BadRequestException(
-        flattened.flatMap(({ constraints }) =>
-          Object.values(constraints ?? {}),
-        ),
+        flattened.flatMap(({ constraints }) => toResponseMessages(constraints)),
       );
     },
   });

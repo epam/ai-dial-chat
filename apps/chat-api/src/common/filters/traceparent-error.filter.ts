@@ -6,7 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { getActiveTraceparent } from '../../telemetry/traceparent.middleware';
 import {
   describeErrorForLog,
@@ -33,6 +33,7 @@ export class TraceparentErrorFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
+    const request = ctx.getRequest<Request>();
 
     /*
      * A streaming/SSE response that already started sending data (or any response whose headers
@@ -76,6 +77,10 @@ export class TraceparentErrorFilter implements ExceptionFilter {
         ? { ...body }
         : { statusCode: status, message: body };
 
+    if (isUnmatchedRouteNotFound(status, responseBody, request)) {
+      (responseBody as Record<string, unknown>).message = NOT_FOUND_MESSAGE;
+    }
+
     const traceparent = getActiveTraceparent();
 
     if (traceparent) {
@@ -89,11 +94,28 @@ export class TraceparentErrorFilter implements ExceptionFilter {
   }
 }
 
+export const NOT_FOUND_MESSAGE = 'Not Found';
+
+/*
+ * Nest answers a request no route matches with `Cannot <method> <url>`, the
+ * raw path and query included, so the body echoes request input. Only that
+ * exact message is replaced; a 404 a handler throws keeps its own message.
+ */
+const isUnmatchedRouteNotFound = (
+  status: number,
+  body: object,
+  request: Request | undefined,
+): boolean =>
+  status === HttpStatus.NOT_FOUND &&
+  request != null &&
+  'message' in body &&
+  body.message === `Cannot ${request.method} ${request.originalUrl}`;
+
 const HTML_SIGNIFICANT_CHARACTERS = /[<>&]/g;
 
 /*
- * Error bodies echo request input: the 404 message carries the requested path,
- * and the validation message carries an unknown property's name. Escaping
+ * Some error messages still carry request input, for example an id from the
+ * path (`Unknown provider: <id>`). Escaping
  * `<`, `>` and `&` as JSON unicode escapes keeps that input from appearing as
  * markup in the raw body (scanners report it as reflected XSS) while the parsed
  * JSON stays exactly the same.
