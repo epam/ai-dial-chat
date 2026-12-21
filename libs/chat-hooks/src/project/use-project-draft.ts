@@ -1,5 +1,6 @@
 import type { ProjectDetailsDto } from '@epam/ai-dial-chat-api-client';
 import {
+  findRejectedContextFile,
   isStoredContextFile,
   type ProjectContextFile,
   type ProjectCreateFormErrors,
@@ -51,7 +52,7 @@ export interface UseProjectDraftResult {
     field: K,
     value: ProjectCreateFormValues[K],
   ) => void;
-  /** Replaces the context file cards and clears the context error. */
+  /** Replaces the context file cards and clears the context error, unless it names a newly added file that is still among them. */
   onContextFilesChange: (files: ProjectContextFile[]) => void;
   /** Whether the draft is ready to submit: always in create mode, once seeded from the loaded project in edit mode. */
   isSeeded: boolean;
@@ -144,11 +145,13 @@ export const useProjectDraft = (
 
   const onContextFilesChange = useCallback((files: ProjectContextFile[]) => {
     setContextFiles(files);
-    setErrors((prev) =>
-      prev.context || prev.contextFileName
-        ? { ...prev, context: undefined, contextFileName: undefined }
-        : prev,
-    );
+    setErrors((prev) => {
+      if (!prev.context && !prev.contextFileName) return prev;
+      /* An error about one file lasts until that file leaves; removing another one does not fix it. */
+      return findRejectedContextFile(files, prev)
+        ? prev
+        : { ...prev, context: undefined, contextFileName: undefined };
+    });
   }, []);
 
   return {

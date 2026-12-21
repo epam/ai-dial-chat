@@ -140,6 +140,13 @@ const getDropzoneError = () => {
   return id ? screen.queryByText((_, element) => element?.id === id) : null;
 };
 
+/* Client rejections without `onContextFilesRejected`: the description caption under the drop zone, in the Context section. */
+const getRejectionsCaption = () =>
+  within(screen.getByRole('region', { name: 'Context' })).queryByText(
+    (_, element) =>
+      element?.classList.contains('dial-kit-caption-text') ?? false,
+  );
+
 /* Kit controls render their own status regions; the form's is the last one. */
 const getFormStatus = () => screen.getAllByRole('status').at(-1) as HTMLElement;
 
@@ -526,11 +533,12 @@ describe('ProjectCreateForm', () => {
       );
 
       await waitFor(() =>
-        expect(getDropzoneError()?.textContent).toBe(
+        expect(getRejectionsCaption()?.textContent).toBe(
           'notes.docx: unsupported file type\nbig.pdf: file is too large',
         ),
       );
-      expect(getDropzoneInput().getAttribute('aria-invalid')).toBe('true');
+      expect(getDropzoneError()).toBeNull();
+      expect(getDropzoneInput().getAttribute('aria-invalid')).not.toBe('true');
       expect(getFormStatus().textContent).toContain(
         'notes.docx: unsupported file type',
       );
@@ -547,7 +555,7 @@ describe('ProjectCreateForm', () => {
       await userEvent.upload(getDropzoneInput(), [ok, bad]);
 
       await waitFor(() =>
-        expect(getDropzoneError()?.textContent).toBe(
+        expect(getRejectionsCaption()?.textContent).toBe(
           "bad.pdf: the file content doesn't match its format",
         ),
       );
@@ -578,7 +586,9 @@ describe('ProjectCreateForm', () => {
       );
 
       await waitFor(() =>
-        expect(getDropzoneError()?.textContent).toBe('survey.xlsx is broken'),
+        expect(getRejectionsCaption()?.textContent).toBe(
+          'survey.xlsx is broken',
+        ),
       );
     });
 
@@ -593,7 +603,7 @@ describe('ProjectCreateForm', () => {
       await userEvent.upload(getDropzoneInput(), [bad, ok]);
 
       await waitFor(() =>
-        expect(getDropzoneError()?.textContent).toBe(
+        expect(getRejectionsCaption()?.textContent).toBe(
           "bad.pdf: the file content doesn't match its format",
         ),
       );
@@ -712,6 +722,26 @@ describe('ProjectCreateForm', () => {
         expect(getRemoveDescription('bad.pdf')).toBeUndefined();
       });
 
+      it('disables Create while the rejected file is still in the list', () => {
+        renderForm({
+          values: { name: 'Handbook', instructions: '' },
+          contextFiles: stageFiles([makeFile('bad.pdf', 10)]),
+          errors: { context: MESSAGE, contextFileName: 'bad.pdf' },
+        });
+
+        expect(getCreateButton().hasAttribute('disabled')).toBe(true);
+      });
+
+      it('keeps Create enabled for a context error that names no listed file', () => {
+        renderForm({
+          values: { name: 'Handbook', instructions: '' },
+          contextFiles: stageFiles([makeFile('ok.csv', 10)]),
+          errors: { context: MESSAGE, contextFileName: 'gone.pdf' },
+        });
+
+        expect(getCreateButton().hasAttribute('disabled')).toBe(false);
+      });
+
       it('marks no card once the context error is gone', () => {
         renderForm({
           contextFiles: stageFiles([makeFile('bad.pdf', 10)]),
@@ -734,7 +764,7 @@ describe('ProjectCreateForm', () => {
 
       await userEvent.upload(getDropzoneInput(), makeFile('c.csv', 800_000));
 
-      expect(getDropzoneError()?.textContent).toBe(
+      expect(getRejectionsCaption()?.textContent).toBe(
         'c.csv: not enough capacity',
       );
       expect(props.onContextFilesChange).not.toHaveBeenCalled();
@@ -897,7 +927,7 @@ describe('ProjectCreateForm', () => {
       expect(screen.queryByRole('meter')).toBeNull();
     });
 
-    it('shows a dropped oversized file as the drop zone error', async () => {
+    it('shows a dropped oversized file as a caption, not as the drop zone error', async () => {
       const { props } = renderForm();
       const big = makeFile('big.pdf', 2 * 1_048_576, 'application/pdf');
 
@@ -906,22 +936,81 @@ describe('ProjectCreateForm', () => {
       });
 
       await waitFor(() =>
-        expect(getDropzoneError()?.textContent).toBe(
+        expect(getRejectionsCaption()?.textContent).toBe(
           'big.pdf: file is too large',
         ),
       );
-      expect(getDropzoneError()?.className).toContain('dial-kit-error-text');
+      expect(getRejectionsCaption()?.className).not.toContain(
+        'dial-kit-error-text',
+      );
+      expect(getDropzoneError()).toBeNull();
       expect(props.onContextFilesChange).not.toHaveBeenCalled();
     });
 
-    it('clears the drop zone error after a file is added', async () => {
+    it('clears the rejections caption after a file is added', async () => {
       renderForm();
 
       await userEvent.upload(getDropzoneInput(), makeFile('c.csv', 2_000_000));
-      expect(getDropzoneError()).toBeTruthy();
+      expect(getRejectionsCaption()).toBeTruthy();
       await userEvent.upload(getDropzoneInput(), makeFile('d.csv', 10));
 
+      expect(getRejectionsCaption()).toBeNull();
+    });
+
+    it('keeps a rejection when an unrelated file is removed', async () => {
+      const { props } = renderForm({
+        contextFiles: stageFiles([makeFile('tickets.csv', 10)]),
+      });
+
+      await userEvent.upload(
+        getDropzoneInput(),
+        makeFile('big.csv', 2_000_000),
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Remove tickets.csv' }),
+      );
+
+      expect(props.onContextFilesChange).toHaveBeenCalledWith([]);
+      expect(getRejectionsCaption()?.textContent).toBe(
+        'big.csv: file is too large',
+      );
+    });
+
+    it('hands rejections to onContextFilesRejected instead of the drop zone', async () => {
+      const onContextFilesRejected = vi.fn();
+      const { props } = renderForm({
+        contextFiles: stageFiles([makeFile('tickets.csv', 10)]),
+        onContextFilesRejected,
+      });
+
+      await userEvent.upload(getDropzoneInput(), [
+        makeFile('big.csv', 2_000_000),
+        makeFile('tickets.csv', 10),
+        makeFile('notes.csv', 10),
+      ]);
+
+      expect(onContextFilesRejected).toHaveBeenCalledOnce();
+      expect(onContextFilesRejected).toHaveBeenCalledWith([
+        'big.csv: file is too large',
+        expect.stringContaining('tickets.csv'),
+      ]);
       expect(getDropzoneError()).toBeNull();
+      expect(getRejectionsCaption()).toBeNull();
+      expect(getDropzoneInput().getAttribute('aria-invalid')).not.toBe('true');
+      expect(getFormStatus().textContent).not.toContain('big.csv');
+      expect(props.onContextFilesChange).toHaveBeenCalledWith([
+        expect.objectContaining({ name: 'tickets.csv' }),
+        expect.objectContaining({ name: 'notes.csv' }),
+      ]);
+    });
+
+    it('does not call onContextFilesRejected when every file is accepted', async () => {
+      const onContextFilesRejected = vi.fn();
+      renderForm({ onContextFilesRejected });
+
+      await userEvent.upload(getDropzoneInput(), makeFile('notes.csv', 10));
+
+      expect(onContextFilesRejected).not.toHaveBeenCalled();
     });
 
     it('shows a host context error as the drop zone error and announces it', () => {
