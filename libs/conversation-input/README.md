@@ -218,6 +218,25 @@ on image tiles, `'Download attachment'` on file and link tiles). `Input`,
 `ConversationInput` and `EditMessageInput` all accept these five labels and
 forward them to the attachment tray.
 
+`attachmentLabels` (`InputAttachmentLabels`) carries every other text of the
+tray and of pasted content, so the composer shows no English default: the tray
+region name (`ariaLabel`), the type names (`promptLabel`, `pastedLabel`,
+`imageLabel`), `openInNewTabLabel`, the error titles a failed card announces
+(`genericErrorLabel`, `errorReasonLabels`) and the file names a pasted
+screenshot or long text gets (`screenshotName`, `pastedTextName`). A field set
+there wins over the matching single label prop. All three components accept
+it.
+
+```tsx
+<ConversationInput
+  attachmentLabels={{
+    promptLabel: t(AttachmentsI18nKeys.TypePrompt),
+    genericErrorLabel: t(AttachmentsI18nKeys.UploadFailed),
+    pastedTextName: t(AttachmentsI18nKeys.PastedTextName),
+  }}
+/>
+```
+
 `sendLabel` (default `'Send message'`) is the send button's accessible name.
 `sendTooltip` is an optional hover tooltip. `emptyMessageTooltip` optionally
 replaces it when the composer has no non-whitespace text, attachments, or

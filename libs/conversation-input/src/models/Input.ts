@@ -1,4 +1,8 @@
-import type { AttachmentTrayStyles } from '@epam/ai-dial-attachment-input';
+import type {
+  AttachmentTrayLabels,
+  AttachmentTrayStyles,
+  UseClipboardPasteLabels,
+} from '@epam/ai-dial-attachment-input';
 import type {
   Attachment,
   AttachmentErrorReason,
@@ -29,6 +33,10 @@ export enum ActionRowLayout {
 }
 
 /** CSS custom-property overrides for the `Input` component. */
+/** Texts of the composer's attachment tray and of the files a paste creates. */
+export type InputAttachmentLabels = AttachmentTrayLabels &
+  UseClipboardPasteLabels;
+
 export interface InputColors {
   /** Input area background color. */
   background?: string;
@@ -357,6 +365,15 @@ export interface InputProps {
   expandLabel?: string;
   /** Accessible name of each non-pasted attachment card when `onAttachmentClick` makes it interactive. Name it after what the host handler does (e.g. opening the attachment in a canvas). When omitted, the card default applies (`'Open attachment'` on image tiles, `'Download attachment'` on file and link tiles). Pasted-text cards keep `expandLabel`. */
   clickLabel?: string;
+  /**
+   * Every other text of the attachment tray and of pasted content: the tray
+   * region name, the type names (`promptLabel`, `pastedLabel`, `imageLabel`),
+   * `openInNewTabLabel`, the error titles a failed card announces
+   * (`genericErrorLabel`, `errorReasonLabels`) and the file names given to a
+   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). A
+   * field set here wins over the matching single label prop above.
+   */
+  attachmentLabels?: InputAttachmentLabels;
   /** Accessible label for the send button. */
   sendLabel?: string;
   /** Tooltip shown on hover over the send button. */

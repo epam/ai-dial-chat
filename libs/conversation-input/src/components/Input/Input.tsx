@@ -78,6 +78,7 @@ export const Input = forwardRef<InputHandle, InputProps>(
       imageLoadingLabel,
       expandLabel,
       clickLabel,
+      attachmentLabels,
       sendLabel,
       sendTooltip,
       emptyMessageTooltip,
@@ -309,6 +310,7 @@ export const Input = forwardRef<InputHandle, InputProps>(
       maxMessageLength,
       onMessageTooLong,
       commandMenu,
+      clipboardLabels: attachmentLabels,
     });
 
     /*
@@ -604,6 +606,7 @@ export const Input = forwardRef<InputHandle, InputProps>(
               loadingLabel: imageLoadingLabel,
               expandLabel,
               clickLabel,
+              ...attachmentLabels,
             }}
             styles={{
               ...attachmentTray,
