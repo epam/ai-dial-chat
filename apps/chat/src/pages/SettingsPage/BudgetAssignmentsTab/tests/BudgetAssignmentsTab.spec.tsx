@@ -699,7 +699,17 @@ describe('BudgetAssignmentsTab', () => {
       const taskList = openList({ hasError: true, tasks: [] });
       renderTab({ taskList });
 
-      expect(screen.getByText('Could not load scheduled tasks.')).toBeTruthy();
+      expect(
+        screen
+          .getAllByRole('status')
+          .some(
+            (region) =>
+              region.textContent === 'Could not load scheduled tasks.',
+          ),
+      ).toBe(true);
+      expect(
+        screen.getAllByText('Could not load scheduled tasks.'),
+      ).toHaveLength(2);
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(taskList.onRetry).toHaveBeenCalledOnce();
     });
@@ -707,7 +717,16 @@ describe('BudgetAssignmentsTab', () => {
     it('shows the empty text when no task is left', () => {
       renderTab({ taskList: openList({ tasks: [] }) });
 
-      expect(screen.getByText('No scheduled tasks to assign.')).toBeTruthy();
+      expect(
+        screen
+          .getAllByRole('status')
+          .some(
+            (region) => region.textContent === 'No scheduled tasks to assign.',
+          ),
+      ).toBe(true);
+      expect(screen.getAllByText('No scheduled tasks to assign.')).toHaveLength(
+        2,
+      );
     });
   });
 
