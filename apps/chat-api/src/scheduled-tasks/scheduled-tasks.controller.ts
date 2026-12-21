@@ -187,7 +187,7 @@ export class ScheduledTasksController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — missing or invalid fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code scheduledTaskBudgetNotHeld, flag on)',
+      'Validation error — missing or invalid fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
@@ -289,7 +289,7 @@ export class ScheduledTasksController {
   @ApiResponse({
     status: 400,
     description:
-      'Invalid body, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)',
+      'Invalid body, or a budget the caller does not hold (code budgetNotHeld)',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
@@ -713,7 +713,7 @@ export class ScheduledTasksController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — invalid scheduleId or body fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code scheduledTaskBudgetNotHeld, flag on)',
+      'Validation error — invalid scheduleId or body fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })

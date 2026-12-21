@@ -225,14 +225,14 @@ describe('scheduled task routes: task budget (integration)', () => {
     },
   );
 
-  it('returns 400 scheduledTaskBudgetNotHeld on create for a budget the caller does not hold', async () => {
+  it('returns 400 budgetNotHeld on create for a budget the caller does not hold', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/scheduled-tasks')
       .send({ ...TASK, budget: 'PRJ/other' })
       .expect(400);
 
     expect(response.body).toMatchObject({
-      code: 'scheduledTaskBudgetNotHeld',
+      code: 'budgetNotHeld',
       field: 'budget',
     });
     expect(fetchCore).not.toHaveBeenCalled();

@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsDefined,
   IsString,
@@ -82,11 +83,15 @@ export class SaveScheduledTaskBudgetsRequestDto {
     type: () => [ScheduledTaskBudgetChoiceDto],
     minItems: 1,
     maxItems: SAVE_BUDGETS_MAX_TASKS,
-    description: 'Tasks whose budget changes, 1 to 500 per request.',
+    description:
+      'Tasks whose budget changes, 1 to 500 per request, each task id at most once.',
   })
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(SAVE_BUDGETS_MAX_TASKS)
+  @ArrayUnique((choice: ScheduledTaskBudgetChoiceDto) => choice.id, {
+    message: 'tasks must not name the same task id more than once',
+  })
   @ValidateNested({ each: true })
   @Type(() => ScheduledTaskBudgetChoiceDto)
   tasks!: ScheduledTaskBudgetChoiceDto[];

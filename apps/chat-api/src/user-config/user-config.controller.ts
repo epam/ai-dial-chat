@@ -172,7 +172,7 @@ export class UserConfigController {
   @ApiResponse({
     status: 400,
     description:
-      'Malformed body, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld, field chat or scheduler)',
+      'Malformed body, or a budget the caller does not hold (code budgetNotHeld, field chat or scheduler)',
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   @ApiResponse({

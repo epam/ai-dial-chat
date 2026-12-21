@@ -1421,7 +1421,7 @@ The BFF SHALL compare two offset-less window boundaries by wall-clock order, ind
 
 This requirement applies while `features.scheduledTaskBudgetsEnabled` is on (see "Scheduled-task budgets are behind a feature flag"). The create and update bodies (`CreateScheduledTaskBodyDto`, `UpdateScheduledTaskBodyDto`) SHALL accept an optional `budget` field: `null` means the task follows **Default** (the Scheduled tasks default, `scheduler.budget` of capability `user-config-api`, which DIAL Scheduler resolves at run time), a string names an explicit budget. A string SHALL match the `X-DIAL-BUDGET` value rule of capability `user-budget-header-forwarding` (one string of at most 256 characters, two path elements, no `%`), else the request is refused with `400` before any upstream call. On create an omitted `budget` SHALL mean `null`.
 
-Only when the body names an explicit budget SHALL the BFF check it with `UserBudgetsService.assertBudgetsHeld` (exported by `UserBudgetsModule`; it reads the caller's budgets from DIAL Core with the session token, and is shared with the per-task save and `PATCH /api/v1/user-config/budgets` of capability `user-config-api`) before writing the schedule. When the budget is not in the caller's `budgets` it SHALL refuse with `400` and `code: "scheduledTaskBudgetNotHeld"` (member of `ScheduledTaskErrorCode`, field `budget`) without calling DIAL Scheduler. When that DIAL Core read fails, the BFF SHALL map the error as the `user` routes do and SHALL NOT write the schedule. A body with `budget: null` or without `budget` SHALL NOT read DIAL Core budgets, so a DIAL Core outage does not block an ordinary create or edit.
+Only when the body names an explicit budget SHALL the BFF check it with `UserBudgetsService.assertBudgetsHeld` (exported by `UserBudgetsModule`; it reads the caller's budgets from DIAL Core with the session token, and is shared with the per-task save and `PATCH /api/v1/user-config/budgets` of capability `user-config-api`) before writing the schedule. When the budget is not in the caller's `budgets` it SHALL refuse with `400` and `code: "budgetNotHeld"` (member of `ScheduledTaskErrorCode`, field `budget`) without calling DIAL Scheduler. When that DIAL Core read fails, the BFF SHALL map the error as the `user` routes do and SHALL NOT write the schedule. A body with `budget: null` or without `budget` SHALL NOT read DIAL Core budgets, so a DIAL Core outage does not block an ordinary create or edit.
 
 Every schedule the BFF writes (create, update, per-task save) SHALL carry:
 
@@ -1450,7 +1450,7 @@ The BFF SHALL NOT resolve the Scheduled tasks default itself, SHALL NOT write a 
 #### Scenario: Budget the caller does not hold
 
 - **WHEN** a create body has `"budget": "PRJ/other"` and the caller's budgets do not include it
-- **THEN** the response is `400` with `code: "scheduledTaskBudgetNotHeld"` and DIAL Scheduler is never called
+- **THEN** the response is `400` with `code: "budgetNotHeld"` and DIAL Scheduler is never called
 
 #### Scenario: Malformed body budget
 
@@ -1616,7 +1616,7 @@ The BFF SHALL expose `PUT /api/v1/scheduled-tasks/budgets` (operationId `saveSch
 The BFF SHALL:
 
 1. check Scheduler consent as the other schedule-writing routes do; when consent is missing, answer `403` with `code: "scheduledTaskAdminConsentRequired"` before any write;
-2. check every explicit budget of the body with one `UserBudgetsService.assertBudgetsHeld` call and refuse the whole request with `400` and `code: "scheduledTaskBudgetNotHeld"` when one is not held; a body with only `null` budgets reads no DIAL Core budgets; nothing is written on refusal;
+2. check every explicit budget of the body with one `UserBudgetsService.assertBudgetsHeld` call and refuse the whole request with `400` and `code: "budgetNotHeld"` when one is not held; a body with only `null` budgets reads no DIAL Core budgets; nothing is written on refusal;
 3. for each entry, at most 4 at a time, load the schedule with the Scheduler GET and, when it is live, send the Scheduler `PUT` rebuilt from the stored schedule field by field: `properties.dial`, `properties.create_conversation` and the `X-DIAL-BUDGET` entry of `properties.extra_headers` set per "Scheduled task budget is a body field written to properties.dial", `properties.url` removed (as the update route does), and every other stored field — other `extra_headers` entries, `metadata`, fields the chat does not model — unchanged; then re-pause it per "Updates keep a paused task paused". A finished schedule is not written;
 4. invalidate the caller's list cache when any schedule was written;
 5. answer `200` with the per-task result:
@@ -1678,7 +1678,7 @@ Only the named tasks are written: a change of the Chats or Scheduled tasks defau
 #### Scenario: Budget not held
 
 - **WHEN** the body names `"budget": "PRJ/other"` for one entry, which the caller does not hold
-- **THEN** the response is `400` with `code: "scheduledTaskBudgetNotHeld"` and no schedule is written
+- **THEN** the response is `400` with `code: "budgetNotHeld"` and no schedule is written
 
 #### Scenario: Former default field is rejected
 

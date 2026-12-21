@@ -20,6 +20,7 @@ import { ScheduledTaskPreconditionsService } from './scheduled-task-precondition
 import {
   buildBudgetProperties,
   extractScheduleListItems,
+  extractScheduleListPagination,
   fromUpstreamSchedule,
   readTaskBudget,
   type UpstreamScheduleResponse,
@@ -27,6 +28,8 @@ import {
 import { SchedulerUpstreamClient } from './scheduler-upstream.client';
 
 const LIST_PAGE_SIZE = 100;
+/** Upper bound on list pages read in one call, so a Scheduler that never ends a list cannot loop forever. */
+const MAX_LIST_PAGES = 50;
 const SCHEDULER_CONCURRENCY = 4;
 
 /** A live schedule as the Scheduler stores it, with its derived DTO. */
@@ -50,6 +53,9 @@ export interface SaveBudgetsResult {
 }
 
 const idOf = ({ id }: { id: string }): string => id;
+
+const isNotFound = (error: unknown): boolean =>
+  error instanceof HttpException && error.getStatus() === 404;
 
 /**
  * Maps a Scheduler error to the failure code a budget save reports.
@@ -131,17 +137,22 @@ export class ScheduledTaskBudgetsService {
   }
 
   /**
-   * Lists every page of the caller's schedules and drops the deleted and the
+   * Lists the caller's schedules page by page and drops the deleted and the
    * finished one-time ones. Pages by offset: the upstream `next` link is built
-   * from the Scheduler's own base path, so it is not followed.
+   * from the Scheduler's own base path, so it is not followed. Reading stops
+   * after a bare array (no paging), when the response ends the list (`next` is
+   * `null`, or `offset + items >= count`), on a short page, or after
+   * `MAX_LIST_PAGES` pages, which is logged. A schedule listed twice counts once.
    * @param accessToken - the caller's DIAL Core token
    */
   private async listLiveListItems(
     accessToken: string,
   ): Promise<ScheduledTaskDto[]> {
-    const tasks: ScheduledTaskDto[] = [];
-    for (let offset = 0; ; offset += LIST_PAGE_SIZE) {
-      const page = await this.upstream.request(
+    const tasks = new Map<string, ScheduledTaskDto>();
+    let isListEnded = false;
+    for (let page = 0; page < MAX_LIST_PAGES && !isListEnded; page += 1) {
+      const offset = page * LIST_PAGE_SIZE;
+      const response = await this.upstream.request(
         this.upstream.schedulesListUrl({
           limit: LIST_PAGE_SIZE,
           offset,
@@ -151,11 +162,23 @@ export class ScheduledTaskBudgetsService {
         accessToken,
         'list scheduled task budgets',
       );
-      const items = extractScheduleListItems(page);
-      tasks.push(...items.map(fromUpstreamSchedule));
-      if (items.length < LIST_PAGE_SIZE) break;
+      const items = extractScheduleListItems(response);
+      for (const item of items) {
+        if (!tasks.has(item.id)) tasks.set(item.id, fromUpstreamSchedule(item));
+      }
+      const { count, next } = extractScheduleListPagination(response);
+      isListEnded =
+        Array.isArray(response) ||
+        items.length < LIST_PAGE_SIZE ||
+        next === null ||
+        (count != null && offset + items.length >= count);
     }
-    const candidates = tasks.filter((task) => !task.isDeleted);
+    if (!isListEnded) {
+      this.logger.warn(
+        `Stopped listing scheduled tasks after ${MAX_LIST_PAGES} pages; later schedules are not included`,
+      );
+    }
+    const candidates = [...tasks.values()].filter((task) => !task.isDeleted);
     const isFinished = await mapWithConcurrency(
       candidates,
       SCHEDULER_CONCURRENCY,
@@ -168,7 +191,8 @@ export class ScheduledTaskBudgetsService {
   /**
    * Loads the live schedules with their stored properties, which list items do
    * not carry. A recurring schedule whose window has closed only shows that in
-   * its full form, so it is dropped here.
+   * its full form, so it is dropped here, and so is one the Scheduler no longer
+   * has (answers 404), which was deleted while the list was being read.
    * @param accessToken - the caller's DIAL Core token
    */
   private async loadLiveSchedules(
@@ -178,12 +202,20 @@ export class ScheduledTaskBudgetsService {
     const loaded = await mapWithConcurrency(
       items,
       SCHEDULER_CONCURRENCY,
-      async (item): Promise<LiveSchedule> => {
-        const upstream = await this.getSchedule(accessToken, item.id);
-        return { upstream, task: fromUpstreamSchedule(upstream) };
+      async (item): Promise<LiveSchedule | undefined> => {
+        try {
+          const upstream = await this.getSchedule(accessToken, item.id);
+          return { upstream, task: fromUpstreamSchedule(upstream) };
+        } catch (error) {
+          if (isNotFound(error)) return undefined;
+          throw error;
+        }
       },
     );
-    return loaded.filter(({ task }) => !isExpiredRecurring(task));
+    return loaded.filter(
+      (live): live is LiveSchedule =>
+        live != null && !isExpiredRecurring(live.task),
+    );
   }
 
   private getSchedule(

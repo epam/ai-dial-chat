@@ -274,7 +274,7 @@ describe('validateScheduledTaskForm', () => {
 
 describe('mapScheduledTaskApiError', () => {
   it('maps a refused budget to the localized budget field error', () => {
-    expect(mapScheduledTaskApiError('scheduledTaskBudgetNotHeld', t)).toEqual({
+    expect(mapScheduledTaskApiError('budgetNotHeld', t)).toEqual({
       budget: ScheduledTasksI18nKeys.FormBudgetNotHeld,
     });
   });

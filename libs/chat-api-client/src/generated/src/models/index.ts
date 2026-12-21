@@ -9779,7 +9779,7 @@ export interface SaveConversationBodyDto {
  */
 export interface SaveScheduledTaskBudgetsRequestDto {
   /**
-   * Tasks whose budget changes, 1 to 500 per request.
+   * Tasks whose budget changes, 1 to 500 per request, each task id at most once.
    * @type {Array<ScheduledTaskBudgetChoiceDto>}
    * @memberof SaveScheduledTaskBudgetsRequestDto
    */
@@ -10085,7 +10085,7 @@ export const ScheduledTaskErrorCode = {
     'scheduledTaskInstructionsOrSkillRequired',
   ScheduledTaskDeploymentUnavailable: 'scheduledTaskDeploymentUnavailable',
   ScheduledTaskAdminConsentRequired: 'scheduledTaskAdminConsentRequired',
-  ScheduledTaskBudgetNotHeld: 'scheduledTaskBudgetNotHeld',
+  BudgetNotHeld: 'budgetNotHeld',
 } as const;
 export type ScheduledTaskErrorCode =
   (typeof ScheduledTaskErrorCode)[keyof typeof ScheduledTaskErrorCode];

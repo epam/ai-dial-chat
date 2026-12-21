@@ -771,7 +771,7 @@ describe('PATCH /api/v1/user-config/budgets — real services', () => {
       .expect(400);
 
     expect(res.body).toMatchObject({
-      code: 'scheduledTaskBudgetNotHeld',
+      code: 'budgetNotHeld',
       field: 'scheduler',
     });
     expect(uploadSpy).not.toHaveBeenCalled();

@@ -1851,7 +1851,7 @@
             }
           },
           "400": {
-            "description": "Malformed body, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld, field chat or scheduler)"
+            "description": "Malformed body, or a budget the caller does not hold (code budgetNotHeld, field chat or scheduler)"
           },
           "401": {
             "description": "Not authenticated"
@@ -10622,7 +10622,7 @@
             }
           },
           "400": {
-            "description": "Validation error — missing or invalid fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code scheduledTaskBudgetNotHeld, flag on)",
+            "description": "Validation error — missing or invalid fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10832,7 +10832,7 @@
             }
           },
           "400": {
-            "description": "Invalid body, or a budget the caller does not hold (code scheduledTaskBudgetNotHeld)",
+            "description": "Invalid body, or a budget the caller does not hold (code budgetNotHeld)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11069,7 +11069,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid scheduleId or body fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code scheduledTaskBudgetNotHeld, flag on)",
+            "description": "Validation error — invalid scheduleId or body fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)",
             "content": {
               "application/json": {
                 "schema": {
@@ -24041,7 +24041,7 @@
           "scheduledTaskInstructionsOrSkillRequired",
           "scheduledTaskDeploymentUnavailable",
           "scheduledTaskAdminConsentRequired",
-          "scheduledTaskBudgetNotHeld"
+          "budgetNotHeld"
         ]
       },
       "ScheduledTaskValidationErrorDto": {
@@ -24292,7 +24292,7 @@
           "tasks": {
             "minItems": 1,
             "maxItems": 500,
-            "description": "Tasks whose budget changes, 1 to 500 per request.",
+            "description": "Tasks whose budget changes, 1 to 500 per request, each task id at most once.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ScheduledTaskBudgetChoiceDto"

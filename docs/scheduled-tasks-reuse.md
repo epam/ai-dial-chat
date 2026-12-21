@@ -80,7 +80,7 @@ choose the budget:
   update without `budget` keeps the stored budget. `mapFormValuesToCreateBody` includes `budget` whenever the form value
   is not `undefined`, and `mapScheduledTaskDtoToFormValues` hydrates it from the DTO's `budget` (`null` follows
   Default). The global `X-DIAL-BUDGET` header is ignored on these routes;
-- maps the `scheduledTaskBudgetNotHeld` error code to `errors.budget`;
+- maps the `budgetNotHeld` error code to `errors.budget`;
 - passes the detail view's `budget` display and shows a warning when an update answers `repauseFailed: true`.
 
 Budgets for many tasks at once go through `PUT /api/v1/scheduled-tasks/budgets` (the changed tasks only; the answer

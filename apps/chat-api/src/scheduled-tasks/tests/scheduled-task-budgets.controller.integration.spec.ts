@@ -177,6 +177,16 @@ describe('scheduled task budget routes (integration)', () => {
       ],
       ['tasks that are not an array', { tasks: 'x' }],
       [
+        'the same task id twice',
+        {
+          tasks: [
+            { id: 's1', budget: null },
+            { id: 's2', budget: null },
+            { id: 's1', budget: 'PRJ/team-a' },
+          ],
+        },
+      ],
+      [
         'an unknown property',
         { defaults: 'PRJ/team-a', tasks: [{ id: 's1', budget: null }] },
       ],
@@ -263,7 +273,7 @@ describe('scheduled task budget routes (integration)', () => {
       expect(fetchCore).not.toHaveBeenCalled();
     });
 
-    it('answers 400 scheduledTaskBudgetNotHeld for a budget the caller does not hold', async () => {
+    it('answers 400 budgetNotHeld for a budget the caller does not hold', async () => {
       const fetchCore = vi.fn();
       const realService = createScheduledTasksService(
         makeDialClient(fetchCore),
@@ -281,7 +291,7 @@ describe('scheduled task budget routes (integration)', () => {
         .expect(400);
 
       expect(refused.body).toMatchObject({
-        code: 'scheduledTaskBudgetNotHeld',
+        code: 'budgetNotHeld',
         field: 'budget',
       });
       expect(fetchCore).not.toHaveBeenCalled();

@@ -86,7 +86,7 @@ Reading a task (`budget` of `ScheduledTaskDto`, absent on list items): an object
 case, is the explicit budget and no entry is Default (`readTaskBudget`). `budget: null` is the only Default marker.
 An update without `budget` keeps the stored budget (a legacy header is copied into `dial.budget` and kept) and reads
 no DIAL Core budgets; an explicit budget in a body is checked with `UserBudgetsService.assertBudgetsHeld`
-(`400` `scheduledTaskBudgetNotHeld`).
+(`400` `budgetNotHeld`).
 
 - `GET /api/v1/scheduled-tasks/budgets/tasks` returns `{ tasks: [{ id, displayName, budget }] }`, one entry per live
   schedule, `budget: null` for Default. A schedule that cannot be read fails the request.
@@ -95,7 +95,7 @@ no DIAL Core budgets; an explicit budget in a body is checked with `UserBudgetsS
   `{ updated, repauseFailed, failed }`: a task whose re-pause failed is in `updated` and `repauseFailed`, and
   `failed[].code` is `signInRequired` (Scheduler 403) or `upstreamError` (anything else, including a deleted or
   finished schedule). Without admin consent the route answers `403` `scheduledTaskAdminConsentRequired`; a budget the
-  caller does not hold answers `400` `scheduledTaskBudgetNotHeld`.
+  caller does not hold answers `400` `budgetNotHeld`.
 
 "Live" means not deleted and not finished (a fired one-time task, or a recurring one whose window has closed). The
 list is read in pages of 100 by offset, schedules are read and rewritten at most 4 at a time
@@ -1794,7 +1794,7 @@ DIAL Core pays the call from that budget. Without the header nothing is sent and
   | `POST /api/v1/conversations/generate-title`, `POST /api/v1/projects/:id/conversations/:conversationName/generate-title`                   | Chat Completions to the naming model                                                                        |
   | `POST /api/v1/toolsets/:toolsetName/mcp-app-tool-call`, `GET /api/v1/toolsets/mcp-apps/tools`, `GET /api/v1/toolsets/mcp-apps/tool-names` | every MCP proxy call of the request (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`) |
 
-- **Scheduled task routes read it only while `SCHEDULED_TASK_BUDGETS_ENABLED` is off.** Then `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` validate it and store it as `properties.extra_headers["X-DIAL-BUDGET"]`, and the paragraph below does not apply. While it is on they neither validate nor forward the header (the browser still attaches the Chats pick to every request). The task's budget is the body field `budget` (`null` follows Default): the BFF checks that the caller holds an explicit one (`400` `scheduledTaskBudgetNotHeld` otherwise) and stores it in the schedule's `properties.dial.budget` and `properties.extra_headers` (`{ "X-DIAL-BUDGET": "<budget>" }`); Default stores `dial.budget: null` and no header. An update without `budget` keeps the stored budget and makes no DIAL Core budgets call; an update of a paused task pauses it again (`repauseFailed: true` in the 200 body when that fails).
+- **Scheduled task routes read it only while `SCHEDULED_TASK_BUDGETS_ENABLED` is off.** Then `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` validate it and store it as `properties.extra_headers["X-DIAL-BUDGET"]`, and the paragraph below does not apply. While it is on they neither validate nor forward the header (the browser still attaches the Chats pick to every request). The task's budget is the body field `budget` (`null` follows Default): the BFF checks that the caller holds an explicit one (`400` `budgetNotHeld` otherwise) and stores it in the schedule's `properties.dial.budget` and `properties.extra_headers` (`{ "X-DIAL-BUDGET": "<budget>" }`); Default stores `dial.budget: null` and no header. An update without `budget` keeps the stored budget and makes no DIAL Core budgets call; an update of a paused task pauses it again (`repauseFailed: true` in the 200 body when that fails).
 - **Calls that never carry it:** attach, stop, replay, cancel and delete of a background response; the MCP App
   resource read (`GET /api/v1/toolsets/:toolsetName/mcp-app-resource`); resource, file, publication and catalog
   reads; and the automatic rename after the first reply, which runs without a browser request under
@@ -1811,7 +1811,7 @@ never given them except to store a value. `GET /api/v1/user-config` returns each
 
 `PATCH /api/v1/user-config/budgets` takes `{ chat?: string | null, scheduler?: string | null }`: a string sets
 `budget` (it must be a budget the caller holds, checked with `UserBudgetsService.assertBudgetsHeld`, else `400`
-`scheduledTaskBudgetNotHeld` with `field` `chat` or `scheduler`), `null` removes the `budget` key, an omitted field is
+`budgetNotHeld` with `field` `chat` or `scheduler`), `null` removes the `budget` key, an omitted field is
 left alone. It answers `{ chat, scheduler }` (`null` for an unset one), does not touch DIAL Core's default budget and
 reads DIAL Core budgets only when the body sets a string. `PUT /api/v1/user/budgets/default` is deprecated but kept for
 other hosts.

@@ -1394,10 +1394,9 @@ describe('ScheduledTaskCreatePage', () => {
       getApiErrorStatusMock.mockReset();
       holdBudgets([personal, teamA]);
       createScheduledTaskMock.mockRejectedValue({
-        response: new Response(
-          JSON.stringify({ code: 'scheduledTaskBudgetNotHeld' }),
-          { status: 400 },
-        ),
+        response: new Response(JSON.stringify({ code: 'budgetNotHeld' }), {
+          status: 400,
+        }),
       });
       renderAtRoute('/scheduled-tasks/new');
       await fillValidForm();

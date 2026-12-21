@@ -12,7 +12,6 @@ import {
   describeErrorForLog,
   redactStackForLog,
 } from '../../common/utils/log-safe';
-import { mapWithConcurrency } from '../../common/utils/map-with-concurrency';
 import { readableFromWeb } from '../../common/utils/stream';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -353,31 +352,62 @@ export class FilesArchiveDownloadService {
     timeoutMs: number,
     concurrency: number,
   ): void {
-    /*
-     * The first file is streamed directly, so the pool covers the rest. A
-     * prefetch never rejects (failures come back as a stage result), and the
-     * map entry is set when a download starts, so a file the pool has not
-     * reached yet is still streamed directly by the consumer.
-     */
-    void mapWithConcurrency(
-      expanded.slice(1),
-      concurrency,
-      (file, offset) =>
-        this.stageArchiveFileToTemp(
-          file,
-          join(tempDirectory, `${offset + 1}.download`),
+    let nextIndex = 1;
+    let inFlight = 0;
+
+    const schedule = (): void => {
+      while (inFlight < concurrency && nextIndex < expanded.length) {
+        const index = nextIndex;
+        nextIndex += 1;
+        inFlight += 1;
+        this.startArchiveFilePrefetch(
+          index,
+          expanded[index],
+          tempDirectory,
+          stagedDownloads,
           at,
           abortController,
           timeoutMs,
-        ),
-      (offset, staged) => {
-        const index = offset + 1;
-        const file = expanded[index];
-        this.logger.debug(
-          `Archive file prefetch started: index=${index}, bucket=${file.bucket}, path=${file.path}, archivePath=${file.archivePath}`,
+          () => {
+            inFlight -= 1;
+            schedule();
+          },
         );
-        stagedDownloads.set(index, staged);
-      },
+      }
+    };
+
+    schedule();
+  }
+
+  private startArchiveFilePrefetch(
+    index: number,
+    file: ExpandedFile,
+    tempDirectory: string,
+    stagedDownloads: Map<number, Promise<ArchiveStageResult>>,
+    at: string,
+    abortController: AbortController,
+    timeoutMs: number,
+    onSettled?: () => void,
+  ): void {
+    if (stagedDownloads.has(index)) {
+      return;
+    }
+
+    const tempPath = join(tempDirectory, `${index}.download`);
+    this.logger.debug(
+      `Archive file prefetch started: index=${index}, bucket=${file.bucket}, path=${file.path}, archivePath=${file.archivePath}`,
+    );
+    stagedDownloads.set(
+      index,
+      this.stageArchiveFileToTemp(
+        file,
+        tempPath,
+        at,
+        abortController,
+        timeoutMs,
+      ).finally(() => {
+        onSettled?.();
+      }),
     );
   }
 

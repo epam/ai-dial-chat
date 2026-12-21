@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createScheduledTasksService,
@@ -121,7 +122,10 @@ const respond = (body: unknown, status = 200) => ({
 });
 
 /** In-memory DIAL Scheduler behind `fetchCore`, recording every call. */
-const makeScheduler = (schedules: FakeSchedule[]) => {
+const makeScheduler = (
+  schedules: FakeSchedule[],
+  listResponse?: (offset: number, limit: number) => unknown,
+) => {
   interface RecordedCall {
     method: string;
     path: string;
@@ -147,6 +151,7 @@ const makeScheduler = (schedules: FakeSchedule[]) => {
         const params = new URLSearchParams(query);
         const offset = Number(params.get('offset') ?? 0);
         const limit = Number(params.get('limit') ?? 20);
+        if (listResponse) return respond(listResponse(offset, limit));
         return respond({
           count: schedules.length,
           results: schedules.slice(offset, offset + limit).map(listItemOf),
@@ -187,12 +192,14 @@ const setup = ({
   schedules = [] as FakeSchedule[],
   held = HELD,
   externalServices,
+  listResponse,
 }: {
   schedules?: FakeSchedule[];
   held?: string[];
   externalServices?: ReturnType<typeof makeExternalServices>;
+  listResponse?: (offset: number, limit: number) => unknown;
 } = {}) => {
-  const scheduler = makeScheduler(schedules);
+  const scheduler = makeScheduler(schedules, listResponse);
   const userBudgets = makeUserBudgets(held, 'ORG/personal');
   const cacheManager = makeCacheManager();
   const service = createScheduledTasksService(
@@ -261,6 +268,114 @@ describe('ScheduledTaskBudgetsService: task list', () => {
     expect(
       scheduler.callsOf('GET').filter((call) => call.path === '(list)'),
     ).toHaveLength(2);
+  });
+
+  describe('list paging', () => {
+    const listCalls = (scheduler: ReturnType<typeof makeScheduler>) =>
+      scheduler.callsOf('GET').filter((call) => call.path === '(list)');
+
+    it('takes a bare array once, even when it fills a page', async () => {
+      const schedules = Array.from({ length: 100 }, (_, index) =>
+        dflt(`s${index}`),
+      );
+      const { service, scheduler } = setup({
+        schedules,
+        listResponse: () => schedules.map(listItemOf),
+      });
+
+      const { tasks } = await service.listScheduledTaskBudgets('token');
+
+      expect(tasks).toHaveLength(100);
+      expect(listCalls(scheduler)).toHaveLength(1);
+    });
+
+    it('stops at the page cap and warns when full pages never end', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const schedules = Array.from({ length: 100 }, (_, index) =>
+        dflt(`s${index}`),
+      );
+      const { service, scheduler } = setup({
+        schedules,
+        listResponse: (offset) => ({
+          results: Array.from({ length: 100 }, (_, index) =>
+            listItemOf(dflt(`p${offset}-${index}`)),
+          ),
+        }),
+      });
+
+      const { tasks } = await service.listScheduledTaskBudgets('token');
+
+      expect(listCalls(scheduler)).toHaveLength(50);
+      expect(tasks).toHaveLength(0);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('50 pages'));
+    });
+
+    it('stops once offset plus the page reaches count', async () => {
+      const schedules = Array.from({ length: 200 }, (_, index) =>
+        dflt(`s${index}`),
+      );
+      const { service, scheduler } = setup({
+        schedules,
+        listResponse: (offset, limit) => ({
+          count: 200,
+          results: schedules.slice(offset, offset + limit).map(listItemOf),
+        }),
+      });
+
+      const { tasks } = await service.listScheduledTaskBudgets('token');
+
+      expect(tasks).toHaveLength(200);
+      expect(listCalls(scheduler)).toHaveLength(2);
+    });
+
+    it('stops when next is null', async () => {
+      const schedules = Array.from({ length: 100 }, (_, index) =>
+        dflt(`s${index}`),
+      );
+      const { service, scheduler } = setup({
+        schedules,
+        listResponse: () => ({
+          next: null,
+          results: schedules.map(listItemOf),
+        }),
+      });
+
+      await service.listScheduledTaskBudgets('token');
+
+      expect(listCalls(scheduler)).toHaveLength(1);
+    });
+
+    it('lists a schedule that appears on two pages once, keeping the first', async () => {
+      const first = Array.from({ length: 100 }, (_, index) =>
+        dflt(`s${index}`),
+      );
+      const second = [dflt('s0', { description: 'again' }), dflt('s100')];
+      const { service } = setup({
+        schedules: [...first, dflt('s100')],
+        listResponse: (offset) => ({
+          results: (offset === 0 ? first : second).map(listItemOf),
+        }),
+      });
+
+      const { tasks } = await service.listScheduledTaskBudgets('token');
+
+      expect(
+        tasks.map(({ id }) => id).filter((id) => id === 's0'),
+      ).toHaveLength(1);
+      expect(tasks).toHaveLength(101);
+    });
+  });
+
+  it('drops a schedule that is deleted between the list and its read', async () => {
+    const { service } = setup({
+      schedules: [dflt('a'), dflt('vanished', { getStatus: 404 }), dflt('c')],
+    });
+
+    const { tasks } = await service.listScheduledTaskBudgets('token');
+
+    expect(tasks.map(({ id }) => id)).toEqual(['a', 'c']);
   });
 
   it('drops a fired one-time task and a deleted one without reading them', async () => {
@@ -620,7 +735,7 @@ describe('ScheduledTaskBudgetsService: save', () => {
         { id: 's2', budget: 'PRJ/other' },
       ]),
     ).rejects.toMatchObject({
-      response: { code: 'scheduledTaskBudgetNotHeld', field: 'budget' },
+      response: { code: 'budgetNotHeld', field: 'budget' },
     });
 
     expect(scheduler.fetchCore).not.toHaveBeenCalled();
