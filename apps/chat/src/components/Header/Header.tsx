@@ -54,6 +54,12 @@ const Header: FC<Props> = ({ onMenuToggle, isMenuOpen = false, onNewChat }) => {
   );
   const { hasNavigation, isReachable: isSidebarReachable } =
     useMobileSidebarContent();
+  const isNewChatButtonShown =
+    isHeaderEnabled &&
+    onNewChat != null &&
+    !isNewConversationHidden &&
+    isConversationRoute &&
+    !isConversationInvitation;
 
   /* `show-header-logo` keeps the brand visible on mobile even when the host
      turns the header off: the row then carries only the logo. */
@@ -92,23 +98,19 @@ const Header: FC<Props> = ({ onMenuToggle, isMenuOpen = false, onNewChat }) => {
             onClick={onMenuToggle}
           />
         )}
-        {isHeaderEnabled &&
-          onNewChat != null &&
-          !isNewConversationHidden &&
-          isConversationRoute &&
-          !isConversationInvitation && (
-            <GhostIconButton
-              icon={
-                <IconPlus
-                  size={DIAL_ICON_SIZE.LG}
-                  stroke={DIAL_KIT_ICON_STROKE}
-                  aria-hidden
-                />
-              }
-              onClick={onNewChat}
-              aria-label={t(ButtonsI18nKeys.NewChat)}
-            />
-          )}
+        {isNewChatButtonShown && (
+          <GhostIconButton
+            icon={
+              <IconPlus
+                size={DIAL_ICON_SIZE.LG}
+                stroke={DIAL_KIT_ICON_STROKE}
+                aria-hidden
+              />
+            }
+            onClick={onNewChat}
+            aria-label={t(ButtonsI18nKeys.NewChat)}
+          />
+        )}
       </div>
       <Logo />
       <div className="flex justify-end pe-3">
