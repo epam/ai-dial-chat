@@ -5,7 +5,7 @@ import {
   resolveScheduledTasksLoginBannerState,
   type ScheduledTasksLoginBannerState,
 } from '@epam/ai-dial-chat-hooks/offline-credentials';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OFFLINE_CREDENTIALS_LOGIN_ANNOUNCEMENT_KEYS } from '../../utils/offline-credentials-announcements';
 import { useOfflineCredentialsAuth } from '../offlineCredentials/useOfflineCredentialsAuth';
@@ -38,7 +38,8 @@ export interface ScheduledTaskBudgetAccess {
 /**
  * Reads the scheduler access (consent and sign-in) for the per-task budget view of the Settings
  * dialog, interpreted as the Scheduled tasks list page does. Only the status is read; a status that
- * is unavailable or unknown leaves the view editable.
+ * is unavailable or unknown leaves the view editable. The result keeps its identity while its values
+ * hold, so a memoised view receiving it does not re-render.
  * @param options - whether the check runs
  */
 export const useScheduledTaskBudgetAccess = ({
@@ -76,13 +77,27 @@ export const useScheduledTaskBudgetAccess = ({
   const { refetch: refetchStatus } = gate;
   const reload = useCallback(() => void refetchStatus(), [refetchStatus]);
 
-  return {
-    isLoading,
-    isReadOnly: isLimitedAccess || loginBannerState != null,
-    isLimitedAccess,
-    loginBannerState,
-    liveAnnouncement,
-    onLogIn: gate.connect ? logIn : undefined,
-    reload,
-  };
+  const onLogIn = gate.connect ? logIn : undefined;
+  const isReadOnly = isLimitedAccess || loginBannerState != null;
+
+  return useMemo(
+    () => ({
+      isLoading,
+      isReadOnly,
+      isLimitedAccess,
+      loginBannerState,
+      liveAnnouncement,
+      onLogIn,
+      reload,
+    }),
+    [
+      isLoading,
+      isReadOnly,
+      isLimitedAccess,
+      loginBannerState,
+      liveAnnouncement,
+      onLogIn,
+      reload,
+    ],
+  );
 };

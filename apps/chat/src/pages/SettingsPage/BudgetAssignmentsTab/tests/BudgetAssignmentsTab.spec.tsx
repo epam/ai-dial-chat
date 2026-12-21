@@ -684,6 +684,57 @@ describe('BudgetAssignmentsTab', () => {
       expect(screen.queryByRole('combobox')).toBeNull();
     });
 
+    it('announces the sign-in result through a live region that outlives the banner', () => {
+      const view = (taskList: TaskListView) => (
+        <MemoryRouter>
+          <BudgetAssignmentsTab
+            chatsValue="ORG/personal"
+            isScheduledTasksEnabled
+            scheduledTasksValue="ORG/personal"
+            taskList={taskList}
+            onChatsChange={vi.fn()}
+            onScheduledTasksChange={vi.fn()}
+          />
+        </MemoryRouter>
+      );
+      const { rerender } = render(
+        view(
+          openList({
+            isReadOnly: true,
+            access: {
+              isLimitedAccess: false,
+              loginBannerState: 'shown' as never,
+              liveAnnouncement: '',
+              onLogIn: vi.fn(),
+            },
+          }),
+        ),
+      );
+      /* The tab's own region is rendered before the list, whose rows keep their own regions. */
+      const [region] = screen.getAllByRole('status');
+      expect(region.textContent).toBe('');
+
+      rerender(
+        view(
+          openList({
+            isReadOnly: false,
+            access: {
+              isLimitedAccess: false,
+              loginBannerState: undefined,
+              liveAnnouncement: 'Signed in',
+              onLogIn: undefined,
+            },
+          }),
+        ),
+      );
+
+      expect(
+        screen.queryByRole('region', { name: 'access banner' }),
+      ).toBeNull();
+      expect(screen.getAllByRole('status')[0]).toBe(region);
+      expect(region.textContent).toBe('Signed in');
+    });
+
     it('shows no banner while the view is editable', () => {
       renderTab({ taskList: openList() });
 

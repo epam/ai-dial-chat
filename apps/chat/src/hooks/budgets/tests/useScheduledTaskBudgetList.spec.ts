@@ -5,7 +5,7 @@ import { useScheduledTaskBudgetList } from '../useScheduledTaskBudgetList';
 const mocks = vi.hoisted(() => ({ list: vi.fn(), save: vi.fn() }));
 
 vi.mock('../../../server-api/scheduled-tasks.api', () => ({
-  listScheduledTaskBudgets: () => mocks.list(),
+  listScheduledTaskBudgets: (signal?: AbortSignal) => mocks.list(signal),
   saveScheduledTaskBudgets: (body: unknown) => mocks.save(body),
 }));
 
@@ -111,5 +111,44 @@ describe('useScheduledTaskBudgetList', () => {
       failed: [],
     });
     expect(mocks.save).toHaveBeenCalledWith(body);
+  });
+
+  it('passes an abort signal and aborts it when the hook unmounts mid-load', async () => {
+    let resolveList: (value: unknown) => void = () => undefined;
+    mocks.list.mockReturnValue(
+      new Promise((resolve) => (resolveList = resolve)),
+    );
+    const { unmount } = renderHook(() =>
+      useScheduledTaskBudgetList({ isEnabled: true }),
+    );
+    const signal = mocks.list.mock.calls[0][0] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+
+    unmount();
+
+    expect(signal.aborted).toBe(true);
+    await act(async () => resolveList({ tasks: [] }));
+  });
+
+  it('aborts the previous read when a retry starts a new one, and reports no error for it', async () => {
+    mocks.list.mockImplementationOnce(
+      (signal: AbortSignal) =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          ),
+        ),
+    );
+    const { result } = renderHook(() =>
+      useScheduledTaskBudgetList({ isEnabled: true }),
+    );
+    const first = mocks.list.mock.calls[0][0] as AbortSignal;
+
+    act(() => result.current.retry());
+
+    expect(first.aborted).toBe(true);
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.hasError).toBe(false);
+    expect(result.current.tasks).toHaveLength(2);
   });
 });

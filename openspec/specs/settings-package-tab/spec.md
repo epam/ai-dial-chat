@@ -473,7 +473,7 @@ While Budget Assignments is active the dialog footer SHALL show Cancel and Save,
 2. **Per task**, only when a per-task draft differs from its loaded value and the subview is editable: one `PUT /api/v1/scheduled-tasks/budgets` (operation `saveScheduledTaskBudgets`) with `tasks` holding only the changed drafts (`budget: null` for Default; an untouched draft holding a revoked budget is not sent). The app does not split the request.
    - Tasks in `updated` take their drafts as loaded values. When `repauseFailed` is not empty, those tasks are saved too, and the dialog shows a warning notification that they are active again.
    - An empty `failed`: done.
-   - A non-empty `failed`: the dialog stays open, the failed tasks keep their drafts, and the dialog shows `settings.budgets.partialSaveError` ("Could not update {{count}} scheduled tasks. Try again."). When a failure has `code: "signInRequired"`, the access status is read again, so the login banner of the subview appears.
+   - A non-empty `failed`: the dialog stays open, the failed tasks keep their drafts, and the dialog shows `settings.budgets.partialSaveError` (plural keys `_one` "Could not update {{count}} scheduled task. Try again." and `_other` "Could not update {{count}} scheduled tasks. Try again."). When a failure has `code: "signInRequired"`, the access status is read again, so the login banner of the subview appears.
    - Any error status (including `400` for more than 500 changed tasks): the dialog stays open on the drafts with `settings.budgets.saveError`; the defaults of step 1 stay saved.
 3. **Preferences**: applied only when steps 1 and 2 succeeded, then the dialog closes. `UserBudgetsContext` does not reload the budget list after Save.
 

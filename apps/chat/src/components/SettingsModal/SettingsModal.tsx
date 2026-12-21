@@ -9,7 +9,15 @@ import {
   SettingsFieldGroup,
 } from '@epam/ai-dial-settings-panel';
 import { ButtonVariant } from '@epam/ai-dial-ui-kit';
-import { memo, useCallback, useEffect, useRef, useState, type FC } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FC,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
@@ -145,7 +153,11 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     setIsTaskListOpen(true);
   }, []);
   const handleCloseTaskList = useCallback(() => setIsTaskListOpen(false), []);
-  const { reload: reloadTaskAccess } = taskAccess;
+  const {
+    reload: reloadTaskAccess,
+    isReadOnly: isTaskAccessReadOnly,
+    isLimitedAccess: isTaskAccessLimited,
+  } = taskAccess;
 
   useEffect(() => {
     const first = items[0];
@@ -214,11 +226,17 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           return;
         }
       } else if (isTaskListEnabled && taskChanges.length > 0) {
-        /* The task list cannot be saved now (access still checking, or read-only): keep the drafts, apply nothing else. */
+        /* The task list cannot be saved now (read-only, or access still checking): keep the drafts, apply nothing else. */
         showErrorNotification({
-          message: t(SettingsI18nKeys.BudgetsPartialSaveError, {
-            count: taskChanges.length,
-          }),
+          message: isTaskAccessReadOnly
+            ? t(
+                isTaskAccessLimited
+                  ? SettingsI18nKeys.BudgetsAccessLimitedToSave
+                  : SettingsI18nKeys.BudgetsSignInRequiredToSave,
+              )
+            : t(SettingsI18nKeys.BudgetsPartialSaveError, {
+                count: taskChanges.length,
+              }),
         });
         return;
       }
@@ -259,6 +277,8 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     isStaleTasks,
     isTaskListEditable,
     isTaskListEnabled,
+    isTaskAccessReadOnly,
+    isTaskAccessLimited,
     saveBudgets,
     saveScheduledTaskBudgets,
     taskChanges,
@@ -269,6 +289,40 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     t,
     onClose,
   ]);
+
+  const {
+    rows: taskRows,
+    setTaskDraft,
+    resetToDefault: resetTaskDraftsToDefault,
+  } = taskDrafts;
+  const { hasError: hasTaskListError, retry: retryTaskList } = taskList;
+  const taskListView = useMemo(
+    () => ({
+      isOpen: isTaskListOpen,
+      tasks: taskRows,
+      defaultBudgetId: taskListDefaultId,
+      isLoading: isTaskListLoading,
+      isReadOnly: taskAccess.isReadOnly,
+      access: taskAccess,
+      hasError: hasTaskListError,
+      onTaskChange: setTaskDraft,
+      onResetToDefault: resetTaskDraftsToDefault,
+      onBack: handleCloseTaskList,
+      onRetry: retryTaskList,
+    }),
+    [
+      isTaskListOpen,
+      taskRows,
+      taskListDefaultId,
+      isTaskListLoading,
+      taskAccess,
+      hasTaskListError,
+      setTaskDraft,
+      resetTaskDraftsToDefault,
+      handleCloseTaskList,
+      retryTaskList,
+    ],
+  );
 
   const isPreferences = activeId === SettingsTabs.Preferences;
   const isPackage = activeId === SettingsTabs.Package;
@@ -309,19 +363,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           scheduledTasksValue={tasksValue}
           onScheduledTasksChange={setTasksDraft}
           onOpenTaskList={handleOpenTaskList}
-          taskList={{
-            isOpen: isTaskListOpen,
-            tasks: taskDrafts.rows,
-            defaultBudgetId: taskListDefaultId,
-            isLoading: isTaskListLoading,
-            isReadOnly: taskAccess.isReadOnly,
-            access: taskAccess,
-            hasError: taskList.hasError,
-            onTaskChange: taskDrafts.setTaskDraft,
-            onResetToDefault: taskDrafts.resetToDefault,
-            onBack: handleCloseTaskList,
-            onRetry: taskList.retry,
-          }}
+          taskList={taskListView}
         />
       )}
       {isPreferences && (

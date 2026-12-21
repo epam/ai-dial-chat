@@ -35,7 +35,7 @@ enum ListStatus {
 
 /**
  * Reads `GET /api/v1/scheduled-tasks/budgets/tasks` for the Settings dialog's per-task view, once
- * when `isEnabled` turns on, and offers its save call. A superseded read never writes state.
+ * when `isEnabled` turns on, and offers its save call. A superseded or unmounted read is aborted and never writes state.
  */
 export const useScheduledTaskBudgetList = ({
   isEnabled,
@@ -52,10 +52,11 @@ export const useScheduledTaskBudgetList = ({
   useEffect(() => {
     if (!isEnabled) return;
     const cancelled = { value: false };
+    const controller = new AbortController();
 
     const load = async () => {
       try {
-        const result = await listScheduledTaskBudgets();
+        const result = await listScheduledTaskBudgets(controller.signal);
         if (cancelled.value) return;
         setTasks(result.tasks);
         setStatus(ListStatus.Loaded);
@@ -67,6 +68,7 @@ export const useScheduledTaskBudgetList = ({
 
     return () => {
       cancelled.value = true;
+      controller.abort();
     };
   }, [isEnabled, reloadToken]);
 

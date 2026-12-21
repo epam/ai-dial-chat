@@ -1186,7 +1186,29 @@ describe('SettingsModal', () => {
 
         await waitFor(() =>
           expect(mocks.showError).toHaveBeenCalledWith({
-            message: SettingsI18nKeys.BudgetsPartialSaveError,
+            message: SettingsI18nKeys.BudgetsSignInRequiredToSave,
+          }),
+        );
+        expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(taskValue('t1')).toBe('PRJ/team-a');
+      });
+
+      it('names the missing access instead of the sign-in when the consent is missing', async () => {
+        mocks.access = {
+          ...mocks.access,
+          isReadOnly: true,
+          isLimitedAccess: true,
+        };
+        const onClose = vi.fn();
+        render(<SettingsModal onClose={onClose} />);
+        openList();
+        fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
+        clickSave();
+
+        await waitFor(() =>
+          expect(mocks.showError).toHaveBeenCalledWith({
+            message: SettingsI18nKeys.BudgetsAccessLimitedToSave,
           }),
         );
         expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
@@ -1357,7 +1379,7 @@ describe('SettingsModal', () => {
 
           await waitFor(() => expect(mocks.showError).toHaveBeenCalledTimes(2));
           expect(mocks.showError).toHaveBeenLastCalledWith({
-            message: SettingsI18nKeys.BudgetsPartialSaveError,
+            message: SettingsI18nKeys.BudgetsSignInRequiredToSave,
           });
           expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledOnce();
           expect(mocks.setTheme).not.toHaveBeenCalled();

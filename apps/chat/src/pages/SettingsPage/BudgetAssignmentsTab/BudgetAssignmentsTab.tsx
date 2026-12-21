@@ -23,6 +23,7 @@ import {
   type TaskBudgetRow,
   TaskBudgetList,
 } from '@epam/ai-dial-settings-panel';
+import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
 import { memo, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHref } from 'react-router';
@@ -276,29 +277,35 @@ const BudgetAssignmentsTab: FC<Props> = ({
   if (taskList.isOpen && !isSingleBudget) {
     const { access } = taskList;
     return (
-      <TaskBudgetList
-        options={options}
-        defaultBudget={taskListDefaultOption}
-        tasks={taskRows}
-        isLoading={taskList.isLoading}
-        hasError={taskList.hasError}
-        isReadOnly={taskList.isReadOnly}
-        banner={
-          taskList.isReadOnly ? (
-            <ScheduledTasksAccessBanner
-              isLimitedAccess={access.isLimitedAccess}
-              loginBannerState={access.loginBannerState}
-              liveAnnouncement={access.liveAnnouncement}
-              onLogIn={access.onLogIn}
-            />
-          ) : undefined
-        }
-        onTaskChange={taskList.onTaskChange}
-        onResetToDefault={taskList.onResetToDefault}
-        onBack={taskList.onBack}
-        onRetry={taskList.onRetry}
-        labels={taskListLabels}
-      />
+      <>
+        {/* Mounted before its text and kept while no banner is shown, so the sign-in result is announced after the banner unmounts. */}
+        <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+          {taskList.isReadOnly ? '' : access.liveAnnouncement}
+        </LiveRegion>
+        <TaskBudgetList
+          options={options}
+          defaultBudget={taskListDefaultOption}
+          tasks={taskRows}
+          isLoading={taskList.isLoading}
+          hasError={taskList.hasError}
+          isReadOnly={taskList.isReadOnly}
+          banner={
+            taskList.isReadOnly ? (
+              <ScheduledTasksAccessBanner
+                isLimitedAccess={access.isLimitedAccess}
+                loginBannerState={access.loginBannerState}
+                liveAnnouncement={access.liveAnnouncement}
+                onLogIn={access.onLogIn}
+              />
+            ) : undefined
+          }
+          onTaskChange={taskList.onTaskChange}
+          onResetToDefault={taskList.onResetToDefault}
+          onBack={taskList.onBack}
+          onRetry={taskList.onRetry}
+          labels={taskListLabels}
+        />
+      </>
     );
   }
 
