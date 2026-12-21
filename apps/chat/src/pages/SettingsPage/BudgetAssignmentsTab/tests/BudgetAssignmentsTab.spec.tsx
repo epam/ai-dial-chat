@@ -16,9 +16,8 @@ import {
   expectFastLoadWithoutSkeleton,
 } from '../../../../../../../tools/testing/skeleton.mjs';
 import { createDeploymentsContextValue } from '../../../../context/tests/deployments-context-mock';
-import BudgetAssignmentsTab, {
-  type TaskListView,
-} from '../BudgetAssignmentsTab';
+import type { TaskListView } from '../../../../types/task-budget-list';
+import BudgetAssignmentsTab from '../BudgetAssignmentsTab';
 
 const mocks = vi.hoisted(() => ({
   budgets: [] as UserBudgetDto[],

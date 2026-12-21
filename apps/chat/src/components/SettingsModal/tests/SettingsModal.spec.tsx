@@ -1176,7 +1176,7 @@ describe('SettingsModal', () => {
         });
       });
 
-      it('sends no per-task request while the view is read-only', async () => {
+      it('sends no per-task request while the view is read-only, and keeps the dialog open with the drafts', async () => {
         mocks.access = { ...mocks.access, isReadOnly: true };
         const onClose = vi.fn();
         render(<SettingsModal onClose={onClose} />);
@@ -1184,8 +1184,14 @@ describe('SettingsModal', () => {
         fireEvent.click(screen.getByRole('button', { name: 'set t1 team a' }));
         clickSave();
 
-        await saved(onClose);
+        await waitFor(() =>
+          expect(mocks.showError).toHaveBeenCalledWith({
+            message: SettingsI18nKeys.BudgetsPartialSaveError,
+          }),
+        );
         expect(mocks.saveScheduledTaskBudgets).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(taskValue('t1')).toBe('PRJ/team-a');
       });
 
       it('sends no per-task request while the Scheduled Tasks feature is off', async () => {
@@ -1323,6 +1329,43 @@ describe('SettingsModal', () => {
           await waitFor(() =>
             expect(mocks.accessReload).toHaveBeenCalledOnce(),
           );
+        });
+
+        it('keeps the dialog open with the drafts and applies no preference when the list became read-only after a sign-in failure', async () => {
+          mocks.saveScheduledTaskBudgets.mockResolvedValue(
+            answer({
+              failed: [
+                { id: 't1', code: 'signInRequired' },
+                { id: 't2', code: 'signInRequired' },
+              ],
+            }),
+          );
+          const onClose = vi.fn();
+          const { rerender } = render(<SettingsModal onClose={onClose} />);
+          changeBoth();
+          clickSave();
+          await waitFor(() =>
+            expect(mocks.accessReload).toHaveBeenCalledOnce(),
+          );
+          await waitFor(() => expect(mocks.showError).toHaveBeenCalledOnce());
+
+          mocks.access = { ...mocks.access, isReadOnly: true };
+          rerender(<SettingsModal onClose={onClose} />);
+          fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+          fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
+          clickSave();
+
+          await waitFor(() => expect(mocks.showError).toHaveBeenCalledTimes(2));
+          expect(mocks.showError).toHaveBeenLastCalledWith({
+            message: SettingsI18nKeys.BudgetsPartialSaveError,
+          });
+          expect(mocks.saveScheduledTaskBudgets).toHaveBeenCalledOnce();
+          expect(mocks.setTheme).not.toHaveBeenCalled();
+          expect(onClose).not.toHaveBeenCalled();
+          fireEvent.click(
+            screen.getByRole('tab', { name: 'Budget Assignments' }),
+          );
+          expect(taskValue('t1')).toBe('PRJ/team-a');
         });
 
         it('does not read it again for another failure', async () => {

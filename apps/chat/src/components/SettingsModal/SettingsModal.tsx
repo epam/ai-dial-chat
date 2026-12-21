@@ -213,6 +213,14 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
           });
           return;
         }
+      } else if (isTaskListEnabled && taskChanges.length > 0) {
+        /* The task list cannot be saved now (access still checking, or read-only): keep the drafts, apply nothing else. */
+        showErrorNotification({
+          message: t(SettingsI18nKeys.BudgetsPartialSaveError, {
+            count: taskChanges.length,
+          }),
+        });
+        return;
       }
     } finally {
       isSavingRef.current = false;
@@ -250,6 +258,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     isStaleChats,
     isStaleTasks,
     isTaskListEditable,
+    isTaskListEnabled,
     saveBudgets,
     saveScheduledTaskBudgets,
     taskChanges,

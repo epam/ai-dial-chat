@@ -197,6 +197,10 @@ const TaskBudgetListView: FC<TaskBudgetListProps> = ({
     '--sp-budget-select-open': colors?.selectorOpenBackground,
   });
 
+  let statusText: string | undefined;
+  if (showContent && hasError) statusText = labels.errorText;
+  else if (showContent && !hasTasks) statusText = labels.emptyText;
+
   let body = null;
   if (showPlaceholder) {
     body = (
@@ -209,21 +213,24 @@ const TaskBudgetListView: FC<TaskBudgetListProps> = ({
   } else if (showContent && hasError) {
     body = (
       <div className="flex flex-col items-start gap-3 px-3 py-4">
-        <LiveRegion>
+        <div aria-hidden>
           <ErrorText text={labels.errorText} />
-        </LiveRegion>
+        </div>
         <GhostButton label={labels.retry} onClick={onRetry} />
       </div>
     );
   } else if (showContent && !hasTasks) {
     body = (
-      <LiveRegion className="px-3 py-4">
-        <span
-          className={mergeClasses(typography.counterClassName, styles.counter)}
-        >
-          {labels.emptyText}
-        </span>
-      </LiveRegion>
+      <span
+        aria-hidden
+        className={mergeClasses(
+          'px-3 py-4',
+          typography.counterClassName,
+          styles.counter,
+        )}
+      >
+        {labels.emptyText}
+      </span>
     );
   } else if (isListShown) {
     body = (
@@ -297,6 +304,7 @@ const TaskBudgetListView: FC<TaskBudgetListProps> = ({
         )}
       </div>
       {banner}
+      <LiveRegion>{statusText}</LiveRegion>
       {body}
     </section>
   );

@@ -247,6 +247,7 @@ export class ScheduledTasksService {
       budget,
       savedUpstream.metadata,
       isBudgetsEnabled ? TaskBudgetStorage.Dial : TaskBudgetStorage.Header,
+      savedUpstream.properties,
     );
 
     const { schedule, repauseFailed } = await this.upstream.putSchedule(

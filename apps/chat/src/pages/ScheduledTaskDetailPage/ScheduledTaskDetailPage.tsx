@@ -416,7 +416,7 @@ const ScheduledTaskDetailPage: FC = () => {
       runStatusLabels,
       activeStatusLabel: t(ScheduledTasksI18nKeys.DetailActiveStatusLabel),
       completedFieldLabel: t(ScheduledTasksI18nKeys.DetailCompletedFieldLabel),
-      budgetLabel: t(ScheduledTasksI18nKeys.DetailBudgetLabel),
+      budgetLabel: t(ScheduledTasksI18nKeys.FormBudgetLabel),
       activeStatusAnnouncement,
       startNowButtonLabel: t(ScheduledTasksI18nKeys.DetailStartNow),
       startingLabel: t(ScheduledTasksI18nKeys.DetailStarting),

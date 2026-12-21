@@ -1259,8 +1259,7 @@
       "runStatusDelayed": "This run has not reported completion yet. Refresh its status.",
       "refreshRunStatus": "Refresh status",
       "runCredentialsRequired": "Sign in to DIAL Chat to run this task.",
-      "runFinished": "Task run finished: {{status}}.",
-      "budgetLabel": "Budget"
+      "runFinished": "Task run finished: {{status}}."
     },
     "edit": {
       "pageTitle": "Edit scheduled task",

@@ -113,7 +113,6 @@ export enum ScheduledTasksI18nKeys {
   DetailErrorLabel = 'scheduledTasks.detail.errorLabel',
   DetailActiveStatusLabel = 'scheduledTasks.detail.activeStatusLabel',
   DetailCompletedFieldLabel = 'scheduledTasks.detail.completedFieldLabel',
-  DetailBudgetLabel = 'scheduledTasks.detail.budgetLabel',
   DetailActiveDisabledReasonCompleted = 'scheduledTasks.detail.activeDisabledReasonCompleted',
   DetailActiveDisabledReasonExpired = 'scheduledTasks.detail.activeDisabledReasonExpired',
   DetailPauseSuccess = 'scheduledTasks.detail.pauseSuccess',

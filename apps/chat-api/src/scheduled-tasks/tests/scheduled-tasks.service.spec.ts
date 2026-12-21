@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { UserBudgetErrorCode } from '../../user-budgets/types/user-budget-error-code.enum';
 import { ScheduledTaskRunStatus } from '../dto/scheduled-task-run.dto';
 import { ScheduledTaskErrorCode } from '../types/scheduled-task-error-code.enum';
 import {
@@ -801,7 +802,7 @@ describe('ScheduledTasksService', () => {
           }),
         ).rejects.toMatchObject({
           response: {
-            code: ScheduledTaskErrorCode.BudgetNotHeld,
+            code: UserBudgetErrorCode.BudgetNotHeld,
             field: 'budget',
           },
         });
@@ -855,6 +856,41 @@ describe('ScheduledTasksService', () => {
         });
         expect(body.metadata).toEqual({ other: 'x' });
         expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
+      });
+
+      it('keeps the other stored dial keys and the non-budget headers when the budget changes', async () => {
+        const { service } = makeService({
+          stored: {
+            properties: {
+              ...baseSchedule.properties,
+              dial: {
+                budget: 'ORG/personal',
+                create_conversation: true,
+                future_key: 'kept',
+              },
+              extra_headers: {
+                'X-DIAL-BUDGET': 'ORG/personal',
+                'X-Other': 'y',
+              },
+            },
+          },
+        });
+
+        await service.updateScheduledTask('user-1', 'token', 'sched_123', {
+          ...taskBody,
+          budget: 'PRJ/team-b',
+        });
+
+        const { properties } = sentCall('PUT').body;
+        expect(properties.dial).toEqual({
+          budget: 'PRJ/team-b',
+          create_conversation: true,
+          future_key: 'kept',
+        });
+        expect(properties.extra_headers).toEqual({
+          'X-Other': 'y',
+          'X-DIAL-BUDGET': 'PRJ/team-b',
+        });
       });
 
       it('moves an explicit task to Default and removes the header when the body budget is null', async () => {
@@ -974,7 +1010,7 @@ describe('ScheduledTasksService', () => {
             budget: 'PRJ/other',
           }),
         ).rejects.toMatchObject({
-          response: { code: ScheduledTaskErrorCode.BudgetNotHeld },
+          response: { code: UserBudgetErrorCode.BudgetNotHeld },
         });
 
         expect(

@@ -337,7 +337,9 @@ describe('TaskBudgetList', () => {
     it('shows the error with a Retry button that asks again, and no counter', async () => {
       const { props } = renderList({ hasError: true, tasks: [] });
 
-      expect(screen.getByText('Could not load scheduled tasks.')).toBeTruthy();
+      expect(
+        screen.getAllByText('Could not load scheduled tasks.'),
+      ).toHaveLength(2);
       expect(screen.queryByText(/changed/)).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(props.onRetry).toHaveBeenCalledOnce();
@@ -346,10 +348,49 @@ describe('TaskBudgetList', () => {
     it('shows the empty text when no task is left', () => {
       renderList({ tasks: [] });
 
-      expect(screen.getByText('No scheduled tasks to assign.')).toBeTruthy();
+      expect(screen.getAllByText('No scheduled tasks to assign.')).toHaveLength(
+        2,
+      );
       expect(
         screen.queryByRole('button', { name: 'Reset to default' }),
       ).toBeNull();
+    });
+
+    it('mounts the live region while loading, before any text, so the error is announced', () => {
+      renderList({ tasks: [], isLoading: true });
+
+      const empty = screen
+        .getAllByRole('status')
+        .filter((region) => region.textContent === '');
+      expect(empty.length).toBeGreaterThan(0);
+    });
+
+    it('announces the error and the empty text through the same live region node', () => {
+      const { rerender, props } = renderList({ tasks });
+      const region = screen
+        .getAllByRole('status')
+        .find((node) => !/changed/.test(node.textContent ?? ''));
+      expect(region?.textContent).toBe('');
+
+      rerender(<TaskBudgetList {...props} tasks={[]} hasError />);
+      expect(region?.isConnected).toBe(true);
+      expect(region?.textContent).toBe('Could not load scheduled tasks.');
+
+      rerender(<TaskBudgetList {...props} tasks={[]} />);
+      expect(region?.isConnected).toBe(true);
+      expect(region?.textContent).toBe('No scheduled tasks to assign.');
+
+      rerender(<TaskBudgetList {...props} tasks={tasks} />);
+      expect(region?.textContent).toBe('');
+    });
+
+    it('hides the visible error and empty text from assistive technology so it is read once', () => {
+      renderList({ hasError: true, tasks: [] });
+
+      const visible = screen
+        .getAllByText('Could not load scheduled tasks.')
+        .find((node) => node.closest('[aria-hidden="true"]'));
+      expect(visible).toBeTruthy();
     });
   });
 

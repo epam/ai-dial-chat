@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DialClientService } from '../dial/dial-client.service';
+import { UserBudgetErrorCode } from './types/user-budget-error-code.enum';
 import { UserBudgetsService } from './user-budgets.service';
 
 const TOKEN = 'session-token-for-budgets';
@@ -161,7 +162,7 @@ describe('UserBudgetsService', () => {
       expect(error).toBeInstanceOf(BadRequestException);
       expect((error as BadRequestException).getResponse()).toMatchObject({
         statusCode: 400,
-        code: 'scheduledTaskBudgetNotHeld',
+        code: UserBudgetErrorCode.BudgetNotHeld,
         field: 'scheduler',
       });
     });

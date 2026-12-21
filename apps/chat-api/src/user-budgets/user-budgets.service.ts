@@ -15,9 +15,9 @@ import {
   describeUpstreamErrorBodyForLog,
 } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
-import { ScheduledTaskErrorCode } from '../scheduled-tasks/types/scheduled-task-error-code.enum';
 import type { DefaultBudgetResponseDto } from './dto/default-budget-response.dto';
 import type { UserBudgetsResponseDto } from './dto/user-budgets-response.dto';
+import { UserBudgetErrorCode } from './types/user-budget-error-code.enum';
 
 @Injectable()
 export class UserBudgetsService {
@@ -81,7 +81,7 @@ export class UserBudgetsService {
     throw new BadRequestException({
       statusCode: 400,
       error: 'Bad Request',
-      code: ScheduledTaskErrorCode.BudgetNotHeld,
+      code: UserBudgetErrorCode.BudgetNotHeld,
       field: typeof field === 'function' ? field(missing) : field,
       message: 'The selected budget is not available to you.',
     });

@@ -2654,7 +2654,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
       expect(
         await screen.findByText(
-          `budgetLabel:${ScheduledTasksI18nKeys.DetailBudgetLabel}`,
+          `budgetLabel:${ScheduledTasksI18nKeys.FormBudgetLabel}`,
         ),
       ).toBeTruthy();
     });

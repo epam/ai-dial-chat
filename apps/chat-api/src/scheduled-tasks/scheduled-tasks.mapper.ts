@@ -274,6 +274,7 @@ const buildHeaderBudgetProperties = (
  * @param budget - explicit budget id, or `null` when the task follows Default
  * @param storedMetadata - `metadata` of the schedule loaded before an update, carried over unchanged
  * @param storage - where the budget is written; `Header` writes no `properties.dial`
+ * @param storedProperties - `properties` of the schedule loaded before an update; with `Dial` storage its other `dial` keys and non-budget `extra_headers` survive
  */
 export const toUpstreamSchedulePayload = (
   body: CreateScheduledTaskBodyDto,
@@ -282,6 +283,10 @@ export const toUpstreamSchedulePayload = (
   budget: string | null = null,
   storedMetadata?: Record<string, unknown> | null,
   storage: TaskBudgetStorage = TaskBudgetStorage.Dial,
+  storedProperties?: Pick<
+    NonNullable<UpstreamScheduleResponse['properties']>,
+    'dial' | 'extra_headers'
+  >,
 ): UpstreamSchedulePayload => ({
   display_name: body.displayName,
   service_id: serviceId,
@@ -293,7 +298,11 @@ export const toUpstreamSchedulePayload = (
     target_type: 'chat_completion',
     api_version: dialApiVersion,
     ...(storage === TaskBudgetStorage.Dial
-      ? buildBudgetProperties(budget)
+      ? buildBudgetProperties(
+          budget,
+          storedProperties?.dial,
+          storedProperties?.extra_headers,
+        )
       : buildHeaderBudgetProperties(budget)),
     retry: null,
     timeout: null,
