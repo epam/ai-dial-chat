@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedProjectGroup } from '../../../models/pinned-projects';
@@ -556,21 +557,24 @@ describe('ProjectSeeAllRow', () => {
       screen.getByRole('link', { name: 'See all chats in Support' }),
     );
 
-    expect(onSeeAll).toHaveBeenCalledWith('p1');
+    expect(onSeeAll).toHaveBeenCalledExactlyOnceWith('p1');
   });
 
-  it('renders no actions trigger without actions', () => {
+  it('renders no actions trigger or menu', () => {
     renderRow();
 
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'menu items' })).toBeNull();
   });
 
-  it('does not activate See all when the actions trigger is clicked', () => {
-    renderRow({ getActions: actions });
+  it('is reachable by Tab and opens the project from the keyboard', async () => {
+    const user = userEvent.setup();
+    renderRow();
 
-    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.tab();
+    await user.keyboard('{Enter}');
 
-    expect(onSeeAll).not.toHaveBeenCalled();
+    expect(onSeeAll).toHaveBeenCalledExactlyOnceWith('p1');
   });
 
   it('starts its text at the inline start', () => {
@@ -580,41 +584,17 @@ describe('ProjectSeeAllRow', () => {
   });
 });
 
-/*
- * Both rows render the same project actions menu, so one suite proves the
- * trigger label, the menu-open report and the hover classes on each.
- */
-describe.each([
-  [
-    'ProjectRow',
-    (props: Partial<React.ComponentProps<typeof ProjectRow>>) =>
-      render(
-        <ProjectRow
-          project={project}
-          isActive={false}
-          onSelectProject={vi.fn()}
-          {...props}
-        />,
-      ),
-  ],
-  [
-    'ProjectSeeAllRow',
-    (props: Partial<React.ComponentProps<typeof ProjectSeeAllRow>>) =>
-      render(
-        <ProjectSeeAllRow
-          project={project}
-          position={{
-            posInSet: 2,
-            setSize: 2,
-            isFirstNested: false,
-            isLastNested: true,
-          }}
-          onSeeAll={vi.fn()}
-          {...props}
-        />,
-      ),
-  ],
-])('%s — project actions menu', (_name, renderRow) => {
+describe('ProjectRow — project actions menu', () => {
+  const renderRow = (props: Partial<React.ComponentProps<typeof ProjectRow>>) =>
+    render(
+      <ProjectRow
+        project={project}
+        isActive={false}
+        onSelectProject={vi.fn()}
+        {...props}
+      />,
+    );
+
   it('renders the actions trigger with the host label and items', () => {
     renderRow({ getActions: actions, actionsLabel: 'Project actions' });
 

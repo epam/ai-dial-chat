@@ -238,6 +238,34 @@ describe('SigninInterruptDialog', () => {
     return { ...view, reportEvent };
   };
 
+  it.each([false, true])(
+    'shows only title and app info without access descriptions for administrator=%s',
+    async (isAdmin) => {
+      vi.mocked(useUser).mockReturnValue({
+        user: { bucket: 'b', isAdmin },
+      } as never);
+      renderConsent();
+      await waitFor(() =>
+        expect(
+          screen
+            .getByRole('button', { name: ResourceConsentI18nKeys.Allow })
+            .hasAttribute('disabled'),
+        ).toBe(false),
+      );
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      expect(
+        screen.getByRole('group', { name: 'Research assistant' }),
+      ).toBeTruthy();
+      expect(screen.getByText('applications/b/app')).toBeTruthy();
+      expect(screen.getByText(ResourceConsentI18nKeys.OriginOwn)).toBeTruthy();
+      expect(
+        screen.queryByText(
+          /Access to all your data|Including administrator rights|Read only|resourceConsent\.access(All|ReadOnly|AdminRights)/,
+        ),
+      ).toBeNull();
+    },
+  );
+
   it('grants consent before reporting success for the application', async () => {
     const { reportEvent } = renderConsent();
     await waitFor(() =>

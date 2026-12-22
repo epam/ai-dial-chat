@@ -190,8 +190,9 @@ A row SHALL show:
 - the application's display name and icon (from the deployments the user can call; when the application is not listed, the last path segment of its id and the kit's default icon);
 - its full id;
 - its origin: own, published, from administrators or someone else's (`resourceConsent.originOwn` / `originPublished` / `originAdmin` / `originShared`), derived from the id and the user's bucket by a pure function in `libs/chat-hooks`;
-- the access text `resourceConsent.accessAll`, plus `resourceConsent.accessReadOnly` when the access to post is `["read"]` and `resourceConsent.accessAdminRights` when the user is an administrator;
 - Refuse (`resourceConsent.refuse`) and Allow (`resourceConsent.allow`).
+
+The row SHALL NOT show access descriptions or rights qualifiers, including "Access to all your data in DIAL with your rights", "Read only" and "Including administrator rights". Once details have loaded successfully, every row SHALL render only its app identity and consent actions, with no access-details area or reserved blank space. Requested access and administrator status SHALL retain their existing effect on consent decisions, but SHALL NOT appear in the row's presentation.
 
 Titles:
 - one consent row alone: `resourceConsent.title` ("{{name}} wants access to your data");
@@ -200,7 +201,7 @@ Titles:
 
 The existing "Skip the rest" action (`toolsetSignin.skipRest`, shown when more than one row is pending) SHALL also answer every consent row `denied` for its current question ids.
 
-New strings are `*Labels` fields with English defaults in `libs/catalog`, filled by the app with `t()` from the `ResourceConsentI18nKeys` enum (`resourceConsent.*` in `apps/chat/src/i18n/locales/en.json`): `title`, `multipleRequestsTitle`, `accessAll`, `accessReadOnly`, `accessAdminRights`, `originOwn`, `originPublished`, `originAdmin`, `originShared`, `allow`, `refuse`, `loading`, `loadFailed`, `grantFailed`, `reportFailed`, `statusAllowed`, `statusRefused`, `statusExpired`. Retry reuses `buttons.retry`.
+New strings are `*Labels` fields with English defaults in `libs/catalog`, filled by the app with `t()` from the `ResourceConsentI18nKeys` enum (`resourceConsent.*` in `apps/chat/src/i18n/locales/en.json`): `title`, `multipleRequestsTitle`, `originOwn`, `originPublished`, `originAdmin`, `originShared`, `allow`, `refuse`, `loading`, `loadFailed`, `grantFailed`, `reportFailed`, `statusAllowed`, `statusRefused`, `statusExpired`. Retry reuses `buttons.retry`.
 
 Accessibility: each row is a `role="group"` named by the application's name; Allow and Decline are text-labelled kit buttons named by their labels (`resourceConsent.refuse` retains its key and displays "Decline"); consent outcomes and sign-in/loading progress are announced through separate always-mounted `LiveRegion` instances, so a later sign-in update does not repeat a resolved consent announcement; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
 
@@ -214,11 +215,15 @@ Telemetry: none added. The BFF calls are covered by the existing `MetricsInterce
 
 #### Scenario: Own application asking for read-only access
 - **WHEN** a consent row is shown for `applications/<user bucket>/my-app__1.0` whose `*` entry declares `["read"]`, for a user who is not an administrator
-- **THEN** the row shows the app's name, icon, full id, "Your application", the access text and "Read only", and no administrator text
+- **THEN** the row shows the app's name, icon, full id, "Your application" and consent actions, without access descriptions or rights qualifiers
+
+#### Scenario: No access description
+- **WHEN** a consent row has loaded successfully, regardless of requested access or administrator status
+- **THEN** the row shows its identity and actions without an access description or an empty access-details area
 
 #### Scenario: Administrator
 - **WHEN** a consent row is shown for a user whose session reports `isAdmin: true`
-- **THEN** the row adds "Including administrator rights"
+- **THEN** the row shows only app identity and consent actions, without "Including administrator rights" or any other access description
 
 #### Scenario: Application not in the deployment list
 - **WHEN** the asking application is not among the user's deployments
@@ -236,18 +241,24 @@ Telemetry: none added. The BFF calls are covered by the existing `MetricsInterce
 - **WHEN** the document direction is `rtl`
 - **THEN** the row's icon, text and actions follow the inline direction without mirrored icons
 
-### Requirement: The consent details load behind a skeleton
+### Requirement: The consent status loads without reserving description space
 
-Each consent row SHALL load its consent status (`GET /api/v1/consent/{appId}` through `getConsent`) on its own timing (`useSkeletonTiming`). While it loads, only the access text region SHALL be a kit skeleton, and Allow SHALL be disabled. The name, icon, id, origin and Refuse SHALL stay real, since the app resolves them without this request. Loading SHALL be announced through the dialog's `LiveRegion` with `resourceConsent.loading`. A failed load SHALL show `resourceConsent.loadFailed` with a Retry (`buttons.retry`) that reloads only the status. Refuse stays available. Timing and anatomy follow `openspec/specs/loading-skeletons/spec.md`.
+Each consent row SHALL check its consent status (`GET /api/v1/consent/{appId}` through `getConsent`) without rendering a skeleton or reserving description space. The request controls action availability rather than loading visible row content. Allow SHALL be disabled while it loads. The name, icon, id, origin and Refuse SHALL stay real, since the app resolves them without this request. A slow check SHALL be announced through the dialog's always-mounted `LiveRegion` with `resourceConsent.loading`, using the kit's `useSkeletonTiming` delay only; no visual placeholder SHALL be mounted, even during that delay. Loading announcements SHALL clear when the check ends. A failed load SHALL immediately show `resourceConsent.loadFailed` with a Retry (`buttons.retry`) that reloads only the status, without a minimum skeleton wait. Refuse stays available.
+
+Every check, including an immediate Retry after a slow failed check, SHALL start a fresh loading-announcement delay. Because no visual skeleton is drawn, the row SHALL use `useSkeletonTiming` with `minDuration: 0` rather than retain the prior check's minimum-display state. A retry that resolves before the kit's delay SHALL announce no loading message.
 
 #### Scenario: Slow load
 - **WHEN** the consent status takes longer than the kit's skeleton delay
-- **THEN** the access text region shows a skeleton, Allow is disabled, Refuse is enabled, and "Loading access details for <name>" is announced
+- **THEN** the row renders no description placeholder or reserved space, Allow is disabled, Refuse is enabled, and "Loading access details for <name>" is announced
 
 #### Scenario: Fast load
 - **WHEN** the consent status resolves before the kit's skeleton delay
-- **THEN** no skeleton is drawn and the access text appears directly
+- **THEN** no skeleton is drawn and the row retains only its app identity and consent actions, with no access-details area
 
 #### Scenario: Load fails
 - **WHEN** the consent status request fails
-- **THEN** the row shows the load error with Retry, Allow stays disabled and Refuse stays enabled
+- **THEN** the row immediately shows the load error with Retry, Allow stays disabled and Refuse stays enabled, with no placeholder to crossfade or minimum display duration to wait out
+
+#### Scenario: Immediate retry after a slow failure
+- **WHEN** a slow consent check fails and the user immediately clicks Retry
+- **THEN** the existing error announcement clears and loading is not announced until the new check outlasts the kit's delay; a fast retry never announces loading
