@@ -134,6 +134,30 @@ const isOwnConversation = (
 const isAllocationFailure = (error: unknown): boolean =>
   error instanceof RangeError;
 
+/** What a multi-conversation export does when one conversation cannot be fetched. */
+enum ExportFailurePolicy {
+  /** Leaves the conversation out, goes on with the rest, and reports the skipped ones once at the end. */
+  SkipFailed = 'skipFailed',
+  /** Skips a conversation that is gone (404) with an error report of its own, and stops the job on any other error. */
+  AbortOnError = 'abortOnError',
+}
+
+/** A conversation an export fetches, by id and display title. */
+interface ExportConversationRef {
+  id: string;
+  title: string;
+}
+
+/** Inputs of the fetch, build and download steps that export-all and export-selected share. */
+interface RunExportConversationsParams {
+  jobId: string;
+  fileName: string;
+  refs: ExportConversationRef[];
+  kind: ConversationTransferKind;
+  failurePolicy: ExportFailurePolicy;
+  signal: AbortSignal;
+}
+
 /** Which weight table a single-conversation export uses, given its mode. */
 const getExportKind = (
   mode: ConversationExportMode,
@@ -183,6 +207,16 @@ export interface UseConversationExportResult {
   ) => Promise<void>;
   /** Enqueues an export-all job and starts it immediately. */
   exportAll: () => Promise<void>;
+  /**
+   * Enqueues one job that exports the given conversations, without attachments,
+   * into a single JSON file, and starts it immediately. A conversation that
+   * cannot be fetched is skipped and the job settles with a warning that names
+   * it; only a 401, a cancel, a failed file build or no readable conversation
+   * stops the job. Does nothing for an empty list.
+   */
+  exportSelected: (
+    conversations: Array<{ id: string; title: string }>,
+  ) => Promise<void>;
   /** Aborts a job's underlying requests and marks it canceled, keeping it in `jobs`. */
   cancelJob: (jobId: string) => void;
   /** Removes a job from the queue. If still in progress, aborts its underlying requests. */
@@ -485,6 +519,185 @@ export const useConversationExport = ({
     [queue, runExportSingle],
   );
 
+  /*
+   * Fetches the given conversations one by one, then builds and downloads one
+   * JSON v5 envelope. Export-all and export-selected differ only in where the
+   * refs come from and in the failure policy, so both run through here.
+   */
+  const runExportConversations = useCallback(
+    async ({
+      jobId,
+      fileName,
+      refs,
+      kind,
+      failurePolicy,
+      signal,
+    }: RunExportConversationsParams): Promise<void> => {
+      queue.setJobProgress(
+        jobId,
+        buildTransferProgress({
+          kind,
+          phase: ConversationTransferPhase.Prepare,
+        }),
+      );
+
+      const isSkippingFailures =
+        failurePolicy === ExportFailurePolicy.SkipFailed;
+      const conversations: Conversation[] = [];
+      const skippedTitles: string[] = [];
+      let skippedNotFoundCount = 0;
+      let lastSkippedError: unknown;
+      for (const ref of refs) {
+        if (signal.aborted) return;
+        try {
+          const conversation = await fetchConversationWithRetry(
+            conversationsApi,
+            normalizeConversationPath(ref.id),
+            signal,
+          );
+          conversations.push(conversation);
+        } catch (error) {
+          if (signal.aborted) return;
+          const classification = classifyTransferError(error);
+          if (classification.isUnauthorized) {
+            onError?.({
+              jobId,
+              code: ConversationTransferErrorCode.Unauthorized,
+            });
+            queue.failJob(jobId, ConversationTransferErrorCode.Unauthorized);
+            return;
+          }
+          if (isSkippingFailures) {
+            /* Reported once at the end, so many failures never stack many toasts. */
+            skippedTitles.push(ref.title);
+            lastSkippedError = error;
+            if (classification.isNotFound) skippedNotFoundCount += 1;
+            console.error(
+              'Skipped a conversation during export: it could not be fetched',
+              error,
+            );
+            continue;
+          }
+          if (classification.isNotFound) {
+            const traceId = await resolveErrorTraceId(error);
+            onError?.({
+              jobId,
+              code: ConversationTransferErrorCode.NotFound,
+              titles: [ref.title],
+              traceId,
+            });
+            console.error(
+              'Skipped a conversation during export-all: not found',
+              error,
+            );
+            continue;
+          }
+          const traceId = await resolveErrorTraceId(error);
+          onError?.({
+            jobId,
+            code: ConversationTransferErrorCode.Unknown,
+            traceId,
+          });
+          queue.failJob(jobId, ConversationTransferErrorCode.Unknown);
+          console.error(
+            'Aborted export-all: failed to fetch conversation',
+            error,
+          );
+          return;
+        } finally {
+          const settledCount = isSkippingFailures
+            ? conversations.length + skippedTitles.length
+            : conversations.length;
+          queue.setJobProgress(
+            jobId,
+            buildTransferProgress(
+              {
+                kind,
+                phase: ConversationTransferPhase.Transfer,
+                completed: settledCount,
+                total: refs.length,
+              },
+              {
+                completed: settledCount,
+                total: refs.length,
+                kind: ConversationTransferUnitKind.Conversation,
+              },
+            ),
+          );
+        }
+      }
+      if (signal.aborted) return;
+
+      /* Nothing could be read, so there is no file to deliver. */
+      if (isSkippingFailures && conversations.length === 0) {
+        const code =
+          skippedNotFoundCount === skippedTitles.length
+            ? ConversationTransferErrorCode.NotFound
+            : ConversationTransferErrorCode.Unknown;
+        const traceId = await resolveErrorTraceId(lastSkippedError);
+        onError?.({ jobId, code, traceId });
+        queue.failJob(jobId, code);
+        return;
+      }
+
+      try {
+        /*
+         * An export of many conversations ships no attachment bytes, so — as
+         * with a single without-attachments export — the references go too.
+         * Kept, they point at the exporting user's bucket: another user who
+         * imports the file gets a 403 on every preview.
+         */
+        const envelope = buildExportEnvelope(
+          conversations.map(stripConversationAttachments),
+          [],
+        );
+        const blob = serializeExportEnvelope(envelope);
+        const hasSkippedConversations = skippedTitles.length > 0;
+        if (hasSkippedConversations) {
+          onWarning?.({
+            jobId,
+            code: ConversationTransferWarningCode.ConversationSkipped,
+            names: skippedTitles,
+          });
+        }
+        triggerBlobDownload(blob, fileName);
+        onSuccess?.(
+          kind === ConversationTransferKind.ExportSelected
+            ? { jobId, count: conversations.length }
+            : { jobId },
+        );
+        /* The file was still delivered, so the job settles at 100% either way; only the status says it is incomplete. */
+        if (hasSkippedConversations) {
+          queue.warnJob(
+            jobId,
+            ConversationTransferWarningCode.ConversationSkipped,
+            skippedTitles,
+          );
+        } else {
+          queue.succeedJob(jobId);
+        }
+      } catch (error) {
+        const code = isAllocationFailure(error)
+          ? ConversationTransferErrorCode.FileTooLarge
+          : ConversationTransferErrorCode.Unknown;
+        const traceId = await resolveErrorTraceId(error);
+        onError?.({ jobId, code, traceId });
+        queue.failJob(jobId, code);
+        console.error('Failed to build export archive', error);
+      }
+    },
+    [
+      classifyTransferError,
+      conversationsApi,
+      normalizeConversationPath,
+      onError,
+      onSuccess,
+      onWarning,
+      queue,
+      resolveErrorTraceId,
+    ],
+  );
+
   const runExportAll = useCallback(
     async (
       jobId: string,
@@ -533,115 +746,22 @@ export const useConversationExport = ({
         );
         nextToken = page.nextToken;
       } while (nextToken);
-      queue.setJobProgress(
+      await runExportConversations({
         jobId,
-        buildTransferProgress({
-          kind,
-          phase: ConversationTransferPhase.Prepare,
-        }),
-      );
-
-      const conversations: Conversation[] = [];
-      for (const ref of conversationRefs) {
-        if (signal.aborted) return;
-        try {
-          const conversation = await fetchConversationWithRetry(
-            conversationsApi,
-            normalizeConversationPath(ref.id),
-            signal,
-          );
-          conversations.push(conversation);
-        } catch (error) {
-          if (signal.aborted) return;
-          const classification = classifyTransferError(error);
-          if (classification.isUnauthorized) {
-            onError?.({
-              jobId,
-              code: ConversationTransferErrorCode.Unauthorized,
-            });
-            queue.failJob(jobId, ConversationTransferErrorCode.Unauthorized);
-            return;
-          }
-          if (classification.isNotFound) {
-            const traceId = await resolveErrorTraceId(error);
-            onError?.({
-              jobId,
-              code: ConversationTransferErrorCode.NotFound,
-              titles: [ref.title],
-              traceId,
-            });
-            console.error(
-              'Skipped a conversation during export-all: not found',
-              error,
-            );
-            continue;
-          }
-          const traceId = await resolveErrorTraceId(error);
-          onError?.({
-            jobId,
-            code: ConversationTransferErrorCode.Unknown,
-            traceId,
-          });
-          queue.failJob(jobId, ConversationTransferErrorCode.Unknown);
-          console.error(
-            'Aborted export-all: failed to fetch conversation',
-            error,
-          );
-          return;
-        } finally {
-          queue.setJobProgress(
-            jobId,
-            buildTransferProgress(
-              {
-                kind,
-                phase: ConversationTransferPhase.Transfer,
-                completed: conversations.length,
-                total: conversationRefs.length,
-              },
-              {
-                completed: conversations.length,
-                total: conversationRefs.length,
-                kind: ConversationTransferUnitKind.Conversation,
-              },
-            ),
-          );
-        }
-      }
-      if (signal.aborted) return;
-
-      try {
-        /*
-         * Export-all ships no attachment bytes, so — as with a single
-         * without-attachments export — the references go too.
-         * Kept, they point at the exporting user's bucket: another user who
-         * imports the file gets a 403 on every preview.
-         */
-        const envelope = buildExportEnvelope(
-          conversations.map(stripConversationAttachments),
-          [],
-        );
-        const blob = serializeExportEnvelope(envelope);
-        triggerBlobDownload(blob, fileName);
-        onSuccess?.({ jobId });
-        queue.succeedJob(jobId);
-      } catch (error) {
-        const code = isAllocationFailure(error)
-          ? ConversationTransferErrorCode.FileTooLarge
-          : ConversationTransferErrorCode.Unknown;
-        const traceId = await resolveErrorTraceId(error);
-        onError?.({ jobId, code, traceId });
-        queue.failJob(jobId, code);
-        console.error('Failed to build export-all archive', error);
-      }
+        fileName,
+        refs: conversationRefs,
+        kind,
+        failurePolicy: ExportFailurePolicy.AbortOnError,
+        signal,
+      });
     },
     [
       classifyTransferError,
       conversationsApi,
-      normalizeConversationPath,
       onError,
-      onSuccess,
       queue,
       resolveErrorTraceId,
+      runExportConversations,
     ],
   );
 
@@ -659,10 +779,36 @@ export const useConversationExport = ({
     );
   }, [queue, runExportAll]);
 
+  const exportSelected = useCallback(
+    (refs: ExportConversationRef[]): Promise<void> => {
+      if (refs.length === 0) return Promise.resolve();
+      const fileName = buildExportFileName(
+        ExportFileNameKind.SelectedConversations,
+        EXPORT_APP_NAME,
+      );
+      const jobId = queue.addJob(
+        { kind: ConversationTransferSubjectKind.Selected, count: refs.length },
+        fileName,
+      );
+      return queue.startJob(jobId, (signal) =>
+        runExportConversations({
+          jobId,
+          fileName,
+          refs,
+          kind: ConversationTransferKind.ExportSelected,
+          failurePolicy: ExportFailurePolicy.SkipFailed,
+          signal,
+        }),
+      );
+    },
+    [queue, runExportConversations],
+  );
+
   return {
     jobs: queue.jobs,
     exportSingle,
     exportAll,
+    exportSelected,
     cancelJob: queue.cancelJob,
     dismissJob: queue.dismissJob,
     retryJob: queue.retryJob,

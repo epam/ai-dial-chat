@@ -20,6 +20,7 @@ import {
   mockCancelImportJob,
   mockExportSingle,
   mockExportAll,
+  mockExportSelected,
   mockDismissJob,
   mockRetryJob,
   mockImportConversations,
@@ -152,6 +153,70 @@ describe('ConversationPanelView', () => {
       );
     });
 
+    it('maps a successful export of picked conversations to a success notification with the count', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+      const params = vi.mocked(useConversationExport).mock.calls.at(-1)?.[0];
+
+      params?.onSuccess?.({ jobId: 'job-1', count: 3 });
+
+      expect(mockShowNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'conversationExport.successSelected',
+        }),
+      );
+    });
+
+    it('maps skipped conversations to one warning notification', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+      const params = vi.mocked(useConversationExport).mock.calls.at(-1)?.[0];
+
+      params?.onWarning?.({
+        jobId: 'job-1',
+        code: ConversationTransferWarningCode.ConversationSkipped,
+        names: ['Two', 'Four'],
+      });
+
+      expect(mockShowNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'conversationExport.warningConversationsSkipped',
+        }),
+      );
+    });
+
+    it('shows the skipped conversations on the warning row of the export queue', () => {
+      vi.mocked(useConversationExport).mockReturnValue({
+        jobs: [
+          {
+            id: 'job-1',
+            subject: {
+              kind: ConversationTransferSubjectKind.Selected,
+              count: 3,
+            },
+            status: ConversationTransferJobStatus.Warning,
+            fileName: 'picked.json',
+            progress: { percent: 100 },
+            warningCode: ConversationTransferWarningCode.ConversationSkipped,
+            warningNames: ['Two'],
+          },
+        ],
+        exportSingle: mockExportSingle,
+        exportAll: mockExportAll,
+        exportSelected: mockExportSelected,
+        cancelJob: mockCancelJob,
+        dismissJob: mockDismissJob,
+        retryJob: mockRetryJob,
+        dismissAll: vi.fn(),
+      });
+
+      render(<ConversationPanelView {...defaultProps} />);
+
+      expect(
+        screen.getByRole('img', {
+          name: 'conversationExport.warningConversationsSkipped',
+        }),
+      ).toBeTruthy();
+    });
+
     it('suppresses the export error notification for an unauthorized failure', () => {
       render(<ConversationPanelView {...defaultProps} />);
       const params = vi.mocked(useConversationExport).mock.calls.at(-1)?.[0];
@@ -264,6 +329,7 @@ describe('ConversationPanelView', () => {
         ],
         exportSingle: mockExportSingle,
         exportAll: mockExportAll,
+        exportSelected: mockExportSelected,
         cancelJob: mockCancelJob,
         dismissJob: mockDismissJob,
         retryJob: mockRetryJob,
@@ -299,6 +365,7 @@ describe('ConversationPanelView', () => {
         ],
         exportSingle: mockExportSingle,
         exportAll: mockExportAll,
+        exportSelected: mockExportSelected,
         cancelJob: mockCancelJob,
         dismissJob: mockDismissJob,
         retryJob: mockRetryJob,
@@ -332,6 +399,7 @@ describe('ConversationPanelView', () => {
         ],
         exportSingle: mockExportSingle,
         exportAll: mockExportAll,
+        exportSelected: mockExportSelected,
         cancelJob: mockCancelJob,
         dismissJob: mockDismissJob,
         retryJob: mockRetryJob,
@@ -362,6 +430,7 @@ describe('ConversationPanelView', () => {
         ],
         exportSingle: mockExportSingle,
         exportAll: mockExportAll,
+        exportSelected: mockExportSelected,
         cancelJob: mockCancelJob,
         dismissJob: mockDismissJob,
         retryJob: mockRetryJob,
@@ -511,6 +580,7 @@ describe('ConversationPanelView', () => {
         ],
         exportSingle: mockExportSingle,
         exportAll: mockExportAll,
+        exportSelected: mockExportSelected,
         cancelJob: mockCancelJob,
         dismissJob: mockDismissJob,
         retryJob: mockRetryJob,
@@ -585,6 +655,7 @@ describe('ConversationPanelView', () => {
         ],
         exportSingle: mockExportSingle,
         exportAll: mockExportAll,
+        exportSelected: mockExportSelected,
         cancelJob: mockCancelJob,
         dismissJob: mockDismissJob,
         retryJob: mockRetryJob,

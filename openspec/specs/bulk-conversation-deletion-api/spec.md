@@ -3,6 +3,7 @@
 ## Purpose
 
 Endpoints for deleting selected conversations and for clearing the entire user bucket, with typed partial-failure results.
+
 ## Requirements
 
 ---
@@ -55,7 +56,7 @@ Generated-client impact:
 - OpenAPI operationId: `deleteConversations`
 - SDK method: `ConversationsApi.deleteConversations({ deleteConversationsBodyDto })`
 - Response type: `ConversationDeletionResultDto`
-- No frontend wrapper calls this operation today; `apps/chat/src/server-api/conversations.api.ts` wraps only `deleteAllConversations`
+- Frontend: `apps/chat/src/server-api/conversations.api.ts` wraps it as `deleteConversations(ids)` (normal, non-`Raw` method), consumed by `ConversationsContext.deleteConversations` for the conversation panel's select mode (see `conversation-bulk-actions`)
 
 Error codes:
 - `400 Bad Request` — `ids` is missing, empty array, exceeds 100, or any element is not a non-empty string
@@ -258,9 +259,12 @@ Error codes:
 
 ### Requirement: Frontend wrappers in conversations.api.ts delegate to the generated client
 
-`apps/chat/src/server-api/conversations.api.ts` SHALL export `deleteAllConversations(): Promise<ConversationDeletionResultDto>` — delegating to `conversationsApi.deleteAllConversations({ deleteAllConversationsBodyDto: { confirm: true } })` — which `ConversationsContext` consumes (as `apiDeleteAllConversations`) for the conversation panel menu. No frontend wrapper for `deleteConversations` exists; the by-IDs operation is reachable only through the generated `ConversationsApi.deleteConversations`.
+`apps/chat/src/server-api/conversations.api.ts` SHALL export two wrappers:
 
-The wrapper SHALL NOT call `base.ts` helpers or construct `/api/v1/...` strings directly.
+- `deleteAllConversations(): Promise<ConversationDeletionResultDto>`, delegating to `conversationsApi.deleteAllConversations({ deleteAllConversationsBodyDto: { confirm: true } })`. `ConversationsContext` consumes it (as `apiDeleteAllConversations`) for the conversation panel menu.
+- `deleteConversations(ids: string[]): Promise<ConversationDeletionResultDto>`, delegating to `conversationsApi.deleteConversations({ deleteConversationsBodyDto: { ids } })`. `ConversationsContext.deleteConversations` consumes it (as `apiDeleteConversations`) for select-mode bulk delete. The wrapper itself does not chunk or deduplicate; the context sends at most 100 ids per call.
+
+The wrappers SHALL NOT call `base.ts` helpers or construct `/api/v1/...` strings directly.
 
 `apps/chat/src/server-api/api-client.ts` SHALL NOT change — the `conversationsApi` singleton already exists.
 
@@ -268,6 +272,11 @@ The wrapper SHALL NOT call `base.ts` helpers or construct `/api/v1/...` strings 
 
 - **WHEN** `deleteAllConversations()` is called
 - **THEN** `conversationsApi.deleteAllConversations({ deleteAllConversationsBodyDto: { confirm: true } })` is called
+
+#### Scenario: deleteConversations wrapper forwards the ids
+
+- **WHEN** `deleteConversations(['conversations/b/id-1', 'conversations/b/id-2'])` is called
+- **THEN** `conversationsApi.deleteConversations({ deleteConversationsBodyDto: { ids: ['conversations/b/id-1', 'conversations/b/id-2'] } })` is called and its result is returned unchanged
 
 #### Scenario: No new base.ts endpoint entry
 
@@ -351,4 +360,3 @@ Unit tests in `apps/chat-api/src/conversations/lifecycle/tests/conversation-life
 - **GIVEN** DIAL Core returns 5xx for `"conversations/b/id-1"`
 - **WHEN** `deleteConversations` is called
 - **THEN** `userConfigService.updatePin` is NOT called for that ID
-

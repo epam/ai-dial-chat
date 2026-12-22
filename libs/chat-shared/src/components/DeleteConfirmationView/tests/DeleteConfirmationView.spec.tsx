@@ -61,6 +61,24 @@ describe('DeleteConfirmationView', () => {
     ).toEqual(['a.pdf', 'b.pdf']);
   });
 
+  it('leaves the count card out of a selection when isCountHidden is set', () => {
+    renderView({ names: ['a.pdf', 'b.pdf'], isCountHidden: true });
+
+    expect(screen.queryByText('2 items')).toBeNull();
+    const [nameList] = screen.getAllByRole('list');
+    expect(
+      within(nameList)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['a.pdf', 'b.pdf']);
+  });
+
+  it('keeps the card of a single name when isCountHidden is set', () => {
+    renderView({ names: ['a.pdf'], isCountHidden: true });
+
+    expect(screen.getByText('a.pdf')).toBeTruthy();
+  });
+
   it('collapses names past the cap into a "more" entry', () => {
     renderView({
       names: ['a', 'b', 'c', 'd'],

@@ -38,6 +38,7 @@ import {
   draftKeyToPanelConversationId,
   useConversationDraftStore,
 } from '../../hooks/conversation/useConversationDraftStore';
+import { useConversationBulkActions } from '../../hooks/conversation-panel/useConversationBulkActions';
 import { useConversationEditDialogs } from '../../hooks/conversation-panel/useConversationEditDialogs';
 import { useConversationRowActions } from '../../hooks/conversation-panel/useConversationRowActions';
 import { useConversationSharingDialogs } from '../../hooks/conversation-panel/useConversationSharingDialogs';
@@ -126,7 +127,8 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     setVisibleConversationIds,
   } = useConversations();
   const transfer = useConversationTransfer();
-  const { exportSingle, handleExportAll, handleImportClick } = transfer;
+  const { exportSingle, exportSelected, handleExportAll, handleImportClick } =
+    transfer;
 
   const {
     items: deployments,
@@ -343,6 +345,21 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   );
 
   const {
+    isSelectionMode,
+    initialSelectedIds,
+    enterSelectionMode,
+    handleSelectionModeChange,
+    selectionActions,
+    bulkDelete,
+  } = useConversationBulkActions({
+    panelActiveConversationId,
+    toContextId,
+    getRawItem,
+    isConversationExportHidden,
+    exportSelected,
+  });
+
+  const {
     rowActionsTriggerRef,
     handleMoveConversation,
     handleActionMenuOpen,
@@ -358,6 +375,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     isConversationsPublishingEnabled,
     isConversationExportHidden,
     onDuplicateReadonly,
+    enterSelectionMode,
     exportSingle,
     openDeleteDialog,
     openRenameDialog,
@@ -380,16 +398,27 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     [onRequestedFilterChange, onActiveFilterChange],
   );
 
+  /* The header entry picks nothing; the menu would otherwise hand its click event over as an id. */
+  const handleEnterSelectionMode = useCallback(
+    () => enterSelectionMode(),
+    [enterSelectionMode],
+  );
+
   const panelHeaderActions = useMemo(
     () => (
       <ConversationPanelMenu
         activeConversationId={activeConversationId}
+        onSelect={handleEnterSelectionMode}
+        isSelectDisabled={isLoading || displayedConversations.length === 0}
         onExportAll={isConversationExportHidden ? undefined : handleExportAll}
         onImport={isConversationImportHidden ? undefined : handleImportClick}
       />
     ),
     [
       activeConversationId,
+      handleEnterSelectionMode,
+      isLoading,
+      displayedConversations.length,
       isConversationExportHidden,
       isConversationImportHidden,
       handleExportAll,
@@ -440,6 +469,15 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
         t(ConversationPanelI18nKeys.SeeAllProjectChats, { name }),
       expandProjectLabel: t(ConversationPanelI18nKeys.ExpandProject),
       collapseProjectLabel: t(ConversationPanelI18nKeys.CollapseProject),
+      selectAllLabel: t(ConversationPanelI18nKeys.SelectionSelectAll),
+      selectedCountLabel: (count: number) =>
+        t(ConversationPanelI18nKeys.SelectionSelectedCount, { count }),
+      exitSelectionLabel: t(ConversationPanelI18nKeys.SelectionExit),
+      selectionActionsLabel: t(ConversationPanelI18nKeys.SelectionActionsLabel),
+      moreSelectionActionsLabel: t(ButtonsI18nKeys.MoreActions),
+      selectionActionUnavailableLabel: t(
+        ConversationPanelI18nKeys.SelectionUnavailable,
+      ),
     }),
     [t, filterLabels, groupLabels, unreadIndicatorLabel],
   );
@@ -460,6 +498,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       isTypeFilterHidden={!isScheduledTasksEnabled}
       labels={sectionLabels}
       headerActions={panelHeaderActions}
+      isSelectionMode={isSelectionMode}
+      initialSelectedIds={initialSelectedIds}
+      onSelectionModeChange={handleSelectionModeChange}
+      selectionActions={selectionActions}
       onSelectConversation={handleSelectConversation}
       onFilterChange={handleActiveFilterChange}
       getActions={getActions}
@@ -478,6 +520,7 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
         <ConversationPanelOverlays
           transfer={transfer}
           editDialogs={editDialogs}
+          bulkDelete={bulkDelete}
           sharingDialogs={sharingDialogs}
           deleteConfirmationLabels={deleteConfirmationLabels}
           pinnedProjectActionOverlay={pinnedProjectActionOverlay}

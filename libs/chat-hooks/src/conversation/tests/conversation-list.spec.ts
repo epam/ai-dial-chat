@@ -4,8 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isConversationInBucket,
   isTotalDeletionFailure,
+  mergeDeletionResults,
   resolveConversationPinChange,
   toConversationListId,
+  toDeletionBatches,
+  toFailedDeletionResult,
   toOwnConversationListItem,
 } from '../conversation-list';
 
@@ -103,6 +106,82 @@ describe('isTotalDeletionFailure', () => {
     expect(
       isTotalDeletionFailure({ failed: [], deleted: 0, alreadyAbsent: 0 }),
     ).toBe(false);
+  });
+});
+
+describe('toDeletionBatches', () => {
+  it('cuts the ids into batches of at most the endpoint limit', () => {
+    const ids = Array.from({ length: 230 }, (_, index) => `c${index}`);
+
+    expect(toDeletionBatches(ids).map((batch) => batch.length)).toEqual([
+      100, 100, 30,
+    ]);
+  });
+
+  it('drops duplicates and keeps the first-seen order', () => {
+    expect(toDeletionBatches(['b', 'a', 'b', 'c', 'a'])).toEqual([
+      ['b', 'a', 'c'],
+    ]);
+  });
+
+  it('returns no batch for no ids', () => {
+    expect(toDeletionBatches([])).toEqual([]);
+  });
+
+  it('honours a custom batch size', () => {
+    expect(toDeletionBatches(['a', 'b', 'c'], 2)).toEqual([['a', 'b'], ['c']]);
+  });
+});
+
+describe('toFailedDeletionResult', () => {
+  it('counts every id of a batch whose request threw as an unknown failure', () => {
+    expect(toFailedDeletionResult(['a', 'b'])).toEqual({
+      requested: 2,
+      deleted: 0,
+      alreadyAbsent: 0,
+      failed: [
+        { id: 'a', code: 'UNKNOWN' },
+        { id: 'b', code: 'UNKNOWN' },
+      ],
+    });
+  });
+});
+
+describe('mergeDeletionResults', () => {
+  it('sums the counts and joins the failures in batch order', () => {
+    const merged = mergeDeletionResults([
+      {
+        requested: 3,
+        deleted: 2,
+        alreadyAbsent: 0,
+        failed: [{ id: 'x', code: 'UPSTREAM_ERROR' }],
+      },
+      {
+        requested: 2,
+        deleted: 0,
+        alreadyAbsent: 1,
+        failed: [{ id: 'y', code: 'FORBIDDEN' }],
+      },
+    ]);
+
+    expect(merged).toEqual({
+      requested: 5,
+      deleted: 2,
+      alreadyAbsent: 1,
+      failed: [
+        { id: 'x', code: 'UPSTREAM_ERROR' },
+        { id: 'y', code: 'FORBIDDEN' },
+      ],
+    });
+  });
+
+  it('returns an empty result for no batches', () => {
+    expect(mergeDeletionResults([])).toEqual({
+      requested: 0,
+      deleted: 0,
+      alreadyAbsent: 0,
+      failed: [],
+    });
   });
 });
 

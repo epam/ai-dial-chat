@@ -10,6 +10,7 @@ import type {
   ConversationListHeaderLabels,
   ConversationListHeaderStyles,
 } from './conversation-list-header';
+import type { ConversationSelectionAction } from './conversation-selection';
 import type { ConversationItem, ConversationMove } from './panel-props';
 import type { PinnedProjects } from './pinned-projects';
 
@@ -17,12 +18,22 @@ import type { PinnedProjects } from './pinned-projects';
 export interface ConversationListSectionLabels
   extends ConversationListHeaderLabels, ConversationListLabels {}
 
+/** Colour overrides for the select-mode action bar, applied as CSS custom properties. */
+export interface ConversationSelectionBarColors {
+  /** Border above the bar. Defaults to `--stroke-tertiary`. */
+  border?: string;
+  /** Bar background. Defaults to `transparent`. */
+  background?: string;
+}
+
 /** Style overrides for `ConversationListSection`. */
 export interface ConversationListSectionStyles {
   /** Overrides for the header. */
   header?: ConversationListHeaderStyles;
   /** Overrides for the list. */
   list?: ConversationListStyles;
+  /** Overrides for the select-mode action bar. */
+  selectionBar?: { colors?: ConversationSelectionBarColors };
 }
 
 /** Props accepted by `ConversationListSection`. */
@@ -53,8 +64,19 @@ export interface ConversationListSectionProps {
   onTypeFilterChange?: (type: ConversationTypeFilter) => void;
   /** Sources to exclude entirely, before filtering and grouping. */
   hiddenSources?: FilterTab[];
-  /** Extra controls rendered at the end of the header, e.g. an overflow menu. */
+  /** Extra controls rendered at the end of the header, e.g. an overflow menu. Not rendered while select mode is active. */
   headerActions?: ReactNode;
+  /** Whether select mode is on. It is active only while `selectionActions` is non-empty. Defaults to `false`. */
+  isSelectionMode?: boolean;
+  /** Ids picked when select mode turns on, applied once per activation; a later change while the mode is on is ignored. Ids missing from `conversations` are dropped. Defaults to none. */
+  initialSelectedIds?: string[];
+  /** Called with `false` when the user leaves select mode from inside the section (Exit button, Escape), and with `true` and the pressed row's id on a long-press. The host owns the flag and passes the ids back as `initialSelectedIds`. */
+  onSelectionModeChange?: (
+    isSelectionMode: boolean,
+    initialSelectedIds?: string[],
+  ) => void;
+  /** Bulk actions offered in select mode, in display order. Pass a referentially stable array: the section is memoized. */
+  selectionActions?: ConversationSelectionAction[];
   /** Builds dropdown actions for a row. When absent or empty, no action trigger is rendered. */
   getActions?: (item: ConversationItem) => DropdownItem[];
   /** Called when a row action menu opens; receives the trigger button. */

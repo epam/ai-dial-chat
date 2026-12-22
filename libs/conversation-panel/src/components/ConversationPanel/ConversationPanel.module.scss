@@ -23,6 +23,25 @@
     );
     color: var(--cp-text, var(--text-primary, #161b2d));
   }
+
+  /* Declared after the hover rule so a selected row keeps its tint under the pointer. */
+  &.itemSelected {
+    background: var(
+      --cp-item-selected,
+      var(--bg-control-accent-alpha-active, #2764d933)
+    );
+  }
+}
+
+/*
+ * A long touch on a row asks for select mode; iOS would answer it with its own
+ * link preview. Only touch-first devices get this, so a desktop keeps its
+ * right-click menu and text selection.
+ */
+@media (pointer: coarse) {
+  .row {
+    -webkit-touch-callout: none;
+  }
 }
 
 /*
@@ -30,7 +49,7 @@
  * takes `:hover` off the button. The row highlight follows the row (`li`)
  * instead and stays while the trigger is hovered.
  */
-.row:hover .item:not(.itemActive) {
+.row:hover .item:not(.itemActive):not(.itemSelected) {
   background: var(--cp-item-hover, var(--bg-control-accent-alpha, #2764d90f));
 }
 

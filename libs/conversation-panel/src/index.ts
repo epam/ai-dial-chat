@@ -11,6 +11,11 @@ export type {
 } from './models/rename-conversation-popup';
 export { ConversationTypeFilter } from './types/conversation-kind';
 export { ConversationRowVariant } from './types/conversation-row-variant';
+export { ConversationSelectionActionVariant } from './types/conversation-selection-action-variant';
+export type {
+  ConversationSelectionAction,
+  ConversationSelectionState,
+} from './models/conversation-selection';
 export type {
   ConversationListHeaderColors,
   ConversationListHeaderLabels,
@@ -22,6 +27,7 @@ export type {
   ConversationListSectionLabels,
   ConversationListSectionProps,
   ConversationListSectionStyles,
+  ConversationSelectionBarColors,
 } from './models/conversation-list-section';
 export type {
   ConversationGroupLimit,

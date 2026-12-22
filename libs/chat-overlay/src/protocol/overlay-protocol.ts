@@ -213,8 +213,9 @@ export enum OverlayFeature {
    */
   DisableInputHistoryNavigation = 'disable-input-history-navigation',
   /**
-   * Hides conversation export: the per-conversation "Export" entry and the
-   * conversations panel's "Export all" entry. Import stays available.
+   * Hides conversation export: the per-conversation "Export" entry, the
+   * conversations panel's "Export all" entry and the Export action of select
+   * mode. Import stays available.
    */
   HideConversationExport = 'hide-conversation-export',
   /**

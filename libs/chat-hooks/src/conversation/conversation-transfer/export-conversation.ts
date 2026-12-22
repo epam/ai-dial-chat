@@ -89,6 +89,7 @@ const EXPORT_FILE_EXTENSION: Record<ExportFileNameKind, string> = {
   [ExportFileNameKind.SingleConversation]: 'json',
   [ExportFileNameKind.SingleConversationWithAttachments]: 'dial',
   [ExportFileNameKind.AllConversationsHistory]: 'json',
+  [ExportFileNameKind.SelectedConversations]: 'json',
 };
 
 export const buildExportFileName = (

@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { conversationsApi } from '../api-client';
 import {
   createConversation,
+  deleteAllConversations,
+  deleteConversations,
   generateConversationTitle,
   getConversation,
   getConversationTitles,
@@ -318,5 +320,37 @@ describe('nested stage metadata over the generated client', () => {
           .stages,
       ).toEqual(stages);
     }
+  });
+});
+
+describe('deleteAllConversations', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('always sends confirm: true', async () => {
+    const spy = vi
+      .spyOn(conversationsApi, 'deleteAllConversations')
+      .mockResolvedValue({} as never);
+
+    await deleteAllConversations();
+
+    expect(spy).toHaveBeenCalledWith({
+      deleteAllConversationsBodyDto: { confirm: true },
+    });
+  });
+});
+
+describe('deleteConversations', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('forwards the ids and returns the generated result unchanged', async () => {
+    const result = { requested: 2, deleted: 2, alreadyAbsent: 0, failed: [] };
+    const spy = vi
+      .spyOn(conversationsApi, 'deleteConversations')
+      .mockResolvedValue(result);
+    const ids = ['conversations/b/id-1', 'conversations/b/id-2'];
+
+    await expect(deleteConversations(ids)).resolves.toBe(result);
+
+    expect(spy).toHaveBeenCalledWith({ deleteConversationsBodyDto: { ids } });
   });
 });

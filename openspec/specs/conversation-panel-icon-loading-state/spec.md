@@ -29,7 +29,7 @@ Memoisation: `isDeploymentsLoading` MUST be in the dependency array of the hook'
 
 ### Requirement: `ConversationRow` renders an icon skeleton when `isIconLoading` is true
 
-`ConversationRow` (in `libs/conversation-panel/src/components/ConversationRow/ConversationRow.tsx`) SHALL render a `Skeleton` (from `@epam/ai-dial-ui-kit`) in place of `DeploymentIcon` when `item.isIconLoading` is `true` and no `item.leadingIcon` is supplied. The skeleton MUST be configured as:
+`ConversationRow` (in `libs/conversation-panel/src/components/ConversationRow/ConversationRow.tsx`) SHALL render a `Skeleton` (from `@epam/ai-dial-ui-kit`) in place of `DeploymentIcon` when `item.isIconLoading` is `true` and no `item.leadingIcon` is supplied. In select mode (see `conversation-list-selection-mode`) the leading slot of a main-list row holds the selection checkbox instead, so no icon and no skeleton is rendered there. The skeleton MUST be configured as:
 
 ```tsx
 <Skeleton
@@ -80,3 +80,8 @@ Accessibility: the skeleton MUST carry `aria-hidden="true"` so screen readers do
 
 - **WHEN** `ConversationRow` renders with an item that does not include `isIconLoading`
 - **THEN** `DeploymentIcon` is rendered (same as `isIconLoading: false`)
+
+#### Scenario: A select-mode row shows a checkbox, not an icon skeleton
+
+- **WHEN** `ConversationRow` renders in select mode with an item whose `isIconLoading` is `true`
+- **THEN** its leading slot holds the selection checkbox and no `Skeleton` is rendered

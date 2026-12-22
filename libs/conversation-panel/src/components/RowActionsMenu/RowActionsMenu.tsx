@@ -48,6 +48,7 @@ const RowActionsMenuComponent: FC<RowActionsMenuProps> = ({
 
   return (
     <div
+      data-row-actions=""
       className={mergeClasses(
         'absolute inset-y-0 flex items-center',
         isIndicator ? 'inset-e-2' : 'inset-e-1',

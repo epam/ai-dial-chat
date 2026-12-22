@@ -17,6 +17,7 @@ import {
   IconDotsVertical,
   IconFileArrowLeft,
   IconFileArrowRight,
+  IconListCheck,
   IconTrashX,
 } from '@tabler/icons-react';
 import { memo, useCallback, useMemo, useState, type FC } from 'react';
@@ -64,6 +65,10 @@ const PanelMenuTrigger: FC<PanelMenuTriggerProps> = ({ items, label }) => {
 
 interface Props {
   activeConversationId?: string;
+  /** Omit to hide the "Select" entry that turns on select mode. */
+  onSelect?: () => void;
+  /** Disables the "Select" entry, e.g. while the list loads or has nothing to pick. */
+  isSelectDisabled?: boolean;
   /** Omit to hide the "Export all" entry. */
   onExportAll?: () => void;
   /** Omit to hide the "Import" entry. */
@@ -72,6 +77,8 @@ interface Props {
 
 const ConversationPanelMenu: FC<Props> = ({
   activeConversationId,
+  onSelect,
+  isSelectDisabled = false,
   onExportAll,
   onImport,
 }) => {
@@ -90,6 +97,23 @@ const ConversationPanelMenu: FC<Props> = ({
 
   const menuItems: DropdownItem[] = useMemo(
     () => [
+      ...(onSelect
+        ? [
+            {
+              key: 'select',
+              label: t(ButtonsI18nKeys.Select),
+              icon: (
+                <IconListCheck
+                  size={DIAL_ICON_SIZE.MD}
+                  className="text-secondary"
+                  stroke={DIAL_KIT_ICON_STROKE}
+                />
+              ),
+              disabled: isSelectDisabled,
+              onClick: onSelect,
+            },
+          ]
+        : []),
       ...(onExportAll
         ? [
             {
@@ -136,7 +160,7 @@ const ConversationPanelMenu: FC<Props> = ({
         className: 'text-error',
       },
     ],
-    [openDeleteDialog, onExportAll, onImport, t],
+    [openDeleteDialog, onSelect, isSelectDisabled, onExportAll, onImport, t],
   );
 
   const handleConfirm = useCallback(async () => {
