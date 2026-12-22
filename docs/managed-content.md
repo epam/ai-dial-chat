@@ -14,11 +14,11 @@ The Config Studio instance for Chat (for example `ai-dial-chat` on dev) holds Ch
 
 **Save** keeps your draft; nobody else sees it. **Publish** makes it live for every Chat user, signed in or not. Never put secrets, internal-only hostnames or personal data in published content.
 
-Pick schema version `1.2.0` in the **Edit** tab to edit everything in this guide; `1.1.0` has the tour, the announcements and the celebrations, and `1.0.0` only the tour. Each version is uploaded once per environment by a schema manager from Chat's repository artifact (`apps/chat-api/managed-config-schema/ai-dial-chat-<version>.json`).
+Pick schema version `1.4.1` in the **Edit** tab to edit everything in this guide. It has the same fields as `1.4.0` and also names their sections: the **Configuration** tab shows a revision published against `1.4.1` grouped by topic (Announcements, Welcome screen, Onboarding tour, Celebrations, File Manager, Usage limits and Account menu, then Features) instead of one Configuration section. The **Edit** form does not use the sections yet and looks the same for both versions. Earlier versions have fewer fields: `1.2.0` and `1.3.0` everything except the account menu lists (and `1.2.0` fewer tour targets), `1.1.0` the tour, the announcements and the celebrations, and `1.0.0` only the tour. Each version is uploaded once per environment by a schema manager from Chat's repository artifact (`apps/chat-api/managed-config-schema/ai-dial-chat-<version>.json`).
 
 ## What you can edit
 
-A publication is one object with a `config` section for values and a `features` section for features you switch on and off; from `1.2.0` that section has the usage-limits control. Leave a field out to keep the deployment's own value or Chat's default.
+A publication is one object with a `config` part for values and a `features` part for features you switch on and off; from `1.2.0` the `features` part has the usage-limits control. Leave a field out to keep the deployment's own value or Chat's default.
 
 ### Onboarding tour (`onboarding.hints`)
 
@@ -170,7 +170,7 @@ This configuration passes validation against schema `1.2.0`. Paste it in the **J
 
 ## Fill in and publish
 
-1. Open the instance and select the **Edit** tab. Check that **Schema version** is `1.2.0`.
+1. Open the instance and select the **Edit** tab. Check that **Schema version** is `1.4.1`. If the draft uses an earlier version, select **Change schema version** and pick `1.4.1`: every version accepts what the versions before it accept, so the content stays valid. Once published, the revision shows its sections on the **Configuration** tab.
 2. Edit in **Form** or **JSON** mode. In the form, lists have **Add item**, and each entry has **Move up** and **Move down**: the order is the tour order and the announcement order. The order of File Manager tabs does not matter.
 3. Select **Save draft** whenever you stop. The draft is private and survives reloads.
 4. Select **Validate** and fix every reported field. Studio rejects a value that is too long, an unknown option, a link that is not `http(s)://`, or an event ID with capitals, before anything reaches Chat.

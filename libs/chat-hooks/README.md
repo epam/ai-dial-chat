@@ -560,8 +560,9 @@ project's chats saved under `artifacts/` (`ProjectsApiClient.listProjectArtifact
 newest first) and returns `{ items, isLoading, hasError, retry, refresh }`;
 `refresh` re-reads without the loading state and keeps the items on failure.
 `mapProjectArtifactsToOutputs(items)` turns them into the `ProjectOutputItem`s
-that `ProjectOutputs` from `@epam/ai-dial-projects` renders, with each content
-type inferred from the file name.
+that `ProjectOutputs` from `@epam/ai-dial-projects` renders, preserving order:
+`id` is `path ?? name`, `name` is the basename, and content type is inferred
+from the full identity. Legacy name-only responses with nested paths still work.
 `createSerializedKeyedWriter(write)` returns `{ enqueue, drop, subscribe }`, a
 queue that runs one write at a time and never queues a key twice, for hosts that
 mark chats viewed from more than one page. `subscribe(listener)` calls
@@ -576,14 +577,16 @@ attachments a host opens in its attachment canvas, so the New, Edit and view
 pages share one scheme. `toProjectPreviewKey(scope, cardId)` returns
 `{scope}::{cardId}` (the scope is the project id, or a fixed value before the
 project exists) and `fromProjectPreviewKey(scope, key)` reads the card id back
-only for the same scope. `toProjectOutputCardId(name)` returns `artifacts/{name}`,
+only for the same scope. `toProjectOutputCardId(id)` returns `artifacts/{id}`,
 so an output never shares a card id with a context file, and
 `fromProjectOutputCardId` reverses it. `toStoredProjectFileAttachment`,
 `toProjectOutputAttachment` and `toProjectContextFileAttachment` return the
 `DisplayAttachment` to open: a file added in the session is its own attachment
 (it carries the `File`), a stored file or output gets `url` from the
 `ProjectFileLocatorBuilder` the host passes. The locator scheme and its mapping
-to the project file endpoints stay with the host.
+to the project file endpoints stay with the host. `toProjectOutputAttachment`
+passes `item.id ?? item.name` to the locator builder and uses it as the attachment
+id, while `item.name` remains the canvas header and download filename.
 `downloadProjectFileAttachment(attachment, resolveDownloadUrl)` downloads such
 an attachment: a file added in the session from the `File` it carries, with no
 request, and a stored one from the URL the host's
@@ -611,12 +614,15 @@ Edit project and project view pages share, the project analogue of
 `useDialFilePreview`. It calls no canvas hook: the host passes the canvas
 `attachmentId`, `openAttachment(attachment, key, shouldCommit)`, `closeCanvas`,
 `startRequest()` (returns the commit guard of the latest request) and
-`resolveContextAttachment(cardId)`, plus `resolveOutputAttachment(name)` where
+`resolveContextAttachment(cardId)`, plus `resolveOutputAttachment(id)` where
 outputs are shown. It derives `selectedCardId`, `selectedContextFileId` and
-`selectedOutputName` from the canvas, so there is no second state to keep in
-step, and returns `onContextFileClick`, `onOutputClick`,
-`onContextFileDownload(cardId)` and `closeIfRemoved(cards)`.
-`onContextFileDownload` passes the card's resolved attachment to
+`selectedOutputName` (the output identity, retained under its legacy property
+name; pass it as `ProjectOutputs.selectedOutputName`) from the canvas, so there
+is no second state to keep in step, and returns `onContextFileClick`, `onOutputClick`,
+`onContextFileDownload(cardId)`, `onOutputDownload(name)` and
+`closeIfRemoved(cards)`. `onContextFileDownload` and `onOutputDownload` pass
+the card's resolved attachment (from `resolveContextAttachment` or
+`resolveOutputAttachment`) to
 `downloadProjectFileAttachment` with the optional `resolveDownloadUrl` option;
 without it only files added in the session download. It never touches the
 canvas. Activating the open card closes the canvas, a card the
@@ -665,7 +671,7 @@ Edit project forms. Pass `{ mode: ProjectDraftMode.Create }`, or
 (or `null` while it loads). It returns `values`, `contextFiles`, `errors` and
 `setErrors` (for a rejection the host maps to a field), `onFieldChange` (a name
 change clears the name error), `onContextFilesChange` (clears the context
-error), `isDirty`, `isSeeded`, `removedFileNames` and `newFiles`. In edit mode
+error, unless it names a newly added file that is still in the list), `isDirty`, `isSeeded`, `removedFileNames` and `newFiles`. In edit mode
 the draft seeds itself from the project once per `contentVersion`, so a reload
 after a conflict replaces it and a re-render never does; it is neither seeded
 nor dirty until a project arrives. In create mode it is dirty once a field is
@@ -687,6 +693,39 @@ const {
   removedFileNames,
   newFiles,
 } = useProjectDraft({ mode: ProjectDraftMode.Edit, project });
+```
+
+`useCreateProject(client)` and `useSaveProject(client)` (root and `./project`)
+submit the form and resolve a failure as `{ isAborted, status, code, field,
+requestId }`, where `field` is the BFF's `field`: `'name'`, or the context file
+a file rejection is about. `getProjectFormError(code, { field,
+allowedExtensions })` maps a failure to the form `field` and `reason` it
+belongs to, or `null` for a toast. For `unsupported-file-type`,
+`file-too-large`, `invalid-file-name` and `duplicate-file-name` with a named
+file it also returns `file: { name, rejection }` (`ProjectFormErrorFile`;
+`rejection` is a `ContextFileRejection` from `@epam/ai-dial-projects`; an
+`unsupported-file-type` whose extension is in `allowedExtensions` is
+`InvalidContent`, since the BFF then rejected the content). The host formats the message, sets `errors.context` and
+`errors.contextFileName`, and the form marks that file's card.
+
+```ts
+import { getProjectFormError } from '@epam/ai-dial-chat-hooks/project';
+
+const outcome = await create(fields, files);
+if (!outcome.isCreated && !outcome.isAborted) {
+  const formError = getProjectFormError(outcome.code, {
+    field: outcome.field,
+    allowedExtensions,
+  });
+  if (formError?.file) {
+    setErrors({
+      context: labels.fileRejections[formError.file.rejection]?.(
+        formError.file.name,
+      ),
+      contextFileName: formError.file.name,
+    });
+  }
+}
 ```
 
 `createProjectChat(client, projectId, request, settings, onCreated)` (root and
@@ -3388,38 +3427,31 @@ const budgets = mapBudgetsToDashboard(
 
 ### useUserBudgets
 
-Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`, and saves the pick as the user's default budget. The host passes the calls, so the hook constructs no client: `getUserBudgets()` returns `UserBudgetsResponseDto` and `putUserDefaultBudget(budget)` resolves with `{ budget }`. Available from the root and `./usage-limits`.
+Loads the caller's DIAL Core budgets (packages) and DIAL Core's default budget on mount and on every `reload()`. The host passes the call, so the hook constructs no client: `getUserBudgets()` returns `UserBudgetsResponseDto`. Available from the root and `./usage-limits`.
 
 - `budgets` is DIAL Core's list in Core's order, empty until the first load succeeds.
-- `selectedBudget` is the response's `defaultBudget`, `null` when it is `null` or absent.
+- `defaultBudget` is the response's `defaultBudget`, `null` when it is `null` or absent. The Chats budget and the Scheduled tasks default are derived from it by `resolveChatsBudget` and `resolveTasksDefaultBudget`.
 - `budgetMandatory` is forwarded as received (`false` until the first load succeeds). The response's `autoBudgetSelection` is not returned: under `budgetMandatory` DIAL Core refuses a call that indicates no budget before it would pick one, so no consumer needs it.
 - `costObject` is the response's top-level `costObject`, the cost object the caller's model calls are charged to. It is `undefined` until a read succeeds and when DIAL Core omits it (spending limits off). See `resolveChargedCostObject`.
 - `hasLoaded` is `true` once any read has succeeded and stays `true` when a later read fails. Unlike `isLoading`, which is `true` on every read, it separates "not loaded yet" from "loaded and empty".
 - `loadError` is the `Error` of the latest read (a non-`Error` rejection is wrapped), or `undefined`. It stays set while the next read is in flight, is cleared when a read succeeds, and is replaced by a new `Error` when a read fails. A failed first read leaves `hasLoaded` `false`, `budgets` empty and `loadError` set.
 - A failed read keeps the last value, and a newer read supersedes an older one.
-- `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
 - `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
+
+**Deprecated** (kept for hosts on 1.4.19, removed in a future release):
+
+- `selectedBudget` is an alias of `defaultBudget`. The Chats budget is host-resolved from the user-config `chat.budget` (see `resolveChatsBudget`).
+- `saveDefaultBudget(budget)` calls the optional `putUserDefaultBudget` of the api, applies the stored value and reloads; it rejects with an `Error` when the host passes no `putUserDefaultBudget`. Settings no longer changes the DIAL Core default, so a new host does not pass it.
+- `UserBudgetsApi.putUserDefaultBudget` is the optional call behind `saveDefaultBudget`.
+- `reconcilePackageDraft` and `PackageDraftState` (`budgets/package-pick`) served the old default-package draft in Settings, which no longer exists.
 
 ```tsx
 import { useUserBudgets } from '@epam/ai-dial-chat-hooks/usage-limits';
-// host-owned configured calls: GET /user/budgets and PUT /user/budgets/default
-import {
-  getUserBudgets,
-  putUserDefaultBudget,
-} from './server-api/user-budgets.api';
+// host-owned configured call: GET /user/budgets
+import { getUserBudgets } from './server-api/user-budgets.api';
 
-const {
-  budgets,
-  selectedBudget,
-  costObject,
-  hasLoaded,
-  loadError,
-  saveDefaultBudget,
-  reload,
-} = useUserBudgets({
-  getUserBudgets,
-  putUserDefaultBudget,
-});
+const { budgets, defaultBudget, costObject, hasLoaded, loadError, reload } =
+  useUserBudgets({ getUserBudgets });
 ```
 
 ### Package card and banner mapping
@@ -3428,8 +3460,13 @@ Pure functions over the generated `UserBudgetDto`, available from the root and `
 
 - `getPackageTitle(budget)` returns the non-blank `displayName`, otherwise the `budget` id. One rule for the card title, its radio name and the user-menu caption.
 - `findPickedPackage(budgets, budgetId)` returns the listed package with that `budget` id, or `undefined` for no pick or one not in the list.
-- `reconcilePackageDraft({ draft, previousPick, pick, budgets })` returns the draft to keep after the list is read again: an untouched draft follows a new saved pick, an edited draft is kept, and a draft whose package is gone falls back to the listed pick, else to `null`.
-- `mapUserBudgetToPackageCard(budget, { formatResetDate, formatAmount? })` returns a `PackageCardData`: `title`, `subtitle` (the cost object), `state` (`PackageCardState.Limited`, `Unlimited` or `NoSpend`), the formatted `usedLabel` and `totalLabel`, `percent` (rounded, not clamped) and `fillPercent` (0–100), `status` (`PackageStatus` from `@epam/ai-dial-settings-panel`: running low from 75%, reached at 100%), `resetDateLabel`, the `monthWindow` the card is built from, and for a per-model package `isPerModel` and `slices`. A month `total` at or above 2^53 is unlimited and has no percent. A per-model package is built from the slice with the highest used share (a tie keeps the first, an unlimited slice never beats a finite one), and `slices: []` gives `NoSpend`. The reset date is parsed with the offset DIAL Core wrote, and `formatAmount` defaults to `formatCost`.
+- `mapBudgetsToOptions(budgets)` returns one `BudgetOptionData` per budget in Core's order: `id`, `title` (as `getPackageTitle`), `costObject` and `iconTint` (`pickAvatarColor` keyed by the id). It feeds the budget selectors of the task form and the Settings dialog.
+- `describeBudget(budgets, budgetId)` returns a `BudgetDisplayData` with the title, cost object and tint of a held budget, and only the raw id (as `title`) for one the user no longer holds; `undefined` for `null`.
+- `toTaskBudgetDraft({ budget })` returns `null` (Default) when a task holds no explicit budget, else its budget id.
+- `resolveChatsBudget({ chatBudget, defaultBudget, budgets })` returns the stored Chats budget (`chat.budget`) while the user holds it, else DIAL Core's default budget.
+- `resolveTasksDefaultBudget({ schedulerBudget, defaultBudget, budgets })` returns the Scheduled tasks default (`scheduler.budget`, or the Settings draft of it) while the user holds it, else DIAL Core's default budget while the user holds it, else `null`. It names the Default option of a task.
+- `splitDefaultOptionTemplate(translated)` cuts the Default option text, translated with `DEFAULT_OPTION_NAME_PLACEHOLDER` as `{{name}}`, into `{ prefix, suffix }`, so a lib renders prefix + budget label + suffix while translators keep the word order.
+- `mapUserBudgetToPackageCard(budget, { formatResetDate, formatAmount? })` returns a `PackageCardData`: `title`, `subtitle` (the cost object), `state` (`PackageCardState.Limited`, `Unlimited` or `NoSpend`), the formatted `usedLabel` and `totalLabel`, `percent` (rounded, not clamped) and `fillPercent` (0–100), `status` (`BudgetStatus` from `@epam/ai-dial-settings-panel`: running low from 75%, reached at 100%), `resetDateLabel`, the `monthWindow` the card is built from, and for a per-model package `isPerModel` and `slices`. A month `total` at or above 2^53 is unlimited and has no percent. A per-model package is built from the slice with the highest used share (a tie keeps the first, an unlimited slice never beats a finite one), and `slices: []` gives `NoSpend`. The reset date is parsed with the offset DIAL Core wrote, and `formatAmount` defaults to `formatCost`.
 - `projectMonthSpend(window, now)` returns the "On pace" figure, `used × window length / elapsed`, where the window ends at `resetsAt` and starts one calendar month earlier at the same local time and offset. It returns `undefined` for an unlimited window, an absent or unparseable `resetsAt`, or less than 24 hours elapsed.
 - `selectPackageBannerRows(budgets, selectedBudget, deploymentId)` returns the `{ period, stat }` day and month rows of the picked package: its `windows`, or the windows of the slice whose id equals `deploymentId`. It returns `[]` with no pick, a pick not in the list, or no matching slice.
 
@@ -4157,12 +4194,13 @@ Host-agnostic API error/trace-ID normalization. Works identically for a generate
 ```ts
 import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
 
-const { status, message, traceId, code, upstreamCode, upstreamMessage } =
+const { status, message, traceId, code, field, upstreamCode, upstreamMessage } =
   await getApiErrorDetails(error);
 ```
 
 Besides `status`, `message` and `traceId`, the result carries the body's `code`
-(a stable domain code), `upstreamCode` and `upstreamMessage` (the code and
+(a stable domain code), `field` (what the error is about: a form field, or a
+file name for a file rejection), `upstreamCode` and `upstreamMessage` (the code and
 reason of the service behind the API, when the API forwards them). Each is
 present only when the body holds it as a non-empty string. The library passes
 them through untouched — translating a code or deciding to display upstream
@@ -7705,8 +7743,12 @@ falls back to its English default. The hook owns no client, localization or UI.
 ### useOfflineCredentialsGate
 
 Offline-credentials status check behind a host's offline-credentials surfaces
-(a login banner, a settings tab): fires once on mount, aborts the in-flight
-request on unmount, and re-runs any time via `refetch`. A failed check never
+(a login banner, a settings tab): fires on mount while `isEnabled` is `true`
+(the default) and again when `isEnabled` turns `true` or the client changes,
+aborts the in-flight request on unmount, and re-runs any time via `refetch`.
+While `isEnabled` is `false` the hook sends no request and `status` is
+`Checking` until a check has settled; turning it off aborts an in-flight
+request and keeps the last status (`refetch` still works). A failed check never
 collapses into `connected: false` — a failed check must not trigger a
 login-required surface.
 
@@ -7719,6 +7761,8 @@ const { status, connect, connected, schedulerServiceConsent, refetch } =
 
 `UseOfflineCredentialsGateOptions` is exported. The host-configured client is
 required (only `getOfflineCredentials`); the hook owns no client configuration.
+`isEnabled` (optional, `true`) lets a host defer the check until its surface is
+needed, for example the first time a settings subview opens.
 `status` is the `OfflineCredentialsGateStatus` enum (`Checking`/`Hidden`/
 `Available`/`Unavailable`/`Error`); `connect` carries usable OAuth client
 settings only while `status` is `Available`. `schedulerServiceConsent` is the

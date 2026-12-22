@@ -57,11 +57,15 @@ const startOfToday = (): string =>
   `${new Date().toISOString().slice(0, 10)} 00:00:00.000`;
 
 /*
- * Every ADAS answer arrives after ADAS_DELAY_MS: the schema read, then the
- * page, totals and daily queries together, then the MCP count and the one
+ * Every ADAS answer arrives after ADAS_DELAY_MS: the schema read of the
+ * sessions rollup (404: the caller has none), the schema read of the log, then
+ * the page, totals and daily queries together, then the MCP count and the one
  * day-bounds page the daily series sizes.
  */
 const slowAdas = (recorded: RecordedRequest): Promise<FakeResponse> => {
+  if (recorded.path === '/v1/queries/entities/schema/user_sessions_daily') {
+    return delayed({ status: 404 });
+  }
   if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
     return delayed({
       status: 200,
@@ -73,6 +77,9 @@ const slowAdas = (recorded: RecordedRequest): Promise<FakeResponse> => {
           { name: 'trace_id' },
           { name: 'deployment_price' },
           { name: 'event_kind' },
+          { name: 'success' },
+          { name: 'deployment' },
+          { name: 'budget_outcome' },
           { name: 'mcp_method' },
         ],
       },
@@ -219,7 +226,7 @@ describe('UserUsageSessionsController request timing (integration)', () => {
     );
   };
 
-  it('records the schema read, the three parallel queries, the MCP count and the day bounds as the analytics phase and keeps them out of chat time', async () => {
+  it('records the two schema reads, the three parallel queries, the MCP count and the day bounds as the analytics phase and keeps them out of chat time', async () => {
     const response = await request(app.getHttpServer())
       .get(`${SESSIONS_PATH}?period=today`)
       .expect(200);
@@ -228,7 +235,7 @@ describe('UserUsageSessionsController request timing (integration)', () => {
       sessions: [{ id: 'session-a', mcpCalls: 0 }],
       daily: [{ sessions: 1, durationMs: 0 }],
     });
-    expect(analytics.requests).toHaveLength(6);
+    expect(analytics.requests).toHaveLength(7);
 
     const phases = await getPhases();
     expect(Object.keys(phases).sort()).toEqual([
@@ -242,12 +249,12 @@ describe('UserUsageSessionsController request timing (integration)', () => {
     }
     expect(phases.core.sum).toBe(0);
     /*
-     * Three sequential steps of one delay each: the schema read, the three
+     * Four sequential steps of one delay each: the two schema reads, the three
      * queries together, then the MCP count and the day bounds together. That overlap is counted once is
      * proven by the request-timing specs; no wall-clock ceiling is asserted.
      */
     expect(phases.analytics.sum).toBeGreaterThanOrEqual(
-      (3 * ADAS_DELAY_MS - 15) / 1000,
+      (4 * ADAS_DELAY_MS - 15) / 1000,
     );
     expect(phases.chat.sum).toBeGreaterThanOrEqual(0);
     expect(phases.chat.sum).toBeCloseTo(

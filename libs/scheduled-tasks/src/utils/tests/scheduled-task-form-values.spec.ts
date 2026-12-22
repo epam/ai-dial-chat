@@ -74,4 +74,28 @@ describe('hasScheduledTaskFormChanges', () => {
       ),
     ).toBe(true);
   });
+
+  it('detects a changed budget', () => {
+    expect(
+      hasScheduledTaskFormChanges(
+        { ...baseValues, budget: 'ORG/personal' },
+        { ...baseValues, budget: null },
+      ),
+    ).toBe(true);
+    expect(
+      hasScheduledTaskFormChanges(
+        { ...baseValues, budget: null },
+        { ...baseValues, budget: 'ORG/personal' },
+      ),
+    ).toBe(true);
+  });
+
+  it('treats an absent budget and Default as equal', () => {
+    expect(
+      hasScheduledTaskFormChanges(
+        { ...baseValues, budget: null },
+        { ...baseValues, budget: undefined },
+      ),
+    ).toBe(false);
+  });
 });

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { UserBudgetErrorCode } from '../../user-budgets/types/user-budget-error-code.enum';
 import { ScheduledTaskErrorCode } from '../types/scheduled-task-error-code.enum';
 
 /** ValidationPipe errors have no domain code and may contain multiple messages. */
@@ -15,10 +16,13 @@ export class ScheduledTaskValidationErrorDto {
   error!: string;
 
   @ApiPropertyOptional({
-    enum: ScheduledTaskErrorCode,
+    enum: [
+      ...Object.values(ScheduledTaskErrorCode),
+      UserBudgetErrorCode.BudgetNotHeld,
+    ],
     enumName: 'ScheduledTaskErrorCode',
   })
-  code?: ScheduledTaskErrorCode;
+  code?: ScheduledTaskErrorCode | UserBudgetErrorCode;
 
   @ApiPropertyOptional({ example: 'skillUrls' })
   field?: string;

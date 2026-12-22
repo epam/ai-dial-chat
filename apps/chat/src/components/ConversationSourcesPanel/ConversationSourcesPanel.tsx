@@ -17,7 +17,6 @@ import {
   ActiveScheduledTaskDetailState,
   ActiveScheduledTaskStatus,
 } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
-import { usePanelMaxWidth } from '@epam/ai-dial-chat-hooks/viewport-layout';
 import type {
   AttachmentDisplayResolvers,
   DisplayAttachment,
@@ -38,7 +37,10 @@ import type {
 } from '@epam/ai-dial-source-panel';
 import { memo, useCallback, useMemo, useState, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MIN_CONTENT_AREA_WIDTH } from '../../constants/layout';
+import {
+  SOURCES_PANEL_DEFAULT_WIDTH,
+  SOURCES_PANEL_MIN_WIDTH,
+} from '../../constants/layout';
 import {
   AttachmentsI18nKeys,
   BasicI18nKeys,
@@ -53,8 +55,11 @@ import {
 } from '../../context/SourcesSidebarContext';
 import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachmentCanvasResolvers';
 import { useCloseSourcesSidebarOnSubjectChange } from '../../hooks/sources-sidebar/useCloseSourcesSidebarOnSubjectChange';
-import useLocalStorage from '../../hooks/useLocalStorage';
-import { StorageKey } from '../../types/storage-key';
+import {
+  useSourcesPanelMaxWidth,
+  useSourcesPanelWidth,
+} from '../../hooks/sources-sidebar/useSourcesPanelWidth';
+import { resolveSourcesPanelWidth } from '../../utils/canvas-width';
 import {
   isAttachmentDownloadable,
   resolveAttachmentDownloadUrl,
@@ -66,8 +71,6 @@ import TaskHistorySection from './TaskHistorySection/TaskHistorySection';
 /* Stable stand-in for the messages until the panel first opens. */
 const EMPTY_MESSAGES: Message[] = [];
 
-const MIN_PANEL_WIDTH = 312;
-const DEFAULT_PANEL_WIDTH = 360;
 /** Delay between successive triggered downloads so browsers don't block a burst of anchor clicks. */
 const DOWNLOAD_ALL_STAGGER_MS = 150;
 
@@ -271,15 +274,10 @@ const ConversationSourcesPanelContainer: FC = () => {
 
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
-  const maxPanelWidth = usePanelMaxWidth(
-    isTablet ? 32 : MIN_CONTENT_AREA_WIDTH,
-  );
-  const [storedWidth, setStoredWidth] = useLocalStorage(
-    StorageKey.ConversationSourcesWidth,
-    DEFAULT_PANEL_WIDTH,
-  );
-  const defaultPanelWidth = Math.min(
-    Math.max(storedWidth, MIN_PANEL_WIDTH),
+  const maxPanelWidth = useSourcesPanelMaxWidth();
+  const [storedWidth, setStoredWidth] = useSourcesPanelWidth();
+  const defaultPanelWidth = resolveSourcesPanelWidth(
+    storedWidth ?? SOURCES_PANEL_DEFAULT_WIDTH,
     maxPanelWidth,
   );
 
@@ -326,7 +324,7 @@ const ConversationSourcesPanelContainer: FC = () => {
       isMobile={isMobile}
       isBoundedOverlay={isTablet}
       defaultWidth={defaultPanelWidth}
-      minWidth={MIN_PANEL_WIDTH}
+      minWidth={SOURCES_PANEL_MIN_WIDTH}
       maxWidth={maxPanelWidth}
       onResizeStop={setStoredWidth}
       labels={labels}

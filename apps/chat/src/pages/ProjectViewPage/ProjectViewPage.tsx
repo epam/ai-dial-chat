@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import ProjectConversationsSection from '../../components/ProjectConversationsSection/ProjectConversationsSection';
 import ProjectDeleteConfirmation from '../../components/ProjectDeleteConfirmation/ProjectDeleteConfirmation';
+import ProjectFilesSection from '../../components/ProjectFilesSection/ProjectFilesSection';
 import ProjectRemoveFromListConfirmation from '../../components/ProjectRemoveFromListConfirmation/ProjectRemoveFromListConfirmation';
 import ProjectRevokeAccessConfirmation from '../../components/ProjectRevokeAccessConfirmation/ProjectRevokeAccessConfirmation';
 import ProjectShareOverlay from '../../components/ProjectShareOverlay/ProjectShareOverlay';
@@ -164,7 +165,6 @@ const ProjectViewPage: FC = () => {
   const labels = useProjectViewLabels();
   const outputsLabels = useProjectOutputsLabels();
 
-  const [contextSearchQuery, setContextSearchQuery] = useState('');
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isRevokeOpen, setIsRevokeOpen] = useState(false);
   const handleCloseRevoke = useCallback(() => setIsRevokeOpen(false), []);
@@ -193,8 +193,10 @@ const ProjectViewPage: FC = () => {
     [viewModel, projectId],
   );
   const resolveOutputAttachment = useCallback(
-    (name: string) => {
-      const item = outputItems.find((output) => output.name === name);
+    (id: string) => {
+      const item = outputItems.find(
+        (output) => (output.id ?? output.name) === id,
+      );
       if (!item || projectId == null) return undefined;
       return toProjectOutputAttachment(item, projectId);
     },
@@ -207,6 +209,7 @@ const ProjectViewPage: FC = () => {
     onContextFileClick: handleContextFileClick,
     onContextFileDownload: handleContextFileDownload,
     onOutputClick: handleOpenOutput,
+    onOutputDownload: handleDownloadOutput,
   } = useProjectFilePreview({
     scope: projectId ?? '',
     attachmentId,
@@ -300,8 +303,6 @@ const ProjectViewPage: FC = () => {
         isAccessDenied={isAccessDenied}
         isPinned={actions.isPinned}
         isPinPending={actions.isPinPending}
-        contextSearchQuery={contextSearchQuery}
-        onContextSearchQueryChange={setContextSearchQuery}
         onBack={handleBrowseProjects}
         onTogglePin={handleTogglePin}
         onUnpublish={
@@ -318,9 +319,26 @@ const ProjectViewPage: FC = () => {
         onDelete={canManage ? handleRequestDelete : undefined}
         onRemoveFromMyList={isSharedWithMe ? handleRequestRemove : undefined}
         onDownload={handleDownload}
-        onContextFileClick={handleContextFileClick}
-        onContextFileDownload={handleContextFileDownload}
-        selectedContextFileId={selectedContextFileId}
+        filesContent={
+          project &&
+          viewModel && (
+            <ProjectFilesSection
+              key={project.id}
+              projectName={viewModel.name}
+              contextFiles={viewModel.contextFiles}
+              outputs={outputItems}
+              isLoadingOutputs={artifacts.isLoading}
+              hasOutputsError={artifacts.hasError}
+              selectedContextFileId={selectedContextFileId}
+              selectedOutputId={selectedOutputName}
+              onOpenContextFile={handleContextFileClick}
+              onOpenOutput={handleOpenOutput}
+              onDownloadContextFile={handleContextFileDownload}
+              onDownloadOutput={handleDownloadOutput}
+              onRetryOutputs={artifacts.retry}
+            />
+          )
+        }
         isDetailsStacked={selectedCardId != null}
         onRetry={retry}
         onBrowseProjects={handleBrowseProjects}
@@ -333,13 +351,13 @@ const ProjectViewPage: FC = () => {
               conversations={conversations}
               onChatCreateStart={handleChatCreateStart}
               onChatCreateFailed={handleChatCreateFailed}
-              /* An Outputs section with files or an error is content of its own, so no "no outputs" empty state under it. */
-              hasOutputs={outputItems.length > 0 || artifacts.hasError}
-              /* Always mounted: it shows nothing until there are outputs or an error, and keeps its live region in place. */
               outputs={
                 <ProjectOutputs
                   items={outputItems}
+                  isLoading={artifacts.isLoading}
+                  isEmptyStateShown
                   onOpenOutput={handleOpenOutput}
+                  onDownloadOutput={handleDownloadOutput}
                   selectedOutputName={selectedOutputName}
                   hasError={artifacts.hasError}
                   onRetry={artifacts.retry}

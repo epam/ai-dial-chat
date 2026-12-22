@@ -115,7 +115,7 @@ export const buildApp = async (
 /**
  * Returns the `Content-Security-Policy` header Helmet alone produces for
  * `allowedIframeOrigins`, from a bare Express app with no route-level
- * override — the same shell policy `main.ts` applies globally. Used to prove
+ * override — the same shell policy `bootstrap.ts` applies globally. Used to prove
  * the download endpoint's non-HTML path leaves that header untouched, rather
  * than asserting it is merely `undefined` (which a Helmet-less test app would
  * also satisfy, proving nothing about override behavior).

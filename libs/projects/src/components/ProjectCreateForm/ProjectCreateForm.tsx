@@ -8,6 +8,7 @@ import {
   MARKDOWN_EDITOR_MAX_HEIGHT_CLASS_NAME,
   MARKDOWN_EDITOR_PREVIEW_LIST_CLASS_NAME,
   mergeClasses,
+  RequestStatus,
   TextRefinementField,
   useAvailableHeightCap,
   useTextRefinement,
@@ -39,6 +40,7 @@ import {
   Suspense,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -47,8 +49,11 @@ import {
 } from 'react';
 import { useFileDropSurface } from '../../hooks/useFileDropSurface';
 import type { ProjectCreateFormProps } from '../../models/project-create-form-props';
+import { ContextFileRejection } from '../../types/context-file-rejection';
 import {
   checkContextFiles,
+  findInvalidContentFiles,
+  findRejectedContextFile,
   type RejectedContextFile,
 } from '../../utils/context-files';
 import {
@@ -68,6 +73,14 @@ const DEFAULT_DOWNLOAD_FILE_LABEL = (name: string): string =>
   `Download ${name}`;
 const DEFAULT_INSTRUCTIONS_TOO_LONG_ERROR = (maxLength: number): string =>
   `Use ${maxLength} characters or fewer.`;
+const DEFAULT_FILE_REJECTIONS: Partial<
+  Record<ContextFileRejection, (name: string) => string>
+> = {
+  [ContextFileRejection.TooManyFiles]: (name) =>
+    `${name}: too many context files`,
+  [ContextFileRejection.InvalidContent]: (name) =>
+    `${name}: the file content doesn't match its format`,
+};
 const DEFAULT_NAME_READ_ONLY_HINT =
   "The project name can't be changed after creation";
 
@@ -78,6 +91,7 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   onFieldChange,
   contextFiles,
   onContextFilesChange,
+  onContextFilesRejected,
   onContextFileClick,
   onContextFileDownload,
   selectedContextFileId,
@@ -109,6 +123,21 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   const [isNameTouched, setIsNameTouched] = useState(false);
   const [rejections, setRejections] = useState<RejectedContextFile[]>([]);
   const [statusMessage, setStatusMessage] = useState('');
+  /* A pending content check appends against the latest list, not the one at drop time. */
+  const contextFilesRef = useRef(contextFiles);
+  const isMountedRef = useRef(true);
+
+  /* A layout effect, so a check that resolves before passive effects flush still sees the host's latest list. */
+  useLayoutEffect(() => {
+    contextFilesRef.current = contextFiles;
+  }, [contextFiles]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const instructionsRefinement = useTextRefinement({
     value: values.instructions,
@@ -136,9 +165,14 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
         PROJECT_INSTRUCTIONS_MAX_LENGTH,
       )
     : undefined;
+  const contextError = errors.context;
+  /* The newly added file a host context error names renders as a rejected card. */
+  const rejectedFileId = findRejectedContextFile(contextFiles, errors)?.id;
   const isCreateDisabled =
     nameCheck != null ||
     hasHostNameError ||
+    /* Saving again with the file the host rejected would fail the same way. */
+    rejectedFileId != null ||
     isInstructionsTooLong ||
     isSubmitting ||
     isRefining;
@@ -162,28 +196,48 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   );
 
   const rejectionMessage = ({ name, reason }: RejectedContextFile) =>
-    labels.fileRejections[reason]?.(name) ?? `${name}: too many context files`;
+    (labels.fileRejections[reason] ?? DEFAULT_FILE_REJECTIONS[reason])?.(
+      name,
+    ) ?? name;
 
-  const addFiles = (incoming: File[]) => {
-    if (incoming.length === 0) return;
-    const { accepted, rejected } = checkContextFiles(incoming, contextFiles, {
+  /* The content check runs first; `checkContextFiles` rejects its failures before any limit. */
+  const addFilesAsync = async (incoming: File[]) => {
+    const invalid = new Set(await findInvalidContentFiles(incoming));
+    if (!isMountedRef.current) return;
+
+    const current = contextFilesRef.current;
+    const { accepted, rejected } = checkContextFiles(incoming, current, {
       allowedExtensions,
       maxFiles,
       maxFileBytes,
       maxTotalBytes,
+      invalidContent: invalid,
     });
-    setRejections(rejected);
+
+    const rejectionMessages = rejected.map(rejectionMessage);
+    /* A host that shows rejections as notifications owns them: the form then shows no caption for a file that is not in the list. */
+    setRejections(onContextFilesRejected ? [] : rejected);
     if (accepted.length > 0) {
-      onContextFilesChange([...contextFiles, ...accepted]);
+      const next = [...current, ...accepted];
+      contextFilesRef.current = next;
+      onContextFilesChange(next);
     }
+    if (rejectionMessages.length > 0)
+      onContextFilesRejected?.(rejectionMessages);
     setStatusMessage(
       [
         accepted.length > 0 ? labels.filesAddedStatus(accepted.length) : '',
-        ...rejected.map(rejectionMessage),
+        ...(onContextFilesRejected ? [] : rejectionMessages),
       ]
         .filter(Boolean)
         .join(' '),
     );
+  };
+
+  const addFiles = (incoming: File[]) => {
+    if (incoming.length === 0) return;
+    /* Fire-and-forget: the content check never rejects, and every outcome is shown by the form. */
+    void addFilesAsync(incoming);
   };
 
   const { isDragActive, handlers: dropSurfaceHandlers } =
@@ -195,8 +249,8 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
 
   const handleRemoveFile = (id: string) => {
     const removed = contextFiles.find((file) => file.id === id);
+    /* Removing a file does not touch the rejections: they are about files that never joined the list. */
     onContextFilesChange(contextFiles.filter((file) => file.id !== id));
-    setRejections([]);
     if (removed) setStatusMessage(labels.fileRemovedStatus(removed.name));
   };
 
@@ -232,11 +286,8 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
     '--pcf-dropzone-bg': colors?.dropZoneBackground,
   });
   const refinementLabels = labels.refinement;
-  const contextError = errors.context;
-  /* The kit drop zone draws its error in the error color, below the area, and links it to the file input. */
-  const dropZoneError = [...rejections.map(rejectionMessage), contextError]
-    .filter(Boolean)
-    .join('\n');
+  /* Client rejections are about files that never joined the list, so they are a caption, not the drop zone's error: only a host error makes the zone invalid. */
+  const rejectionsCaption = rejections.map(rejectionMessage).join('\n');
   const dropZoneLabel = labels.dropZoneLabel({
     fromDevice: <span className={styles.link} />,
     fileManager: onPickFromFileManager ? (
@@ -419,10 +470,20 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
               disabled={isSubmitting}
               onChange={addFiles}
               onReject={addFiles}
-              errorText={dropZoneError || undefined}
-              className={styles.dropZone}
+              errorText={contextError || undefined}
+              className={mergeClasses(
+                'min-h-[164px] gap-4 rounded-lg px-6 py-9',
+                styles.dropZone,
+              )}
             />
-            {/* Mounted before a host context error arrives, so it is announced; the drop zone shows it. Client rejections go through the status region. */}
+            {/* Without `onContextFilesRejected`, one rejection per line until the next add; the status region announces them. */}
+            {rejectionsCaption && (
+              <CaptionText
+                className={mergeClasses(helperClassName, styles.rejections)}
+                text={rejectionsCaption}
+              />
+            )}
+            {/* Mounted before a host context error arrives, so it is announced; the drop zone shows it. Client rejections go to `onContextFilesRejected`, or else through the status region. */}
             <LiveRegion
               visuallyHidden
               politeness={LiveRegionPoliteness.Assertive}
@@ -439,7 +500,15 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
                 {contextFiles.map((file) => (
                   <li key={file.id} className="min-w-0">
                     <AttachmentCard
-                      attachment={file}
+                      attachment={
+                        file.id === rejectedFileId
+                          ? {
+                              ...file,
+                              status: RequestStatus.Error,
+                              errorReason: undefined,
+                            }
+                          : file
+                      }
                       onClick={onContextFileClick}
                       isSelected={
                         onContextFileClick == null
@@ -452,6 +521,8 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
                         removeLabel: labels.removeFileLabel(file.name),
                         clickLabel: openFileLabel(file.name),
                         downloadLabel: downloadFileLabel(file.name),
+                        genericErrorLabel:
+                          file.id === rejectedFileId ? contextError : undefined,
                       }}
                     />
                   </li>

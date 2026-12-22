@@ -1,7 +1,9 @@
 import { ResponseError } from '@epam/ai-dial-chat-api-client';
 import { useProjectConversations } from '@epam/ai-dial-chat-hooks/project';
-import { render, screen, waitFor } from '@testing-library/react';
+import { ProjectOutputs } from '@epam/ai-dial-projects';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -105,7 +107,13 @@ const onChatCreateStart = vi.fn();
 const onChatCreateFailed = vi.fn();
 
 /* The page owns the list state; the harness plays the page. */
-const SectionHarness = ({ canEdit }: { canEdit: boolean }) => {
+const SectionHarness = ({
+  canEdit,
+  outputs,
+}: {
+  canEdit: boolean;
+  outputs?: ReactNode;
+}) => {
   const conversations = useProjectConversations(projectsClient, PROJECT_ID);
   return (
     <ProjectConversationsSection
@@ -113,18 +121,19 @@ const SectionHarness = ({ canEdit }: { canEdit: boolean }) => {
       projectName="Q4 launch"
       canEdit={canEdit}
       conversations={conversations}
+      outputs={outputs}
       onChatCreateStart={onChatCreateStart}
       onChatCreateFailed={onChatCreateFailed}
     />
   );
 };
 
-const renderSection = (canEdit = true) => {
+const renderSection = (canEdit = true, outputs?: ReactNode) => {
   const router = createMemoryRouter(
     [
       {
         path: '/projects/view/:bucket/*',
-        element: <SectionHarness canEdit={canEdit} />,
+        element: <SectionHarness canEdit={canEdit} outputs={outputs} />,
       },
       { path: '/projects/chat/:bucket/*', element: <p>project chat</p> },
     ],
@@ -369,19 +378,56 @@ describe('ProjectConversationsSection', () => {
     ).toBeTruthy();
   });
 
-  it('shows the empty state', async () => {
+  it('shows separate empty states in the Outputs and Chats sections', async () => {
     vi.mocked(listProjectConversations).mockResolvedValue({
       items: [],
     });
-    renderSection();
+    renderSection(
+      true,
+      <ProjectOutputs items={[]} onOpenOutput={vi.fn()} isEmptyStateShown />,
+    );
 
-    /* Drawn once visibly and once in the section's live region. */
+    const outputs = screen.getByRole('region', { name: 'Outputs' });
+    const chats = await screen.findByRole('region', {
+      name: ProjectsI18nKeys.ChatsTitle,
+    });
+
+    expect(within(outputs).getByText('No outputs yet')).toBeTruthy();
     expect(
-      (await screen.findAllByText(ProjectsI18nKeys.ChatsEmpty)).length,
+      within(chats).getByRole('heading', { name: ProjectsI18nKeys.ChatsTitle }),
+    ).toBeTruthy();
+    expect(
+      (await within(chats).findAllByText(ProjectsI18nKeys.ChatsEmpty)).length,
     ).toBeGreaterThan(0);
     expect(
-      screen.getAllByText(ProjectsI18nKeys.ChatsEmptyDescription).length,
+      within(chats).getAllByText(ProjectsI18nKeys.ChatsEmptyDescription).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('shows the read-only Chats empty state even with an output', async () => {
+    vi.mocked(listProjectConversations).mockResolvedValue({ items: [] });
+    renderSection(
+      false,
+      <ProjectOutputs
+        items={[{ name: 'summary.pdf', contentType: 'application/pdf' }]}
+        onOpenOutput={vi.fn()}
+        isEmptyStateShown
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Preview summary.pdf' }),
+    ).toBeTruthy();
+    expect(
+      (
+        await screen.findAllByText(
+          ProjectsI18nKeys.ChatsEmptyReadOnlyDescription,
+        )
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByText(ProjectsI18nKeys.ChatsEmptyDescription),
+    ).toBeNull();
   });
 
   it('renames a chat from its row menu', async () => {

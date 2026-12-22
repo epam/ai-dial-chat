@@ -825,9 +825,8 @@
     "general": "General",
     "celebrations": "Seasonal celebrations",
     "celebrationsDescription": "Show holiday decorations and animations on the start page.",
-    "package": "Package",
+    "budgetAssignments": "Budget Assignments",
     "packages": {
-      "listLabel": "Packages",
       "usedOfTotal": "used of {{total}} this month",
       "spentThisMonth": "spent this month",
       "onPace": "On pace for about {{amount}} by {{date}}",
@@ -837,8 +836,31 @@
       "sliceLine": "{{model}}: {{used}} of {{total}}",
       "sliceLineUnlimited": "{{model}}: {{used}} spent",
       "noSpendPerModel": "No spend yet",
-      "progressLabel": "{{used}} of {{total}} used, {{percent}}%",
-      "saveError": "Could not save the package. Try again."
+      "progressLabel": "{{used}} of {{total}} used, {{percent}}%"
+    },
+    "budgets": {
+      "title": "Budgets",
+      "listLabel": "Budgets",
+      "assignmentsTitle": "Assignments",
+      "chats": "Chats",
+      "scheduledTasks": "Scheduled tasks",
+      "changeForEachTask": "Change for each task",
+      "saveError": "Could not save the budget assignments. Try again.",
+      "budgetForEachTask": "Budget for each task",
+      "changedCount": "{{changed}}/{{total}} changed",
+      "resetToDefault": "Reset to default",
+      "openTask": "Open {{name}} in a new tab",
+      "backToAssignments": "Back to budget assignments",
+      "tasksLoading": "Loading scheduled tasks",
+      "tasksLoadError": "Could not load scheduled tasks.",
+      "tasksEmpty": "No scheduled tasks to assign.",
+      "partialSaveError_one": "Could not update {{count}} scheduled task. Try again.",
+      "partialSaveError_other": "Could not update {{count}} scheduled tasks. Try again.",
+      "signInRequiredToSave": "Sign in to save the task budgets.",
+      "accessLimitedToSave": "Task budgets can't be saved without access to scheduled tasks.",
+      "repauseWarning": "Budgets saved. Some paused tasks are active again; pause them on their task pages.",
+      "defaultOption": "Default ({{name}})",
+      "defaultOptionNone": "Default"
     }
   },
   "extensions": {
@@ -923,7 +945,7 @@
       "newProject": "New project"
     },
     "toolbar": {
-      "searchPlaceholder": "Search projects",
+      "searchPlaceholder": "Search projects…",
       "searchAriaLabel": "Search projects",
       "sortNewest": "Newest",
       "sortOldest": "Oldest",
@@ -969,6 +991,8 @@
         "label": "Context",
         "dropZone": "Drag&drop context, upload <device>from device</device> or <manager>file manager</manager>",
         "dropZoneDeviceOnly": "Drag&drop context or upload <device>from device</device>",
+        "dropZoneMobile": "Upload <device>from device</device> or <manager>file manager</manager>",
+        "dropZoneMobileDeviceOnly": "Upload <device>from device</device>",
         "uploadFromDevice": "Upload context from device",
         "hint": "File formats {{extensions}} (max {{maxSize}})",
         "fileManagerTitle": "Add context from file manager",
@@ -995,6 +1019,7 @@
         "capacityExceeded": "{{name}}: not enough capacity left for this file",
         "duplicate": "{{name}}: a file with this name is already added",
         "invalidFileName": "{{name}}: the file name isn’t valid",
+        "invalidContent": "{{name}}: the file content doesn’t match its format",
         "tooManyFiles": "A project can’t have this many context files",
         "filesRejected": "Some files were rejected. Remove them and try again"
       },
@@ -1009,6 +1034,8 @@
       "description": "Description",
       "instructions": "Instructions",
       "context": "Context",
+      "projectFiles": "Project files",
+      "projectFilesSearch": "Search project files",
       "contextSearchPlaceholder": "Search files",
       "contextSearchAriaLabel": "Search context files",
       "contextResultCount_one": "{{count}} file found",
@@ -1068,8 +1095,9 @@
     },
     "chats": {
       "title": "Chats",
-      "empty": "No outputs or chats yet",
-      "emptyDescription": "Your outputs and chats will appear here once started.",
+      "empty": "No chats yet",
+      "emptyDescription": "Start a chat using the chat input. Your chats will appear here.",
+      "emptyReadOnlyDescription": "Chats from this project will appear here.",
       "loading": "Loading chats",
       "error": "Could not load the chats",
       "openLabel": "{{title}}, by {{author}}",
@@ -1089,6 +1117,9 @@
     },
     "outputs": {
       "title": "Outputs",
+      "loading": "Loading outputs",
+      "empty": "No outputs yet",
+      "emptyDescription": "Outputs from this project's chats will appear here.",
       "seeAll": "See all ({{count}})",
       "error": "Could not load outputs"
     },
@@ -1260,7 +1291,8 @@
       "invalidScheduleLabel": "This task's schedule can't be edited here yet.",
       "unsupportedTriggerMessage": "This task's schedule can't be edited here yet.",
       "successNotification": "Scheduled task updated",
-      "errorNotification": "Failed to update the scheduled task"
+      "errorNotification": "Failed to update the scheduled task",
+      "repauseFailed": "Saved. The task is active again — pause it on the task page."
     },
     "conversationBanner": {
       "loadingLabel": "Loading task details…",
@@ -1296,7 +1328,12 @@
     },
     "autoLoginFailedNotification": "Couldn't sign in to the external scheduler service. Try saving the task again.",
     "loginRequiredNotification": "Couldn't save the task because you're signed out of the external scheduler service.",
-    "loginAndRetryAction": "Log in and retry"
+    "loginAndRetryAction": "Log in and retry",
+    "form": {
+      "budgetLabel": "Budget",
+      "budgetLoading": "Loading budgets",
+      "budgetNotHeld": "This budget is no longer available. Choose another one."
+    }
   },
   "dialFileManager": {
     "attach": "Attach",
@@ -1903,20 +1940,20 @@
       "warningCostDay": "Daily cost limit {{percent}}% used.",
       "warningCostWeek": "Weekly cost limit {{percent}}% used.",
       "warningCostMonth": "Monthly cost limit {{percent}}% used.",
-      "warningPackageDay": "Daily package limit {{percent}}% used.",
-      "warningPackageMonth": "Monthly package limit {{percent}}% used.",
+      "warningPackageDay": "Daily budget limit {{percent}}% used.",
+      "warningPackageMonth": "Monthly budget limit {{percent}}% used.",
       "reachedTokenDay": "Daily token limit reached.",
       "reachedTokenWeek": "Weekly token limit reached.",
       "reachedTokenMonth": "Monthly token limit reached.",
       "reachedCostDay": "Daily cost limit reached.",
       "reachedCostWeek": "Weekly cost limit reached.",
       "reachedCostMonth": "Monthly cost limit reached.",
-      "reachedPackageDay": "Daily package limit reached.",
-      "reachedPackageMonth": "Monthly package limit reached.",
+      "reachedPackageDay": "Daily budget limit reached.",
+      "reachedPackageMonth": "Monthly budget limit reached.",
       "resetsAtTime": "Resets at {{time}}.",
       "resetsOnDate": "Resets on {{date}}.",
       "closeLabel": "Close usage notice",
-      "selectPackage": "Select a package in Settings to send messages."
+      "selectPackage": "Select a budget in Settings to send messages."
     }
   },
   "customApp": {

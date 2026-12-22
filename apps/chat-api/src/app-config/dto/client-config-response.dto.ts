@@ -366,14 +366,14 @@ export class ClientConfigDto {
   @ApiProperty({
     description:
       'Maximum size in bytes of one project context file. Sourced from PROJECT_CONTEXT_FILE_MAX_BYTES, which POST /api/v1/projects enforces.',
-    example: 1048576,
+    example: 5242880,
   })
   projectContextFileMaxBytes!: number;
 
   @ApiProperty({
     description:
       "Maximum combined size in bytes of a project's context files. Sourced from PROJECT_CONTEXT_TOTAL_MAX_BYTES, which POST /api/v1/projects enforces.",
-    example: 10485760,
+    example: 66060288,
   })
   projectContextTotalMaxBytes!: number;
 

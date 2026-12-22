@@ -1,8 +1,8 @@
-/** Default `PROJECT_CONTEXT_FILE_MAX_BYTES`: 1 MiB per context file. */
-export const DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES = 1_048_576;
+/** Default `PROJECT_CONTEXT_FILE_MAX_BYTES`: 5 MiB per context file, DIAL Core's built-in per-file limit for projects. */
+export const DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES = 5_242_880;
 
-/** Default `PROJECT_CONTEXT_TOTAL_MAX_BYTES`: 10 MiB for all context files. */
-export const DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES = 10_485_760;
+/** Default `PROJECT_CONTEXT_TOTAL_MAX_BYTES`: 63 MiB for all context files, leaving 1 MiB for `PROJECT.md` below DIAL Core's built-in 64 MiB project limit. */
+export const DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES = 66_060_288;
 
 /** Default `PROJECT_CONTEXT_ALLOWED_EXTENSIONS`. */
 export const DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS = [

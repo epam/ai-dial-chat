@@ -25,7 +25,7 @@ export const isCorsDeniedPath = (path: string): boolean =>
   CORS_DENY_PATH_PATTERNS.some((pattern) => pattern.test(path));
 
 /**
- * Builds the `enableCors` options delegate for `main.ts`: the configured
+ * Builds the `enableCors` options delegate for `bootstrap.ts`: the configured
  * origin/credentials policy for every route, except the MCP Apps routes
  * matched by `isCorsDeniedPath`, which get an explicit deny-by-default policy
  * (no `Access-Control-Allow-Origin`, no credentials) instead.

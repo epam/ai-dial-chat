@@ -264,21 +264,30 @@ render, as do search, sort, filters, tabs, and the details tabs.
 `Card`, `CardGrid`, `ListView`, and `DetailsPanel` each accept `isReadonly`
 directly too, for hosts composing their own layout instead of using `Catalog`.
 
-#### Full-width Browse content
+#### Full-width layout
 
 By default the Browse content — the card grid and the list view — sits in a
-centered column capped at 1180 px, so a wide screen shows empty gutters on both
-sides while the title, favorites strip, toolbar, and tabs above it already span
-the full width. `isFullWidth` removes that cap:
+centered column capped at 1180 px, while the title, favorites strip, toolbar,
+and tabs above it span the full width. `isFullWidth` switches to the
+full-width layout:
 
 ```tsx
 <Catalog items={catalogItems} favorites={favoriteItems} isFullWidth />
 ```
 
-The 32 px side padding stays either way; only the centered cap goes. Because
-the column count is derived from the container's width, the wider container
-also yields more card columns (4 instead of 3 once the grid area passes
-1280 px).
+- The heading and the whole content column (favorites, toolbar, tabs, grid and
+  list) take the container's width up to a centered 1600 px; the scroll
+  container stays full width, so its scrollbar stays at the edge.
+- The card grid shows as many columns of at least 372 px, 20 px apart, as fit,
+  instead of the fixed 1/2/3/4-column breakpoints. The favorites grid always
+  fits as many cards of at least 360 px as its own width holds. Below one
+  minimum width a single column takes the whole width.
+- At a 1920 px viewport that gives four favorites columns and three card
+  columns; wider screens keep the 1600 px column centered.
+
+`apps/chat` sets it on the `/catalog` page; the catalog picker modals keep the
+1180 px cap and the fixed breakpoints, since the modal itself is at most
+1200 px wide. The 32 px side padding stays either way.
 
 #### Controlling tabs and Topics options independently of `items`
 
@@ -784,7 +793,7 @@ const searchInputRef = useRef<HTMLInputElement>(null);
 
 While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then crossfades into the results: the leaving skeleton fades out over them while they fade in, inside one results slot. Fast responses never flash a skeleton. On the first load, while the results placeholder is up, the toolbar and tabs show no counts, even for a partial response, and an invisible tab row holds the tab-row height while fewer than two tabs are known. Pass `isTabRowHeld={false}` (default `true`) when the host shows a single entity type: its catalog never builds a tab row, so none is held. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay, and the skeleton crossfades into the strip when there are favorites. Each skeleton is one shimmering region, not one per card. Empty states are deferred until the results are shown.
 
-An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading catalog'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
+An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading catalog'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the full-width layout's 372 px minimum card width.
 
 `isSkeletonDelayed` (default `true`) makes both skeletons wait for the kit's show delay. Pass `false` only for a catalog inside an already-open dialog whose `Suspense` fallback, [`CatalogSelectorSkeleton`](#catalogselectorskeleton), was actually drawn before the catalog mounted: the catalog then draws its skeletons at once, carrying on the fallback's, instead of leaving the slots blank for the delay and drawing them a second time. When the chunk was already loaded and no fallback was drawn, keep the delay, or a fast load flashes the skeleton. A drawn skeleton still keeps its minimum display duration.
 
@@ -834,9 +843,9 @@ import { CardGrid } from '@epam/ai-dial-catalog';
 Pass `query` so each card highlights the matched text — the grid forwards it to
 `Card`, which renders the match through the shared `Highlight` component.
 
-Set `isFullWidth` when the grid is rendered without the 1180 px content cap. It
-only sharpens the column-count guess used for the first paint; the measured
-container width always wins afterwards.
+Set `isFullWidth` when the grid is rendered in the full-width layout: columns
+are then as many 372 px cards as fit in the measured container, and the
+first-paint guess assumes the 1600 px column.
 
 ### CardGridSkeleton
 
@@ -1188,7 +1197,10 @@ const ref = useListRemoveFocus<HTMLElement>(items.length);
 ### Favorites
 
 Renders the user's favorited items in a dedicated, paginated section. On
-desktop it is a grid of up to two rows per page; below the desktop breakpoint
+desktop it is a grid of up to two rows per page, with as many columns of at
+least 360 px as fit in the section's own width — the exported
+`useFavColumns(containerRef?)` hook computes that count; with no container it
+keeps the window breakpoints (≥1024 px → 4, ≥640 px → 2, else 1); below the desktop breakpoint
 every favorite sits in a single row the user swipes through, and the pager
 steps that row one card at a time. Pass `isPaginationHidden` to drop the pager:
 the desktop grid then shows every favorite at once and the mobile row is only
@@ -1214,6 +1226,19 @@ import { Favorites } from '@epam/ai-dial-catalog';
 ### FavoriteCard
 
 A single favorite tile, exported for hosts composing their own favorites layout.
+It shows the entity type, the name on one line and the version on one line
+below it, with the star at the end of the version row. It does not render
+`item.lastUsed`.
+
+### AppIdentity
+
+The logo + name block shared by `Card` and `FavoriteCard`. The name always takes
+the full row; the version, `lastUsed` and `lastUsedTrailing` share the meta row
+below it, the version on one line and truncated with a tooltip. The name wraps
+onto at most two lines; `isNameOneLine` (default `false`) keeps it on one, as
+`FavoriteCard` does. Either way the full name shows in a tooltip once it is
+clipped, and `size` sets only the logo size. `type` is optional: without it no type label is drawn, which is
+how the Browse `Card` renders (the Featured chip still follows the active tab).
 
 A clickable `FavoriteCard` (and the browse-grid `Card`) stays an unroled
 `<article>`: the pointer clicks the card itself, and keyboard and

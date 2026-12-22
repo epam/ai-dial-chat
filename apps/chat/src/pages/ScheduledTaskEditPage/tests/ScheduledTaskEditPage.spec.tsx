@@ -19,6 +19,10 @@ import {
   useFeatureFlag as useFeatureFlagMock,
 } from '../../../context/tests/app-config-context-mock';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
+import {
+  holdBudgets,
+  makeBudget,
+} from '../../../context/tests/user-budgets-context-mock';
 import { renderWithLeaveGuard } from '../../../hooks/unsaved-changes/tests/render-with-leave-guard';
 import ScheduledTaskEditPage from '../ScheduledTaskEditPage';
 
@@ -81,6 +85,11 @@ vi.mock(
 );
 
 const useDeploymentsMock = vi.fn();
+vi.mock(
+  '../../../context/UserBudgetsContext',
+  async () => import('../../../context/tests/user-budgets-context-mock'),
+);
+
 vi.mock('../../../context/DeploymentsContext', () => ({
   useDeployments: () => useDeploymentsMock(),
 }));
@@ -196,6 +205,12 @@ interface FormProps {
     dayOfWeek?: string;
     startDate?: string;
     endDate?: string;
+    budget?: string | null;
+  };
+  budget?: {
+    options: { id: string }[];
+    defaultBudget?: { id: string };
+    isReadOnly?: boolean;
   };
   errors: Record<string, string | undefined>;
   skillSelector?: ReactNode;
@@ -235,6 +250,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
   ScheduledTaskCreateForm: ({
     labels,
     values,
+    budget,
     errors,
     skillSelector,
     modelSelector,
@@ -304,6 +320,30 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
       <output aria-label="modelLabelId">{modelLabelId}</output>
       {modelSelector}
       {skillSelector}
+      {budget && (
+        <>
+          <span>
+            budgetGroup:{budget.isReadOnly ? 'readOnly' : 'select'}:
+            {budget.defaultBudget?.id ?? 'none'}
+          </span>
+          <span>
+            budget:
+            {values.budget === undefined ? 'unset' : String(values.budget)}
+          </span>
+          <select
+            aria-label="budget"
+            value={values.budget ?? ''}
+            onChange={(e) => onFieldChange('budget', e.target.value || null)}
+          >
+            <option value="" />
+            {budget.options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.id}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       {errors.displayName && <span>{errors.displayName}</span>}
       {errors.startDate && <span>{errors.startDate}</span>}
       <button onClick={onCancel}>{labels.cancelButtonLabel}</button>
@@ -558,6 +598,7 @@ describe('ScheduledTaskEditPage', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    holdBudgets([]);
     useFeatureFlagMock.mockReturnValue(true);
     useDeploymentsMock.mockReturnValue({
       items: [
@@ -1290,5 +1331,193 @@ describe('ScheduledTaskEditPage', () => {
         message: 'scheduledTasks.autoLoginFailedNotification',
       }),
     );
+  });
+
+  describe('Budget field', () => {
+    const personal = makeBudget('ORG/personal', 'Personal');
+    const teamA = makeBudget('PRJ/team-a', 'Team A');
+    const lastUpdateBody = () =>
+      updateScheduledTaskMock.mock.calls.at(-1)?.[1] as Record<string, unknown>;
+
+    it('sends no budget when the user holds none', async () => {
+      getScheduledTaskMock.mockResolvedValue({
+        ...baseTask,
+        budget: 'ORG/personal',
+      });
+      updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
+      renderEditPage();
+      await screen.findByText('displayName:Daily summary');
+
+      expect(screen.queryByText(/^budgetGroup:/)).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(lastUpdateBody()).not.toHaveProperty('budget');
+    });
+
+    it('shows no field and sends no budget while the scheduled-task budgets feature is off', async () => {
+      useFeatureFlagMock.mockImplementation(
+        (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
+      );
+      holdBudgets([personal, teamA]);
+      getScheduledTaskMock.mockResolvedValue({
+        ...baseTask,
+        budget: 'ORG/personal',
+      });
+      updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
+      renderEditPage();
+      await screen.findByText('displayName:Daily summary');
+
+      expect(screen.queryByText(/^budgetGroup:/)).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(lastUpdateBody()).not.toHaveProperty('budget');
+    });
+
+    it('hydrates a task that follows Default and omits the unchanged budget on save', async () => {
+      holdBudgets([personal, teamA]);
+      getScheduledTaskMock.mockResolvedValue({
+        ...baseTask,
+        budget: null,
+      });
+      updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
+      renderEditPage();
+
+      expect(await screen.findByText('budget:null')).toBeTruthy();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(lastUpdateBody()).not.toHaveProperty('budget');
+    });
+
+    it('hydrates an explicit budget and sends the new choice when it changes', async () => {
+      holdBudgets([personal, teamA]);
+      getScheduledTaskMock.mockResolvedValue({
+        ...baseTask,
+        budget: 'ORG/personal',
+      });
+      updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
+      renderEditPage();
+      expect(await screen.findByText('budget:ORG/personal')).toBeTruthy();
+
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'budget' }),
+        'PRJ/team-a',
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(lastUpdateBody().budget).toBe('PRJ/team-a');
+    });
+
+    it('sends null when the user moves an explicit task back to Default', async () => {
+      holdBudgets([personal, teamA]);
+      getScheduledTaskMock.mockResolvedValue({
+        ...baseTask,
+        budget: 'ORG/personal',
+      });
+      updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
+      renderEditPage();
+      await screen.findByText('budget:ORG/personal');
+
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'budget' }),
+        '',
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(lastUpdateBody().budget).toBeNull();
+    });
+
+    it('keeps a revoked budget as the field value and sends nothing for it', async () => {
+      holdBudgets([personal, teamA]);
+      getScheduledTaskMock.mockResolvedValue({
+        ...baseTask,
+        budget: 'PRJ/old',
+      });
+      updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
+      renderEditPage();
+
+      expect(await screen.findByText('budget:PRJ/old')).toBeTruthy();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(lastUpdateBody()).not.toHaveProperty('budget');
+    });
+
+    it('shows one budget read-only and sends no budget', async () => {
+      holdBudgets([personal]);
+      getScheduledTaskMock.mockResolvedValue({
+        ...baseTask,
+        budget: 'ORG/personal',
+      });
+      updateScheduledTaskMock.mockResolvedValue({ id: 'sched_123' });
+      renderEditPage();
+
+      expect(await screen.findByText(/^budgetGroup:readOnly/)).toBeTruthy();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(lastUpdateBody()).not.toHaveProperty('budget');
+    });
+  });
+
+  describe('a paused task that could not be paused again', () => {
+    it('warns instead of confirming and still opens the detail page', async () => {
+      getScheduledTaskMock.mockResolvedValue(baseTask);
+      updateScheduledTaskMock.mockResolvedValue({
+        id: 'sched_123',
+        isActive: true,
+        repauseFailed: true,
+      });
+      renderEditPage();
+      await screen.findByText('displayName:Daily summary');
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      expect(
+        await screen.findByText('scheduled task detail page'),
+      ).toBeTruthy();
+      expect(showNotificationMock).toHaveBeenCalledOnce();
+      expect(showNotificationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: 'warning',
+          message: 'scheduledTasks.edit.repauseFailed',
+        }),
+      );
+    });
+
+    it('confirms with the success notification when the task is paused again', async () => {
+      getScheduledTaskMock.mockResolvedValue(baseTask);
+      updateScheduledTaskMock.mockResolvedValue({
+        id: 'sched_123',
+        isActive: false,
+      });
+      renderEditPage();
+      await screen.findByText('displayName:Daily summary');
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.save' }),
+      );
+
+      await screen.findByText('scheduled task detail page');
+      expect(showNotificationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: 'success',
+          message: 'scheduledTasks.edit.successNotification',
+        }),
+      );
+    });
   });
 });

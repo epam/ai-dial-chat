@@ -1,6 +1,7 @@
 import {
   TextRefinementPurpose,
   ScheduledTaskErrorCode,
+  type UpdatedScheduledTaskDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
   mapScheduledTaskDtoToFormValues,
@@ -52,6 +53,7 @@ import {
 import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useScheduledTaskBudgetField } from '../../hooks/scheduled-tasks/useScheduledTaskBudgetField';
 import { useScheduledTaskDetail } from '../../hooks/scheduled-tasks/useScheduledTaskDetail';
 import { useScheduledTaskFormLabels } from '../../hooks/scheduled-tasks/useScheduledTaskFormLabels';
 import { useScheduledTaskModelPreview } from '../../hooks/scheduled-tasks/useScheduledTaskModelPreview';
@@ -83,7 +85,8 @@ const ScheduledTaskEditPage: FC = () => {
   const isEnabled = useFeatureFlag('scheduledTasksEnabled');
   const navigate = useNavigate();
   const { scheduleId = '' } = useParams<{ scheduleId: string }>();
-  const { showSuccessNotification } = useNotification();
+  const { showSuccessNotification, showWarningNotification } =
+    useNotification();
   const { colorScheme } = useTheme();
   const modelLabelId = useId();
 
@@ -174,6 +177,8 @@ const ScheduledTaskEditPage: FC = () => {
   );
 
   const { timezone } = useScheduledTaskTimezone();
+  const budget = useScheduledTaskBudgetField();
+  const hasBudgetField = budget != null;
   const labels = useScheduledTaskFormLabels('edit');
 
   /* The page owns the unsaved-changes guard, so the form gets no
@@ -234,12 +239,22 @@ const ScheduledTaskEditPage: FC = () => {
   const prepareUpdateBody = useCallback(() => {
     if (!values || isCheckingAvailability || hasUnavailableSelection)
       return null;
-    const prepared = prepareScheduledTaskUpdateBody(values, {
-      now: new Date(),
-      isSkillsSupported,
-      originalStartDate: originalWindowDates.startDate,
-      originalEndDate: originalWindowDates.endDate,
-    });
+    /* The body names a budget only when the field is shown and the user changed it; otherwise the BFF keeps the stored one. */
+    const isBudgetChanged =
+      hasBudgetField &&
+      (values.budget ?? null) !== (initialValues?.budget ?? null);
+    const prepared = prepareScheduledTaskUpdateBody(
+      {
+        ...values,
+        budget: isBudgetChanged ? (values.budget ?? null) : undefined,
+      },
+      {
+        now: new Date(),
+        isSkillsSupported,
+        originalStartDate: originalWindowDates.startDate,
+        originalEndDate: originalWindowDates.endDate,
+      },
+    );
     if (!prepared.ok) {
       setErrors(mapScheduledTaskValidationErrors(prepared.errors, t));
       return null;
@@ -247,6 +262,8 @@ const ScheduledTaskEditPage: FC = () => {
     return prepared.body;
   }, [
     values,
+    initialValues,
+    hasBudgetField,
     originalWindowDates,
     isSkillsSupported,
     t,
@@ -258,13 +275,30 @@ const ScheduledTaskEditPage: FC = () => {
   const saveTaskUpdate = useUpdateScheduledTaskRequest(scheduleId);
 
   /** Runs the normal update success path (success toast + navigation back to the task detail). */
-  const handleUpdateSuccess = useCallback(() => {
-    showSuccessNotification({
-      message: t(ScheduledTasksI18nKeys.EditSuccessNotification),
-    });
-    allowNextNavigation();
-    navigate(returnUrl);
-  }, [showSuccessNotification, t, allowNextNavigation, navigate, returnUrl]);
+  const handleUpdateSuccess = useCallback(
+    (updated: UpdatedScheduledTaskDto) => {
+      /* The update applied but the paused task is active again: warn instead of confirming. */
+      if (updated.repauseFailed) {
+        showWarningNotification({
+          message: t(ScheduledTasksI18nKeys.EditRepauseFailed),
+        });
+      } else {
+        showSuccessNotification({
+          message: t(ScheduledTasksI18nKeys.EditSuccessNotification),
+        });
+      }
+      allowNextNavigation();
+      navigate(returnUrl);
+    },
+    [
+      showSuccessNotification,
+      showWarningNotification,
+      t,
+      allowNextNavigation,
+      navigate,
+      returnUrl,
+    ],
+  );
 
   /**
    * Marks a bare 404 as the task's not-found state and reports it fully
@@ -379,6 +413,7 @@ const ScheduledTaskEditPage: FC = () => {
       onRefineInstructions={onRefineInstructions}
       labels={labels}
       timezone={timezone}
+      budget={budget}
       values={values}
       errors={effectiveErrors}
       skillSelector={
