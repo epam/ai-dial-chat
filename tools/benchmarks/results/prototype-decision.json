@@ -1,0 +1,91 @@
+{
+  "decision": "fail",
+  "reasons": [
+    "warm: peak RSS grew 16.04% (limit 10%)",
+    "sse: peak RSS grew 28.10% (limit 10%)",
+    "mixed: peak RSS grew 20.05% (limit 10%)",
+    "mixed: neither target met (CPU -4.86% < 15%, throughput 0.00% < 20%)"
+  ],
+  "metrics": {
+    "warm": {
+      "p50BaselineMs": 9.081600000034086,
+      "p50CandidateMs": 9.291549999994459,
+      "p99BaselineMs": 28.257955999955264,
+      "p99CandidateMs": 29.64459699999596,
+      "cpuBaseline": 2562.333333333333,
+      "cpuCandidate": 3692.3333333333335,
+      "maxRpsBaseline": 484,
+      "maxRpsCandidate": 484,
+      "rssBaselineBytes": 460730368,
+      "rssCandidateBytes": 534614016,
+      "errorsBaseline": 0,
+      "errorsCandidate": 0,
+      "p99RegressionPct": 4.907081743785334,
+      "rssGrowthPct": 16.036201025932808,
+      "cpuReductionPct": -44.10042929621441,
+      "throughputGainPct": 0
+    },
+    "cold": {
+      "p50BaselineMs": 20.327800000086427,
+      "p50CandidateMs": 20.622200000099838,
+      "p99BaselineMs": 42.147802999999804,
+      "p99CandidateMs": 42.950920000000536,
+      "cpuBaseline": 3326.2222222222226,
+      "cpuCandidate": 2743.1111111111113,
+      "maxRpsBaseline": 309,
+      "maxRpsCandidate": 387,
+      "rssBaselineBytes": 579694592,
+      "rssCandidateBytes": 584138752,
+      "errorsBaseline": 0,
+      "errorsCandidate": 0,
+      "p99RegressionPct": 1.9054777303593637,
+      "rssGrowthPct": 0.7666381679820812,
+      "cpuReductionPct": 17.53073222875468,
+      "throughputGainPct": 25.24271844660194
+    },
+    "sse": {
+      "p50BaselineMs": 55.90265000006184,
+      "p50CandidateMs": 56.32795000006445,
+      "p99BaselineMs": 73.51541099992347,
+      "p99CandidateMs": 73.41242799997096,
+      "cpuBaseline": 9610,
+      "cpuCandidate": 10913.333333333334,
+      "maxRpsBaseline": 100,
+      "maxRpsCandidate": 157,
+      "rssBaselineBytes": 579694592,
+      "rssCandidateBytes": 742596608,
+      "errorsBaseline": 0,
+      "errorsCandidate": 0,
+      "p99RegressionPct": -0.14008355330098535,
+      "rssGrowthPct": 28.101351685544103,
+      "cpuReductionPct": -13.562261533125222,
+      "throughputGainPct": 56.99999999999999,
+      "addedTtftP95Ms": 35.56682000005967,
+      "addedTtftMaxMs": 56.517400000127964
+    },
+    "mixed": {
+      "p50BaselineMs": 17.766100000124425,
+      "p50CandidateMs": 17.76664999994682,
+      "p99BaselineMs": 58.477215999860775,
+      "p99CandidateMs": 59.00672000006189,
+      "cpuBaseline": 3750,
+      "cpuCandidate": 3932.222222222222,
+      "maxRpsBaseline": 247,
+      "maxRpsCandidate": 247,
+      "rssBaselineBytes": 644059136,
+      "rssCandidateBytes": 773181440,
+      "errorsBaseline": 0,
+      "errorsCandidate": 0,
+      "p99RegressionPct": 0.9054877034542403,
+      "rssGrowthPct": 20.048206256637897,
+      "cpuReductionPct": -4.859259259259257,
+      "throughputGainPct": 0,
+      "addedTtftP95Ms": 32.875849999987985,
+      "addedTtftMaxMs": 48.79309999989346
+    },
+    "targets": {
+      "meetsCpu": false,
+      "meetsThroughput": false
+    }
+  }
+}
