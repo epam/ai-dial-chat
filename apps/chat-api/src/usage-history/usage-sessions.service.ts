@@ -326,12 +326,7 @@ export class UsageSessionsService {
      * openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md).
      */
     const modelCall = sessionModelCall(discovery.missingModelCallColumns);
-    this.warnOptionalFieldsOmitted(
-      subject,
-      USAGE_LOG_ENTITY,
-      discovery,
-      modelCall,
-    );
+    this.warnOptionalFieldsOmitted(subject, USAGE_LOG_ENTITY, discovery);
 
     /*
      * Step 2: the page, the window totals and the daily series at once. All
@@ -729,9 +724,10 @@ export class UsageSessionsService {
       missingTokenColumns,
       missingMcpColumns,
     }: OptionalColumns,
-    modelCall: UsageSessionsModelCall = UsageSessionsModelCall.Full,
   ): void {
-    const modelCallLoss = MODEL_CALL_LOSS[modelCall];
+    /* The rule follows from the columns, so the line cannot name one without the other. */
+    const modelCallLoss =
+      MODEL_CALL_LOSS[sessionModelCall(missingModelCallColumns)];
     const fields = [
       ...(missingTokenColumns.length > 0
         ? ['promptTokens', 'cachedPromptTokens']
