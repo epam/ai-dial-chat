@@ -314,6 +314,22 @@ describe('ProjectViewPage', () => {
     });
   });
 
+  it('shows all twenty project chats rather than the pinned sidebar preview', async () => {
+    const items = Array.from({ length: 20 }, (_, index) => ({
+      id: `${PROJECT_ID}/.conversations/c${index + 1}`,
+      name: `c${index + 1}`,
+      title: `Chat ${index + 1}`,
+      isUnread: false,
+    }));
+    vi.mocked(listProjectConversations).mockResolvedValue({ items });
+
+    renderAt();
+
+    await screen.findByText('Chat 20');
+    const list = screen.getByRole('list', { name: 'chat rows' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(20);
+  });
+
   it('shows the not-found state for an unsafe route without a request', () => {
     renderAt('/projects/view/a1b2c3/../x');
 

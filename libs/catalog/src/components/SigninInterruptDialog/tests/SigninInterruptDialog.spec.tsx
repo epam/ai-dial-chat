@@ -101,8 +101,6 @@ describe('SigninInterruptDialog', () => {
     displayName: 'Research assistant',
     applicationId: 'applications/b/app',
     origin: ResourceConsentOrigin.Own,
-    isReadOnly: true,
-    hasAdminRights: false,
     isLoading: false,
     isProcessing: false,
     isReportRetry: false,

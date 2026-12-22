@@ -1368,10 +1368,12 @@ describe('ConversationList — pinned projects', () => {
     expect(getNestedButton().className).not.toMatch(/itemIndicator/);
   });
 
-  it('offers the project actions on the project row and on See all', () => {
-    renderList({
+  it('offers project actions only on the project row, not on See all', () => {
+    const onActionMenuOpen = vi.fn();
+    const { onSeeAll } = renderList({
       projects: [makeProject({ conversations: tenChats, hasMore: true })],
       getActions: () => [{ key: 'unpin', label: 'Unpin' }],
+      onActionMenuOpen,
     });
 
     expect(
@@ -1380,10 +1382,19 @@ describe('ConversationList — pinned projects', () => {
       }),
     ).toBeTruthy();
     expect(
-      within(getListItem('See all')).getByRole('button', {
+      within(getListItem('See all')).queryByRole('button', {
         name: 'More actions',
       }),
-    ).toBeTruthy();
+    ).toBeNull();
+    const seeAll = screen.getByRole('link', {
+      name: 'See all chats in Support',
+    });
+    fireEvent.mouseOver(seeAll);
+    fireEvent.focus(seeAll);
+    expect(within(getListItem('See all')).queryByRole('button')).toBeNull();
+    fireEvent.click(seeAll);
+    expect(onSeeAll).toHaveBeenCalledExactlyOnceWith('p1');
+    expect(onActionMenuOpen).not.toHaveBeenCalled();
   });
 
   it('renders ten nested rows and a See all row with their levels and positions', () => {

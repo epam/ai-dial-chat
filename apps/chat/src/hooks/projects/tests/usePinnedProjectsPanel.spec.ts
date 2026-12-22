@@ -242,9 +242,16 @@ describe('usePinnedProjectsPanel', () => {
       ).toBeUndefined();
     });
 
-    it('opens the project view from the project row and from See all', async () => {
+    it('opens the full project view from See all beyond the ten-chat preview', async () => {
+      mocks.client.getProject.mockResolvedValue(
+        details({ conversationCount: 20 }),
+      );
+      mocks.client.listProjectConversations.mockResolvedValue(listing(20));
       const { result, onOpenRoute } = renderPanel();
       const pinned = await loadedProjects(result);
+
+      expect(pinned.projects[0].conversations).toHaveLength(10);
+      expect(pinned.projects[0].hasMore).toBe(true);
 
       pinned.onSelectProject(P);
       pinned.onSeeAll(P);

@@ -212,7 +212,7 @@ Navigation goes through a new `onOpenRoute(path)` prop of `ConversationPanelView
 
 - Activating a project row opens `getProjectViewRoute(id)`.
 - Activating a nested chat first calls the hook's `markViewed(id)`, then opens `getProjectConversationRoute(id)`.
-- Activating See all opens `getProjectViewRoute(id)`.
+- Activating See all opens `getProjectViewRoute(id)`, whose Chats list includes all project conversations rather than only the sidebar's ten-chat preview. Conversations beyond the page's initial batch remain available through its load-more control.
 
 **Live read state**
 
@@ -239,8 +239,9 @@ The adapter subscribes to the viewed-write listener of `projects-client.ts` (see
 
 #### Scenario: See all
 
+- **GIVEN** P contains 20 conversations and the sidebar previews its first 10
 - **WHEN** the user activates P's See all row
-- **THEN** the router is at `getProjectViewRoute(P)`
+- **THEN** the router is at `getProjectViewRoute(P)` and its Chats list shows all 20 conversations belonging to P
 
 #### Scenario: Mobile drawer closes
 
@@ -260,7 +261,7 @@ The adapter subscribes to the viewed-write listener of `projects-client.ts` (see
 
 ### Requirement: The project row's menu offers the caller's project actions
 
-The adapter SHALL build `getActions` for project rows and See all rows (the same items for both) with these entries, in this order:
+The adapter SHALL build `getActions` for project rows only with these entries, in this order. See all rows SHALL be navigation-only and SHALL NOT expose an actions trigger or menu:
 
 | Item | Shown | Behaviour |
 | --- | --- | --- |
@@ -289,11 +290,11 @@ The adapter SHALL build `getActions` for project rows and See all rows (the same
 - **WHEN** the owner opens the ⋮ of their own pinned project
 - **THEN** Unpin, Edit, Share and Delete are offered, in that order, and Publish is absent
 
-#### Scenario: See all menu
+#### Scenario: See all has no menu
 
 - **GIVEN** a pinned project shows a See all row
-- **WHEN** the owner opens the ⋮ of the See all row
-- **THEN** the same items are offered as on the project row, and Delete is shown in the error color
+- **WHEN** the user hovers or focuses the See all row
+- **THEN** no ⋮ trigger or Unpin, Edit, Share or Delete menu is shown on that row, and the project row's own actions remain unchanged
 
 #### Scenario: Editor menu
 
@@ -324,7 +325,7 @@ The adapter SHALL build `getActions` for project rows and See all rows (the same
 
 #### Scenario: Unsupported Publish is absent from both entry points
 
-- **WHEN** an owner opens the pinned-project row menu, its See all menu or the project page menu
+- **WHEN** an owner opens the pinned-project row menu or the project page menu
 - **THEN** no menu offers Publish; existing Share, Edit, Delete and public-copy Unpublish eligibility is unchanged
 
 ### Requirement: Pinned project strings flow through react-i18next
