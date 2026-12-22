@@ -265,11 +265,6 @@ const ConversationView: FC<Props> = ({
   hasMessageTimestamps = false,
 }) => {
   const isModelFixed = !!fixedModel;
-  const {
-    renderOverlay,
-    catalogModal,
-    onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
   const { t } = useTranslation();
   const { composerLabels: attachmentLabels } = useAttachmentLabels();
   /* The view's first commit is the first screen: deferred overlays and
@@ -280,6 +275,7 @@ const ConversationView: FC<Props> = ({
   }, []);
   const {
     items,
+    deploymentFilter,
     setSelectedItemId,
     isLoading,
     toolsets,
@@ -290,7 +286,18 @@ const ConversationView: FC<Props> = ({
     deploymentItems,
     fixedDeploymentItems,
     modelSelectorLabels,
-  } = useConversationDeploymentState({ fixedModel });
+    isGenerationDisabled: isProjectGenerationDisabled,
+  } = useConversationDeploymentState({
+    fixedModel,
+    conversationId: draftConversationId ?? conversation.id,
+  });
+  const isProjectSelectionUnavailable =
+    isProjectGenerationDisabled && !isLoading;
+  const {
+    renderOverlay,
+    catalogModal,
+    onOpenChange: onModelPickerOpenChange,
+  } = useDeploymentSelectorOverlay({ deploymentFilter });
   /*
    * The last assistant message is the single authority for the in-conversation
    * input: its `form_schema` may carry `dial:chatMessageInputDisabled`, making
@@ -776,21 +783,39 @@ const ConversationView: FC<Props> = ({
                     responseFormat={responseFormat}
                     fallbackCitationGroups={fallbackCitationGroups}
                     editingMessageIndexes={editingMessageIndexes}
-                    onSelectStarter={onSelectStarter}
+                    onSelectStarter={
+                      isProjectGenerationDisabled ? undefined : onSelectStarter
+                    }
                     /* A read-only conversation is not the viewer's to continue,
                        so its starter buttons stay visible but inert (#6878). */
-                    isStarterSelectionDisabled={isReadOnly}
+                    isStarterSelectionDisabled={
+                      isReadOnly || isProjectGenerationDisabled
+                    }
                     isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
-                    onVisualizerSendMessage={onVisualizerSendMessage}
-                    onStartEdit={isReadOnly ? undefined : handleStartEdit}
+                    onVisualizerSendMessage={
+                      isProjectGenerationDisabled
+                        ? undefined
+                        : onVisualizerSendMessage
+                    }
+                    onStartEdit={
+                      isReadOnly || isProjectGenerationDisabled
+                        ? undefined
+                        : handleStartEdit
+                    }
                     onDeleteMessage={isReadOnly ? undefined : onDeleteMessage}
                     onRegenerateMessage={
-                      isReadOnly ? undefined : handleRegenerateMessageWithAnchor
+                      isReadOnly || isProjectGenerationDisabled
+                        ? undefined
+                        : handleRegenerateMessageWithAnchor
                     }
                     onRateMessage={isReadOnly ? undefined : onRateMessage}
                     onDislikeMessage={isReadOnly ? undefined : onDislikeMessage}
                     onCancelEdit={handleCancelEdit}
-                    onEditMessage={handleEditMessageWithAnchor}
+                    onEditMessage={
+                      isProjectGenerationDisabled
+                        ? undefined
+                        : handleEditMessageWithAnchor
+                    }
                     editMessage={editMessage}
                     editMessageRevision={editMessageRevision}
                     editActiveMentions={editActiveMentions}
@@ -945,11 +970,14 @@ const ConversationView: FC<Props> = ({
               as={LiveRegionElement.P}
               className={mergeClasses(
                 'dial-small-text text-center text-secondary',
-                isSelectedModelHidden && 'pb-2',
+                (isSelectedModelHidden || isProjectSelectionUnavailable) &&
+                  'pb-2',
               )}
             >
-              {isSelectedModelHidden &&
-                t(ConversationI18nKeys.ModelUnavailableNotice)}
+              {isProjectSelectionUnavailable
+                ? t(ConversationI18nKeys.ProjectModelUnavailableNotice)
+                : isSelectedModelHidden &&
+                  t(ConversationI18nKeys.ModelUnavailableNotice)}
             </LiveRegion>
             <Suspense fallback={null}>
               <ConversationInput
@@ -983,7 +1011,8 @@ const ConversationView: FC<Props> = ({
                 isSendDisabled={
                   isDisabledSendEnabled ||
                   isSkillUnsupported ||
-                  isSelectedModelHidden
+                  isSelectedModelHidden ||
+                  isProjectGenerationDisabled
                 }
                 isInputDisabled={isInputDisabled}
                 modelSelectorLabels={modelSelectorLabels}

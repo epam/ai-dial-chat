@@ -71,7 +71,7 @@ export const filterPinnedProjects = (
       matchesSearch(item, searchQuery),
     );
     if (conversations.length > 0) {
-      visible.push({ ...project, conversations, hasMore: false });
+      visible.push({ ...project, conversations });
     }
   }
   return visible;

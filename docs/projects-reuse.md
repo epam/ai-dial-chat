@@ -6,6 +6,12 @@ requests and data hooks. The host owns routing, feature gating, i18n,
 notifications, pins and the configured generated client. Import UI Kit
 base/theme styles once at the host root.
 
+In the conversation sidebar, DIAL Chat requests the full pinned-project chat
+snapshot and passes a per-project `ConversationGroupLimit` to the panel. Show
+more / Show less reveals or shortens that list in place using the same footer
+and gradient fade as regular chats. The preview keeps the active chat visible,
+and search reaches the full snapshot. Toggling does not open the project page.
+
 ## What each package provides
 
 | Concern                                                   | Package and export                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -125,6 +131,24 @@ toast over the shared `useSkillFileSystemPicker`). On create and edit the host
 passes the configured count and the number of retained and staged files to the
 file manager. The picker compares known file sizes with the remaining capacity
 before starting downloads and enforces the same byte limits on the response streams.
+
+Project agent selection is also host-owned. DIAL Chat keeps models and the Models
+tab available, while the Agents section only offers Quick Apps, classified by
+their application schema. Custom Apps, Code Apps and other application schemas
+are filtered from the input, favorites, pinned/current selection and full picker
+catalog before results and filter choices are built. An incompatible application
+selected globally is not shown or sent in a new project chat; models remain
+selectable and ordinary chat pickers keep all their supported deployments.
+The same filter applies inside an open project chat, including a chat selected
+from the sidebar. The conversation view uses the full route id (falling back to
+the stored id) to recognize the project, and filters both the input's deployment
+list and its picker overlay/catalog. Switching to a regular chat clears that
+restriction; fixed-model application previews are unchanged.
+The app's conversation-handler adapter enforces the same eligibility before
+sending, regenerating, submitting an edit or activating a starter, including a
+pending starter confirmation. Non-generating actions remain available. A new
+project chat without a compatible selection cannot send even when its selector
+is hidden; a rejected send preserves the draft and attachments.
 
 For owner access revocation, pass `ProjectView.onRevokeAccess` and translate
 `labels.revokeAccessLabel`. The pinned menu exposes

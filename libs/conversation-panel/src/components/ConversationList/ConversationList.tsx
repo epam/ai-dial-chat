@@ -54,6 +54,7 @@ import {
 import {
   focusGroupFooter,
   getGroupFooterKey,
+  getFooterFocusState,
 } from '../../utils/group-footer-focus';
 import panelStyles from '../ConversationPanel/ConversationPanel.module.scss';
 import { RowRenderer } from '../RowRenderer/RowRenderer';
@@ -109,8 +110,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       draftLabel,
       showMoreLabel,
       showLessLabel,
-      seeAllLabel,
-      seeAllAriaLabel,
       expandProjectLabel,
       collapseProjectLabel,
     } = labels;
@@ -118,7 +117,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       projects: pinnedProjectGroups,
       onSelectProject,
       onSelectConversation: onSelectPinnedProjectConversation,
-      onSeeAll,
       onToggleProject,
       getActions: getProjectActions,
       onActionMenuOpen: onProjectActionMenuOpen,
@@ -394,11 +392,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       [projectIdByConversationId, onSelectPinnedProjectConversation],
     );
 
-    const handleSeeAll = useCallback(
-      (projectId: string) => onSeeAll?.(projectId),
-      [onSeeAll],
-    );
-
     const pinnedItems = useMemo(
       () => filteredItems.filter((item) => item.isPinned),
       [filteredItems],
@@ -514,6 +507,8 @@ export const ConversationList: FC<ConversationListProps> = memo(
               ...buildProjectRows(
                 project,
                 isProjectExpanded(project, searchQuery),
+                searchQuery,
+                activeConversationId,
               ),
             );
           }
@@ -551,6 +546,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
       pinnedProjectsLoadingCount,
       pinnedPlaceholderClassName,
       expandedGroups,
+      activeConversationId,
       searchQuery,
       groupLimits,
       pastLimitConversationId,
@@ -573,14 +569,12 @@ export const ConversationList: FC<ConversationListProps> = memo(
         const groupKey = getGroupFooterKey(event.target);
         if (groupKey == null) return;
         const footer = virtualRows.find(
-          (row) =>
-            row.kind === VirtualRowKind.GroupFooter &&
-            row.groupKey === groupKey,
+          (row) => getFooterFocusState(row)?.groupKey === groupKey,
         );
-        footerFocusRef.current =
-          footer?.kind === VirtualRowKind.GroupFooter
-            ? { groupKey, wasLimited: footer.isLimited }
-            : null;
+        const footerState = footer && getFooterFocusState(footer);
+        footerFocusRef.current = footerState
+          ? { groupKey, wasLimited: footerState.isLimited }
+          : null;
       },
       [virtualRows],
     );
@@ -593,15 +587,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
       const pending = footerFocusRef.current;
       if (pending == null) return;
       const index = virtualRows.findIndex(
-        (row) =>
-          row.kind === VirtualRowKind.GroupFooter &&
-          row.groupKey === pending.groupKey,
+        (row) => getFooterFocusState(row)?.groupKey === pending.groupKey,
       );
       const footer = index < 0 ? undefined : virtualRows[index];
-      if (
-        footer?.kind === VirtualRowKind.GroupFooter &&
-        footer.isLimited === pending.wasLimited
-      ) {
+      const footerState = footer && getFooterFocusState(footer);
+      if (footerState && footerState.isLimited === pending.wasLimited) {
         /* The host has not flipped `isLimited` yet; wait for the render that does. */
         return;
       }
@@ -663,14 +653,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
         activeProjectId,
         onSelectProject: handleSelectProject,
         onSelectProjectConversation: handleSelectProjectConversation,
-        onSeeAll: handleSeeAll,
         onToggleProject,
         getProjectActions,
         onProjectActionMenuOpen,
         showMoreLabel,
         showLessLabel,
-        seeAllLabel,
-        seeAllAriaLabel,
         expandProjectLabel,
         collapseProjectLabel,
         rowVariant,
@@ -707,14 +694,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
         activeProjectId,
         handleSelectProject,
         handleSelectProjectConversation,
-        handleSeeAll,
         onToggleProject,
         getProjectActions,
         onProjectActionMenuOpen,
         showMoreLabel,
         showLessLabel,
-        seeAllLabel,
-        seeAllAriaLabel,
         expandProjectLabel,
         collapseProjectLabel,
         rowVariant,

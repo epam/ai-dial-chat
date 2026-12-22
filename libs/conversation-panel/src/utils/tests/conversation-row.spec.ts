@@ -101,7 +101,6 @@ describe('getRowHeight', () => {
       id: 'p1',
       name: 'Support',
       conversations: [],
-      hasMore: false,
     };
     const rows: RowRendererData['rows'] = [
       {
@@ -227,21 +226,54 @@ describe('buildProjectRows', () => {
     conversations: [
       { id: 'c1', title: 'Weekly summary' },
       { id: 'c2', title: 'Billing reply' },
+      { id: 'c3', title: 'Older chat' },
     ],
-    hasMore: true,
+    groupLimit: { limit: 2, isLimited: true, onToggle: vi.fn() },
   };
 
-  it('returns the project row, its chats and See all while expanded', () => {
+  it('returns the project row, its shown chats and preview footer while expanded', () => {
     expect(buildProjectRows(project, true).map((row) => row.kind)).toEqual([
       VirtualRowKind.Project,
       VirtualRowKind.ProjectConversation,
       VirtualRowKind.ProjectConversation,
-      VirtualRowKind.ProjectSeeAll,
+      VirtualRowKind.ProjectFooter,
     ]);
   });
 
   it('expands by default', () => {
     expect(buildProjectRows(project)).toHaveLength(4);
+  });
+
+  it('uses the same group limit for project previews, search and active-chat preservation', () => {
+    const onToggle = vi.fn();
+    const limited = {
+      ...project,
+      conversations: Array.from({ length: 4 }, (_, index) => ({
+        id: `c${index + 1}`,
+        title: `Chat ${index + 1}`,
+      })),
+      groupLimit: { limit: 2, isLimited: true, onToggle },
+    };
+    const rows = buildProjectRows(limited, true);
+    expect(rows).toHaveLength(4);
+    expect(rows.at(-1)).toMatchObject({
+      isLimited: true,
+      isFaded: true,
+      onToggle,
+    });
+    expect(
+      buildProjectRows(
+        { ...limited, groupLimit: { ...limited.groupLimit, isLimited: false } },
+        true,
+      ),
+    ).toHaveLength(6);
+    expect(buildProjectRows(limited, true, 'Chat')).toHaveLength(5);
+    const activeRows = buildProjectRows(limited, true, '', 'c4');
+    expect(activeRows).toHaveLength(5);
+    expect(activeRows.at(-1)).toMatchObject({
+      isLimited: true,
+      isFaded: false,
+    });
   });
 
   it('returns only the project row while collapsed', () => {
@@ -260,7 +292,6 @@ describe('isProjectExpanded', () => {
     id: 'p1',
     name: 'Support',
     conversations: [{ id: 'c1', title: 'Billing reply' }],
-    hasMore: false,
     isExpanded: false,
   };
 

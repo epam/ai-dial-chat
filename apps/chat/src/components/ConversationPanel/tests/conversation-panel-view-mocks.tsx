@@ -448,7 +448,6 @@ export const mockUsePinnedProjectsPanel = () => ({
           projects: [],
           onSelectProject: () => undefined,
           onSelectConversation: () => undefined,
-          onSeeAll: () => undefined,
           isLoading: true,
           loadingCount: 1,
         }

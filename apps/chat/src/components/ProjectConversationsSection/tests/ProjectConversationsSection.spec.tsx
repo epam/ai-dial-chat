@@ -1,5 +1,9 @@
-import { ResponseError } from '@epam/ai-dial-chat-api-client';
+import {
+  ResponseError,
+  type DeploymentItemDto,
+} from '@epam/ai-dial-chat-api-client';
 import { useProjectConversations } from '@epam/ai-dial-chat-hooks/project';
+import type { DeploymentItem } from '@epam/ai-dial-chat-shared';
 import { ProjectOutputs } from '@epam/ai-dial-projects';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -43,16 +47,24 @@ const { composerMenus } = vi.hoisted(() => ({
   },
 }));
 
+const { composerProps, overlayOptions } = vi.hoisted(() => ({
+  composerProps: vi.fn(),
+  overlayOptions: vi.fn(),
+}));
+
 vi.mock('../../../hooks/conversation/useComposerMenus', () => ({
   useComposerMenus: () => composerMenus,
 }));
 vi.mock('../../../context/DeploymentsContext');
 vi.mock('../../../context/NotificationContext');
 vi.mock('../../DeploymentSelector/useDeploymentSelectorOverlay', () => ({
-  useDeploymentSelectorOverlay: () => ({
-    renderOverlay: () => null,
-    catalogModal: null,
-  }),
+  useDeploymentSelectorOverlay: (options: unknown) => {
+    overlayOptions(options);
+    return {
+      renderOverlay: () => null,
+      catalogModal: null,
+    };
+  },
 }));
 vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => ({
   ...(await importOriginal<
@@ -69,6 +81,7 @@ vi.mock('../../NewConversationComposer/NewConversationComposer', () => ({
   default: ({
     placeholder,
     onCreateConversation,
+    ...props
   }: {
     placeholder: string;
     onCreateConversation: (
@@ -76,19 +89,24 @@ vi.mock('../../NewConversationComposer/NewConversationComposer', () => ({
       attachments: unknown[],
       settings: Record<string, unknown>,
     ) => Promise<void>;
-  }) => (
-    <button
-      type="button"
-      onClick={() => {
-        onCreateConversation('Draft an article', [], {
-          systemPrompt: 'Be brief',
-          temperature: 0.5,
-        }).catch(() => undefined);
-      }}
-    >
-      {placeholder}
-    </button>
-  ),
+    deployments: DeploymentItem[];
+    selectedDeploymentId: string | null;
+  }) => {
+    composerProps(props);
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onCreateConversation('Draft an article', [], {
+            systemPrompt: 'Be brief',
+            temperature: 0.5,
+          }).catch(() => undefined);
+        }}
+      >
+        {placeholder}
+      </button>
+    );
+  },
 }));
 vi.mock('../../../server-api/project-conversations.api', () => ({
   listProjectConversations: vi.fn(),
@@ -151,6 +169,13 @@ describe('ProjectConversationsSection', () => {
     );
     vi.mocked(useDeployments).mockReturnValue(
       createDeploymentsContextValue({
+        items: [
+          {
+            id: 'gpt-4o',
+            displayName: 'GPT-4o',
+            type: 'model',
+          },
+        ],
         selectedItemId: 'gpt-4o',
         restoreDefaultSelection,
       }),
@@ -165,6 +190,89 @@ describe('ProjectConversationsSection', () => {
         },
       ],
     });
+  });
+
+  it('keeps models available and only offers Quick Apps as agents in the input and picker overlay', () => {
+    const model: DeploymentItemDto = {
+      id: 'model',
+      displayName: 'Model',
+      type: 'model',
+    };
+    const quickApp: DeploymentItemDto = {
+      id: 'quick-app',
+      displayName: 'Quick App',
+      type: 'application',
+      applicationTypeSchemaId: 'schema-1',
+    };
+    const customApp: DeploymentItemDto = {
+      id: 'custom-app',
+      type: 'application',
+      displayName: 'Custom App',
+    };
+    const codeApp: DeploymentItemDto = {
+      id: 'code-app',
+      type: 'application',
+      displayName: 'Code App',
+      applicationTypeSchemaId: 'custom_app',
+    };
+    vi.mocked(useDeployments).mockReturnValue(
+      createDeploymentsContextValue({
+        items: [model, quickApp, customApp, codeApp],
+        schemas: [{ id: 'schema-1', displayName: 'Quick app 2.0' }],
+        selectedItemId: 'quick-app',
+        restoreDefaultSelection,
+      }),
+    );
+
+    renderSection();
+
+    expect(composerProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        deployments: [
+          expect.objectContaining({ id: 'model' }),
+          expect.objectContaining({ id: 'quick-app' }),
+        ],
+        selectedDeploymentId: 'quick-app',
+      }),
+    );
+    const deploymentFilter =
+      overlayOptions.mock.lastCall?.[0]?.deploymentFilter;
+    expect(deploymentFilter?.(model)).toBe(true);
+    expect(overlayOptions.mock.lastCall?.[0]?.visibleTypes).toBeUndefined();
+    expect(deploymentFilter?.(quickApp)).toBe(true);
+    expect(deploymentFilter?.(customApp)).toBe(false);
+    expect(deploymentFilter?.(codeApp)).toBe(false);
+  });
+
+  it('does not send with an incompatible global selection', async () => {
+    vi.mocked(useDeployments).mockReturnValue(
+      createDeploymentsContextValue({
+        items: [
+          { id: 'custom-app', type: 'application', displayName: 'Custom App' },
+          {
+            id: 'other-model',
+            displayName: 'Other Model',
+            type: 'model',
+            reference: 'custom-app',
+          },
+        ],
+        selectedItemId: 'custom-app',
+        restoreDefaultSelection,
+      }),
+    );
+    renderSection();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: ChatI18nKeys.Placeholder }),
+    );
+
+    expect(composerProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        deployments: [expect.objectContaining({ id: 'other-model' })],
+        selectedDeploymentId: null,
+      }),
+    );
+    expect(createProjectConversation).not.toHaveBeenCalled();
   });
 
   it('renders the last-used time from the listed chat metadata', async () => {
