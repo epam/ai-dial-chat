@@ -1,22 +1,17 @@
 import { existsSync } from 'node:fs';
-import {
-  Controller,
-  Module,
-  Post,
-  UploadedFile,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Controller, Module, Post, UseInterceptors } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { UploadedDiskFile } from '../../../http';
 import { SkillArchiveUploadInterceptor } from '../skill-archive-upload.interceptor';
 
 @Controller()
 class TestController {
   @Post('upload')
   @UseInterceptors(SkillArchiveUploadInterceptor)
-  upload(@UploadedFile() file: Express.Multer.File | undefined): {
+  upload(@UploadedDiskFile() file: UploadedDiskFile | undefined): {
     path?: string;
   } {
     return { path: file?.path };

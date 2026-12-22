@@ -20,9 +20,19 @@ import {
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { Public } from '../common/decorators/public.decorator';
 import type { EnvironmentVariables } from '../config/environment.config';
+import {
+  endResponse,
+  expireResponseCookie,
+  redirectResponse,
+  sendResponseBody,
+  setResponseCookie,
+  setResponseHeader,
+  setResponseStatus,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import {
   ProviderInfoDto,
   UserProfileDto,
@@ -121,17 +131,22 @@ export class AuthController {
   async login(
     @Param() params: ProviderIdParamDto,
     @Query() query: LoginQueryDto,
-    @Res() res: Response,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const result = await this.loginService.startLogin({
       providerId: params.providerId,
       callbackUrl: query.callbackUrl,
     });
 
-    res.cookie(getTransactionCookieName(this.config), result.transactionToken, {
-      ...getCookieOptions(this.config),
-      maxAge: result.transactionCookieMaxAge,
-    });
+    setResponseCookie(
+      res,
+      getTransactionCookieName(this.config),
+      result.transactionToken,
+      {
+        ...getCookieOptions(this.config),
+        maxAge: result.transactionCookieMaxAge,
+      },
+    );
     /*
      * Counted only once the redirect is actually issued, so this is "the BFF started a
      * login" and not "someone requested the login route". A request for an unconfigured
@@ -141,7 +156,7 @@ export class AuthController {
     authLoginStarted.add(1, {
       [AUTH_PROVIDER_ATTRIBUTE]: resolveAuthProvider(params.providerId),
     });
-    res.redirect(result.authorizationUrl);
+    redirectResponse(res, result.authorizationUrl);
   }
 
   @Get('callback/:providerId')
@@ -162,8 +177,8 @@ export class AuthController {
   async callback(
     @Param() params: ProviderIdParamDto,
     @Query() query: AuthCallbackQueryDto,
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
   ): Promise<void> {
     const startedAt = process.hrtime.bigint();
     const provider = resolveAuthProvider(params.providerId);
@@ -189,15 +204,15 @@ export class AuthController {
   private async processCallback(
     params: ProviderIdParamDto,
     query: AuthCallbackQueryDto,
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
   ): Promise<void> {
-    const cookies = req.cookies as Record<string, string> | undefined;
+    const cookies = req.cookies;
     const result = await this.callbackService.completeCallback({
       providerId: params.providerId,
       query,
       cookies,
-      request: req,
+      requestUrl: req.url,
     });
 
     setCookieValue(
@@ -210,12 +225,13 @@ export class AuthController {
       },
       cookies,
     );
-    res.cookie(getTransactionCookieName(this.config), '', {
-      ...getCookieOptions(this.config),
-      maxAge: 0,
-    });
+    expireResponseCookie(
+      res,
+      getTransactionCookieName(this.config),
+      getCookieOptions(this.config),
+    );
 
-    res.redirect(result.redirectUrl);
+    redirectResponse(res, result.redirectUrl);
   }
 
   @Post('logout')
@@ -227,9 +243,12 @@ export class AuthController {
     description:
       'No-op success for a header-authenticated caller (no session to clear)',
   })
-  async logout(@Req() req: Request, @Res() res: Response): Promise<void> {
+  async logout(
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
+  ): Promise<void> {
     const cookieName = getSessionCookieName(this.config);
-    const requestCookies = req.cookies as Record<string, string> | undefined;
+    const requestCookies = req.cookies;
     const result = await this.logoutService.logout(
       {
         headers: req.headers,
@@ -245,10 +264,11 @@ export class AuthController {
     );
     /* A header-authenticated caller gets a plain no-op success, not the cookie/redirect flow. */
     if (result.outcome === AuthLogoutOutcome.HeaderNoop) {
-      res.status(200).send();
+      setResponseStatus(res, 200);
+      endResponse(res);
       return;
     }
-    res.redirect(result.redirectUrl);
+    redirectResponse(res, result.redirectUrl);
   }
 
   @Get('me')
@@ -262,12 +282,12 @@ export class AuthController {
   })
   @ApiResponse({ status: 401, description: 'No valid session' })
   getCurrentUser(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
   ) {
     const user = req.user as SessionUser;
     if (req.authSource === AuthSource.Cookie && user.csrf) {
-      res.setHeader('X-CSRF-Token', user.csrf);
+      setResponseHeader(res, 'X-CSRF-Token', user.csrf);
     }
     const pictureUrl = user.hasInlinePicture
       ? getCurrentUserPictureUrl(user)
@@ -310,7 +330,10 @@ export class AuthController {
     status: 502,
     description: 'The identity provider UserInfo lookup failed',
   })
-  async getCurrentUserPicture(@Req() req: Request, @Res() res: Response) {
+  async getCurrentUserPicture(
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
+  ) {
     const user = req.user as SessionUser;
     if (!user.hasInlinePicture) {
       throw new NotFoundException('No profile picture');
@@ -333,8 +356,8 @@ export class AuthController {
       throw new NotFoundException('No profile picture');
     }
 
-    res.setHeader('Content-Type', picture.contentType);
-    res.setHeader('Cache-Control', 'private, max-age=3600');
-    res.send(picture.data);
+    setResponseHeader(res, 'Content-Type', picture.contentType);
+    setResponseHeader(res, 'Cache-Control', 'private, max-age=3600');
+    sendResponseBody(res, picture.data);
   }
 }

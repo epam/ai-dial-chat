@@ -17,9 +17,6 @@ export const resolveSigninInterruptLabels = (
 ): ResolvedSigninInterruptLabels => ({
   consentTitle: (name) => `${name} wants access to your data`,
   multipleRequestsTitle: (count) => `${count} requests need your answer`,
-  accessAll: 'Access to all your data in DIAL with your rights',
-  accessReadOnly: 'Read only',
-  accessAdminRights: 'Including administrator rights',
   originOwn: 'Your application',
   originPublished: 'Published application',
   originAdmin: 'From administrators',

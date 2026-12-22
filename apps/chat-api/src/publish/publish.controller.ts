@@ -10,7 +10,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
@@ -21,6 +20,7 @@ import {
   getUserDisplayName,
   resolveDisplayAuthor,
 } from '../common/utils/user-display-name';
+import { type HttpRequest } from '../http';
 import { CatalogEntityParamsDto } from './dto/catalog-entity-params.dto';
 import { CopyCatalogEntityToOrgUnitDto } from './dto/copy-catalog-entity-to-org-unit.dto';
 import { OrgUnitCopyErrorDto } from './dto/org-unit-copy-error.dto';
@@ -109,7 +109,7 @@ export class PublishController {
       'The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)',
   })
   async publish(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
     @Body()
     {
@@ -175,7 +175,7 @@ export class PublishController {
       'DIAL Core is unavailable or timed out, or the session user bucket could not be resolved because DIAL Core is unavailable',
   })
   getPublishTarget(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
     @Query() { folderPath, version }: PublishTargetCheckQueryDto,
   ): Promise<PublishTargetCheckDto> {
@@ -249,7 +249,7 @@ export class PublishController {
     description: 'DIAL Core is unavailable or timed out',
   })
   copyToOrgUnit(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
     @Body() body: CopyCatalogEntityToOrgUnitDto,
   ): Promise<ResourceIdResponseDto> {
@@ -317,7 +317,7 @@ export class PublishController {
       'The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)',
   })
   unpublish(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
     @Body() { folderPath, version }: UnpublishCatalogEntityDto,
   ): Promise<UnpublishResultDto> {
@@ -368,7 +368,7 @@ export class PublishController {
       'The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)',
   })
   async getCatalogUnpublishAccess(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
   ): Promise<UnpublishAccessDto> {
     return {
@@ -413,7 +413,7 @@ export class PublishController {
     description: 'DIAL Core is unavailable or timed out',
   })
   getPublishHistory(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
   ): Promise<PublishHistoryEntryDto[]> {
     const { at, bucket } = req.user as SessionUser;
@@ -465,7 +465,7 @@ export class PublishController {
     description: 'DIAL Core is unavailable or timed out',
   })
   getCatalogVersionStatuses(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
   ): Promise<VersionStatusEntryDto[]> {
     const { sub, at, bucket } = req.user as SessionUser;

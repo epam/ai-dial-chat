@@ -285,6 +285,37 @@ describe('AuthController (integration)', () => {
       expect(Buffer.from(picture.body)).toEqual(INLINE_PICTURE_BYTES);
     });
 
+    it('serves the inline picture with complete-body parity: bytes, Content-Length, ETag and a 304 on revalidation', async () => {
+      MOCK_CLIENT.userinfo.mockResolvedValue({
+        sub: 'user-1',
+        picture: INLINE_PICTURE,
+      });
+      const { body, sessionCookies } = await loginAndGetProfile();
+      const pictureUrl = body['pictureUrl'] as string;
+
+      const first = await request(app.getHttpServer())
+        .get(pictureUrl)
+        .set('Cookie', sessionCookies)
+        .expect(200);
+
+      expect(Buffer.from(first.body)).toEqual(INLINE_PICTURE_BYTES);
+      expect(first.headers['content-type']).toBe('image/jpeg');
+      expect(first.headers['content-length']).toBe(
+        String(INLINE_PICTURE_BYTES.length),
+      );
+      expect(first.headers['cache-control']).toBe('private, max-age=3600');
+      expect(first.headers['etag']).toBeTruthy();
+
+      const second = await request(app.getHttpServer())
+        .get(pictureUrl)
+        .set('Cookie', sessionCookies)
+        .set('If-None-Match', first.headers['etag'])
+        .expect(304);
+
+      expect(second.headers['etag']).toBe(first.headers['etag']);
+      expect(second.headers['cache-control']).toBe('private, max-age=3600');
+    });
+
     it('advertises a different inline pictureUrl per user so a cached image is not shown to the next user (#9890)', async () => {
       MOCK_CLIENT.userinfo.mockResolvedValue({
         sub: 'user-1',

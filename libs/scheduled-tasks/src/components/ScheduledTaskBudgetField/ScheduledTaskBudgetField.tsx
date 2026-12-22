@@ -44,7 +44,7 @@ interface ScheduledTaskBudgetFieldProps {
   disabled?: boolean;
 }
 
-/** The form's Budget field: a selector whose first option is Default, a read-only value for one budget, or a placeholder bar while the host loads. */
+/** The form's Budget field: a selector whose first option is Default or a read-only value for one budget, each behind a placeholder bar while the host loads. */
 export const ScheduledTaskBudgetField: FC<ScheduledTaskBudgetFieldProps> = ({
   id,
   budget,
@@ -91,36 +91,17 @@ export const ScheduledTaskBudgetField: FC<ScheduledTaskBudgetFieldProps> = ({
     [budget.options, defaultOption, labelStyle],
   );
 
-  if (budget.isReadOnly && !budget.isLoading) {
-    return (
-      <div className="flex min-w-0 flex-col gap-1">
-        <Label id={labelId} label={fieldLabel} />
-        <div
-          role="group"
-          aria-labelledby={labelId}
-          className={mergeClasses(
-            'py-2',
-            classNames?.readOnlyValueClassName ?? 'dial-small-text',
-          )}
-        >
-          <BudgetValueLabel
-            value={value ?? null}
-            options={budget.options}
-            defaultOption={defaultOption}
-            {...labelStyle}
-          />
-        </div>
-      </div>
-    );
-  }
-
   const selection = getBudgetSelectValue(value, budget.options, true);
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {showPlaceholder && (
         <>
-          <Label id={labelId} label={fieldLabel} required />
+          <Label
+            id={labelId}
+            label={fieldLabel}
+            required={!budget.isReadOnly}
+          />
           {/* The field's own height (the kit's standard 40px) is held by the bar's slot until the host answers. */}
           <SkeletonShimmer
             label={
@@ -145,17 +126,38 @@ export const ScheduledTaskBudgetField: FC<ScheduledTaskBudgetFieldProps> = ({
       )}
       {showContent && (
         <div className={contentClassName}>
-          <Select
-            id={id}
-            labelProps={{ label: fieldLabel, required: true }}
-            options={options}
-            value={selection.value}
-            customSelectedValue={selection.customSelectedValue}
-            onChange={(next) => onChange(toBudgetId(next as string))}
-            disabled={disabled}
-            invalid={Boolean(error)}
-            error={error}
-          />
+          {budget.isReadOnly ? (
+            <div className="flex min-w-0 flex-col gap-1">
+              <Label id={labelId} label={fieldLabel} />
+              <div
+                role="group"
+                aria-labelledby={labelId}
+                className={mergeClasses(
+                  'py-2',
+                  classNames?.readOnlyValueClassName ?? 'dial-small-text',
+                )}
+              >
+                <BudgetValueLabel
+                  value={value ?? null}
+                  options={budget.options}
+                  defaultOption={defaultOption}
+                  {...labelStyle}
+                />
+              </div>
+            </div>
+          ) : (
+            <Select
+              id={id}
+              labelProps={{ label: fieldLabel, required: true }}
+              options={options}
+              value={selection.value}
+              customSelectedValue={selection.customSelectedValue}
+              onChange={(next) => onChange(toBudgetId(next as string))}
+              disabled={disabled}
+              invalid={Boolean(error)}
+              error={error}
+            />
+          )}
         </div>
       )}
     </div>

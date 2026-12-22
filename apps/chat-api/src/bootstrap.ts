@@ -12,13 +12,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
 import { useContainer } from 'class-validator';
 import cookieParser from 'cookie-parser';
-import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import 'reflect-metadata';
 import { AppModule } from './app/app.module';
 import { createResponseCompressionMiddleware } from './app/response-compression';
 import { createFrontendMiddleware } from './app/static-assets';
-import { clearLegacyCookies } from './auth/cookies/cookie-options';
 import { TraceparentErrorFilter } from './common/filters/traceparent-error.filter';
 import { createGlobalValidationPipe } from './common/pipes/global-validation.pipe';
 import { configureHttpServerTimeouts } from './common/utils/http-server-timeouts';
@@ -33,6 +31,10 @@ import {
 } from './config/csp';
 import { EnvironmentVariables } from './config/environment.config';
 import { resolveLogLevels } from './config/log-levels';
+import {
+  createLegacyCookieMiddleware,
+  createPermissionsPolicyMiddleware,
+} from './http/express/middleware';
 import { configureProxyAgents } from './net/proxy-agent.setup';
 import { createOpenApiDocument } from './openapi/openapi.config';
 import { attachHttpLifecycleListener } from './telemetry/http-lifecycle-listener';
@@ -88,10 +90,7 @@ async function bootstrap() {
      static assets pass through as they are (`response-compression.ts`). */
   app.use(createResponseCompressionMiddleware());
   app.use(cookieParser());
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    clearLegacyCookies(req, res, configService);
-    next();
-  });
+  app.use(createLegacyCookieMiddleware(configService));
   app.use(traceparentMiddleware);
   app.useGlobalFilters(new TraceparentErrorFilter());
 
@@ -134,10 +133,7 @@ async function bootstrap() {
   const permissionsPolicyHeader = buildPermissionsPolicyHeader(
     allowedIframeOrigins ?? [],
   );
-  app.use((_req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('Permissions-Policy', permissionsPolicyHeader);
-    next();
-  });
+  app.use(createPermissionsPolicyMiddleware(permissionsPolicyHeader));
 
   app.useGlobalPipes(createGlobalValidationPipe());
   const globalPrefix = configService.get('API_PREFIX', { infer: true });

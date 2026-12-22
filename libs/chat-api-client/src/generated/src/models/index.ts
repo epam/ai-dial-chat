@@ -1946,6 +1946,12 @@ export interface ClientConfigDto {
    */
   projectContextMaxFiles?: number;
   /**
+   * Maximum Unicode code points in project instructions for saving and refinement.
+   * @type {number}
+   * @memberof ClientConfigDto
+   */
+  projectInstructionsMaxLength?: number;
+  /**
    * Maximum bytes per skill file, including SKILL.md.
    * @type {number}
    * @memberof ClientConfigDto
@@ -9235,7 +9241,7 @@ export interface RefineTextRequestDto {
    */
   purpose: TextRefinementPurpose;
   /**
-   * Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt/project Instructions 32000.
+   * Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt Instructions 32000, project Instructions use projectInstructionsMaxLength (default 32000, maximum 100000).
    * @type {string}
    * @memberof RefineTextRequestDto
    */
@@ -12954,6 +12960,22 @@ export interface UsageSessionsDailyEntryDto {
    */
   durationMs: number;
 }
+
+/**
+ *
+ * @export
+ */
+export const UsageSessionsSort = {
+  LatestDesc: 'latest_desc',
+  LatestAsc: 'latest_asc',
+  SpendDesc: 'spend_desc',
+  SpendAsc: 'spend_asc',
+  RequestsDesc: 'requests_desc',
+  RequestsAsc: 'requests_asc',
+} as const;
+export type UsageSessionsSort =
+  (typeof UsageSessionsSort)[keyof typeof UsageSessionsSort];
+
 /**
  *
  * @export
@@ -13526,7 +13548,7 @@ export interface UserUsageHistoryResponseDto {
  */
 export interface UserUsageSessionsResponseDto {
   /**
-   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, `daily`, `sessions` and `truncated` are present (and `budget` when the request named one). `false`: only `reason` is present.
+   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `sessions` and `truncated` are present; `totals`, `withoutSession` and `daily` on a first page (a request without `cursor`); `nextCursor` when `truncated` is `true`; and `budget` when the request named one. `false`: only `reason` is present.
    * @type {boolean}
    * @memberof UserUsageSessionsResponseDto
    */
@@ -13556,35 +13578,41 @@ export interface UserUsageSessionsResponseDto {
    */
   currency?: string;
   /**
-   * Present only when `available` is `true`. Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.
    * @type {UsageSessionsTotalsDto}
    * @memberof UserUsageSessionsResponseDto
    */
   totals?: UsageSessionsTotalsDto;
   /**
-   * Present only when `available` is `true`. The counted model calls of the window that no session lists, so a client can say what the list leaves out.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). The counted model calls of the window that no session lists, so a client can say what the list leaves out.
    * @type {UsageSessionsWithoutSessionDto}
    * @memberof UserUsageSessionsResponseDto
    */
   withoutSession?: UsageSessionsWithoutSessionDto;
   /**
-   * Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.
    * @type {Array<UsageSessionsDailyEntryDto>}
    * @memberof UserUsageSessionsResponseDto
    */
   daily?: Array<UsageSessionsDailyEntryDto>;
   /**
-   * Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.
+   * Present only when `available` is `true`. At most `limit` sessions (100 by default) of the whole window in the order of `sort`: by default the latest `lastRequestAt` first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search, title filter or offset: read `truncated` to know whether the page is partial.
    * @type {Array<UsageSessionEntryDto>}
    * @memberof UserUsageSessionsResponseDto
    */
   sessions?: Array<UsageSessionEntryDto>;
   /**
-   * Present only when `available` is `true`. Whether the window has more sessions than `sessions` lists; `totals` and `daily` always cover them all.
+   * Present only when `available` is `true`. Whether the window has more sessions after `sessions` in the order of `sort`; the first page's `totals` and `daily` cover them all.
    * @type {boolean}
    * @memberof UserUsageSessionsResponseDto
    */
   truncated?: boolean;
+  /**
+   * Present when `truncated` is `true`, unless the cursor would be longer than 8192 characters: the last listed session id takes about 6000 bytes of its UTF-8 (fewer where JSON escapes a character). Send it back as `cursor`, with the same `period` or `date`, budget and `sort`, to read the page after this one. Opaque: it keeps the first page's window end, so every later page reads the same window. A walk lists every session of a window that no longer changes. While calls still arrive on the sessions rollup, a session whose key changes moves: in a descending sort it moves in front of the cursor and is skipped for the rest of the walk, in an ascending sort it can be listed twice. Key sessions by `id`, and read the first page again when the walk must be complete. A week or month that rolls over ends the walk (`400`).
+   * @type {string}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  nextCursor?: string;
 }
 
 /**

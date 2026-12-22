@@ -976,7 +976,7 @@ While titles are pending, the panel SHALL distinguish a provisional empty search
 
 ### Requirement: Hovering a row's actions trigger keeps the row highlight
 
-The ⋮ trigger of a conversation, project or See all row is a sibling of the row's button, so the highlight SHALL follow the row (`li`), not the button. While the pointer is over the trigger:
+The ⋮ trigger of a conversation or project row is a sibling of the row's button, so the highlight SHALL follow the row (`li`), not the button. See all rows have no actions trigger. While the pointer is over a trigger:
 
 - the row keeps the hover highlight (`--cp-item-hover`), except an active row or a row whose menu is open, which keep their active highlight (`--cp-item-active`);
 - the trigger itself gets a round background (`--cp-trigger-bg`) and the accent icon color (`--cp-trigger-icon`), the same look it has while its menu is open.
@@ -1045,9 +1045,9 @@ interface PinnedProjects {
   onSelectConversation: (conversationId: string, projectId: string) => void;
   /** Called when a See all row is activated. */
   onSeeAll: (projectId: string) => void;
-  /** Builds the ⋮ actions of a project row and of its See all row; no trigger renders when absent or empty. */
+  /** Builds the ⋮ actions of a project row; no trigger renders when absent or empty. */
   getActions?: (project: PinnedProjectGroup) => DropdownItem[];
-  /** Called when the ⋮ menu of a project row or of its See all row opens; receives the trigger button. */
+  /** Called when the ⋮ menu of a project row opens; receives the trigger button. */
   onActionMenuOpen?: (
     project: PinnedProjectGroup,
     trigger: HTMLButtonElement,
@@ -1063,7 +1063,7 @@ interface PinnedProjects {
 
 1. **Project row.** It has the project icon (default Tabler `IconBriefcase`, 16px glyph in the 24px slot, `aria-hidden`, `DIAL_KIT_ICON_STROKE`, in the `textSecondary` color), the name truncated through `Highlight`, and the ⋮ trigger when `getActions` returns items.
 2. **One nested row per conversation.** By default it is an `Indicator` row (status point, title, `aria-current` when it matches `activeConversationId`) without a ⋮ trigger. With `conversationRowVariant: ConversationRowVariant.Avatar` it is the panel's own `Avatar` row instead — the deployment avatar or `leadingIcon`, the title, and the trailing unread dot — still without a ⋮ trigger or drag, and with the same indent and guide line.
-3. **A See all row, when `hasMore` is set.** Its visible text is `labels.seeAllLabel` (default `'See all'`) in the `textSecondary` color, and its accessible name is `labels.seeAllAriaLabel(name)` (default `` `See all chats in ${name}` ``). It shows the project's ⋮ trigger when `getActions` returns items: the same items and the same `onActionMenuOpen` as the project row, per the Figma frame "Chat - Project - See all" (node `17:14375`).
+3. **A See all row, when `hasMore` is set.** Its visible text is `labels.seeAllLabel` (default `'See all'`) in the `textSecondary` color, and its accessible name is `labels.seeAllAriaLabel(name)` (default `` `See all chats in ${name}` ``). It SHALL be navigation-only: activating it calls `onSeeAll(project.id)`, and it SHALL NOT render an actions trigger or menu even when `getActions` returns project actions. `getActions` and `onActionMenuOpen` apply only to the project row.
 
 The Pinned header SHALL render when the section has at least one visible project or pinned conversation. Collapsing it hides the project rows too.
 
@@ -1089,7 +1089,7 @@ The Pinned header SHALL render when the section has at least one visible project
 
 **Accessibility**
 
-- The list keeps `role="list"`. Every row stays a `listitem` and a single tab stop: its link, followed by its ⋮ trigger when shown.
+- The list keeps `role="list"`. Every row stays a `listitem` with a focusable link, followed by its ⋮ trigger when shown. See all has only its link and no additional menu tab stop.
 - A project row, a nested row and a See all row SHALL each be reachable with Tab through their own `<a>`: the link SHALL NOT be rendered with `display: contents`, which a browser skips when moving focus.
 - Project rows SHALL carry `aria-level="1"`.
 - Nested and See all rows SHALL carry `aria-level="2"`, `aria-setsize` (conversations plus See all) and `aria-posinset`, so assistive technology hears the nesting and position without a roving-focus tree widget.
@@ -1110,6 +1110,12 @@ The Pinned header SHALL render when the section has at least one visible project
 
 - **WHEN** P has `hasMore: false`
 - **THEN** no See all row renders
+
+#### Scenario: See all is navigation-only even when the project has actions
+
+- **GIVEN** P has `hasMore: true` and `getActions` returns project actions
+- **WHEN** the user hovers, focuses or activates P's See all row
+- **THEN** the See all row has no actions trigger or menu, activation calls `onSeeAll(P)` once, and P's own row retains its actions menu
 
 #### Scenario: Activating rows
 

@@ -2705,12 +2705,14 @@ the catalog never looks up the current user or the application's bucket.
 
 **Resource consent.** `consentRows` defaults to `[]`. Each exported
 `SigninConsentRow` model holds `id`, `displayName`, optional `iconUrl`, the full
-`applicationId`, `origin`, `isReadOnly`, `hasAdminRights`, `isLoading`, optional
+`applicationId`, `origin`, `isLoading`, optional
 `loadErrorMessage`, `isProcessing`, `isReportRetry` and optional `errorMessage`.
 The internal memoized row receives only resolved values and callbacks; it never
 fetches data. One consent alone uses `consentTitle(name)` and Decline/Allow in the
 footer. Mixed lists and multiple consents use `multipleRequestsTitle(total)`
 and list consents after sign-ins. Sign-in-only titles and actions are unchanged.
+Consent rows show only app identity and consent actions, with no access description,
+read-only or administrator-rights notes, or empty details area after loading.
 
 Bind `onAllowConsent`, `onRefuseConsent`, `onRetryConsentLoad` and
 `onRetryConsentReport` to the host's headless actions. Load errors retry only
@@ -2721,9 +2723,14 @@ Processing disables both actions. A report retry cannot reverse the decision.
 remembering consent refusals. It is disabled while a consent is processing or
 awaiting a report retry, so it cannot reverse an in-flight grant.
 
-Only access details load behind a two-line kit skeleton, independently timed
-with `useSkeletonTiming` and crossfaded into content. Name, avatar, full id,
-origin and Decline remain real. The dialog's always-mounted `LiveRegion` sits
+The consent status check reserves no description space and draws no skeleton:
+it controls action availability rather than loading visible row content.
+Name, avatar, full id, origin and Decline remain real. Slow checks are announced
+using the kit's `useSkeletonTiming` delay without rendering a placeholder.
+It sets `minDuration: 0`, so an immediate retry starts its own announcement delay
+and a fast retry never inherits the previous check's loading announcement.
+Errors and Retry appear only after the check ends, without a minimum skeleton wait.
+The dialog's always-mounted `LiveRegion` sits
 outside the popup and announces timed loading, errors and the host's
 `statusMessage`, including after the last row closes. Actions stack on phones
 and use an inline row from 768px; identity and actions follow document direction.
@@ -2734,9 +2741,6 @@ Consent labels and their English defaults are:
 | ------------------------------ | --------------------------------------------------------------- |
 | `consentTitle(name)`           | `{{name}} wants access to your data`                            |
 | `multipleRequestsTitle(count)` | `{{count}} requests need your answer`                           |
-| `accessAll`                    | Access to all your data in DIAL with your rights                |
-| `accessReadOnly`               | Read only                                                       |
-| `accessAdminRights`            | Including administrator rights                                  |
 | `originOwn`                    | Your application                                                |
 | `originPublished`              | Published application                                           |
 | `originAdmin`                  | From administrators                                             |
@@ -2921,8 +2925,7 @@ back to generic text without it; each label defaults to its English text.
 (`--bg-layer-base`), `successText` (`--text-success`), `waitingBackground`
 (`--bg-layer-sunken`), `progressTrackBackground` (`--stroke-tertiary`) and
 `progressBarBackground` (`--text-success`) as `--cat-signin-*` custom properties
-inside the popup. `consentAccessText` sets the access text through
-`--cat-signin-consent-access-text`, defaulting to `--text-primary`. Consent rows
+inside the popup. Consent rows
 reuse the existing card, identity, hint and error color channels.
 Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 (`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`),
@@ -2931,7 +2934,6 @@ Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 heading), `waitingTitleClassName` (`'dial-body-semi-text'`, the waiting panel
 heading), `privacyClassName` (`'dial-tiny-text'`, the privacy note) and
 `progressClassName` (`'dial-tiny-text'`, the done count of the list).
-`consentAccessClassName` defaults to `'dial-small-text'`;
 `consentAvatarClassName` and `consentActionClassName` default to
 `'dial-small-semi-text'` for avatar initials and actions respectively.
 

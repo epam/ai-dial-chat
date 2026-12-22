@@ -198,8 +198,13 @@ export const Card: FC<CardProps> = ({
            * lines. `2lh` tracks whichever typography class is applied. Two
            * lines (not three) keep a two-line title plus description, topics
            * and footer inside the fixed `CARD_HEIGHT`.
+           *
+           * `overflow-clip` replaces the clamp's `overflow: hidden`: a hidden
+           * box is still a scroll container, so Tab focus on a link in a
+           * clamped-away line scrolled it and the visible lines overlapped
+           * until reload (#10434). A clipped box can't be scrolled at all.
            */
-          'line-clamp-2 min-h-[2lh]',
+          'line-clamp-2 min-h-[2lh] overflow-clip',
           'wrap-break-word',
           styles.description,
         )}

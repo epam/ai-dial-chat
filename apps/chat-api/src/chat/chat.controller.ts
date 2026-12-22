@@ -1,6 +1,5 @@
 import { Body, Controller, Headers, Post, Req } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
@@ -8,6 +7,7 @@ import {
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
+import { type HttpRequest } from '../http';
 import { ChatCompletionResponseDto } from '../openapi/openapi-response.dto';
 import { ChatService } from './chat.service';
 import { ChatCompletionDto } from './dto/chat-completion.dto';
@@ -38,7 +38,7 @@ export class ChatController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core is unreachable' })
   sendCompletion(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: ChatCompletionDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ) {

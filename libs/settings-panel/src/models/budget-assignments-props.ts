@@ -1,16 +1,7 @@
-import type { BudgetIconTint } from './budget-card-list-props';
+import type { BudgetChoice } from '@epam/ai-dial-chat-shared';
 
-/** One budget the assignment selectors offer; every value is prepared by the host. */
-export interface BudgetOption {
-  /** The budget id: the option value and what the callbacks receive. */
-  id: string;
-  /** Title of the budget. */
-  title: string;
-  /** Cost object of the budget, shown after the title in secondary text. */
-  costObject: string;
-  /** Tile colours of the budget's package icon. */
-  iconTint: BudgetIconTint;
-}
+/** One budget the assignment selectors offer (`id`, `title`, `costObject`, `iconTint`); every value is prepared by the host. Alias of the shared `BudgetChoice`. */
+export type BudgetOption = BudgetChoice;
 
 /** State of one assignment row. */
 export interface BudgetAssignmentRow {

@@ -85,7 +85,10 @@ export const FileAttachment: FC<FileAttachmentProps> = ({
       genericErrorLabel
     : '';
 
-  const { BottomIcon: Glyph, typeLabel } = getAttachmentCardState(attachment);
+  const { BottomIcon: Glyph, typeLabel } = getAttachmentCardState(
+    attachment,
+    labels,
+  );
   const isFileTypeGlyph = hasFileTypeGlyph(attachment);
 
   const canDownload = !isError && !isLoading && onDownload && !isLink;

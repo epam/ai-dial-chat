@@ -18,9 +18,10 @@ app-level wrapper in `apps/chat/src/server-api/`. The response is held by one ap
 - `defaultBudget` — the response's `defaultBudget` as received (`null` when Core sends `null`; tested with `== null`);
 - `selectedBudget` — the **Chats budget**: `chat.budget` from the user config (owned by `UserConfigContext`,
   capability `user-config-api`) when it names an entry of `budgets`, else `defaultBudget`. It is derived, not
-  stored; a stale `chat.budget` falls back to `defaultBudget`. Until both the user config and the budget list have
-  loaded, the Chats budget is pending and `selectedBudget` is `null`, so no call carries `X-DIAL-BUDGET` (capability
-  `user-budget-header-forwarding`);
+  stored; a stale `chat.budget` falls back to `defaultBudget`. Until the budget list has loaded,
+  the Chats budget is pending and `selectedBudget` is `null`, so no call carries `X-DIAL-BUDGET` (capability
+  `user-budget-header-forwarding`). `UserBudgetsProvider` mounts only after the user config has loaded, so the user
+  config is always ready here;
 - `budgetMandatory` — forwarded as received. The response's `autoBudgetSelection` is not held: no consumer
   reads it (see "Select-a-package state" in `conversation-input-usage-limit-banner`);
 - `costObject` — the response's top-level `costObject` when DIAL Core sends it (epam/ai-dial-core#2523), and
@@ -86,8 +87,8 @@ stays off. A save of `chat.budget` changes `selectedBudget` as soon as `UserConf
 
 #### Scenario: Chats budget pending
 
-- **WHEN** the budget list has loaded with `"defaultBudget": "PRJ/team-a"` and the user config has not loaded yet
-- **THEN** `selectedBudget` is `null` until the user config loads
+- **WHEN** `GET /api/v1/user/budgets` has not answered yet
+- **THEN** `selectedBudget` is `null` and `isAssignmentsPending` is `true` until the list loads
 
 ### Requirement: Package tab visibility and order
 

@@ -89,7 +89,8 @@ no DIAL Core budgets; an explicit budget in a body is checked with `UserBudgetsS
 (`400` `budgetNotHeld`).
 
 - `GET /api/v1/scheduled-tasks/budgets/tasks` returns `{ tasks: [{ id, displayName, budget }] }`, one entry per live
-  schedule, `budget: null` for Default. A schedule that cannot be read fails the request.
+  schedule, `budget: null` for Default. A schedule whose full read answers `404` was deleted while the list was read
+  and is dropped; any other read error fails the request, with no partial list. `tasks` has each schedule id once.
 - `PUT /api/v1/scheduled-tasks/budgets` takes `{ tasks: [{ id, budget }] }` (1 to 500 entries, `budget` an id or
   `null`) and rewrites only those schedules; paused ones are paused again. The answer is
   `{ updated, repauseFailed, failed }`: a task whose re-pause failed is in `updated` and `repauseFailed`, and
@@ -98,7 +99,9 @@ no DIAL Core budgets; an explicit budget in a body is checked with `UserBudgetsS
   caller does not hold answers `400` `budgetNotHeld`.
 
 "Live" means not deleted and not finished (a fired one-time task, or a recurring one whose window has closed). The
-list is read in pages of 100 by offset, schedules are read and rewritten at most 4 at a time
+list is read in pages of 100 by offset until a bare-array answer (taken once), a `next` of `null`, `offset` plus the
+page reaching `count`, or a short page, and in any case after 50 pages: that cap is logged as a warning and the
+list is then truncated. A schedule listed twice counts once. Schedules are read and rewritten at most 4 at a time
 (`mapWithConcurrency`), and a rewrite rebuilds the Scheduler body from the stored schedule with only the budget
 fields changed, `metadata` carried over unchanged and `properties.url` removed.
 
@@ -917,8 +920,9 @@ Output lands in `apps/chat-api/dist/` (and `apps/chat/dist/` for the frontend it
 serves); run it with `node apps/chat-api/dist/main.js`. `main.js` is a small CommonJS
 launcher (`apps/chat-api/launcher/main.js`) that registers the OpenTelemetry ESM loader hook and
 then imports the native ES module bundle `app.mjs`. `app.mjs` starts the OpenTelemetry SDK and
-only then loads the application chunk `bootstrap.mjs` (`src/bootstrap.ts`), so Nest, Express and
-the HTTP clients load after the SDK. Always start `main.js`. Running `app.mjs` directly boots, and packages that load Node's
+only then loads the application chunk `bootstrap.mjs` (`src/bootstrap.ts`), so Nest, its HTTP adapter and
+the HTTP clients load after the SDK. Express and its middleware are confined to `bootstrap.ts` and
+`src/http/express/`; domain code uses the `src/http/` seam. Always start `main.js`. Running `app.mjs` directly boots, and packages that load Node's
 `http`/`https` through `require` are still instrumented, but packages loaded as ES modules that
 import them (for example `jose`'s `node:https`) are not, so their outbound calls lose client
 spans, `traceparent` and metrics. That mode is unsupported.
@@ -1107,6 +1111,8 @@ A file is excluded when a path segment starts with `.`, including dotfiles and
 files inside hidden folders at any depth. Filtering is limited to this list:
 it does not remove stored files or change explicit authorized downloads, ZIP
 archive downloads, or project-save preservation.
+
+Set `PROJECT_INSTRUCTIONS_MAX_LENGTH=100000` to allow longer project instructions. The default is 32000 Unicode code points. The API accepts integers from 1 through 100000 and publishes the value as `config.projectInstructionsMaxLength` for the create and edit forms. Restart chat-api and reload the client after changing the value. Lowering it can require shortening existing instructions on the next save.
 
 For 500 context files, 10 MiB per file and 100 MiB of context, use these chat-api settings:
 
@@ -2062,8 +2068,13 @@ tool calls through DIAL in the window that carried its session id (`event_kind =
 count drops `mcpCalls` and logs one `warn`; the list stays available. A schema that hides a column of an optional
 field drops that field from every session and logs one `warn` naming each missing column once.
 
-At most the 100 latest sessions are listed (by `lastRequestAt`, then `id`), and `truncated` says whether more exist;
-there is no search or offset. `totals` (`sessions`, `turns`, `requests`, `spend`) and the zero-filled `daily`
+`sort` orders the sessions of the whole window before the page is cut: `latest_desc` (by `lastRequestAt`, the default),
+`latest_asc`, `spend_desc`, `spend_asc`, `requests_desc` or `requests_asc`. Sessions with equal keys are ordered by `id`,
+ascending, in every sort, and a session without a priced call ranks with spend `0`. At most `limit` sessions are listed
+(1 to 200, 100 by default), and `truncated` says whether more exist after them. A `limit` outside that range or an
+unknown `sort` is a `400` before any ADAS call. There is no duration sort, because ADAS cannot subtract two timestamps
+(the BFF adds up the day spans of `durationMs` itself), and no title search, because neither the usage log nor the
+rollup holds a session title: the title belongs to the client. `totals` (`sessions`, `turns`, `requests`, `spend`) and the zero-filled `daily`
 (distinct sessions per UTC date) always cover every session. Each `daily` entry also has `durationMs`, the time in
 sessions that date: for each session counted on that date, the milliseconds from its first to its last counted request
 on that date, pauses included, summed over those sessions. It counts the same rows as `sessions`, covers unlisted
@@ -2072,6 +2083,26 @@ counted rows that have no session id: calls from clients that send none, model c
 coding-agent session (DIAL Core passes only `X-CONVERSATION-ID` on to the calls an application makes, not the harness
 headers), and rows ingested in the last minute or so, which the enrichment has not reached yet. On an installation
 without `pricing` and spending budgets no successful call has a price or a budget outcome, so only failed calls count.
+
+**Paging.** A truncated page carries `nextCursor`. Send it back as `cursor`, with the same `period` or `date`, budget and
+`sort`, to read the page after it; `limit` may change between pages. Keep following `nextCursor` until a page has none,
+and the walk reaches every session of a window that no longer changes (see below for one that does). The cursor is opaque base64url and holds no authority: it names the
+last listed session (its sort key and id), the source and optional fields of the first page, and the first page's
+window end. Every later page reads `[from, that end)`, so its `period.to` is the first page's. A later page leaves out
+`totals`, `withoutSession` and `daily`, which the first page returned once for the whole window. It reads no schema
+and costs one ADAS query, or two when the first page read the MCP count (one for the page's `mcpCalls`), behind the
+same limit of four in flight. The next page is found by a `having` condition on the sort key and the session id (a
+keyset), never by an offset, so new sessions do not move the others between pages, and a session the sort places
+before the cursor is never listed again. A cursor sent with another `period` or `date`, budget or `sort`, or after the
+week or month has rolled over, is a `400`, as is a malformed one, before any ADAS call. The cursor can be decoded: it
+holds only one of the caller's own session ids and its key, which the previous response already held. It is never
+logged. While calls still arrive, a walk on the log reads only rows before the first page's end; on the rollup the
+current day's row keeps growing (it cannot be cut inside a day), so a later page can count a session's calls after
+`period.to`, and a session active after the first page can move: in
+a descending sort it moves in front of the cursor and is not listed again in that walk, and in an ascending sort it can
+be listed twice. Clients key sessions by `id`, and read the first page again when a walk must be complete. A page
+has no `nextCursor`, though `truncated` is `true`, when the cursor would exceed 8192 characters, which takes a session id
+of about 6000 bytes of UTF-8 (fewer where JSON escapes a character); one `warn` says so.
 
 **Two sources.** A request first reads the caller's schema of the recommended catalog's `user_sessions_daily` (prerequisite
 12). When it lists the request's columns, every figure comes from that rollup; otherwise from `dial_usage_log` as below,
@@ -2117,7 +2148,7 @@ runs from that date's 00:00:00.000Z to the next midnight, or to the request time
 `period=today`). A session is listed when it has a counted row that date, and every figure is that date's only: each
 session's first and latest request, turns, requests, spend, token sums and MCP calls, the totals, `withoutSession` and
 the single `daily` entry. So, unless `truncated` is `true`, the listed sessions add up to `totals`, and `durationMs`
-is the sum of their `lastRequestAt − firstRequestAt`. The 100-session page and `truncated` apply as for a period. The
+is the sum of their `lastRequestAt − firstRequestAt`. `sort`, `limit`, `truncated` and paging apply as for a period. The
 queries are the period's with the date's bounds, so a date needs at most one day-bounds range and seven ADAS requests;
 a date with 1000 or more sessions answers `unavailable`, as it does in a period. The body echoes the window as
 `period: { date, from, to }` instead of `{ name, from, to }`.
@@ -2620,10 +2651,11 @@ so the chat accepts it only from its own iframe's window and clamps it.
 - **Cache-Control Headers**: HTTP caching directives for browser/CDN caching
 - **Request Timeouts**: Configurable timeouts for external service calls with AbortController
 - **Metrics Logging**: Request duration and status tracking for monitoring
-- **SSE stream lifecycle**: All four SSE-writing handlers share the backpressure helper in `common/utils/sse.ts` (`writeSseChunk`/`waitForDrain`) instead of ignoring `res.write()`'s return value.
-  - `client-channel/subscribe` and `conversations/watch` relay an upstream DIAL Core stream. Each constructs its `AbortController` and registers `res.on('close', ...)` **before** the first `await` of upstream setup, so a browser disconnect during that await aborts the pending upstream call immediately instead of only being observed once it resolves. While relaying, a `res.write()` that returns `false` pauses further upstream reads until `'drain'`, the response closing, an upstream error, or `SSE_DRAIN_TIMEOUT_MS` (5000ms) elapses — whichever comes first. If the timeout elapses first, the connection is treated as stalled: the upstream reader is cancelled and the response ends, the same as an explicit disconnect.
+- **SSE stream lifecycle**: All four SSE-writing handlers write through `SseSink` (`common/utils/sse.ts`), which each controller builds from its `@Res()` with `createSseSink` from `http/index.ts` (Express implementation: `http/express/express-sse-sink.ts`). `sink.write()` reports backpressure and `sink.waitForDrain()` waits it out, instead of ignoring `res.write()`'s return value.
+  - `client-channel/subscribe` and `conversations/watch` relay an upstream DIAL Core stream. Each constructs its `AbortController` and registers `sink.onClose(...)` **before** the first `await` of upstream setup, so a browser disconnect during that await aborts the pending upstream call immediately instead of only being observed once it resolves. While relaying, a `sink.write()` that reports `needsDrain` pauses further upstream reads until `'drain'`, the response closing, an upstream error, or `SSE_DRAIN_TIMEOUT_MS` (5000ms) elapses — whichever comes first. If the timeout elapses first, the connection is treated as stalled: the upstream reader is cancelled and the response ends, the same as an explicit disconnect.
   - `conversations/completions` (`streamCompletion`) and `conversations/completions/attach` (`attachToGeneration`) never pause or abort their backend-owned generation for a slow client. After each write, if the response's buffered bytes (`res.writableLength`) exceed `SSE_COMPLETION_MAX_BUFFERED_BYTES` / `SSE_ATTACH_MAX_BUFFERED_BYTES` (1 MiB each), the handler stops writing to that one response while the generation keeps running and attempts terminal persistence — see [generation lifecycle limits](../../docs/observability.md#process-memory-and-outstanding-work).
-  - `streamCompletion` tracks that response through the four states of `SseResponseState`, because the two non-streaming ones owe opposite cleanup. A `client_closed` response was already destroyed by Node and is never written to, ended, or destroyed again. A `backpressure_detached` one is still open, so the handler owns terminating it: once the generator has returned — and therefore after its terminal save and registry release have run — `releaseSseResponse` calls `res.end()` and destroys the response only if `'finish'`/`'close'` has not arrived within `SSE_RELEASE_TIMEOUT_MS` (15000ms). `attachToGeneration`'s `cleanup()` releases a detached subscriber the same way, without awaiting it. The consuming `for await` always `continue`s and never `break`s: abandoning the generator would trigger its own cleanup and abort the generation's `AbortController`.
+  - `attachToGeneration` skips the background lookup if the response has already closed. If the client disconnects during the lookup, the handler aborts that subscriber's replay signal and starts neither a DIAL Core replay nor a local registry subscription. The generation continues.
+  - `streamCompletion` tracks that response through the four states of `SseResponseState`, because the two non-streaming ones owe opposite cleanup. A `client_closed` response was already destroyed by Node and is never written to, ended, or destroyed again. A `backpressure_detached` one is still open, so the handler owns terminating it: once the generator has returned — and therefore after its terminal save and registry release have run — `sink.release()` calls `res.end()` and destroys the response only if `'finish'`/`'close'` has not arrived within `SSE_RELEASE_TIMEOUT_MS` (15000ms). `attachToGeneration`'s `cleanup()` releases a detached subscriber the same way, without awaiting it. The consuming `for await` always `continue`s and never `break`s: abandoning the generator would trigger its own cleanup and abort the generation's `AbortController`.
   - The bound is what actually reclaims memory, not `res.end()` alone. On a real `http.ServerResponse` whose peer has stopped reading, `end()` sets `writableEnded` but leaves `writableFinished` false and `writableLength` unchanged indefinitely, because `'finish'` only fires once the queue drains. Graceful termination is still tried first: a client that resumes reading receives everything already queued and a clean end of stream rather than an aborted socket.
 
 ## Testing
@@ -3038,8 +3070,8 @@ and releases that request's active contribution. Route, transport kind, outcome,
 code (only if headers were sent) are recorded at settlement. These signals coexist with the
 Nest handler histogram; transport completion does not establish generation or persistence success.
 
-The listener is registered with `server.on('request', ...)` after Nest has created the Express
-server. Its start time therefore does **not** guarantee coverage before all synchronous Express
+The listener is registered with `server.on('request', ...)` after Nest has created the HTTP
+server. Its start time therefore does **not** guarantee coverage before all synchronous adapter
 middleware or routing work. The exact raw URLs `/api/health` and `/metrics` are excluded; query
 strings and custom prefixes are not normalized by this listener's exclusion check.
 
@@ -3160,9 +3192,11 @@ regenerated output — never hand-edit generated files.
 
 ### Text refinement
 
-Uses the existing `UTILITY_MODEL` deployment with caller credentials, a 30-second timeout, and disconnect cancellation. No separate refinement model variable is required.
+Uses the existing `UTILITY_MODEL` deployment with caller credentials and disconnect cancellation. The timeout is 30 seconds except for project instructions. No separate refinement model variable is required.
 
-`POST /api/v1/text-refinement` accepts only `{ purpose, text }` and returns `{ text }` with HTTP 200 and `Cache-Control: no-store`. It uses authentication and cookie-session CSRF protection; scheduled-task purposes also require the existing scheduled-tasks feature decision. There is no persistence, caching, retry, service credential fallback, or draft-body logging.
+`POST /api/v1/text-refinement` accepts only `{ purpose, text }` and returns `{ text }` with HTTP 200 and `Cache-Control: no-store`. It uses authentication and cookie-session CSRF protection; scheduled-task purposes also require the existing scheduled-tasks feature decision. There is no persistence, caching, service credential fallback, or draft-body logging.
+
+For `project-instructions`, input and output use `PROJECT_INSTRUCTIONS_MAX_LENGTH`. At 80% of this limit or more, the model is asked to shorten the draft. If the rewrite exceeds the limit or ends with `finish_reason: length`, the service requests one more complete rewrite from the original draft, targeting 90% of the configured limit. If the model returned a shorter, nonblank partial rewrite before hitting its token limit, the retry targets 90% of that rewrite?s length in Unicode code points. The model's output token limit may prevent a complete rewrite. Both calls share a 120-second deadline and use the caller's budget. Other purposes and upstream errors are never retried.
 
 Supports `skill-description` (4000 Unicode code points for input and output), `skill-instructions` (32000), `scheduled-task-description` (500), and `scheduled-task-instructions` (32000). Default server-owned prompts instruct the model to preserve language, intent, constraints, code, and placeholders; operators can replace them using the [built-in prompt overrides](#built-in-prompt-overrides). Input and output whitespace is preserved. Blank, oversized, malformed, or incomplete results are rejected rather than truncated.
 

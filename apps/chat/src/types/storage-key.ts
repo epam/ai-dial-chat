@@ -1,7 +1,7 @@
 export enum StorageKey {
   ConversationSourcesWidth = 'conversationSourcesWidth',
   Theme = 'theme',
-  /** Every configured theme's colours by id, read by `public/theme-init.js`. */
+  /** The version-2 first-paint cache (`ThemePreloadCache`), read by `public/theme-init.js`. */
   ThemeColors = 'themeColors',
   KeyboardShortcut = 'keyboardShortcut',
   CelebrationsEnabled = 'celebrationsEnabled',

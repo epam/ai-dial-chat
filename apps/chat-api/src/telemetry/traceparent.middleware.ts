@@ -1,10 +1,10 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   context,
   isSpanContextValid,
   propagation,
   trace,
 } from '@opentelemetry/api';
-import type { NextFunction, Request, Response } from 'express';
 
 /*
  * Reads the active OpenTelemetry span and returns its `traceparent` string, or `undefined` when
@@ -33,9 +33,9 @@ export const getActiveTraceparent = (): string | undefined => {
  * No-op when no valid span is active.
  */
 export const traceparentMiddleware = (
-  _req: Request,
-  res: Response,
-  next: NextFunction,
+  _req: IncomingMessage,
+  res: ServerResponse,
+  next: () => void,
 ): void => {
   const traceparent = getActiveTraceparent();
 

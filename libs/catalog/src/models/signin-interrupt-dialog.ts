@@ -25,10 +25,6 @@ export interface SigninConsentRow {
   applicationId: string;
   /** Source resolved by the host. */
   origin: ResourceConsentOrigin;
-  /** Whether the requested access is read-only. */
-  isReadOnly: boolean;
-  /** Whether the user's rights include administrator rights. */
-  hasAdminRights: boolean;
   /** Whether access details are loading. */
   isLoading: boolean;
   /** Translated, recoverable access-detail error. */
@@ -131,12 +127,6 @@ export interface SigninInterruptDialogLabels {
   consentTitle?: (name: string) => string;
   /** Mixed request heading. Defaults to `(count) => `${count} requests need your answer``. */
   multipleRequestsTitle?: (count: number) => string;
-  /** Requested access. Defaults to 'Access to all your data in DIAL with your rights'. */
-  accessAll?: string;
-  /** Read-only qualifier. Defaults to 'Read only'. */
-  accessReadOnly?: string;
-  /** Administrator qualifier. Defaults to 'Including administrator rights'. */
-  accessAdminRights?: string;
   /** Own application origin. Defaults to 'Your application'. */
   originOwn?: string;
   /** Public application origin. Defaults to 'Published application'. */
@@ -255,8 +245,6 @@ export interface SigninInterruptDialogLabels {
 
 /** Color overrides of `SigninInterruptDialog`, applied as `--cat-signin-*` custom properties. */
 export interface SigninInterruptDialogColors {
-  /** Consent access text. Defaults to `--text-primary`. */
-  consentAccessText?: string;
   /** Row background on hover and while a row control has focus. Defaults to `--bg-control-neutral-hover-muted`. */
   rowHoverBackground?: string;
   /** Row name text. Defaults to `--text-primary`. */
@@ -347,8 +335,6 @@ export interface SigninInterruptDialogProps {
   privacyClassName?: string;
   /** Typography class of the done count while several requests are listed. Defaults to `'dial-tiny-text'`. */
   progressClassName?: string;
-  /** Consent access typography. Defaults to 'dial-small-text'. */
-  consentAccessClassName?: string;
   /** Consent avatar initials typography. Defaults to 'dial-small-semi-text'. */
   consentAvatarClassName?: string;
   /** Consent button typography. Defaults to 'dial-small-semi-text'. */

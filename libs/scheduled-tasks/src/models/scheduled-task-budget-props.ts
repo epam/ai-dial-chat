@@ -1,20 +1,12 @@
 import type {
   AvatarColorEntry,
+  BudgetChoice,
   BudgetOptionIcon,
   BudgetOptionLabelColors,
 } from '@epam/ai-dial-chat-shared';
 
-/** One budget the user holds, as the form's Budget selector lists it. */
-export interface ScheduledTaskBudgetOption {
-  /** The budget id, the option value and what the host sends as `budget`. */
-  id: string;
-  /** Title of the budget. */
-  title: string;
-  /** Cost object of the budget, shown as secondary text. */
-  costObject: string;
-  /** Tile colors of the budget's package icon. */
-  iconTint: AvatarColorEntry;
-}
+/** One budget the user holds, as the form's Budget selector lists it (`id` is the option value and what the host sends as `budget`; `title`, `costObject`, `iconTint`). Alias of the shared `BudgetChoice`. */
+export type ScheduledTaskBudgetOption = BudgetChoice;
 
 /** Localized strings of the Budget field; every one has an English default. */
 export interface ScheduledTaskBudgetLabels {

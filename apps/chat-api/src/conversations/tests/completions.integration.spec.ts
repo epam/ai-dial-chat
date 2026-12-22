@@ -9,11 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
-import type {
-  NextFunction,
-  Request as ExpressRequest,
-  Response as ExpressResponse,
-} from 'express';
+import type { NextFunction, Request as ExpressRequest } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
@@ -22,6 +18,7 @@ import { generationCredentialsTestProvider } from '../../auth/credentials/tests/
 import { REQUIRE_ACCESS_TOKEN_HEADROOM_KEY } from '../../auth/session/access-token-headroom.decorator';
 import type { SessionUser } from '../../auth/session/session.types';
 import { SSE_RELEASE_TIMEOUT_MS } from '../../common/utils/sse';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { ConversationGenerationController } from '../conversation-generation.controller';
 import { ConversationService } from '../conversation.service';
 import type { SendCompletionDto } from '../dto/send-completion.dto';
@@ -126,13 +123,11 @@ describe('POST /conversations/completions (integration)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        req.authSource = AuthSource.Cookie;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: HttpResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      req.authSource = AuthSource.Cookie;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -594,7 +589,7 @@ describe('POST /conversations/completions (integration)', () => {
    * `writeSseChunk` swap must not change this refactor-safety guarantee.
    */
   it('keeps draining the generator to completion when the client disconnects before onReadyToStream fires', async () => {
-    const res = new EventEmitter() as unknown as ExpressResponse;
+    const res = new EventEmitter() as unknown as HttpResponse;
     Object.assign(res, {
       writableEnded: false,
       setHeader: vi.fn(),
@@ -609,7 +604,7 @@ describe('POST /conversations/completions (integration)', () => {
     ) {
       // Simulates the browser closing before setup finishes — no headers
       // have been sent yet.
-      res.emit('close');
+      (res as unknown as EventEmitter).emit('close');
       (args[0] as StreamCompletionRequest).onReadyToStream();
       yield Buffer.from('data: [DONE]\n\n');
       reachedNaturalEnd = true;
@@ -655,7 +650,7 @@ describe('POST /conversations/completions — backpressure-driven detachment (di
         // past the threshold instead of ever draining.
         pendingCallbacks.push(callback);
       },
-    }) as unknown as ExpressResponse;
+    }) as unknown as HttpResponse;
     Object.assign(res, { setHeader: vi.fn(), flushHeaders: vi.fn() });
 
     const chunkSize = 64 * 1024;
@@ -786,13 +781,11 @@ describe('POST /conversations/completions/stop (integration)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = TEST_USER;
-        req.authSource = AuthSource.Cookie;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: HttpResponse, next: NextFunction) => {
+      req.user = TEST_USER;
+      req.authSource = AuthSource.Cookie;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -1015,13 +1008,11 @@ describe('completions endpoints — header-authenticated (bearer) caller', () =>
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = HEADER_USER;
-        req.authSource = AuthSource.Header;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: HttpResponse, next: NextFunction) => {
+      req.user = HEADER_USER;
+      req.authSource = AuthSource.Header;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -1160,13 +1151,11 @@ describe('generation ownership isolation (real registry)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.use(
-      (req: ExpressRequest, _res: ExpressResponse, next: NextFunction) => {
-        req.user = principal.user;
-        req.authSource = principal.authSource;
-        next();
-      },
-    );
+    app.use((req: HttpRequest, _res: HttpResponse, next: NextFunction) => {
+      req.user = principal.user;
+      req.authSource = principal.authSource;
+      next();
+    });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,

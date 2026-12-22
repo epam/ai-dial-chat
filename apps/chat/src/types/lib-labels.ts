@@ -5,8 +5,9 @@ import type { ReactNode } from 'react';
  * shows. Lib `*Labels` / `*Texts` fields are optional with English defaults
  * (other hosts may rely on them); the app, which serves every locale, must
  * fill them all. Annotate the factory that builds the object it passes with
- * `AppFilledLabels<LibLabels, Skipped>` as its return type: a text field the
- * lib adds later, or one the app forgets, then fails typecheck.
+ * `AppFilledLabels<LibLabels, Skipped>` as its return type, or declare the
+ * object with `satisfies AppFilledLabels<LibLabels, Skipped>`: a text field
+ * the lib adds later, or one the app forgets, then fails typecheck.
  *
  * Text is a string, a formatter returning a string or a node, a list of
  * strings, a map of strings, or a nested `*Labels` / `*Texts` object. A nested

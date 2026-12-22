@@ -12,7 +12,6 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
@@ -22,6 +21,7 @@ import {
   ResourceIdResponseDto,
 } from '../common/dto/resource-folder.dto';
 import { ResourceNameConflictDto } from '../common/dto/resource-name-conflict.dto';
+import { type HttpRequest } from '../http';
 import { ApplicationsService } from './applications.service';
 import { ApplicationErrorDto } from './dto/application-error.dto';
 import {
@@ -76,7 +76,7 @@ export class ApplicationsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  listApplications(@Req() req: Request) {
+  listApplications(@Req() req: HttpRequest) {
     const { sub, at } = req.user as SessionUser;
     return this.applicationsService.listApplications(sub, at);
   }
@@ -109,7 +109,7 @@ export class ApplicationsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   listApplicationFolders(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ListResourceFoldersQueryDto,
   ): Promise<ResourceFoldersResponseDto> {
     const { at } = req.user as SessionUser;
@@ -163,7 +163,7 @@ export class ApplicationsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   moveApplication(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetApplicationDto,
     @Body() body: MoveResourceDto,
   ): Promise<ResourceIdResponseDto> {
@@ -220,7 +220,7 @@ export class ApplicationsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   forkApplicationVersion(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetApplicationDto,
     @Body() body: ForkApplicationVersionDto,
   ): Promise<ResourceIdResponseDto> {
@@ -276,7 +276,7 @@ export class ApplicationsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   commitApplicationVersion(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetApplicationDto,
     @Body() body: CommitApplicationVersionDto,
   ): Promise<ResourceIdResponseDto> {
@@ -336,7 +336,7 @@ export class ApplicationsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   createApplication(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() body: CreateApplicationBodyDto,
   ): Promise<CreatedApplicationDto> {
     const { sub, at } = req.user as SessionUser;
@@ -392,7 +392,7 @@ export class ApplicationsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   updateApplication(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetApplicationDto,
     @Body() body: UpdateApplicationBodyDto,
   ): Promise<UpdatedApplicationDto> {
@@ -432,7 +432,7 @@ export class ApplicationsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   deleteApplication(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetApplicationDto,
   ): Promise<void> {
     const { sub, at } = req.user as SessionUser;

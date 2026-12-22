@@ -185,6 +185,8 @@ export interface ProjectCreateFormProps {
   maxTotalBytes: number;
   /** Maximum number of retained and newly added context files. */
   maxFiles?: number;
+  /** Maximum Unicode code points in instructions. Defaults to 32000. */
+  instructionsMaxLength?: number;
   /**
    * Opens the host's file manager and resolves the picked files, or
    * `undefined` when cancelled. The drop zone's file manager link is absent when omitted.

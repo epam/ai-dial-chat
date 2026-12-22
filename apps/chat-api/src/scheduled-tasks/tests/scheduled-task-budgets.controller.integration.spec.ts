@@ -1,12 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { UserRolesService } from '../../auth/user-roles.service';
+import type { HttpRequest } from '../../http';
 import { ScheduledTaskBudgetsGate } from '../scheduled-task-budgets.gate';
 import { ScheduledTasksController } from '../scheduled-tasks.controller';
 import { ScheduledTasksService } from '../scheduled-tasks.service';
@@ -63,12 +64,12 @@ const buildApp = async ({
   const app = module.createNestApplication({ logger: false });
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI });
-  app.use((req: Request, res: Response, next: NextFunction) => {
+  app.use((req: HttpRequest, res: Response, next: NextFunction) => {
     if (!isSignedIn) {
       res.status(401).json({ statusCode: 401, message: 'Unauthorized' });
       return;
     }
-    req.user = USER as unknown as Request['user'];
+    req.user = USER as unknown as HttpRequest['user'];
     next();
   });
   app.useGlobalPipes(

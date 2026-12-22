@@ -6,6 +6,7 @@ import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest } from '../../http';
 import { McpAppController } from '../mcp-app.controller';
 import { McpAppService } from '../mcp-app.service';
 
@@ -62,7 +63,9 @@ describe('MCP App routes — X-DIAL-BUDGET (integration)', () => {
     app.setGlobalPrefix('api');
     app.enableVersioning({ type: VersioningType.URI });
     app.use((req: Request, _res: Response, next: NextFunction) => {
-      req.user = { at: 'test-token' } as unknown as Request['user'];
+      (req as unknown as HttpRequest).user = {
+        at: 'test-token',
+      } as unknown as HttpRequest['user'];
       next();
     });
     app.useGlobalPipes(
@@ -133,6 +136,49 @@ describe('MCP App routes — X-DIAL-BUDGET (integration)', () => {
 
       expect(postToolSetMcp).not.toHaveBeenCalled();
     });
+  });
+
+  it('serves the MCP App resource with every forwarded header, the complete body, Content-Length, ETag and a 304 on revalidation', async () => {
+    const html = '<html><body>widget \u2713</body></html>';
+    const upstream: Record<string, string> = {
+      'content-type': 'text/html;profile=mcp-app',
+      'content-security-policy': "default-src 'none'",
+      'x-content-type-options': 'nosniff',
+    };
+    getApplicationMcpResources.mockResolvedValue({
+      data: html,
+      response: {
+        status: 200,
+        headers: {
+          get: (name: string) => upstream[name.toLowerCase()] ?? null,
+        },
+      },
+    });
+    const url = `/api/v1/toolsets/${TOOLSET}/mcp-app-resource?resourceUri=ui://widget/1`;
+
+    const first = await request(app.getHttpServer()).get(url).expect(200);
+
+    expect(first.text).toBe(html);
+    expect(first.headers['content-type']).toBe(
+      'text/html; profile=mcp-app; charset=utf-8',
+    );
+    expect(first.headers['content-security-policy']).toBe("default-src 'none'");
+    expect(first.headers['x-content-type-options']).toBe('nosniff');
+    expect(first.headers['content-length']).toBe(
+      String(Buffer.byteLength(html)),
+    );
+    expect(first.headers['etag']).toBeTruthy();
+
+    const second = await request(app.getHttpServer())
+      .get(url)
+      .set('If-None-Match', first.headers['etag'])
+      .expect(304);
+
+    expect(second.headers['etag']).toBe(first.headers['etag']);
+    expect(second.headers['content-security-policy']).toBe(
+      "default-src 'none'",
+    );
+    expect(second.headers['x-content-type-options']).toBe('nosniff');
   });
 
   it('keeps the MCP App resource read free of the budget header', async () => {

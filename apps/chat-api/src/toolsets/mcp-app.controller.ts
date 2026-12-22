@@ -10,7 +10,6 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import {
   ApiDialCoreErrors,
@@ -21,6 +20,13 @@ import {
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
+import {
+  sendResponseBody,
+  setResponseHeader,
+  setResponseHeaders,
+  type HttpResponse,
+  type HttpRequest,
+} from '../http';
 import { GetToolsetDto } from './dto/get-toolset.dto';
 import {
   GetMcpAppResourceDto,
@@ -35,14 +41,14 @@ import { McpAppService } from './mcp-app.service';
 
 /** Runs `call`, forwarding DIAL Core's `Retry-After` when it rejects with 429. */
 const withRetryAfter = async <T>(
-  res: Response,
+  res: HttpResponse,
   call: () => Promise<T>,
 ): Promise<T> => {
   try {
     return await call();
   } catch (error) {
     if (error instanceof McpAppRateLimitException && error.retryAfter) {
-      res.setHeader('Retry-After', error.retryAfter);
+      setResponseHeader(res, 'Retry-After', error.retryAfter);
     }
     throw error;
   }
@@ -79,8 +85,8 @@ export class McpAppController {
     description: 'DIAL Core returned an error response',
   })
   async getMcpAppResource(
-    @Req() req: Request,
-    @Res() res: Response,
+    @Req() req: HttpRequest,
+    @Res() res: HttpResponse,
     @Param() params: GetToolsetDto,
     @Query() query: GetMcpAppResourceDto,
   ): Promise<void> {
@@ -88,8 +94,8 @@ export class McpAppController {
     const { body, headers } = await withRetryAfter(res, () =>
       this.mcpAppService.getResource(params.toolsetName, query.resourceUri, at),
     );
-    res.set(headers);
-    res.send(body);
+    setResponseHeaders(res, headers);
+    sendResponseBody(res, body);
   }
 
   /**
@@ -126,8 +132,8 @@ export class McpAppController {
     description: "DIAL Core's proxied tools/list failed",
   })
   async listMcpAppTools(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Query() query: ListMcpAppToolsQueryDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<ListMcpAppToolsResponseDto> {
@@ -177,8 +183,8 @@ export class McpAppController {
     description: "DIAL Core's proxied tools/list failed",
   })
   async listMcpToolNames(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Query() query: ListMcpAppToolsQueryDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<ListMcpToolNamesResponseDto> {
@@ -231,8 +237,8 @@ export class McpAppController {
     description: "DIAL Core's proxied tools/call failed",
   })
   async callMcpAppTool(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Param() params: GetToolsetDto,
     @Body() body: McpAppToolCallRequestDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,

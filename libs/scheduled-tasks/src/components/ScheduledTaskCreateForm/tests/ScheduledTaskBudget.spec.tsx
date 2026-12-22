@@ -333,6 +333,69 @@ describe('ScheduledTaskCreateForm: Budget field', () => {
       ).toBeTruthy();
     });
 
+    describe('read-only group', () => {
+      const readOnlyGroup = (
+        overrides?: Partial<ScheduledTaskCreateFormBudget>,
+      ) =>
+        budgetGroup({
+          options: [personal],
+          defaultBudget: personal,
+          isReadOnly: true,
+          ...overrides,
+        });
+      const queryReadOnlyValue = () =>
+        screen.queryByRole('group', { name: 'Budget' });
+
+      it('draws the skeleton on the kit timing like the selector does, then shows the value', () => {
+        vi.useFakeTimers();
+
+        expectDrawnSkeletonLifecycle({
+          renderLoading: () =>
+            render(
+              <ScheduledTaskCreateForm
+                {...buildProps({
+                  budget: readOnlyGroup({ isLoading: true }),
+                })}
+              />,
+            ),
+          settle: ({ rerender }) =>
+            rerender(
+              <ScheduledTaskCreateForm
+                {...buildProps({ budget: readOnlyGroup() })}
+              />,
+            ),
+          loadingLabel: 'Loading budgets',
+          querySettled: queryReadOnlyValue,
+        });
+        expect(queryReadOnlyValue()?.textContent).toBe(
+          'Default (Personal ORG)',
+        );
+      });
+
+      it('draws no skeleton when the answer arrives within the delay', () => {
+        vi.useFakeTimers();
+
+        expectFastLoadWithoutSkeleton({
+          renderLoading: () =>
+            render(
+              <ScheduledTaskCreateForm
+                {...buildProps({
+                  budget: readOnlyGroup({ isLoading: true }),
+                })}
+              />,
+            ),
+          settle: ({ rerender }) =>
+            rerender(
+              <ScheduledTaskCreateForm
+                {...buildProps({ budget: readOnlyGroup() })}
+              />,
+            ),
+          loadingLabel: 'Loading budgets',
+          querySettled: queryReadOnlyValue,
+        });
+      });
+    });
+
     it('announces the host wording of the loading label', () => {
       vi.useFakeTimers();
       const labels = { loadingLabel: 'Loading budgets (host)' };
