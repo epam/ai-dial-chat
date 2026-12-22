@@ -1,4 +1,5 @@
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
+import type { OrchestratorModelOption } from '@epam/ai-dial-chat-shared';
 import { useMemo } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useModelSelectorLabels } from '../../hooks/conversation/useModelSelectorLabels';
@@ -10,6 +11,10 @@ interface UseConversationDeploymentStateParams {
   /* Pinned by the app editor's preview pane; otherwise the selected deployment applies. */
   fixedModel:
     { id: string; displayName?: string; iconUrl?: string } | undefined;
+  /** The active deployment's orchestrator model choices, when it offers two or more. */
+  orchestratorModelOptions?: OrchestratorModelOption[];
+  /** The orchestrator model id currently picked for the active deployment. */
+  selectedOrchestratorModelId?: string;
 }
 
 /**
@@ -21,6 +26,8 @@ interface UseConversationDeploymentStateParams {
  */
 export const useConversationDeploymentState = ({
   fixedModel,
+  orchestratorModelOptions,
+  selectedOrchestratorModelId,
 }: UseConversationDeploymentStateParams) => {
   const { language } = useLanguage();
   const {
@@ -98,6 +105,9 @@ export const useConversationDeploymentState = ({
     isLoading,
     error,
     itemCount: items.length,
+    selectedDeploymentName: selectedDeployment?.displayName,
+    orchestratorModelOptions,
+    selectedOrchestratorModelId,
   });
 
   return {

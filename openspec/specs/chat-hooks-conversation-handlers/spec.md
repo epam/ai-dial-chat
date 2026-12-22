@@ -156,11 +156,13 @@ for `handleUploadAttachment`.
   the resolved attachments, skills and other `custom_content` are kept, and the
   edited user message carries the same `custom_content`
 
-#### Scenario: Edit-resubmit without an active tool configuration
-- **WHEN** `toolConfigurationValue` is absent or empty and `handleEditMessage`
-  re-runs the generation
-- **THEN** no `configuration_value` is added, and any `configuration_value`
-  already stored on the edited message is sent unchanged (as for regenerate)
+#### Scenario: Edit or regenerate without an active tool configuration
+- **WHEN** `toolConfigurationValue` is absent or empty and an edit or
+  regenerate handler re-runs the generation
+- **THEN** any non-`orchestrator_model` values already stored in
+  `configuration_value` are preserved; a stored `orchestrator_model` is
+  omitted unless the current deployment supplies its own pick, and no
+  `configuration_value` is added when nothing remains
 
 #### Scenario: Concurrent offline upload failures are batched
 - **WHEN** multiple attachments fail to upload while offline within the

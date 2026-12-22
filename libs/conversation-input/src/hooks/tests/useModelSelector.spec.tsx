@@ -5,7 +5,8 @@ import {
   SKELETON_MIN_DURATION_MS,
   SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, renderHook } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
@@ -85,6 +86,23 @@ describe('useModelSelector — selectorAriaLabel', () => {
       }),
     );
     expect(result.current.selectorAriaLabel).toBe('Model: GPT-4o');
+  });
+
+  it('includes the picked orchestrator model in the selector accessible name', () => {
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: mockDeployments,
+        selectedDeploymentId: 'gpt-4o',
+        modelSelectorLabels: {
+          ariaLabel: 'Select model',
+          pickedModelLabel: 'Claude Sonnet',
+        },
+      }),
+    );
+
+    expect(result.current.selectorAriaLabel).toBe(
+      'Select model: GPT-4o, Claude Sonnet',
+    );
   });
 
   it('falls back to item id when displayName is absent', () => {
@@ -444,5 +462,153 @@ describe('useModelSelector — selectorIcon', () => {
     );
     expect(result.current.selectorIcon).not.toBeNull();
     expect(result.current.selectorIcon).not.toBeUndefined();
+  });
+});
+
+describe('useModelSelector — orchestrator model submenu', () => {
+  const multiModelDeployments: DeploymentItem[] = [
+    {
+      id: 'agent-1',
+      displayName: 'Agent 1',
+      type: 'application' as const,
+      orchestratorModelOptions: [
+        { const: 'model-a', title: 'Model A' },
+        { const: 'model-b', title: 'Model B' },
+      ],
+      selectedOrchestratorModelId: 'model-a',
+    },
+    {
+      id: 'agent-2',
+      displayName: 'Agent 2',
+      type: 'application' as const,
+      orchestratorModelOptions: [{ const: 'model-a', title: 'Model A' }],
+    },
+    {
+      id: 'agent-3',
+      displayName: 'Agent 3',
+      type: 'application' as const,
+    },
+  ];
+
+  it('gives a rightControl only to rows with two or more orchestrator model options', () => {
+    const { result } = renderHook(() =>
+      useModelSelector({ deployments: multiModelDeployments }),
+    );
+    expect(result.current.menuItems[0].rightControl).toBeTruthy();
+    expect(result.current.menuItems[1].rightControl).toBeUndefined();
+    expect(result.current.menuItems[2].rightControl).toBeUndefined();
+  });
+
+  it('still calls onDeploymentChange when the row itself is clicked', () => {
+    const onDeploymentChange = vi.fn();
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: multiModelDeployments,
+        onDeploymentChange,
+      }),
+    );
+    result.current.menuItems[0].onClick?.({
+      key: 'agent-1',
+      domEvent: {} as ReactMouseEvent,
+    });
+    expect(onDeploymentChange).toHaveBeenCalledWith('agent-1');
+  });
+
+  it('opens a "Use with" submenu from the chevron listing each option with the current pick marked, picks one without swallowing the row click, and closes the parent menu', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onDeploymentChange = vi.fn();
+    const onOrchestratorModelChange = vi.fn();
+    const onRequestClose = vi.fn();
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: multiModelDeployments,
+        onDeploymentChange,
+        onOrchestratorModelChange,
+        onRequestClose,
+        modelSelectorLabels: { useWithLabel: 'Use with' },
+      }),
+    );
+
+    const { rerender } = render(
+      <>{result.current.menuItems[0].rightControl}</>,
+    );
+
+    const chevron = screen.getByRole('button', { name: 'Use with' });
+    await user.click(chevron);
+    expect(onDeploymentChange).not.toHaveBeenCalled();
+
+    /* `open` on the submenu `Dropdown` is controlled by this hook's own
+       state, so the DOM the click just changed is only reflected once the
+       isolated render tree is handed the freshly recomputed `rightControl`. */
+    rerender(<>{result.current.menuItems[0].rightControl}</>);
+
+    const modelA = await screen.findByRole('menuitemradio', {
+      name: /Model A/,
+    });
+    const modelB = screen.getByRole('menuitemradio', { name: /Model B/ });
+    // eslint-disable-next-line testing-library/no-node-access -- the check icon is aria-hidden, so no semantic query reaches it.
+    expect(modelA.querySelector('.dial-kit-menuitem-check')).toBeTruthy();
+    // eslint-disable-next-line testing-library/no-node-access -- the check icon is aria-hidden, so no semantic query reaches it.
+    expect(modelB.querySelector('.dial-kit-menuitem-check')).toBeNull();
+
+    await user.click(modelB);
+
+    expect(onOrchestratorModelChange).toHaveBeenCalledWith(
+      'agent-1',
+      'model-b',
+    );
+    expect(onRequestClose).toHaveBeenCalledOnce();
+  });
+
+  it('supports keyboard selection from the model submenu', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onOrchestratorModelChange = vi.fn();
+    const onRequestClose = vi.fn();
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: multiModelDeployments,
+        onOrchestratorModelChange,
+        onRequestClose,
+        modelSelectorLabels: { useWithLabel: 'Use with' },
+      }),
+    );
+    const { rerender } = render(
+      <>{result.current.menuItems[0].rightControl}</>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    rerender(<>{result.current.menuItems[0].rightControl}</>);
+    const modelB = await screen.findByRole('menuitemradio', {
+      name: /Model B/,
+    });
+    modelB.focus();
+    await user.keyboard('{Enter}');
+
+    expect(onOrchestratorModelChange).toHaveBeenCalledWith(
+      'agent-1',
+      'model-b',
+    );
+    expect(onRequestClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes the model submenu on Escape', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { result } = renderHook(() =>
+      useModelSelector({
+        deployments: multiModelDeployments,
+        modelSelectorLabels: { useWithLabel: 'Use with' },
+      }),
+    );
+    const { rerender } = render(
+      <>{result.current.menuItems[0].rightControl}</>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    rerender(<>{result.current.menuItems[0].rightControl}</>);
+    await screen.findByRole('menuitemradio', { name: /Model A/ });
+    await user.keyboard('{Escape}');
+    rerender(<>{result.current.menuItems[0].rightControl}</>);
+
+    expect(screen.queryByRole('menuitemradio', { name: /Model A/ })).toBeNull();
   });
 });

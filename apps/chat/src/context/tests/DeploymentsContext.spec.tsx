@@ -1322,6 +1322,80 @@ describe('DeploymentsContext', () => {
       });
     });
 
+    it('clears the previous configuration as soon as the selected deployment changes', async () => {
+      mockGetDeploymentConfiguration.mockResolvedValueOnce({
+        title: 'First deployment config',
+      });
+      const { result } = renderHook(() => useDeployments(), {
+        wrapper: DeploymentsProvider,
+      });
+
+      await waitFor(() =>
+        expect(result.current.selectedDeploymentConfiguration).toEqual({
+          title: 'First deployment config',
+        }),
+      );
+      expect(result.current.isSelectedDeploymentConfigurationSettled).toBe(
+        true,
+      );
+
+      let resolveNextConfiguration: (
+        value: DeploymentConfigurationSchema,
+      ) => void;
+      const nextConfigurationPromise =
+        new Promise<DeploymentConfigurationSchema>((resolve) => {
+          resolveNextConfiguration = resolve;
+        });
+      mockGetDeploymentConfiguration.mockReturnValueOnce(
+        nextConfigurationPromise,
+      );
+
+      act(() => result.current.setSelectedItemId(mockItem2.id));
+
+      expect(result.current.selectedItemId).toBe(mockItem2.id);
+      expect(result.current.selectedDeploymentConfiguration).toBeNull();
+      expect(result.current.isSelectedDeploymentConfigurationSettled).toBe(
+        false,
+      );
+      await waitFor(() =>
+        expect(mockGetDeploymentConfiguration).toHaveBeenLastCalledWith(
+          mockItem2.id,
+        ),
+      );
+
+      await act(async () => {
+        resolveNextConfiguration({ title: 'Second deployment config' });
+        await nextConfigurationPromise;
+      });
+
+      expect(result.current.selectedDeploymentConfiguration).toEqual({
+        title: 'Second deployment config',
+      });
+      expect(result.current.isSelectedDeploymentConfigurationSettled).toBe(
+        true,
+      );
+    });
+
+    it('marks configuration settled when the selected deployment request fails', async () => {
+      mockGetDeploymentConfiguration.mockRejectedValueOnce(
+        new Error('Configuration unavailable'),
+      );
+
+      const { result } = renderHook(() => useDeployments(), {
+        wrapper: DeploymentsProvider,
+      });
+
+      await waitFor(() =>
+        expect(result.current.selectedItemId).toBe(mockItem1.id),
+      );
+      await waitFor(() =>
+        expect(result.current.isSelectedDeploymentConfigurationSettled).toBe(
+          true,
+        ),
+      );
+      expect(result.current.selectedDeploymentConfiguration).toBeNull();
+    });
+
     it('sets selectedDeploymentDetails on successful fetch', async () => {
       mockGetDeploymentDetails.mockResolvedValue(mockDeploymentDetails);
 

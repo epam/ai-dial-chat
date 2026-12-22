@@ -386,7 +386,7 @@ describe('ConversationRoute — new chat model inheritance (issue #8150 Case 3)'
     mockUploadFile.mockResolvedValue({ url: 'https://example.com/file.pdf' });
   });
 
-  it('uses the persisted preference for the next new chat instead of a previously viewed conversation model', async () => {
+  it('uses the persisted preference and omits orchestrator_model when the deployment has no options', async () => {
     renderHarness();
 
     await waitFor(() => {

@@ -38,6 +38,10 @@ const overlayMocks = vi.hoisted(() => ({
     { notifyConversationLoaded: ReturnType<typeof vi.fn> } | undefined,
   notifyConversationLoaded: vi.fn(),
 }));
+const deploymentSelectorMocks = vi.hoisted(() => ({
+  onSelectOrchestratorModel: undefined as
+    ((itemId: string, modelId: string) => void) | undefined,
+}));
 
 vi.mock('../../../context/ThemeContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../context/ThemeContext')>()),
@@ -58,10 +62,18 @@ vi.mock('../../../hooks/attachment/useAttachmentCanvasResolvers', () => ({
 vi.mock(
   '../../../components/DeploymentSelector/useDeploymentSelectorOverlay',
   () => ({
-    useDeploymentSelectorOverlay: () => ({
-      renderOverlay: vi.fn(),
-      catalogModal: null,
-    }),
+    useDeploymentSelectorOverlay: ({
+      onSelectOrchestratorModel,
+    }: {
+      onSelectOrchestratorModel?: (itemId: string, modelId: string) => void;
+    }) => {
+      deploymentSelectorMocks.onSelectOrchestratorModel =
+        onSelectOrchestratorModel;
+      return {
+        renderOverlay: vi.fn(),
+        catalogModal: null,
+      };
+    },
   }),
 );
 const mockOpenParametersPopup = vi.fn();
@@ -592,7 +604,7 @@ describe('ConversationRoute', () => {
     expect(overlayMocks.notifyConversationLoaded).toHaveBeenCalledOnce();
   });
 
-  it('calls apiCreateConversation with selectedItemId when send fires', async () => {
+  it('uses selectedItemId and omits orchestrator_model when no options are available', async () => {
     renderRoute();
     const sendButton = await screen.findByRole('button', { name: 'Send' });
 
@@ -606,6 +618,55 @@ describe('ConversationRoute', () => {
         'gpt-4o',
         undefined,
         undefined,
+        undefined,
+        undefined,
+      );
+    });
+  });
+
+  it('sends the selected orchestrator model in the new conversation configuration', async () => {
+    const selectedDeploymentConfiguration: DeploymentConfigurationSchema = {
+      type: 'object',
+      properties: {
+        orchestrator_model: {
+          oneOf: [
+            { const: 'model-a', title: 'Model A' },
+            { const: 'model-b', title: 'Model B' },
+          ],
+          default: 'model-a',
+        },
+      },
+    };
+    mockUseDeployments.mockReturnValue({
+      items: mockItems,
+      selectedItemId: 'gpt-4o',
+      setSelectedItemId: vi.fn(),
+      restoreSelectedItemId: mockRestoreSelectedItemId,
+      restoreDefaultSelection: mockRestoreDefaultSelection,
+      selectedDeploymentConfiguration,
+      isLoading: false,
+      error: null,
+      schemas: [],
+      toolsets: [],
+      refetchToolsets: vi.fn(),
+      refetchDeployments: vi.fn(),
+      selectedDeploymentDetails: null,
+      isDeploymentDetailsLoading: false,
+      mergeSharedItem: vi.fn(),
+    });
+
+    renderRoute();
+    act(() => {
+      deploymentSelectorMocks.onSelectOrchestratorModel?.('gpt-4o', 'model-b');
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Send' }));
+
+    await waitFor(() => {
+      expect(mockCreateConversation).toHaveBeenCalledWith(
+        'Hello',
+        'gpt-4o',
+        undefined,
+        { orchestrator_model: 'model-b' },
         undefined,
         undefined,
       );

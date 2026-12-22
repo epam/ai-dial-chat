@@ -2,6 +2,7 @@ import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog'
 import {
   attachmentsToDtos,
   hasActiveToolConfig,
+  useOrchestratorModelPicker,
   useToolsMenu,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import {
@@ -104,14 +105,28 @@ const ProjectConversationsSection: FC<Props> = ({
     setSelectedItemId,
     restoreDefaultSelection,
     selectedDeploymentConfiguration,
+    isSelectedDeploymentConfigurationSettled,
     isLoading: isDeploymentsLoading,
     error: deploymentsError,
   } = useDeployments();
   const {
+    orchestratorModelOptions,
+    orchestratorModelConfigurationValue,
+    selectedOrchestratorModelId,
+    presetOrchestratorModelSelection,
+  } = useOrchestratorModelPicker({
+    selectedItemId,
+    selectedDeploymentConfiguration,
+    isSelectedDeploymentConfigurationSettled,
+  });
+  const {
     renderOverlay,
     catalogModal,
     onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
+  } = useDeploymentSelectorOverlay({
+    selectedOrchestratorModelId,
+    onSelectOrchestratorModel: presetOrchestratorModelSelection,
+  });
 
   /* A model restored from a viewed chat must not leak into a new project chat, as on the new-conversation screen. */
   useEffect(() => {
@@ -130,6 +145,13 @@ const ProjectConversationsSection: FC<Props> = ({
         />
       ),
     },
+  );
+  const mergedToolConfigurationValue = useMemo(
+    (): Record<string, boolean | string> =>
+      orchestratorModelConfigurationValue
+        ? { ...toolConfigurationValue, ...orchestratorModelConfigurationValue }
+        : toolConfigurationValue,
+    [toolConfigurationValue, orchestratorModelConfigurationValue],
   );
   const selectedDeployment = useMemo(
     () => findDeploymentByIdOrReference(deployments, selectedItemId),
@@ -195,8 +217,10 @@ const ProjectConversationsSection: FC<Props> = ({
             firstMessage: message,
             deploymentId: selectedItemId,
             attachments: attachmentsToDtos(attachments || []),
-            configurationValue: hasActiveToolConfig(toolConfigurationValue)
-              ? toolConfigurationValue
+            configurationValue: hasActiveToolConfig(
+              mergedToolConfigurationValue,
+            )
+              ? mergedToolConfigurationValue
               : undefined,
             skills: skillsForSend,
           },
@@ -240,7 +264,7 @@ const ProjectConversationsSection: FC<Props> = ({
       selectedSkills,
       showErrorNotification,
       t,
-      toolConfigurationValue,
+      mergedToolConfigurationValue,
     ],
   );
 
@@ -333,6 +357,8 @@ const ProjectConversationsSection: FC<Props> = ({
               onCreateConversation={handleCreateConversation}
               modelPickerOverlay={renderOverlay}
               onModelPickerOpenChange={onModelPickerOpenChange}
+              orchestratorModelOptions={orchestratorModelOptions}
+              selectedOrchestratorModelId={selectedOrchestratorModelId}
               toolsMenuItems={toolsMenuItems}
               onToolToggle={onToolToggle}
               toolsMenuTitle={t(ToolsI18nKeys.MenuTitle)}

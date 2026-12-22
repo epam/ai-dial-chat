@@ -64,6 +64,8 @@ export interface DeploymentsContextType {
   restoreDefaultSelection: () => void;
   /** JSON Schema configuration for the currently selected deployment, or null if none selected or unsupported. */
   selectedDeploymentConfiguration: DeploymentConfigurationSchema | null;
+  /** True after the selected deployment's configuration request settles, including a failed or unsupported request. */
+  isSelectedDeploymentConfigurationSettled?: boolean;
   /** Full per-entity details (model/application/toolset) for the currently selected deployment, or null if none selected or the fetch failed. */
   selectedDeploymentDetails: DeploymentDetailsDto | null;
   /** True while selectedDeploymentDetails is being fetched for the current selection. */
@@ -269,6 +271,10 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
       deploymentId: string;
       schema: DeploymentConfigurationSchema;
     } | null>(null);
+  const [
+    settledDeploymentConfigurationId,
+    setSettledDeploymentConfigurationId,
+  ] = useState<string | null>(null);
   const [selectedDeploymentDetails, setSelectedDeploymentDetails] =
     useState<DeploymentDetailsDto | null>(null);
   const [isDeploymentDetailsLoading, setIsDeploymentDetailsLoading] =
@@ -605,6 +611,7 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!resolvedSelectedDeploymentId) {
       setSelectedDeploymentConfiguration(null);
+      setSettledDeploymentConfigurationId(null);
       setSelectedDeploymentDetails(null);
       setIsDeploymentDetailsLoading(false);
       return;
@@ -613,26 +620,42 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
     const signal = { isCancelled: false };
     setIsDeploymentDetailsLoading(true);
 
+    const loadConfiguration = async () => {
+      try {
+        const schema = await getDeploymentConfiguration(
+          resolvedSelectedDeploymentId,
+        );
+        if (signal.isCancelled) return;
+        setSelectedDeploymentConfiguration({
+          deploymentId: resolvedSelectedDeploymentId,
+          schema,
+        });
+      } catch {
+        if (signal.isCancelled) return;
+        setSelectedDeploymentConfiguration(null);
+      } finally {
+        if (!signal.isCancelled) {
+          setSettledDeploymentConfigurationId(resolvedSelectedDeploymentId);
+        }
+      }
+    };
+
+    const loadDetails = async () => {
+      try {
+        const details = await getDeploymentDetails(
+          resolvedSelectedDeploymentId,
+        );
+        if (signal.isCancelled) return;
+        setSelectedDeploymentDetails(details);
+      } catch {
+        if (signal.isCancelled) return;
+        setSelectedDeploymentDetails(null);
+      }
+    };
+
     const loadConfigurationAndDetails = async () => {
-      const [configurationResult, detailsResult] = await Promise.allSettled([
-        getDeploymentConfiguration(resolvedSelectedDeploymentId),
-        getDeploymentDetails(resolvedSelectedDeploymentId),
-      ]);
-
-      if (signal.isCancelled) return;
-
-      setSelectedDeploymentConfiguration(
-        configurationResult.status === 'fulfilled'
-          ? {
-              deploymentId: resolvedSelectedDeploymentId,
-              schema: configurationResult.value,
-            }
-          : null,
-      );
-      setSelectedDeploymentDetails(
-        detailsResult.status === 'fulfilled' ? detailsResult.value : null,
-      );
-      setIsDeploymentDetailsLoading(false);
+      await Promise.allSettled([loadConfiguration(), loadDetails()]);
+      if (!signal.isCancelled) setIsDeploymentDetailsLoading(false);
     };
 
     loadConfigurationAndDetails();
@@ -701,6 +724,9 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
         : null,
     [selectedDeploymentConfiguration, resolvedSelectedDeploymentId],
   );
+  const isSelectedDeploymentConfigurationSettled =
+    resolvedSelectedDeploymentId == null ||
+    settledDeploymentConfigurationId === resolvedSelectedDeploymentId;
 
   const contextValue = useMemo(
     () => ({
@@ -710,6 +736,7 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
       restoreSelectedItemId,
       restoreDefaultSelection,
       selectedDeploymentConfiguration: exposedDeploymentConfiguration,
+      isSelectedDeploymentConfigurationSettled,
       selectedDeploymentDetails,
       isDeploymentDetailsLoading,
       isLoading,
@@ -727,6 +754,7 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
       restoreSelectedItemId,
       restoreDefaultSelection,
       exposedDeploymentConfiguration,
+      isSelectedDeploymentConfigurationSettled,
       selectedDeploymentDetails,
       isDeploymentDetailsLoading,
       isLoading,

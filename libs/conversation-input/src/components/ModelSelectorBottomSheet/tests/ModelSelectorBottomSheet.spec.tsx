@@ -3,7 +3,14 @@ import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ModelSelectorBottomSheet,
@@ -108,5 +115,163 @@ describe('ModelSelectorBottomSheet — loading', () => {
     expect(regions).toContain(status);
     expect(status.textContent).toBe('');
     expect(screen.getByText('GPT-4o')).toBeTruthy();
+  });
+});
+
+describe('ModelSelectorBottomSheet — orchestrator "Use with" stacked view', () => {
+  const multiModelItem: DeploymentItem = {
+    id: 'agent-47',
+    displayName: 'Agent 47',
+    type: 'application',
+    orchestratorModelOptions: [
+      { const: 'model-a', title: 'Model A' },
+      { const: 'model-b', title: 'Model B' },
+    ],
+    selectedOrchestratorModelId: 'model-b',
+  };
+  const singleModelItem: DeploymentItem = {
+    id: 'agent-single',
+    displayName: 'Agent Single',
+    type: 'application',
+    orchestratorModelOptions: [{ const: 'model-a', title: 'Model A' }],
+  };
+
+  it('shows a chevron only on a row with two or more orchestrator model options', () => {
+    renderSheet({ deployments: [multiModelItem, singleModelItem] });
+
+    expect(screen.getAllByRole('button', { name: 'Use with' })).toHaveLength(1);
+  });
+
+  it('tapping the row away from the chevron runs the deployment with its current pick', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    renderSheet({ deployments: [multiModelItem], onSelect, onClose });
+
+    await user.click(screen.getByRole('button', { name: /Agent 47/ }));
+
+    expect(onSelect).toHaveBeenCalledWith('agent-47');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('tapping the chevron opens a stacked view listing the options with the current pick marked, and a back control', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelect = vi.fn();
+    renderSheet({ deployments: [multiModelItem], onSelect });
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+
+    const modelA = await screen.findByRole('menuitemradio', {
+      name: 'Model A',
+    });
+    const modelB = screen.getByRole('menuitemradio', { name: 'Model B' });
+    expect(modelB.className.split(' ')).toContain('bg-control-accent-alpha');
+    expect(modelB.getAttribute('aria-checked')).toBe('true');
+    expect(modelA.getAttribute('aria-checked')).toBe('false');
+    expect(modelA.className.split(' ')).not.toContain(
+      'bg-control-accent-alpha',
+    );
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('focuses Back when opened and restores focus to the originating chevron', async () => {
+    const user = userEvent.setup({ delay: null });
+    const secondAgent: DeploymentItem = {
+      ...multiModelItem,
+      id: 'agent-48',
+      displayName: 'Agent 48',
+    };
+    renderSheet({ deployments: [multiModelItem, secondAgent] });
+    const trigger = screen.getAllByRole('button', { name: 'Use with' })[1];
+
+    await user.click(trigger);
+    expect(await screen.findByText('Model A')).toBeTruthy();
+    const backButton = screen.getByRole('button', { name: 'Back' });
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement is the behavior under test.
+      expect(document.activeElement).toBe(backButton),
+    );
+
+    await user.click(backButton);
+
+    expect(screen.queryByText('Model A')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Use with' })).toHaveLength(2);
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement is the behavior under test.
+      expect(document.activeElement).toBe(
+        screen.getAllByRole('button', { name: 'Use with' })[1],
+      ),
+    );
+  });
+
+  it('restores focus to a chevron from a virtualized row below the first screen', async () => {
+    const user = userEvent.setup({ delay: null });
+    const items = Array.from({ length: 16 }, (_, index): DeploymentItem => ({
+      id: `agent-${index + 1}`,
+      displayName: `Agent ${index + 1}`,
+      type: 'application',
+      orchestratorModelOptions: [
+        { const: `model-${index + 1}-a`, title: `Model ${index + 1} A` },
+        { const: `model-${index + 1}-b`, title: `Model ${index + 1} B` },
+      ],
+    }));
+    renderSheet({ deployments: items });
+
+    const virtualizedList = screen.getByRole('list');
+    fireEvent.scroll(virtualizedList, {
+      target: { scrollTop: 1000 },
+    });
+    expect(await screen.findByText('Agent 16')).toBeTruthy();
+
+    const triggers = screen.getAllByRole('button', { name: 'Use with' });
+    const lastTrigger = triggers[triggers.length - 1];
+    await user.click(lastTrigger);
+    expect(await screen.findByText('Model 16 A')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('list')).toBe(virtualizedList);
+    expect(virtualizedList.scrollTop).toBe(1000);
+    await waitFor(() =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus return is the behavior under test.
+      expect(document.activeElement).toBe(lastTrigger),
+    );
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('Model 16 A')).toBeTruthy();
+  });
+
+  it('picking a model in the stacked view updates the pick and closes the sheet', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onOrchestratorModelChange = vi.fn();
+    const onClose = vi.fn();
+    renderSheet({
+      deployments: [multiModelItem],
+      onOrchestratorModelChange,
+      onClose,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: 'Model A' }),
+    );
+
+    expect(onOrchestratorModelChange).toHaveBeenCalledWith(
+      'agent-47',
+      'model-a',
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Model A')).toBeNull();
+    expect(screen.getByRole('button', { name: /Agent 47/ })).toBeTruthy();
+  });
+
+  it('mirrors the back chevron for RTL', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderSheet({ deployments: [multiModelItem] });
+
+    await user.click(screen.getByRole('button', { name: 'Use with' }));
+    const backButton = await screen.findByRole('button', { name: 'Back' });
+
+    expect(backButton.innerHTML).toContain('rtl:scale-x-[-1]');
   });
 });

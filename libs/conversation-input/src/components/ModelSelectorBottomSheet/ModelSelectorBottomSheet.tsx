@@ -8,18 +8,29 @@ import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   ElementSize,
+  EntityIdentity,
+  EntityType,
+  GhostIconButton,
   Highlight,
   LiveRegion,
+  MenuItem,
+  MenuItemMark,
   Search,
   SkeletonListRows,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { IconCheck } from '@tabler/icons-react';
+import {
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+} from '@tabler/icons-react';
 import {
   type CSSProperties,
   type FC,
   type ReactNode,
+  useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import { List, type RowComponentProps } from 'react-window';
@@ -74,6 +85,14 @@ interface ModelRowData {
   hasSelectedText: boolean;
   /** Invoked when a row is tapped. */
   onSelect: (id: string) => void;
+  /** Accessible name of the "Use with" chevron on a multi-model row. */
+  useWithLabel: string;
+  /** Deployment whose stacked model submenu is open. */
+  openOrchestratorSubmenuId: string | null;
+  /** Captures the chevron so returning from the stacked view restores focus. */
+  onSubmenuTriggerRef: (itemId: string, node: HTMLButtonElement | null) => void;
+  /** Invoked when a multi-model row's chevron is tapped, to open its stacked model list. */
+  onOpenOrchestratorSubmenu: (item: DeploymentItem) => void;
 }
 
 /** Renders a single deployment row inside the virtualized list. */
@@ -90,6 +109,10 @@ const ModelRow = ({
   hasSelectedBackground,
   hasSelectedText,
   onSelect,
+  useWithLabel,
+  openOrchestratorSubmenuId,
+  onSubmenuTriggerRef,
+  onOpenOrchestratorSubmenu,
 }: RowComponentProps<ModelRowData>) => {
   const item = items[index];
   const modelIcon = buildDeploymentIcon(
@@ -99,9 +122,11 @@ const ModelRow = ({
     DIAL_ICON_SIZE.SM,
   );
   const isSelected = item.id === selectedDeploymentId;
+  const hasOrchestratorSubmenu =
+    (item.orchestratorModelOptions?.length ?? 0) > 1;
 
   return (
-    <div style={style} {...ariaAttributes}>
+    <div style={style} {...ariaAttributes} className="flex h-full items-center">
       <Button
         type="button"
         /* The check icon alone is invisible to assistive tech, so the row that
@@ -109,7 +134,7 @@ const ModelRow = ({
         aria-current={isSelected ? 'true' : undefined}
         className={mergeClasses(
           styles.item,
-          'h-full w-full gap-3 px-4',
+          'h-full min-w-0 flex-1 gap-3 px-4',
           isSelected && hasSelectedBackground && styles.itemSelectedBackground,
           isSelected && hasSelectedText && styles.itemSelectedText,
           itemClassName,
@@ -141,6 +166,32 @@ const ModelRow = ({
         }
         onClick={() => onSelect(item.id)}
       />
+      {hasOrchestratorSubmenu && (
+        <div className="flex shrink-0 items-center gap-1 pe-4">
+          <span
+            aria-hidden
+            className={mergeClasses('h-4 w-px', styles.submenuDivider)}
+          />
+          <GhostIconButton
+            ref={(node) => onSubmenuTriggerRef(item.id, node)}
+            icon={
+              <IconChevronRight
+                size={DIAL_ICON_SIZE.SM}
+                stroke={DIAL_KIT_ICON_STROKE}
+                aria-hidden
+                className={mergeClasses(
+                  'rtl:scale-x-[-1]',
+                  styles.submenuChevron,
+                )}
+              />
+            }
+            aria-label={useWithLabel}
+            aria-haspopup="menu"
+            aria-expanded={openOrchestratorSubmenuId === item.id}
+            onClick={() => onOpenOrchestratorSubmenu(item)}
+          />
+        </div>
+      )}
     </div>
   );
 };
@@ -167,6 +218,8 @@ export interface ModelSelectorBottomSheetProps {
   selectedDeploymentId?: string | null;
   /** Called when the user taps a deployment; the sheet closes automatically after. */
   onSelect: (id: string) => void;
+  /** Called when the user picks a model from a multi-model row's stacked "Use with" view. */
+  onOrchestratorModelChange?: (deploymentId: string, modelId: string) => void;
   /** Text announced through the sheet's always-mounted status region while deployments load; while set, skeleton rows replace the list. */
   loadingLabel?: string;
   /** Label shown as a disabled item when the deployments fetch failed. */
@@ -177,6 +230,10 @@ export interface ModelSelectorBottomSheetProps {
   style?: CSSProperties;
   /** CSS class applied to the sheet title. Defaults to `'dial-body-semi-text'`. */
   titleClassName?: string;
+  /** Accessible name of a multi-model row's chevron, and the stacked view's title. Defaults to `'Use with'`. */
+  useWithLabel?: string;
+  /** Accessible name of the stacked view's back control. Defaults to `'Back'`. */
+  backLabel?: string;
   /** CSS class applied to each item label and the state label. Defaults to `'dial-small-text'`. */
   labelClassName?: string;
   /** Color overrides applied as CSS custom properties. */
@@ -195,12 +252,15 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
   deployments,
   selectedDeploymentId,
   onSelect,
+  onOrchestratorModelChange,
   loadingLabel,
   errorLabel,
   emptyLabel,
   style,
   titleClassName = 'dial-body-semi-text',
   labelClassName = 'dial-small-text',
+  useWithLabel = 'Use with',
+  backLabel = 'Back',
   colors,
   menuStyles,
   searchQuery,
@@ -209,10 +269,44 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
   const [localQuery, setLocalQuery] = useState('');
   const query = searchQuery ?? localQuery;
   const setQuery = onSearchQueryChange ?? setLocalQuery;
+  /* Which multi-model row's "Use with" options are shown as a stacked view, replacing the row list; `null` shows the row list. */
+  const [phoneSubmenuItem, setPhoneSubmenuItem] =
+    useState<DeploymentItem | null>(null);
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const submenuTriggerRefs = useRef(new Map<string, HTMLButtonElement>());
+  const restoreTriggerFocusItemIdRef = useRef<string | null>(null);
+
+  const onSubmenuTriggerRef = useCallback(
+    (itemId: string, node: HTMLButtonElement | null) => {
+      if (node) {
+        submenuTriggerRefs.current.set(itemId, node);
+      } else {
+        submenuTriggerRefs.current.delete(itemId);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      if (phoneSubmenuItem) {
+        backButtonRef.current?.focus();
+      } else if (restoreTriggerFocusItemIdRef.current) {
+        const itemId = restoreTriggerFocusItemIdRef.current;
+        restoreTriggerFocusItemIdRef.current = null;
+        submenuTriggerRefs.current.get(itemId)?.focus();
+      }
+    });
+
+    return () => cancelAnimationFrame(frameId);
+  }, [phoneSubmenuItem]);
 
   /* Controlled query belongs to the selector, including while changing presentation. */
   useEffect(() => {
-    if (!isOpen) setLocalQuery('');
+    if (!isOpen) {
+      setLocalQuery('');
+      setPhoneSubmenuItem(null);
+    }
   }, [isOpen]);
 
   const hasDeployments = deployments && deployments.length > 0;
@@ -238,6 +332,58 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
     onClose();
   };
 
+  /* A model pick selects the deployment and closes both selector surfaces. */
+  const handlePickOrchestratorModel = (itemId: string, modelId: string) => {
+    onOrchestratorModelChange?.(itemId, modelId);
+    setPhoneSubmenuItem(null);
+    onClose();
+  };
+
+  const renderOrchestratorModelOptions = (item: DeploymentItem): ReactNode => (
+    <>
+      {(item.orchestratorModelOptions ?? []).map((option) => (
+        <MenuItem
+          key={option.const}
+          role="menuitemradio"
+          aria-checked={option.const === item.selectedOrchestratorModelId}
+          mark={MenuItemMark.Tint}
+          selected={option.const === item.selectedOrchestratorModelId}
+          label={
+            <EntityIdentity
+              item={{ type: EntityType.Model, name: option.title }}
+              showType={false}
+              showVersion={false}
+            />
+          }
+          onClick={() => handlePickOrchestratorModel(item.id, option.const)}
+        />
+      ))}
+    </>
+  );
+
+  /* Sticky header of the stacked "Use with" view: a back control and the submenu title, replacing the search header while `phoneSubmenuItem` is set. */
+  const renderSubmenuHeader = (): ReactNode => (
+    <div className="sticky top-0 z-10 flex items-center gap-2 pt-2 pb-3">
+      <GhostIconButton
+        ref={backButtonRef}
+        icon={
+          <IconChevronLeft
+            size={DIAL_ICON_SIZE.SM}
+            stroke={DIAL_KIT_ICON_STROKE}
+            className="rtl:scale-x-[-1]"
+            aria-hidden
+          />
+        }
+        aria-label={backLabel}
+        onClick={() => {
+          restoreTriggerFocusItemIdRef.current = phoneSubmenuItem?.id ?? null;
+          setPhoneSubmenuItem(null);
+        }}
+      />
+      <p className={mergeClasses(titleClassName, 'px-1')}>{useWithLabel}</p>
+    </div>
+  );
+
   /* The shared `ModelMenuStyles` colors win over this sheet's own `colors`. */
   const menuColors = menuStyles?.colors;
   const cssVars = buildCssVars({
@@ -250,6 +396,8 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
     '--ci-check-icon': menuColors?.checkIcon ?? colors?.checkIcon,
     '--ci-sheet-selected-bg': menuColors?.selectedItemBackground,
     '--ci-sheet-selected-text': menuColors?.selectedItemText,
+    '--ci-submenu-divider': menuColors?.submenuDivider,
+    '--ci-submenu-chevron': menuColors?.submenuChevron,
   });
 
   let listContent: ReactNode;
@@ -290,6 +438,10 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
           hasSelectedBackground: !!menuColors?.selectedItemBackground,
           hasSelectedText: !!menuColors?.selectedItemText,
           onSelect: handleSelect,
+          useWithLabel,
+          openOrchestratorSubmenuId: phoneSubmenuItem?.id ?? null,
+          onSubmenuTriggerRef,
+          onOpenOrchestratorSubmenu: setPhoneSubmenuItem,
         }}
       />
     );
@@ -316,37 +468,58 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
         <LiveRegion visuallyHidden>
           {showSkeleton ? loadingLabel : null}
         </LiveRegion>
-        {/* Search */}
-        {hasDeployments && !showPlaceholder && (
+        <div
+          hidden={phoneSubmenuItem !== null}
+          inert={phoneSubmenuItem !== null}
+        >
           <>
-            <div
-              style={buildCssVars({
-                '--ci-sheet-search-bg':
-                  menuStyles?.colors?.searchHeaderBackground,
-              })}
-              className={mergeClasses(
-                'shrink-0 px-4 py-[10px]',
-                styles.search,
-                menuStyles?.searchHeaderClassName,
-                CONVERSATION_INPUT_CLASS.modelMenuSearch,
-              )}
-            >
-              <Search
-                value={query}
-                placeholder={searchPlaceholder}
-                size={ElementSize.Standard}
-                onChange={(value) => setQuery(value ?? '')}
-              />
-            </div>
-            <div className={mergeClasses(styles.divider, 'h-px shrink-0')} />
-          </>
-        )}
+            {/* Search */}
+            {hasDeployments && !showPlaceholder && (
+              <>
+                <div
+                  style={buildCssVars({
+                    '--ci-sheet-search-bg':
+                      menuStyles?.colors?.searchHeaderBackground,
+                  })}
+                  className={mergeClasses(
+                    'shrink-0 px-4 py-[10px]',
+                    styles.search,
+                    menuStyles?.searchHeaderClassName,
+                    CONVERSATION_INPUT_CLASS.modelMenuSearch,
+                  )}
+                >
+                  <Search
+                    value={query}
+                    placeholder={searchPlaceholder}
+                    size={ElementSize.Standard}
+                    onChange={(value) => setQuery(value ?? '')}
+                  />
+                </div>
+                <div
+                  className={mergeClasses(styles.divider, 'h-px shrink-0')}
+                />
+              </>
+            )}
 
-        {/* List */}
-        {showPlaceholder ? (
-          listContent
-        ) : (
-          <div className={contentClassName}>{listContent}</div>
+            {/* List */}
+            {showPlaceholder ? (
+              listContent
+            ) : (
+              <div className={contentClassName}>{listContent}</div>
+            )}
+          </>
+        </div>
+        {phoneSubmenuItem && (
+          <>
+            {renderSubmenuHeader()}
+            <div
+              className="overflow-y-auto px-1 pb-1"
+              role="menu"
+              aria-label={useWithLabel}
+            >
+              {renderOrchestratorModelOptions(phoneSubmenuItem)}
+            </div>
+          </>
         )}
       </div>
     </BottomSheetShell>
