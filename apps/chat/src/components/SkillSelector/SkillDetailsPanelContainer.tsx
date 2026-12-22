@@ -4,6 +4,7 @@ import { SkillDetailsSidePanel } from '@epam/ai-dial-skills';
 import { memo, useCallback, useLayoutEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  BasicI18nKeys,
   ButtonsI18nKeys,
   CatalogI18nKeys,
   ChatI18nKeys,
@@ -11,9 +12,133 @@ import {
 import { useFavoriteApplications } from '../../context/FavoriteApplicationsContext';
 import { useSkills } from '../../context/SkillsContext';
 import { useSkillDetailsPanelData } from '../../hooks/skills/useSkillDetailsPanelData';
-import { buildSkillOverviewLabels } from '../../utils/catalog';
+import type { AppFilledLabels } from '../../types/lib-labels';
+import {
+  buildCatalogEntityTypeLabels,
+  buildSkillOverviewLabels,
+} from '../../utils/catalog';
 import { buildDeploymentFolderLabels } from '../../utils/map-deployment-to-catalog-item';
 import { SkillDetailsFilePreview } from '../CatalogView/SkillDetailsFilePreview';
+
+/*
+ * Tabs and badges a skill never has: it opens on its Content tab, and its
+ * details carry no About section, pricing, limits, tools or API endpoint.
+ */
+type SkillTabTextsNotRendered =
+  | 'tabAboutLabel'
+  | 'tabPricingLabel'
+  | 'tabToolsLabel'
+  | 'tabLimitsLabel'
+  | 'tabConnectLabel'
+  | 'limitRunningLowLabel'
+  | 'limitReachedLabel'
+  | 'toolsSearchPlaceholder'
+  | 'toolsSearchClearLabel'
+  | 'toolsCountLabel'
+  | 'toolsNoResultsLabel'
+  | 'apiResourceSectionLabel'
+  | 'apiSnippetSectionLabel'
+  | 'apiModelIdLabel'
+  | 'apiEndpointLabel'
+  | 'apiEndpointSectionLabel'
+  | 'apiRequestExampleLabel'
+  | 'apiResponseSchemaLabel'
+  | 'pricingPricesSectionLabel'
+  | 'pricingCharacterPricesSectionLabel'
+  | 'pricingLimitsSectionLabel';
+
+/* Skills carry no credentials, so no credentials action, banner or panel. */
+type SkillCredentialTextsNotRendered =
+  | 'loginActionLabel'
+  | 'logoutActionLabel'
+  | 'manageCredentialsActionLabel'
+  | 'credentialsSignedInLabel'
+  | 'credentialsSignedOutLabel'
+  | 'logoutConfirmMessage'
+  | 'deleteApiKeyConfirmMessage'
+  | 'apiKeyFieldLabel'
+  | 'apiKeyRequiredErrorMessage'
+  | 'apiKeyHeaderHint'
+  | 'apiKeyActionLabel'
+  | 'changeApiKeyActionLabel'
+  | 'personalApiKeyPanelTitle'
+  | 'personalApiKeyAddedMessage'
+  | 'apiKeyConfiguredMessage'
+  | 'addApiKeyActionLabel'
+  | 'addingApiKeyStatusLabel'
+  | 'apiKeyAddedLabel'
+  | 'orgFallbackBannerTitle'
+  | 'orgFallbackBannerDescription'
+  | 'orgCredentialsActiveBannerTitle'
+  | 'personalCredentialsActiveBannerTitle'
+  | 'credentialsManagementTitle'
+  | 'credentialsManagementDescription'
+  | 'personalCredentialsLabel'
+  | 'personalCredentialsDescription'
+  | 'organizationCredentialsLabel'
+  | 'organizationCredentialsDescription'
+  | 'credentialsBadgeLoggedOutLabel'
+  | 'loggingOutStatusLabel';
+
+/*
+ * `isReadonly` hides the favorite star and every mutating action, so their
+ * buttons, confirmations, the publish flow and the sub-view back button never
+ * show; `isNeverVisible` hides the primary action and Download, and no
+ * `getDirectLink` is passed, so Copy link never shows either.
+ */
+type ReadonlyActionTextsNotRendered =
+  | 'shareLabel'
+  | 'publishLabel'
+  | 'publishTitle'
+  | 'addToFavoritesAriaLabel'
+  | 'removeFromFavoritesAriaLabel'
+  | 'backToDetailsAriaLabel'
+  | 'primaryActionLabel'
+  | 'editActionLabel'
+  | 'downloadActionLabel'
+  | 'downloadingStatusLabel'
+  | 'deleteActionLabel'
+  | 'deletingStatusLabel'
+  | 'manageActionLabel'
+  | 'deleteConfirmTitle'
+  | 'deleteConfirmMessage'
+  | 'deleteConfirmConsequences'
+  | 'unshareLabel'
+  | 'unshareConfirmTitle'
+  | 'unshareConfirmMessage'
+  | 'unshareConfirmConsequences'
+  | 'unsharingStatusLabel'
+  | 'revokeShareLabel'
+  | 'revokeShareLabelWithCount'
+  | 'revokeShareConfirmTitle'
+  | 'revokeShareConfirmMessage'
+  | 'revokeShareConfirmConsequences'
+  | 'revokingShareStatusLabel'
+  | 'unpublishLabel'
+  | 'publishChangeFolderTitle'
+  | 'unpublishConfirmTitle'
+  | 'unpublishConfirmMessage'
+  | 'unpublishSelectFolderMessage'
+  | 'unpublishConfirmMessageDirect'
+  | 'unpublishSelectFolderMessageDirect'
+  | 'unpublishSelectFolderMessageMixed'
+  | 'unpublishingDirectStatusLabel'
+  | 'unpublishFolderGroupAriaLabel'
+  | 'unpublishConfirmConsequences'
+  | 'unpublishingStatusLabel'
+  | 'repairActionLabel'
+  | 'repairConfirmMessage'
+  | 'repairForAllUsersConfirmMessage'
+  | 'repairingStatusLabel'
+  | 'cancelLabel'
+  | 'copyLinkLabel'
+  | 'linkCopiedLabel'
+  | 'copyLinkFailedLabel';
+
+type SkillPanelTextsNotRendered =
+  | SkillTabTextsNotRendered
+  | SkillCredentialTextsNotRendered
+  | ReadonlyActionTextsNotRendered;
 
 interface Props {
   /** Resource URL (`skills/{bucket}/{path}`) of the skill whose details are shown; `null` renders nothing. */
@@ -70,9 +195,16 @@ const SkillDetailsPanelContainer: FC<Props> = ({ skillId, onClose }) => {
     favoriteIds,
   });
 
-  const texts = useMemo<ItemDetailsTexts>(
-    () => ({
+  const texts = useMemo(
+    (): AppFilledLabels<ItemDetailsTexts, SkillPanelTextsNotRendered> => ({
+      ariaLabel: t(CatalogI18nKeys.DetailsAriaLabel),
+      featuredLabel: t(CatalogI18nKeys.FeaturedLabel),
+      emptyTabLabel: t(BasicI18nKeys.Empty),
       tabContentLabel: t(CatalogI18nKeys.DetailsTabContent),
+      tabOverviewLabel: t(CatalogI18nKeys.DetailsTabOverview),
+      overviewYesLabel: t(CatalogI18nKeys.DetailsOverviewYes),
+      overviewNoLabel: t(CatalogI18nKeys.DetailsOverviewNo),
+      entityTypeLabels: buildCatalogEntityTypeLabels(t),
       detailsLoadingAriaLabel: t(CatalogI18nKeys.DetailsLoading),
       contentFileSelectorAriaLabel: t(
         CatalogI18nKeys.DetailsContentFileSelectorAriaLabel,

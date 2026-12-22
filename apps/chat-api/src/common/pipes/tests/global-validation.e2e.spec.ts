@@ -1,3 +1,5 @@
+import { createServer, get as httpGet } from 'http';
+import type { AddressInfo } from 'net';
 import {
   Body,
   Controller,
@@ -25,8 +27,14 @@ import {
   it,
   vi,
 } from 'vitest';
-import { TraceparentErrorFilter } from '../../filters/traceparent-error.filter';
-import { createGlobalValidationPipe } from '../global-validation.pipe';
+import {
+  NOT_FOUND_MESSAGE,
+  TraceparentErrorFilter,
+} from '../../filters/traceparent-error.filter';
+import {
+  createGlobalValidationPipe,
+  UNKNOWN_PROPERTY_MESSAGE,
+} from '../global-validation.pipe';
 
 /*
  * Pins the global 400 validation contract end to end: the production pipe
@@ -142,9 +150,63 @@ describe('global validation error contract (e2e)', () => {
     expect(response.status).toBe(HttpStatus.BAD_REQUEST);
     expect(response.body).toEqual({
       statusCode: 400,
-      message: ['property bogus should not exist'],
+      message: [UNKNOWN_PROPERTY_MESSAGE],
       error: 'Bad Request',
     });
+  });
+
+  it('does not echo an unknown property name', async () => {
+    const property = '"><script>alert(1)</script>\u0000';
+    const response = await post({
+      name: 'a',
+      child: { name: 'b' },
+      [property]: 1,
+    });
+
+    expect(response.status).toBe(HttpStatus.BAD_REQUEST);
+    expect(response.headers['content-type']).toMatch(/^application\/json/);
+    expect(response.text).not.toContain('script');
+    expect(response.body.message).toEqual([UNKNOWN_PROPERTY_MESSAGE]);
+  });
+
+  it('does not echo the path of an unmatched route', async () => {
+    /* Sent unencoded, as scanners do; supertest would percent-encode it. */
+    const server = createServer(app.getHttpAdapter().getInstance()).listen(0);
+    const { port } = server.address() as AddressInfo;
+    try {
+      const response = await new Promise<{
+        status?: number;
+        type?: string;
+        text: string;
+      }>((resolve, reject) => {
+        httpGet(
+          { port, path: '/missing?"><script>alert(1)</script>' },
+          (res) => {
+            let text = '';
+            res.setEncoding('utf8');
+            res.on('data', (chunk: string) => (text += chunk));
+            res.on('end', () =>
+              resolve({
+                status: res.statusCode,
+                type: res.headers['content-type'],
+                text,
+              }),
+            );
+          },
+        ).on('error', reject);
+      });
+
+      expect(response.status).toBe(HttpStatus.NOT_FOUND);
+      expect(response.type).toMatch(/^application\/json/);
+      expect(response.text).not.toContain('script');
+      expect(JSON.parse(response.text)).toEqual({
+        statusCode: 404,
+        message: NOT_FOUND_MESSAGE,
+        error: 'Not Found',
+      });
+    } finally {
+      server.close();
+    }
   });
 
   it('reports a nested field failure without a property-path prefix', async () => {

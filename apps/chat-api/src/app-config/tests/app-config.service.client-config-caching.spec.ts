@@ -362,6 +362,7 @@ describe('AppConfigService', () => {
         'projectContextFileMaxBytes',
         'projectContextTotalMaxBytes',
         'projectContextAllowedExtensions',
+        'projectInstructionsMaxLength',
         'projectContextMaxFiles',
         'skillUploadMaxFiles',
         'skillFileUploadMaxBytes',

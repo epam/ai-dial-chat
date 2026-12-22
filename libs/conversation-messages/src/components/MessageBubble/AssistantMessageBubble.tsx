@@ -80,6 +80,7 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
     attachmentRetryLabel,
     attachmentOpenInNewTabLabel,
     attachmentImageLoadingLabel,
+    attachmentLabels,
     startersAriaLabel = 'Quick reply buttons',
     thinkingLabel,
     codeBlockCopyLabel,
@@ -263,6 +264,7 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
             isAttachmentDownloadable={isAttachmentDownloadable}
             onRetry={onAttachmentRetry}
             labels={{
+              ...attachmentLabels,
               clickLabel: attachmentClickLabel,
               downloadLabel: attachmentDownloadLabel,
               retryLabel: attachmentRetryLabel,

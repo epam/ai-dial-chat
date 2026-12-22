@@ -274,6 +274,33 @@ describe('ConversationInput — attachments', () => {
     expect(screen.queryByText(text)).toBeNull();
   });
 
+  it('names, types and lists a pasted attachment with attachmentLabels', () => {
+    render(
+      <ConversationInput
+        pasteTextThreshold={5}
+        attachmentLabels={{
+          ariaLabel: 'Fichiers joints',
+          pastedLabel: 'Collé',
+          pastedTextName: 'Texte collé',
+        }}
+      />,
+    );
+
+    fireEvent.paste(screen.getByRole('textbox'), {
+      clipboardData: {
+        items: [] as unknown as DataTransferItemList,
+        getData: () => 'This text is long enough',
+      },
+    });
+
+    expect(screen.getByRole('list', { name: 'Fichiers joints' })).toBeTruthy();
+    expect(
+      screen.getByText(/^Texte collé \d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}$/),
+    ).toBeTruthy();
+    expect(screen.getByText('Collé')).toBeTruthy();
+    expect(screen.queryByText('Pasted')).toBeNull();
+  });
+
   it('pasting short text does not create an attachment card', () => {
     render(<ConversationInput pasteTextThreshold={100} />);
     const textarea = screen.getByRole('textbox');

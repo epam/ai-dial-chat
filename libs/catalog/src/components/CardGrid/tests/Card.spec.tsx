@@ -335,6 +335,13 @@ describe('Card — description rendering', () => {
     expect(getClampClassName()).toContain('min-h-[2lh]');
   });
 
+  /* `overflow: hidden` lets focus on a clamped-away link scroll the box (#10434). */
+  it('clips the clamped description so focus cannot scroll it', () => {
+    render(<Card item={makeItem()} />);
+
+    expect(getClampClassName()).toContain('overflow-clip');
+  });
+
   it('renders a plain-text description unchanged', () => {
     const plainText = 'Plain text description with no markdown or HTML';
     render(<Card item={makeItem({ description: plainText })} />);

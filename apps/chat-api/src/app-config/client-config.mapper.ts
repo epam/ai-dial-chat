@@ -54,6 +54,7 @@ export type MappedClientConfig = Required<
     | 'catalogCreationPermissions'
     | 'modelCatalogAvailable'
     | 'themesBaseUrl'
+    | 'projectInstructionsMaxLength'
     | 'projectContextMaxFiles'
     | 'skillUploadMaxFiles'
     | 'skillFileUploadMaxBytes'

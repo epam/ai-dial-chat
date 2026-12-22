@@ -59,6 +59,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachmentCanvasResolvers';
+import { useAttachmentLabels } from '../../hooks/attachment/useAttachmentLabels';
 import { useAttachmentUpload } from '../../hooks/conversation/useAttachmentUpload';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useChatSettingsFormLabels } from '../../hooks/conversation/useChatSettingsFormLabels';
@@ -210,6 +211,7 @@ const NewConversationComposer: FC<Props> = ({
   layout = ComposerLayout.Welcome,
 }) => {
   const { t } = useTranslation();
+  const { composerLabels: attachmentLabels } = useAttachmentLabels();
   const { language } = useLanguage();
   const {
     config: { welcomeScreenDescription, maxAttachmentFileSizeBytes },
@@ -598,6 +600,7 @@ const NewConversationComposer: FC<Props> = ({
           retryLabel={t(AttachmentsI18nKeys.RetryLabel)}
           uploadingLabel={t(AttachmentsI18nKeys.UploadingLabel)}
           imageLoadingLabel={t(AttachmentsI18nKeys.ImageLoadingLabel)}
+          attachmentLabels={attachmentLabels}
           expandLabel={t(AttachmentsI18nKeys.ExpandPastedText)}
           clickLabel={t(ButtonsI18nKeys.OpenInCanvas)}
           styles={composerStyles}

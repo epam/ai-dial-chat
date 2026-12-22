@@ -24,6 +24,8 @@
   },
   "chat": {
     "userMessageAriaLabel": "User message",
+    "assistantMessageAriaLabel": "Assistant message",
+    "deploymentIconFallback": "AI",
     "reply": "Reply",
     "replySelectionAvailable": "Reply to selected text is available",
     "replyAttachmentAdded": "Text attached",
@@ -174,6 +176,18 @@
       "promptDownloadError": "Couldn't download this prompt. Please try again.",
       "skillDownloadError": "Couldn't download this skill. Please try again.",
       "tabLimits": "Limits",
+      "tabAbout": "About",
+      "tabOverview": "Overview",
+      "tabPricing": "Pricing",
+      "overviewYes": "Yes",
+      "overviewNo": "No",
+      "entityType": {
+        "model": "Model",
+        "agent": "Agent",
+        "toolset": "Toolset",
+        "skill": "Skill",
+        "prompt": "Prompt"
+      },
       "api": {
         "chatCompletions": "Chat Completions",
         "responses": "Responses",
@@ -674,6 +688,7 @@
     "dependenciesDescription": "This {{entity}} depends on personal private resources (listed below). After publishing, other users may not be able to use it fully, or may run into problems.",
     "dependenciesAnnouncement_one": "{{count}} dependency is not public yet",
     "dependenciesAnnouncement_other": "{{count}} dependencies are not public yet",
+    "dependenciesLoading": "Loading dependencies…",
     "dependenciesPublishedTitle": "Dependencies",
     "dependenciesPublishedDescription": "Private dependencies listed below are published together with your {{entity}} so it can work correctly.",
     "dependenciesPublishedAnnouncement_one": "{{count}} dependency will be published with this item",
@@ -873,6 +888,22 @@
     "uploadingLabel": "Uploading",
     "imageLoadingLabel": "Loading image",
     "expandPastedText": "Expand pasted text",
+    "trayAriaLabel": "Attached files",
+    "groupAriaLabel": "Attachments",
+    "count_one": "{{count}} attachment",
+    "count_other": "{{count}} attachments",
+    "type": {
+      "prompt": "Prompt",
+      "pasted": "Pasted",
+      "image": "Image"
+    },
+    "errorReason": {
+      "network": "Upload failed · network error",
+      "unsupportedType": "Upload failed · unsupported file type",
+      "fileTooLarge": "Upload failed · file too large"
+    },
+    "screenshotName": "Screenshot",
+    "pastedTextName": "Pasted text",
     "unsupportedType": {
       "title": "File extension not supported",
       "message": "This model can only process {{formats}}. Please upload a file in a supported format."
@@ -1808,9 +1839,6 @@
   "resourceConsent": {
     "title": "{{name}} wants access to your data",
     "multipleRequestsTitle": "{{count}} requests need your answer",
-    "accessAll": "Access to all your data in DIAL with your rights",
-    "accessReadOnly": "Read only",
-    "accessAdminRights": "Including administrator rights",
     "originOwn": "Your application",
     "originPublished": "Published application",
     "originAdmin": "From administrators",

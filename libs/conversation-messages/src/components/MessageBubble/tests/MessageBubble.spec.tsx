@@ -432,6 +432,36 @@ describe('MessageBubble', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Download file' }));
       expect(onDownloadAll).toHaveBeenCalledWith([ATTACHMENT]);
     });
+
+    it('takes the group texts from attachmentLabels', () => {
+      render(
+        <UserMessageBubble
+          text="Hello"
+          attachments={[
+            ATTACHMENT,
+            { ...ATTACHMENT, id: 'p', name: 'p', type: AttachmentType.Prompt },
+          ]}
+          onDownloadAll={vi.fn()}
+          labels={{
+            attachmentLabels: {
+              ariaLabel: 'Pièces jointes',
+              downloadAllLabel: 'Tout télécharger',
+              getHeaderLabel: (count) => `${count} pièces jointes`,
+              promptLabel: 'Invite',
+            },
+          }}
+        />,
+      );
+
+      expect(
+        screen.getByRole('group', { name: 'Pièces jointes' }),
+      ).toBeTruthy();
+      expect(screen.getByText('2 pièces jointes')).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Tout télécharger' }),
+      ).toBeTruthy();
+      expect(screen.getByText('Invite')).toBeTruthy();
+    });
   });
 
   describe('MessageBubble — image tile loading announcement', () => {
@@ -679,6 +709,22 @@ describe('MessageBubble', () => {
   });
 
   describe('AssistantMessageBubble — attachments', () => {
+    it('takes the group count header from attachmentLabels', () => {
+      render(
+        <AssistantMessageBubble
+          text="Done"
+          attachments={[ATTACHMENT]}
+          labels={{
+            attachmentLabels: {
+              getHeaderLabel: (count) => `${count} pièce jointe`,
+            },
+          }}
+        />,
+      );
+
+      expect(screen.getByText('1 pièce jointe')).toBeTruthy();
+    });
+
     it('allows long unbroken markdown text to wrap inside the bubble', () => {
       const longToken = `integrity sha512-${'f2'.repeat(120)}`;
 

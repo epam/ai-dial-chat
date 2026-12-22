@@ -8,7 +8,6 @@ import {
   SigninInterruptDialog as SigninInterruptDialogView,
   SigninInterruptResolution,
 } from '@epam/ai-dial-catalog';
-import { ResourceAccess } from '@epam/ai-dial-chat-api-client';
 import {
   ResourceConsentAnnouncementKind,
   resolveConsentApplicationOrigin,
@@ -155,9 +154,6 @@ const SigninInterruptDialog: FC = () => {
       consentTitle: (name) => t(ResourceConsentI18nKeys.Title, { name }),
       multipleRequestsTitle: (count) =>
         t(ResourceConsentI18nKeys.MultipleRequestsTitle, { count }),
-      accessAll: t(ResourceConsentI18nKeys.AccessAll),
-      accessReadOnly: t(ResourceConsentI18nKeys.AccessReadOnly),
-      accessAdminRights: t(ResourceConsentI18nKeys.AccessAdminRights),
       originOwn: t(ResourceConsentI18nKeys.OriginOwn),
       originPublished: t(ResourceConsentI18nKeys.OriginPublished),
       originAdmin: t(ResourceConsentI18nKeys.OriginAdmin),
@@ -312,9 +308,6 @@ const SigninInterruptDialog: FC = () => {
         ),
         applicationId: row.id,
         origin: resolveConsentApplicationOrigin(row.id, user?.bucket),
-        isReadOnly:
-          row.access.length === 1 && row.access[0] === ResourceAccess.Read,
-        hasAdminRights: user?.isAdmin === true,
         isLoading: row.isLoading,
         loadErrorMessage: row.loadError ? labels.loadFailed : undefined,
         isProcessing: row.isProcessing,
@@ -327,7 +320,6 @@ const SigninInterruptDialog: FC = () => {
       items,
       resolveCatalogIconUrl,
       user?.bucket,
-      user?.isAdmin,
       labels,
     ],
   );

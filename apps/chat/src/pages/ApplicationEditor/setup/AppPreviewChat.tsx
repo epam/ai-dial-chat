@@ -141,6 +141,8 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
           assistantMessageAriaLabel: t(
             AppsEditorI18nKeys.PreviewGreetingAriaLabel,
           ),
+          /* Names the avatar while the app has no display name yet. */
+          deploymentIconFallbackLabel: t(ChatI18nKeys.DeploymentIconFallback),
         }}
       />
     ),

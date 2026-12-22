@@ -11951,6 +11951,8 @@
                   },
                   "instructions": {
                     "type": "string",
+                    "maxLength": 100000,
+                    "description": "Maximum length is set by projectInstructionsMaxLength (default 32000 Unicode code points).",
                     "example": "## Approach\nExplain your reasoning step by step."
                   },
                   "fileNames": {
@@ -12207,6 +12209,8 @@
                   },
                   "instructions": {
                     "type": "string",
+                    "maxLength": 100000,
+                    "description": "Maximum length is set by projectInstructionsMaxLength (default 32000 Unicode code points).",
                     "example": "## Approach\nExplain your reasoning step by step."
                   },
                   "fileNames": {
@@ -13706,7 +13710,7 @@
             "description": "Upstream failure or invalid/incomplete output"
           },
           "503": {
-            "description": "Model unconfigured, network unavailable or 30-second deadline exceeded"
+            "description": "Model unconfigured, network unavailable or deadline exceeded (120 seconds for project instructions, 30 seconds otherwise)"
           }
         },
         "summary": "Refine an authoring draft",
@@ -14775,6 +14779,13 @@
             "minimum": 1,
             "description": "Maximum number of context files in a project, including retained files on edit.",
             "example": 100
+          },
+          "projectInstructionsMaxLength": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "Maximum Unicode code points in project instructions for saving and refinement.",
+            "example": 32000
           },
           "skillFileUploadMaxBytes": {
             "type": "number",
@@ -25236,8 +25247,8 @@
           "text": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 32000,
-            "description": "Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt/project Instructions 32000.",
+            "maxLength": 100000,
+            "description": "Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt Instructions 32000, project Instructions use projectInstructionsMaxLength (default 32000, maximum 100000).",
             "example": "Use this skill to explain project documentation."
           }
         },
@@ -25249,7 +25260,7 @@
           "text": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 32000,
+            "maxLength": 100000,
             "description": "Complete refined draft, bounded by the same purpose-specific Unicode limits as the input.",
             "example": "Use this skill when you need an explanation of the project documentation."
           }

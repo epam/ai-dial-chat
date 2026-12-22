@@ -9,16 +9,15 @@ import {
   NeutralButton,
   LiveRegionPoliteness,
 } from '@epam/ai-dial-ui-kit';
-import type { FC } from 'react';
+import { useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AttachmentCanvasI18nKeys,
   ButtonsI18nKeys,
-  ChatI18nKeys,
-  AttachmentsI18nKeys,
 } from '../../constants/translation-keys';
 import { useTheme } from '../../context/ThemeContext';
 import { usePdfPreviewLoader } from '../../hooks/attachment/usePdfPreviewLoader';
+import { getAttachmentCanvasBodyLabels } from '../../utils/attachment-canvas-labels';
 import { toCodeBlockTheme } from '../../utils/color-scheme';
 import { configurePdfWorker } from '../../utils/pdf';
 
@@ -48,6 +47,7 @@ export const SkillFilePreview: FC<Props> = ({ state, onRetry }) => {
   const { colorScheme } = useTheme();
   const { content, fileName, loadingContentType } = useAttachmentCanvas();
   const isError = state === SkillFilePreviewState.Error;
+  const canvasLabels = useMemo(() => getAttachmentCanvasBodyLabels(t), [t]);
 
   return (
     /* Outside the error state this wrapper has no box of its own, so the
@@ -78,43 +78,7 @@ export const SkillFilePreview: FC<Props> = ({ state, onRetry }) => {
             isLoading={state === SkillFilePreviewState.Loading}
             loadingContentType={loadingContentType}
             fileName={fileName}
-            labels={{
-              unsupportedLabel: t(AttachmentCanvasI18nKeys.UnsupportedLabel),
-              loadErrorLabel: t(AttachmentCanvasI18nKeys.LoadErrorLabel),
-              forbiddenErrorLabel: t(
-                AttachmentCanvasI18nKeys.ForbiddenErrorLabel,
-              ),
-              htmlFrameBlockedLabel: t(
-                AttachmentCanvasI18nKeys.HtmlFrameBlocked,
-              ),
-              htmlOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
-              pdfThumbnailsLabel: t(
-                AttachmentCanvasI18nKeys.PdfThumbnailsLabel,
-              ),
-              pdfShowThumbnailsLabel: t(
-                AttachmentCanvasI18nKeys.PdfShowThumbnailsLabel,
-              ),
-              pdfHideThumbnailsLabel: t(
-                AttachmentCanvasI18nKeys.PdfHideThumbnailsLabel,
-              ),
-              pdfPageNumberLabel: t(
-                AttachmentCanvasI18nKeys.PdfPageNumberLabel,
-              ),
-              pdfContentLoadingLabel: t(
-                AttachmentCanvasI18nKeys.PdfContentLoadingLabel,
-              ),
-              pdfContentErrorLabel: t(
-                AttachmentCanvasI18nKeys.PdfContentErrorLabel,
-              ),
-              pdfContentRetryLabel: t(ButtonsI18nKeys.Retry),
-              xlsxFormulaLabel: t(AttachmentCanvasI18nKeys.XlsxFormulaLabel),
-              codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),
-              codeBlockCopiedLabel: t(ButtonsI18nKeys.Copied),
-              codeBlockDownloadLabel: t(ButtonsI18nKeys.Download),
-              tableScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableTable),
-              mathScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableFormula),
-              loadingLabel: t(AttachmentCanvasI18nKeys.PreviewLoadingLabel),
-            }}
+            labels={canvasLabels}
             codeBlockTheme={toCodeBlockTheme(colorScheme)}
             configurePdfWorker={configurePdfWorker}
             loadPdf={loadPdf}

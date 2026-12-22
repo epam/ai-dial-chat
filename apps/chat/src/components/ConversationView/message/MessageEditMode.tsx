@@ -5,6 +5,7 @@ import {
   AttachmentsI18nKeys,
   ChatI18nKeys,
 } from '../../../constants/translation-keys';
+import { useAttachmentLabels } from '../../../hooks/attachment/useAttachmentLabels';
 import type { useMessageAttachments } from '../../../hooks/conversation/useMessageAttachments';
 import type { useMessageCitations } from '../../../hooks/conversation/useMessageCitations';
 import { isAttachmentDownloadable } from '../../../utils/dial-file';
@@ -121,6 +122,7 @@ const MessageEditMode: FC<MessageEditModeProps> = ({
   handleDownloadAll,
 }) => {
   const { t } = useTranslation();
+  const { composerLabels, groupLabels } = useAttachmentLabels();
 
   return (
     <div className="flex justify-end">
@@ -149,6 +151,7 @@ const MessageEditMode: FC<MessageEditModeProps> = ({
               attachmentImageLoadingLabel: t(
                 AttachmentsI18nKeys.ImageLoadingLabel,
               ),
+              attachmentLabels: groupLabels,
             }}
             onAttachmentClick={handleAttachmentClick}
             onDownloadAll={handleDownloadAll}
@@ -170,6 +173,7 @@ const MessageEditMode: FC<MessageEditModeProps> = ({
           retryLabel={t(AttachmentsI18nKeys.RetryLabel)}
           uploadingLabel={t(AttachmentsI18nKeys.UploadingLabel)}
           imageLoadingLabel={t(AttachmentsI18nKeys.ImageLoadingLabel)}
+          attachmentLabels={composerLabels}
           expandLabel={t(AttachmentsI18nKeys.ExpandPastedText)}
           clickLabel={attachmentClickLabel}
           saveLabel={saveLabel}

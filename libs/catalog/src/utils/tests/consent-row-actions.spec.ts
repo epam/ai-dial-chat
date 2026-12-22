@@ -11,8 +11,6 @@ const row: SigninConsentRow = {
   displayName: 'Application',
   applicationId: 'applications/b/app',
   origin: ResourceConsentOrigin.Own,
-  isReadOnly: false,
-  hasAdminRights: false,
   isLoading: false,
   isProcessing: false,
   isReportRetry: false,

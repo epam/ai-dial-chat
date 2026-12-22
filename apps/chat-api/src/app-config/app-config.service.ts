@@ -175,6 +175,10 @@ export class AppConfigService {
         ),
         appVersion,
         ...config,
+        projectInstructionsMaxLength: this.configService.get(
+          'PROJECT_INSTRUCTIONS_MAX_LENGTH',
+          { infer: true },
+        ),
         projectContextMaxFiles: this.configService.get(
           'PROJECT_CONTEXT_MAX_FILES',
           { infer: true },

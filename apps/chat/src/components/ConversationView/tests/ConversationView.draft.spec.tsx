@@ -20,7 +20,6 @@ const mocks = vi.hoisted(() => ({
       features: { skillsSupported: true },
     },
   ],
-  seedSkillMentions: vi.fn(),
   isDeploymentsLoading: false,
   isDraftsEnabled: true,
 }));
@@ -91,37 +90,25 @@ vi.mock('../../DeploymentSelector/useDeploymentSelectorOverlay', () => ({
 vi.mock('../../PromptSelector/usePromptSelectorOverlay', () => ({
   usePromptSelectorOverlay: () => ({}),
 }));
-/*
- * A stateful stand-in for the skill hook: seeding pushes the text through the
- * hook's own message channel and makes the skills the active selection, the
- * same observable contract the real hook has.
- */
 vi.mock('../../SkillSelector/useSkillSelectorOverlay', async () => {
-  const { useCallback, useState } = await import('react');
+  const { useSkillSelectorOverlay } = await import('@epam/ai-dial-skills');
+  const skills = [{ url: 'skills/bucket/summarize', name: 'summarize' }];
+  const favoriteIds = new Set(skills.map(({ url }) => url));
   return {
-    useSkillSelectorOverlay: () => {
-      const [state, setState] = useState<{
-        message: string;
-        messageRevision: number;
-        selectedSkills: RequestSkill[] | undefined;
-      }>({ message: '', messageRevision: 0, selectedSkills: undefined });
-      const seedSkillMentions = useCallback(
-        (content: string, skills: RequestSkill[] | undefined) => {
-          mocks.seedSkillMentions(content, skills);
-          setState((prev) => ({
-            message: content,
-            messageRevision: prev.messageRevision + 1,
-            selectedSkills: skills,
-          }));
-        },
-        [],
-      );
-      const resetSkillMentions = useCallback(
-        () => setState((prev) => ({ ...prev, selectedSkills: undefined })),
-        [],
-      );
-      const onDraftChange = useCallback(() => undefined, []);
-      return { ...state, seedSkillMentions, resetSkillMentions, onDraftChange };
+    useSkillSelectorOverlay: ({
+      isSkillsSupported,
+    }: {
+      isSkillsSupported: boolean;
+    }) => {
+      return useSkillSelectorOverlay({
+        isSkillsSupported,
+        skills,
+        favoriteIds,
+        viewerBucket: 'bucket',
+        onToggleFavorite: vi.fn(),
+        renderCatalogContent: () => null,
+        detailsPanelComponent: () => null,
+      });
     },
   };
 });
@@ -186,7 +173,7 @@ describe('ConversationView drafts', () => {
   };
 
   const textbox = async () =>
-    (await screen.findByRole('textbox')) as HTMLTextAreaElement;
+    (await screen.findByPlaceholderText('Draft')) as HTMLTextAreaElement;
 
   const switchAwayAndBack = async (
     rerenderWith: (next: Partial<ViewProps>) => void,
@@ -203,7 +190,6 @@ describe('ConversationView drafts', () => {
     mocks.items[0].id = 'model';
     mocks.isDeploymentsLoading = false;
     mocks.isDraftsEnabled = true;
-    mocks.seedSkillMentions.mockClear();
     onSend = vi.fn<NonNullable<ViewProps['onSend']>>(() => Promise.resolve());
   });
 
@@ -333,6 +319,35 @@ describe('ConversationView drafts', () => {
     expect(storedDrafts()['bucket/a']).toBeUndefined();
   });
 
+  it('shows a skill chip only in the conversation that owns the draft', async () => {
+    seedStoredDraft('bucket/a', '/summarize this', [
+      { url: 'skills/bucket/summarize' },
+    ]);
+    const { rerenderWith } = renderView();
+    expect(await screen.findByLabelText('/summarize')).toBeTruthy();
+
+    rerenderWith({ conversation: conversationB });
+    expect((await textbox()).value).toBe('');
+    expect(screen.queryByLabelText('/summarize')).toBeNull();
+
+    rerenderWith({ conversation: conversationA });
+    expect(await screen.findByLabelText('/summarize')).toBeTruthy();
+    expect((await textbox()).value).toBe('/summarize this');
+  });
+
+  it('keeps a skill picked just before switching chats with its own draft', async () => {
+    const user = userEvent.setup();
+    const { rerenderWith } = renderView();
+    await user.type(await textbox(), '/summ');
+    await user.click(await screen.findByRole('option'));
+    expect(await screen.findByLabelText('/summarize')).toBeTruthy();
+
+    await switchAwayAndBack(rerenderWith);
+
+    expect((await textbox()).value).toBe('/summarize ');
+    expect(screen.getByLabelText('/summarize')).toBeTruthy();
+  });
+
   it('restores skill mentions and sends them with the message', async () => {
     const skills = [{ url: 'skills/bucket/summarize' }];
     seedStoredDraft('bucket/a', '/summarize this', skills);
@@ -342,10 +357,7 @@ describe('ConversationView drafts', () => {
     await waitFor(async () =>
       expect((await textbox()).value).toBe('/summarize this'),
     );
-    expect(mocks.seedSkillMentions).toHaveBeenCalledWith(
-      '/summarize this',
-      skills,
-    );
+    expect(screen.getByLabelText('/summarize')).toBeTruthy();
     await user.type(await textbox(), '{Enter}');
 
     await waitFor(() =>
@@ -363,7 +375,7 @@ describe('ConversationView drafts', () => {
     await waitFor(async () =>
       expect((await textbox()).value).toBe('/summarize this'),
     );
-    expect(mocks.seedSkillMentions).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('/summarize')).toBeNull();
   });
 
   it('neither restores nor saves a draft when the conversation-drafts feature is off', async () => {
@@ -395,7 +407,7 @@ describe('ConversationView drafts', () => {
     await waitFor(async () =>
       expect((await textbox()).value).toBe('/summarize this'),
     );
-    expect(mocks.seedSkillMentions).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('/summarize')).toBeNull();
   });
 
   it('keeps the composer and the draft when the host marks overlay content spent', async () => {

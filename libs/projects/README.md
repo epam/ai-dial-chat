@@ -532,12 +532,13 @@ validateProjectName('Q4/launch'); // ProjectNameError.InvalidCharacters
 
 ### isProjectInstructionsTooLong
 
-Returns whether Instructions exceed `PROJECT_INSTRUCTIONS_MAX_LENGTH` (32000 Unicode code points, the BFF limit). `ProjectCreateForm` uses it to mark the editor invalid, show `labels.instructionsTooLongError` (default `Use 32000 characters or fewer.`) and disable submit.
+Returns whether Instructions exceed the optional second argument in Unicode code points. The default is `PROJECT_INSTRUCTIONS_MAX_LENGTH` (32000). Pass `instructionsMaxLength` to `ProjectCreateForm` to override the default for both validation and error messages. `ProjectCreateForm` uses it to mark the editor invalid, show `labels.instructionsTooLongError` (default `Use 32000 characters or fewer.`) and disable submit.
 
 ```ts
 import { isProjectInstructionsTooLong } from '@epam/ai-dial-projects';
 
 isProjectInstructionsTooLong('a'.repeat(32001)); // true
+isProjectInstructionsTooLong('a'.repeat(32001), 100000); // false
 ```
 
 ### checkContextFiles
