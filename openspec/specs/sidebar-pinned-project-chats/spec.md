@@ -6,125 +6,77 @@ Pinned projects in the navigation sidebar's Pinned section: `usePinnedProjectCha
 
 ## Requirements
 
-### Requirement: usePinnedProjectChats loads each pinned project's newest chats through the injected client
+### Requirement: usePinnedProjectChats loads each pinned project's full chat snapshot through the injected client
 
-`libs/chat-hooks` SHALL export `usePinnedProjectChats`, `PINNED_PROJECT_CHATS_LIMIT` (`10`) and the types below from the `@epam/ai-dial-chat-hooks/project` entry point (`libs/chat-hooks/src/project/use-pinned-project-chats.ts`):
+`libs/chat-hooks` SHALL export `usePinnedProjectChats`,
+`PinnedProjectChatsOptions`, `PinnedProjectChats`, `PinnedProjectChat` and
+`PinnedProjectChatsResult` from `@epam/ai-dial-chat-hooks/project`
+(`libs/chat-hooks/src/project/use-pinned-project-chats.ts`).
 
-```ts
-usePinnedProjectChats(
-  client: Pick<
-    ProjectsApiClient,
-    | 'getProject'
-    | 'listProjectConversations'
-    | 'getProjectConversationTitles'
-    | 'watchProjects'
-  >,
-  projectIds: string[],
-  options: PinnedProjectChatsOptions,
-): PinnedProjectChatsResult;
+`PinnedProjectChatsOptions` SHALL contain `enabled: boolean` and
+`onProjectDeleted(projectId): void`. No request is sent while disabled.
+Each `PinnedProjectChats` snapshot SHALL contain its `ProjectDetailsDto`
+`project` and the full `chats: PinnedProjectChat[]`, newest first. A chat holds
+`id`, `title` and optional `isUnread`. The result contains ordered
+`projects`, `isLoading`, `markViewed(conversationId)` and `refresh(projectId)`.
 
-interface PinnedProjectChatsOptions {
-  /** No request is sent and `projects` is empty while `false`. */
-  enabled: boolean;
-  /** The project no longer exists (a watch `DELETE`, or `404` on a read). Called at most once per id. */
-  onProjectDeleted: (projectId: string) => void;
-  /** Id of the chat the host has open. When it is not among the newest chats of its project, it takes the last slot of that project's list, so the list never exceeds `PINNED_PROJECT_CHATS_LIMIT`. */
-  activeConversationId?: string;
-}
+For every pinned id, the hook SHALL read details and the listing in parallel,
+keep every listing item in order and settle the snapshot without waiting for
+pending titles. Initially resolve only the first `titlePreviewLimit` items
+(default 10) and `activeConversationId`, if pending. When the host includes a
+project in `expandedProjectIds`, resolve its remaining pending titles in
+sequential batches of at most 100 names. A title-read failure keeps file-name fallbacks.
+Display limits and active-chat preservation belong to the panel's host-owned
+`ConversationGroupLimit`, not to a second snapshot mode. Title options limit
+body-read work without limiting returned chat metadata. One title queue per
+project preserves viewed marks, aborts on removal, disable or unmount, and ignores
+responses for superseded snapshots. Failed titles retry on the next snapshot.
 
-interface PinnedProjectChats {
-  /** The project's details as last read; `canEdit`, `contentVersion` and `conversationCount` feed the host's actions. */
-  project: ProjectDetailsDto;
-  /** At most `PINNED_PROJECT_CHATS_LIMIT` chats, newest first; an open chat past the newest ones replaces the last of them and comes last. */
-  chats: PinnedProjectChat[];
-  /** The project has more chats than `chats` holds. */
-  hasMore: boolean;
-}
+The hook SHALL retain these lifecycle rules:
 
-interface PinnedProjectChat {
-  id: string;
-  title: string;
-  isUnread?: boolean;
-}
-
-interface PinnedProjectChatsResult {
-  /** Loaded projects, in `projectIds` order; an id that failed to load is absent. */
-  projects: PinnedProjectChats[];
-  /** True until every id of the current `projectIds` settled once. */
-  isLoading: boolean;
-  /** Clears a chat's unread state locally until a read reports a newer version. Sends no request. */
-  markViewed: (conversationId: string) => void;
-  /** Silently re-reads one loaded project, through the same per-project gate as a watch event. */
-  refresh: (projectId: string) => void;
-}
-```
-
-For every id in `projectIds`, the hook SHALL:
-
-- call `client.getProject(id, signal)` and `client.listProjectConversations(id, signal)` in parallel;
-- keep the first `PINNED_PROJECT_CHATS_LIMIT` listing items, in listing order (newest first), and set `hasMore` when the listing has more items;
-- keep the listing items past them, so an open chat among them can be listed;
-- when any kept item has `isTitlePending`, call `client.getProjectConversationTitles(id, names)` once with the kept pending names. If that call fails, the file-name titles stay.
-
-The hook SHALL also follow these rules:
-
-- A `404` from `getProject` SHALL drop the project and call `onProjectDeleted(id)`. Any other `getProject` failure on the first load keeps the project out of `projects` and retries the load after 1, 2, 4, 8 and 16 seconds, then gives up. No error is surfaced, and removing the id cancels a pending retry.
-- A failed listing keeps the project row with `chats: []` and `hasMore: false`.
-- Adding an id loads only that id, and removing an id drops it without a request. Reordering the ids re-sorts `projects` without a request.
-- Every request is aborted on unmount, when `enabled` turns `false`, and for an id that leaves `projectIds`.
-- The hook never constructs a client, reads a route or a pin store, shows a toast, or navigates.
-
-**Owner of the state:** `usePinnedProjectChats` holds the per-project snapshots and the viewed marks. `apps/chat` derives the lib props from them and owns nothing else.
+- A details `404` drops the project and calls `onProjectDeleted` at most once
+  per id. Other first-load failures retry after 1, 2, 4, 8 and 16 seconds;
+  the project is absent while retrying and removing it cancels the retry.
+- A listing failure keeps the project with no chats.
+- Adding an id loads only it; removing one drops it without a request;
+  reorder changes result order without a request.
+- Every read aborts on unmount, disable or removal.
+- The hook holds snapshots and viewed marks, never creates a client, reads a
+  route or pin store, shows a toast or navigates. The app owns preview state.
 
 #### Scenario: A project with twelve chats
 
 - **WHEN** a pinned project's listing has 12 items
-- **THEN** `chats` holds the first 10 in listing order, and `hasMore` is `true`
+- **THEN** `chats` holds all 12 in listing order, with no snapshot cap
 
-#### Scenario: The open chat is past the newest ten
+#### Scenario: Pending titles across the full listing
 
-- **WHEN** a pinned project's listing has 12 items and `activeConversationId` names the 12th
-- **THEN** `chats` holds the first 9 in listing order followed by the 12th, and `hasMore` is `true`
+- **WHEN** the 3rd and 12th listing items have pending titles
+- **AND** the 12th chat is the active chat
+- **THEN** both names are included in the titles request and resolved titles
+  replace their file-name fallbacks
 
-#### Scenario: The open chat is among the newest ten
+#### Scenario: Title requests stay bounded
 
-- **WHEN** `activeConversationId` names the 3rd of 12 listing items
-- **THEN** `chats` holds the first 10 in listing order
+- **WHEN** the listing holds 105 chats with pending titles and the host expands the project
+- **THEN** all 105 are kept and requested title batches contain at most 100 names
+- **AND** the host can toggle its preview without another listing read
 
-#### Scenario: The open chat changes
+#### Scenario: Unreadable pin
 
-- **WHEN** `activeConversationId` changes
-- **THEN** `chats` is recomputed from the last listing without a request
-
-#### Scenario: The open chat has a pending title
-
-- **WHEN** the open chat is past the newest ten and has `isTitlePending: true`
-- **THEN** `getProjectConversationTitles` is called once with its name, and its resolved title replaces the file-name title
-
-#### Scenario: A project with exactly ten chats
-
-- **WHEN** the listing has 10 items
-- **THEN** `chats` holds all 10, and `hasMore` is `false`
-
-#### Scenario: Pending titles are resolved for the kept rows only
-
-- **WHEN** the 3rd and the 12th listing items have `isTitlePending: true`
-- **THEN** `getProjectConversationTitles` is called once with the 3rd item's name only
-
-#### Scenario: A pin of a project that no longer exists
-
-- **WHEN** `getProject` for a pinned id answers `404`
-- **THEN** that project is absent from `projects`, and `onProjectDeleted` is called once with its id
-
-#### Scenario: A first load that fails for another reason
-
-- **WHEN** the first `getProject` for a pinned id answers `500`, and the retry a second later succeeds
-- **THEN** the project is absent from `projects` until the retry, then present, and `onProjectDeleted` is not called
+- **WHEN** a pinned project's details read answers `404`
+- **THEN** the snapshot is absent and deletion is reported once
 
 #### Scenario: Disabled
 
-- **WHEN** `enabled` is `false`
-- **THEN** no request is sent, `projects` is empty, and `isLoading` is `false`
+- **WHEN** `enabled` is false
+- **THEN** no request is sent, `projects` is empty and `isLoading` is false
+
+#### Scenario: A large snapshot renders before title reads finish
+
+- **WHEN** a project lists 105 pending-title chats and its title request is unresolved
+- **THEN** all 105 metadata rows are returned and `isLoading` is false
+- **AND** the initial title request contains only the preview's ten names
 
 ### Requirement: One watch stream follows every pinned project and refreshes the changed one
 
@@ -195,14 +147,14 @@ When `client.watchProjects` is defined, `enabled` is `true` and the first load o
 
 **The adapter**
 
-- It calls `usePinnedProjectChats(projectsClient, pinnedProjectIds, { enabled, onProjectDeleted })`.
+- It calls `usePinnedProjectChats` with the configured client and pinned ids, plus `enabled`, `onProjectDeleted`, `titlePreviewLimit: 10`, `activeConversationId` and the app-owned expanded preview ids as `expandedProjectIds`.
   - `projectsClient` comes from `apps/chat/src/hooks/projects/projects-client.ts`, and `pinnedProjectIds` from `useUserConfig()`.
   - `enabled` is `useFeatureFlag('projectsEnabled')` while the app config is ready.
   - `onProjectDeleted` calls `setPinnedProject(id, false)`, because the user config still holds the pin of a project someone else deleted. When that write fails it calls `replacePinnedProjectId(id, null)`, so the rolled-back pin cannot load and report the project again.
 - It maps each snapshot to a `PinnedProjectGroup` (the source through `mapProjectSourceToFilterTab` from `@epam/ai-dial-chat-hooks/project`). The group carries:
   - `id` and `name`;
   - `href` from `getProjectViewRoute(id)`, and `source` mapped from the project source (`personal` → `FilterTab.MyChats`, `shared` → `FilterTab.Shared`, `organization` → `FilterTab.Organization`);
-  - `hasMore`;
+  - `groupLimit` with an app-owned limit of 10, the project's current `isLimited` state and an `onToggle` callback; the adapter holds that state per project and receives full snapshots so the lib can apply the cap locally;
   - `conversations` as `ConversationItem`s, each with `href` from `getProjectConversationRoute(id)` and `isUnread`. `isUnread` is forced to `false` for the open chat.
 - The open project chat comes from the `ProjectChat` route params through `parseProjectConversationRouteParams`, and it is passed as the list's `activeConversationId` while that route is open. On the project view and edit routes, the project id is passed as `activeProjectId`.
 
@@ -212,7 +164,7 @@ Navigation goes through a new `onOpenRoute(path)` prop of `ConversationPanelView
 
 - Activating a project row opens `getProjectViewRoute(id)`.
 - Activating a nested chat first calls the hook's `markViewed(id)`, then opens `getProjectConversationRoute(id)`.
-- Activating See all opens `getProjectViewRoute(id)`, whose Chats list includes all project conversations rather than only the sidebar's ten-chat preview. Conversations beyond the page's initial batch remain available through its load-more control.
+- Activating Show more reveals every chat of that project in the sidebar; Show less restores its ten-chat preview, keeping the active chat visible. Both actions use the same footer button and gradient shadow as regular chats, change no route, close no drawer, and send no new listing request. The project row itself still opens `getProjectViewRoute(id)`.
 
 **Live read state**
 
@@ -237,11 +189,13 @@ The adapter subscribes to the viewed-write listener of `projects-client.ts` (see
 - **WHEN** the user activates an unread nested chat C of P
 - **THEN** C loses its unread dot at once, the router is at `getProjectConversationRoute(C)`, and C's row has `aria-current="page"`
 
-#### Scenario: See all
+#### Scenario: Project Show more and Show less
 
 - **GIVEN** P contains 20 conversations and the sidebar previews its first 10
-- **WHEN** the user activates P's See all row
-- **THEN** the router is at `getProjectViewRoute(P)` and its Chats list shows all 20 conversations belonging to P
+- **WHEN** the user activates P's Show more button
+- **THEN** all 20 conversations are shown in the sidebar, the route is unchanged and the button becomes Show less
+- **AND** Show less restores the preview, with the same gradient fade as regular chat groups unless its last shown chat is the active one
+- **AND** no new listing request is sent by either toggle
 
 #### Scenario: Mobile drawer closes
 
@@ -261,7 +215,7 @@ The adapter subscribes to the viewed-write listener of `projects-client.ts` (see
 
 ### Requirement: The project row's menu offers the caller's project actions
 
-The adapter SHALL build `getActions` for project rows only with these entries, in this order. See all rows SHALL be navigation-only and SHALL NOT expose an actions trigger or menu:
+The adapter SHALL build `getActions` for project rows only with these entries, in this order. Project preview footers SHALL NOT expose an actions trigger or menu:
 
 | Item | Shown | Behaviour |
 | --- | --- | --- |
@@ -290,10 +244,10 @@ The adapter SHALL build `getActions` for project rows only with these entries, i
 - **WHEN** the owner opens the ⋮ of their own pinned project
 - **THEN** Unpin, Edit, Share and Delete are offered, in that order, and Publish is absent
 
-#### Scenario: See all has no menu
+#### Scenario: Project preview footer has no menu
 
-- **GIVEN** a pinned project shows a See all row
-- **WHEN** the user hovers or focuses the See all row
+- **GIVEN** a pinned project shows a Show more / Show less footer
+- **WHEN** the user hovers or focuses the footer
 - **THEN** no ⋮ trigger or Unpin, Edit, Share or Delete menu is shown on that row, and the project row's own actions remain unchanged
 
 #### Scenario: Editor menu
@@ -330,21 +284,25 @@ The adapter SHALL build `getActions` for project rows only with these entries, i
 
 ### Requirement: Pinned project strings flow through react-i18next
 
-`apps/chat` SHALL add four keys to `apps/chat/src/i18n/locales/en.json`, the only locale file, plus the matching `ConversationPanelI18nKeys` members in `apps/chat/src/constants/translation-keys.ts`:
+`apps/chat` SHALL use the shared footer labels and the existing project-chevron keys in `apps/chat/src/i18n/locales/en.json`, referenced through their enums in `apps/chat/src/constants/translation-keys.ts`:
 
 | Key | Enum member | English |
 | --- | --- | --- |
-| `conversationPanel.seeAll` | `ConversationPanelI18nKeys.SeeAll` | `See all` |
-| `conversationPanel.seeAllProjectChats` | `ConversationPanelI18nKeys.SeeAllProjectChats` | `See all chats in {{name}}` |
+| `buttons.showMore` | `ButtonsI18nKeys.ShowMore` | `Show more` |
+| `buttons.showLess` | `ButtonsI18nKeys.ShowLess` | `Show less` |
 | `conversationPanel.expandProject` | `ConversationPanelI18nKeys.ExpandProject` | `Expand project` |
 | `conversationPanel.collapseProject` | `ConversationPanelI18nKeys.CollapseProject` | `Collapse project` |
 
-The adapter passes them as the list's `seeAllLabel`, `seeAllAriaLabel`, `expandProjectLabel` and `collapseProjectLabel`. Menu items reuse `ButtonsI18nKeys.Unpin`, `Edit`, `Publish`, `Share` and `Delete`. The ⋮ trigger reuses the existing `actionsLabel` (`ButtonsI18nKeys.MoreActions`). The unread dot reuses the panel's existing unread label. No other string is added.
+The adapter passes them as the list's `showMoreLabel`, `showLessLabel`, `expandProjectLabel` and `collapseProjectLabel`. Menu items reuse `ButtonsI18nKeys.Unpin`, `Edit`, `Publish`, `Share` and `Delete`. The ⋮ trigger reuses the existing `actionsLabel` (`ButtonsI18nKeys.MoreActions`). The unread dot reuses the panel's existing unread label. No other string is added.
 
-#### Scenario: Translated See all
+The project preview footer reuses `buttons.showMore` and `buttons.showLess`
+through `ButtonsI18nKeys.ShowMore` and `ButtonsI18nKeys.ShowLess`, passed as the
+list's `showMoreLabel` and `showLessLabel`. No project-specific duplicate is added.
+
+#### Scenario: Translated project preview footer
 
 - **WHEN** the UI language is not English
-- **THEN** the See all row shows `t(ConversationPanelI18nKeys.SeeAll)`, and its accessible name is `t(ConversationPanelI18nKeys.SeeAllProjectChats, { name })`
+- **THEN** the preview footer shows `t(ButtonsI18nKeys.ShowMore)` or `t(ButtonsI18nKeys.ShowLess)` and exposes its expanded state
 
 #### Scenario: Translated chevron label
 

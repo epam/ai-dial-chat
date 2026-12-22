@@ -2,8 +2,6 @@ export enum ConversationPanelI18nKeys {
   DraftLabel = 'conversationPanel.draftLabel',
   UpdatingTitles = 'conversationPanel.updatingTitles',
   ChatsAndTasks = 'conversationPanel.chatsAndTasks',
-  SeeAll = 'conversationPanel.seeAll',
-  SeeAllProjectChats = 'conversationPanel.seeAllProjectChats',
   ExpandProject = 'conversationPanel.expandProject',
   CollapseProject = 'conversationPanel.collapseProject',
   SearchOpen = 'conversationPanel.search.open',

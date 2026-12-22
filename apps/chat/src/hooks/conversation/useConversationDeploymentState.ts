@@ -1,4 +1,3 @@
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import { getQuickAppConversationStarters } from '@epam/ai-dial-chat-hooks/conversation';
 import { useMemo } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';
@@ -6,11 +5,16 @@ import { useModelSelectorLabels } from '../../hooks/conversation/useModelSelecto
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { resolveLocalizedText } from '../../utils/locale';
 import { useResolveCatalogIconUrl } from '../catalog/useResolveCatalogIconUrl';
+import { useProjectDeploymentEligibility } from './useProjectDeploymentEligibility';
 
 interface UseConversationDeploymentStateParams {
   /* Pinned by the app editor's preview pane; otherwise the selected deployment applies. */
   fixedModel:
     { id: string; displayName?: string; iconUrl?: string } | undefined;
+  /** Project chats keep models available but only offer Quick Apps as agents. */
+  isProjectConversation?: boolean;
+  /** Canonical route or draft id for project scope. */
+  conversationId?: string;
 }
 
 /**
@@ -22,21 +26,31 @@ interface UseConversationDeploymentStateParams {
  */
 export const useConversationDeploymentState = ({
   fixedModel,
+  isProjectConversation,
+  conversationId,
 }: UseConversationDeploymentStateParams) => {
   const { language } = useLanguage();
   const {
-    items,
-    selectedItemId,
     setSelectedItemId,
     selectedDeploymentConfiguration,
     isLoading,
     error,
     toolsets,
   } = useDeployments();
-  const activeDeploymentId = fixedModel?.id ?? selectedItemId;
+  const {
+    items,
+    deploymentFilter,
+    activeDeploymentId,
+    selectedDeployment: eligibleDeployment,
+    isGenerationDisabled,
+  } = useProjectDeploymentEligibility({
+    conversationId,
+    isProjectConversation,
+    fixedModelId: fixedModel?.id,
+  });
 
   const selectedDeployment = useMemo(() => {
-    const deployment = findDeploymentByIdOrReference(items, activeDeploymentId);
+    const deployment = eligibleDeployment;
     return deployment
       ? {
           ...deployment,
@@ -44,7 +58,7 @@ export const useConversationDeploymentState = ({
           description: resolveLocalizedText(deployment.description, language),
         }
       : undefined;
-  }, [items, activeDeploymentId, language]);
+  }, [eligibleDeployment, language]);
   /*
    * A model hidden through HIDDEN_ENTITY_TAGS can no longer be used, even in a
    * conversation that already ran on it (issue #9183). The picker stays
@@ -118,11 +132,13 @@ export const useConversationDeploymentState = ({
 
   return {
     items,
+    deploymentFilter,
     setSelectedItemId,
     isLoading,
     toolsets,
     activeDeploymentId,
     selectedDeployment,
+    isGenerationDisabled,
     isSelectedModelHidden,
     usageDeploymentId,
     deploymentItems,

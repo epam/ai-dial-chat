@@ -88,6 +88,8 @@ interface Props {
    * model/agent picker.
    */
   visibleTypes?: Set<CatalogEntityType>;
+  /** Restricts deployments in selector mode before items, favorites and filter choices are built. */
+  deploymentFilter?: (deployment: DeploymentItemDto) => boolean;
   /**
    * Renders the Browse cards and list across the full width of the content
    * area instead of the centered 1180 px column, so wide screens show no
@@ -101,6 +103,7 @@ const CatalogView: FC<Props> = ({
   onClose,
   onSelect,
   visibleTypes = PICKER_VISIBLE_TYPES,
+  deploymentFilter,
   isFullWidth = false,
 }) => {
   const { t } = useTranslation();
@@ -142,7 +145,7 @@ const CatalogView: FC<Props> = ({
   const dialCoreExternalUrl = config.dialCoreExternalUrl;
   const themesBaseUrl = config.themesBaseUrl;
   const {
-    items: deployments,
+    items: allDeployments,
     selectedItemId,
     isLoading: isDeploymentsLoading,
     schemas,
@@ -151,6 +154,13 @@ const CatalogView: FC<Props> = ({
     refetchToolsets,
     refetchDeployments,
   } = useDeployments();
+  const deployments = useMemo(
+    () =>
+      isSelectorMode && deploymentFilter
+        ? allDeployments.filter((deployment) => deploymentFilter(deployment))
+        : allDeployments,
+    [allDeployments, isSelectorMode, deploymentFilter],
+  );
   const {
     favoriteIds,
     isLoading: isFavoritesLoading,

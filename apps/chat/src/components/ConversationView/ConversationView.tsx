@@ -150,6 +150,8 @@ interface Props {
   isVoiceRecordingSupported?: boolean;
   onTranscribeAudio?: (file: File, signal: AbortSignal) => Promise<string>;
   conversation: Conversation;
+  /** Canonical route id, preferred over the stored body's id when deciding project scope. */
+  routeConversationId?: string;
   onConversationChange: (conv: Conversation) => void;
   /**
    * Externally-driven text to seed into the message input (e.g. overlay
@@ -240,6 +242,7 @@ const ConversationView: FC<Props> = ({
   isVoiceRecordingSupported = false,
   onTranscribeAudio,
   conversation,
+  routeConversationId,
   onConversationChange,
   fixedModel,
   inputContent,
@@ -254,11 +257,6 @@ const ConversationView: FC<Props> = ({
   hasMessageTimestamps = false,
 }) => {
   const isModelFixed = !!fixedModel;
-  const {
-    renderOverlay,
-    catalogModal,
-    onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
   const { t } = useTranslation();
   /* The view's first commit is the first screen: deferred overlays and
    * preloads wait for it (`scheduleAfterLoadIdle`), so they stay out of the
@@ -268,6 +266,7 @@ const ConversationView: FC<Props> = ({
   }, []);
   const {
     items,
+    deploymentFilter,
     setSelectedItemId,
     isLoading,
     toolsets,
@@ -279,7 +278,18 @@ const ConversationView: FC<Props> = ({
     fixedDeploymentItems,
     isInputDisabled,
     modelSelectorLabels,
-  } = useConversationDeploymentState({ fixedModel });
+    isGenerationDisabled: isProjectGenerationDisabled,
+  } = useConversationDeploymentState({
+    fixedModel,
+    conversationId: routeConversationId ?? conversation.id,
+  });
+  const isProjectSelectionUnavailable =
+    isProjectGenerationDisabled && !isLoading;
+  const {
+    renderOverlay,
+    catalogModal,
+    onOpenChange: onModelPickerOpenChange,
+  } = useDeploymentSelectorOverlay({ deploymentFilter });
   /* Set only while the reload notification is shown. */
   const retryConversationReload = hasConversationReloadError
     ? onRetryConversationReload
@@ -753,20 +763,38 @@ const ConversationView: FC<Props> = ({
                     responseFormat={responseFormat}
                     fallbackCitationGroups={fallbackCitationGroups}
                     editingMessageIndexes={editingMessageIndexes}
-                    onSelectStarter={onSelectStarter}
+                    onSelectStarter={
+                      isProjectGenerationDisabled ? undefined : onSelectStarter
+                    }
                     /* A read-only conversation is not the viewer's to continue,
                        so its form buttons stay visible but inert (#6878). */
-                    isStarterSelectionDisabled={isReadOnly}
-                    onVisualizerSendMessage={onVisualizerSendMessage}
-                    onStartEdit={isReadOnly ? undefined : handleStartEdit}
+                    isStarterSelectionDisabled={
+                      isReadOnly || isProjectGenerationDisabled
+                    }
+                    onVisualizerSendMessage={
+                      isProjectGenerationDisabled
+                        ? undefined
+                        : onVisualizerSendMessage
+                    }
+                    onStartEdit={
+                      isReadOnly || isProjectGenerationDisabled
+                        ? undefined
+                        : handleStartEdit
+                    }
                     onDeleteMessage={isReadOnly ? undefined : onDeleteMessage}
                     onRegenerateMessage={
-                      isReadOnly ? undefined : handleRegenerateMessageWithAnchor
+                      isReadOnly || isProjectGenerationDisabled
+                        ? undefined
+                        : handleRegenerateMessageWithAnchor
                     }
                     onRateMessage={isReadOnly ? undefined : onRateMessage}
                     onDislikeMessage={isReadOnly ? undefined : onDislikeMessage}
                     onCancelEdit={handleCancelEdit}
-                    onEditMessage={handleEditMessageWithAnchor}
+                    onEditMessage={
+                      isProjectGenerationDisabled
+                        ? undefined
+                        : handleEditMessageWithAnchor
+                    }
                     editMessage={editMessage}
                     editMessageRevision={editMessageRevision}
                     editActiveMentions={editActiveMentions}
@@ -921,11 +949,14 @@ const ConversationView: FC<Props> = ({
               as={LiveRegionElement.P}
               className={mergeClasses(
                 'dial-small-text text-center text-secondary',
-                isSelectedModelHidden && 'pb-2',
+                (isSelectedModelHidden || isProjectSelectionUnavailable) &&
+                  'pb-2',
               )}
             >
-              {isSelectedModelHidden &&
-                t(ConversationI18nKeys.ModelUnavailableNotice)}
+              {isProjectSelectionUnavailable
+                ? t(ConversationI18nKeys.ProjectModelUnavailableNotice)
+                : isSelectedModelHidden &&
+                  t(ConversationI18nKeys.ModelUnavailableNotice)}
             </LiveRegion>
             <Suspense fallback={null}>
               <ConversationInput
@@ -957,7 +988,8 @@ const ConversationView: FC<Props> = ({
                 isSendDisabled={
                   isDisabledSendEnabled ||
                   isSkillUnsupported ||
-                  isSelectedModelHidden
+                  isSelectedModelHidden ||
+                  isProjectGenerationDisabled
                 }
                 isInputDisabled={isInputDisabled}
                 modelSelectorLabels={modelSelectorLabels}

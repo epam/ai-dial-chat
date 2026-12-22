@@ -6,6 +6,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConversationViewProps } from '../../../components/ConversationView/ConversationView';
 import * as ClientChannelContextModule from '../../../context/ClientChannelContext';
 import {
   ConversationDataSourceContext,
@@ -75,6 +76,7 @@ vi.mock('react-router', () => ({
 const overlayContentMocks = vi.hoisted(() => ({
   setOverlayInputContent: undefined as undefined | ((content: string) => void),
   mountedRevisions: [] as number[],
+  viewProps: vi.fn(),
 }));
 
 const MockConversationView = ({
@@ -84,6 +86,7 @@ const MockConversationView = ({
   topContent,
   duplicateError,
   onDuplicateConversation,
+  ...generationProps
 }: {
   toolsMenuItems?: ToolMenuItem[];
   onToolToggle?: (id: string) => void;
@@ -91,7 +94,12 @@ const MockConversationView = ({
   topContent?: ReactNode;
   duplicateError?: string;
   onDuplicateConversation?: () => void;
+  onSend?: ConversationViewProps['onSend'];
+  onRegenerateMessage?: ConversationViewProps['onRegenerateMessage'];
+  onEditMessage?: ConversationViewProps['onEditMessage'];
+  onSelectStarter?: ConversationViewProps['onSelectStarter'];
 }) => {
+  overlayContentMocks.viewProps(generationProps);
   useState(() =>
     overlayContentMocks.mountedRevisions.push(inputContentRevision ?? 0),
   );
@@ -393,6 +401,34 @@ describe('Conversation', () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any;
     });
+  });
+
+  it('guards project generation at the app adapter when the global application selection is incompatible', async () => {
+    routerMocks.conversationId = 'projects/bucket/q4/.conversations/chat';
+    vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+      createDeploymentsContextValue({
+        items: [
+          { id: 'custom-app', type: 'application', displayName: 'Custom App' },
+        ],
+        selectedItemId: 'custom-app',
+      }),
+    );
+    mockGetConversation.mockResolvedValueOnce(makeConversation() as never);
+    render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+    await screen.findByText('conversation-view');
+
+    const props = overlayContentMocks.viewProps.mock
+      .lastCall?.[0] as ConversationViewProps;
+    const unguarded = mockUseConversationHandlers.mock.results.at(-1)?.value;
+    await expect(props.onSend('Keep my draft', [])).rejects.toThrow();
+    props.onRegenerateMessage?.(1);
+    props.onEditMessage?.(0, 'Edited question', [], []);
+    props.onSelectStarter?.({} as never);
+
+    expect(unguarded.handleSend).not.toHaveBeenCalled();
+    expect(unguarded.handleRegenerateMessage).not.toHaveBeenCalled();
+    expect(unguarded.handleEditMessage).not.toHaveBeenCalled();
+    expect(unguarded.handleButtonSelect).not.toHaveBeenCalled();
   });
 
   describe('ConversationPage — a conversation the backend no longer has', () => {

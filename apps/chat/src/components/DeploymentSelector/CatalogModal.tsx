@@ -1,3 +1,4 @@
+import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import { Popup, PopupSize } from '@epam/ai-dial-ui-kit';
 import { memo, type FC } from 'react';
 import { Suspense, lazy } from 'react';
@@ -18,9 +19,16 @@ interface Props {
    * default behavior (updates the chat input's own selected deployment).
    */
   onSelect?: (id: string) => void;
+  /** Restricts deployments before catalog items and filters are built. */
+  deploymentFilter?: (deployment: DeploymentItemDto) => boolean;
 }
 
-const CatalogModal: FC<Props> = ({ isOpen, onClose, onSelect }) => {
+const CatalogModal: FC<Props> = ({
+  isOpen,
+  onClose,
+  onSelect,
+  deploymentFilter,
+}) => {
   const { t } = useTranslation();
 
   return (
@@ -40,7 +48,12 @@ const CatalogModal: FC<Props> = ({ isOpen, onClose, onSelect }) => {
       <div className="h-[min(80vh,840px)] overflow-auto mobile:h-full">
         <Suspense fallback={null}>
           {isOpen && (
-            <CatalogView isSelectorMode onClose={onClose} onSelect={onSelect} />
+            <CatalogView
+              isSelectorMode
+              onClose={onClose}
+              onSelect={onSelect}
+              deploymentFilter={deploymentFilter}
+            />
           )}
         </Suspense>
       </div>

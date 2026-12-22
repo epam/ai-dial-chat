@@ -4,16 +4,18 @@ import {
   Button,
   ButtonAppearance,
   ButtonVariant,
+  DIAL_ICON_SIZE,
+  DIAL_KIT_ICON_STROKE,
   ElementSize,
   ErrorText,
   LiveRegion,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
+import { IconFolder, IconMessageCircle } from '@tabler/icons-react';
 import { type FC, memo, useEffect, useId, useMemo, useState } from 'react';
-import {
-  ResourceConsentOrigin,
-  type SigninConsentRow as ConsentRow,
-  type SigninInterruptDialogProps,
+import type {
+  SigninConsentRow as ConsentRow,
+  SigninInterruptDialogProps,
 } from '../../models/signin-interrupt-dialog';
 import { getConsentRowActions } from '../../utils/consent-row-actions';
 import { resolveSigninInterruptLabels } from '../../utils/signin-interrupt';
@@ -28,6 +30,7 @@ interface SigninConsentRowProps extends Pick<
   | 'errorClassName'
   | 'consentAvatarClassName'
   | 'consentActionClassName'
+  | 'consentPermissionClassName'
   | 'onAllowConsent'
   | 'onRefuseConsent'
   | 'onRetryConsentLoad'
@@ -70,6 +73,7 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
   errorClassName = 'dial-small-text',
   consentAvatarClassName = 'dial-small-semi-text',
   consentActionClassName = 'dial-small-semi-text',
+  consentPermissionClassName = 'dial-small-text',
   onAllowConsent,
   onRefuseConsent,
   onRetryConsentLoad,
@@ -99,12 +103,6 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
     onStatusChange?.(row.id, statusMessage);
     return () => onStatusChange?.(row.id, '');
   }, [onStatusChange, row.id, statusMessage]);
-  const originLabels = {
-    [ResourceConsentOrigin.Own]: labels.originOwn,
-    [ResourceConsentOrigin.Published]: labels.originPublished,
-    [ResourceConsentOrigin.Administrators]: labels.originAdmin,
-    [ResourceConsentOrigin.Shared]: labels.originShared,
-  };
 
   return (
     <div
@@ -122,37 +120,69 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
       {!onStatusChange && (
         <LiveRegion visuallyHidden>{statusMessage}</LiveRegion>
       )}
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <Avatar
           name={row.displayName}
           src={row.iconUrl}
           textClassName={consentAvatarClassName}
           className="shrink-0"
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span
-            className={mergeClasses(
-              'wrap-anywhere',
-              nameClassName,
-              styles.name,
-            )}
-          >
-            {row.displayName}
-          </span>
-          <span
-            className={mergeClasses(
-              'wrap-anywhere',
-              hintClassName,
-              styles.hint,
-            )}
-          >
-            {row.applicationId}
-          </span>
-          <span className={mergeClasses(hintClassName, styles.hint)}>
-            {originLabels[row.origin]}
-          </span>
-        </div>
+        <span
+          className={mergeClasses(
+            'min-w-0 flex-1 wrap-anywhere',
+            nameClassName,
+            styles.name,
+          )}
+        >
+          {row.displayName}
+        </span>
       </div>
+      {/* The kit has no standalone divider; this semantic rule uses the card's border tokens. */}
+      <hr
+        className={mergeClasses(
+          'm-0 w-full shrink-0 border-0 border-t border-solid',
+          styles.divider,
+        )}
+      />
+      <p className={mergeClasses('m-0', hintClassName, styles.hint)}>
+        {labels.permissionsDescription}
+      </p>
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        <li
+          className={mergeClasses(
+            'flex items-start gap-3',
+            consentPermissionClassName,
+            styles.permissions,
+          )}
+        >
+          <IconFolder
+            size={DIAL_ICON_SIZE.MD}
+            stroke={DIAL_KIT_ICON_STROKE}
+            aria-hidden
+            className="shrink-0"
+          />
+          <span className="min-w-0 wrap-anywhere">
+            {labels.filesAndConversationsPermission}
+          </span>
+        </li>
+        <li
+          className={mergeClasses(
+            'flex items-start gap-3',
+            consentPermissionClassName,
+            styles.permissions,
+          )}
+        >
+          <IconMessageCircle
+            size={DIAL_ICON_SIZE.MD}
+            stroke={DIAL_KIT_ICON_STROKE}
+            aria-hidden
+            className="shrink-0"
+          />
+          <span className="min-w-0 wrap-anywhere">
+            {labels.promptsAndApplicationsPermission}
+          </span>
+        </li>
+      </ul>
       {isErrorShown && (
         <div className="flex flex-wrap items-center gap-2">
           <ErrorText

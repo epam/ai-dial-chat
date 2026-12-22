@@ -443,7 +443,10 @@ const NewConversationComposer: FC<Props> = ({
 
   const handleSend = useCallback(
     async (text: string, attachments: Attachment[]) => {
-      if (isSending || !selectedDeploymentId) return;
+      if (isSending) return;
+      if (!selectedDeploymentId) {
+        throw new Error(t(ConversationI18nKeys.ModelUnavailableNotice));
+      }
       /* The active event's secret phrase celebrates instead of
          starting a conversation. A no-op unless an event is ready, so the phrase
          otherwise sends as an ordinary message. */
@@ -607,7 +610,9 @@ const NewConversationComposer: FC<Props> = ({
           onDeploymentChange={onDeploymentChange}
           isInputDisabled={isInputDisabled}
           isModelSelectorDisabled={isModelSelectorDisabled}
-          isSendDisabled={isDisabledSendEnabled || isSkillUnsupported}
+          isSendDisabled={
+            !selectedDeploymentId || isDisabledSendEnabled || isSkillUnsupported
+          }
           modelSelectorLabels={modelSelectorLabels}
           addMenuTitle={t(ButtonsI18nKeys.Add)}
           sendLabel={t(ChatI18nKeys.SendMessage)}

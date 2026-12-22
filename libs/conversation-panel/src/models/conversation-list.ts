@@ -112,10 +112,6 @@ export interface ConversationListLabels {
   showMoreLabel?: string;
   /** Text of the same button while the group shows every chat. Defaults to `'Show less'`. */
   showLessLabel?: string;
-  /** Visible text of the See all row under a pinned project. Defaults to `'See all'`. */
-  seeAllLabel?: string;
-  /** Builds the accessible name of a pinned project's See all row from the project name. Defaults to `` (name) => `See all chats in ${name}` ``. */
-  seeAllAriaLabel?: (name: string) => string;
   /** Accessible name of the chevron of a collapsed pinned project. Defaults to `'Expand project'`. */
   expandProjectLabel?: string;
   /** Accessible name of the chevron of an expanded pinned project. Defaults to `'Collapse project'`. */

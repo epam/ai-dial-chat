@@ -61,6 +61,7 @@ import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToo
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
+import { useProjectDeploymentEligibility } from '../../hooks/conversation/useProjectDeploymentEligibility';
 import { useSourcesSidebarConversationSync } from '../../hooks/conversation/useSourcesSidebarConversationSync';
 import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVisualizerMessageSendHandler';
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
@@ -448,6 +449,9 @@ export const ConversationPage: FC<Props> = ({
     () => currentSelectedItemId ?? conversation?.model.id ?? '',
     [currentSelectedItemId, conversation?.model.id],
   );
+  const { isGenerationDisabled } = useProjectDeploymentEligibility({
+    conversationId,
+  });
 
   const handleConversationDeleted = useCallback(() => {
     if (conversationId) removeConversationFromList(conversationId);
@@ -472,6 +476,7 @@ export const ConversationPage: FC<Props> = ({
     pendingStarterContext,
     setPendingStarterContext,
   } = useConversationHandlers({
+    isGenerationDisabled,
     conversation,
     conversationId,
     bucket,
@@ -702,6 +707,7 @@ export const ConversationPage: FC<Props> = ({
           isVoiceRecordingSupported={isVoiceRecordingSupported}
           onTranscribeAudio={handleTranscribeAudio}
           conversation={conversation}
+          routeConversationId={conversationId}
           onConversationChange={handleConversationChange}
           inputContent={
             pendingInputContent.isPending ? pendingInputContent.value : ''
@@ -747,6 +753,7 @@ export const ConversationPage: FC<Props> = ({
         }
         confirmLabel={t(ButtonsI18nKeys.Confirm)}
         cancelLabel={t(ButtonsI18nKeys.Cancel)}
+        disableConfirmButton={isGenerationDisabled}
         onConfirm={handleConfirmStarter}
         onClose={() => setPendingStarterContext(null)}
       />

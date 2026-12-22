@@ -65,6 +65,9 @@ import {
 } from './projects-client';
 import { useProjectShareRecipients } from './useProjectShareRecipients';
 
+/* The sidebar's initial project-chat preview; the hook supplies the full list. */
+const PROJECT_CHAT_PREVIEW_LIMIT = 10;
+
 /* A menu item's icon: Unpin shows the pinned state it removes, as on a pinned chat; Delete takes the error color. */
 const renderMenuIcon = (
   icon: Icon,
@@ -109,6 +112,21 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     useUserConfig();
   const { showErrorNotification } = useNotification();
   const { notifyOperationSuccess } = useOperationNotification();
+  const [unlimitedProjectIds, setUnlimitedProjectIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const handleToggleProjectLimit = useCallback((projectId: string) => {
+    setUnlimitedProjectIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      return next;
+    });
+  }, []);
+  const expandedProjectIds = useMemo(
+    () => [...unlimitedProjectIds],
+    [unlimitedProjectIds],
+  );
 
   const chatMatch = useMatch(ROUTES.ProjectChat);
   const viewMatch = useMatch(ROUTES.ProjectView);
@@ -141,7 +159,9 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     {
       enabled: isEnabled,
       onProjectDeleted: handleProjectDeleted,
+      titlePreviewLimit: PROJECT_CHAT_PREVIEW_LIMIT,
       activeConversationId,
+      expandedProjectIds,
     },
   );
 
@@ -210,13 +230,17 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   /* The open chat shows read, hiding the moment between a generation's end and its viewed mark. */
   const groups = useMemo<PinnedProjectGroup[]>(
     () =>
-      projects.map(({ project, chats, hasMore }) => ({
+      projects.map(({ project, chats }) => ({
         id: project.id,
         name: project.name,
         href: getProjectViewRoute(project.id),
         source: mapProjectSourceToFilterTab(project.source),
-        hasMore,
         isExpanded: !collapsedSet.has(project.id) || revealedId === project.id,
+        groupLimit: {
+          limit: PROJECT_CHAT_PREVIEW_LIMIT,
+          isLimited: !unlimitedProjectIds.has(project.id),
+          onToggle: () => handleToggleProjectLimit(project.id),
+        },
         conversations: chats.map((chat) => ({
           id: chat.id,
           title: chat.title,
@@ -226,7 +250,14 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
             : {}),
         })),
       })),
-    [projects, activeConversationId, collapsedSet, revealedId],
+    [
+      projects,
+      activeConversationId,
+      collapsedSet,
+      revealedId,
+      unlimitedProjectIds,
+      handleToggleProjectLimit,
+    ],
   );
 
   const handleOpenProject = useCallback(
@@ -371,7 +402,6 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
             projects: groups,
             onSelectProject: handleOpenProject,
             onSelectConversation: handleSelectConversation,
-            onSeeAll: handleOpenProject,
             onToggleProject: handleToggleProject,
             getActions,
             onActionMenuOpen: handleActionMenuOpen,

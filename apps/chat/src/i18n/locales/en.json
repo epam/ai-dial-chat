@@ -521,6 +521,7 @@
     }
   },
   "conversation": {
+    "projectModelUnavailableNotice": "Only models and Quick Apps can be used in projects. Select one to continue.",
     "modelUnavailableNotice": "This model is no longer available. Choose another model to continue.",
     "statusMessage": {
       "modelChangedTitle": "Model switched.",
@@ -545,8 +546,6 @@
     "draftLabel": "(draft)",
     "updatingTitles": "Updating conversation names…",
     "chatsAndTasks": "Chats and tasks",
-    "seeAll": "See all",
-    "seeAllProjectChats": "See all chats in {{name}}",
     "expandProject": "Expand project",
     "collapseProject": "Collapse project",
     "search": {
@@ -1734,10 +1733,9 @@
   "resourceConsent": {
     "title": "{{name}} wants access to your data",
     "multipleRequestsTitle": "{{count}} requests need your answer",
-    "originOwn": "Your application",
-    "originPublished": "Published application",
-    "originAdmin": "From administrators",
-    "originShared": "Shared application",
+    "permissionsDescription": "The application will have access to all your data in DIAL with your permissions, including:",
+    "filesAndConversationsPermission": "Files and conversations",
+    "promptsAndApplicationsPermission": "Prompts and applications",
     "allow": "Allow",
     "refuse": "Decline",
     "loading": "Loading access details for {{name}}",

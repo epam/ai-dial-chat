@@ -2,31 +2,52 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DeploymentSelectorI18nKeys } from '../../../constants/translation-keys';
+import { isProjectDeployment } from '../../../utils/deployments';
 import CatalogModal from '../CatalogModal';
+
+const { catalogProps } = vi.hoisted(() => ({ catalogProps: vi.fn() }));
 
 vi.mock('../../CatalogView/CatalogView', () => ({
   default: ({
     isSelectorMode,
     onClose,
     onSelect,
+    ...props
   }: {
     isSelectorMode?: boolean;
     onClose?: () => void;
     onSelect?: (id: string) => void;
-  }) => (
-    <div>
-      <output aria-label="isSelectorMode">{String(!!isSelectorMode)}</output>
-      <button type="button" onClick={onClose}>
-        close from catalog view
-      </button>
-      <button type="button" onClick={() => onSelect?.('gpt-4o')}>
-        pick from catalog view
-      </button>
-    </div>
-  ),
+  }) => {
+    catalogProps(props);
+    return (
+      <div>
+        <output aria-label="isSelectorMode">{String(!!isSelectorMode)}</output>
+        <button type="button" onClick={onClose}>
+          close from catalog view
+        </button>
+        <button type="button" onClick={() => onSelect?.('gpt-4o')}>
+          pick from catalog view
+        </button>
+      </div>
+    );
+  },
 }));
 
 describe('CatalogModal', () => {
+  it('forwards the deployment restriction through the lazy catalog view', async () => {
+    render(
+      <CatalogModal
+        isOpen
+        onClose={vi.fn()}
+        deploymentFilter={isProjectDeployment}
+      />,
+    );
+    await screen.findByLabelText('isSelectorMode');
+    expect(catalogProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ deploymentFilter: isProjectDeployment }),
+    );
+  });
+
   it('renders nothing when closed', () => {
     render(<CatalogModal isOpen={false} onClose={vi.fn()} />);
     expect(screen.queryByLabelText('isSelectorMode')).toBeNull();

@@ -1,16 +1,19 @@
-import { FilterTab } from '@epam/ai-dial-chat-shared';
+import { FilterTab, mergeClasses } from '@epam/ai-dial-chat-shared';
 import { useMemo } from 'react';
 import type { RowComponentProps } from 'react-window';
 import type { NestedRowPosition } from '../../models/pinned-projects';
 import type { RowRendererData } from '../../models/virtual-row';
 import { ConversationRowVariant } from '../../types/conversation-row-variant';
 import { VirtualRowKind } from '../../types/virtual-row';
-import { GROUP_FOOTER_ATTRIBUTE } from '../../utils/group-footer-focus';
+import { getNestedRowProps } from '../../utils/conversation-row';
+import {
+  GROUP_FOOTER_ATTRIBUTE,
+  getFooterFocusState,
+} from '../../utils/group-footer-focus';
 import { ConversationGroupHeader } from '../ConversationGroupHeader/ConversationGroupHeader';
 import { ConversationRow } from '../ConversationRow/ConversationRow';
 import { GroupFooter } from '../GroupFooter/GroupFooter';
 import { ProjectRow } from '../ProjectRow/ProjectRow';
-import { ProjectSeeAllRow } from '../ProjectRow/ProjectSeeAllRow';
 
 /** Returns the top padding class that separates a group header from the row above it. */
 const getHeaderPaddingClassName = (
@@ -40,13 +43,10 @@ export const RowRenderer = ({
   activeProjectId,
   onSelectProject,
   onSelectProjectConversation,
-  onSeeAll,
   getProjectActions,
   onProjectActionMenuOpen,
   showMoreLabel = 'Show more',
   showLessLabel = 'Show less',
-  seeAllLabel,
-  seeAllAriaLabel,
   onToggleProject,
   expandProjectLabel,
   collapseProjectLabel,
@@ -66,7 +66,7 @@ export const RowRenderer = ({
   const isIndicator = rowVariant === ConversationRowVariant.Indicator;
   const nestedRow =
     row.kind === VirtualRowKind.ProjectConversation ||
-    row.kind === VirtualRowKind.ProjectSeeAll
+    row.kind === VirtualRowKind.ProjectFooter
       ? row
       : undefined;
   const posInSet = nestedRow?.posInSet ?? 0;
@@ -150,17 +150,24 @@ export const RowRenderer = ({
     );
   }
 
-  if (row.kind === VirtualRowKind.ProjectSeeAll) {
+  if (row.kind === VirtualRowKind.ProjectFooter) {
+    const nestedProps = getNestedRowProps(nestedPosition);
     return (
       <div role="presentation" style={style} className="pt-0.5">
-        <ProjectSeeAllRow
-          project={row.project}
-          position={nestedPosition}
-          onSeeAll={onSeeAll}
-          label={seeAllLabel}
-          ariaLabel={seeAllAriaLabel}
-          titleClassName={styles?.itemTitleClassName}
-        />
+        <li
+          {...nestedProps}
+          className={mergeClasses('relative', nestedProps.className)}
+          {...{ [GROUP_FOOTER_ATTRIBUTE]: getFooterFocusState(row)?.groupKey }}
+        >
+          <GroupFooter
+            isLimited={row.isLimited}
+            isFaded={row.isFaded}
+            onToggle={row.onToggle}
+            showMoreLabel={showMoreLabel}
+            showLessLabel={showLessLabel}
+            listId={listId}
+          />
+        </li>
       </div>
     );
   }

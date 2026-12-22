@@ -1,4 +1,3 @@
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   attachmentsToDtos,
   hasActiveToolConfig,
@@ -35,6 +34,7 @@ import { useDeployments } from '../../context/DeploymentsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
 import { useComposerMenus } from '../../hooks/conversation/useComposerMenus';
+import { useProjectDeploymentEligibility } from '../../hooks/conversation/useProjectDeploymentEligibility';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { projectsClient } from '../../hooks/projects/projects-client';
 import { useProjectChatLastUsedItems } from '../../hooks/projects/useProjectChatLastUsedItems';
@@ -99,8 +99,6 @@ const ProjectConversationsSection: FC<Props> = ({
   } = conversations;
   const lastUsedItems = useProjectChatLastUsedItems(items);
   const {
-    items: deployments,
-    selectedItemId,
     setSelectedItemId,
     restoreDefaultSelection,
     selectedDeploymentConfiguration,
@@ -108,10 +106,18 @@ const ProjectConversationsSection: FC<Props> = ({
     error: deploymentsError,
   } = useDeployments();
   const {
+    items: deployments,
+    deploymentFilter,
+    selectedDeployment,
+    activeDeploymentId: projectSelectedItemId,
+  } = useProjectDeploymentEligibility({ isProjectConversation: true });
+  const {
     renderOverlay,
     catalogModal,
     onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
+  } = useDeploymentSelectorOverlay({
+    deploymentFilter,
+  });
 
   /* A model restored from a viewed chat must not leak into a new project chat, as on the new-conversation screen. */
   useEffect(() => {
@@ -120,8 +126,10 @@ const ProjectConversationsSection: FC<Props> = ({
 
   const { toolsMenuItems, onToolToggle, toolConfigurationValue } = useToolsMenu(
     {
-      selectedItemId,
-      selectedDeploymentConfiguration,
+      selectedItemId: projectSelectedItemId,
+      selectedDeploymentConfiguration: selectedDeployment
+        ? selectedDeploymentConfiguration
+        : null,
       toolIcon: (
         <IconTelescope
           size={DIAL_ICON_SIZE.SM}
@@ -130,10 +138,6 @@ const ProjectConversationsSection: FC<Props> = ({
         />
       ),
     },
-  );
-  const selectedDeployment = useMemo(
-    () => findDeploymentByIdOrReference(deployments, selectedItemId),
-    [deployments, selectedItemId],
   );
   /* Prompts, skills and the `/` menu exactly as on the new-conversation screen. */
   const {
@@ -180,7 +184,7 @@ const ProjectConversationsSection: FC<Props> = ({
       attachments: Attachment[],
       chatSettingsValues: NewConversationChatSettings,
     ) => {
-      if (!selectedItemId) {
+      if (!projectSelectedItemId) {
         return;
       }
       const skillsForSend = selectedSkills;
@@ -193,7 +197,7 @@ const ProjectConversationsSection: FC<Props> = ({
           projectId,
           {
             firstMessage: message,
-            deploymentId: selectedItemId,
+            deploymentId: projectSelectedItemId,
             attachments: attachmentsToDtos(attachments || []),
             configurationValue: hasActiveToolConfig(toolConfigurationValue)
               ? toolConfigurationValue
@@ -236,7 +240,7 @@ const ProjectConversationsSection: FC<Props> = ({
       projectId,
       resetSkillMentions,
       seedSkillMentions,
-      selectedItemId,
+      projectSelectedItemId,
       selectedSkills,
       showErrorNotification,
       t,
@@ -321,10 +325,11 @@ const ProjectConversationsSection: FC<Props> = ({
               {...composerProps}
               layout={ComposerLayout.Embedded}
               deployments={deploymentItems}
-              selectedDeploymentId={selectedItemId}
+              selectedDeploymentId={projectSelectedItemId}
               onDeploymentChange={setSelectedItemId}
               selectedDeployment={selectedDeployment}
               isInputDisabled={
+                !!selectedDeployment &&
                 !!selectedDeploymentConfiguration?.isChatMessageInputDisabled
               }
               isModelSelectorLoading={isDeploymentsLoading}

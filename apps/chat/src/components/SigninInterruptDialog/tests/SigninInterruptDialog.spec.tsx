@@ -189,8 +189,19 @@ describe('SigninInterruptDialog', () => {
     });
     render(<SigninInterruptDialog />);
     expect(screen.getByRole('group', { name: 'app' })).toBeTruthy();
-    expect(screen.getByText('applications/b/app')).toBeTruthy();
-    expect(screen.getByText(ResourceConsentI18nKeys.OriginOwn)).toBeTruthy();
+    expect(screen.queryByText('applications/b/app')).toBeNull();
+    expect(screen.queryByText('resourceConsent.originOwn')).toBeNull();
+    expect(
+      screen.getByText(ResourceConsentI18nKeys.PermissionsDescription),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(ResourceConsentI18nKeys.FilesAndConversationsPermission),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        ResourceConsentI18nKeys.PromptsAndApplicationsPermission,
+      ),
+    ).toBeTruthy();
     expect(mockGetToolset).not.toHaveBeenCalled();
     expect(mockGetExternalService).not.toHaveBeenCalled();
     await waitFor(() =>
@@ -239,7 +250,7 @@ describe('SigninInterruptDialog', () => {
   };
 
   it.each([false, true])(
-    'shows only title and app info without access descriptions for administrator=%s',
+    'shows the consent identity and permissions without a resource path for administrator=%s',
     async (isAdmin) => {
       vi.mocked(useUser).mockReturnValue({
         user: { bucket: 'b', isAdmin },
@@ -256,8 +267,21 @@ describe('SigninInterruptDialog', () => {
       expect(
         screen.getByRole('group', { name: 'Research assistant' }),
       ).toBeTruthy();
-      expect(screen.getByText('applications/b/app')).toBeTruthy();
-      expect(screen.getByText(ResourceConsentI18nKeys.OriginOwn)).toBeTruthy();
+      expect(screen.queryByText('applications/b/app')).toBeNull();
+      expect(screen.queryByText('resourceConsent.originOwn')).toBeNull();
+      expect(
+        screen.getByText(ResourceConsentI18nKeys.PermissionsDescription),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          ResourceConsentI18nKeys.FilesAndConversationsPermission,
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          ResourceConsentI18nKeys.PromptsAndApplicationsPermission,
+        ),
+      ).toBeTruthy();
       expect(
         screen.queryByText(
           /Access to all your data|Including administrator rights|Read only|resourceConsent\.access(All|ReadOnly|AdminRights)/,
@@ -303,6 +327,24 @@ describe('SigninInterruptDialog', () => {
             region.textContent === ResourceConsentI18nKeys.StatusAllowed,
         ),
     ).toBe(true);
+  });
+
+  it('uses context-free permission rows without any project context', () => {
+    renderConsent();
+    expect(
+      screen.getByText(ResourceConsentI18nKeys.FilesAndConversationsPermission),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        ResourceConsentI18nKeys.PromptsAndApplicationsPermission,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('resourceConsent.projectFilesPermission'),
+    ).toBeNull();
+    expect(
+      screen.queryByText('resourceConsent.personalChatFilesPermission'),
+    ).toBeNull();
   });
 
   it('does not re-announce the last consent outcome when a toolset resolves', async () => {
