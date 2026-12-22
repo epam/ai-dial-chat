@@ -85,7 +85,7 @@ const open = async (scene, width, record = false, reduced = false) => {
         ? '-mobile'
         : '';
   await page.goto(
-    `${origin}/iframe.html?id=new-year-scenes--${scene.id}${suffix}&viewMode=story&args=isMobile:${width < 1280}`,
+    `${origin}/iframe.html?id=celebrations-new-year-scenes--${scene.id}${suffix}&viewMode=story&args=isMobile:${width < 1280}`,
   );
   return { page, cdp };
 };

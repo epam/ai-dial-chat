@@ -68,7 +68,7 @@ try {
       };
     });
     await page.goto(
-      `${origin}/iframe.html?id=new-year-scenes--${scenario.story}&viewMode=story&args=${scenario.args ?? ''}`,
+      `${origin}/iframe.html?id=celebrations-new-year-scenes--${scenario.story}&viewMode=story&args=${scenario.args ?? ''}`,
     );
     await page.locator(`${scene} svg`).waitFor({ timeout: 30000 });
     const initial = await page.evaluate(async (selector) => {
@@ -384,7 +384,7 @@ try {
     viewport: { width: 1280, height: 900 },
   });
   await page.goto(
-    `${origin}/iframe.html?id=new-year-scenes--reindeer-takeoff-draft&viewMode=story`,
+    `${origin}/iframe.html?id=celebrations-new-year-scenes--reindeer-takeoff-draft&viewMode=story`,
   );
   await page.locator(`${scene} svg`).waitFor();
   await page.waitForTimeout(10000);
@@ -431,7 +431,7 @@ try {
   results.push({ cancellationCycles: 20, before, after });
   console.log(JSON.stringify(results.at(-1)));
   await page.goto(
-    `${origin}/iframe.html?id=new-year-scenes--reindeer-takeoff-reduced-motion&viewMode=story`,
+    `${origin}/iframe.html?id=celebrations-new-year-scenes--reindeer-takeoff-reduced-motion&viewMode=story`,
   );
   await page.locator('[data-reindeer-static]').waitFor();
   assert.equal(await page.locator(`${scene} svg`).count(), 0);
@@ -440,7 +440,7 @@ try {
     caret: 'initial',
   });
   await page.goto(
-    `${origin}/iframe.html?id=new-year-scenes--reindeer-takeoff-bottom-composer&viewMode=story`,
+    `${origin}/iframe.html?id=celebrations-new-year-scenes--reindeer-takeoff-bottom-composer&viewMode=story`,
   );
   await page.locator(`${scene} svg`).waitFor();
   await page.screenshot({

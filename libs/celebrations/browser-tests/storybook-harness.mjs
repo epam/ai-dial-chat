@@ -19,7 +19,11 @@ import { resolve } from 'node:path';
 import express from 'express';
 
 export const workspace = resolve(import.meta.dirname, '../../..');
-export const storybook = resolve(import.meta.dirname, '../storybook-static');
+/* The shared Storybook (apps/storybook) holds the celebrations stories. */
+export const storybook = resolve(
+  import.meta.dirname,
+  '../../../apps/storybook/storybook-static',
+);
 const git = (...args) =>
   execFileSync('git', args, { cwd: workspace, maxBuffer: 512 * 1024 * 1024 });
 export const revision = git('rev-parse', '--short=9', 'HEAD').toString().trim();

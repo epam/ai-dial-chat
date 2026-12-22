@@ -25,7 +25,7 @@ import {
   storybook,
 } from './storybook-harness.mjs';
 
-const STORY = 'packs-externalgiftwrapping--on-composer';
+const STORY = 'celebrations-packs-externalgiftwrapping--on-composer';
 const LAYER = '[data-story-scene-layer]';
 const DRAFT = 'Wrap the presents before midnight';
 const PLAYBACK_MS = 16000;
@@ -198,9 +198,9 @@ test('external gift-wrapping: the static Storybook exposes the stories', async (
   );
   for (const id of [
     STORY,
-    'packs-externalgiftwrapping--mobile',
-    'packs-externalgiftwrapping--rtl-mirror',
-    'packs-externalgiftwrapping--stage-anchor-fallback',
+    'celebrations-packs-externalgiftwrapping--mobile',
+    'celebrations-packs-externalgiftwrapping--rtl-mirror',
+    'celebrations-packs-externalgiftwrapping--stage-anchor-fallback',
   ])
     assert.ok(index.entries[id], `missing story ${id}`);
 });
@@ -401,7 +401,7 @@ test(
         const cdp = await context.newCDPSession(page);
         const story = isMobile ? 'mobile' : 'default';
         await page.goto(
-          `${base}/iframe.html?id=packs-preparationbenchmark--${story}&viewMode=story`,
+          `${base}/iframe.html?id=celebrations-packs-preparationbenchmark--${story}&viewMode=story`,
         );
         const run = page.getByRole('button', { name: 'Run benchmark' });
         await run.waitFor();

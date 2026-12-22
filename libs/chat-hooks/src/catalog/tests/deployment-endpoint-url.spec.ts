@@ -12,6 +12,9 @@ import { DeploymentCustomRouteMethod } from '../entity-details';
 
 const baseUrl = 'https://dial.example.com';
 
+/* Windows has no `/bin/sh`, which `readCurlArguments` needs. */
+const SKIP_SHELL_TESTS = process.platform === 'win32';
+
 /* Runs the snippet in a POSIX shell with `curl` stubbed to print its arguments NUL-separated,
  * so the shell itself, not a test-side inverse of the quoting, decides what each argument is. */
 const readCurlArguments = (code: string): string[] => {
@@ -246,7 +249,10 @@ describe('deployment Connect custom routes', () => {
     ).toEqual(['Chat Completions', 'Anthropic Messages', 'B', 'A']);
   });
 
-  it('gives an HTTP route a cURL snippet with its method, key placeholder and example body', () => {
+  it('gives an HTTP route a cURL snippet with its method, key placeholder and example body', ({
+    skip,
+  }) => {
+    skip(SKIP_SHELL_TESTS);
     const requestExample = {
       model: 'gpt-4o',
       messages: [{ role: 'user', content: 'Hello' }],
@@ -273,7 +279,8 @@ describe('deployment Connect custom routes', () => {
     expect(JSON.parse(args.at(-1) ?? '')).toEqual(requestExample);
   });
 
-  it('sends no body for an HTTP route without an example', () => {
+  it('sends no body for an HTTP route without an example', ({ skip }) => {
+    skip(SKIP_SHELL_TESTS);
     const [endpoint] = endpointsFor([
       route({
         label: 'Status',
@@ -400,7 +407,8 @@ describe('deployment Connect custom routes', () => {
     expect(labels).toEqual(['Responses', 'first', 'same URL', 'built-in URL']);
   });
 
-  it('keeps hostile paths and examples inert in the shell', () => {
+  it('keeps hostile paths and examples inert in the shell', ({ skip }) => {
+    skip(SKIP_SHELL_TESTS);
     const requestExample = {
       text: 'it\'s "quoted" \\ back\nslash $(id) `whoami`',
     };

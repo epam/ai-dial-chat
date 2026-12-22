@@ -46,7 +46,7 @@ const CYCLES = 20;
    halloween/constants/halloween.ts and the scenes' own composition files. */
 const SCENES = {
   'penguin-star': {
-    story: 'new-year-scenes--penguin-star',
+    story: 'celebrations-new-year-scenes--penguin-star',
     durationMs: 22500,
     /* The Lottie renderer or the static penguin fallback. */
     ready: '[data-new-year-scene="penguin-star"] svg, [data-penguin-static]',
@@ -54,7 +54,7 @@ const SCENES = {
     readsAnchors: true,
   },
   'gift-wrapping': {
-    story: 'new-year-scenes--gift-wrapping',
+    story: 'celebrations-new-year-scenes--gift-wrapping',
     durationMs: 18500,
     /* The Lottie renderer's svg, or the static elves of the fallback. */
     ready: '[data-new-year-scene="gift-wrapping"] svg, [data-gift-static]',
@@ -62,7 +62,7 @@ const SCENES = {
     readsAnchors: true,
   },
   cat: {
-    story: 'halloween-scenes--cat',
+    story: 'celebrations-halloween-scenes--cat',
     durationMs: 25500,
     ready: '[data-halloween-scene="cat"][data-ready="true"]',
     playbackMs: { desktop: 25000, mobile: 25000 },
@@ -688,7 +688,7 @@ const openPackScene = async (browser, base, args) => {
   const opened = await openPackStory(
     browser,
     base,
-    'packs-lottiescene--playing',
+    'celebrations-packs-lottiescene--playing',
     args,
   );
   await opened.page.locator(PACK_LAYER).waitFor({ state: 'attached' });
@@ -835,7 +835,7 @@ test(
       const { page } = await openPackStory(
         browser,
         base,
-        'packs-statictriggerdecoration--default',
+        'celebrations-packs-statictriggerdecoration--default',
       );
       const trigger = page.getByRole('button', {
         name: 'Celebrate ten years',

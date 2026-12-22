@@ -19,8 +19,10 @@ jobs:
   #   docs-only PR; validate_agent_docs always runs.
   # - deps: a dependency manifest or the ORT config changed. The ORT license
   #   scan only runs then; release.yml still scans every push to development.
+  # - storybook: a lib, the Storybook app, the Tailwind theme or a dependency
+  #   manifest changed, which is what the shared Storybook build reads.
   # Fails open: any API error, or a PR at the files API's 3000-file cap, sets
-  # both to true.
+  # all three to true.
   changes:
     name: Detect docs-only changes
     runs-on: ubuntu-24.04
@@ -31,6 +33,7 @@ jobs:
     outputs:
       code: ${{ steps.detect.outputs.code }}
       deps: ${{ steps.detect.outputs.deps }}
+      storybook: ${{ steps.detect.outputs.storybook }}
     steps:
       - name: Classify changed files
         id: detect
@@ -44,20 +47,31 @@ jobs:
           # Every workspace manifest counts: workspaces resolve into the root
           # lockfile, which is what ORT analyzes.
           DEPS_PATTERN: '((^|/)package(-lock)?\.json$|^\.npmrc$|^\.ort\.yml$)'
+          # What `build-storybook` reads (`apps/storybook/package.json`
+          # `inputs`), plus the workflow itself so an edit to the job runs it.
+          STORYBOOK_PATTERN: '(^libs/|^apps/storybook/|^tools/tailwind/|^package(-lock)?\.json$|^\.github/workflows/pr\.yml$)'
         run: |
           if ! files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename'); then
             echo "::warning::Could not list PR files; running all checks."
-            { echo "code=true"; echo "deps=true"; } >> "$GITHUB_OUTPUT"
+            { echo "code=true"; echo "deps=true"; echo "storybook=true"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           count=$(printf '%s\n' "$files" | grep -c . || true)
           if [ "$count" -eq 0 ] || [ "$count" -ge 3000 ]; then
             echo "Running all checks ($count changed files)."
-            { echo "code=true"; echo "deps=true"; } >> "$GITHUB_OUTPUT"
+            { echo "code=true"; echo "deps=true"; echo "storybook=true"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           code_files=$(printf '%s\n' "$files" | grep -Ev "$DOCS_ONLY_PATTERN" | grep . || true)
           dep_files=$(printf '%s\n' "$files" | grep -E "$DEPS_PATTERN" | grep . || true)
+          storybook_files=$(printf '%s\n' "$files" | grep -E "$STORYBOOK_PATTERN" | grep . || true)
+          if [ -n "$storybook_files" ]; then
+            echo "storybook=true" >> "$GITHUB_OUTPUT"
+            echo "Storybook inputs changed: running the Storybook build."
+          else
+            echo "storybook=false" >> "$GITHUB_OUTPUT"
+            echo "No Storybook input changed: skipping the Storybook build."
+          fi
           if [ -n "$code_files" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
             echo "Code changed: running build, test, lint and image jobs."
@@ -277,6 +291,11 @@ jobs:
       - name: Lib Tailwind utilities unit tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run lib:tailwind-utilities:test
+      # Every lib's tsconfig.lib.json excludes story files, so a story never
+      # ships in a declaration build; no build needed.
+      - name: Lib story exclusion tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lib:stories-excluded:test
       # The build step that inlines theme-init.js into apps/chat's index.html,
       # which chat-api then allows by hash; no build needed.
       - name: Inline head script unit tests
@@ -328,29 +347,25 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm exec nx run @epam/ai-dial-chat-hooks:test-packed-browser-parity
 
-  # Disabled: the celebrations Storybook is not deployed or consumed by any
-  # release step, and the `typecheck` job already type-checks and lints every
-  # story (libs/celebrations/tsconfig.json references tsconfig.storybook.json).
-  # Building it only adds Storybook config / Vite import / CSS errors, which
-  # almost always come from changes inside libs/celebrations itself — not worth
-  # a full `npm ci` runner on every PR. Run it locally when touching the lib:
-  #   npm exec nx run @epam/ai-dial-celebrations:build-storybook
-  # To bring it back, uncomment the job and gate it on a celebrations-affected
-  # output from the `changes` job instead of running it on every PR.
-  #
-  # build_celebrations_storybook:
-  #   name: celebrations Storybook build
-  #   needs: changes
-  #   if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-  #   runs-on: ubuntu-24.04
-  #   timeout-minutes: 15
-  #   steps:
-  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  #     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-  #       with:
-  #         node-version: 24
-  #         cache: npm
-  #     - name: Install dependencies
-  #       run: npm ci
-  #     - name: Build @epam/ai-dial-celebrations Storybook
-  #       run: npm exec nx run @epam/ai-dial-celebrations:build-storybook
+  # Builds the shared Storybook (`apps/storybook`), which holds every lib's
+  # stories. The celebrations browser targets depend on this build, so a story
+  # that typechecks but fails the Vite build (a CSS subpath, a missing alias)
+  # has to fail here and not in a local browser run. Runs only when a lib, the
+  # Storybook app, the Tailwind theme or a manifest changed (`changes.storybook`).
+  # No artifact is uploaded: nothing deploys or consumes the output.
+  build_storybook:
+    name: Storybook build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.storybook != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the shared Storybook
+        run: npm exec nx run @epam/ai-dial-chat-storybook:build-storybook

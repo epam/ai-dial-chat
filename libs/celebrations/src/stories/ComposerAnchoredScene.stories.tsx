@@ -116,6 +116,7 @@ const ComposerAnchoredScenePlayer: FC<ComposerAnchoredScenePlayerProps> = ({
 
 const meta = {
   title: 'Packs/ComposerAnchoredScene',
+  parameters: { layout: 'fullscreen' },
   component: ComposerAnchoredScenePlayer,
   args: {
     dir: 'ltr',

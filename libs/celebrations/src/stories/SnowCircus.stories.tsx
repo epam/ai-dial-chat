@@ -71,6 +71,7 @@ const SnowCircusPlayer: FC<SnowCircusPlayerProps> = ({
 
 const meta = {
   title: 'New Year/Snow Circus',
+  parameters: { layout: 'fullscreen' },
   component: SnowCircusPlayer,
   args: { dir: 'ltr', isMobile: false, hasComposer: true },
 } satisfies Meta<typeof SnowCircusPlayer>;

@@ -1,0 +1,20 @@
+/*
+ * The Tailwind build of the shared Storybook, modelled on
+ * apps/chat/src/tailwind.css: libraries ship utilities only and expect the host
+ * to supply preflight, so the preview does too. Nothing is in a cascade layer
+ * and this file loads after `@epam/ai-dial-ui-kit/styles.css`, so utilities
+ * passed to kit components win exactly as they do in the application.
+ */
+@import 'tailwindcss/theme.css' theme(reference inline);
+@import '../../../tools/tailwind/theme.css';
+@import 'tailwindcss/preflight.css';
+@import '../../../tools/tailwind/preflight-v3.css';
+@import './base.css';
+@import 'tailwindcss/utilities.css' source(none);
+
+/* Every library, including its stories: stories use utilities directly. */
+@source '../../../libs/*/src/**/*.{ts,tsx}';
+/* The kit's own utilities, see apps/chat/src/tailwind.css. */
+@source '../../../node_modules/@epam/ai-dial-ui-kit/dist/components/**/*.js';
+@source not '../../../libs/*/src/**/*.{spec,test}.{ts,tsx}';
+@source not '../../../libs/*/src/**/tests/**';

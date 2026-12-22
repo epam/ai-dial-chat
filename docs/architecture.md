@@ -35,19 +35,19 @@ Carried over from the initial-release requirements. No CI job measures them; che
 
 ## Monorepo & Tooling
 
-| Tool               | Role                                                                                                  |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| **Nx 24**          | Monorepo orchestration, task pipeline, caching, affected graph                                        |
-| **npm workspaces** | Package management                                                                                    |
-| **React 19**       | UI framework for all libraries and the frontend app                                                   |
-| **NestJS 12**      | Backend API server (`apps/chat-api`)                                                                  |
-| **TypeScript 6.0** | Strict mode, `noUnusedLocals`, `noUnusedParameters`                                                   |
-| **Vite 8**         | Frontend bundler                                                                                      |
-| **Vitest 4**       | Test runner (frontend + backend unit tests)                                                           |
-| **Tailwind CSS 4** | Utility CSS; one CSS-first theme in `tools/tailwind/theme.css` (see Styling)                          |
-| **ESLint 9**       | Flat config (`eslint.config.mjs`); Prettier 3 formats and checks on its own (`format:check`)          |
-| **Storybook 10**   | Lib-local component catalogue (`libs/celebrations/.storybook`, React/Vite); built in CI, not deployed |
-| **Knip 6**         | Advisory dead-code analysis (`knip.ts`, `npm run knip`); not run in CI                                |
+| Tool               | Role                                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **Nx 24**          | Monorepo orchestration, task pipeline, caching, affected graph                                              |
+| **npm workspaces** | Package management                                                                                          |
+| **React 19**       | UI framework for all libraries and the frontend app                                                         |
+| **NestJS 12**      | Backend API server (`apps/chat-api`)                                                                        |
+| **TypeScript 6.0** | Strict mode, `noUnusedLocals`, `noUnusedParameters`                                                         |
+| **Vite 8**         | Frontend bundler                                                                                            |
+| **Vitest 4**       | Test runner (frontend + backend unit tests)                                                                 |
+| **Tailwind CSS 4** | Utility CSS; one CSS-first theme in `tools/tailwind/theme.css` (see Styling)                                |
+| **ESLint 9**       | Flat config (`eslint.config.mjs`); Prettier 3 formats and checks on its own (`format:check`)                |
+| **Storybook 10**   | One shared component catalogue for the UI libraries (`apps/storybook`, React/Vite, port 6010); not deployed |
+| **Knip 6**         | Advisory dead-code analysis (`knip.ts`, `npm run knip`); not run in CI                                      |
 
 ```
 root/
@@ -55,6 +55,7 @@ root/
 │   ├── chat/                  # React SPA — frontend chat application (port 4207)
 │   ├── chat-api/              # NestJS — backend API server (port 5000)
 │   ├── chat-overlay-sandbox/  # Static host page for exercising the overlay (port 4300)
+│   ├── storybook/             # Shared Storybook for the UI libraries (port 6010)
 │   └── mcp-app-sandbox/       # Separate-origin MCP Apps sandbox proxy (port 3100)
 ├── libs/                      # 32 @epam/* libraries — see Libraries below
 ├── docs/                      # Architecture, auth, theming, overlay migration
@@ -202,7 +203,7 @@ All libraries live in `libs/*`, resolve through `tsconfig.base.json` paths plus 
 | `@epam/ai-dial-chat-overlay`          | `chat-overlay`          | Embeddable `ChatOverlay` / `ChatOverlayManager` and the postMessage protocol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `@epam/ai-dial-visualizer-connector`  | `visualizer-connector`  | Visualizer host/client connectors plus typed `AppsEditorHost` / `AppsEditorClient` adapters; shared wire constants and validation, with iframe windows, origins, namespaces, and callbacks supplied by consumers                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `@epam/ai-dial-catalog`               | `catalog`               | Catalog for browsing models, applications, tools, prompts, and skills                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@epam/ai-dial-celebrations`          | `celebrations`          | Seasonal start-page celebrations: `CelebrationProvider`, `useCelebration`, `CelebrationDecor`, and lazily loaded `./halloween` / `./new-year` events whose scenes and decor behaviors hosts enable per event, and a lazy `./packs` entry (`LottieScene`, `StaticTriggerDecoration`, descriptor factories) that renders host-validated external pack descriptors; covered by a lib-local Storybook                                                                                                                                                                                                                                          |
+| `@epam/ai-dial-celebrations`          | `celebrations`          | Seasonal start-page celebrations: `CelebrationProvider`, `useCelebration`, `CelebrationDecor`, and lazily loaded `./halloween` / `./new-year` events whose scenes and decor behaviors hosts enable per event, and a lazy `./packs` entry (`LottieScene`, `StaticTriggerDecoration`, descriptor factories) that renders host-validated external pack descriptors; covered by the shared Storybook (`apps/storybook`)                                                                                                                                                                                                                        |
 | `@epam/ai-dial-conversation-input`    | `conversation-input`    | Message composer — model selection, attachments, voice input, edit mode                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `@epam/ai-dial-conversation-messages` | `conversation-messages` | Message bubbles with actions and source citations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `@epam/ai-dial-conversation-panel`    | `conversation-panel`    | Virtualized conversation-history sidebar with grouping, tabs, and search; exports `ConversationList` (the grouped list without panel chrome, with an opt-in `Indicator` row variant) and `ConversationListHeader` (the "Chats and tasks" row) alongside `ConversationPanel`, which is composed from the list                                                                                                                                                                                                                                                                                                                               |
@@ -1246,7 +1247,7 @@ Every Tailwind build in the workspace compiles against one Tailwind v4 theme, `t
 
 - **`apps/chat`** builds through `@tailwindcss/vite` from `apps/chat/src/tailwind.css`, which scans `apps/chat/src` and `libs/*/src`. Its preflight and utilities are **unlayered** and load after `@epam/ai-dial-ui-kit/styles.css` (which keeps its own Tailwind in `@layer ui`), so a utility the app passes to a kit component wins over the kit's `dial-*` class on source order. The kit's classes are not recompiled. The file manager's dist is still scanned while its published stylesheet is built with Tailwind v3.
 - **Publishable libs** append the utilities their own `src` uses to `dist/index.css` through `tools/vite-lib-tailwind-utilities.mjs`: unlayered, no preflight, nothing on `:root`.
-- **The overlay sandbox** and **the celebrations Storybook** use the Vite plugin over the same theme.
+- **The overlay sandbox** and **the shared Storybook** (`apps/storybook`) use the Vite plugin over the same theme. The Storybook entry (`.storybook/preview.css`) mirrors `apps/chat/src/tailwind.css` (preflight, unlayered utilities after the kit stylesheet) and also scans stories.
 
 Tailwind v4's output targets Safari 16.4+, Chrome 111+ and Firefox 128+, the same baseline `@epam/ai-dial-ui-kit` 0.16 sets.
 
@@ -1320,15 +1321,15 @@ The configuration format, the full list of tokens the application reads, logo an
 
 Import direction is enforced by lint. Every Nx project carries exactly one `type:*` tag, in `package.json` `nx.tags` or, for the consumer fixtures, `project.json` `tags`. `@nx/enforce-module-boundaries` in `eslint.config.mjs` has one `depConstraints` entry per tag, and `tools/module-boundaries.spec.mjs` (`npm run lint:boundaries:test`, run on every PR) proves the forbidden edges fail.
 
-| Tag               | Projects                                                                        | May import                                                |
-| ----------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `type:app`        | `apps/chat`                                                                     | `type:shared`, `type:ui`, `type:hooks`, `type:api-client` |
-| `type:hooks`      | `libs/chat-hooks`                                                               | `type:shared`, `type:ui` (guarded), `type:api-client`     |
-| `type:ui`         | every other feature lib                                                         | `type:shared`, `type:ui`, `type:hooks` (guarded)          |
-| `type:shared`     | `libs/chat-shared`, `libs/chat-overlay`, `libs/visualizer-connector`            | `type:shared` only                                        |
-| `type:api-client` | `libs/chat-api-client`                                                          | nothing in the workspace                                  |
-| `type:backend`    | `apps/chat-api`                                                                 | nothing in the workspace                                  |
-| `type:fixture`    | `apps/chat-overlay-sandbox`, `apps/mcp-app-sandbox`, `tools/*-consumer-fixture` | `type:shared`, `type:ui`, `type:hooks`                    |
+| Tag               | Projects                                                                                          | May import                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `type:app`        | `apps/chat`                                                                                       | `type:shared`, `type:ui`, `type:hooks`, `type:api-client` |
+| `type:hooks`      | `libs/chat-hooks`                                                                                 | `type:shared`, `type:ui` (guarded), `type:api-client`     |
+| `type:ui`         | every other feature lib                                                                           | `type:shared`, `type:ui`, `type:hooks` (guarded)          |
+| `type:shared`     | `libs/chat-shared`, `libs/chat-overlay`, `libs/visualizer-connector`                              | `type:shared` only                                        |
+| `type:api-client` | `libs/chat-api-client`                                                                            | nothing in the workspace                                  |
+| `type:backend`    | `apps/chat-api`                                                                                   | nothing in the workspace                                  |
+| `type:fixture`    | `apps/chat-overlay-sandbox`, `apps/mcp-app-sandbox`, `apps/storybook`, `tools/*-consumer-fixture` | `type:shared`, `type:ui`, `type:hooks`                    |
 
 - Nx itself forbids importing an app and relative imports that cross a project boundary.
 - A kind that may import nothing lists only its own tag, because Nx reads an empty `onlyDependOnLibsWithTags` as "anything".
