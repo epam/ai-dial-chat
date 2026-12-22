@@ -10,9 +10,10 @@ export type {
   HttpHeaderValue,
   HttpResponse,
 } from './http-response';
-export type { UploadedDiskFile, UploadedPartMeta } from './uploaded-file';
+export type { UploadedPartMeta } from './uploaded-file';
 export {
   interceptDiskFileUpload,
+  UploadedDiskFile,
   type DiskFileUploadOptions,
 } from './express/upload/disk-file-upload.engine';
 export {
@@ -21,7 +22,6 @@ export {
   type ProjectContextUploadOptions,
 } from './express/upload/project-context-upload.engine';
 export {
-  destroyResponse,
   endResponse,
   expireResponseCookie,
   flushResponseHeaders,
@@ -43,7 +43,6 @@ export {
 export { createSseSink } from './express/express-sse-sink';
 export {
   getRequestBody,
-  getNodeRequest,
   getRequestBodyStream,
   getRequestPath,
   getRequestQuery,

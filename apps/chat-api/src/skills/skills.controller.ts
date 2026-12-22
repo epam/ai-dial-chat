@@ -12,7 +12,6 @@ import {
   Query,
   Req,
   Res,
-  UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import {
@@ -41,7 +40,7 @@ import {
   setResponseHeader,
   UploadedMemoryFiles,
   type HttpResponse,
-  type UploadedDiskFile,
+  UploadedDiskFile,
   type HttpRequest,
 } from '../http';
 import { CreateSkillDto } from './dto/create-skill.dto';
@@ -510,7 +509,7 @@ export class SkillsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   importSkillArchive(
-    @UploadedFile() file: UploadedDiskFile | undefined,
+    @UploadedDiskFile() file: UploadedDiskFile | undefined,
     @Req() req: HttpRequest,
   ): Promise<SkillImportResponseDto> {
     if (file == null) {

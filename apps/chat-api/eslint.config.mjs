@@ -84,11 +84,19 @@ const HTTP_EXPRESS_SIBLING_IMPORTS = {
 const httpEdgeImportsRule = (patterns) => [
   'error',
   {
-    paths: HTTP_EDGE_PACKAGES.map((name) => ({
-      name,
-      allowTypeImports: false,
-      message: `Import \`${name}\` only at the HTTP edge: ${HTTP_BOUNDARY_HINT}.`,
-    })),
+    paths: [
+      {
+        name: '@nestjs/common',
+        importNames: ['UploadedFile', 'UploadedFiles'],
+        message:
+          'Use UploadedDiskFile, UploadedMemoryFile or UploadedMemoryFiles from the HTTP seam.',
+      },
+      ...HTTP_EDGE_PACKAGES.map((name) => ({
+        name,
+        allowTypeImports: false,
+        message: `Import \`${name}\` only at the HTTP edge: ${HTTP_BOUNDARY_HINT}.`,
+      })),
+    ],
     patterns,
   },
 ];

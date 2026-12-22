@@ -185,7 +185,9 @@ Controllers MUST:
 Domain code compiles against chat-api's own `HttpRequest` / `HttpResponse` and the operations
 exported from `src/http/index.ts` (response headers and body, cookies, request body/query/params,
 SSE via `createSseSink`, disconnect watchers such as `watchResponseDisconnect`, multipart
-uploads via `MemoryUploadModule` and the `Uploaded*File` types). Express, multer, cookie-parser,
+uploads via `@UploadedDiskFile()`, `@UploadedMemoryFile()` and `@UploadedMemoryFiles()`).
+Use these decorators on controllers. Lint rejects `UploadedFile` and `UploadedFiles` imports
+from `@nestjs/common` outside the edge. Express, multer, cookie-parser,
 compression and `@nestjs/platform-express` are imported only in `src/http/express/**`,
 `src/bootstrap.ts` and the `src/app/` serving modules (`precompressed-assets.ts`,
 `response-compression.ts`, `static-assets.ts`). Lint enforces it (`tools/chat-api-http-boundary.spec.mjs`).

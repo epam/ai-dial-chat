@@ -1,4 +1,3 @@
-import type { IncomingMessage } from 'node:http';
 import type { Readable } from 'node:stream';
 import type { HttpRequest } from '../http-request';
 import { toExpressRequest, toNodeRequest } from './express-bridge';
@@ -27,12 +26,4 @@ export const getRouteParams = (
 
 /** The raw request body as a stream, for a handler that must not buffer it. */
 export const getRequestBodyStream = (req: HttpRequest): Readable =>
-  toNodeRequest(req);
-
-/**
- * The Node `IncomingMessage` behind the request, for a library that reads one
- * itself — openid-client's `callbackParams` takes the request's `method`, `url`
- * and parsed `body` from it.
- */
-export const getNodeRequest = (req: HttpRequest): IncomingMessage =>
   toNodeRequest(req);

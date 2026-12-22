@@ -7,7 +7,6 @@ import { isResponseCompressionSkipped } from '../../../common/utils/compression-
 import type { HttpResponse } from '../../http-response';
 import { toHttpResponse } from '../express-bridge';
 import {
-  destroyResponse,
   endResponse,
   expireResponseCookie,
   flushResponseHeaders,
@@ -316,29 +315,21 @@ describe('express-response operations', () => {
     });
   });
 
-  it('flushes headers, reports close and end, and ends or destroys', async () => {
+  it('flushes headers and reports end and close', async () => {
     const seen: Record<string, unknown> = {};
     const app = express();
+    const closed = vi.fn();
     app.get('/end', (_req, res) => {
       const response = toHttpResponse(res);
+      onResponseClose(response, closed);
       flushResponseHeaders(response);
       seen.sentAfterFlush = isResponseHeadersSent(response);
       seen.endedBefore = isResponseEnded(response);
       endResponse(response);
       seen.endedAfter = isResponseEnded(response);
     });
-    const closed = vi.fn();
-    app.get('/destroy', (_req, res) => {
-      const response = toHttpResponse(res);
-      const stop = onResponseClose(response, closed);
-      expect(typeof stop).toBe('function');
-      destroyResponse(response);
-    });
 
     await request(app).get('/end');
-    await request(app)
-      .get('/destroy')
-      .catch(() => undefined);
     await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
 
     expect(seen).toEqual({

@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type { HttpRequest } from '../../http-request';
 import {
   getRequestBody,
-  getNodeRequest,
   getRequestBodyStream,
   getRequestPath,
   getRequestQuery,
@@ -28,7 +27,6 @@ const capture = async (
     seen.query = getRequestQuery(httpRequest);
     seen.params = getRouteParams(httpRequest);
     seen.sameStream = getRequestBodyStream(httpRequest) === (req as never);
-    seen.sameNodeRequest = getNodeRequest(httpRequest) === (req as never);
     res.end();
   });
   await send(request.agent(app));
@@ -99,7 +97,7 @@ describe('express-request accessors', () => {
     });
   });
 
-  it('exposes the request itself as the raw body stream and the Node request', async () => {
+  it('exposes the request itself as the raw body stream', async () => {
     const seen = await capture((agent) =>
       agent
         .post('/probe')
@@ -108,6 +106,5 @@ describe('express-request accessors', () => {
     );
 
     expect(seen.sameStream).toBe(true);
-    expect(seen.sameNodeRequest).toBe(true);
   });
 });

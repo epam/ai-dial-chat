@@ -11,7 +11,6 @@ import {
   Put,
   Req,
   Res,
-  UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -57,6 +56,7 @@ import {
   type HttpRequest,
   type HttpResponse,
   type UploadedMemoryFile,
+  UploadedMemoryFiles,
 } from '../http';
 import {
   SseSubscriptionKind,
@@ -385,7 +385,7 @@ export class ProjectsController {
   })
   updateProject(
     @Param() { id }: ProjectIdParamDto,
-    @UploadedFiles() files: UploadedMemoryFile[] | undefined,
+    @UploadedMemoryFiles() files: UploadedMemoryFile[] | undefined,
     @Body() body: UpdateProjectDto,
     @Req() req: HttpRequest,
   ): Promise<UpdateProjectResponseDto> {
@@ -771,7 +771,7 @@ export class ProjectsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   createProject(
-    @UploadedFiles() files: UploadedMemoryFile[] | undefined,
+    @UploadedMemoryFiles() files: UploadedMemoryFile[] | undefined,
     @Body() body: CreateProjectDto,
     @Req() req: HttpRequest,
   ): Promise<CreateProjectResponseDto> {

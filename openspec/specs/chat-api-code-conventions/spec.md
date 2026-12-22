@@ -93,8 +93,9 @@ A chat-api domain service SHALL NOT take an Express `Request` or `Response`, nor
 - `ResponsesAdapter.relay` (`apps/chat-api/src/conversations/generation/responses.adapter.ts`) relays Responses SSE and takes an `SseSink` built by its caller.
 - `ConversationCompletionsResponder` (`apps/chat-api/src/conversations/streaming/conversation-completions.responder.ts`) owns the completion request and response. It takes `HttpRequest`/`HttpResponse` and builds its own sinks with `createSseSink`.
 - `SessionService.decryptFromRequest` (`apps/chat-api/src/auth/session/session.service.ts`) reads the session cookie from an `HttpRequest`.
-- `AuthCallbackService.completeCallback` (`apps/chat-api/src/auth/callback/auth-callback.service.ts`) accepts an `HttpRequest` for OIDC callback parsing. It SHALL obtain the Node request through `getNodeRequest` only at the call to openid-client's `callbackParams`. The controller owns all response writes.
 - `GenerationCredentialsService` (`apps/chat-api/src/auth/credentials/generation-credentials.service.ts`) belongs to the auth transport. `bind(req, payload)` and `acquire(req)` take an `HttpRequest`. The request object is the key of its `WeakMap`, so the bound session lives exactly as long as the request, and `acquire` also reads `req.user`. A separate request-identity type was rejected, because the service needs both the object identity and the session fields of the same request.
+
+For the GET callback, `AuthController` SHALL pass the request URL including its query string to `AuthCallbackService.completeCallback` (`apps/chat-api/src/auth/callback/auth-callback.service.ts`). The service SHALL pass that string to openid-client's `callbackParams`. The controller owns all response writes.
 
 The `SseSink` port's operations are:
 

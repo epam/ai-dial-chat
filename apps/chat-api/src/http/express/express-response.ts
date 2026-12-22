@@ -116,17 +116,12 @@ export const sendResponseBody = (
 export const pipeResponseBody = async (
   res: HttpResponse,
   body: ReadableStream | Readable,
-  options: { signal?: AbortSignal } = {},
 ): Promise<void> => {
   const destination = toExpress(res);
   skipResponseCompression(destination);
   const source = body instanceof ReadableStream ? readableFromWeb(body) : body;
   try {
-    await pipeline(
-      source,
-      destination,
-      options.signal ? { signal: options.signal } : {},
-    );
+    await pipeline(source, destination);
   } catch {
     source.destroy();
     destination.destroy();
@@ -157,9 +152,4 @@ export const isResponseEnded = (res: HttpResponse): boolean =>
 /** `res.end`. */
 export const endResponse = (res: HttpResponse): void => {
   toExpress(res).end();
-};
-
-/** `res.destroy`. */
-export const destroyResponse = (res: HttpResponse): void => {
-  toExpress(res).destroy();
 };

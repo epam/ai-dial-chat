@@ -8,7 +8,6 @@ import { errors as oidcErrors } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redactStackForLog } from '../../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../../config/environment.config';
-import type { HttpRequest } from '../../../http';
 import type { BucketService } from '../../bucket/bucket.service';
 import type { KeysService } from '../../keys/keys.service';
 import type { ProviderRegistryService } from '../../providers/provider-registry.service';
@@ -93,10 +92,7 @@ describe('AuthCallbackService', () => {
       bucket: '',
     });
 
-  const request = {
-    method: 'GET',
-    url: '/api/v1/auth/callback/google?code=code-1&state=state-1',
-  } as unknown as HttpRequest;
+  const requestUrl = '/api/v1/auth/callback/google?code=code-1&state=state-1';
 
   const input = async (
     overrides: Partial<AuthCallbackInput> = {},
@@ -104,7 +100,7 @@ describe('AuthCallbackService', () => {
     providerId: AuthProviderId.Google,
     query: { code: 'code-1', state: 'state-1' },
     cookies: { [TX_COOKIE]: await txCookie() },
-    request,
+    requestUrl,
     ...overrides,
   });
 
@@ -269,7 +265,7 @@ describe('AuthCallbackService', () => {
   it('exchanges the code with the request parameters and the transaction state, nonce and PKCE verifier', async () => {
     await service.completeCallback(await input());
 
-    expect(client.callbackParams).toHaveBeenCalledWith(request);
+    expect(client.callbackParams).toHaveBeenCalledWith(requestUrl);
     expect(client.callback).toHaveBeenCalledWith(
       `${CALLBACK_BASE}/api/v1/auth/callback/google`,
       { code: 'code-1' },

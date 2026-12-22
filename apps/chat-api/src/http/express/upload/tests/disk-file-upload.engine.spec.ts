@@ -9,14 +9,15 @@ import {
   type ExecutionContext,
   type NestInterceptor,
   Post,
-  UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { UploadedDiskFile } from '../../../uploaded-file';
-import { interceptDiskFileUpload } from '../disk-file-upload.engine';
+import {
+  interceptDiskFileUpload,
+  UploadedDiskFile,
+} from '../disk-file-upload.engine';
 
 const MAX_BYTES = 8;
 let staged: UploadedDiskFile | undefined;
@@ -36,7 +37,7 @@ class ProbeInterceptor implements NestInterceptor {
 class ProbeController {
   @Post()
   @UseInterceptors(ProbeInterceptor)
-  upload(@UploadedFile() file: UploadedDiskFile | undefined) {
+  upload(@UploadedDiskFile() file: UploadedDiskFile | undefined) {
     staged = file;
     if (!file) throw new BadRequestException('file is required');
     if (handlerThrows) throw new Error('handler failed');

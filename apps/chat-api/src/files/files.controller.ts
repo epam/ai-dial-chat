@@ -9,7 +9,6 @@ import {
   Query,
   Req,
   Res,
-  UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -50,7 +49,7 @@ import {
   watchIncompleteRequestBody,
   type HttpRequest,
   type HttpResponse,
-  type UploadedDiskFile,
+  UploadedDiskFile,
 } from '../http';
 import { ArchiveUploadInterceptor } from './archive-upload.interceptor';
 import { CopyFilesDto, CopyFilesResponseDto } from './dto/copy-files.dto';
@@ -144,7 +143,7 @@ export class FilesController {
     description: 'DIAL Core unreachable or timed out',
   })
   uploadFile(
-    @UploadedFile() file: UploadedDiskFile | undefined,
+    @UploadedDiskFile() file: UploadedDiskFile | undefined,
     @Body() body: UploadFileDto,
     @Req() req: HttpRequest,
   ): Promise<FileUploadResponseDto> {
@@ -268,7 +267,7 @@ export class FilesController {
       'DIAL Core unreachable, timed out, or ARCHIVE_UPLOAD_TIMEOUT_MS exceeded',
   })
   uploadArchive(
-    @UploadedFile() file: UploadedDiskFile | undefined,
+    @UploadedDiskFile() file: UploadedDiskFile | undefined,
     @Body() body: UploadArchiveDto,
     @Req() req: HttpRequest,
   ): Promise<UploadArchiveResponseDto> {

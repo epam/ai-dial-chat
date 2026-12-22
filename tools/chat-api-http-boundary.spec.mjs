@@ -40,6 +40,8 @@ const BANNED_IMPORTS = [
   "import { FileInterceptor } from '@nestjs/platform-express';",
   "import { toHttpResponse } from '../http/express/express-bridge';",
   "import { x } from '../http/express/express-response';",
+  "import { UploadedFile } from '@nestjs/common';",
+  "import { UploadedFiles as Parts } from '@nestjs/common';",
 ];
 const BANNED_SYNTAX = [
   'export const a: Express.Multer.File | undefined = undefined;',
@@ -72,6 +74,8 @@ for (const [file, code] of [
   ['files/tests/example.spec.ts', BANNED_IMPORTS[0]],
   ['files/example.spec.ts', BANNED_IMPORTS[7]],
   [DOMAIN, "import { HttpRequest } from '../http';"],
+  [DOMAIN, "import { UploadedDiskFile, UploadedMemoryFiles } from '../http';"],
+  [DOMAIN, "import { Controller } from '@nestjs/common';"],
   [
     'http/index.ts',
     "export { createSseSink } from './express/express-sse-sink';",

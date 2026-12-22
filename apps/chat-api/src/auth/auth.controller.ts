@@ -212,7 +212,7 @@ export class AuthController {
       providerId: params.providerId,
       query,
       cookies,
-      request: req,
+      requestUrl: req.url,
     });
 
     setCookieValue(

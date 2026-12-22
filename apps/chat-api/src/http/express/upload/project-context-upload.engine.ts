@@ -1,7 +1,6 @@
 import { BadRequestException, type ExecutionContext } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import multer, { memoryStorage, MulterError } from 'multer';
-import type { UploadedMemoryFile } from '../../uploaded-file';
 
 /** The domain errors the engine raises, so the edge needs no project knowledge. */
 export interface ProjectContextUploadErrors {
@@ -70,16 +69,15 @@ const mapMulterError = (
 };
 
 /**
- * Parses a project's multipart body into memory and leaves the file parts, in
- * multipart order, on the request as {@link UploadedMemoryFile}s for
- * `@UploadedFiles()`. The storage and its aggregate byte counter are created
+ * Parses project files in multipart order for @UploadedMemoryFiles().
+ * The storage and its aggregate byte counter are created
  * per request, so budgets are independent across requests.
  */
 export const parseProjectContextUpload = (
   request: Request,
   response: Response,
   options: ProjectContextUploadOptions,
-): Promise<UploadedMemoryFile[]> =>
+): Promise<void> =>
   new Promise((resolve, reject) => {
     multer({
       storage: createContextStorage(options.maxTotalBytes, options.errors),
@@ -97,16 +95,7 @@ export const parseProjectContextUpload = (
           reject(mapMulterError(error, options));
           return;
         }
-        const parts = (request.files ?? []) as Express.Multer.File[];
-        const uploaded = parts.map((part): UploadedMemoryFile => ({
-          fieldName: part.fieldname,
-          originalName: part.originalname,
-          mimeType: part.mimetype,
-          size: part.size,
-          buffer: part.buffer,
-        }));
-        request.files = uploaded as unknown as Express.Multer.File[];
-        resolve(uploaded);
+        resolve();
       },
     );
   });
@@ -119,7 +108,7 @@ export const parseProjectContextUpload = (
 export const parseProjectContextUploadFromContext = (
   context: ExecutionContext,
   options: ProjectContextUploadOptions,
-): Promise<UploadedMemoryFile[]> => {
+): Promise<void> => {
   const http = context.switchToHttp();
   return parseProjectContextUpload(
     http.getRequest<Request>(),

@@ -16,7 +16,7 @@ In `apps/chat-api/src`, production code SHALL import `express`, `express-serve-s
 
 `apps/chat-api/eslint.config.mjs` SHALL enforce this on `src/**/*.ts` in one block. The block excludes the edge files above, `src/**/*.spec.ts` and `src/**/tests/**`, and uses two rules:
 
-- `@typescript-eslint/no-restricted-imports` for the packages above, type-only imports included, and for any relative path into `http/express/`. Code outside the edge imports the seam only through `apps/chat-api/src/http/index.ts`;
+- `@typescript-eslint/no-restricted-imports` for the packages above, type-only imports included, for `UploadedFile` and `UploadedFiles` from `@nestjs/common`, and for any relative path into `http/express/`. Code outside the edge imports the seam only through `apps/chat-api/src/http/index.ts`;
 - `no-restricted-syntax` for qualified names rooted at `Express`, including interface extension and class implementation clauses. Dynamic imports and inline import types with literal paths SHALL enforce the same package and adapter restrictions as static imports.
 
 Each message SHALL name the adapter-neutral replacement (`HttpRequest`, `HttpResponse`, `UploadedDiskFile`/`UploadedMemoryFile`, or the operations exported from `apps/chat-api/src/http/`). The block SHALL keep every existing `no-restricted-syntax` entry for these files, because flat config replaces a rule's options instead of merging them. The `@typescript-eslint/` import rule name keeps the root config's core `no-restricted-imports` options intact.
@@ -72,7 +72,6 @@ Every other request access SHALL go through a function exported from `apps/chat-
 | `getRequestQuery(req)` | `req.query` as Express's query parser produced it | `custom-api/custom-api-request.ts` |
 | `getRouteParams(req)` | `req.params`, including the array a `*path` wildcard produces | `deployment-route/deployment-route.controller.ts` |
 | `getRequestBodyStream(req)` | the request itself as a Node `Readable` | `PUT /api/v1/files/content` |
-| `getNodeRequest(req)` | the request itself as a Node `IncomingMessage`, for a library that reads one | `auth/callback/auth-callback.service.ts` (openid-client `callbackParams`) |
 
 A Nest decorator (`@Body()`, `@Query()`, `@Param()`) MAY replace one of these functions only where a spec proves that it yields the same value. That includes passing the global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) unchanged. `custom-api` SHALL keep reading the body through `getRequestBody`, because a `@Body()`-bound class would whitelist away the opaque JSON body it forwards.
 
@@ -197,7 +196,7 @@ What a client disconnect does SHALL stay exactly as it is today for each route:
 - send a complete body with the semantics of Express `res.send`;
 - pipe a Node or web stream as the body;
 - flush headers;
-- watch for the response's close, and end or destroy it;
+- watch for the response to close and end it;
 - create an `SseSink`.
 
 A handler, guard, interceptor or filter SHALL NOT call a method on its response object directly. Nest's declarative features (`@Header()`, `@HttpCode()`, `@Redirect()`, a returned JSON value) are adapter-neutral and SHALL be preferred when the value is known statically and the body is a JSON value.
@@ -211,7 +210,7 @@ A handler, guard, interceptor or filter SHALL NOT call a method on its response 
 
 A controller SHALL NOT return a raw `Buffer`, which Nest serializes as JSON. It SHALL NOT switch a binary or text body to `StreamableFile` either, because that drops the `ETag` and the `304` handling.
 
-`pipeResponseBody(res, body, options)` SHALL keep the behavior of `pipeWebBody` in `apps/chat-api/src/common/utils/stream.ts`:
+`pipeResponseBody(res, body)` SHALL preserve the following streaming behavior:
 
 - it marks the response with `skipResponseCompression` before the first byte;
 - when the pipe fails, it destroys both the response and the upstream body;
@@ -331,9 +330,9 @@ Because NestJS's interceptors still run, these routes SHALL keep every guarantee
 
 **Disk-staged and project-context routes keep their current direct multer configuration.** `DiskFileUploadInterceptor` (behind `FileUploadInterceptor` and `ArchiveUploadInterceptor`), `SkillArchiveUploadInterceptor` and `ProjectContextUploadInterceptor` call multer directly today. Their configuration, error mapping and temp-file cleanup SHALL move verbatim into `disk-file-upload.engine.ts` and `project-context-upload.engine.ts` under `apps/chat-api/src/http/express/upload/`. The interceptors stay in their domains, because they hold domain knowledge (which environment limit applies and which `413` message to use), and they call an engine.
 
-The disk engine SHALL return `UploadedDiskFile | undefined` for each single-file upload. `SkillsController.importSkillArchive` SHALL keep `SkillArchiveUploadInterceptor` and Nest's `@UploadedFile()` for `POST /api/v1/skills/import`. Only the skill create, update and single-file upload routes use the memory wrappers.
+The adapter SHALL leave multer's parsed parts intact on the request. The `@UploadedDiskFile()` decorator SHALL return `UploadedDiskFile | undefined` for each single-file upload. `SkillsController.importSkillArchive` SHALL keep `SkillArchiveUploadInterceptor` and `@UploadedDiskFile()` for `POST /api/v1/skills/import`. Only the skill create, update and single-file upload routes use the memory wrappers.
 
-The project-context engine SHALL return `UploadedMemoryFile[]` in multipart order using a separate total-byte budget for each request. Project create and update SHALL pass ordered `{ buffer }` entries to the existing `UploadedContextFile[]` contract, preserving the empty array when no files are supplied.
+The project-context engine SHALL use a separate total-byte budget for each request. `@UploadedMemoryFiles()` SHALL expose the parsed parts as `UploadedMemoryFile[]` in multipart order. Project create and update SHALL pass ordered `{ buffer }` entries to the existing `UploadedContextFile[]` contract, preserving the empty array when no files are supplied.
 
 This change SHALL NOT add or remove limits on these routes. That they lack the NestJS defaults above is a pre-existing gap, recorded as a follow-up in `design.md`.
 

@@ -7,14 +7,13 @@ import {
   Injectable,
   type NestInterceptor,
   Post,
-  UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Request, Response } from 'express';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { UploadedMemoryFile } from '../../../uploaded-file';
+import { type UploadedMemoryFile, UploadedMemoryFiles } from '../memory-upload';
 import {
   type ProjectContextUploadErrors,
   parseProjectContextUpload,
@@ -53,7 +52,7 @@ class ProbeInterceptor implements NestInterceptor {
 class ProbeController {
   @Post()
   @UseInterceptors(ProbeInterceptor)
-  create(@UploadedFiles() files: UploadedMemoryFile[] | undefined) {
+  create(@UploadedMemoryFiles() files: UploadedMemoryFile[] | undefined) {
     return {
       files: (files ?? []).map((file) => ({
         ...file,

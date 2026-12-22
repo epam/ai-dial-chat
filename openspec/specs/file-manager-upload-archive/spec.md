@@ -68,7 +68,7 @@ Multipart fields: `file` (the ZIP, binary), `bucket` (string), `destinationPath`
 @ApiResponse({ status: 502, description: 'DIAL Core returned an error' })
 @ApiResponse({ status: 503, description: 'DIAL Core unreachable, timed out, or ARCHIVE_UPLOAD_TIMEOUT_MS exceeded' })
 uploadArchive(
-  @UploadedFile() file: UploadedDiskFile | undefined,
+  @UploadedDiskFile() file: UploadedDiskFile | undefined,
   @Body() body: UploadArchiveDto,
   @Req() req: HttpRequest,
 ): Promise<UploadArchiveResponseDto> // throws BadRequestException('file is required') when file is missing

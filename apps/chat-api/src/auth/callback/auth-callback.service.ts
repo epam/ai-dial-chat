@@ -14,7 +14,6 @@ import {
   sanitizeLogText,
 } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
-import { getNodeRequest, type HttpRequest } from '../../http';
 import { BucketService } from '../bucket/bucket.service';
 import { getTransactionCookieName } from '../cookies/cookie-options';
 import type { AuthCallbackQueryDto } from '../dto/auth-callback.query.dto';
@@ -49,8 +48,7 @@ export interface AuthCallbackInput {
   providerId: string;
   query: AuthCallbackQueryDto;
   cookies: Readonly<Record<string, string | undefined>> | undefined;
-  /* Only for `client.callbackParams(request)`. Never written. */
-  request: HttpRequest;
+  requestUrl: string;
 }
 
 /** What the controller turns into the session cookie, the expired transaction cookie and the redirect. */
@@ -146,7 +144,7 @@ export class AuthCallbackService {
       client,
       redirectUri,
       txData,
-      input.request,
+      input.requestUrl,
     );
     const sessionClaims = await this.buildSessionClaims(
       client,
@@ -261,12 +259,12 @@ export class AuthCallbackService {
     client: Client,
     redirectUri: string,
     txData: AuthTransaction,
-    request: HttpRequest,
+    requestUrl: string,
   ): Promise<CodeExchange> {
     const exchangeStartedAt = Math.floor(Date.now() / 1000);
     let tokenSet;
     try {
-      const params2 = client.callbackParams(getNodeRequest(request));
+      const params2 = client.callbackParams(requestUrl);
       tokenSet = await client.callback(redirectUri, params2, {
         state: txData.state,
         nonce: txData.nonce,

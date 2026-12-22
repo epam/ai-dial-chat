@@ -755,6 +755,7 @@ apps/chat-api/src/
 ├── themes/                 # Theme config, canonical catalog, branding assets + icon serving
 ├── celebrations/           # External celebration packs: verified reader, immutable store
 ├── health/                 # Health check
+├── http/                   # HttpRequest, HttpResponse and HTTP operations. The Express adapter lives in express/
 ├── telemetry/              # OpenTelemetry bootstrap, logger bridge, metrics
 ├── dial/                   # DIAL Core and DIAL Analytics SDK client wiring (global DialCoreModule, DialAnalyticsModule)
 ├── net/                    # Process-wide outbound proxy agent from HTTP_PROXY / HTTPS_PROXY (credentials masked in logs); not a Nest module
