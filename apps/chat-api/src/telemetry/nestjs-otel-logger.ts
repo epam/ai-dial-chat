@@ -1,6 +1,10 @@
 import { ConsoleLogger, type LogLevel } from '@nestjs/common';
-import { context, type Attributes } from '@opentelemetry/api';
-import { logs, SeverityNumber } from '@opentelemetry/api-logs';
+import {
+  context,
+  logs,
+  SeverityNumber,
+  type Attributes,
+} from '@opentelemetry/api';
 import packageJson from '../../package.json';
 import {
   type ErrorLogFields,

@@ -20,11 +20,8 @@ import {
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
-import type {
-  SpanExporter,
-  SpanProcessor,
-} from '@opentelemetry/sdk-trace-base';
-import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import type { SpanExporter, SpanProcessor } from '@opentelemetry/sdk-trace';
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace';
 import {
   ATTR_SERVICE_NAME,
   ATTR_SERVICE_VERSION,
@@ -94,7 +91,11 @@ export const buildSpanProcessors = (
   exporterOverride?: SpanExporter,
 ): SpanProcessor[] => {
   if (tracesExporter === SingleSignalExporter.None) return [];
-  return [new BatchSpanProcessor(exporterOverride ?? new OTLPTraceExporter())];
+  return [
+    new BatchSpanProcessor({
+      exporter: exporterOverride ?? new OTLPTraceExporter(),
+    }),
+  ];
 };
 
 export const buildLogRecordProcessors = (

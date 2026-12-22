@@ -13,7 +13,7 @@ import { Test } from '@nestjs/testing';
 import { context, propagation, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
-import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
+import { TracerProvider } from '@opentelemetry/sdk-trace';
 import { Type } from 'class-transformer';
 import { IsString, ValidateNested } from 'class-validator';
 import type { NextFunction, Request, Response } from 'express';
@@ -82,7 +82,7 @@ const activeSpanMiddleware = (
     next();
     return;
   }
-  const span = new BasicTracerProvider()
+  const span = new TracerProvider()
     .getTracer('global-validation-e2e')
     .startSpan('request');
   context.with(trace.setSpan(context.active(), span), next);

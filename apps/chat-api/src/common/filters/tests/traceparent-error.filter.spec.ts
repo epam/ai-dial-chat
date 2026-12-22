@@ -7,9 +7,9 @@ import {
 } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
 import { context, propagation, trace } from '@opentelemetry/api';
-import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
-import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
+import { TracerProvider } from '@opentelemetry/sdk-trace';
 import type { Request, Response } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -56,7 +56,9 @@ describe('TraceparentErrorFilter', () => {
    * need the same globals `otel-sdk.ts` registers in production.
    */
   beforeAll(() => {
-    context.setGlobalContextManager(new AsyncHooksContextManager().enable());
+    context.setGlobalContextManager(
+      new AsyncLocalStorageContextManager().enable(),
+    );
     propagation.setGlobalPropagator(new W3CTraceContextPropagator());
   });
 
@@ -66,7 +68,7 @@ describe('TraceparentErrorFilter', () => {
   });
 
   const withActiveSpan = (fn: () => void): void => {
-    const tracerProvider = new BasicTracerProvider();
+    const tracerProvider = new TracerProvider();
     const tracer = tracerProvider.getTracer('test');
     const span = tracer.startSpan('test-span');
     context.with(trace.setSpan(context.active(), span), fn);
