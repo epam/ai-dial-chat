@@ -66,14 +66,6 @@ export const useHtmlPreviewFrame = ({
   const [reportedHeight, setReportedHeight] = useState<number | undefined>(
     undefined,
   );
-  /* New HTML starts from `minHeight`. The reset happens in the render that
-   * sees the new HTML, not in an effect: a deferred effect could run after
-   * the new document's first size message and wipe it. */
-  const [sizedHtml, setSizedHtml] = useState(html);
-  if (sizedHtml !== html) {
-    setSizedHtml(html);
-    setReportedHeight(undefined);
-  }
 
   const postRenderMessage = useCallback(() => {
     const frameWindow = iframeRef.current?.contentWindow;
@@ -96,6 +88,10 @@ export const useHtmlPreviewFrame = ({
       '*',
     );
   }, [iframeRef, html, isSizeReportingOn]);
+
+  useEffect(() => {
+    setReportedHeight(undefined);
+  }, [html]);
 
   useEffect(() => {
     if (!isSizeReportingOn) return;
