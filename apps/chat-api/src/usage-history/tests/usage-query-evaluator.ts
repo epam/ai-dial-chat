@@ -9,9 +9,12 @@ import type {
  * Runs a usage query document over rows held in memory, so that a test shows
  * which calls a document counts instead of comparing its text. It knows only
  * what the history, totals and sessions documents of both sources use and
- * throws on anything else. It
- * cuts the rows at `page.limit` and ignores `sort`: the mapper ranks the rows itself
- * (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D6).
+ * throws on anything else. It keeps the groups `having` keeps, over the
+ * select aliases, and sorts them by `sort`, as ADAS does (NULL last ascending,
+ * first descending), before it cuts them at `page.limit`, so a test can page
+ * through a window
+ * (openspec/changes/archive/2026-12-16-count-failed-usage-requests/design.md, D6;
+ * openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D8).
  */
 
 type Cell = string | number | boolean | Date | readonly string[] | null;
@@ -85,7 +88,9 @@ const scalar = (expr: UsageExpr, row: UsageRow, callerHash: string): Cell => {
     case 'value':
       if (expr.value_type === 'timestamp') return new Date(Number(expr.value));
       if (expr.value_type === 'boolean') return expr.value === 'true';
-      return expr.value_type === 'integer' ? Number(expr.value) : expr.value;
+      return ['integer', 'long', 'decimal'].includes(expr.value_type)
+        ? Number(expr.value)
+        : expr.value;
     case 'fn': {
       const args = expr.args;
       const at = (index: number): Cell => scalar(args[index], row, callerHash);
@@ -214,12 +219,88 @@ const compares = (
       return left.valueOf() === right.valueOf();
     case 'ne':
       return left.valueOf() !== right.valueOf();
+    default:
+      return orders(op, left, right);
+  }
+};
+
+/* An ordering comparison of two non-NULL cells of one kind. */
+/*
+ * Two non-NULL cells of one kind in ascending order: an instant by its time, a
+ * number by its value, and text byte by byte in UTF-8, as ClickHouse compares
+ * strings (not JavaScript's UTF-16 code-unit order).
+ */
+const compareValues = (left: unknown, right: unknown, what: string): number => {
+  const [a, b] = [left, right].map((cell) =>
+    cell instanceof Date ? cell.getTime() : cell,
+  ) as [string | number, string | number];
+  if (typeof a !== typeof b) throw new Error(`${what} compares unlike cells`);
+  if (typeof a === 'string' && typeof b === 'string') {
+    return Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+  }
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+};
+
+const orders = (
+  op: UsageComparison['op'],
+  left: unknown,
+  right: unknown,
+): boolean => {
+  const order = compareValues(left, right, op);
+  switch (op) {
     case 'ge':
-      return left >= right;
+      return order >= 0;
+    case 'gt':
+      return order > 0;
+    case 'le':
+      return order <= 0;
     case 'lt':
-      return left < right;
+      return order < 0;
     default:
       throw new Error(`Unknown operator ${String(op)}`);
+  }
+};
+
+/*
+ * A `having` condition over one output row: a field names a select alias,
+ * and a comparison with NULL keeps no group, as in SQL.
+ */
+const comparesOutput = (
+  { op, args }: UsageComparison,
+  output: Record<string, unknown>,
+  callerHash: string,
+): boolean => {
+  const [left, right] = args.map((expr) => {
+    if (expr.type === 'field') {
+      if (!(expr.name in output)) {
+        throw new Error(`having names no output column ${expr.name}`);
+      }
+      return output[expr.name];
+    }
+    if (expr.type !== 'value') {
+      throw new Error('having takes fields and values');
+    }
+    return scalar(expr, {}, callerHash);
+  });
+  if (left == null || right == null) return false;
+  if (op === 'eq') return left.valueOf() === right.valueOf();
+  if (op === 'ne') return left.valueOf() !== right.valueOf();
+  return orders(op, left, right);
+};
+
+const keepsGroup = (
+  condition: UsageCondition,
+  output: Record<string, unknown>,
+  callerHash: string,
+): boolean => {
+  switch (condition.op) {
+    case 'and':
+      return condition.args.every((arg) => keepsGroup(arg, output, callerHash));
+    case 'or':
+      return condition.args.some((arg) => keepsGroup(arg, output, callerHash));
+    default:
+      return comparesOutput(condition, output, callerHash);
   }
 };
 
@@ -243,9 +324,33 @@ const matches = (
   }
 };
 
+/* Two output cells in ascending order; NULL sorts after every value. */
+const compareCells = (left: unknown, right: unknown): number => {
+  if (left === right) return 0;
+  if (left == null) return 1;
+  if (right == null) return -1;
+  return compareValues(left, right, 'sort');
+};
+
+/* The output rows in the order of `sort`; NULL last ascending, first descending. */
+const sortRows = (
+  rows: Record<string, unknown>[],
+  sort: UsageQuery['sort'],
+): Record<string, unknown>[] =>
+  [...rows].sort((left, right) => {
+    for (const { field, dir } of sort) {
+      if (typeof field !== 'string' || !(field in left)) {
+        throw new Error(`sort names no output column ${String(field)}`);
+      }
+      const order = compareCells(left[field], right[field]);
+      if (order !== 0) return dir === 'desc' ? -order : order;
+    }
+    return 0;
+  });
+
 /**
  * The rows a usage query answers over `rows`, for the caller with `callerHash`.
- * They are cut at the page limit, as ADAS cuts them, but not sorted.
+ * They are sorted and cut at the page limit, as ADAS does.
  */
 export const evaluateUsageQuery = (
   query: UsageQuery,
@@ -270,14 +375,17 @@ export const evaluateUsageQuery = (
   }
   /* A global aggregate answers one row even over no row. */
   if (keys.length === 0 && groups.size === 0) groups.set('', []);
-  return [...groups.values()]
-    .slice(0, query.page.limit)
-    .map((group) =>
-      Object.fromEntries(
-        query.select.map(({ expr, as }) => [
-          as,
-          overGroup(expr, group, callerHash),
-        ]),
-      ),
-    );
+  const answered = [...groups.values()].map((group) =>
+    Object.fromEntries(
+      query.select.map(({ expr, as }) => [
+        as,
+        overGroup(expr, group, callerHash),
+      ]),
+    ),
+  );
+  const { having } = query;
+  const groupsKept = having
+    ? answered.filter((output) => keepsGroup(having, output, callerHash))
+    : answered;
+  return sortRows(groupsKept, query.sort).slice(0, query.page.limit);
 };

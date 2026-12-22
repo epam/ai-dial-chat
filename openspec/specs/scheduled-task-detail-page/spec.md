@@ -1220,7 +1220,7 @@ The page SHALL hold no formatting logic of its own for these values, and SHALL d
 
 ### Requirement: Detail page shows a skeleton while the task loads
 
-While `getScheduledTask` is in flight, `ScheduledTaskDetailView` (`isLoading`) SHALL replace only the task's own data with kit skeleton placeholders, each in the slot its content takes: a title bar in both title copies, four label-and-value placeholder fields in Details, and a label with paragraph lines in Configuration (`libs/scheduled-tasks/src/components/ScheduledTaskDetailSkeleton/`). The back control, section titles, the mobile/tablet tab row and the History panel SHALL stay rendered and usable, and no spinner SHALL render for this load. Timing SHALL come from the kit's `useSkeletonTiming`: a load that ends within the kit's delay draws nothing (the placeholders hold the space invisibly), a drawn skeleton stays for the kit's minimum display time, and the page-level error and the content wait until it is gone. An always-mounted polite status region SHALL announce `labels.loadingAriaLabel` only from the moment the skeleton is drawn, and `labels.errorLabel` once the page-level error is shown, whether or not a skeleton was drawn first; the visible error message SHALL be `aria-hidden`, so the error is read once. After the task arrives, while the deployments list still resolves the task's model (`isModelLoading`) or the skill metadata is still loading (`isSkillsLoading`), the matching field SHALL keep its label and show a placeholder value bar, timed the same way, instead of being hidden; each field SHALL announce its own label (`labels.modelLoadingLabel` / `labels.skillsLoadingLabel`), never the task loading label, so two fields resolving in parallel are told apart. When a drawn skeleton gives way to the content, the skeleton SHALL crossfade into it (`useSkeletonTiming` with `crossfade`): in each title slot, the Details and Configuration slots and the model and skill value slots, the skeleton and the content are sibling conditionals in a `relative` slot with no padding of its own, and the reveal class sits on the content (the title heading, the section content wrapper, the field value), never on the slot. A model or skill placeholder with no name to show once loaded is removed at once. Only the title and the Details and Configuration content SHALL fade in; the History panel, which loads on its own and may already be on screen, SHALL NOT fade, and switching a mobile tab SHALL NOT replay the fade. The title placeholder bar SHALL take the kit's shortest `SKELETON_BAR_WIDTHS` share of its slot, which the view widens to the title's 600px cap while the title is unknown; a loaded title sizes the slot to its text again, so the Deleted badge stays beside it.
+While `getScheduledTask` is in flight, `ScheduledTaskDetailView` (`isLoading`) SHALL replace only the task's own data with kit skeleton placeholders, each in the slot its content takes: a title bar in both title copies, four label-and-value placeholder fields in Details (a fifth when the host passes `showBudgetRow`, see "Details show the task budget"), and a label with paragraph lines in Configuration (`libs/scheduled-tasks/src/components/ScheduledTaskDetailSkeleton/`). The back control, section titles, the mobile/tablet tab row and the History panel SHALL stay rendered and usable, and no spinner SHALL render for this load. Timing SHALL come from the kit's `useSkeletonTiming`: a load that ends within the kit's delay draws nothing (the placeholders hold the space invisibly), a drawn skeleton stays for the kit's minimum display time, and the page-level error and the content wait until it is gone. An always-mounted polite status region SHALL announce `labels.loadingAriaLabel` only from the moment the skeleton is drawn, and `labels.errorLabel` once the page-level error is shown, whether or not a skeleton was drawn first; the visible error message SHALL be `aria-hidden`, so the error is read once. After the task arrives, while the deployments list still resolves the task's model (`isModelLoading`) or the skill metadata is still loading (`isSkillsLoading`), the matching field SHALL keep its label and show a placeholder value bar, timed the same way, instead of being hidden; each field SHALL announce its own label (`labels.modelLoadingLabel` / `labels.skillsLoadingLabel`), never the task loading label, so two fields resolving in parallel are told apart. When a drawn skeleton gives way to the content, the skeleton SHALL crossfade into it (`useSkeletonTiming` with `crossfade`): in each title slot, the Details and Configuration slots and the model and skill value slots, the skeleton and the content are sibling conditionals in a `relative` slot with no padding of its own, and the reveal class sits on the content (the title heading, the section content wrapper, the field value), never on the slot. A model or skill placeholder with no name to show once loaded is removed at once. Only the title and the Details and Configuration content SHALL fade in; the History panel, which loads on its own and may already be on screen, SHALL NOT fade, and switching a mobile tab SHALL NOT replay the fade. The title placeholder bar SHALL take the kit's shortest `SKELETON_BAR_WIDTHS` share of its slot, which the view widens to the title's 600px cap while the title is unknown; a loaded title sizes the slot to its text again, so the Deleted badge stays beside it.
 
 The page state lives in `ScheduledTaskDetailPage` (`apps/chat/src/pages/ScheduledTaskDetailPage/ScheduledTaskDetailPage.tsx`): `isLoading` is the task fetch, `isModelLoading` is `useScheduledTaskModelPreview`'s catalog loading for a task that names a model, and `isSkillsLoading` is `useScheduledTaskSkillPreview`'s pending skill metadata. The lib only renders what it is given. Strings: the app passes `t()` values for the translation keys `scheduledTasks.detail.historyLoadingLabel` ("Loading run history"), `scheduledTasks.detail.modelLoadingLabel` ("Loading model or agent") and `scheduledTasks.detail.skillsLoadingLabel` ("Loading skills"); and the task label is the translation key `scheduledTasks.detail.loadingLabel` ("Loading scheduled task"). The lib carries the same English defaults. RTL: placeholders use logical layout only and contain no directional icon. Not gated by `ENABLED_FEATURES` beyond the existing `scheduledTasksEnabled` flag.
 
@@ -1258,3 +1258,50 @@ The page state lives in `ScheduledTaskDetailPage` (`apps/chat/src/pages/Schedule
 
 - **WHEN** on mobile the History tab is open, its runs are on screen, and the task skeleton then gives way to the content
 - **THEN** the History runs stay on screen without a reveal fade, and later tab switches show Details and Configuration without replaying it
+
+### Requirement: Details show the task budget
+
+The Details section of the detail page (`ScheduledTaskDetailsSection` in `libs/scheduled-tasks`) SHALL show a "Budget" row, labelled `scheduledTasks.form.budgetLabel` ("Budget", the one key the task form and the detail page share), after the Repeats row, when the host passes a budget value. The lib receives the prepared display only — title, optional cost object, an icon kind (`default` or a tint pair) and labels — and knows nothing of DIAL Core.
+
+The app (`ScheduledTaskDetailPage`) SHALL build the value from the task's `budget` (capability `scheduled-tasks-api`), `UserBudgetsContext` and `UserConfigContext`, with no budgets endpoint call:
+
+- `budget: null` (Default): a neutral outline package icon and `settings.budgets.defaultOption` ("Default ({{name}})"), where `{{name}}` renders the Scheduled tasks default — `scheduler.budget` from the user config when the user holds it, else DIAL Core's `defaultBudget` when held — as its title followed by its cost object in secondary text, resolved by the same helper as the task form; when neither resolves, `settings.budgets.defaultOptionNone` ("Default");
+- explicit and held: a tinted package icon (`pickAvatarColor` keyed by the budget id), the title and the cost object in secondary text;
+- explicit and not held: the raw budget id, no icon and no cost object.
+
+The row SHALL be absent when `features.scheduledTaskBudgetsEnabled` is off (capability `scheduled-tasks-api`), when the user holds no budget (`budgets` empty), or when the task DTO has no `budget` field. The Budget row is known before the task loads, so `ScheduledTaskDetailView` takes a host prop `showBudgetRow` (default `false`) and its Details skeleton (requirement "Detail page shows a skeleton while the task loads") SHALL hold 4 placeholder fields without it and 5 with it; the app passes `true` when `features.scheduledTaskBudgetsEnabled` is on and the user holds at least one budget, or the budgets have not answered yet and their load has not failed (the same assumption the task form's Budget field makes); after a failed load, or a load that finds no budget, it passes `false`. The row renders only on content, never as an empty state behind the skeleton. RTL: logical properties; the icon is symmetric. Accessibility: the label and value are exposed as a term/description pair like the other Details rows.
+
+#### Scenario: Default budget row
+
+- **WHEN** the task has `budget: null`, the user config has `scheduler.budget: "PRJ/team-a"`, and the user holds `PRJ/team-a` titled "Team A" in cost object "PRJ"
+- **THEN** the Details section shows "Budget" with "Default (Team A PRJ)", the cost object in secondary text
+
+#### Scenario: Default budget row without a resolvable name
+
+- **WHEN** the task follows Default, the user config holds no `scheduler.budget` and DIAL Core's `defaultBudget` is `null`
+- **THEN** the row shows "Default"
+
+#### Scenario: Explicit budget row
+
+- **WHEN** the task has `budget: "ORG/personal"` and the user holds it as "Personal" in cost object "ORG"
+- **THEN** the row shows "Personal" with "ORG" in secondary text
+
+#### Scenario: Revoked budget
+
+- **WHEN** the task holds `PRJ/old`, which the user no longer holds
+- **THEN** the row shows "PRJ/old"
+
+#### Scenario: No budgets
+
+- **WHEN** the user holds no budget
+- **THEN** no Budget row renders
+
+#### Scenario: Loading
+
+- **WHEN** the task is still loading
+- **THEN** the detail skeleton includes a row in the Budget position, and no Budget value or empty text is shown until the task loads
+
+#### Scenario: Flag off
+
+- **WHEN** `features.scheduledTaskBudgetsEnabled` is off and the task has `budget: "ORG/personal"`
+- **THEN** no Budget row renders

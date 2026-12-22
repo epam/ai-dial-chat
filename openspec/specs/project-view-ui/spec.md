@@ -111,8 +111,8 @@ Props:
 | `isNotFound` | optional `boolean`, default `false` |
 | `isPinned` | `boolean` |
 | `isPinPending` | optional `boolean`, default `false` |
-| `contextSearchQuery` | `string` |
-| `onContextSearchQueryChange` | `(query: string) => void` |
+| `contextSearchQuery` | optional `string`, default `''`, for the built-in context cards |
+| `onContextSearchQueryChange` | optional `(query: string) => void`, for the built-in context cards |
 | `onBack` | `() => void` |
 | `onTogglePin` | `() => void` |
 | `onPublish` | optional `() => void`; hidden when omitted |
@@ -120,13 +120,14 @@ Props:
 | `onShare` | optional `() => void`; hidden when omitted |
 | `onDelete` | optional `() => void`; hidden when omitted |
 | `onDownload` | `() => void` |
-| `onContextFileClick` | `(id: string) => void`, called with a context file's name when the user activates its card; the host decides what opens |
+| `onContextFileClick` | optional `(id: string) => void`, called with a context file's name when the user activates its card |
 | `selectedContextFileId` | optional `string`: the name of the context file whose card renders selected |
 | `onContextFileDownload` | optional `(id: string) => void`, called with a context file's name from its card's download button; the cards show no download button when omitted |
 | `isDetailsStacked` | optional `boolean`, default `false`: renders the Details panel below the main column at every width, instead of beside it on `desktop` |
 | `onRetry` | `() => void` |
 | `onBrowseProjects` | `() => void` |
 | `mainContent` | optional `ReactNode`: the main column's content |
+| `filesContent` | optional `ReactNode`: replaces the default Context section in Details |
 | `labels` | `ProjectViewLabels` |
 | `styles` | optional `ProjectViewStyles`, applied via `buildCssVars` |
 
@@ -237,7 +238,24 @@ Every handler is memoised with `useCallback`.
   - an empty state: `labels.emptyContextLabel` when the project has no context files, and `labels.noContextMatchesLabel` when a query matches none.
 - **Live region:** a `role="status"` `aria-live="polite"` region announces `labels.contextResultCountLabel(count)` while the trimmed query is non-empty.
 
-`ProjectViewPage` holds `contextSearchQuery` in `useState`, initially `''`. It is not persisted.
+The Context cards and their live region are the library fallback. DIAL Chat's
+`ProjectViewPage` supplies `ProjectFilesSection` through `filesContent`. The
+section SHALL render a searchable project tree with Context and Outputs folders.
+An output's artifact-relative path determines its ancestor folders and identity.
+Search filters file names, expands matching ancestors, highlights the matched
+text, and announces the result count. Search and folder expansion survive live
+refreshes of the same project and reset when a different project opens.
+
+The tree SHALL use the page's existing attachment preview and download callbacks
+for both file kinds. The tree highlights the active preview independently of
+identically named files in other folders. The Outputs branch shows the tree's
+loading placeholder while artifacts are loading and shows an error with Retry
+if the listing fails. The Context branch remains usable throughout.
+Activating the tree's Retry SHALL move focus to the persistent Project files
+heading while the request is pending. When the request settles, success keeps
+focus there and failure returns it to the tree's Retry button.
+If the user moves focus away from the heading while waiting, the result SHALL
+leave the user's new focus target unchanged.
 
 #### Scenario: Empty description and instructions are omitted
 
@@ -249,10 +267,16 @@ Every handler is memoised with `useCallback`.
 - **WHEN** `instructions` is `"## Steps\n- one"`
 - **THEN** the panel contains an `<h2>` "Steps" styled `dial-small-semi-text` and a list item "one", and nothing is editable
 
-#### Scenario: Context search filters and highlights
+#### Scenario: The default context search filters and highlights
 
 - **WHEN** the files are `tickets.csv`, `survey.xlsx` and `ticket-archive.pdf`, and the user types `ticket`
 - **THEN** only `tickets.csv` and `ticket-archive.pdf` render, each with `ticket` highlighted, and the status region announces two results
+
+#### Scenario: Project file search includes chat outputs
+
+- **WHEN** a project with a context file `tickets.csv` and output `analysis/tickets.xlsx` is searched for `tickets`
+- **THEN** both matching files render under their respective folders with the query highlighted
+- **AND** opening the output row previews `analysis/tickets.xlsx`
 
 #### Scenario: No capacity meter on the view page
 
@@ -629,7 +653,7 @@ The shared hook SHALL:
 
 `mapProjectArtifactsToOutputs(items)` in `libs/chat-hooks/src/project/project-mapping.ts` SHALL map each item to `ProjectOutputItem { id, name, contentType }`: `id` is `path ?? name`, and display `name` is the final segment of the API's `name`, supporting legacy full-path names. The `contentType` is `inferMimeTypeFromPath(path ?? name)`, or `''` when that returns nothing. The page memoises the mapped items with `useMemo`. Output callbacks and selection use identity, not the display basename.
 
-The page always renders `ProjectOutputs` once the project is loaded, and passes it to `ProjectConversationsSection` as `outputs` (see the `project-conversations-ui` capability). The component itself shows no section while the first read is in flight or when there are no outputs.
+The page mounts `ProjectOutputs` once the project is loaded and passes it to `ProjectConversationsSection` as `outputs` (see the `project-conversations-ui` capability). It passes the artifact loading flag and enables `isEmptyStateShown` so Outputs and Chats each have their own heading and empty state.
 
 **Feature flag:** none beyond the page's own `features.projectsEnabled` (`PROJECTS_ENABLED` / `PROJECTS_ENABLED_ROLES`). **Observability:** no new metric or analytics event; the BFF route is covered by `MetricsInterceptor`.
 
@@ -641,7 +665,12 @@ The page always renders `ProjectOutputs` once the project is loaded, and passes 
 #### Scenario: A project without outputs
 
 - **WHEN** `listProjectArtifacts` answers `{ items: [] }`
-- **THEN** no Outputs heading or region renders, and the Chats list follows the chat input directly
+- **THEN** Outputs shows its heading and "No outputs yet", and the Chats section follows it
+
+#### Scenario: An empty project shows both sections
+
+- **WHEN** the outputs and chats requests both settle with no items
+- **THEN** the Outputs and Chats headings each precede their own illustrated empty state
 
 #### Scenario: Outputs fail to load
 
@@ -667,29 +696,31 @@ The page always renders `ProjectOutputs` once the project is loaded, and passes 
 | `items` | `ProjectOutputItem[]` (`{ id?: string; name: string; contentType: string }`; `id` is opaque identity, falling back to `name`), in display order. The lib does not sort. |
 | `onOpenOutput` | `(id: string) => void`, called with `item.id ?? item.name` when a card is activated. The host decides what opens. |
 | `onDownloadOutput` | optional `(id: string) => void`, called with `item.id ?? item.name` from a card's download button. The cards show no download button when omitted. The host decides how the file downloads. |
-| `selectedOutputId` | optional `string`: the card identity that renders selected; takes precedence over `selectedOutputName`. |
-| `selectedOutputName` | optional `string`: legacy display-name selection, used only when `selectedOutputId` is unset. |
+| `selectedOutputName` | optional `string`: the card identity (`item.id ?? item.name`) that renders selected, retained under the existing prop name. |
+| `isLoading` | optional `boolean`, default `false`: shows the timed loading skeleton. |
+| `isEmptyStateShown` | optional `boolean`, default `false`: shows the heading and empty state after an empty read. |
 | `hasError` | optional `boolean`, default `false`: renders the error text and the retry action instead of cards. |
 | `onRetry` | optional `() => void`: the retry action, hidden when omitted. |
 | `previewLimit` | optional `number`, default `6`: the cards shown before "See all". |
-| `labels` | optional `ProjectOutputsLabels`: `title`, `seeAllLabel(count)`, `showLessLabel`, `openOutputLabel(name, id?)`, `downloadOutputLabel(name, id?)` (default `Download {name}`), `errorLabel`, `retryLabel`, each optional with an English default. |
+| `labels` | optional `ProjectOutputsLabels`: `title`, `seeAllLabel(count)`, `showLessLabel`, `openOutputLabel(name, id?)`, `downloadOutputLabel(name, id?)` (default `Download {name}`), `errorLabel`, `retryLabel`, `loadingLabel`, `emptyTitle`, and `emptyDescription`, each optional with an English default. |
 | `styles` | optional `ProjectOutputsStyles` (`colors`, `typography`). |
 
 Rendering:
 
-- **Empty.** With no `items` and no `hasError`, it SHALL render no section, only an empty visually hidden `LiveRegion`. That region is the same node that later carries the error text, so the error is announced.
+- **Empty.** When the list settles with no items, `isEmptyStateShown` renders the Outputs heading and an illustrated `PanelEmptyState`. The always-mounted `LiveRegion` announces its title and description. With the default `isEmptyStateShown={false}`, an empty result has only the live region.
+- **Loading.** The heading and a kit `SkeletonShimmer` with card placeholders occupy the Outputs section while the first read is pending. `useSkeletonTiming` controls the show delay, minimum display time and crossfade. Resolved cards, empty states and errors render only on `showContent`.
 - **Section.** Otherwise it renders a `<section aria-labelledby>` whose `<h2>` is `labels.title`, styled with `typography.titleClassName`, default `'dial-body-semi-text'`. This is the same level as the Chats heading.
 - **Cards.** The first `previewLimit` items render as a `<ul>` of `AttachmentCard`s from `@epam/ai-dial-attachment-input`, the same 100×100 cards as the Details panel's context files, with 8 px gaps (`gap-2`).
   - Each card is a `DisplayAttachment` with `id: item.id ?? item.name`, `status: RequestStatus.Idle` and `type: getAttachmentTypeFromMime(contentType)`.
-  - It takes `onClick` → `onOpenOutput`, `onDownload` → `onDownloadOutput`, `isSelected` when its identity matches `selectedOutputId` (otherwise legacy `name === selectedOutputName`), `labels.clickLabel = openOutputLabel(name, id)` and `labels.downloadLabel = downloadOutputLabel(name, id)`, so a card downloads the way a context file card does. The visible filename remains `name` and keys use identity.
+  - It takes `onClick` → `onOpenOutput`, `onDownload` → `onDownloadOutput`, `isSelected` when `item.id ?? item.name` matches `selectedOutputName`, `labels.clickLabel = openOutputLabel(name, id)` and `labels.downloadLabel = downloadOutputLabel(name, id)`, so a card downloads the way a context file card does. The visible filename remains `name` and keys use identity.
   - A card offers no rename, delete or upload action, and the section has no add control.
 - **Collapsed row.** The row is `flex-nowrap` with `overflow-x-auto` at every width, inside a `min-w-0` container, so only the row scrolls.
 - **See all.** When `items.length > previewLimit`, a kit `LinkButton` after the heading reads `seeAllLabel(items.length)`. Activating it renders every item in a wrapping (`flex-wrap`) list, and the button then reads `showLessLabel` and collapses again.
   - The button carries `aria-expanded` and `aria-controls` (the list's id).
   - The expanded state is the component's own state, so a new `items` array does not reset it.
-- **Error.** `hasError` renders `errorLabel` in the section, in `typography.helperClassName` (default `'dial-tiny-text'`), with that visible copy `aria-hidden`. The always-mounted polite `LiveRegion` announces the same text.
+- **Error.** Once `showContent` is true, `hasError` renders `errorLabel` in the section, in `typography.helperClassName` (default `'dial-tiny-text'`), with that visible copy `aria-hidden`. The always-mounted polite `LiveRegion` announces the same text; neither the error nor its announcement interrupts a drawn skeleton's minimum display time.
   - When `onRetry` is set, the section also renders a kit `GhostButton` labelled `retryLabel`.
-  - When `hasError` turns `false` after that button was activated, focus moves to the section's `<h2>` (`tabIndex={-1}`) instead of falling to the page body.
+  - Activating Retry moves focus to the section's persistent `<h2>` (`tabIndex={-1}`) while loading. Once `showContent` is true, success keeps focus on the heading and failure returns it to the replacement Retry button, unless the user has already moved focus elsewhere. Only the section whose Retry was activated changes focus.
 
 **Colors** (`ProjectOutputsColors`, set with `buildCssVars` and read in `ProjectOutputs.module.scss`): `headingText` → `--po-heading-text`, fallback `--text-primary`, and `secondaryText` → `--po-secondary-text`, fallback `--text-secondary`.
 
@@ -730,18 +761,18 @@ Rendering:
 
 #### Scenario: Duplicate display names retain separate identities
 
-- **WHEN** two cards named `report.pdf` have ids `run-1/report.pdf` and `run-2/report.pdf`, and `selectedOutputId` is the second id
+- **WHEN** two cards named `report.pdf` have ids `run-1/report.pdf` and `run-2/report.pdf`, and `selectedOutputName` is the second id
 - **THEN** only the second card is selected, and activating it calls `onOpenOutput('run-2/report.pdf')`
 - **AND** both display only `report.pdf`, and the host may distinguish their accessible names through the optional label id argument
 
-#### Scenario: Id selection takes precedence over legacy name selection
+#### Scenario: A display name does not select an output with a different identity
 
-- **WHEN** both selection props are supplied
-- **THEN** only the card matching `selectedOutputId` renders selected
+- **WHEN** `selectedOutputName` is `report.pdf` and a card has id `run-1/report.pdf` and display name `report.pdf`
+- **THEN** that card is not selected; name-only cards continue to select by their name
 
 #### Scenario: Nothing to show
 
-- **WHEN** `items` is empty and `hasError` is `false`
+- **WHEN** `items` is empty and `hasError`, `isLoading`, and `isEmptyStateShown` are all `false`
 - **THEN** `ProjectOutputs` renders no section or heading, only an empty live region
 
 #### Scenario: A failure is announced through the region mounted before it
@@ -754,6 +785,24 @@ Rendering:
 - **WHEN** the user activates Retry and the next render has items and no error
 - **THEN** focus is on the Outputs heading
 
+#### Scenario: Focus survives a failed retry
+
+- **GIVEN** the Outputs section shows an error and Retry
+- **WHEN** the user activates Retry and its request is loading
+- **THEN** focus is on the Outputs heading, not the document body
+- **AND** when the failed request and timed skeleton finish, focus returns to Retry
+
+#### Scenario: Details retry restores its own focus
+
+- **WHEN** the user activates the Details tree's Retry while the main Outputs section shows the same failure
+- **THEN** focus stays on the Project files heading during loading
+- **AND** a failed retry returns focus to Details Retry rather than to the main Outputs Retry
+
+#### Scenario: A retry result does not override a new focus target
+
+- **WHEN** a retry is pending and the user focuses the project-file search
+- **THEN** settling that retry leaves focus on the search, including when the retry fails
+
 ### Requirement: An output opens in the attachment canvas, as a context file does
 
 `ProjectViewPage` SHALL open an output the way it opens a context file (see the `project-context-file-preview` capability). Its `onOpenOutput(id)` calls `openAttachmentCanvas(attachment, key, startCanvasRequest())` with:
@@ -763,7 +812,7 @@ Rendering:
 
 Its `onDownloadOutput(id)` is `onOutputDownload` from `useProjectFilePreview`, which passes the same attachment to `downloadProjectFileAttachment` with `resolveProjectFileDownloadUrl`, as a context card's download button does. It downloads the file from the artifacts route below without opening the canvas.
 
-The shared `toStoredProjectFileAttachment` (`libs/chat-hooks/src/project/project-file-preview.ts`, exported from `@epam/ai-dial-chat-hooks/project`) SHALL take the locator builder for the folder as a required parameter, so that context and output cards share it; `apps/chat/src/utils/project-file-preview.ts` binds it to the app's locator builders.
+The shared `toStoredProjectFileAttachment` and `toProjectOutputAttachment` (`libs/chat-hooks/src/project/project-file-preview.ts`, exported from `@epam/ai-dial-chat-hooks/project`) SHALL take a host locator builder as a required parameter. The output helper SHALL build its attachment directly with display `name` and `url: toLocator(projectId, id ?? name)`, without passing an identity as a display name to the stored-file helper. `apps/chat/src/utils/project-file-preview.ts` binds both helpers to the app's locator builders.
 
 `resolveDialUrl` SHALL map an output locator to `GET /api/v1/projects/{encodeURIComponent(projectId)}/artifacts/{encodeURIComponent(relativePath)}` (see the `project-detail-api` capability), through `resolveProjectFileDownloadUrl`:
 
@@ -776,9 +825,9 @@ The shared `toStoredProjectFileAttachment` (`libs/chat-hooks/src/project/project
 - The shared canvas content resolvers, the canvas Download action and `resolveAbsoluteDialUrl` therefore reach outputs with no project-specific fetch.
 - **Generated-client impact:** none for the canvas; it requests the route by URL.
 
-The Outputs section SHALL render the flat visible-output list returned by the artifact API. `mapProjectArtifactsToOutputs` in `libs/chat-hooks/src/project/project-mapping.ts` SHALL map `path ?? name` to opaque card `id` and the final segment of `name` to its display name, keeping legacy name-only responses usable. The callback value, preview identity and selected-output identity SHALL preserve the full artifact-relative path; equal basenames in different folders SHALL remain distinct. A nested path SHALL work from an output card as well as from a message attachment. No new folder-tree UI or second hidden-path policy is added to the page or presentation library.
+The main Outputs section SHALL render the flat visible-output list returned by the artifact API. `mapProjectArtifactsToOutputs` in `libs/chat-hooks/src/project/project-mapping.ts` SHALL map `path ?? name` to opaque card `id` and the final segment of `name` to its display name, keeping legacy name-only responses usable. The callback value, preview identity and selected-output identity SHALL preserve the full artifact-relative path. Equal basenames in different folders SHALL remain distinct. A nested path SHALL work from an output card, the Details tree, and a message attachment. The Details tree uses the same visible-output list.
 
-The page derives `selectedOutputId` from the preview hook's existing `selectedOutputName`: the card id after the `artifacts/` prefix in the project scope, or `undefined`. It passes this to `ProjectOutputs.selectedOutputId`, and `isDetailsStacked` to `ProjectView` while either a context file or an output is open. The host's translated `openOutputLabel(name, id)` retains full-path accessible context; visible card and canvas names remain basenames.
+The page passes the preview hook's `selectedOutputName` directly to `ProjectOutputs.selectedOutputName`: the card identity after the `artifacts/` prefix in the project scope, or `undefined`. It passes `isDetailsStacked` to `ProjectView` while either a context file or an output is open. The host's translated `openOutputLabel(name, id)` retains full-path accessible context; visible card and canvas names remain basenames.
 
 Handlers are memoised with `useCallback`. The existing page-owned `useProjectArtifacts` state, translated labels, loading/empty/error behavior, keyboard access, logical layout, and RTL treatment SHALL remain unchanged. Presentation libraries SHALL continue to receive plain output data and callbacks; the host retains locator and download-route knowledge. The existing `PROJECTS_ENABLED` / `PROJECTS_ENABLED_ROLES` gate is unchanged, and no new analytics event is introduced.
 
@@ -841,6 +890,9 @@ Handlers are memoised with `useCallback`. The existing page-owned `useProjectArt
 | `projects.outputs.title` (`OutputsTitle`) | `Outputs` |
 | `projects.outputs.seeAll` (`OutputsSeeAll`) | `See all ({{count}})` |
 | `projects.outputs.error` (`OutputsError`) | `Could not load outputs` |
+| `projects.outputs.loading` (`OutputsLoading`) | `Loading outputs` |
+| `projects.outputs.empty` (`OutputsEmpty`) | `No outputs yet` |
+| `projects.outputs.emptyDescription` (`OutputsEmptyDescription`) | `Outputs from this project's chats will appear here.` |
 
 It reuses the following keys rather than adding new ones:
 

@@ -250,12 +250,14 @@ describe('acceptSnapshot', () => {
     const result = acceptSnapshot(snapshotBody({ payload }), chatContext());
     expect(result.accepted).toBe(true);
     if (!result.accepted) return;
-    expect(result.snapshot.schemaVersion).toBe('1.4.0');
+    expect(result.snapshot.schemaVersion).toBe('1.4.1');
   });
 
-  it('accepts a 1.4.0 snapshot with the account menu lists', () => {
+  describe('schema 1.4.1 sections', () => {
     const payload = {
       config: {
+        'announcement.title': 'Maintenance tonight',
+        'onboarding.hints': [HINT],
         'accountMenu.applications': [
           {
             label: 'Application A',
@@ -270,8 +272,34 @@ describe('acceptSnapshot', () => {
       },
       features: {},
     };
-    const result = acceptSnapshot(snapshotBody({ payload }), chatContext());
-    expect(result.accepted).toBe(true);
+    const at = (schemaVersion: string) =>
+      snapshotBody({
+        schemaVersion,
+        schemaSha256: PINNED_MANAGED_CONFIG_SCHEMA_SHA256[schemaVersion],
+        payload,
+      });
+
+    it('accepts a 1.4.1 snapshot with the banner, the tour and both account menu lists', () => {
+      const result = acceptSnapshot(at('1.4.1'), chatContext());
+      expect(result.accepted).toBe(true);
+      if (!result.accepted) return;
+      expect(result.snapshot.schemaVersion).toBe('1.4.1');
+    });
+
+    it('keeps accepting the same payload as a 1.4.0 snapshot', () => {
+      const result = acceptSnapshot(at('1.4.0'), chatContext());
+      expect(result.accepted).toBe(true);
+      if (!result.accepted) return;
+      expect(result.snapshot.schemaVersion).toBe('1.4.0');
+    });
+
+    it('rejects a 1.4.1 snapshot on a build that bundles only up to 1.4.0', () => {
+      const older = new Map(validators);
+      older.delete('1.4.1');
+      expect(rejectionOf(at('1.4.1'), chatContext({ validators: older }))).toBe(
+        ManagedRejectionReason.UnsupportedSchema,
+      );
+    });
   });
 
   it('rejects an http account menu address Studio would never publish', () => {
@@ -449,6 +477,7 @@ describe('compileManagedPayloadValidators', () => {
       '1.2.0',
       '1.3.0',
       '1.4.0',
+      '1.4.1',
     ]);
   });
 

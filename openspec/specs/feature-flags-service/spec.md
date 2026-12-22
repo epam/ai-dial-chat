@@ -26,12 +26,15 @@ enum FeatureKey {
   InlineHtmlWidgets = 'features.inlineHtmlWidgets',
   UsageLimitsControl = 'features.usageLimitsControl',
   OrgUnitsEnabled = 'features.orgUnitsEnabled',
+  ScheduledTaskBudgetsEnabled = 'features.scheduledTaskBudgetsEnabled',
 }
 ```
 
 New feature keys MUST be added to this enum before being used in any service, guard, or decorator. String values MUST match the corresponding `ConfigDefinition.key` exactly.
 
 `FeatureKey.ResponsesApiEnabled` and `FeatureKey.ResponsesBackgroundEnabled` MAY be consulted directly from a domain service via `FeatureFlagsService.isEnabled` (as `ConversationStreamingService` does), not only from a `@RequireFeature`-decorated controller route via `FeatureGuard` — both consumption paths resolve through the same `AppConfigService`-backed mechanism and share the same fail-closed failure behavior.
+
+`FeatureKey.ScheduledTaskBudgetsEnabled` gates the scheduled-task budget behaviour of capability `scheduled-tasks-api` ("Scheduled-task budgets are behind a feature flag"): it is consulted through `FeatureFlagsService.isEnabled` (the `ScheduledTaskBudgetsGate` in `apps/chat-api/src/scheduled-tasks/`) for create/update and at the start of the two per-task budgets handlers, which answer `403` when it is off; those routes still also require `FeatureKey.ScheduledTasksEnabled` through the class-level `@RequireFeature` (a handler-level key would replace the class-level one, and `FeatureGuard` opens a route when any listed key is on). It is exposed to the client as `features.scheduledTaskBudgetsEnabled`.
 
 `FeatureKey.ProjectsEnabled` gates the `/api/v1/projects` endpoints through the class-level `@RequireFeature` on `ProjectsController` (`apps/chat-api/src/projects/projects.controller.ts`), and is exposed to the client as `features.projectsEnabled`.
 
@@ -56,6 +59,11 @@ New feature keys MUST be added to this enum before being used in any service, gu
 
 - **WHEN** `ConversationStreamingService` calls `featureFlagsService.isEnabled(FeatureKey.ResponsesBackgroundEnabled, context)` and resolution fails
 - **THEN** the call resolves `false` without throwing, and no `FeatureGuard` is involved
+
+#### Scenario: ScheduledTaskBudgetsEnabled has a client-visible registry entry
+
+- **WHEN** `CONFIG_DEFINITIONS` is searched for `features.scheduledTaskBudgetsEnabled`
+- **THEN** exactly one entry exists, with `type: 'feature'`, `visibility: 'client'`, `defaultValue: false` and `envVar: 'SCHEDULED_TASK_BUDGETS_ENABLED'`
 
 ### Requirement: FeatureFlagsService.isEnabled evaluates a feature key
 

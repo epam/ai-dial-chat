@@ -83,3 +83,110 @@ export const findStudioUploadViolations = (
   }
   return [...violations, ...findStudioStructuralViolations(body['schema'])];
 };
+
+/* Config Studio's section id rule (`config-schema-sections`). */
+const SECTION_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const SECTION_TITLE_MAX_LENGTH = 100;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const dialMetaOf = (node: unknown): Record<string, unknown> => {
+  const meta = isRecord(node) ? node['dial:meta'] : undefined;
+  return isRecord(meta) ? meta : {};
+};
+
+/* The declared ids in order, with one message per declaration Studio would
+ * ignore. Chat is stricter than Studio: a title must be a plain string. */
+const readSectionDeclarations = (
+  declarations: unknown,
+  violations: string[],
+): string[] => {
+  if (!Array.isArray(declarations)) {
+    violations.push('config: dial:sections is not an array');
+    return [];
+  }
+  const ids: string[] = [];
+  declarations.forEach((declaration, position) => {
+    const id = isRecord(declaration) ? declaration['id'] : undefined;
+    const title = isRecord(declaration) ? declaration['title'] : undefined;
+    const name = typeof id === 'string' ? id : `#${position}`;
+    if (typeof id !== 'string' || !SECTION_ID_PATTERN.test(id)) {
+      violations.push(
+        `section ${name}: id is not 1-64 letters, digits, - or _`,
+      );
+    }
+    if (
+      typeof title !== 'string' ||
+      title.trim() === '' ||
+      title.length > SECTION_TITLE_MAX_LENGTH
+    ) {
+      violations.push(
+        `section ${name}: title is not a non-blank string of at most ${SECTION_TITLE_MAX_LENGTH} characters`,
+      );
+    }
+    if (typeof id !== 'string') return;
+    if (ids.includes(id)) {
+      violations.push(`section ${id}: repeated id`);
+      return;
+    }
+    ids.push(id);
+  });
+  return ids;
+};
+
+const propertyOrderOf = (node: unknown): number => {
+  const order = dialMetaOf(node)['dial:propertyOrder'];
+  return typeof order === 'number' ? order : Number.POSITIVE_INFINITY;
+};
+
+/**
+ * The section rules of the managed `config` object: Config Studio's
+ * declaration contract (it ignores a bad declaration silently, so Chat
+ * checks it here), plus Chat's own rules that every key names a declared
+ * section, every section holds a key, and the sections follow the keys'
+ * `dial:propertyOrder`. Returns one message per violation, naming the key
+ * or the section.
+ */
+export const findSectionViolations = (schema: unknown): string[] => {
+  const properties = isRecord(schema) ? schema['properties'] : undefined;
+  const config = isRecord(properties) ? properties['config'] : undefined;
+  const keys = isRecord(config) ? config['properties'] : undefined;
+  if (!isRecord(keys)) return ['config: no properties'];
+
+  const violations: string[] = [];
+  const ids = readSectionDeclarations(
+    dialMetaOf(config)['dial:sections'],
+    violations,
+  );
+  const used = new Set<string>();
+  let lastIndex = -1;
+  let lastSection = '';
+  const ordered = Object.entries(keys).sort(
+    ([leftKey, left], [rightKey, right]) =>
+      propertyOrderOf(left) - propertyOrderOf(right) ||
+      leftKey.localeCompare(rightKey, 'en'),
+  );
+  for (const [key, node] of ordered) {
+    const section = dialMetaOf(node)['dial:section'];
+    const index = typeof section === 'string' ? ids.indexOf(section) : -1;
+    if (typeof section !== 'string' || index === -1) {
+      violations.push(`${key}: section ${String(section)} is not declared`);
+      continue;
+    }
+    used.add(section);
+    if (index < lastIndex) {
+      violations.push(
+        `${key}: section ${section} comes after ${lastSection} in display order`,
+      );
+    }
+    if (index > lastIndex) {
+      lastIndex = index;
+      lastSection = section;
+    }
+  }
+  for (const id of ids) {
+    if (!used.has(id)) violations.push(`section ${id}: no key`);
+  }
+  return violations;
+};

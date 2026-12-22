@@ -1,5 +1,3 @@
-import type { Response } from 'express';
-
 /**
  * SSE comment written as the very first byte of every event stream.
  *
@@ -23,21 +21,6 @@ export const SSE_INIT_PAYLOAD = ': init\n\n';
 export const SSE_KEEPALIVE_PAYLOAD = ': keepalive\n\n';
 
 /**
- * Sends the SSE response headers and the initial {@link SSE_INIT_PAYLOAD}
- * comment, so every browser — Firefox included — surfaces the stream to the
- * caller immediately instead of waiting for the first real event.
- *
- * Callers that need extra response headers must set them before calling this.
- */
-export const startSseResponse = (res: Response): void => {
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders();
-  res.write(SSE_INIT_PAYLOAD);
-};
-
-/**
  * How long an upstream-relaying SSE handler (client-channel subscribe,
  * conversation watch) waits for `'drain'` after `res.write()` signals
  * backpressure before treating the connection as stalled and closing it —
@@ -45,28 +28,22 @@ export const startSseResponse = (res: Response): void => {
  */
 export const SSE_DRAIN_TIMEOUT_MS = 5000;
 
+/** How {@link SseSink.waitForDrain} resolved. */
+export enum SseDrainResult {
+  /** The response emitted `'drain'`. */
+  Drained = 'drained',
+  /** The timeout elapsed first. */
+  Timeout = 'timeout',
+  /** The signal aborted: the connection closed or the upstream failed. */
+  Aborted = 'aborted',
+}
+
 export interface SseWriteResult {
   /** False only when the response was already ended/detached. */
   written: boolean;
   /** True when `res.write()` returned `false` — the caller must wait for `'drain'` before writing more. */
   needsDrain: boolean;
 }
-
-/**
- * Wraps `res.write()` so every SSE handler shares the same backpressure
- * signal instead of four bespoke checks of its boolean return value.
- */
-export const writeSseChunk = (
-  res: Response,
-  chunk: Uint8Array | string,
-): SseWriteResult => {
-  if (res.writableEnded) {
-    return { written: false, needsDrain: false };
-  }
-
-  const needsDrain = !res.write(chunk);
-  return { written: true, needsDrain };
-};
 
 const NEWLINE_BYTE = 0x0a;
 
@@ -80,90 +57,39 @@ export const endsWithNewline = (chunk: Uint8Array | string): boolean => {
 };
 
 /**
- * Resolves on whichever comes first: the response's `'drain'` event, the
- * given `signal` aborting (connection closed / upstream error), or
- * `timeoutMs` elapsing. Always tears down its own listeners/timer before
- * resolving, on every branch, so a caller can safely call this repeatedly
- * across a long-lived relay loop without leaking listeners.
- */
-export const waitForDrain = (
-  res: Response,
-  signal: AbortSignal,
-  timeoutMs: number,
-): Promise<'drained' | 'timeout' | 'aborted'> =>
-  new Promise((resolve) => {
-    let isSettled = false;
-
-    const cleanup = (): void => {
-      clearTimeout(timer);
-      res.off('drain', onDrain);
-      signal.removeEventListener('abort', onAbort);
-    };
-
-    const settle = (result: 'drained' | 'timeout' | 'aborted'): void => {
-      if (isSettled) return;
-      isSettled = true;
-      cleanup();
-      resolve(result);
-    };
-
-    const onDrain = (): void => settle('drained');
-    const onAbort = (): void => settle('aborted');
-
-    const timer = setTimeout(() => settle('timeout'), timeoutMs);
-
-    if (signal.aborted) {
-      settle('aborted');
-      return;
-    }
-
-    res.once('drain', onDrain);
-    signal.addEventListener('abort', onAbort);
-  });
-
-/**
  * The SSE transport a domain service writes through, so the service never
  * holds an Express response (`chat-api-code-conventions`). A controller
- * builds one from its `@Res()` with {@link createSseSink}.
+ * builds one from its `@Res()` with `createSseSink` from `http/index.ts`.
+ * Every member maps one to one onto a Node response call.
  */
 export interface SseSink {
-  /** Sends the SSE headers and the init comment, as {@link startSseResponse}. */
+  /** Sends the SSE headers and the init comment (`setHeader`, `flushHeaders`, `write`). */
   start(): void;
-  /** Writes one chunk, as {@link writeSseChunk}. */
-  write(chunk: string): SseWriteResult;
-  /** Waits for `'drain'`, the signal or the timeout, as {@link waitForDrain}. */
-  waitForDrain(
-    signal: AbortSignal,
-    timeoutMs: number,
-  ): ReturnType<typeof waitForDrain>;
-  /** Calls `listener` when the connection closes; returns the unsubscribe. */
+  /** Writes one chunk (`write`); a throw propagates. */
+  write(chunk: Uint8Array | string): SseWriteResult;
+  /** Waits for `'drain'`, the signal or the timeout. */
+  waitForDrain(signal: AbortSignal, timeoutMs: number): Promise<SseDrainResult>;
+  /** Calls `listener` when the connection closes (`'close'`); returns the unsubscribe. */
   onClose(listener: () => void): () => void;
   /**
    * Ends the response, or destroys it when the stream was interrupted so it
    * cannot look complete. A response already ended or destroyed is left alone.
    */
   finish(isInterrupted: boolean): void;
+  /** Whether the response headers were already sent (`headersSent`). */
+  readonly headersSent: boolean;
+  /** Whether `end()` was called (`writableEnded`). */
+  readonly isEnded: boolean;
+  /** Whether the response was destroyed (`destroyed`), by the client closing or by `finish(true)`. */
+  readonly isDestroyed: boolean;
+  /** Bytes queued and not yet flushed to the socket (`writableLength`). */
+  readonly bufferedBytes: number;
+  /**
+   * Terminates a response this handler still owns: `end()` first, then
+   * `destroy()` if it has not flushed within `timeoutMs`. Never rejects.
+   */
+  release(timeoutMs?: number): Promise<SseReleaseOutcome>;
 }
-
-/** The {@link SseSink} over an Express response. */
-export const createSseSink = (res: Response): SseSink => ({
-  start: () => startSseResponse(res),
-  write: (chunk) => writeSseChunk(res, chunk),
-  waitForDrain: (signal, timeoutMs) => waitForDrain(res, signal, timeoutMs),
-  onClose: (listener) => {
-    res.on('close', listener);
-    return () => {
-      res.off('close', listener);
-    };
-  },
-  finish: (isInterrupted) => {
-    if (isInterrupted) {
-      if (!res.destroyed) res.destroy();
-    } else if (!res.writableEnded) {
-      res.end();
-    }
-  },
-});
 
 /**
  * Lifecycle of a downstream SSE response that relays backend-owned work
@@ -186,7 +112,7 @@ export enum SseResponseState {
   Completed = 'completed',
 }
 
-/** How {@link releaseSseResponse} terminated a response. */
+/** How {@link SseSink.release} terminated a response. */
 export enum SseReleaseOutcome {
   /** It was already finished or destroyed; nothing was touched. */
   AlreadyTerminal = 'already-terminal',
@@ -197,7 +123,7 @@ export enum SseReleaseOutcome {
 }
 
 /**
- * How long {@link releaseSseResponse} waits for a gracefully ended response
+ * How long {@link SseSink.release} waits for a gracefully ended response
  * to actually flush before destroying it.
  *
  * `res.end()` alone does not reclaim what is already queued: on a real
@@ -214,71 +140,3 @@ export enum SseReleaseOutcome {
  * controller, and an internal safety bound rather than an operator setting.
  */
 export const SSE_RELEASE_TIMEOUT_MS = 15_000;
-
-/**
- * Terminates a downstream SSE response this handler still owns: graceful
- * `res.end()` first, and `res.destroy()` only if the response has not
- * reported `'finish'`/`'close'` within `timeoutMs`.
- *
- * No further SSE event is written first — a response reaches here precisely
- * because the peer is not reading, so another frame would only enlarge the
- * queue. Never rejects, so a caller that cannot await it (a synchronous
- * cleanup path) can safely fire and forget.
- */
-export const releaseSseResponse = (
-  res: Response,
-  timeoutMs: number = SSE_RELEASE_TIMEOUT_MS,
-): Promise<SseReleaseOutcome> =>
-  new Promise((resolve) => {
-    if (res.writableFinished || res.destroyed) {
-      resolve(SseReleaseOutcome.AlreadyTerminal);
-      return;
-    }
-
-    let isSettled = false;
-
-    const cleanup = (): void => {
-      clearTimeout(timer);
-      res.off('finish', onTerminal);
-      res.off('close', onTerminal);
-    };
-
-    const onTerminal = (): void => {
-      if (isSettled) return;
-      isSettled = true;
-      cleanup();
-      resolve(SseReleaseOutcome.Ended);
-    };
-
-    /*
-     * Settles and detaches its listeners *before* destroying, because
-     * `destroy()` emits `'close'` — which would otherwise re-enter
-     * `onTerminal` and report a graceful end for a forced one.
-     */
-    const timer = setTimeout(() => {
-      if (isSettled) return;
-      isSettled = true;
-      cleanup();
-      res.destroy();
-      resolve(SseReleaseOutcome.Destroyed);
-    }, timeoutMs);
-
-    /*
-     * Listeners go on before `end()`: a response whose queue is already empty
-     * can emit `'finish'` during the `end()` call itself.
-     */
-    res.once('finish', onTerminal);
-    res.once('close', onTerminal);
-
-    if (!res.writableEnded) {
-      try {
-        res.end();
-      } catch {
-        /*
-         * A response whose peer vanished mid-call can refuse a late `end()`.
-         * The bound above still guarantees a terminal state, so there is
-         * nothing to do but let it run.
-         */
-      }
-    }
-  });

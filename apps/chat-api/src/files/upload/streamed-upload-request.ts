@@ -4,7 +4,7 @@ import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import type { HttpRequest } from '../../http';
 
 const STREAMED_UPLOAD_CONTENT_TYPE = 'application/octet-stream';
 const DECIMAL_INTEGER_PATTERN = /^\d+$/;
@@ -17,7 +17,7 @@ const DECIMAL_INTEGER_PATTERN = /^\d+$/;
  * size to forward to DIAL Core), `413` above `maxBytes`.
  */
 export const readStreamedUploadSize = (
-  req: Request,
+  req: HttpRequest,
   maxBytes: number,
 ): number => {
   const mediaType = (req.headers['content-type'] ?? '')
@@ -47,41 +47,4 @@ export const readStreamedUploadSize = (
     throw new PayloadTooLargeException('File too large');
   }
   return size;
-};
-
-export interface ClientDisconnectWatch {
-  /** Aborts when the connection closes before the whole body has arrived. */
-  signal: AbortSignal;
-  dispose: () => void;
-}
-
-export const watchClientDisconnect = (req: Request): ClientDisconnectWatch => {
-  const controller = new AbortController();
-  const onClose = (): void => {
-    if (!req.complete) {
-      controller.abort();
-    }
-  };
-  req.on('close', onClose);
-  return {
-    signal: controller.signal,
-    dispose: () => req.off('close', onClose),
-  };
-};
-
-/**
- * Answers a request whose body was not read to the end without pulling the
- * rest of it: `Connection: close` stops Node from keeping the socket for the
- * next request, and destroying the request once the response is flushed
- * stops it from draining a body that may be hundreds of megabytes.
- */
-export const closeConnectionAfterResponse = (
-  req: Request,
-  res: Response,
-): void => {
-  if (req.complete || req.destroyed || res.headersSent) {
-    return;
-  }
-  res.setHeader('Connection', 'close');
-  res.once('finish', () => req.destroy());
 };

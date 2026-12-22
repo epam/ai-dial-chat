@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { Public } from '../common/decorators/public.decorator';
+import type { HttpRequest, HttpResponse } from '../http';
 import { CelebrationCatalogService } from './celebration-catalog.service';
 import {
   CELEBRATION_IMMUTABLE_CACHE_CONTROL,
@@ -70,8 +70,8 @@ export class CelebrationsController {
   @ApiResponse({ status: 502, description: BAD_GATEWAY_DESCRIPTION })
   @ApiResponse({ status: 503, description: UNAVAILABLE_DESCRIPTION })
   async getCelebrationCatalog(
-    @Req() request: Request,
-    @Res() response: Response,
+    @Req() request: HttpRequest,
+    @Res() response: HttpResponse,
   ): Promise<void> {
     const catalog = await this.catalogService.getCatalog();
     await sendCelebrationResponse(
@@ -112,8 +112,8 @@ export class CelebrationsController {
   @ApiResponse({ status: 503, description: UNAVAILABLE_DESCRIPTION })
   async getCelebrationPack(
     @Param() params: GetCelebrationPackDto,
-    @Req() request: Request,
-    @Res() response: Response,
+    @Req() request: HttpRequest,
+    @Res() response: HttpResponse,
   ): Promise<void> {
     const pack = await this.catalogService.getPack(
       params.packId,
@@ -171,8 +171,8 @@ export class CelebrationsController {
   @ApiResponse({ status: 503, description: UNAVAILABLE_DESCRIPTION })
   async getCelebrationAsset(
     @Param() params: GetCelebrationAssetDto,
-    @Req() request: Request,
-    @Res() response: Response,
+    @Req() request: HttpRequest,
+    @Res() response: HttpResponse,
   ): Promise<void> {
     const asset = await this.catalogService.getAsset(params.assetId);
     await sendCelebrationResponse(request, response, {

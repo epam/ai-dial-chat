@@ -1837,6 +1837,19 @@ export interface ChatCompletionResponseDto {
 /**
  *
  * @export
+ * @interface ChatConfigDto
+ */
+export interface ChatConfigDto {
+  /**
+   * Budget id Chat charges its own DIAL Core calls to. Missing means the DIAL Core default. May name a budget the user no longer holds.
+   * @type {string}
+   * @memberof ChatConfigDto
+   */
+  budget?: string;
+}
+/**
+ *
+ * @export
  * @interface Check200Response
  */
 export interface Check200Response {
@@ -3853,6 +3866,12 @@ export interface CreateScheduledTaskBodyDto {
    * @memberof CreateScheduledTaskBodyDto
    */
   description?: string;
+  /**
+   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.
+   * @type {string}
+   * @memberof CreateScheduledTaskBodyDto
+   */
+  budget?: string | null;
 }
 /**
  *
@@ -4132,6 +4151,18 @@ export interface CreatedScheduledTaskDto {
    * @memberof CreatedScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {string}
+   * @memberof CreatedScheduledTaskDto
+   */
+  budget?: string | null;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof CreatedScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**
@@ -9744,6 +9775,44 @@ export interface SaveConversationBodyDto {
 /**
  *
  * @export
+ * @interface SaveScheduledTaskBudgetsRequestDto
+ */
+export interface SaveScheduledTaskBudgetsRequestDto {
+  /**
+   * Tasks whose budget changes, 1 to 500 per request, each task id at most once.
+   * @type {Array<ScheduledTaskBudgetChoiceDto>}
+   * @memberof SaveScheduledTaskBudgetsRequestDto
+   */
+  tasks: Array<ScheduledTaskBudgetChoiceDto>;
+}
+/**
+ *
+ * @export
+ * @interface SaveScheduledTaskBudgetsResponseDto
+ */
+export interface SaveScheduledTaskBudgetsResponseDto {
+  /**
+   * Schedules whose budget was written, including one whose re-pause then failed.
+   * @type {Array<string>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  updated: Array<string>;
+  /**
+   * The subset of `updated` that was paused and is active now because pausing it again failed. Their budget is saved.
+   * @type {Array<string>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  repauseFailed: Array<string>;
+  /**
+   *
+   * @type {Array<ScheduledTaskBudgetFailureDto>}
+   * @memberof SaveScheduledTaskBudgetsResponseDto
+   */
+  failed: Array<ScheduledTaskBudgetFailureDto>;
+}
+/**
+ *
+ * @export
  * @interface ScheduleCronDto
  */
 export interface ScheduleCronDto {
@@ -9784,6 +9853,95 @@ export interface ScheduleTriggerDto {
    * @memberof ScheduleTriggerDto
    */
   cron?: ScheduleCronDto;
+}
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetChoiceDto
+ */
+export interface ScheduledTaskBudgetChoiceDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetChoiceDto
+   */
+  id: string;
+  /**
+   * `null` makes the task follow the Scheduled tasks default; a string pins it to a budget the caller holds.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetChoiceDto
+   */
+  budget: string | null;
+}
+
+/**
+ * `signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.
+ * @export
+ */
+export const ScheduledTaskBudgetFailureCode = {
+  SignInRequired: 'signInRequired',
+  UpstreamError: 'upstreamError',
+} as const;
+export type ScheduledTaskBudgetFailureCode =
+  (typeof ScheduledTaskBudgetFailureCode)[keyof typeof ScheduledTaskBudgetFailureCode];
+
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetFailureDto
+ */
+export interface ScheduledTaskBudgetFailureDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetFailureDto
+   */
+  id: string;
+  /**
+   * `signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.
+   * @type {ScheduledTaskBudgetFailureCode}
+   * @memberof ScheduledTaskBudgetFailureDto
+   */
+  code: ScheduledTaskBudgetFailureCode;
+}
+
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetItemDto
+ */
+export interface ScheduledTaskBudgetItemDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  id: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  displayName: string;
+  /**
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default.
+   * @type {string}
+   * @memberof ScheduledTaskBudgetItemDto
+   */
+  budget: string | null;
+}
+/**
+ *
+ * @export
+ * @interface ScheduledTaskBudgetListDto
+ */
+export interface ScheduledTaskBudgetListDto {
+  /**
+   *
+   * @type {Array<ScheduledTaskBudgetItemDto>}
+   * @memberof ScheduledTaskBudgetListDto
+   */
+  tasks: Array<ScheduledTaskBudgetItemDto>;
 }
 /**
  *
@@ -9893,6 +10051,18 @@ export interface ScheduledTaskDto {
    * @memberof ScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {string}
+   * @memberof ScheduledTaskDto
+   */
+  budget?: string | null;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof ScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**
@@ -9915,6 +10085,7 @@ export const ScheduledTaskErrorCode = {
     'scheduledTaskInstructionsOrSkillRequired',
   ScheduledTaskDeploymentUnavailable: 'scheduledTaskDeploymentUnavailable',
   ScheduledTaskAdminConsentRequired: 'scheduledTaskAdminConsentRequired',
+  BudgetNotHeld: 'budgetNotHeld',
 } as const;
 export type ScheduledTaskErrorCode =
   (typeof ScheduledTaskErrorCode)[keyof typeof ScheduledTaskErrorCode];
@@ -10043,6 +10214,19 @@ export interface ScheduledTaskValidationErrorDto {
  * @export
  */
 export type ScheduledTaskValidationErrorDtoMessage = Array<string> | string;
+/**
+ *
+ * @export
+ * @interface SchedulerConfigDto
+ */
+export interface SchedulerConfigDto {
+  /**
+   * Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. Missing means the DIAL Core default. May name a budget the user no longer holds.
+   * @type {string}
+   * @memberof SchedulerConfigDto
+   */
+  budget?: string;
+}
 
 /**
  * Consent state of the DIAL_NATIVE scheduler external service: 'signed_out' when the administrator's application consent is missing or revoked, 'signed_in' when it is in place, and 'unknown' when the consent read itself failed (the offline-credentials status is still valid).
@@ -11916,6 +12100,44 @@ export interface UpdateApplicationBodyDto {
 /**
  *
  * @export
+ * @interface UpdateBudgetsDto
+ */
+export interface UpdateBudgetsDto {
+  /**
+   * Chats budget: the budget Chat's own DIAL Core calls are charged to. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged.
+   * @type {string}
+   * @memberof UpdateBudgetsDto
+   */
+  chat?: string | null;
+  /**
+   * Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged.
+   * @type {string}
+   * @memberof UpdateBudgetsDto
+   */
+  scheduler?: string | null;
+}
+/**
+ *
+ * @export
+ * @interface UpdateBudgetsResponseDto
+ */
+export interface UpdateBudgetsResponseDto {
+  /**
+   * The stored Chats budget after the write, `null` when unset.
+   * @type {string}
+   * @memberof UpdateBudgetsResponseDto
+   */
+  chat: string | null;
+  /**
+   * The stored Scheduled tasks default after the write, `null` when unset.
+   * @type {string}
+   * @memberof UpdateBudgetsResponseDto
+   */
+  scheduler: string | null;
+}
+/**
+ *
+ * @export
  * @interface UpdateDefaultBudgetRequestDto
  */
 export interface UpdateDefaultBudgetRequestDto {
@@ -12118,6 +12340,12 @@ export interface UpdateScheduledTaskBodyDto {
    * @memberof UpdateScheduledTaskBodyDto
    */
   description?: string;
+  /**
+   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.
+   * @type {string}
+   * @memberof UpdateScheduledTaskBodyDto
+   */
+  budget?: string | null;
 }
 /**
  *
@@ -12265,6 +12493,18 @@ export interface UpdatedScheduledTaskDto {
    * @memberof UpdatedScheduledTaskDto
    */
   skillUrls?: Array<string>;
+  /**
+   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {string}
+   * @memberof UpdatedScheduledTaskDto
+   */
+  budget?: string | null;
+  /**
+   * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
+   * @type {boolean}
+   * @memberof UpdatedScheduledTaskDto
+   */
+  repauseFailed?: boolean;
 }
 
 /**
@@ -12714,6 +12954,22 @@ export interface UsageSessionsDailyEntryDto {
    */
   durationMs: number;
 }
+
+/**
+ *
+ * @export
+ */
+export const UsageSessionsSort = {
+  LatestDesc: 'latest_desc',
+  LatestAsc: 'latest_asc',
+  SpendDesc: 'spend_desc',
+  SpendAsc: 'spend_asc',
+  RequestsDesc: 'requests_desc',
+  RequestsAsc: 'requests_asc',
+} as const;
+export type UsageSessionsSort =
+  (typeof UsageSessionsSort)[keyof typeof UsageSessionsSort];
+
 /**
  *
  * @export
@@ -13100,6 +13356,18 @@ export interface UserConfigDto {
    * @memberof UserConfigDto
    */
   skills: SkillsConfigDto;
+  /**
+   * Present only after a Chats budget was stored.
+   * @type {ChatConfigDto}
+   * @memberof UserConfigDto
+   */
+  chat?: ChatConfigDto;
+  /**
+   * Present only after a Scheduled tasks default was stored.
+   * @type {SchedulerConfigDto}
+   * @memberof UserConfigDto
+   */
+  scheduler?: SchedulerConfigDto;
 }
 /**
  *
@@ -13274,7 +13542,7 @@ export interface UserUsageHistoryResponseDto {
  */
 export interface UserUsageSessionsResponseDto {
   /**
-   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, `daily`, `sessions` and `truncated` are present (and `budget` when the request named one). `false`: only `reason` is present.
+   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `sessions` and `truncated` are present; `totals`, `withoutSession` and `daily` on a first page (a request without `cursor`); `nextCursor` when `truncated` is `true`; and `budget` when the request named one. `false`: only `reason` is present.
    * @type {boolean}
    * @memberof UserUsageSessionsResponseDto
    */
@@ -13304,35 +13572,41 @@ export interface UserUsageSessionsResponseDto {
    */
   currency?: string;
   /**
-   * Present only when `available` is `true`. Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.
    * @type {UsageSessionsTotalsDto}
    * @memberof UserUsageSessionsResponseDto
    */
   totals?: UsageSessionsTotalsDto;
   /**
-   * Present only when `available` is `true`. The counted model calls of the window that no session lists, so a client can say what the list leaves out.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). The counted model calls of the window that no session lists, so a client can say what the list leaves out.
    * @type {UsageSessionsWithoutSessionDto}
    * @memberof UserUsageSessionsResponseDto
    */
   withoutSession?: UsageSessionsWithoutSessionDto;
   /**
-   * Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.
    * @type {Array<UsageSessionsDailyEntryDto>}
    * @memberof UserUsageSessionsResponseDto
    */
   daily?: Array<UsageSessionsDailyEntryDto>;
   /**
-   * Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.
+   * Present only when `available` is `true`. At most `limit` sessions (100 by default) of the whole window in the order of `sort`: by default the latest `lastRequestAt` first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search, title filter or offset: read `truncated` to know whether the page is partial.
    * @type {Array<UsageSessionEntryDto>}
    * @memberof UserUsageSessionsResponseDto
    */
   sessions?: Array<UsageSessionEntryDto>;
   /**
-   * Present only when `available` is `true`. Whether the window has more sessions than `sessions` lists; `totals` and `daily` always cover them all.
+   * Present only when `available` is `true`. Whether the window has more sessions after `sessions` in the order of `sort`; the first page's `totals` and `daily` cover them all.
    * @type {boolean}
    * @memberof UserUsageSessionsResponseDto
    */
   truncated?: boolean;
+  /**
+   * Present when `truncated` is `true`, unless the cursor would be longer than 8192 characters: the last listed session id takes about 6000 bytes of its UTF-8 (fewer where JSON escapes a character). Send it back as `cursor`, with the same `period` or `date`, budget and `sort`, to read the page after this one. Opaque: it keeps the first page's window end, so every later page reads the same window. A walk lists every session of a window that no longer changes. While calls still arrive on the sessions rollup, a session whose key changes moves: in a descending sort it moves in front of the cursor and is skipped for the rest of the walk, in an ascending sort it can be listed twice. Key sessions by `id`, and read the first page again when the walk must be complete. A week or month that rolls over ends the walk (`400`).
+   * @type {string}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  nextCursor?: string;
 }
 
 /**

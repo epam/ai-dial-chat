@@ -863,9 +863,9 @@ describe('ScheduledTasks', () => {
         .closest(`.${SCHEDULED_TASKS_CLASS.cardGrid}`);
       /* eslint-enable testing-library/no-node-access */
       expect(bannerWrapper?.getAttribute('style')).toContain(
-        'max-width: 1180px',
+        'max-width: 1600px',
       );
-      expect(cardGrid?.getAttribute('style')).toContain('max-width: 1180px');
+      expect(cardGrid?.getAttribute('style')).toContain('max-width: 1600px');
     });
 
     it('renders the banner during the loading state', () => {

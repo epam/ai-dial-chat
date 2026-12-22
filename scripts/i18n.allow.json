@@ -435,18 +435,6 @@
     {
       "signal": "duplicate-translation-value",
       "file": "apps/chat/src/i18n/locales/en.json",
-      "detail": "\"Scheduled tasks\": scheduledTasks.page.navLabel, scheduledTasks.page.title",
-      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
-    },
-    {
-      "signal": "duplicate-translation-value",
-      "file": "apps/chat/src/i18n/locales/en.json",
-      "detail": "\"Search projects\": projects.toolbar.searchPlaceholder, projects.toolbar.searchAriaLabel",
-      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
-    },
-    {
-      "signal": "duplicate-translation-value",
-      "file": "apps/chat/src/i18n/locales/en.json",
       "detail": "\"Shared access to \\\"{{name}}\\\" was revoked.\": catalog.details.revokeShare.success, conversationPanel.revoke.revokeSuccess",
       "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
     },
@@ -602,12 +590,6 @@
     },
     {
       "signal": "label-not-filled",
-      "file": "apps/chat/src/utils/publish.ts",
-      "detail": "PublishDependenciesLabels.loadingLabel",
-      "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
-    },
-    {
-      "signal": "label-not-filled",
       "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
       "detail": "PublishPanelLabels.searchPlaceholder",
       "reason": "Real gap, fixed by PR #10416: remove this entry once it merges."
@@ -701,12 +683,6 @@
       "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
       "detail": "Partial<CatalogFolderLabels>.allEntities",
       "reason": "The catalog sets allEntities from browseTitle, which the app fills."
-    },
-    {
-      "signal": "label-not-filled",
-      "file": "apps/chat/src/utils/share.ts",
-      "detail": "ShareDependenciesLabels.notShared.loadingLabel",
-      "reason": "The not-shared list never loads: only the included list gets isLoading."
     },
     {
       "signal": "label-not-filled",
@@ -934,12 +910,6 @@
       "signal": "label-not-filled",
       "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
       "detail": "AssistantMessageBubbleLabels.attachmentOpenInNewTabLabel",
-      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
-    },
-    {
-      "signal": "label-not-filled",
-      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
-      "detail": "AssistantMessageBubbleLabels.attachmentImageLoadingLabel",
       "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
     },
     {
@@ -2423,6 +2393,78 @@
       "file": "apps/chat/src/components/SettingsModal/SettingsModal.tsx",
       "detail": "<SettingsDialog labels> not passed",
       "reason": "Real gap: SettingsDialog renders without labels, so every label shows its English default. Pass labels filled with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/DialFileManagerModal/DialFileManagerModal.tsx",
+      "detail": "<FileManagerAttachModal labels>.metadataLoadingLabel",
+      "reason": "Real gap, arrived from development: the lib added this text and the app does not fill it yet. Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/DialFileManagerModal/DialFileManagerModal.tsx",
+      "detail": "<FileManagerAttachModal labels>.filesLoadingLabel",
+      "reason": "Real gap, arrived from development: the lib added this text and the app does not fill it yet. Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/DialFileManagerModal/DialFileManagerModal.tsx",
+      "detail": "<FileManagerAttachModal labels>.foldersLoadingLabel",
+      "reason": "Real gap, arrived from development: the lib added this text and the app does not fill it yet. Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.searchClearLabel",
+      "reason": "Real gap, arrived from development: the lib added this text and the app does not fill it yet. Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/DialFileManagerPage/DialFileManagerPage.tsx",
+      "detail": "<DialFileManagerShell labels>.metadataLoadingLabel",
+      "reason": "Real gap, arrived from development: the lib added this text and the app does not fill it yet. Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/DialFileManagerPage/DialFileManagerPage.tsx",
+      "detail": "<DialFileManagerShell labels>.filesLoadingLabel",
+      "reason": "Real gap, arrived from development: the lib added this text and the app does not fill it yet. Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/DialFileManagerPage/DialFileManagerPage.tsx",
+      "detail": "<DialFileManagerShell labels>.foldersLoadingLabel",
+      "reason": "Real gap, arrived from development: the lib added this text and the app does not fill it yet. Fill it with t()."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"No chats yet\": conversationPanel.empty, projects.chats.empty",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Budgets\": settings.budgets.title, settings.budgets.listLabel, usage.budgets.heading",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Chats\": settings.budgets.chats, projects.chats.title",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Scheduled tasks\": settings.budgets.scheduledTasks, scheduledTasks.page.navLabel, scheduledTasks.page.title",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Loading scheduled tasks\": settings.budgets.tasksLoading, scheduledTasks.list.loadingLabel",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
     }
   ]
 }

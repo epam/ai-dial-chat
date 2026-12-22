@@ -26,10 +26,10 @@ export interface ProjectFileCard {
   contentType: string;
 }
 
-/** Builds the locator a canvas content resolver fetches for a project file, from the project id and the file name. The host owns the scheme. */
+/** Builds a project file locator from the project id and file identity (a context filename or output id). The host owns the scheme. */
 export type ProjectFileLocatorBuilder = (
   projectId: string,
-  name: string,
+  fileIdentity: string,
 ) => string;
 
 /** Resolves a project file locator to the URL that downloads it, or `undefined` when the host serves no download for it. The host owns the endpoints. */
@@ -82,12 +82,12 @@ export const toProjectOutputAttachment = (
   projectId: string,
   toLocator: ProjectFileLocatorBuilder,
 ): DisplayAttachment => ({
-  ...toStoredProjectFileAttachment(
-    { id: id ?? name, name: id ?? name, contentType },
-    projectId,
-    toLocator,
-  ),
+  id: id ?? name,
   name,
+  contentType,
+  type: getAttachmentTypeFromMime(contentType),
+  status: RequestStatus.Idle,
+  url: toLocator(projectId, id ?? name),
 });
 
 /** Returns the attachment a project form opens in the canvas for one of its cards: a file added in this session is its own attachment (it carries the `File`), a stored one is built from its project, and a stored file with no project yields `undefined`. */

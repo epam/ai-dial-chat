@@ -79,7 +79,7 @@ const errorsWith =
     }));
   };
 
-describe.each(['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'])(
+describe.each(['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1'])(
   'managed-config %s contract',
   (version) => {
     const fixtures = fixturesOf(version);
@@ -581,4 +581,20 @@ describe('managed-config 1.4.0 account menu', () => {
       ).not.toMatch(/[A-Z]{3,}_[A-Z_]{3,}/);
     }
   });
+});
+
+/* That 1.4.1 only adds sections to 1.4.0 is proven in
+ * managed-config-artifact.spec.ts; here every earlier publication must stay
+ * valid under it. */
+describe('managed-config 1.4.1 sections', () => {
+  const artifact = artifactOf('1.4.1');
+  const errorsOf = errorsWith(createStudioAjv().compile(artifact.schema));
+  it.each(['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'])(
+    'accepts every valid %s fixture',
+    (version) => {
+      for (const { name, payload } of fixturesOf(version).valid) {
+        expect(errorsOf(payload), name).toEqual([]);
+      }
+    },
+  );
 });

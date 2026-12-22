@@ -2,10 +2,11 @@ import type { INestApplication } from '@nestjs/common';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest } from '../../http';
 import { TranscriptionController } from '../transcription.controller';
 import { TranscriptionService } from '../transcription.service';
 
@@ -40,8 +41,11 @@ describe('POST /transcription — X-DIAL-BUDGET (integration)', () => {
       ],
     }).compile();
     app = module.createNestApplication({ logger: false });
-    app.use((req: Request, _res: Response, next: NextFunction) => {
-      req.user = { at: 'test-token', claims: {} } as unknown as Request['user'];
+    app.use((req: HttpRequest, _res: Response, next: NextFunction) => {
+      req.user = {
+        at: 'test-token',
+        claims: {},
+      } as unknown as HttpRequest['user'];
       next();
     });
     app.useGlobalPipes(

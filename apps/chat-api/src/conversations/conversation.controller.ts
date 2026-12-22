@@ -11,9 +11,9 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import {
   ConversationMetadataDto,
   ConversationResponseDto,
@@ -72,7 +72,10 @@ export class ConversationController {
     status: 500,
     description: 'Internal server error',
   })
-  createConversation(@Req() req: Request, @Body() dto: CreateConversationDto) {
+  createConversation(
+    @Req() req: HttpRequest,
+    @Body() dto: CreateConversationDto,
+  ) {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationService.createConversation(
       dto.firstMessage,
@@ -100,7 +103,7 @@ export class ConversationController {
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   @ApiResponse({ status: 503, description: 'DIAL Core unreachable' })
   listConversations(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ListConversationsQueryDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -126,7 +129,7 @@ export class ConversationController {
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   @ApiResponse({ status: 503, description: 'DIAL Core unreachable' })
   getConversationMetadata(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: GetConversationMetadataDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -151,7 +154,10 @@ export class ConversationController {
   @ApiResponse({ status: 404, description: 'Conversation not found' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   @ApiResponse({ status: 503, description: 'DIAL Core unreachable' })
-  getConversation(@Req() req: Request, @Query() query: ConversationPathDto) {
+  getConversation(
+    @Req() req: HttpRequest,
+    @Query() query: ConversationPathDto,
+  ) {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationService.getConversation(query.path, at, bucket);
   }
@@ -174,7 +180,7 @@ export class ConversationController {
       'DIAL Core unreachable, or the conversation kept changing while it has a pending background answer; retry shortly',
   })
   saveConversation(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: SaveConversationQueryDto,
     @Body() body: SaveConversationBodyDto,
   ) {
@@ -209,7 +215,7 @@ export class ConversationController {
       'DIAL Core unreachable, or the conversation kept changing while it has a pending background answer; retry shortly',
   })
   renameConversation(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ConversationPathDto,
     @Body() body: RenameConversationBodyDto,
   ) {
@@ -244,7 +250,7 @@ export class ConversationController {
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   @ApiResponse({ status: 503, description: 'DIAL Core unreachable' })
   duplicateConversation(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ConversationPathDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -276,7 +282,7 @@ export class ConversationController {
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   @ApiResponse({ status: 500, description: 'Unexpected internal error' })
   deleteConversations(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() body: DeleteConversationsBodyDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -311,7 +317,7 @@ export class ConversationController {
   })
   @ApiResponse({ status: 500, description: 'Unexpected internal error' })
   deleteAllConversations(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() _body: DeleteAllConversationsBodyDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -328,7 +334,10 @@ export class ConversationController {
   @ApiResponse({ status: 404, description: 'Conversation not found' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   @ApiResponse({ status: 503, description: 'DIAL Core unreachable' })
-  deleteConversation(@Req() req: Request, @Query() query: ConversationPathDto) {
+  deleteConversation(
+    @Req() req: HttpRequest,
+    @Query() query: ConversationPathDto,
+  ) {
     const { at, bucket } = req.user as SessionUser;
     return this.conversationService.deleteConversation(query.path, at, bucket);
   }
@@ -347,7 +356,7 @@ export class ConversationController {
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   @ApiResponse({ status: 502, description: 'DIAL Core error' })
   markConversationViewed(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ConversationPathDto,
   ) {
     const { at, bucket } = req.user as SessionUser;

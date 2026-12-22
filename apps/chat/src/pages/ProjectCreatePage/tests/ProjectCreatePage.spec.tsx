@@ -11,7 +11,14 @@ import {
   ContextFileRejection,
   type ProjectCreateFormLabels,
 } from '@epam/ai-dial-projects';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { NotificationVariant } from '@epam/ai-dial-ui-kit';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,6 +77,7 @@ interface FakeFormProps {
   onFieldChange: (field: string, value: string) => void;
   contextFiles: Attachment[];
   onContextFilesChange: (files: Attachment[]) => void;
+  onContextFilesRejected?: (messages: string[]) => void;
   onContextFileClick?: (id: string) => void;
   selectedContextFileId?: string;
   allowedExtensions: string[];
@@ -326,6 +334,26 @@ describe('ProjectCreatePage', () => {
     expect(showNotificationMock).not.toHaveBeenCalled();
     expect(formProps.current?.values.name).toBe('Handbook');
     expect(formProps.current?.contextFiles).toHaveLength(1);
+  });
+
+  it('shows the files one add rejects as one error toast, one line per file', async () => {
+    renderAtRoute();
+
+    act(() =>
+      formProps.current?.onContextFilesRejected?.([
+        'big.pdf: file is too large',
+        'tickets.csv: already added',
+      ]),
+    );
+
+    expect(showNotificationMock).toHaveBeenCalledOnce();
+    const [{ message, variant }] = showNotificationMock.mock.calls[0];
+    expect(variant).toBe(NotificationVariant.Error);
+    render(<>{message}</>);
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual(['big.pdf: file is too large', 'tickets.csv: already added']);
+    expect(formProps.current?.errors.context).toBeUndefined();
   });
 
   it('shows a capacity rejection under the context files', async () => {

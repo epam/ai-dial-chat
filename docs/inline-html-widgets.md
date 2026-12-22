@@ -77,7 +77,7 @@ A self-contained HTML document that follows every rule on this page: inline styl
 
 ### Size limit
 
-The HTML text may be at most 1 MiB (1,048,576 characters after decoding). A larger text, or an attachment with no text to read, is not drawn as a widget: it stays in the message as an ordinary attachment tile. A file that cannot be fetched (for example the user may not read it) still gets the widget frame, with the message "Failed to load HTML content" and the **Open in canvas** and **Download** buttons.
+The HTML text may be at most 1 MiB (1,048,576 characters after decoding). A larger text, an empty or whitespace-only text, or an attachment with no text to read, is not drawn as a widget: it stays in the message as an ordinary attachment tile. A file that cannot be fetched (for example the user may not read it) still gets the widget frame, with the message "Failed to load HTML content" and the **Open in canvas** and **Download** buttons.
 
 ## When a widget appears
 

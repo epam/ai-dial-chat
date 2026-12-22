@@ -60,7 +60,7 @@ const TITLE_WIDTH_CLASS_NAME = 'min-w-0 max-w-[600px]';
  */
 const TITLE_SKELETON_WIDTH_CLASS_NAME = 'w-[600px]';
 
-/* Placeholder shape of the Details fields (description, model, repeats, window) and the Instructions paragraph. */
+/* Placeholder shape of the Details fields (description, model, repeats, window; budget when the host shows it) and the Instructions paragraph. */
 const DETAILS_SKELETON_FIELD_COUNT = 4;
 const INSTRUCTIONS_SKELETON_LINE_COUNT = 4;
 
@@ -103,6 +103,9 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   repeatsLabel,
   activeWindowLabel,
   completedLabel,
+  budget,
+  showBudgetRow = false,
+  budgetColors,
   nextRunLabel,
   instructionsMarkdown,
   skillDisplayNames,
@@ -258,6 +261,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
         repeatsLabel: labels.repeatsLabel,
         activeWindowLabel: labels.activeWindowLabel,
         completedFieldLabel: labels.completedFieldLabel,
+        budgetLabel: labels.budgetLabel,
       }}
       description={description}
       modelLabel={modelLabel}
@@ -267,6 +271,8 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
       repeatsLabel={repeatsLabel}
       activeWindowLabel={activeWindowLabel}
       completedLabel={completedLabel}
+      budget={budget}
+      budgetColors={budgetColors}
       fieldLabelClassName={fieldLabelClassName}
       fieldValueClassName={fieldValueClassName}
     />
@@ -385,7 +391,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   const detailsSlot = renderTaskSlot(
     detailsSection,
     <ScheduledTaskFieldsSkeleton
-      fieldCount={DETAILS_SKELETON_FIELD_COUNT}
+      fieldCount={DETAILS_SKELETON_FIELD_COUNT + (showBudgetRow ? 1 : 0)}
       className={placeholderClassName}
     />,
   );

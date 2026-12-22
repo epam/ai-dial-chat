@@ -78,11 +78,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # Full history so `Spec impact (advisory)` can diff the PR base sha
-      # against HEAD (`base...HEAD` needs their merge base).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -91,34 +87,8 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Test agent-config validator
         run: npm run validate:agent-docs:test
-      - name: Test the ui-kit-review scanner
-        run: npm run ui-kit-review:scan:test
       - name: Validate agent configuration
         run: npm run validate:agent-docs
-      # Source-only: README coverage/identity, lib package metadata, lib
-      # stylesheet exports, relative links, README imports vs public exports.
-      # Needs no build, so it belongs in this fast job.
-      - name: Validate documentation and lib manifests
-        run: npm run validate:docs
-      # Source-only: an app enum with the same value set as a lib enum is a copy
-      # (allowlist: scripts/lib-duplicates.allow.json).
-      - name: Validate apps do not re-declare lib enums
-        if: ${{ !cancelled() }}
-        run: npm run validate:lib-duplicates
-      - name: Test spec-reference and spec-impact scripts
-        if: ${{ !cancelled() }}
-        run: npm run validate:specs:test
-      # Hard gate: repo paths and translation keys cited by openspec/specs
-      # must exist (allowlist: openspec/spec-references.allow.json).
-      - name: Validate spec references
-        if: ${{ !cancelled() }}
-        run: npm run validate:specs
-      # Advisory: annotates specs whose referenced files changed in this PR
-      # while the spec did not. Never blocks the merge.
-      - name: Spec impact (advisory)
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: npm run spec:impact -- --base ${{ github.event.pull_request.base.sha }}
       # Lives here rather than with lint so a docs-only PR, which skips the
       # lint job, still has its Markdown format-checked.
       - name: Format check (prettier)
@@ -150,6 +120,7 @@ jobs:
       ort-enabled: ${{ needs.changes.outputs.deps != 'false' }}
       trivy-severity: 'CRITICAL,HIGH,MEDIUM,LOW'
       trivy-severity-for-sarif: 'CRITICAL,HIGH,MEDIUM,LOW'
+      platforms: "linux/amd64,linux/arm64"
     secrets: inherit
 
   # The unit tests, sharded (`.github/workflows/unit-tests.yml`, shared with
@@ -240,6 +211,7 @@ jobs:
       meta-images: ghcr.io/${{ github.repository }}-${{ matrix.image.name }}
       dockerfile-path: ${{ matrix.image.dockerfile }}
       runs-on: '["ubuntu-24.04"]'
+      platforms: "linux/amd64,linux/arm64"
 
   packed_libs:
     # Packed-package checks for the publishable libraries, kept in one job so

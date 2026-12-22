@@ -1,6 +1,6 @@
 ---
 name: new-lib
-description: Create a new library under libs/ that installs as one package and passes every repository gate on the first push — manifest metadata, exports and styles.css, dependencies vs peers, the type:* tag, tsconfig and Vite wiring, the app alias, README shape, and the docs/architecture.md and root README rows. Use when asked to add, create or scaffold a lib or package, or when a new feature needs its own lib. To move existing app code into a lib, use extract-to-lib instead.
+description: Create a new library under libs/ that installs as one package and passes every repository gate on the first push — manifest metadata, exports and styles.css, dependencies vs peers, the type:* tag, tsconfig and Vite wiring, the app alias, README shape, and the docs/architecture.md and root README rows. Use when asked to add, create or scaffold a lib or package, or when a new feature needs its own lib. To move existing app code into a lib, follow .claude/rules/apps.md "Moving app code into a lib" instead.
 ---
 
 # Create a library
@@ -13,8 +13,8 @@ This skill walks the full set once.
 **Before you start**
 
 - Is a new lib needed? A component that fits an existing feature lib or
-  `libs/chat-shared` goes there (`.claude/rules/apps.md`). Moving app code is
-  the `extract-to-lib` skill.
+  `libs/chat-shared` goes there (`.claude/rules/apps.md`). Moving app code
+  follows `.claude/rules/apps.md` "Moving app code into a lib".
 - A new user-facing feature goes through OpenSpec (`opsx:propose`); the lib is
   one of its tasks.
 - Read `AGENTS.md` "Library isolation" and `.claude/rules/libs-manifest.md`.

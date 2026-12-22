@@ -627,3 +627,51 @@ describe('scheduled-task-trigger', () => {
     });
   });
 });
+
+describe('scheduled-task budget mapping', () => {
+  const oneTimeDto = (extra: Partial<ScheduledTaskDto>): ScheduledTaskDto => ({
+    ...baseDto,
+    trigger: { date: '2027-01-01T09:00:00' },
+    ...extra,
+  });
+
+  it('hydrates Default for a task that follows Default', () => {
+    expect(mapValues(oneTimeDto({ budget: null })).budget).toBeNull();
+  });
+
+  it('hydrates the budget id of an explicit task', () => {
+    expect(mapValues(oneTimeDto({ budget: 'ORG/personal' })).budget).toBe(
+      'ORG/personal',
+    );
+  });
+
+  it('leaves the budget unset for a DTO without budget fields', () => {
+    expect(mapValues(oneTimeDto({}))).not.toHaveProperty('budget');
+  });
+
+  it('sends a null budget (Default) and a budget id in the create body', () => {
+    expect(
+      mapFormValuesToCreateBody({
+        ...baseValues,
+        runAt: '2027-01-01T09:00',
+        budget: null,
+      }).budget,
+    ).toBeNull();
+    expect(
+      mapFormValuesToCreateBody({
+        ...baseValues,
+        runAt: '2027-01-01T09:00',
+        budget: 'ORG/personal',
+      }).budget,
+    ).toBe('ORG/personal');
+  });
+
+  it('omits budget from the body while the form value is unset', () => {
+    expect(
+      mapFormValuesToCreateBody({ ...baseValues, runAt: '2027-01-01T09:00' }),
+    ).not.toHaveProperty('budget');
+    expect(
+      mapFormValuesToUpdateBody({ ...baseValues, runAt: '2027-01-01T09:00' }),
+    ).not.toHaveProperty('budget');
+  });
+});
