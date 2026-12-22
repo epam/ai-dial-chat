@@ -97,7 +97,12 @@ export default [
         'error',
         {
           enforceBuildableLibDependency: true,
-          allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
+          /* `tools/testing/*.mjs` holds unpublished, test-only helpers that
+             specs across apps and libs share (`skeleton.mjs`). */
+          allow: [
+            '^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$',
+            '^.*/tools/testing/[^/]+\\.mjs$',
+          ],
           depConstraints: [
             {
               sourceTag: 'type:app',

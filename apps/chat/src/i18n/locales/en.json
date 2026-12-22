@@ -1466,6 +1466,7 @@
     "metadataModifiedDateLabel": "Modified Date:",
     "metadataSizeLabel": "Size:",
     "metadataAuthorLabel": "Author:",
+    "filesLoading": "Loading files",
     "uploadArchiveAction": "Archive",
     "uploadArchiveError": "Failed to upload the archive",
     "uploadArchiveFilesError_one": "Failed to upload this archive file: {{files}}",

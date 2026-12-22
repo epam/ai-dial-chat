@@ -152,6 +152,7 @@ export enum DialFileManagerI18nKeys {
   MetadataModifiedDateLabel = 'dialFileManager.metadataModifiedDateLabel',
   MetadataSizeLabel = 'dialFileManager.metadataSizeLabel',
   MetadataAuthorLabel = 'dialFileManager.metadataAuthorLabel',
+  FilesLoading = 'dialFileManager.filesLoading',
   UploadArchiveAction = 'dialFileManager.uploadArchiveAction',
   UploadArchiveError = 'dialFileManager.uploadArchiveError',
   UploadArchiveFilesError = 'dialFileManager.uploadArchiveFilesError',
