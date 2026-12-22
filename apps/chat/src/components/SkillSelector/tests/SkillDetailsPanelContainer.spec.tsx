@@ -161,6 +161,22 @@ describe('SkillDetailsPanelContainer', () => {
     expect(screen.getByText('jane.doe@example.com')).toBeTruthy();
   });
 
+  it('names the details dialog with its translated label', async () => {
+    render(
+      <SkillDetailsPanelContainer
+        skillId={SPARSE_SHARED_SKILL.url}
+        onClose={vi.fn()}
+      />,
+      { wrapper: AttachmentCanvasProvider },
+    );
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: CatalogI18nKeys.DetailsAriaLabel,
+      }),
+    ).toBeTruthy();
+  });
+
   it('announces the details loading with its translated label once the skeleton is drawn', () => {
     vi.useFakeTimers();
     vi.mocked(downloadSkillFile).mockReturnValue(new Promise(() => undefined));
