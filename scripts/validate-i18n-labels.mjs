@@ -1,6 +1,7 @@
 /*
  * The `label-not-filled` signal of validate-i18n.mjs: text fields of a lib
- * `*Labels` type that apps/chat leaves to the lib's English default.
+ * `*Labels` or `*Texts` type that apps/chat leaves to the lib's English
+ * default.
  *
  * It builds the app's TypeScript program from apps/chat/tsconfig.app.json, so
  * lib types come from their sources, and checks two kinds of site:
@@ -9,7 +10,9 @@
  *   argument): every text field the literal does not set;
  * - a `*labels={value}` JSX prop given a value built elsewhere: every text field
  *   that value's type does not have at all. Fields the value's type declares
- *   optional are checked where that value is built, as a literal.
+ *   optional are checked where that value is built, as a literal;
+ * - a JSX element of a lib component that declares a `*labels` / `*texts`
+ *   prop with text fields and is rendered without it.
  * Text is `string`, a function returning `string`, or a `Record` of strings;
  * enum values and nested non-label objects are not. A nested `*Labels` object
  * is checked field by field. A literal typed `AppFilledLabels<…>` is skipped:
@@ -26,22 +29,44 @@ const MAX_DEPTH = 4;
 
 const isTestFile = (file) => /\.(spec|test|stories)\.tsx?$/.test(file);
 
+const LABELS_PROP_RE = /([lL]abels|[tT]exts)$/;
+
 /**
  * Lists the lib label text fields the app leaves unfilled.
  * @param {string} root - workspace root; the app's tsconfig is read from it
- * @returns {{file: string, line: number, signal: string, detail: string}[]} findings with absolute file paths; empty when the root has no app tsconfig
+ * @param {{isStrict?: boolean}} [options] - with `isStrict`, a missing or unparsable app tsconfig throws instead of turning the signal off
+ * @returns {{file: string, line: number, signal: string, detail: string}[]} findings with absolute file paths; empty when the root has no app tsconfig and `isStrict` is off
  */
-export const findUnfilledLabels = (root) => {
+export const findUnfilledLabels = (root, { isStrict = false } = {}) => {
   const tsconfigPath = join(root, APP_TSCONFIG);
-  if (!existsSync(tsconfigPath)) return [];
+  if (!existsSync(tsconfigPath)) {
+    if (isStrict) {
+      throw new Error(`${APP_TSCONFIG} not found: label-not-filled cannot run`);
+    }
+    return [];
+  }
   const ts = require('typescript');
 
   const config = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
-  const parsed = ts.parseJsonConfigFileContent(
-    config.config,
-    ts.sys,
-    dirname(tsconfigPath),
-  );
+  const parsed = config.error
+    ? undefined
+    : ts.parseJsonConfigFileContent(
+        config.config,
+        ts.sys,
+        dirname(tsconfigPath),
+      );
+  const configErrors = config.error ? [config.error] : parsed.errors;
+  if (configErrors.length > 0) {
+    if (isStrict) {
+      const message = configErrors
+        .map((error) =>
+          ts.flattenDiagnosticMessageText(error.messageText, '\n'),
+        )
+        .join('; ');
+      throw new Error(`${APP_TSCONFIG} does not parse: ${message}`);
+    }
+    return [];
+  }
   const options = {
     ...parsed.options,
     noEmit: true,
@@ -61,6 +86,16 @@ export const findUnfilledLabels = (root) => {
   const normalize = (path) =>
     process.platform === 'win32' ? path.toLowerCase() : path;
   const appDir = normalize(join(root, 'apps/chat/src') + sep);
+  /* By path shape, not root prefix: a worktree may resolve libs through a linked checkout. */
+  const isLibDeclaration = (symbol) =>
+    Boolean(
+      symbol.declarations?.some((declaration) => {
+        const file = declaration.getSourceFile().fileName.split(sep).join('/');
+        return (
+          /\/libs\/[^/]+\/src\//.test(file) && !file.includes('/node_modules/')
+        );
+      }),
+    );
   const nonNull = (type) => checker.getNonNullableType(type);
 
   const STRINGY =
@@ -112,14 +147,15 @@ export const findUnfilledLabels = (root) => {
   };
 
   const isLabelsType = (type) =>
-    Boolean(type) && /Labels\b/.test(checker.typeToString(nonNull(type)));
+    Boolean(type) &&
+    /(Labels|Texts)\b/.test(checker.typeToString(nonNull(type)));
 
   const isLabelsObject = (type, name) => {
     const t = nonNull(type);
     if (!(t.flags & ts.TypeFlags.Object) || t.getCallSignatures().length > 0) {
       return false;
     }
-    return /Labels$/.test(name) || isLabelsType(t);
+    return /(Labels|Texts)$/.test(name) || isLabelsType(t);
   };
 
   /* Text fields of `expected` that `actual` leaves out; with `isLiteral`, an optional field counts as set only when the literal sets it. */
@@ -172,6 +208,45 @@ export const findUnfilledLabels = (root) => {
     }
   };
 
+  /* A lib component rendered without its `*labels` prop shows every default. */
+  const reportOmittedLabelProps = (sourceFile, element) => {
+    const propsType = checker.getContextualType(element.attributes);
+    if (!propsType) return;
+    const passed = new Set();
+    for (const attribute of element.attributes.properties) {
+      if (ts.isJsxAttribute(attribute)) {
+        passed.add(attribute.name.getText());
+      } else if (ts.isJsxSpreadAttribute(attribute)) {
+        for (const prop of checker
+          .getTypeAtLocation(attribute.expression)
+          .getProperties()) {
+          passed.add(prop.getName());
+        }
+      }
+    }
+    for (const prop of nonNull(propsType).getProperties()) {
+      const name = prop.getName();
+      if (
+        !LABELS_PROP_RE.test(name) ||
+        passed.has(name) ||
+        !isLibDeclaration(prop)
+      ) {
+        continue;
+      }
+      const labelsType = checker.getTypeOfSymbol(prop);
+      if (missingFields(labelsType, undefined, true).length === 0) continue;
+      const { line } = sourceFile.getLineAndCharacterOfPosition(
+        element.getStart(),
+      );
+      findings.push({
+        file: sourceFile.fileName,
+        line: line + 1,
+        signal: 'label-not-filled',
+        detail: `<${element.tagName.getText()} ${name}> not passed`,
+      });
+    }
+  };
+
   for (const sourceFile of program.getSourceFiles()) {
     const file = sourceFile.fileName.split('/').join(sep);
     if (!normalize(file).startsWith(appDir) || isTestFile(file)) continue;
@@ -179,7 +254,7 @@ export const findUnfilledLabels = (root) => {
     const visit = (node) => {
       if (
         ts.isJsxAttribute(node) &&
-        /[lL]abels$/.test(node.name.getText()) &&
+        LABELS_PROP_RE.test(node.name.getText()) &&
         node.initializer &&
         ts.isJsxExpression(node.initializer) &&
         node.initializer.expression &&
@@ -200,6 +275,9 @@ export const findUnfilledLabels = (root) => {
             ),
           );
         }
+      }
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        reportOmittedLabelProps(sourceFile, node);
       }
       if (ts.isObjectLiteralExpression(node)) {
         const expected = checker.getContextualType(node);

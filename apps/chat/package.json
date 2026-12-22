@@ -28,6 +28,7 @@
       "lint": {
         "dependsOn": [
           "typecheck",
+          "validate-i18n-test",
           "validate-i18n"
         ]
       },
@@ -40,8 +41,42 @@
       },
       "validate-i18n": {
         "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-i18n.mjs",
+          "{workspaceRoot}/scripts/validate-i18n-labels.mjs",
+          "{workspaceRoot}/scripts/i18n.allow.json",
+          "{workspaceRoot}/apps/chat/src/**/*",
+          "{workspaceRoot}/apps/chat/tsconfig*.json",
+          "{workspaceRoot}/libs/*/src/**/*",
+          "{workspaceRoot}/tsconfig.base.json",
+          {
+            "externalDependencies": [
+              "typescript"
+            ]
+          }
+        ],
+        "outputs": [],
         "options": {
-          "command": "node --test scripts/validate-i18n.spec.mjs && node scripts/validate-i18n.mjs --check"
+          "command": "node scripts/validate-i18n.mjs --check"
+        }
+      },
+      "validate-i18n-test": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-i18n.mjs",
+          "{workspaceRoot}/scripts/validate-i18n-labels.mjs",
+          "{workspaceRoot}/scripts/validate-i18n.spec.mjs",
+          {
+            "externalDependencies": [
+              "typescript"
+            ]
+          }
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node --test scripts/validate-i18n.spec.mjs"
         }
       }
     },

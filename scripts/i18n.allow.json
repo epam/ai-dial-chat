@@ -1217,6 +1217,1212 @@
       "file": "apps/chat/src/pages/SkillEditor/SkillEditor.tsx",
       "detail": "SkillEditorLabels.selectedFileHeading",
       "reason": "Falls back to the file name itself, which needs no translation."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.shareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.copyLinkLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.linkCopiedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.copyLinkFailedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.tabConnectLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.manageActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.tabAboutLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.tabOverviewLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.tabPricingLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.tabLimitsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.emptyTabLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.ariaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.addToFavoritesAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.removeFromFavoritesAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.overviewYesLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.overviewNoLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.tabToolsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.toolsSearchPlaceholder",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.toolsSearchClearLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.toolsCountLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.toolsNoResultsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.featuredLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.entityTypeLabels",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.limitRunningLowLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.limitReachedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.primaryActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.publishLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.publishTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.publishChangeFolderTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.backToDetailsAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.editActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.downloadActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiResourceSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiSnippetSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiModelIdLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiEndpointLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiEndpointSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiRequestExampleLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiResponseSchemaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.pricingPricesSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.pricingCharacterPricesSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.pricingLimitsSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.loginActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.logoutActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.manageCredentialsActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.credentialsSignedInLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.credentialsSignedOutLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.logoutConfirmMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.deleteApiKeyConfirmMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiKeyFieldLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiKeyRequiredErrorMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiKeyHeaderHint",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.credentialsBadgeLoggedOutLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiKeyActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.changeApiKeyActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.personalApiKeyPanelTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.personalApiKeyAddedMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiKeyConfiguredMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.addApiKeyActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.addingApiKeyStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.apiKeyAddedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.orgFallbackBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.orgFallbackBannerDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.orgCredentialsActiveBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.personalCredentialsActiveBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.credentialsManagementTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.credentialsManagementDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.personalCredentialsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.personalCredentialsDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.organizationCredentialsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.organizationCredentialsDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.deleteActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.deletingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.deleteConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.unshareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.unshareConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.unsharingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.revokeShareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.revokeShareLabelWithCount",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.revokeShareConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.revokingShareStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.unpublishLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.unpublishConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.unpublishingDirectStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.unpublishFolderGroupAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.unpublishingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.loggingOutStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.repairActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.repairConfirmMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.repairForAllUsersConfirmMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.repairingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.cancelLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx",
+      "detail": "ItemDetailsTexts.downloadingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: the skill details panel renders only part of ItemDetailsTexts. Fill the field if the panel shows it, or replace this reason with why it never renders."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.copyLinkLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.linkCopiedLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.copyLinkFailedLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.tabAboutLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.tabOverviewLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.tabPricingLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.overviewYesLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.overviewNoLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.featuredLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.entityTypeLabels",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.limitRunningLowLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.limitReachedLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/catalog/useCatalogViewLabels.tsx",
+      "detail": "ItemDetailsTexts.backToDetailsAriaLabel",
+      "reason": "Real gap: the catalog details view shows this ItemDetailsTexts field in English (found when the gate learned *Texts). Fill it with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.shareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.copyLinkLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.linkCopiedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.copyLinkFailedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabConnectLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.manageActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabAboutLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabContentLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabOverviewLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabPricingLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabLimitsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.emptyTabLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.ariaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.closeAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.addToFavoritesAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.removeFromFavoritesAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.overviewYesLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.overviewNoLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabToolsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileSelectorAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileCountLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileLoadingLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileErrorLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileUnsupportedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.toolsSearchPlaceholder",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.toolsSearchClearLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.toolsCountLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.toolsNoResultsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.featuredLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.entityTypeLabels",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.limitRunningLowLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.limitReachedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.primaryActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.publishLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.publishTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.publishChangeFolderTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.backToDetailsAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.editActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.downloadActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiResourceSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiSnippetSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiModelIdLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiEndpointLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiEndpointSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiRequestExampleLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiResponseSchemaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.copyCodeAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.copiedCodeStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.downloadCodeAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tableScrollRegionAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.mathScrollRegionAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.pricingPricesSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.pricingCharacterPricesSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.pricingLimitsSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.detailsLoadingAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.manageCredentialsActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiKeyHeaderHint",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.credentialsBadgeLoggedOutLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiKeyActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.changeApiKeyActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalApiKeyPanelTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalApiKeyAddedMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiKeyAddedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.orgFallbackBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.orgFallbackBannerDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.orgCredentialsActiveBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalCredentialsActiveBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.credentialsManagementTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.credentialsManagementDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalCredentialsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalCredentialsDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.organizationCredentialsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.organizationCredentialsDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.deletingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.deleteConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unshareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unshareConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unsharingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.revokeShareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.revokeShareLabelWithCount",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.revokeShareConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.revokingShareStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishingDirectStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishFolderGroupAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.loggingOutStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.repairActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.repairConfirmMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.repairForAllUsersConfirmMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.repairingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.downloadingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/AgentDescription/AgentDescription.tsx",
+      "detail": "<MarkdownRenderer tableActionLabels> not passed",
+      "reason": "Real gap: an agent description that contains a table shows its table actions in English. Pass tableActionLabels filled with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SettingsModal/SettingsModal.tsx",
+      "detail": "<SettingsDialog labels> not passed",
+      "reason": "Real gap: SettingsDialog renders without labels, so every label shows its English default. Pass labels filled with t()."
     }
   ]
 }

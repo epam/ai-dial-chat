@@ -15,8 +15,12 @@
  *   node scripts/validate-i18n.mjs --base origin/development
  *   node scripts/validate-i18n.mjs --json
  *
- * --check fails on any finding missing from scripts/i18n.allow.json, and on an
- * entry there without a `reason`; an entry that matches nothing is a warning.
+ * --check fails on any finding missing from scripts/i18n.allow.json, on an
+ * entry there without a `reason`, on more occurrences of a finding than the
+ * entry's `count` (default 1) allows, and on a missing or unparsable
+ * apps/chat/tsconfig.app.json. In a full run (no scope, no --base) an entry
+ * that matches fewer findings than its count also fails; a scoped run skips
+ * that check, since it cannot see the entries outside its scope.
  * Tests: node --test scripts/validate-i18n.spec.mjs
  */
 import { execFileSync } from 'node:child_process';
@@ -310,7 +314,12 @@ if (isAppInScope) {
   for (const file of appFiles) {
     scanFile(file, readFileSync(file, 'utf8'), true, findings);
   }
-  findings.push(...findUnfilledLabels(ROOT));
+  try {
+    findings.push(...findUnfilledLabels(ROOT, { isStrict: isCheck }));
+  } catch (error) {
+    console.error(`\ni18n validation failed: ${error.message}\n`);
+    process.exit(1);
+  }
   collect(`apps/${APP}`, findings);
   /* Collected outside `collect`'s changed-file filter: en.json is one file. */
   const duplicates = [];
@@ -336,6 +345,7 @@ Fix each one per .claude/rules/all-tsx.md "User-visible strings go through i18n"
   lib label unfilled  → the app sets it at that site with t(); type a full set with AppFilledLabels
   app text / raw key  → t(<Namespace>I18nKeys.<Member>) plus the en.json entry
   duplicate en.json   → reuse ButtonsI18nKeys or the existing key
+A second site with the same finding needs "count" on its entry, not a second entry.
 Add it to scripts/i18n.allow.json with a reason only when it is not a defect:
 text a user never sees (test id, log, URL, code), a brand name (DIAL),
 a machine-facing error read by an integrator, a label the app fills under
@@ -347,28 +357,42 @@ const check = () => {
   const { entries = [] } = existsSync(ALLOWLIST)
     ? JSON.parse(readFileSync(ALLOWLIST, 'utf8'))
     : {};
-  const allowed = new Map(entries.map((entry) => [findingId(entry), entry]));
-  const used = new Set();
+  /* One entry approves `count` occurrences, not every later one with its id. */
+  const allowed = new Map();
   const errors = [];
   for (const entry of entries) {
+    const id = findingId(entry);
     if (!entry.reason?.trim()) {
-      errors.push(`allowlist entry has no reason: ${findingId(entry)}`);
+      errors.push(`allowlist entry has no reason: ${id}`);
     }
+    const count = entry.count ?? 1;
+    if (!Number.isInteger(count) || count < 1) {
+      errors.push(`allowlist entry count is not a positive integer: ${id}`);
+    }
+    allowed.set(id, (allowed.get(id) ?? 0) + count);
   }
+  const used = new Map();
   const fresh = report.filter((finding) => {
     const id = findingId(finding);
-    if (!allowed.has(id)) return true;
-    used.add(id);
+    const seen = used.get(id) ?? 0;
+    if (seen >= (allowed.get(id) ?? 0)) return true;
+    used.set(id, seen + 1);
     return false;
   });
   for (const f of fresh) {
     errors.push(`${f.file}:${f.line}  ${f.signal}  ${f.detail}`);
   }
-  for (const [id] of allowed) {
-    if (!used.has(id)) {
-      console.warn(
-        `warning: allowlist entry matches nothing — remove it: ${id}`,
-      );
+  const isFullRun = scopeFilter.length === 0 && !base;
+  if (isFullRun) {
+    for (const [id, count] of allowed) {
+      const matched = used.get(id) ?? 0;
+      if (matched === 0) {
+        errors.push(`allowlist entry matches nothing — remove it: ${id}`);
+      } else if (matched < count) {
+        errors.push(
+          `allowlist entry allows ${count} but matches ${matched} — lower its count: ${id}`,
+        );
+      }
     }
   }
   if (errors.length > 0) {

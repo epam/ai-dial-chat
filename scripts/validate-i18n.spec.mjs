@@ -48,6 +48,12 @@ export interface PanelLabels {
   nestedLabels?: NestedLabels;
 }
 export const Card = (props: { labels?: PanelLabels }) => null;
+export interface BannerTexts {
+  heading?: string;
+  tone?: Tone;
+}
+export const Banner = (props: { texts?: BannerTexts; tone?: Tone }) => null;
+export const Counter = (props: { labels?: { count?: number } }) => null;
 `,
   'libs/demo/src/i18n.ts': `import { useTranslation } from 'react-i18next';
 `,
@@ -109,6 +115,21 @@ export const full: PanelLabels = {
 export const partial: PanelLabels = { title: t(K.title), nestedLabels: {} };
 export const checked = { title: t(K.title) } satisfies AppFilledLabels<PanelLabels>;
 export const view = <Card labels={titleOnly} />;
+`,
+  'apps/chat/src/texts-sites.tsx': `import {
+  Banner,
+  Card,
+  Counter,
+  type BannerTexts,
+  type PanelLabels,
+} from '@epam/demo';
+declare const cardProps: { labels: PanelLabels };
+const Local = (props: { labels?: { title?: string } }) => null;
+export const texts: BannerTexts = {};
+export const bare = <Banner tone={undefined} />;
+export const counter = <Counter />;
+export const spread = <Card {...cardProps} />;
+export const local = <Local />;
 `,
   'apps/chat/src/i18n/locales/en.json': JSON.stringify(
     {
@@ -220,7 +241,28 @@ describe('validate-i18n.mjs', () => {
     );
     assert.ok(!report.some((f) => /\.(count|tone)$/.test(f.detail)));
     /* Only the partial literal and the Card prop: not `full`, not `checked`. */
-    assert.deepEqual([...new Set(report.map((f) => f.line))], [20, 22]);
+    assert.deepEqual(
+      [
+        ...new Set(
+          report
+            .filter((f) => f.file.endsWith('/label-sites.tsx'))
+            .map((f) => f.line),
+        ),
+      ],
+      [20, 22],
+    );
+  });
+
+  it('flags a *Texts literal and a lib component rendered without its labels prop', () => {
+    const report = runScan('chat').filter(
+      (f) =>
+        f.signal === 'label-not-filled' && f.file.endsWith('/texts-sites.tsx'),
+    );
+    /* Not a prop with no text fields, one a spread passes, or an app component's. */
+    assert.deepEqual(
+      report.map((f) => f.detail),
+      ['BannerTexts.heading', '<Banner texts> not passed'],
+    );
   });
 
   it('flags a raw translation key and a literal text field in the app', () => {
@@ -307,10 +349,10 @@ describe('validate-i18n.mjs', () => {
 describe('validate-i18n.mjs --check', () => {
   let checkRoot;
 
-  const runCheck = () => {
+  const runCheck = (...args) => {
     const { status, stdout, stderr } = spawnSync(
       process.execPath,
-      [scanner, '--check'],
+      [scanner, '--check', ...args],
       { cwd: checkRoot, encoding: 'utf8' },
     );
     return { status, out: `${stdout}${stderr}` };
@@ -374,18 +416,98 @@ describe('validate-i18n.mjs --check', () => {
     assert.match(out, /allowlist entry has no reason/);
   });
 
-  it('warns on an entry that matches nothing, without failing', () => {
-    writeAllowlist([
-      ...allowAll(),
-      {
-        signal: 'jsx-literal-text',
-        file: 'gone.tsx',
-        detail: 'Gone',
-        reason: 'x',
-      },
-    ]);
+  const GONE = {
+    signal: 'jsx-literal-text',
+    file: 'gone.tsx',
+    detail: 'Gone',
+    reason: 'x',
+  };
+
+  it('fails on an entry that matches nothing in a full run', () => {
+    writeAllowlist([...allowAll(), GONE]);
     const { status, out } = runCheck();
-    assert.equal(status, 0);
+    assert.equal(status, 1);
     assert.match(out, /matches nothing — remove it/);
+  });
+
+  it('skips the stale-entry check in a scoped run', () => {
+    writeAllowlist([...allowAll(), GONE]);
+    const { status, out } = runCheck('demo');
+    assert.equal(status, 0);
+    assert.doesNotMatch(out, /matches nothing/);
+  });
+
+  describe('a finding at two sites with one id', () => {
+    const twice = join('libs', 'demo', 'src', 'Twice.tsx');
+    const withTwice = (count) =>
+      allowAll().map((entry) =>
+        entry.detail === 'Twice' && count !== undefined
+          ? { ...entry, count }
+          : entry,
+      );
+    /* allowAll() lists each occurrence; keep one entry per id, as a person would. */
+    const unique = (entries) => [
+      ...new Map(
+        entries.map((entry) => [
+          `${entry.signal} ${entry.file} ${entry.detail}`,
+          entry,
+        ]),
+      ).values(),
+    ];
+
+    before(() =>
+      writeFileSync(
+        join(checkRoot, twice),
+        'export const A = () => <h2>Twice</h2>;\nexport const B = () => <h2>Twice</h2>;\n',
+      ),
+    );
+    after(() => rmSync(join(checkRoot, twice)));
+
+    it('fails when the entry has no count for the second site', () => {
+      writeAllowlist(unique(withTwice()));
+      const { status, out } = runCheck();
+      assert.equal(status, 1);
+      assert.match(out, /Twice\.tsx:2 {2}jsx-literal-text {2}Twice/);
+    });
+
+    it('passes when count covers both sites', () => {
+      writeAllowlist(unique(withTwice(2)));
+      assert.equal(runCheck().status, 0);
+    });
+
+    it('fails when count allows more than the sites in a full run', () => {
+      writeAllowlist(unique(withTwice(3)));
+      const { status, out } = runCheck();
+      assert.equal(status, 1);
+      assert.match(out, /allows 3 but matches 2 — lower its count/);
+    });
+  });
+
+  describe('the app tsconfig', () => {
+    const tsconfig = () => join(checkRoot, 'apps/chat/tsconfig.app.json');
+    const original = FIXTURES['apps/chat/tsconfig.app.json'];
+    after(() => writeFileSync(tsconfig(), original));
+
+    it('fails --check when it is missing, but still lists findings', () => {
+      writeAllowlist(allowAll());
+      rmSync(tsconfig());
+      const { status, out } = runCheck();
+      assert.equal(status, 1);
+      assert.match(out, /tsconfig\.app\.json not found/);
+      assert.ok(findings().length > 0);
+      writeFileSync(tsconfig(), original);
+    });
+
+    it('fails --check when it does not parse', () => {
+      writeAllowlist(allowAll());
+      writeFileSync(
+        tsconfig(),
+        JSON.stringify({ compilerOptions: { jsx: 'nope' } }),
+      );
+      const { status, out } = runCheck();
+      assert.equal(status, 1);
+      assert.match(out, /tsconfig\.app\.json does not parse/);
+      writeFileSync(tsconfig(), original);
+    });
   });
 });
