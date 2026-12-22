@@ -6,6 +6,10 @@ import { toExpressRequest, toNodeRequest } from './express-bridge';
 export const getRequestPath = (req: HttpRequest): string =>
   toExpressRequest(req).path;
 
+/** `req.originalUrl`: the path and query as the client sent them, before any router rewrote `req.url`. */
+export const getRequestOriginalUrl = (req: HttpRequest): string =>
+  toExpressRequest(req).originalUrl;
+
 /** `req.body`, as the configured body parser left it. */
 export const getRequestBody = (req: HttpRequest): unknown =>
   toExpressRequest(req).body;

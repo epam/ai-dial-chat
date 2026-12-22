@@ -44,6 +44,7 @@ export { createSseSink } from './express/express-sse-sink';
 export {
   getRequestBody,
   getRequestBodyStream,
+  getRequestOriginalUrl,
   getRequestPath,
   getRequestQuery,
   getRouteParams,
