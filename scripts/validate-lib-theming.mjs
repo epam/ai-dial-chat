@@ -1,37 +1,42 @@
 #!/usr/bin/env node
 /*
- * Lists every place in libs/* where a color does not come from a `*Colors`
- * prop through a CSS custom property, or a typography class does not come
- * from a `*ClassName` prop. It only finds candidates — every hit
- * still has to be read in context (see SKILL.md). Typography outside the
- * kit scale (raw Tailwind font utilities, font CSS) is the `ui-kit-review`
- * scanner's job, for apps and libs alike.
+ * Fails when a lib paints a color or a type step the host cannot replace:
+ * every color in libs/* comes from a `*Colors` prop through a CSS custom
+ * property, and every `dial-*-text` class from a `*ClassName` prop default.
+ * The rule and the fix recipe are in .claude/rules/libs.md ("Typography and
+ * color utility classes as props"). Typography outside the kit scale (raw
+ * Tailwind font utilities, font CSS) is the `ui-kit-review` scanner's job.
  *
- *   node .claude/skills/lib-theming/scan.mjs                    # all libs
- *   node .claude/skills/lib-theming/scan.mjs skill-editor chat-shared
- *   node .claude/skills/lib-theming/scan.mjs --base origin/development
- *   node .claude/skills/lib-theming/scan.mjs --json
+ *   node scripts/validate-lib-theming.mjs                     # all libs, report
+ *   node scripts/validate-lib-theming.mjs catalog chat-shared # some libs
+ *   node scripts/validate-lib-theming.mjs --base origin/development
+ *   node scripts/validate-lib-theming.mjs --check             # exit 1 on a finding
+ *   node scripts/validate-lib-theming.mjs --json
+ *
+ * Signals:
+ *   tailwind-color-class    a color utility in a lib .ts/.tsx (kit or theme
+ *                           color, Tailwind palette color, arbitrary color)
+ *   literal-color           a hex/rgb()/named color in a lib stylesheet with
+ *                           no var() around it
+ *   var-not-set-from-props  the outermost var() of a color declaration is set
+ *                           by no buildCssVars/style object in that lib
+ *   hardcoded-typography    a dial-*-text class outside a *ClassName prop
+ *                           default, a *ClassName styles key, a ?? / ||
+ *                           fallback, a *ClassNames map constant or a
+ *                           getDefault*ClassName function
+ *   unused-ignore           a lib-theming-ignore comment that hides nothing
+ *
+ * A hit that must stay (a workaround for a kit bug) takes a comment on its own
+ * line or the line above: `lib-theming-ignore: <why>`. The reason is required.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-
-const ROOT = process.cwd();
-const LIBS_DIR = join(ROOT, 'libs');
-const KIT_CSS = join(ROOT, 'node_modules/@epam/ai-dial-ui-kit/dist/index.css');
+import { pathToFileURL } from 'node:url';
 
 /* `chat-api-client` renders nothing. `celebrations` is decorative scene
    artwork whose colors are part of the drawing, not themable UI. */
 const SKIPPED_LIBS = new Set(['chat-api-client', 'celebrations']);
-
-const args = process.argv.slice(2);
-const isJson = args.includes('--json');
-const baseIndex = args.indexOf('--base');
-const base = baseIndex === -1 ? null : args[baseIndex + 1];
-const libFilter = args.filter(
-  (arg, i) =>
-    !arg.startsWith('--') && (baseIndex === -1 || i !== baseIndex + 1),
-);
 
 const COLOR_PROPERTY_RE =
   /^(color|background|background-color|border(-(top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?(-color)?|outline(-color)?|fill|stroke|caret-color|text-decoration-color|accent-color|box-shadow|column-rule-color)$/;
@@ -48,10 +53,13 @@ const COLOR_UTILITY_PREFIX_RE =
 /* Not theme colors, so they may stay hardcoded. */
 const NEUTRAL_VALUES = new Set(['transparent', 'inherit', 'current', 'none']);
 
-const loadKitColorClasses = () => {
+const IGNORE_RE = /lib-theming-ignore:\s*(\S?)/;
+
+const loadKitColorClasses = (root) => {
   const classes = new Set();
-  if (!existsSync(KIT_CSS)) return classes;
-  const css = readFileSync(KIT_CSS, 'utf8');
+  const kitCss = join(root, 'node_modules/@epam/ai-dial-ui-kit/dist/index.css');
+  if (!existsSync(kitCss)) return classes;
+  const css = readFileSync(kitCss, 'utf8');
   for (const match of css.matchAll(/\.((?:[a-z0-9-]|\\.)+)\{([^{}]*)\}/g)) {
     const name = match[1].replace(/\\(.)/g, '$1');
     if (name.includes(':')) continue;
@@ -62,7 +70,6 @@ const loadKitColorClasses = () => {
 
 /* The kit CSS only holds classes the kit itself uses; the workspace Tailwind
    theme declares the full color set (`--background-color-error` → `bg-error`). */
-const THEME_CSS = join(ROOT, 'tools/tailwind/theme.css');
 const THEME_NAMESPACES = {
   color: [
     'text',
@@ -91,9 +98,10 @@ const THEME_NAMESPACES = {
   stroke: ['stroke'],
 };
 
-const loadThemeColorClasses = (classes) => {
-  if (!existsSync(THEME_CSS)) return classes;
-  const css = readFileSync(THEME_CSS, 'utf8');
+const loadThemeColorClasses = (root, classes) => {
+  const themeCss = join(root, 'tools/tailwind/theme.css');
+  if (!existsSync(themeCss)) return classes;
+  const css = readFileSync(themeCss, 'utf8');
   for (const match of css.matchAll(/--([a-z0-9-]+)\s*:/g)) {
     for (const [namespace, prefixes] of Object.entries(THEME_NAMESPACES)) {
       if (!match[1].startsWith(`${namespace}-`)) continue;
@@ -104,9 +112,7 @@ const loadThemeColorClasses = (classes) => {
   return classes;
 };
 
-const KIT_COLOR_CLASSES = loadThemeColorClasses(loadKitColorClasses());
-
-const isColorUtility = (rawToken) => {
+const isColorUtility = (rawToken, kitColorClasses) => {
   const token = rawToken
     .replace(/^!/, '')
     .split(':')
@@ -116,7 +122,7 @@ const isColorUtility = (rawToken) => {
   if (!match) return false;
   const value = match[2].replace(/\/\d+$/, '');
   if (NEUTRAL_VALUES.has(value)) return false;
-  if (KIT_COLOR_CLASSES.has(token)) return true;
+  if (kitColorClasses.has(token)) return true;
   if (TAILWIND_PALETTE_RE.test(value)) return true;
   return /^\[(#|var\(|rgb|hsl|color-mix|oklch)/.test(value);
 };
@@ -143,23 +149,21 @@ const walk = (dir, out = []) => {
   return out;
 };
 
-const changedFiles = () => {
-  if (!base) return null;
+const changedFiles = (root, base) => {
   const output = execFileSync(
     'git',
     ['diff', '--name-only', `${base}...HEAD`],
-    {
-      encoding: 'utf8',
-    },
+    { cwd: root, encoding: 'utf8' },
   );
   const uncommitted = execFileSync('git', ['diff', '--name-only', 'HEAD'], {
+    cwd: root,
     encoding: 'utf8',
   });
   return new Set(
     `${output}\n${uncommitted}`
       .split('\n')
       .filter(Boolean)
-      .map((file) => join(ROOT, file)),
+      .map((file) => join(root, file)),
   );
 };
 
@@ -192,30 +196,33 @@ const isInJsxClassAttribute = (lineText, className) =>
     `\\b(?:[a-z]\\w*)?[cC]lassName=(?:"[^"]*|\\{\\s*['"\`][^'"\`]*)\\b${className}\\b`,
   ).test(lineText);
 
-/* A constant typed as a `*ClassNames` map (`DEFAULT_MARKDOWN_CLASS_NAMES:
-   MarkdownRendererClassNames = {…}`) is the default or a preset of that map
-   prop, which the host replaces — so its body counts as a default. */
-const CLASS_NAMES_MAP_OPEN_RE =
-  /\bconst\s+\w+\s*:\s*\w*ClassNames\b[^=]*=\s*\{/;
+/* Two top-level blocks count as defaults as a whole, up to their closing `};`
+   or `}`: a constant typed as a `*ClassNames` map (`DEFAULT_MARKDOWN_CLASS_NAMES:
+   MarkdownRendererClassNames = {…}`), the default or a preset of that map prop,
+   and a `getDefault*ClassName` function that picks a prop's default by variant
+   (`nameClassName ?? getDefaultNameClassName(…)`). */
+const DEFAULT_BLOCK_OPEN_RE =
+  /\bconst\s+\w+\s*:\s*\w*ClassNames\b[^=]*=\s*\{|\bconst\s+getDefault\w*ClassNames?\s*=|\bfunction\s+getDefault\w*ClassNames?\b/;
 
-const scanTsx = (file, text, findings) => {
+const scanTsx = (file, text, findings, kitColorClasses) => {
   const lines = stripComments(text).split('\n');
-  let isInClassNamesMap = false;
+  let isInDefaultBlock = false;
   lines.forEach((lineText, index) => {
-    if (CLASS_NAMES_MAP_OPEN_RE.test(lineText)) isInClassNamesMap = true;
+    if (DEFAULT_BLOCK_OPEN_RE.test(lineText)) isInDefaultBlock = true;
     const isDefault =
-      isInClassNamesMap ||
+      isInDefaultBlock ||
       DEFAULT_CONTEXT_RE.test(lineText) ||
       DEFAULT_OPENER_RE.test(lines[index - 1] ?? '');
-    if (isInClassNamesMap && /^\};?\s*$/.test(lineText)) {
-      isInClassNamesMap = false;
+    if (isInDefaultBlock && /^\};?\s*$/.test(lineText)) {
+      isInDefaultBlock = false;
     }
     for (const raw of lineText.split(/[\s'"`{},;]+/)) {
       const token = raw.replace(/[)>]+$/, '');
       if (!token) continue;
       const bare = token.split(':').pop().replace(/^!|!$/g, '');
       let signal = null;
-      if (isColorUtility(token)) signal = 'tailwind-color-class';
+      if (isColorUtility(token, kitColorClasses))
+        signal = 'tailwind-color-class';
       else if (
         SCALE_CLASS_RE.test(bare) &&
         (!isDefault || isInJsxClassAttribute(lineText, bare))
@@ -235,6 +242,18 @@ const scanStyles = (file, text, findings, readVars) => {
   const clean = text.replace(/\/\*[\s\S]*?\*\//g, (c) =>
     c.replace(/[^\n]/g, ' '),
   );
+  /* A var the stylesheet declares itself (`--fade-bg: var(--cp-fade-bg, …)`)
+     is an alias: a read of it is a read of the var it starts with. */
+  const aliases = new Map();
+  for (const match of clean.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+);/g)) {
+    const target = firstVarName(match[2]);
+    if (target && target !== match[1]) aliases.set(match[1], target);
+  }
+  const resolve = (name, seen = new Set()) =>
+    aliases.has(name) && !seen.has(name)
+      ? resolve(aliases.get(name), seen.add(name))
+      : name;
+
   for (const match of clean.matchAll(/(^|[;{\s])([a-z-]+)\s*:\s*([^;{}]+);/g)) {
     const property = match[2];
     const value = match[3].trim();
@@ -242,7 +261,7 @@ const scanStyles = (file, text, findings, readVars) => {
     const line = lineOf(clean, match.index + match[1].length);
     const outerVar = firstVarName(value);
     if (outerVar) {
-      readVars.push({ file, line, name: outerVar });
+      readVars.push({ file, line, name: resolve(outerVar), shown: outerVar });
       continue;
     }
     /* No var at all: a literal color, possibly inside a shorthand or gradient. */
@@ -264,92 +283,162 @@ const scanStyles = (file, text, findings, readVars) => {
 
 const collectSetVars = (text) => {
   const names = new Set();
-  for (const call of text.matchAll(/buildCssVars\(\s*\{([\s\S]*?)\}\s*\)/g)) {
-    for (const key of call[1].matchAll(/['"](--[\w-]+)['"]\s*:/g))
-      names.add(key[1]);
-  }
-  /* Vars set directly on a style object, e.g. `{ '--x': value }`. */
+  /* `buildCssVars({ '--x': … })` and a plain style object `{ '--x': value }`. */
   for (const key of text.matchAll(/['"](--[\w-]+)['"]\s*:/g)) names.add(key[1]);
   return names;
 };
 
-const libs = readdirSync(LIBS_DIR).filter(
-  (lib) =>
-    !SKIPPED_LIBS.has(lib) &&
-    existsSync(join(LIBS_DIR, lib, 'src')) &&
-    (libFilter.length === 0 || libFilter.includes(lib)),
-);
-const onlyFiles = changedFiles();
-const report = [];
-
-for (const lib of libs) {
-  const files = walk(join(LIBS_DIR, lib, 'src'));
-  const findings = [];
-  const readVars = [];
-  const setVars = new Set();
-
-  for (const file of files) {
-    const text = readFileSync(file, 'utf8');
-    if (/\.(tsx|ts)$/.test(file)) {
-      for (const name of collectSetVars(text)) setVars.add(name);
-      scanTsx(file, text, findings);
-    } else {
-      scanStyles(file, text, findings, readVars);
-    }
-  }
-
-  /* An outer var no TS in the lib ever sets is a theme token, not a prop. */
-  for (const read of readVars) {
-    if (!setVars.has(read.name)) {
+/* Lines an ignore comment covers: its own and the next one. A comment with no
+   reason after the colon covers nothing and is reported. */
+const collectIgnores = (file, text, findings) => {
+  const ignores = [];
+  text.split('\n').forEach((lineText, index) => {
+    const match = IGNORE_RE.exec(lineText);
+    if (!match) return;
+    if (!match[1]) {
       findings.push({
-        file: read.file,
-        line: read.line,
-        signal: 'var-not-set-from-props',
-        detail: read.name,
+        file,
+        line: index + 1,
+        signal: 'unused-ignore',
+        detail: 'lib-theming-ignore needs a reason after the colon',
+      });
+      return;
+    }
+    ignores.push({ line: index + 1, used: false });
+  });
+  return ignores;
+};
+
+/**
+ * Lists the theming findings in `root`'s libs.
+ * @param {string} root - the workspace root
+ * @param {{ libs?: string[], base?: string | null }} [options] - lib folder
+ *   names to scan (all when empty), and a git base to keep only files changed
+ *   since it
+ * @returns {{ libs: string[], findings: Array<{ lib: string, file: string, line: number, signal: string, detail: string }> }}
+ */
+export const findThemingFindings = (root, { libs = [], base = null } = {}) => {
+  const libsDir = join(root, 'libs');
+  const kitColorClasses = loadThemeColorClasses(
+    root,
+    loadKitColorClasses(root),
+  );
+  const scannedLibs = readdirSync(libsDir).filter(
+    (lib) =>
+      !SKIPPED_LIBS.has(lib) &&
+      existsSync(join(libsDir, lib, 'src')) &&
+      (libs.length === 0 || libs.includes(lib)),
+  );
+  const onlyFiles = base ? changedFiles(root, base) : null;
+  const report = [];
+
+  for (const lib of scannedLibs) {
+    const files = walk(join(libsDir, lib, 'src'));
+    const findings = [];
+    const readVars = [];
+    const setVars = new Set();
+    const ignoresByFile = new Map();
+
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      ignoresByFile.set(file, collectIgnores(file, text, findings));
+      if (/\.(tsx|ts)$/.test(file)) {
+        for (const name of collectSetVars(text)) setVars.add(name);
+        scanTsx(file, text, findings, kitColorClasses);
+      } else {
+        scanStyles(file, text, findings, readVars);
+      }
+    }
+
+    /* An outer var no TS in the lib ever sets is a theme token, not a prop. */
+    for (const read of readVars) {
+      if (!setVars.has(read.name)) {
+        findings.push({
+          file: read.file,
+          line: read.line,
+          signal: 'var-not-set-from-props',
+          detail: read.shown,
+        });
+      }
+    }
+
+    const kept = findings.filter((finding) => {
+      if (finding.signal === 'unused-ignore') return true;
+      const ignore = ignoresByFile
+        .get(finding.file)
+        ?.find(
+          ({ line }) => line === finding.line || line === finding.line - 1,
+        );
+      if (!ignore) return true;
+      ignore.used = true;
+      return false;
+    });
+    for (const [file, ignores] of ignoresByFile) {
+      for (const ignore of ignores.filter(({ used }) => !used)) {
+        kept.push({
+          file,
+          line: ignore.line,
+          signal: 'unused-ignore',
+          detail: 'lib-theming-ignore hides no finding; remove it',
+        });
+      }
+    }
+
+    const scoped = onlyFiles ? kept.filter((f) => onlyFiles.has(f.file)) : kept;
+    for (const finding of scoped) {
+      report.push({
+        lib,
+        ...finding,
+        file: relative(root, finding.file).split(sep).join('/'),
       });
     }
   }
-
-  const scoped = onlyFiles
-    ? findings.filter((f) => onlyFiles.has(f.file))
-    : findings;
-  for (const finding of scoped) {
-    report.push({
-      lib,
-      ...finding,
-      file: relative(ROOT, finding.file).split(sep).join('/'),
-    });
-  }
-}
-
-if (isJson) {
-  console.log(JSON.stringify(report, null, 2));
-} else if (report.length === 0) {
-  console.log(`No candidates in ${libs.length} lib(s).`);
-} else {
-  const bySignal = Map.groupBy
-    ? Map.groupBy(report, (f) => f.signal)
-    : report.reduce(
-        (map, f) => map.set(f.signal, [...(map.get(f.signal) ?? []), f]),
-        new Map(),
-      );
-  for (const [signal, items] of bySignal) {
-    console.log(`\n## ${signal} (${items.length})`);
-    for (const f of items) console.log(`${f.file}:${f.line}  ${f.detail}`);
-  }
-  const perLib = report.reduce(
-    (acc, f) => ({ ...acc, [f.lib]: (acc[f.lib] ?? 0) + 1 }),
-    {},
+  report.sort((a, b) =>
+    a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1,
   );
-  console.log('\n## per lib');
-  for (const [lib, count] of Object.entries(perLib).sort(
-    (a, b) => b[1] - a[1],
-  )) {
-    console.log(`${String(count).padStart(4)}  ${lib}`);
-  }
-  if (KIT_COLOR_CLASSES.size === 0) {
-    console.log(
-      '\n(kit CSS not found — only Tailwind palette and arbitrary colors were matched)',
+  return { libs: scannedLibs, findings: report };
+};
+
+const HOW_TO_FIX = `How to fix (.claude/rules/libs.md "Typography and color utility classes as props"):
+  - color: add a field to the component's *Colors interface, set it with buildCssVars
+    as --<prefix>-<role>, and read it in the .module.scss as
+    var(--<prefix>-<role>, var(--<theme-token>, #hex)).
+  - typography: add a <element>ClassName prop whose default is the class that was
+    hardcoded, applied with mergeClasses.
+  - a workaround for a kit bug that must stay: a comment on the line or the line
+    above, "lib-theming-ignore: <why>".`;
+
+const main = () => {
+  const args = process.argv.slice(2);
+  const isJson = args.includes('--json');
+  const isCheck = args.includes('--check');
+  const baseIndex = args.indexOf('--base');
+  const base = baseIndex === -1 ? null : args[baseIndex + 1];
+  const libs = args.filter(
+    (arg, i) =>
+      !arg.startsWith('--') && (baseIndex === -1 || i !== baseIndex + 1),
+  );
+  const { libs: scanned, findings } = findThemingFindings(process.cwd(), {
+    libs,
+    base,
+  });
+
+  if (isJson) {
+    console.log(JSON.stringify(findings, null, 2));
+  } else if (findings.length === 0) {
+    console.log(`lib theming: no findings in ${scanned.length} lib(s).`);
+  } else {
+    const bySignal = findings.reduce(
+      (map, f) => map.set(f.signal, [...(map.get(f.signal) ?? []), f]),
+      new Map(),
     );
+    for (const [signal, items] of bySignal) {
+      console.log(`\n## ${signal} (${items.length})`);
+      for (const f of items) console.log(`${f.file}:${f.line}  ${f.detail}`);
+    }
+    console.log(`\n${HOW_TO_FIX}`);
   }
-}
+  if (isCheck && findings.length > 0) process.exitCode = 1;
+};
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

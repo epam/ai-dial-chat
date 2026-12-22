@@ -90,8 +90,8 @@ Vitest needs nothing: the root `vitest.config.mts` globs every
   commit the result.
 - Exported components follow the lib rules from the first commit: `*Labels`
   with English defaults, `*Colors` through `buildCssVars`, `*ClassName`
-  typography defaults, JSDoc on every export (`.claude/rules/libs.md`, the
-  `i18n-strings` and `lib-theming` skills).
+  typography defaults, JSDoc on every export (`.claude/rules/libs.md` and the
+  `i18n-strings` skill; `npm run validate:lib-theming` checks the theming).
 
 ## 6. Verify
 

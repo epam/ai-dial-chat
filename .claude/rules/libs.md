@@ -287,7 +287,12 @@ The same applies one level down: a `*ClassName` value the lib passes to its own 
 
 Every default keeps today's rendering: the typography default is the exact class it replaces, and a color fallback copies the token and hex of the utility it replaces (`node_modules/@epam/ai-dial-ui-kit/dist/index.css`, `tools/tailwind/theme.css`).
 
-Audit a lib or the branch with the `lib-theming` skill. `libs/celebrations` is exempt (decorative artwork).
+`node scripts/validate-lib-theming.mjs` checks this for every lib and runs in `apps/chat` lint (`--check`); pass lib folder names to scan some, `--base origin/development` to scan the branch. `libs/celebrations` is exempt (decorative artwork). To fix a hit:
+
+- **Color.** Add a field to the component's `*Colors` interface (or the wrapper's forwarded inner colors field) with a JSDoc naming the default token; reuse a field that already means the same thing. Map it in the nearest `buildCssVars` on an ancestor that wraps the element — inside the portal for a `Popup`/`Menu`/`Tooltip`. Read it in the `.module.scss` as `var(--<prefix>-<role>, var(--<token>, #hex))`, token and hex copied from the kit CSS so nothing changes on screen; hover and focus-visible states go in the class. A bare theme token (`var(--text-primary, #161b2d)`) gets the same outer lib var. A lib's first stylesheet also needs the `./styles.css` export (`.claude/rules/libs-manifest.md`).
+- **Typography.** Add an `<element>ClassName` prop (or a `*Typography` field) defaulted to the class that was hardcoded, apply it with `mergeClasses`, and thread it to where the host renders the lib. A default that depends on a variant goes in a `getDefault<Element>ClassName` function used as `prop ?? getDefault…()`.
+- Export every new type reachable from a public prop, and update the README where it lists `*Colors` fields or `*ClassName` defaults.
+- **Not a finding:** a var set by a parent in another file through a computed key the scanner missed, or a stylesheet's own alias (`--fade: var(--<prefix>-fade, …)`, already resolved). A workaround for a kit bug that must stay takes `lib-theming-ignore: <why>` on the line or the line above; an ignore with no reason, or one that hides nothing, fails the check.
 
 Layout helpers (`truncate`, `min-w-0`, `flex-1`) and structural color-independent utilities that do not vary by theme may remain hardcoded.
 
