@@ -370,6 +370,26 @@ describe('AttachmentCard — type glyph', () => {
     expect(container.querySelector('.dial-kit-file-icon')).toBeNull();
     expect(screen.getByText('Prompt')).toBeTruthy();
   });
+
+  it('shows the host type label of a prompt or pasted-text attachment', () => {
+    render(
+      <>
+        <AttachmentCard
+          attachment={{ ...idleFile, id: 'p', type: AttachmentType.Prompt }}
+          labels={{ promptLabel: 'Invite' }}
+        />
+        <AttachmentCard
+          attachment={{ ...idleFile, id: 't', type: AttachmentType.Pasted }}
+          labels={{ pastedLabel: 'Collé' }}
+        />
+      </>,
+    );
+
+    expect(screen.getByText('Invite')).toBeTruthy();
+    expect(screen.getByText('Collé')).toBeTruthy();
+    expect(screen.queryByText('Prompt')).toBeNull();
+    expect(screen.queryByText('Pasted')).toBeNull();
+  });
 });
 
 /* eslint-enable testing-library/no-container, testing-library/no-node-access */

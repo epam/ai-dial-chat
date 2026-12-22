@@ -34,6 +34,7 @@ export enum PublishI18nKeys {
   DependenciesTitle = 'publish.dependenciesTitle',
   DependenciesDescription = 'publish.dependenciesDescription',
   DependenciesAnnouncement = 'publish.dependenciesAnnouncement',
+  DependenciesLoading = 'publish.dependenciesLoading',
   DependenciesPublishedTitle = 'publish.dependenciesPublishedTitle',
   DependenciesPublishedDescription = 'publish.dependenciesPublishedDescription',
   DependenciesPublishedAnnouncement = 'publish.dependenciesPublishedAnnouncement',
