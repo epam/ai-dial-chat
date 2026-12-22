@@ -1,18 +1,32 @@
 #!/usr/bin/env node
 /*
- * Lists user-visible text that does not go through translation: in libs/*,
+ * Finds user-visible text that does not go through translation: in libs/*,
  * text that is not a `*Labels` prop with an English default; in apps/chat,
- * text that is not `t()` with a key from `translation-keys.ts`. It only
- * finds candidates — every hit still has to be read in context (see SKILL.md).
+ * text that is not `t()` with a key from `translation-keys.ts`; plus lib label
+ * fields an app site leaves to the English default (validate-i18n-labels.mjs,
+ * which reads the app's TypeScript program) and English text repeated under
+ * two en.json keys.
+ * The rules are in `.claude/rules/all-tsx.md` "User-visible strings go
+ * through i18n".
  *
- *   node .claude/skills/i18n-strings/scan.mjs                    # all libs + apps/chat
- *   node .claude/skills/i18n-strings/scan.mjs catalog chat       # some libs, `chat` = apps/chat
- *   node .claude/skills/i18n-strings/scan.mjs --base origin/development
- *   node .claude/skills/i18n-strings/scan.mjs --json
+ *   node scripts/validate-i18n.mjs --check                 # npm run validate:i18n; runs before `nx lint` of @epam/chat
+ *   node scripts/validate-i18n.mjs                         # list all libs + apps/chat
+ *   node scripts/validate-i18n.mjs catalog chat            # some libs, `chat` = apps/chat
+ *   node scripts/validate-i18n.mjs --base origin/development
+ *   node scripts/validate-i18n.mjs --json
+ *
+ * --check fails on any finding missing from scripts/i18n.allow.json, on an
+ * entry there without a `reason`, on more occurrences of a finding than the
+ * entry's `count` (default 1) allows, and on a missing or unparsable
+ * apps/chat/tsconfig.app.json. In a full run (no scope, no --base) an entry
+ * that matches fewer findings than its count also fails; a scoped run skips
+ * that check, since it cannot see the entries outside its scope.
+ * Tests: node --test scripts/validate-i18n.spec.mjs
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { findUnfilledLabels } from './validate-i18n-labels.mjs';
 
 const ROOT = process.cwd();
 const LIBS_DIR = join(ROOT, 'libs');
@@ -24,6 +38,7 @@ const SKIPPED_LIBS = new Set(['chat-api-client']);
 
 const args = process.argv.slice(2);
 const isJson = args.includes('--json');
+const isCheck = args.includes('--check');
 const baseIndex = args.indexOf('--base');
 const base = baseIndex === -1 ? null : args[baseIndex + 1];
 const scopeFilter = args.filter(
@@ -207,34 +222,6 @@ const scanFile = (file, text, isApp, findings) => {
   });
 };
 
-/* `*Labels` / `*Texts` fields of a lib the app renders but never fills in. */
-const scanUntranslatedLabels = (lib, libFiles, appText, findings) => {
-  const pkg = JSON.parse(
-    readFileSync(join(LIBS_DIR, lib, 'package.json'), 'utf8'),
-  ).name;
-  if (!appText.includes(pkg)) return;
-  for (const file of libFiles) {
-    const text = readFileSync(file, 'utf8');
-    const re =
-      /export interface (\w*(?:Labels|Texts|AriaLabels))\b[^{]*\{([\s\S]*?)\n\}/g;
-    for (const match of text.matchAll(re)) {
-      const bodyStart = match.index + match[0].indexOf('{');
-      for (const field of match[2].matchAll(/^\s+(\w+)\??\s*:([^\n]*)/gm)) {
-        const name = field[1];
-        /* Only text: `string`, or a formatter returning one. */
-        if (!/\bstring\b|=>\s*string/.test(field[2])) continue;
-        if (new RegExp(`\\b${name}\\b`).test(appText)) continue;
-        findings.push({
-          file,
-          line: text.slice(0, bodyStart + field.index).split('\n').length + 1,
-          signal: 'label-not-translated',
-          detail: `${match[1]}.${name}`,
-        });
-      }
-    }
-  }
-};
-
 const libs = readdirSync(LIBS_DIR).filter(
   (lib) =>
     !SKIPPED_LIBS.has(lib) &&
@@ -243,7 +230,6 @@ const libs = readdirSync(LIBS_DIR).filter(
 );
 const isAppInScope = scopeFilter.length === 0 || scopeFilter.includes(APP);
 const appFiles = walk(APP_DIR);
-const appText = appFiles.map((file) => readFileSync(file, 'utf8')).join('\n');
 const onlyFiles = changedFiles();
 const report = [];
 
@@ -266,7 +252,6 @@ for (const lib of libs) {
   for (const file of files) {
     scanFile(file, readFileSync(file, 'utf8'), false, findings);
   }
-  scanUntranslatedLabels(lib, files, appText, findings);
   collect(lib, findings);
 }
 
@@ -329,6 +314,12 @@ if (isAppInScope) {
   for (const file of appFiles) {
     scanFile(file, readFileSync(file, 'utf8'), true, findings);
   }
+  try {
+    findings.push(...findUnfilledLabels(ROOT, { isStrict: isCheck }));
+  } catch (error) {
+    console.error(`\ni18n validation failed: ${error.message}\n`);
+    process.exit(1);
+  }
   collect(`apps/${APP}`, findings);
   /* Collected outside `collect`'s changed-file filter: en.json is one file. */
   const duplicates = [];
@@ -342,7 +333,84 @@ if (isAppInScope) {
   }
 }
 
-if (isJson) {
+const ALLOWLIST = join(ROOT, 'scripts', 'i18n.allow.json');
+
+/* An entry names a finding without its line, which moves on every edit. A
+   duplicate's detail lists its keys, so a new key with the same text is new. */
+const findingId = ({ signal, file, detail }) => `${signal} ${file} ${detail}`;
+
+const HOW_TO_FIX = `
+Fix each one per .claude/rules/all-tsx.md "User-visible strings go through i18n":
+  lib text            → a *Labels field with an English default, threaded to the component
+  lib label unfilled  → the app sets it at that site with t(); type a full set with AppFilledLabels
+  app text / raw key  → t(<Namespace>I18nKeys.<Member>) plus the en.json entry
+  duplicate en.json   → reuse ButtonsI18nKeys or the existing key
+A second site with the same finding needs "count" on its entry, not a second entry.
+Add it to scripts/i18n.allow.json with a reason only when it is not a defect:
+text a user never sees (test id, log, URL, code), a brand name (DIAL),
+a machine-facing error read by an integrator, a label the app fills under
+another name or a component the app never renders, or a context-specific
+word whose translation can differ by place (a filter "Shared" vs a folder
+"Shared") — never a generic button or action label.`;
+
+const check = () => {
+  const { entries = [] } = existsSync(ALLOWLIST)
+    ? JSON.parse(readFileSync(ALLOWLIST, 'utf8'))
+    : {};
+  /* One entry approves `count` occurrences, not every later one with its id. */
+  const allowed = new Map();
+  const errors = [];
+  for (const entry of entries) {
+    const id = findingId(entry);
+    if (!entry.reason?.trim()) {
+      errors.push(`allowlist entry has no reason: ${id}`);
+    }
+    const count = entry.count ?? 1;
+    if (!Number.isInteger(count) || count < 1) {
+      errors.push(`allowlist entry count is not a positive integer: ${id}`);
+    }
+    allowed.set(id, (allowed.get(id) ?? 0) + count);
+  }
+  const used = new Map();
+  const fresh = report.filter((finding) => {
+    const id = findingId(finding);
+    const seen = used.get(id) ?? 0;
+    if (seen >= (allowed.get(id) ?? 0)) return true;
+    used.set(id, seen + 1);
+    return false;
+  });
+  for (const f of fresh) {
+    errors.push(`${f.file}:${f.line}  ${f.signal}  ${f.detail}`);
+  }
+  const isFullRun = scopeFilter.length === 0 && !base;
+  if (isFullRun) {
+    for (const [id, count] of allowed) {
+      const matched = used.get(id) ?? 0;
+      if (matched === 0) {
+        errors.push(`allowlist entry matches nothing — remove it: ${id}`);
+      } else if (matched < count) {
+        errors.push(
+          `allowlist entry allows ${count} but matches ${matched} — lower its count: ${id}`,
+        );
+      }
+    }
+  }
+  if (errors.length > 0) {
+    console.error(
+      `\ni18n validation failed (${errors.length} problem(s)):\n\n${errors
+        .map((e) => `  ${e}`)
+        .join('\n')}\n${HOW_TO_FIX}\n`,
+    );
+    process.exit(1);
+  }
+  console.log(
+    `i18n validation passed (${report.length} finding(s), all in scripts/i18n.allow.json).`,
+  );
+};
+
+if (isCheck) {
+  check();
+} else if (isJson) {
   console.log(JSON.stringify(report, null, 2));
 } else if (report.length === 0) {
   console.log('No candidates.');
