@@ -102,6 +102,7 @@ export const ListView: FC<ListViewProps> = ({
     '--cat-list-folder-icon': colors?.folderIcon,
     '--cat-list-name-text': colors?.nameText,
     '--cat-list-version-text': colors?.versionText,
+    '--cat-list-selected-border': colors?.selectedRowBorder,
   } as CSSProperties;
 
   const gridApiRef = useRef<GridApi<CatalogItem> | null>(null);

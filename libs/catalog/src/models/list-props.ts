@@ -26,6 +26,8 @@ export interface ListViewColors {
   nameText?: string;
   /** Color of the version after the item name. Fallback: `--text-secondary`. */
   versionText?: string;
+  /** Color of the frame around the selected row in single selection. Fallback: `--stroke-accent`. */
+  selectedRowBorder?: string;
 }
 
 /** Combined style overrides for `ListView`. */
