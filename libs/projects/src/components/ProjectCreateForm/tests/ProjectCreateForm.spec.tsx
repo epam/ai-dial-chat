@@ -260,6 +260,28 @@ describe('ProjectCreateForm', () => {
       expect(getCreateButton().hasAttribute('disabled')).toBe(false);
     });
 
+    it('accepts 100000 code points when configured', () => {
+      renderForm({
+        instructionsMaxLength: 100000,
+        values: {
+          ...VALID_NAME,
+          instructions: 'a'.repeat(99999) + '\u{1F600}',
+        },
+      });
+      expect(getCreateButton().hasAttribute('disabled')).toBe(false);
+    });
+
+    it('uses the configured limit in validation and the error message', async () => {
+      renderForm({
+        instructionsMaxLength: 100000,
+        values: { ...VALID_NAME, instructions: 'a'.repeat(100001) },
+      });
+      expect(
+        await screen.findByText('Use 100000 characters or fewer.'),
+      ).toBeTruthy();
+      expect(getCreateButton().hasAttribute('disabled')).toBe(true);
+    });
+
     it('uses the host copy for the limit error', async () => {
       renderForm({
         values: { ...VALID_NAME, instructions: 'a'.repeat(32001) },

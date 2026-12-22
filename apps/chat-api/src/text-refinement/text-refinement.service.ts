@@ -32,7 +32,7 @@ import {
 import { APPLICATION_DESCRIPTION_PROMPT } from './prompts/application-description.prompt';
 import { APPLICATION_NAME_PROMPT } from './prompts/application-name.prompt';
 import { PROJECT_DESCRIPTION_PROMPT } from './prompts/project-description.prompt';
-import { PROJECT_INSTRUCTIONS_PROMPT } from './prompts/project-instructions.prompt';
+import { projectInstructionsPrompt } from './prompts/project-instructions.prompt';
 import { PROMPT_DESCRIPTION_PROMPT } from './prompts/prompt-description.prompt';
 import { PROMPT_INSTRUCTIONS_PROMPT } from './prompts/prompt-instructions.prompt';
 import {
@@ -89,13 +89,13 @@ export class TextRefinementService {
     budget?: string,
   ): Promise<RefineTextResponseDto> {
     if (!user?.at) throw new UnauthorizedException();
-    const limit = TEXT_REFINEMENT_LIMITS[dto.purpose];
-    if (
-      !limit ||
-      typeof dto.text !== 'string' ||
-      !dto.text.trim() ||
-      [...dto.text].length > limit
-    ) {
+    const isProject = dto.purpose === TextRefinementPurpose.ProjectInstructions;
+    const limit = isProject
+      ? (this.config.get('PROJECT_INSTRUCTIONS_MAX_LENGTH', { infer: true }) ??
+        TEXT_REFINEMENT_LIMITS[dto.purpose])
+      : TEXT_REFINEMENT_LIMITS[dto.purpose];
+    const draftLength = typeof dto.text === 'string' ? [...dto.text].length : 0;
+    if (!limit || !draftLength || !dto.text.trim() || draftLength > limit) {
       throw new BadRequestException(
         'Invalid text for the selected refinement purpose',
       );
@@ -128,7 +128,8 @@ export class TextRefinementService {
       [TextRefinementPurpose.PromptDescription]: PROMPT_DESCRIPTION_PROMPT,
       [TextRefinementPurpose.PromptInstructions]: PROMPT_INSTRUCTIONS_PROMPT,
       [TextRefinementPurpose.ProjectDescription]: PROJECT_DESCRIPTION_PROMPT,
-      [TextRefinementPurpose.ProjectInstructions]: PROJECT_INSTRUCTIONS_PROMPT,
+      [TextRefinementPurpose.ProjectInstructions]:
+        projectInstructionsPrompt(limit),
     }[dto.purpose];
     const promptKey = {
       [TextRefinementPurpose.SkillDescription]:
@@ -159,36 +160,51 @@ export class TextRefinementService {
       defaultPrompt,
     );
 
-    try {
-      const result = await runWithDeadline(
+    const draft = wrapRefinementDraft(dto.text);
+    const requestRewrite = async (signal: AbortSignal, guidance: string) => {
+      const result = await callDialModel(this.dialClient, {
+        model,
+        messages: [
+          { role: 'system', content: prompt },
+          { role: 'user', content: guidance + draft },
+        ],
+        token: user.at,
+        budget,
         signal,
-        30_000,
-        'Text refinement is unavailable',
-        (deadlineSignal) =>
-          callDialModel(this.dialClient, {
-            model,
-            messages: [
-              { role: 'system', content: prompt },
-              { role: 'user', content: wrapRefinementDraft(dto.text) },
-            ],
-            token: user.at,
-            budget,
-            signal: deadlineSignal,
-          }),
-      );
+      });
       assertUpstreamCompletion(result, 'Text refinement');
       const { finishReason, content } = readFirstChoice(result.data);
       const text =
-        typeof content === 'string' ? unwrapRefinementDraft(content) : content;
-      if (
-        finishReason !== 'stop' ||
-        typeof text !== 'string' ||
-        !text.trim() ||
-        [...text].length > limit
-      ) {
+        typeof content === 'string' ? unwrapRefinementDraft(content) : '';
+      if (finishReason === 'length') return undefined;
+      if (finishReason !== 'stop' || !text.trim())
         throw new BadGatewayException('Invalid text refinement response');
-      }
-      return { text };
+      return [...text].length > limit ? undefined : text;
+    };
+
+    try {
+      return await runWithDeadline(
+        signal,
+        isProject ? 120_000 : 30_000,
+        'Text refinement is unavailable',
+        async (deadlineSignal) => {
+          const guidance =
+            isProject && draftLength >= limit * 0.8
+              ? `The draft contains ${draftLength} Unicode code points. Keep the complete rewrite shorter than the draft and within ${limit} code points.\n`
+              : '';
+          let text = await requestRewrite(deadlineSignal, guidance);
+          if (text === undefined && isProject) {
+            deadlineSignal.throwIfAborted();
+            text = await requestRewrite(
+              deadlineSignal,
+              `The previous rewrite was too long. Condense the entire draft to at most ${Math.max(1, Math.floor(limit * 0.9))} Unicode code points. Preserve all requirements and return a complete rewrite.\n`,
+            );
+          }
+          if (text === undefined)
+            throw new BadGatewayException('Invalid text refinement response');
+          return { text };
+        },
+      );
     } catch (error) {
       /* Never pass SDK errors or response bodies to logging: they can contain the draft. */
       const status = error instanceof HttpException ? error.getStatus() : 503;

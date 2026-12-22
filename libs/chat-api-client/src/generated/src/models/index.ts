@@ -1946,6 +1946,12 @@ export interface ClientConfigDto {
    */
   projectContextMaxFiles?: number;
   /**
+   * Maximum Unicode code points in project instructions for saving and refinement.
+   * @type {number}
+   * @memberof ClientConfigDto
+   */
+  projectInstructionsMaxLength?: number;
+  /**
    * Maximum bytes per skill file, including SKILL.md.
    * @type {number}
    * @memberof ClientConfigDto
@@ -9235,7 +9241,7 @@ export interface RefineTextRequestDto {
    */
   purpose: TextRefinementPurpose;
   /**
-   * Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt/project Instructions 32000.
+   * Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt Instructions 32000, project Instructions use projectInstructionsMaxLength (default 32000, maximum 100000).
    * @type {string}
    * @memberof RefineTextRequestDto
    */

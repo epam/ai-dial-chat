@@ -55,6 +55,16 @@ export class ClientConfigDto {
   @ApiPropertyOptional({
     type: Number,
     minimum: 1,
+    maximum: 100000,
+    description:
+      'Maximum Unicode code points in project instructions for saving and refinement.',
+    example: 32000,
+  })
+  projectInstructionsMaxLength?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
     description: 'Maximum bytes per skill file, including SKILL.md.',
   })
   skillFileUploadMaxBytes?: number;
