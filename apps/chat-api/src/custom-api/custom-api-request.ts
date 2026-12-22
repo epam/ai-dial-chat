@@ -1,5 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
-import type { Request } from 'express';
+import {
+  getRequestBody,
+  getRequestQuery,
+  isJsonRequest,
+  type HttpRequest,
+} from '../http';
 import {
   CustomApiBody,
   CustomApiOperation,
@@ -28,10 +33,10 @@ export interface CustomApiRequestInput {
  * any `Transfer-Encoding`, which covers content types no body parser reads)
  * or carries a parsed body beyond Express's default empty `{}`.
  */
-export const hasNonEmptyBody = (req: Request): boolean => {
+export const hasNonEmptyBody = (req: HttpRequest): boolean => {
   if (req.headers?.['transfer-encoding'] != null) return true;
   if (Number(req.headers?.['content-length'] ?? 0) > 0) return true;
-  const body: unknown = req.body;
+  const body: unknown = getRequestBody(req);
   if (body == null) return false;
   if (typeof body === 'object') return Object.keys(body).length > 0;
   return true;
@@ -89,7 +94,7 @@ const parseQuery = (
  * depth. Every other operation keeps refusing any payload.
  */
 const parseBody = (
-  req: Request,
+  req: HttpRequest,
   operation: CustomApiOperation,
 ): string | undefined => {
   if (operation.body !== CustomApiBody.Json) {
@@ -98,8 +103,8 @@ const parseBody = (
     }
     return undefined;
   }
-  const body: unknown = req.body;
-  if (!req.is('application/json') || body == null || typeof body !== 'object') {
+  const body: unknown = getRequestBody(req);
+  if (!isJsonRequest(req) || body == null || typeof body !== 'object') {
     throw new BadRequestException(
       'This operation requires a JSON object or array body',
     );
@@ -121,10 +126,10 @@ const parseBody = (
 
 /** Validates the caller's query and body against the operation; throws 400 before any dispatch. */
 export const parseCustomApiRequest = (
-  req: Request,
+  req: HttpRequest,
   operation: CustomApiOperation,
 ): CustomApiRequestInput => {
-  const query = parseQuery(req.query, operation.query);
+  const query = parseQuery(getRequestQuery(req), operation.query);
   const body = parseBody(req, operation);
   return body === undefined ? { query } : { query, body };
 };

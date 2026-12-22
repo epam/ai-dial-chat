@@ -1,18 +1,6 @@
-import type {
-  DefaultBudgetResponseDto,
-  UserBudgetsResponseDto,
-} from '@epam/ai-dial-chat-api-client';
+import type { UserBudgetsResponseDto } from '@epam/ai-dial-chat-api-client';
 import { userApi } from './api-client';
 
-/** The DIAL Core budgets (packages) the current user holds, with the user's default pick. */
+/** The DIAL Core budgets (packages) the current user holds, with DIAL Core's default budget. */
 export const getUserBudgets = (): Promise<UserBudgetsResponseDto> =>
   userApi.getUserBudgets();
-
-/**
- * Saves the pick as the user's DIAL Core default budget.
- * @param budget - the `budget` id of the package, or `null` to clear the default
- */
-export const putUserDefaultBudget = (
-  budget: string | null,
-): Promise<DefaultBudgetResponseDto> =>
-  userApi.putUserDefaultBudget({ updateDefaultBudgetRequestDto: { budget } });

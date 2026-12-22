@@ -2,7 +2,6 @@ import { EventEmitter } from 'node:events';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
-import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { AuthSource } from '../../auth/auth-source.enum';
@@ -17,6 +16,7 @@ import {
   ConversationGenerationService,
 } from '../../conversations/generation/conversation-generation.service';
 import { ConversationCompletionsResponder } from '../../conversations/streaming/conversation-completions.responder';
+import type { HttpRequest, HttpResponse } from '../../http';
 import {
   initializeRuntimeMetrics,
   SseSubscriptionKind,
@@ -68,7 +68,7 @@ const OWNER_KEY = 'c:test-session';
 const request = {
   user: { at: 'test-token', bucket: 'test-bucket', sid: 'test-session' },
   authSource: AuthSource.Cookie,
-} as unknown as Request;
+} as unknown as HttpRequest;
 
 describe('SSE subscription metrics', () => {
   let module: TestingModule;
@@ -154,12 +154,12 @@ describe('SSE subscription metrics', () => {
       kind === SseSubscriptionKind.ClientChannel
         ? clientChannel.subscribe(
             request,
-            response as unknown as Response,
+            response as unknown as HttpResponse,
             undefined,
           )
         : watchController.watchConversation(
             request,
-            response as unknown as Response,
+            response as unknown as HttpResponse,
             {
               path: 'test-path',
             },
@@ -262,7 +262,7 @@ describe('SSE subscription metrics', () => {
     const invoke = () =>
       generationController.attachToGeneration(
         request,
-        response as unknown as Response,
+        response as unknown as HttpResponse,
         {
           path: 'test-path',
         },
@@ -378,7 +378,7 @@ describe('SSE subscription metrics', () => {
         service.register(OWNER_KEY, 'test-path', 'test-generation');
         await generationModule
           .get(ConversationGenerationController)
-          .attachToGeneration(request, response as unknown as Response, {
+          .attachToGeneration(request, response as unknown as HttpResponse, {
             path: 'test-path',
           });
         expect(

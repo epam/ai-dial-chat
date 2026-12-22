@@ -735,11 +735,7 @@ describe('AuthController (integration)', () => {
         await callbackWithTx(txCookie).expect(302);
 
         expect(MOCK_CLIENT.callbackParams).toHaveBeenCalledTimes(1);
-        const [incoming] = MOCK_CLIENT.callbackParams.mock.calls[0] as [
-          { url: string; method: string },
-        ];
-        expect(incoming.method).toBe('GET');
-        expect(incoming.url).toBe(
+        expect(MOCK_CLIENT.callbackParams).toHaveBeenCalledWith(
           '/api/v1/auth/callback/keycloak?code=code&state=char-state',
         );
         expect(MOCK_CLIENT.callback).toHaveBeenCalledWith(

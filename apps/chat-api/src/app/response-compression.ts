@@ -18,7 +18,7 @@ export const RESPONSE_COMPRESSION_THRESHOLD_BYTES = 1024;
 
 /**
  * Whether `res` is a JSON body worth compressing. A proxied DIAL Core file
- * (marked by `pipeWebBody`) passes through even when it is a `.json` file,
+ * (marked by `pipeResponseBody`) passes through even when it is a `.json` file,
  * keeping its upstream bytes and `Content-Length`. A ranged response is left
  * alone because compressing it would invalidate its `Content-Range`. A body
  * the handler already encoded (the celebration assets) is skipped by

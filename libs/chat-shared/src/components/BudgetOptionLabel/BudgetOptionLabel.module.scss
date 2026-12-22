@@ -1,0 +1,17 @@
+.title {
+  color: var(--bol-title, var(--text-primary, #161b2d));
+}
+
+/* The hex is darker than the kit's secondary fallback so it keeps the 7:1 contrast of WCAG AAA. */
+.costObject {
+  color: var(--bol-cost-object, var(--text-secondary, #434f63));
+}
+
+.neutralIcon {
+  color: var(--bol-neutral-icon, var(--text-primary, #161b2d));
+}
+
+.tintedIcon {
+  background: var(--bol-icon-bg, var(--bg-layer-sunken, #eef1f7));
+  color: var(--bol-icon-fg, var(--text-primary, #161b2d));
+}

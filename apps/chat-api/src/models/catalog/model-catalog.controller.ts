@@ -1,7 +1,7 @@
 import { Controller, Get, HttpStatus, Param, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
 import { ApiDialCoreErrors } from '../../common/dial/api-dial-core-errors.decorator';
+import { setResponseHeader, type HttpResponse } from '../../http';
 import { GetModelDto } from '../dto/get-model.dto';
 import {
   ModelCatalogEntryDto,
@@ -14,8 +14,8 @@ const CATALOG_CACHE_CONTROL = 'private, max-age=300';
 /* `@Header()` would also stamp error responses, letting a browser keep a
  * transient 404/503 for the full max-age, so the header is set only once the
  * catalog has resolved. */
-const setCatalogCacheControl = (res: Response): void => {
-  res.setHeader('Cache-Control', CATALOG_CACHE_CONTROL);
+const setCatalogCacheControl = (res: HttpResponse): void => {
+  setResponseHeader(res, 'Cache-Control', CATALOG_CACHE_CONTROL);
 };
 
 @ApiTags('models')
@@ -56,7 +56,7 @@ export class ModelCatalogController {
       'DIAL Core rejected the catalog key, or is unreachable or timed out',
   })
   async listModelCatalog(
-    @Res({ passthrough: true }) res: Response,
+    @Res({ passthrough: true }) res: HttpResponse,
   ): Promise<ModelCatalogListResponseDto> {
     const catalog = await this.modelCatalogService.listCatalog();
     setCatalogCacheControl(res);
@@ -98,7 +98,7 @@ export class ModelCatalogController {
   })
   async getModelCatalogEntry(
     @Param() dto: GetModelDto,
-    @Res({ passthrough: true }) res: Response,
+    @Res({ passthrough: true }) res: HttpResponse,
   ): Promise<ModelCatalogEntryDto> {
     const entry = await this.modelCatalogService.getCatalogEntry(dto.modelName);
     setCatalogCacheControl(res);

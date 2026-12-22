@@ -37,6 +37,7 @@ import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { createScheduledTask } from '../../hooks/scheduled-tasks/scheduled-task-requests';
+import { useScheduledTaskBudgetField } from '../../hooks/scheduled-tasks/useScheduledTaskBudgetField';
 import { useScheduledTaskFormLabels } from '../../hooks/scheduled-tasks/useScheduledTaskFormLabels';
 import { useScheduledTaskSkillSupport } from '../../hooks/scheduled-tasks/useScheduledTaskSkillSupport';
 import { useScheduledTaskSubmit } from '../../hooks/scheduled-tasks/useScheduledTaskSubmit';
@@ -72,11 +73,14 @@ const ScheduledTaskCreatePage: FC = () => {
   const markdownEditorTheme: EditorThemes = toEditorTheme(colorScheme);
 
   const { browserTimezone, timezone } = useScheduledTaskTimezone();
+  const budget = useScheduledTaskBudgetField();
+  const hasBudgetField = budget != null;
   /* A new task starts in the viewer's own zone; the guard below compares against the same start. */
   const startValues = useMemo<ScheduledTaskCreateFormValues>(
     () => ({
       ...SCHEDULED_TASK_CREATE_DEFAULT_VALUES,
       timezone: browserTimezone,
+      budget: null,
     }),
     [browserTimezone],
   );
@@ -153,16 +157,20 @@ const ScheduledTaskCreatePage: FC = () => {
 
   /** Prepares the create body from the current values; `null` when validation fails (field errors already applied). */
   const prepareCreateBody = useCallback(() => {
-    const prepared = prepareScheduledTaskCreateBody(values, {
-      now: new Date(),
-      isSkillsSupported,
-    });
+    /* Without the Budget field the body carries no `budget`; an untouched field is Default. */
+    const prepared = prepareScheduledTaskCreateBody(
+      {
+        ...values,
+        budget: hasBudgetField ? (values.budget ?? null) : undefined,
+      },
+      { now: new Date(), isSkillsSupported },
+    );
     if (!prepared.ok) {
       setErrors(mapScheduledTaskValidationErrors(prepared.errors, t));
       return null;
     }
     return prepared.body;
-  }, [values, isSkillsSupported, t]);
+  }, [values, hasBudgetField, isSkillsSupported, t]);
 
   /** Runs the normal create success path (success toast + navigation back to the task list). */
   const handleCreateSuccess = useCallback(() => {
@@ -209,6 +217,7 @@ const ScheduledTaskCreatePage: FC = () => {
       onRefineInstructions={onRefineInstructions}
       labels={labels}
       timezone={timezone}
+      budget={budget}
       values={values}
       errors={effectiveErrors}
       skillSelector={

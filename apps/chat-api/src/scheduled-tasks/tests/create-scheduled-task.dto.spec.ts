@@ -98,3 +98,29 @@ describe('scheduled-task timezone', () => {
     ).toEqual([]);
   });
 });
+
+describe('scheduled-task budget', () => {
+  it.each([undefined, null, 'PRJ/team-a', 'ORG/personal', 'A.b-c/d_e:f@1'])(
+    'accepts omitted, null or a valid budget id %j',
+    async (budget) => {
+      expect(await invalidProperties({ ...BASE_BODY, budget })).toEqual([]);
+    },
+  );
+
+  it.each([
+    'a/b/c',
+    7,
+    '%/x',
+    'PRJ/team%20a',
+    'PRJ',
+    '',
+    'PRJ/ team',
+    `${'a'.repeat(128)}/${'b'.repeat(128)}`,
+    {},
+    ['PRJ/team-a'],
+  ])('rejects malformed budget %j', async (budget) => {
+    expect(await invalidProperties({ ...BASE_BODY, budget })).toEqual([
+      'budget',
+    ]);
+  });
+});

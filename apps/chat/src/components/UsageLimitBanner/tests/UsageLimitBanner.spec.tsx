@@ -283,7 +283,7 @@ describe('UsageLimitBanner', () => {
     await settle();
     const slot = screen.getByRole('region', { name: 'Usage notice' });
     expect(within(slot).getByRole('status').textContent).toBe('');
-    // eslint-disable-next-line testing-library/no-node-access -- verifies that the input does not wrap an empty live region in a margin-bearing element
+
     expect(slot.parentElement?.classList.contains('mb-2')).toBe(false);
     expect(UsageLimitBannerView).not.toHaveBeenCalled();
   });
@@ -396,7 +396,7 @@ describe('UsageLimitBanner', () => {
       await renderBanner(DEPLOYMENT_ID);
 
       expect(bannerText()).toBe(
-        'Select a package in Settings to send messages.',
+        'Select a budget in Settings to send messages.',
       );
     });
 
@@ -420,7 +420,7 @@ describe('UsageLimitBanner', () => {
       budgetsState.selectedBudget = 'ORG/personal';
       await renderBanner(DEPLOYMENT_ID);
 
-      expect(screen.getByText('Monthly package limit 90% used.')).toBeTruthy();
+      expect(screen.getByText('Monthly budget limit 90% used.')).toBeTruthy();
       expect(screen.getByText('Resets on Nov 1.')).toBeTruthy();
     });
 
@@ -433,7 +433,7 @@ describe('UsageLimitBanner', () => {
 
       await remountBanner(rerender, 'claude');
 
-      expect(screen.getByText('Monthly package limit 97% used.')).toBeTruthy();
+      expect(screen.getByText('Monthly budget limit 97% used.')).toBeTruthy();
     });
 
     it('adds no package row in shadow mode', async () => {

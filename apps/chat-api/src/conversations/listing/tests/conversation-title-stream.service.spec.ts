@@ -5,9 +5,10 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSseSink, SSE_DRAIN_TIMEOUT_MS } from '../../../common/utils/sse';
+import { SSE_DRAIN_TIMEOUT_MS } from '../../../common/utils/sse';
+import type { HttpResponse } from '../../../http';
+import { createSseSink } from '../../../http';
 import {
   ConversationTitleResultOutcome,
   recordConversationTitleFirstResult,
@@ -107,7 +108,7 @@ describe('ConversationTitleStreamService', () => {
     const done = service.streamTitles(
       admission,
       'token',
-      createSseSink(res as unknown as Response),
+      createSseSink(res as unknown as HttpResponse),
     );
     return { done, release };
   };
@@ -489,7 +490,7 @@ describe('ConversationTitleStreamService', () => {
       const done = service.streamTitles(
         admission,
         'token',
-        createSseSink(res as unknown as Response),
+        createSseSink(res as unknown as HttpResponse),
       );
       await flush();
       res.emit('close');

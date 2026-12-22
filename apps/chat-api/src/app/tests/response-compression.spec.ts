@@ -4,7 +4,8 @@ import type { AddressInfo } from 'net';
 import { gunzipSync } from 'zlib';
 import express, { type Express } from 'express';
 import { describe, expect, it } from 'vitest';
-import { pipeWebBody } from '../../common/utils/stream';
+import { pipeResponseBody } from '../../http';
+import { toHttpResponse } from '../../http/express/express-bridge';
 import {
   createResponseCompressionMiddleware,
   RESPONSE_COMPRESSION_THRESHOLD_BYTES,
@@ -51,11 +52,14 @@ const createTestApp = (): Express => {
     res.type('application/json').send(body);
   });
   /* The shape of GET /api/v1/files/download: DIAL Core's headers copied,
-     then the web body piped through `pipeWebBody`. */
+     then the web body piped through `pipeResponseBody`. */
   app.get('/proxied-json-file', async (_req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Length', String(PROXIED_JSON_FILE.length));
-    await pipeWebBody(new Blob([PROXIED_JSON_FILE]).stream(), res);
+    await pipeResponseBody(
+      toHttpResponse(res),
+      new Blob([PROXIED_JSON_FILE]).stream(),
+    );
   });
   app.get('/encoded-json', (_req, res) => {
     res.setHeader('Content-Encoding', 'gzip');

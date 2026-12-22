@@ -475,6 +475,33 @@ describe('FilesController — html-preview-frame', () => {
     expect(res.text).toContain(HTML_PREVIEW_FRAME_RENDER_MESSAGE);
   });
 
+  it('serves the complete document body with Content-Type, Content-Length, ETag and a 304 on revalidation', async () => {
+    app = await buildApp({}, { useHelmet: true });
+
+    const first = await request(app.getHttpServer())
+      .get('/api/v1/files/html-preview-frame')
+      .expect(200);
+
+    expect(first.text).toBe(HTML_PREVIEW_FRAME_DOCUMENT);
+    expect(first.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(first.headers['content-length']).toBe(
+      String(Buffer.byteLength(HTML_PREVIEW_FRAME_DOCUMENT)),
+    );
+    expect(first.headers['etag']).toBeTruthy();
+
+    const second = await request(app.getHttpServer())
+      .get('/api/v1/files/html-preview-frame')
+      .set('If-None-Match', first.headers['etag'])
+      .expect(304);
+
+    expect(second.headers['etag']).toBe(first.headers['etag']);
+    expect(second.headers['cache-control']).toBe('no-cache');
+    expect(second.headers['content-security-policy']).toBe(
+      createHtmlPreviewCspHeader([]),
+    );
+    expect(second.text).toBe('');
+  });
+
   it('allows the configured iframe origins as frame ancestors', async () => {
     const allowedIframeOrigins = ['https://host.example.com'];
     app = await buildApp({}, { allowedIframeOrigins });

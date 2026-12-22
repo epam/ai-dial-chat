@@ -8,12 +8,16 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import {
   getJobTitleClaim,
   type SessionUser,
 } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import {
+  setResponseHeader,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import { DeploymentLimitsResponseDto } from '../openapi/openapi-response.dto';
 import { DeploymentsService } from './deployments.service';
 import { DeploymentConfigurationDto } from './dto/deployment-configuration.dto';
@@ -65,11 +69,11 @@ export class DeploymentsController {
   })
   listDeployments(
     @Query() query: DeploymentsQueryDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
   ) {
     const { sub, at, bucket, claims } = req.user as SessionUser;
-    res.setHeader('Cache-Control', 'private, no-store');
+    setResponseHeader(res, 'Cache-Control', 'private, no-store');
     return this.deploymentsService.listDeployments(
       sub,
       at,
@@ -102,7 +106,7 @@ export class DeploymentsController {
   })
   @ApiResponse({ status: 503, description: 'DIAL Core is unreachable' })
   getDeploymentConfiguration(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetDeploymentDto,
   ) {
     const { at, sub } = req.user as SessionUser;
@@ -151,7 +155,10 @@ export class DeploymentsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  getDeploymentLimits(@Req() req: Request, @Param() params: GetDeploymentDto) {
+  getDeploymentLimits(
+    @Req() req: HttpRequest,
+    @Param() params: GetDeploymentDto,
+  ) {
     const { at } = req.user as SessionUser;
     return this.deploymentsService.getDeploymentLimits(params.deployment, at);
   }
@@ -196,7 +203,10 @@ export class DeploymentsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  getDeploymentUsage(@Req() req: Request, @Param() params: GetDeploymentDto) {
+  getDeploymentUsage(
+    @Req() req: HttpRequest,
+    @Param() params: GetDeploymentDto,
+  ) {
     const { at } = req.user as SessionUser;
     return this.deploymentsService.getDeploymentUsage(params.deployment, at);
   }
@@ -231,7 +241,10 @@ export class DeploymentsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  getDeploymentDetails(@Req() req: Request, @Param() params: GetDeploymentDto) {
+  getDeploymentDetails(
+    @Req() req: HttpRequest,
+    @Param() params: GetDeploymentDto,
+  ) {
     const { sub, at } = req.user as SessionUser;
     return this.deploymentsService.getDeploymentDetails(
       sub,

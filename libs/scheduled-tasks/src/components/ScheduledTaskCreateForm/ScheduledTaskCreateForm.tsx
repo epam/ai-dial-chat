@@ -75,6 +75,7 @@ import {
   wallClockToLocalDate,
 } from '../../utils/zoned-wall-clock';
 import { ScheduledTaskBoundaryField } from '../ScheduledTaskBoundaryField/ScheduledTaskBoundaryField';
+import { ScheduledTaskBudgetField } from '../ScheduledTaskBudgetField/ScheduledTaskBudgetField';
 import { ScheduledTaskRunAtField } from '../ScheduledTaskRunAtField/ScheduledTaskRunAtField';
 import {
   buildTimezoneCssVars,
@@ -105,6 +106,7 @@ const MarkdownEditor = lazy(async () => {
 export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
   labels,
   timezone: timezoneProps,
+  budget: budgetProps,
   values,
   initialValues,
   errors,
@@ -779,6 +781,17 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
                 </>
               )}
             </div>
+
+            {budgetProps && (
+              <ScheduledTaskBudgetField
+                id="scheduled-task-budget"
+                budget={budgetProps}
+                value={values.budget}
+                onChange={(value) => onFieldChange('budget', value)}
+                error={errors.budget}
+                disabled={isSubmitting}
+              />
+            )}
           </div>
         }
       >

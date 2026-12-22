@@ -144,6 +144,16 @@ describe('useScheduledTaskSubmit', () => {
     );
   });
 
+  it('hands what the save resolved with to the success path', async () => {
+    const saved = { id: 'task_1', repauseFailed: true };
+    saveMock.mockResolvedValue(saved);
+    render(<Harness />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    await waitFor(() => expect(onSuccessMock).toHaveBeenCalledWith(saved));
+  });
+
   it('submits the prepared body and runs the success path once', async () => {
     saveMock.mockResolvedValue(undefined);
     render(<Harness />);
