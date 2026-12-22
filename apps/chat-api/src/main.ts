@@ -5,17 +5,11 @@
  * `optimization: false` preserving import order — see `openspec/changes/archive/2026-08-05-add-observability-support/design.md` Risks if that ever changes.
  */
 import './telemetry/otel-sdk';
-import {
-  BadRequestException,
-  Logger,
-  ValidationPipe,
-  VersioningType,
-} from '@nestjs/common';
+import { Logger, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
-import type { ValidationError } from 'class-validator';
 import { useContainer } from 'class-validator';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
@@ -26,6 +20,7 @@ import { createResponseCompressionMiddleware } from './app/response-compression'
 import { createFrontendMiddleware } from './app/static-assets';
 import { clearLegacyCookies } from './auth/cookies/cookie-options';
 import { TraceparentErrorFilter } from './common/filters/traceparent-error.filter';
+import { createGlobalValidationPipe } from './common/pipes/global-validation.pipe';
 import { configureHttpServerTimeouts } from './common/utils/http-server-timeouts';
 import {
   describeErrorForLog,
@@ -44,29 +39,6 @@ import { attachHttpLifecycleListener } from './telemetry/http-lifecycle-listener
 import { NestOtelLogger } from './telemetry/nestjs-otel-logger';
 import { createRequestTimingMiddleware } from './telemetry/request-timing';
 import { traceparentMiddleware } from './telemetry/traceparent.middleware';
-
-const validationLogger = new Logger('ValidationPipe');
-
-/*
- * Flattens nested `ValidationError`s into `{ property, constraints }` pairs
- * for debug logging. Deliberately never includes `.value` — class-validator
- * attaches the raw submitted value to each error, and some validated DTOs
- * carry secrets (e.g. `apiKey`, OAuth `code`), which must never reach logs.
- */
-const flattenValidationErrors = (
-  errors: ValidationError[],
-  prefix = '',
-): Array<{ property: string; constraints?: Record<string, string> }> =>
-  errors.flatMap((error) => {
-    const property = prefix ? `${prefix}.${error.property}` : error.property;
-    const own = error.constraints
-      ? [{ property, constraints: error.constraints }]
-      : [];
-    const nested = error.children?.length
-      ? flattenValidationErrors(error.children, property)
-      : [];
-    return [...own, ...nested];
-  });
 
 async function bootstrap() {
   const runtimeEnvironment = process.env;
@@ -167,24 +139,7 @@ async function bootstrap() {
     next();
   });
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      exceptionFactory: (errors) => {
-        const flattened = flattenValidationErrors(errors);
-        validationLogger.warn(
-          `Request body validation failed: ${JSON.stringify(flattened)}`,
-        );
-        return new BadRequestException(
-          flattened.flatMap(({ constraints }) =>
-            Object.values(constraints ?? {}),
-          ),
-        );
-      },
-    }),
-  );
+  app.useGlobalPipes(createGlobalValidationPipe());
   const globalPrefix = configService.get('API_PREFIX', { infer: true });
 
   app.setGlobalPrefix(globalPrefix);
