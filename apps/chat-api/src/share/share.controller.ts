@@ -10,10 +10,10 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import { ConversationModelHiddenErrorDto } from '../conversations/dto/conversation-model-hidden-error.dto';
+import { type HttpRequest } from '../http';
 import { AcceptInvitationErrorDto } from './dto/accept-invitation-error.dto';
 import { AcceptInvitationQueryDto } from './dto/accept-invitation-query.dto';
 import { AcceptInvitationResponseDto } from './dto/accept-invitation-response.dto';
@@ -92,7 +92,7 @@ export class ShareController {
     description: 'DIAL Core is unavailable or timed out',
   })
   createShareLink(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() body: CreateShareLinkDto,
   ): Promise<ShareLinkResponseDto> {
     const { at, bucket, sub } = req.user as SessionUser;
@@ -140,7 +140,7 @@ export class ShareController {
     description: 'DIAL Core is unavailable or timed out',
   })
   acceptInvitation(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { invitationId }: GetInvitationDto,
     @Query() { itemId }: AcceptInvitationQueryDto,
   ): Promise<AcceptInvitationResponseDto> {
@@ -188,7 +188,7 @@ export class ShareController {
     description: 'DIAL Core is unavailable or timed out',
   })
   async deleteInvitation(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { invitationId }: GetInvitationDto,
   ): Promise<void> {
     const { at } = req.user as SessionUser;
@@ -236,7 +236,7 @@ export class ShareController {
     description: 'DIAL Core is unavailable or timed out',
   })
   discardSharedCatalogItem(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() body: DiscardSharedCatalogItemDto,
   ): Promise<DiscardSharedCatalogItemResponseDto> {
     const { at, sub } = req.user as SessionUser;
@@ -276,7 +276,7 @@ export class ShareController {
     description: 'DIAL Core is unavailable or timed out',
   })
   getShareRecipientsCount(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() { itemId }: GetShareRecipientsDto,
   ): Promise<ShareRecipientsResponseDto> {
     const { at } = req.user as SessionUser;
@@ -322,7 +322,7 @@ export class ShareController {
     description: 'DIAL Core is unavailable or timed out',
   })
   revokeSharedAccess(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() body: RevokeSharedAccessDto,
   ): Promise<RevokeSharedAccessResponseDto> {
     const { at, sub, bucket } = req.user as SessionUser;

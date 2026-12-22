@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Response } from 'express';
 import { extractDialErrorMessage } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import {
@@ -7,6 +6,7 @@ import {
   buildConversationIdHeaders,
   buildJobTitleHeaders,
 } from '../../common/utils/header-value';
+import type { SseSink } from '../../common/utils/sse';
 import { StringUtils } from '../../common/utils/string-utils';
 import { DialClientService } from '../../dial/dial-client.service';
 import { ConversationResponseDto } from '../../openapi/openapi-response.dto';
@@ -564,7 +564,7 @@ export class ResponsesAdapter {
     requestBody: ResponsesApiRequestBody,
     token: string,
     signal: AbortSignal,
-    res: Response,
+    sink: SseSink,
     initialAssembledMessage: ConversationMessageDto,
     context: ResponsesRequestContext = {},
     timing?: GenerationRelayTiming,
@@ -581,7 +581,7 @@ export class ResponsesAdapter {
     );
     let next = await iterator.next();
     while (!next.done) {
-      res.write(next.value);
+      sink.write(next.value);
       next = await iterator.next();
     }
     return next.value;

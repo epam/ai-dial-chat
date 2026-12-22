@@ -1,13 +1,16 @@
 import { Writable } from 'node:stream';
 import type { Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
+import { SSE_INIT_PAYLOAD, SseDrainResult } from '../../../common/utils/sse';
+import { toHttpResponse } from '../express-bridge';
 import {
   releaseSseResponse,
-  SSE_INIT_PAYLOAD,
   startSseResponse,
   waitForDrain,
   writeSseChunk,
-} from '../sse';
+  createSseSink,
+} from '../express-sse-sink';
+import { FakeHttpResponse } from './fake-http-response';
 
 /**
  * A real Node `Writable` with a tiny `highWaterMark` and a `write` that
@@ -124,7 +127,7 @@ describe('waitForDrain', () => {
     const pending = waitForDrain(res, new AbortController().signal, 1000);
     flush();
 
-    await expect(pending).resolves.toBe('drained');
+    await expect(pending).resolves.toBe(SseDrainResult.Drained);
   });
 
   it('resolves "aborted" when the signal fires before drain or timeout', async () => {
@@ -136,7 +139,7 @@ describe('waitForDrain', () => {
     const pending = waitForDrain(res, controller.signal, 1000);
     controller.abort();
 
-    await expect(pending).resolves.toBe('aborted');
+    await expect(pending).resolves.toBe(SseDrainResult.Aborted);
   });
 
   it('resolves "timeout" when neither drain nor abort happens in time', async () => {
@@ -146,7 +149,7 @@ describe('waitForDrain', () => {
 
     const result = await waitForDrain(res, new AbortController().signal, 10);
 
-    expect(result).toBe('timeout');
+    expect(result).toBe(SseDrainResult.Timeout);
   });
 
   it('removes its drain/abort/timer listeners once settled', async () => {
@@ -266,5 +269,138 @@ describe('releaseSseResponse', () => {
     await expect(releaseSseResponse(res, 1000)).resolves.toBe(
       'already-terminal',
     );
+  });
+});
+
+const makeSink = (): {
+  res: FakeHttpResponse;
+  sink: ReturnType<typeof createSseSink>;
+} => {
+  const res = new FakeHttpResponse();
+  return { res, sink: createSseSink(res.asHttpResponse()) };
+};
+
+describe('createSseSink', () => {
+  it('starts the stream with the SSE headers and the init comment', () => {
+    const { res, sink } = makeSink();
+
+    sink.start();
+
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'Content-Type',
+      'text/event-stream',
+    );
+    expect(res.flushHeaders).toHaveBeenCalledOnce();
+    expect(res.chunks).toEqual([SSE_INIT_PAYLOAD]);
+  });
+
+  it('reports a write that needs a drain, and no write once the response ended', () => {
+    const { res, sink } = makeSink();
+
+    res.isWriteAccepted = false;
+    expect(sink.write('data: 1\n\n')).toEqual({
+      written: true,
+      needsDrain: true,
+    });
+
+    res.writableEnded = true;
+    expect(sink.write('data: 2\n\n')).toEqual({
+      written: false,
+      needsDrain: false,
+    });
+    expect(res.chunks).toEqual(['data: 1\n\n']);
+  });
+
+  it('lets a write error propagate', () => {
+    const { res, sink } = makeSink();
+    res.write = () => {
+      throw new Error('socket gone');
+    };
+
+    expect(() => sink.write('x')).toThrow('socket gone');
+  });
+
+  it('waits for the drain event', async () => {
+    const { res, sink } = makeSink();
+
+    const drained = sink.waitForDrain(new AbortController().signal, 1000);
+    res.emit('drain');
+
+    await expect(drained).resolves.toBe(SseDrainResult.Drained);
+  });
+
+  it('calls the close listener until it is unsubscribed', () => {
+    const { res, sink } = makeSink();
+    const listener = vi.fn();
+
+    const stopWatching = sink.onClose(listener);
+    res.emit('close');
+    stopWatching();
+    res.emit('close');
+
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  it('ends a finished stream and destroys an interrupted one, once', () => {
+    const finished = makeSink();
+    finished.sink.finish(false);
+    finished.sink.finish(false);
+    expect(finished.res.end).toHaveBeenCalledOnce();
+    expect(finished.res.destroy).not.toHaveBeenCalled();
+
+    const interrupted = makeSink();
+    interrupted.sink.finish(true);
+    interrupted.sink.finish(true);
+    expect(interrupted.res.destroy).toHaveBeenCalledOnce();
+    expect(interrupted.res.end).not.toHaveBeenCalled();
+  });
+
+  it('reads headersSent, isEnded, isDestroyed and bufferedBytes live from the response', () => {
+    const { res, sink } = makeSink();
+    expect([
+      sink.headersSent,
+      sink.isEnded,
+      sink.isDestroyed,
+      sink.bufferedBytes,
+    ]).toEqual([false, false, false, 0]);
+
+    res.headersSent = true;
+    res.writableEnded = true;
+    res.destroyed = true;
+    res.writableLength = 1024;
+
+    expect([
+      sink.headersSent,
+      sink.isEnded,
+      sink.isDestroyed,
+      sink.bufferedBytes,
+    ]).toEqual([true, true, true, 1024]);
+  });
+
+  it('releases through the bounded end-then-destroy path', async () => {
+    const { res, sink } = makeSink();
+
+    const outcome = sink.release(10);
+
+    await expect(outcome).resolves.toBe('destroyed');
+    expect(res.end).toHaveBeenCalledOnce();
+    expect(res.destroy).toHaveBeenCalledOnce();
+  });
+
+  it('releases an already finished response without touching it', async () => {
+    const { res, sink } = makeSink();
+    res.writableFinished = true;
+
+    await expect(sink.release(10)).resolves.toBe('already-terminal');
+    expect(res.end).not.toHaveBeenCalled();
+  });
+
+  it('is the sink of the response behind toHttpResponse', () => {
+    const res = new FakeHttpResponse();
+
+    const sink = createSseSink(toHttpResponse(res as never));
+    sink.start();
+
+    expect(res.flushHeaders).toHaveBeenCalledOnce();
   });
 });

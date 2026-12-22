@@ -7,8 +7,8 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
+import { type HttpRequest } from '../http';
 import { GetUserUsageSessionsQueryDto } from './dto/get-user-usage-sessions-query.dto';
 import { UserUsageSessionsResponseDto } from './dto/user-usage-sessions-response.dto';
 import { toBudgetRequest } from './queries/usage-history.queries';
@@ -85,7 +85,7 @@ export class UserUsageSessionsController {
     description: 'Not authenticated — valid session cookie required',
   })
   getUserUsageSessions(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: GetUserUsageSessionsQueryDto,
   ): Promise<UserUsageSessionsResponseDto> {
     const { at } = req.user as SessionUser;
