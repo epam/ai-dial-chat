@@ -2741,21 +2741,21 @@ and use an inline row from 768px; identity and actions follow document direction
 
 Consent labels and their English defaults are:
 
-| Label                          | Default                                                         |
-| ------------------------------ | --------------------------------------------------------------- |
-| `consentTitle(name)`           | `{{name}} wants access to your data`                            |
-| `multipleRequestsTitle(count)` | `{{count}} requests need your answer`                           |
+| Label                          | Default                                                               |
+| ------------------------------ | --------------------------------------------------------------------- |
+| `consentTitle(name)`           | `{{name}} wants access to your data`                                  |
+| `multipleRequestsTitle(count)` | `{{count}} requests need your answer`                                 |
 | `permissionsDescription`       | The application will have access to your AI Factory Files, including: |
-| `projectFilesPermission`       | Files within the project                                        |
-| `personalChatFilesPermission`  | Files uploaded or generated in chats outside of this project     |
-| `allow`, `refuse`              | Allow, Decline                                                  |
-| `loadingLabel(name)`           | `Loading access details for {{name}}`                           |
-| `loadFailed`                   | Could not load access details. Try again.                       |
-| `reportFailed`                 | Could not confirm your answer. Try again.                       |
-| `grantFailed(name)`            | `Could not allow access for {{name}}. The request was refused.` |
-| `statusAllowed(name)`          | `Access allowed for {{name}}.`                                  |
-| `statusRefused(name)`          | `Access refused for {{name}}.`                                  |
-| `statusExpired(name)`          | `The request from {{name}} expired.`                            |
+| `projectFilesPermission`       | Files within the project                                              |
+| `personalChatFilesPermission`  | Files uploaded or generated in chats outside of this project          |
+| `allow`, `refuse`              | Allow, Decline                                                        |
+| `loadingLabel(name)`           | `Loading access details for {{name}}`                                 |
+| `loadFailed`                   | Could not load access details. Try again.                             |
+| `reportFailed`                 | Could not confirm your answer. Try again.                             |
+| `grantFailed(name)`            | `Could not allow access for {{name}}. The request was refused.`       |
+| `statusAllowed(name)`          | `Access allowed for {{name}}.`                                        |
+| `statusRefused(name)`          | `Access refused for {{name}}.`                                        |
+| `statusExpired(name)`          | `The request from {{name}} expired.`                                  |
 
 Retry reuses `labels.retry`. Outcome label functions let hosts build
 `statusMessage` from their consent announcements.

@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyViewedMark } from '../project-viewed-marks';
 import type { ProjectsApiClient } from '../projects-api-client';
 import {
-  PINNED_PROJECT_CHATS_LIMIT,
   usePinnedProjectChats,
   type PinnedProjectChatsOptions,
 } from '../use-pinned-project-chats';
@@ -160,12 +159,11 @@ describe('usePinnedProjectChats', () => {
             isTitlePending: false,
           })),
       }));
-      const { result } = renderPinned([P], { includeAllChats: true });
+      const { result } = renderPinned([P]);
       await loaded(result);
 
       expect(result.current.projects[0].chats).toHaveLength(105);
       expect(result.current.projects[0].chats[104].title).toBe('Resolved c105');
-      expect(result.current.projects[0].hasMore).toBe(false);
       expect(
         getProjectConversationTitles.mock.calls.map(
           ([, names]) => names.length,
@@ -173,98 +171,24 @@ describe('usePinnedProjectChats', () => {
       ).toEqual([100, 5]);
     });
 
-    it('keeps the first ten of twelve chats and reports more', async () => {
+    it('returns every chat without a legacy snapshot cap', async () => {
       listProjectConversations.mockResolvedValue({ items: chats(P, 12) });
       const { result } = renderPinned();
       await loaded(result);
 
       const [project] = result.current.projects;
-      expect(project.chats).toHaveLength(PINNED_PROJECT_CHATS_LIMIT);
+      expect(project.chats).toHaveLength(12);
       expect(project.chats.map(({ title }) => title)).toEqual(
-        chats(P, 10).map(({ title }) => title),
+        chats(P, 12).map(({ title }) => title),
       );
-      expect(project.hasMore).toBe(true);
     });
 
-    describe('active chat', () => {
-      it('lists the open chat past the newest ones in the last slot', async () => {
-        listProjectConversations.mockResolvedValue({ items: chats(P, 12) });
-        const { result } = renderPinned([P], {
-          activeConversationId: `${P}/.conversations/c12`,
-        });
-        await loaded(result);
-
-        const [project] = result.current.projects;
-        expect(project.chats).toHaveLength(PINNED_PROJECT_CHATS_LIMIT);
-        expect(project.chats.map(({ title }) => title)).toEqual([
-          ...chats(P, 9).map(({ title }) => title),
-          'Chat 12',
-        ]);
-        expect(project.hasMore).toBe(true);
-      });
-
-      it('leaves the list as it is when the open chat is among the newest', async () => {
-        listProjectConversations.mockResolvedValue({ items: chats(P, 12) });
-        const { result } = renderPinned([P], {
-          activeConversationId: `${P}/.conversations/c3`,
-        });
-        await loaded(result);
-
-        expect(result.current.projects[0].chats.map(({ id }) => id)).toEqual(
-          chats(P, 10).map(({ id }) => id),
-        );
-      });
-
-      it('follows the open chat without a new request', async () => {
-        listProjectConversations.mockResolvedValue({ items: chats(P, 12) });
-        const { result, rerender, initial } = renderPinned();
-        await loaded(result);
-        listProjectConversations.mockClear();
-
-        rerender({
-          projectIds: [P],
-          opts: { ...initial, activeConversationId: `${P}/.conversations/c11` },
-        });
-        expect(result.current.projects[0].chats[9].title).toBe('Chat 11');
-
-        rerender({ projectIds: [P], opts: initial });
-        expect(result.current.projects[0].chats[9].title).toBe('Chat 10');
-        expect(listProjectConversations).not.toHaveBeenCalled();
-      });
-
-      it('resolves the pending title of the open chat', async () => {
-        const items = chats(P, 12).map((item, index) =>
-          index === 11 ? { ...item, isTitlePending: true } : item,
-        );
-        listProjectConversations.mockResolvedValue({ items });
-        getProjectConversationTitles.mockResolvedValue({
-          items: [
-            { ...items[11], title: 'Resolved 12', isTitlePending: false },
-          ],
-        });
-        const { result } = renderPinned([P], {
-          activeConversationId: items[11].id,
-        });
-        await loaded(result);
-
-        await waitFor(() =>
-          expect(result.current.projects[0].chats[9].title).toBe('Resolved 12'),
-        );
-        expect(getProjectConversationTitles).toHaveBeenCalledWith(
-          P,
-          ['c12'],
-          expect.any(AbortSignal),
-        );
-      });
-    });
-
-    it('reports no more for exactly ten chats', async () => {
+    it('returns all chats when the list contains exactly ten', async () => {
       listProjectConversations.mockResolvedValue({ items: chats(P, 10) });
       const { result } = renderPinned();
       await loaded(result);
 
       expect(result.current.projects[0].chats).toHaveLength(10);
-      expect(result.current.projects[0].hasMore).toBe(false);
     });
 
     it('reads the details and the listing in parallel', async () => {
@@ -277,7 +201,7 @@ describe('usePinnedProjectChats', () => {
       listing.resolve({ items: [] });
     });
 
-    it('resolves the pending titles of the kept chats only', async () => {
+    it('resolves pending titles across the full listing', async () => {
       const items = chats(P, 12).map((item, index) =>
         index === 2 || index === 11 ? { ...item, isTitlePending: true } : item,
       );
@@ -291,7 +215,7 @@ describe('usePinnedProjectChats', () => {
       expect(getProjectConversationTitles).toHaveBeenCalledOnce();
       expect(getProjectConversationTitles).toHaveBeenCalledWith(
         P,
-        ['c3'],
+        ['c3', 'c12'],
         expect.any(AbortSignal),
       );
       expect(result.current.projects[0].chats[2].title).toBe('Resolved 3');
@@ -381,7 +305,6 @@ describe('usePinnedProjectChats', () => {
       await loaded(result);
 
       expect(result.current.projects[0].chats).toEqual([]);
-      expect(result.current.projects[0].hasMore).toBe(false);
     });
 
     it('sends nothing and returns nothing while disabled', () => {
@@ -775,9 +698,7 @@ describe('usePinnedProjectChats', () => {
         index === 11 ? { ...item, isUnread: true } : item,
       );
       listProjectConversations.mockResolvedValue({ items });
-      const { result } = renderPinned([P], {
-        activeConversationId: items[11].id,
-      });
+      const { result } = renderPinned([P]);
       await waitFor(() => expect(watchProjects).toHaveBeenCalledOnce());
       act(() => result.current.markViewed(items[11].id));
       listProjectConversations.mockResolvedValue({

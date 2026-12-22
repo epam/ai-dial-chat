@@ -16,11 +16,9 @@ export interface PinnedProjectGroup {
   source?: FilterTab;
   /** The chats listed under the project, in display order. */
   conversations: ConversationItem[];
-  /** Renders a See all row after `conversations`. */
-  hasMore: boolean;
   /** Whether the project's chats are shown. Defaults to `true`; a search matching one of its chats shows them whatever this says. */
   isExpanded?: boolean;
-  /** Optional preview limit and Show more / Show less callback, applied like regular chat group limits. Replaces the navigation-only See all row. */
+  /** Optional preview limit and Show more / Show less callback, applied like regular chat group limits. */
   groupLimit?: ConversationGroupLimit;
 }
 
@@ -32,8 +30,6 @@ export interface PinnedProjects {
   onSelectProject: (projectId: string) => void;
   /** Called when a nested chat row is activated. */
   onSelectConversation: (conversationId: string, projectId: string) => void;
-  /** Called when a See all row is activated. */
-  onSeeAll: (projectId: string) => void;
   /** Called with the project id and the state the chevron asks for (`true` expands, `false` collapses) when it is activated; no chevron renders when absent. */
   onToggleProject?: (projectId: string, isExpanded: boolean) => void;
   /** Builds the ⋮ actions of a project row; no trigger renders when absent or empty. */
@@ -62,7 +58,7 @@ export interface PinnedProjects {
 export interface NestedRowPosition {
   /** 1-based position among the project's nested rows. */
   posInSet: number;
-  /** Number of the project's nested rows: its conversations plus the See all row. */
+  /** Number of the project's nested rows: its shown conversations plus any preview footer. */
   setSize: number;
   /** The row is the first nested row of its project. */
   isFirstNested: boolean;

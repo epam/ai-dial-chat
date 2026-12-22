@@ -110,8 +110,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       draftLabel,
       showMoreLabel,
       showLessLabel,
-      seeAllLabel,
-      seeAllAriaLabel,
       expandProjectLabel,
       collapseProjectLabel,
     } = labels;
@@ -119,7 +117,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       projects: pinnedProjectGroups,
       onSelectProject,
       onSelectConversation: onSelectPinnedProjectConversation,
-      onSeeAll,
       onToggleProject,
       getActions: getProjectActions,
       onActionMenuOpen: onProjectActionMenuOpen,
@@ -395,11 +392,6 @@ export const ConversationList: FC<ConversationListProps> = memo(
       [projectIdByConversationId, onSelectPinnedProjectConversation],
     );
 
-    const handleSeeAll = useCallback(
-      (projectId: string) => onSeeAll?.(projectId),
-      [onSeeAll],
-    );
-
     const pinnedItems = useMemo(
       () => filteredItems.filter((item) => item.isPinned),
       [filteredItems],
@@ -661,14 +653,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
         activeProjectId,
         onSelectProject: handleSelectProject,
         onSelectProjectConversation: handleSelectProjectConversation,
-        onSeeAll: handleSeeAll,
         onToggleProject,
         getProjectActions,
         onProjectActionMenuOpen,
         showMoreLabel,
         showLessLabel,
-        seeAllLabel,
-        seeAllAriaLabel,
         expandProjectLabel,
         collapseProjectLabel,
         rowVariant,
@@ -705,14 +694,11 @@ export const ConversationList: FC<ConversationListProps> = memo(
         activeProjectId,
         handleSelectProject,
         handleSelectProjectConversation,
-        handleSeeAll,
         onToggleProject,
         getProjectActions,
         onProjectActionMenuOpen,
         showMoreLabel,
         showLessLabel,
-        seeAllLabel,
-        seeAllAriaLabel,
         expandProjectLabel,
         collapseProjectLabel,
         rowVariant,

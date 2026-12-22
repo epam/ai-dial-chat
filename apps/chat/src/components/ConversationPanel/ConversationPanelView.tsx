@@ -437,9 +437,6 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       draftLabel: t(ConversationPanelI18nKeys.DraftLabel),
       showMoreLabel: t(ButtonsI18nKeys.ShowMore),
       showLessLabel: t(ButtonsI18nKeys.ShowLess),
-      seeAllLabel: t(ConversationPanelI18nKeys.SeeAll),
-      seeAllAriaLabel: (name: string) =>
-        t(ConversationPanelI18nKeys.SeeAllProjectChats, { name }),
       expandProjectLabel: t(ConversationPanelI18nKeys.ExpandProject),
       collapseProjectLabel: t(ConversationPanelI18nKeys.CollapseProject),
     }),

@@ -81,7 +81,7 @@ export const getRowHeight = (
   if (
     row.kind === VirtualRowKind.Project ||
     row.kind === VirtualRowKind.ProjectConversation ||
-    row.kind === VirtualRowKind.ProjectSeeAll
+    row.kind === VirtualRowKind.ProjectFooter
   ) {
     return INDICATOR_ITEM_ROW_HEIGHT;
   }
@@ -136,7 +136,7 @@ export const isProjectExpanded = (
   (searchQuery !== '' &&
     project.conversations.some((item) => matchesSearch(item, searchQuery)));
 
-/** Returns the pinned project, its shown chats and either its shared limit footer or its legacy See all link. */
+/** Returns the pinned project, its shown chats and its shared preview footer. */
 export const buildProjectRows = (
   project: PinnedProjectGroup,
   isExpanded = true,
@@ -147,20 +147,17 @@ export const buildProjectRows = (
     { kind: VirtualRowKind.Project, project, isExpanded },
   ];
   if (!isExpanded) return rows;
-  const limited = project.groupLimit
-    ? applyGroupLimit(
-        project.conversations,
-        project.groupLimit,
-        searchQuery,
-        activeConversationId ? [activeConversationId] : [],
-      )
-    : { items: project.conversations, footer: null };
+  const limited = applyGroupLimit(
+    project.conversations,
+    project.groupLimit,
+    searchQuery,
+    activeConversationId ? [activeConversationId] : [],
+  );
   const footer =
     limited.footer && project.groupLimit?.onToggle
       ? { ...limited.footer, onToggle: project.groupLimit.onToggle }
       : undefined;
-  const hasFooter = project.groupLimit ? footer != null : project.hasMore;
-  const setSize = limited.items.length + (hasFooter ? 1 : 0);
+  const setSize = limited.items.length + (footer ? 1 : 0);
   limited.items.forEach((item, index) => {
     rows.push({
       kind: VirtualRowKind.ProjectConversation,
@@ -172,16 +169,15 @@ export const buildProjectRows = (
       isLastNested: index + 1 === setSize,
     });
   });
-  if (hasFooter) {
+  if (footer) {
     rows.push({
-      kind: VirtualRowKind.ProjectSeeAll,
-      project,
+      kind: VirtualRowKind.ProjectFooter,
       projectId: project.id,
       posInSet: setSize,
       setSize,
       isFirstNested: setSize === 1,
       isLastNested: true,
-      ...(footer ? { footer } : {}),
+      ...footer,
     });
   }
   return rows;

@@ -177,7 +177,6 @@ describe('usePinnedProjectsPanel', () => {
         name: 'Support',
         href: '/projects/view/bucket/support',
         source: FilterTab.Shared,
-        hasMore: false,
         isExpanded: true,
         groupLimit: {
           limit: 10,

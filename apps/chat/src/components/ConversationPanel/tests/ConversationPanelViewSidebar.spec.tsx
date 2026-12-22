@@ -692,12 +692,10 @@ describe('ConversationPanelView', () => {
           id: 'projects/bucket/support',
           name: 'Support',
           conversations: [],
-          hasMore: false,
         },
       ],
       onSelectProject: vi.fn(),
       onSelectConversation: vi.fn(),
-      onSeeAll: vi.fn(),
     };
 
     it('hands the adapter the route opener and the section its trees', () => {
@@ -727,17 +725,15 @@ describe('ConversationPanelView', () => {
       );
     });
 
-    it('translates the See all labels', () => {
+    it('translates the Show more labels', () => {
       renderSidebar();
 
       const labels = sectionProps.current?.labels as {
-        seeAllLabel: string;
-        seeAllAriaLabel: (name: string) => string;
+        showMoreLabel: string;
+        showLessLabel: string;
       };
-      expect(labels.seeAllLabel).toBe('conversationPanel.seeAll');
-      expect(labels.seeAllAriaLabel('Support')).toContain(
-        'conversationPanel.seeAllProjectChats',
-      );
+      expect(labels.showMoreLabel).toBe('buttons.showMore');
+      expect(labels.showLessLabel).toBe('buttons.showLess');
     });
 
     it('translates the project toggle labels', () => {

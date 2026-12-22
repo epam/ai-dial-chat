@@ -552,8 +552,6 @@
     "loading": "Loading conversations",
     "pinnedProjectsLoading": "Loading pinned projects",
     "chatsAndTasks": "Chats and tasks",
-    "seeAll": "See all",
-    "seeAllProjectChats": "See all chats in {{name}}",
     "expandProject": "Expand project",
     "collapseProject": "Collapse project",
     "search": {

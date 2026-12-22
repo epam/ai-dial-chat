@@ -3,7 +3,6 @@ import {
   getPinnedProjectMenuActions,
   mapProjectSourceToFilterTab,
   PinnedProjectMenuAction,
-  PINNED_PROJECT_CHATS_LIMIT,
   usePinnedProjectChats,
 } from '@epam/ai-dial-chat-hooks/project';
 import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
@@ -65,6 +64,9 @@ import {
   subscribeProjectConversationViewed,
 } from './projects-client';
 import { useProjectShareRecipients } from './useProjectShareRecipients';
+
+/* The sidebar's initial project-chat preview; the hook supplies the full list. */
+const PROJECT_CHAT_PREVIEW_LIMIT = 10;
 
 /* A menu item's icon: Unpin shows the pinned state it removes, as on a pinned chat; Delete takes the error color. */
 const renderMenuIcon = (
@@ -156,8 +158,6 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   } = usePinnedProjectChats(projectsClient, pinnedProjectIds, {
     enabled: isEnabled,
     onProjectDeleted: handleProjectDeleted,
-    activeConversationId,
-    includeAllChats: true,
   });
 
   /* Only the first load of the trees holds the Pinned section's placeholder
@@ -243,15 +243,14 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   /* The open chat shows read, hiding the moment between a generation's end and its viewed mark. */
   const groups = useMemo<PinnedProjectGroup[]>(
     () =>
-      projects.map(({ project, chats, hasMore }) => ({
+      projects.map(({ project, chats }) => ({
         id: project.id,
         name: project.name,
         href: getProjectViewRoute(project.id),
         source: mapProjectSourceToFilterTab(project.source),
-        hasMore,
         isExpanded: !collapsedSet.has(project.id) || revealedId === project.id,
         groupLimit: {
-          limit: PINNED_PROJECT_CHATS_LIMIT,
+          limit: PROJECT_CHAT_PREVIEW_LIMIT,
           isLimited: !unlimitedProjectIds.has(project.id),
           onToggle: () => handleToggleProjectLimit(project.id),
         },
@@ -416,7 +415,6 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
             projects: groups,
             onSelectProject: handleOpenProject,
             onSelectConversation: handleSelectConversation,
-            onSeeAll: handleOpenProject,
             onToggleProject: handleToggleProject,
             getActions,
             onActionMenuOpen: handleActionMenuOpen,

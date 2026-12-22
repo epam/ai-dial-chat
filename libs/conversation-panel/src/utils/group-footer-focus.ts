@@ -14,10 +14,10 @@ export const getFooterFocusState = (
 ): FooterFocusState | null => {
   if (row.kind === VirtualRowKind.GroupFooter)
     return { groupKey: row.groupKey, isLimited: row.isLimited };
-  if (row.kind === VirtualRowKind.ProjectSeeAll && row.footer)
+  if (row.kind === VirtualRowKind.ProjectFooter)
     return {
       groupKey: `project:${row.projectId}`,
-      isLimited: row.footer.isLimited,
+      isLimited: row.isLimited,
     };
   return null;
 };

@@ -9,9 +9,6 @@ import { applyViewedMark, type ViewedMarks } from './project-viewed-marks';
 import { runProjectWatch } from './project-watch-stream';
 import type { ProjectsApiClient } from './projects-api-client';
 
-/** Most chats listed under one pinned project. */
-export const PINNED_PROJECT_CHATS_LIMIT = 10;
-
 /* Most project ids one watch subscribes to; the same bound the BFF enforces. */
 const PROJECTS_WATCH_MAX_IDS = 1000;
 /* The same request batch used by the project's full Chats list. */
@@ -29,10 +26,6 @@ export interface PinnedProjectChatsOptions {
   enabled: boolean;
   /** The project no longer exists (a watch `DELETE`, or `404` on a read). Called at most once per id. */
   onProjectDeleted: (projectId: string) => void;
-  /** Id of the chat the host has open. In a capped list it replaces the last newest chat when necessary, keeping the list within `PINNED_PROJECT_CHATS_LIMIT`. */
-  activeConversationId?: string;
-  /** Returns every listed chat so the host can apply its own preview limit. Defaults to false. */
-  includeAllChats?: boolean;
 }
 
 /** A chat listed under a pinned project. */
@@ -45,14 +38,12 @@ export interface PinnedProjectChat {
   isUnread?: boolean;
 }
 
-/** A loaded pinned project and its newest chats. */
+/** A loaded pinned project and its full chat snapshot. */
 export interface PinnedProjectChats {
   /** The project's details as last read; `canEdit`, `canManage`, `contentVersion` and `conversationCount` feed the host's actions. */
   project: ProjectDetailsDto;
-  /** Newest chats, capped at `PINNED_PROJECT_CHATS_LIMIT` unless `includeAllChats` is true; an open chat past a capped list replaces its last chat. */
+  /** Every listed chat, newest first, with its resolved title or file-name fallback. */
   chats: PinnedProjectChat[];
-  /** The project has more chats than `chats` holds. */
-  hasMore: boolean;
 }
 
 /** What `usePinnedProjectChats` returns. */
@@ -69,7 +60,7 @@ export interface PinnedProjectChatsResult {
 
 interface PinnedProjectsState {
   /** Loaded projects by id. */
-  snapshots: Map<string, StoredProjectChats>;
+  snapshots: Map<string, PinnedProjectChats>;
   /** Ids whose first load settled, loaded or not. */
   settled: Set<string>;
   /** Sorted, joined ids of the loaded projects the watch follows; it moves to a new set only once that whole set settled. */
@@ -79,16 +70,8 @@ interface PinnedProjectsState {
 /* A project as read, before the viewed marks apply. */
 interface FetchedProject {
   project: ProjectDetailsDto;
-  /** The kept listing items, titles resolved where possible. */
+  /** Every listing item, with its title resolved where possible. */
   items: ProjectConversationItemDto[];
-  /** The listing items past the kept ones, so an open chat among them can be listed. */
-  overflow: ProjectConversationItemDto[];
-  hasMore: boolean;
-}
-
-/* A loaded project with the chats past its limit, which only the open chat can surface. */
-interface StoredProjectChats extends PinnedProjectChats {
-  overflow: ProjectConversationItemDto[];
 }
 
 /* One silent refresh in flight per project; events during it collapse into one trailing run. */
@@ -105,31 +88,6 @@ const EMPTY_STATE: PinnedProjectsState = {
 };
 
 const NO_PROJECTS: PinnedProjectChats[] = [];
-
-/*
- * The chats a project lists: its newest chats, and the open chat in the last
- * slot when it is none of them.
- */
-const withActiveChat = (
-  { overflow, chats, ...rest }: StoredProjectChats,
-  activeConversationId: string | undefined,
-): PinnedProjectChats => {
-  if (
-    activeConversationId == null ||
-    chats.some((chat) => chat.id === activeConversationId)
-  ) {
-    return { ...rest, chats };
-  }
-  const active = overflow.find((item) => item.id === activeConversationId);
-  if (active == null) return { ...rest, chats };
-  return {
-    ...rest,
-    chats: [
-      ...chats.slice(0, PINNED_PROJECT_CHATS_LIMIT - 1),
-      { id: active.id, title: active.title },
-    ],
-  };
-};
 
 /*
  * The watch key of the loaded ids of `tracked` once every id of it settled, or
@@ -189,8 +147,7 @@ const mergeTitles = (
  * project; a watch that cannot be opened is not retried for the same projects.
  * Requests are aborted on unmount, when `enabled` turns false, and for an id
  * that leaves `projectIds`.
- * `includeAllChats` lets the host limit the full snapshot locally; pending
- * titles are read in the same bounded batches as the project's full Chats list.
+ * Pending titles are read in the same bounded batches as the project's full Chats list.
  *
  * @param client - Configured project requests, from `createProjectsApiClient`; it must be referentially stable, because a new object reloads.
  * @param projectIds - The pinned project ids, in display order.
@@ -205,12 +162,7 @@ export const usePinnedProjectChats = (
     | 'watchProjects'
   >,
   projectIds: string[],
-  {
-    enabled,
-    onProjectDeleted,
-    activeConversationId,
-    includeAllChats = false,
-  }: PinnedProjectChatsOptions,
+  { enabled, onProjectDeleted }: PinnedProjectChatsOptions,
 ): PinnedProjectChatsResult => {
   const [state, setState] = useState<PinnedProjectsState>(EMPTY_STATE);
   const stateRef = useRef(state);
@@ -238,7 +190,7 @@ export const usePinnedProjectChats = (
     [projectIds],
   );
 
-  /* Reads the project, its newest chats and their pending titles; rejects with the details' error. */
+  /* Reads the project, its full chat listing and pending titles; rejects with the details' error. */
   const fetchSnapshot = useCallback(
     async (id: string, signal: AbortSignal): Promise<FetchedProject> => {
       const [details, listing] = await Promise.allSettled([
@@ -247,9 +199,7 @@ export const usePinnedProjectChats = (
       ]);
       if (details.status === 'rejected') throw details.reason;
       const items = listing.status === 'fulfilled' ? listing.value.items : [];
-      let kept = includeAllChats
-        ? items
-        : items.slice(0, PINNED_PROJECT_CHATS_LIMIT);
+      let kept = items;
       const pendingNames = kept
         .filter((item) => item.isTitlePending)
         .map((item) => item.name);
@@ -276,30 +226,19 @@ export const usePinnedProjectChats = (
       return {
         project: details.value,
         items: kept,
-        overflow: includeAllChats
-          ? []
-          : items.slice(PINNED_PROJECT_CHATS_LIMIT),
-        hasMore: !includeAllChats && items.length > PINNED_PROJECT_CHATS_LIMIT,
       };
     },
-    [client, includeAllChats],
+    [client],
   );
 
   /* Applies the viewed marks at settle time, so a mark set while the read was in flight wins. */
   const toSettledSnapshot = useCallback(
-    ({
-      project,
-      items,
-      overflow,
-      hasMore,
-    }: FetchedProject): StoredProjectChats => {
-      for (const { id, updatedAt } of [...items, ...overflow]) {
+    ({ project, items }: FetchedProject): PinnedProjectChats => {
+      for (const { id, updatedAt } of items) {
         updatedAtRef.current.set(id, updatedAt);
       }
       return {
         project,
-        hasMore,
-        overflow,
         chats: items.map((item) => ({
           id: item.id,
           title: item.title,
@@ -480,7 +419,7 @@ export const usePinnedProjectChats = (
       updatedAtRef.current.clear();
       setState(EMPTY_STATE);
     },
-    [client, enabled, includeAllChats],
+    [client, enabled],
   );
 
   /* Loads the ids that joined the set and drops the ones that left it. */
@@ -566,7 +505,7 @@ export const usePinnedProjectChats = (
       updatedAtRef.current.get(conversationId),
     );
     setState((prev) => {
-      let snapshots: Map<string, StoredProjectChats> | undefined;
+      let snapshots: Map<string, PinnedProjectChats> | undefined;
       for (const [id, snapshot] of prev.snapshots) {
         if (
           !snapshot.chats.some(
@@ -597,54 +536,10 @@ export const usePinnedProjectChats = (
       if (seen.has(id)) continue;
       seen.add(id);
       const snapshot = state.snapshots.get(id);
-      if (snapshot)
-        ordered.push(withActiveChat(snapshot, activeConversationId));
+      if (snapshot) ordered.push(snapshot);
     }
     return ordered;
-  }, [enabled, projectIds, state.snapshots, activeConversationId]);
-
-  const pendingTitle = useMemo(() => {
-    if (!enabled || activeConversationId == null) return undefined;
-    for (const [projectId, snapshot] of state.snapshots) {
-      const pending = snapshot.overflow.find(
-        (item) => item.id === activeConversationId && item.isTitlePending,
-      );
-      if (pending != null) return { projectId, name: pending.name };
-    }
-    return undefined;
-  }, [enabled, activeConversationId, state.snapshots]);
-  const pendingProjectId = pendingTitle?.projectId;
-  const pendingName = pendingTitle?.name;
-
-  /* An open chat past the kept ones may list with its file name; its title is read once it opens. */
-  useEffect(() => {
-    if (pendingProjectId == null || pendingName == null) return;
-    const controller = new AbortController();
-    const run = async () => {
-      try {
-        const { items: resolved } = await client.getProjectConversationTitles(
-          pendingProjectId,
-          [pendingName],
-          controller.signal,
-        );
-        if (controller.signal.aborted) return;
-        setState((prev) => {
-          const current = prev.snapshots.get(pendingProjectId);
-          if (current == null) return prev;
-          const snapshots = new Map(prev.snapshots);
-          snapshots.set(pendingProjectId, {
-            ...current,
-            overflow: mergeTitles(current.overflow, resolved),
-          });
-          return { ...prev, snapshots };
-        });
-      } catch {
-        /* The file-name title stays. */
-      }
-    };
-    void run();
-    return () => controller.abort();
-  }, [client, pendingProjectId, pendingName]);
+  }, [enabled, projectIds, state.snapshots]);
 
   return { projects, isLoading, markViewed, refresh: requestRefresh };
 };

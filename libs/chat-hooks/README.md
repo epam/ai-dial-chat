@@ -984,82 +984,47 @@ const ProjectPage = () => {
 };
 ```
 
-`usePinnedProjectChats(client, projectIds, { enabled, onProjectDeleted, activeConversationId?, includeAllChats? })`
-loads the trees a sidebar shows for pinned projects. For each id it reads the
-details (`getProject`) and the listing (`listProjectConversations`) in
-parallel, keeps the first `PINNED_PROJECT_CHATS_LIMIT` (10) chats newest first
-with `hasMore` set when the listing has more, and resolves the kept chats'
-pending titles in one `getProjectConversationTitles` call. It returns
-`{ projects, isLoading, markViewed, refresh }`: `projects` is a
-`PinnedProjectChats[]` (`project`, `chats` of `PinnedProjectChat` — `id`,
-`title`, `isUnread?` — and `hasMore`) in `projectIds` order, without the ids
-whose load failed.
+`usePinnedProjectChats(client, projectIds, { enabled, onProjectDeleted })`
+loads each pinned project's details and full chat snapshot in parallel.
+It returns `{ projects, isLoading, markViewed, refresh }`. Each
+`PinnedProjectChats` snapshot contains `project` and every listed `chats`
+item (`id`, `title`, optional `isUnread`), newest first, in `projectIds` order.
+Pending titles resolve in sequential batches of at most 100 names. A failed
+title read keeps file-name fallbacks. Preview limits belong to the host's
+`ConversationGroupLimit`, not the data hook.
 
-`includeAllChats` defaults to `false`. Set it to `true` when the host needs the
-full snapshot for local preview limits and search. `chats` then includes every
-listing item, `hasMore` is `false`, and pending titles are resolved in sequential
-batches of at most 100 names. DIAL Chat's sidebar uses this mode and passes each
-project a `ConversationGroupLimit`; Show more / Show less therefore changes only
-the rows displayed, without navigation or another listing request.
-
-When `activeConversationId` names a chat that is not among a project's newest
-chats, it replaces the last of the kept ones and comes last, so the list stays
-at `PINNED_PROJECT_CHATS_LIMIT` and the open chat is listed whenever it is in
-the project's listing.
-
-- A `404` from `getProject` drops the project and calls `onProjectDeleted(id)`
-  once. Any other details failure on the first load keeps it out and retries
-  after 1, 2, 4, 8 and 16 seconds, then gives up; a failed listing keeps it
-  with no chats.
-- Adding an id loads only that id, removing one drops it, and a reorder only
-  re-sorts. Requests abort on unmount, when `enabled` turns `false`, and for an
-  id that leaves.
-- Once the first load of the id set settles, one `watchProjects` stream
-  follows the sorted ids of the loaded projects (at most 1000); an id that
-  failed to load stays out, since the BFF rejects a watch over an unreadable
-  project. A changed project — an event whose
-  `etag` differs from the loaded one, or has none — is re-read silently, one
-  refresh at a time per project plus one trailing run; a `DELETE` drops it and
-  calls `onProjectDeleted`. A reconnect refreshes every project, and a watch
-  that cannot be opened is not retried for the same ids. A changed id set
-  reopens the stream.
-- `markViewed(conversationId)` clears a chat's unread state locally, with no
-  request, until a later listing reports a newer `updatedAt` — the rule
-  `useProjectConversations().markViewed` follows. `refresh(projectId)` re-reads
-  one project through the same per-project gate.
-- `mapProjectSourceToFilterTab(source)` maps a project's source onto the
-  conversation list's Origin tab (`personal` → `FilterTab.MyChats`).
+- `isLoading` covers the current pins' first reads. An unreadable project is
+  absent while it retries; a failed listing keeps its project with no chats.
+  Reads abort on unmount, disable or removal.
+- One `watchProjects` stream follows loaded pins, coalescing silent refreshes
+  per project. A deletion drops its snapshot and calls `onProjectDeleted`;
+  reconnect refreshes loaded projects. A watch unavailable for an id set is
+  not retried until that set changes.
+- `markViewed(conversationId)` clears unread state locally until a newer
+  `updatedAt` is read, without a request. `refresh(projectId)` silently
+  re-reads one project through its refresh gate.
+- Adding a pin loads only it; removal drops it; reorder changes display order
+  without a read. A `404` reports deletion, while other first-load failures
+  retry after 1, 2, 4, 8 and 16 seconds.
 
 ```tsx
 import {
-  PINNED_PROJECT_CHATS_LIMIT,
   mapProjectSourceToFilterTab,
   usePinnedProjectChats,
-  type PinnedProjectChats,
 } from '@epam/ai-dial-chat-hooks/project';
 
-const PinnedProjectsTree = () => {
-  const { projects, isLoading, markViewed } = usePinnedProjectChats(
-    projectsClient,
-    pinnedProjectIds,
-    {
-      enabled: isProjectsEnabled,
-      onProjectDeleted: (id) => unpin(id),
-    },
-  );
-  /* The project pages' viewed writer from above: a chat read there loses its dot here too. */
-  useEffect(() => viewedWriter.subscribe(markViewed), [markViewed]);
-  const groups = projects.map(
-    ({ project, chats, hasMore }: PinnedProjectChats) => ({
-      id: project.id,
-      name: project.name,
-      source: mapProjectSourceToFilterTab(project.source),
-      conversations: chats.slice(0, PINNED_PROJECT_CHATS_LIMIT),
-      hasMore,
-    }),
-  );
-  // …
-};
+const { projects, isLoading, markViewed } = usePinnedProjectChats(
+  projectsClient,
+  pinnedProjectIds,
+  { enabled: isProjectsEnabled, onProjectDeleted: unpin },
+);
+
+const groups = projects.map(({ project, chats }) => ({
+  id: project.id,
+  name: project.name,
+  source: mapProjectSourceToFilterTab(project.source),
+  conversations: chats,
+}));
 ```
 
 `isProjectSharedWithMe(project)` is `true` when the project's `source` is
