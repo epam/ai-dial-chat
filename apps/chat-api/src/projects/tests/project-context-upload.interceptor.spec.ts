@@ -1,22 +1,17 @@
-import {
-  Controller,
-  Module,
-  Post,
-  UploadedFiles,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Controller, Module, Post, UseInterceptors } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
+import { type UploadedMemoryFile, UploadedMemoryFiles } from '../../http';
 import { ProjectContextUploadInterceptor } from '../project-context-upload.interceptor';
 
 @Controller()
 class TestController {
   @Post('upload')
   @UseInterceptors(ProjectContextUploadInterceptor)
-  upload(@UploadedFiles() files: Express.Multer.File[] | undefined): {
+  upload(@UploadedMemoryFiles() files: UploadedMemoryFile[] | undefined): {
     sizes: number[];
   } {
     return { sizes: (files ?? []).map((file) => file.buffer.length) };

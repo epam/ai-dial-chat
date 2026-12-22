@@ -167,6 +167,13 @@ describe('CONFIG_DEFINITIONS', () => {
       },
     ],
     [
+      'contains the client-visible features.scheduledTaskBudgetsEnabled entry, off by default',
+      {
+        key: 'features.scheduledTaskBudgetsEnabled',
+        envVar: 'SCHEDULED_TASK_BUDGETS_ENABLED',
+      },
+    ],
+    [
       'contains the client-visible features.usageLimitsControl entry, off by default',
       {
         key: 'features.usageLimitsControl',
@@ -411,12 +418,12 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('declares exactly the 60 known keys: 17 managed, 34 local-only and 9 eligible', () => {
-    expect(CONFIG_DEFINITIONS).toHaveLength(60);
+  it('declares exactly the 61 known keys: 17 managed, 35 local-only and 9 eligible', () => {
+    expect(CONFIG_DEFINITIONS).toHaveLength(61);
     expect(managed).toHaveLength(17);
     expect(
       CONFIG_DEFINITIONS.filter((d) => localOnlyReasonOf(d) !== undefined),
-    ).toHaveLength(34);
+    ).toHaveLength(35);
     expect(
       CONFIG_DEFINITIONS.filter((d) => d.management === undefined),
     ).toHaveLength(9);
@@ -498,6 +505,7 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     ['features.liveChatInteraction', LocalOnlyReason.Capability],
     ['features.toolsetLoginAll', LocalOnlyReason.Capability],
     ['features.scheduledTasksEnabled', LocalOnlyReason.Capability],
+    ['features.scheduledTaskBudgetsEnabled', LocalOnlyReason.Capability],
     ['dialCore.externalUrl', LocalOnlyReason.DeploymentTopology],
     ['mcpApps.sandboxUrl', LocalOnlyReason.DeploymentTopology],
     ['overlay.enabled', LocalOnlyReason.SecurityPolicy],

@@ -192,7 +192,7 @@ added. Histograms also carry `le`; deployment and exporter scope labels are addi
 | `dial_chat_http_response_duration_{bucket,sum,count}` | Terminal transport duration, seconds | `http_request_method`, `http_route`, `dial_chat_http_outcome`, `dial_chat_http_transport_kind`, optional `http_response_status_code` |
 | `http_server_request_duration_{bucket,sum,count}`     | Nest handler duration, seconds       | `http_request_method`, `http_route`, `http_response_status_code`                                                                     |
 
-Transport monitoring starts on Node's `request` event after Express's registered listener.
+Transport monitoring starts on Node's `request` event after the HTTP adapter's registered listener. The `http.route` template is resolved by `resolveRouteTemplate` in `apps/chat-api/src/http/express/route-template.ts`, exported through `src/http`.
 It covers guard rejections and unmatched requests, but can miss synchronous preprocessing and
 traffic rejected before Node emits that event. Exact raw URLs `/api/health` and `/metrics` are
 excluded; query strings and changed prefixes are not normalized. The metrics listener is separate.
@@ -422,7 +422,7 @@ The 15-second release timeout bounds release only. Attach responses are excluded
 preflight disconnect can count as `client_closed`. This is not a successful-stream counter.
 The supplied dashboards have no panel for it yet.
 See [instrument](../apps/chat-api/src/conversations/streaming/completion-response-metrics.ts)
-and [release helper](../apps/chat-api/src/common/utils/sse.ts).
+and [release helper](../apps/chat-api/src/http/express/express-sse-sink.ts).
 
 ### Conversation title delivery
 

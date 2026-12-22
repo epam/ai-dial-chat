@@ -190,7 +190,7 @@ describe('SettingsPage', () => {
       );
       expect(
         screen.queryByRole('tab', {
-          name: new RegExp(SettingsI18nKeys.Package),
+          name: new RegExp(SettingsI18nKeys.BudgetAssignments),
         }),
       ).toBeNull();
     });

@@ -16,13 +16,11 @@ import {
   useMemo,
   useState,
   type FC,
-  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import RouteFallback from '../../components/RouteFallback/RouteFallback';
-import ScheduledTasksLimitedAccessBanner from '../../components/ScheduledTasksLimitedAccessBanner/ScheduledTasksLimitedAccessBanner';
-import ScheduledTasksLoginBanner from '../../components/ScheduledTasksLoginBanner/ScheduledTasksLoginBanner';
+import ScheduledTasksAccessBanner from '../../components/ScheduledTasksAccessBanner/ScheduledTasksAccessBanner';
 import { getScheduledTaskDetailRoute } from '../../constants/routes';
 import {
   BasicI18nKeys,
@@ -210,42 +208,14 @@ const ScheduledTasksPage: FC = () => {
    * unreliably. */
   const isBannerSlotEmpty = !isLimitedAccess && bannerState == null;
 
-  let banner: ReactNode;
-  if (isLimitedAccess) {
-    banner = (
-      <ScheduledTasksLimitedAccessBanner
-        title={t(ScheduledTasksI18nKeys.LimitedAccessBannerTitle)}
-        body={t(ScheduledTasksI18nKeys.LimitedAccessBannerBody)}
-      />
-    );
-  } else if (bannerState != null) {
-    banner = (
-      <ScheduledTasksLoginBanner
-        state={bannerState}
-        title={t(ScheduledTasksI18nKeys.OfflineCredentialsBannerTitle)}
-        body={t(ScheduledTasksI18nKeys.OfflineCredentialsBannerBody)}
-        loginButtonLabel={t(ButtonsI18nKeys.LogIn)}
-        retryButtonLabel={t(ButtonsI18nKeys.Retry)}
-        loggingInLabel={t(
-          ScheduledTasksI18nKeys.OfflineCredentialsBannerLoggingInLabel,
-        )}
-        popupBlockedMessage={t(
-          ScheduledTasksI18nKeys.OfflineCredentialsBannerPopupBlockedMessage,
-        )}
-        cancelledMessage={t(
-          ScheduledTasksI18nKeys.OfflineCredentialsBannerCancelledMessage,
-        )}
-        timeoutMessage={t(
-          ScheduledTasksI18nKeys.OfflineCredentialsBannerTimeoutMessage,
-        )}
-        failedMessage={t(
-          ScheduledTasksI18nKeys.OfflineCredentialsBannerFailedMessage,
-        )}
-        liveAnnouncement={liveAnnouncement}
-        onLogIn={connect ? logIn : undefined}
-      />
-    );
-  }
+  const banner = isBannerSlotEmpty ? undefined : (
+    <ScheduledTasksAccessBanner
+      isLimitedAccess={isLimitedAccess}
+      loginBannerState={bannerState}
+      liveAnnouncement={liveAnnouncement}
+      onLogIn={connect ? logIn : undefined}
+    />
+  );
 
   return (
     <>

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DialClientService } from '../dial/dial-client.service';
+import { UserBudgetErrorCode } from './types/user-budget-error-code.enum';
 import { UserBudgetsService } from './user-budgets.service';
 
 const TOKEN = 'session-token-for-budgets';
@@ -132,6 +133,72 @@ describe('UserBudgetsService', () => {
       await expect(service.getUserBudgets(TOKEN)).rejects.toThrow(
         ServiceUnavailableException,
       );
+    });
+  });
+
+  describe('assertBudgetsHeld', () => {
+    it('reads no budgets when no id is named', async () => {
+      await service.assertBudgetsHeld(TOKEN, []);
+
+      expect(sdkClient.getUserBudgets).not.toHaveBeenCalled();
+    });
+
+    it('accepts ids the caller holds', async () => {
+      sdkClient.getUserBudgets.mockResolvedValue(okResponse(CORE_BODY));
+
+      await expect(
+        service.assertBudgetsHeld(TOKEN, ['ORG/team-a']),
+      ).resolves.toBeUndefined();
+      expect(sdkClient.getUserBudgets).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses with 400, the not-held code and the given field when one id is not held', async () => {
+      sdkClient.getUserBudgets.mockResolvedValue(okResponse(CORE_BODY));
+
+      const error = await service
+        .assertBudgetsHeld(TOKEN, ['ORG/team-a', 'PRJ/other'], 'scheduler')
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        statusCode: 400,
+        code: UserBudgetErrorCode.BudgetNotHeld,
+        field: 'scheduler',
+      });
+    });
+
+    it('names the field from the first id that is not held when given a function', async () => {
+      sdkClient.getUserBudgets.mockResolvedValue(okResponse(CORE_BODY));
+
+      const error = await service
+        .assertBudgetsHeld(TOKEN, ['ORG/team-a', 'PRJ/other'], (id) =>
+          id === 'PRJ/other' ? 'scheduler' : 'chat',
+        )
+        .catch((e: unknown) => e);
+
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        field: 'scheduler',
+      });
+    });
+
+    it('reports the field budget by default', async () => {
+      sdkClient.getUserBudgets.mockResolvedValue(okResponse(CORE_BODY));
+
+      const error = await service
+        .assertBudgetsHeld(TOKEN, ['PRJ/other'])
+        .catch((e: unknown) => e);
+
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        field: 'budget',
+      });
+    });
+
+    it('maps a failing Core read like getUserBudgets does', async () => {
+      sdkClient.getUserBudgets.mockResolvedValue(errResponse(500));
+
+      await expect(
+        service.assertBudgetsHeld(TOKEN, ['ORG/team-a']),
+      ).rejects.toThrow(BadGatewayException);
     });
   });
 

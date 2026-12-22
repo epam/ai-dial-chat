@@ -1,11 +1,11 @@
 import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import {
   getJobTitleClaim,
   type SessionUser,
 } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { RateMessageDto } from './dto/rate-message.dto';
 import { RateService } from './rate.service';
 
@@ -46,7 +46,7 @@ export class RateController {
   })
   async rateMessage(
     @Body() dto: RateMessageDto,
-    @Req() req: Request,
+    @Req() req: HttpRequest,
   ): Promise<void> {
     const { at, claims } = req.user as SessionUser;
     return this.rateService.rateMessage(dto, at, getJobTitleClaim(claims));

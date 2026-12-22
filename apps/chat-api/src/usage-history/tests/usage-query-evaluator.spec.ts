@@ -34,10 +34,14 @@ const run = (
     filter = [],
     select = [COUNT],
     groupBy = [],
+    sort = [],
+    limit = 10,
   }: {
     filter?: UsageCondition[];
     select?: UsageColumn[];
     groupBy?: string[];
+    sort?: UsageQuery['sort'];
+    limit?: number;
   },
 ) =>
   evaluateUsageQuery(
@@ -47,8 +51,8 @@ const run = (
       filter: { op: 'and', args: filter },
       select,
       group_by: groupBy,
-      sort: [],
-      page: { type: 'offset', offset: 0, limit: 10 },
+      sort,
+      page: { type: 'offset', offset: 0, limit },
     } as UsageQuery,
     rows,
     CALLER,
@@ -383,5 +387,177 @@ describe('evaluateUsageQuery', () => {
         groupBy: ['name'],
       }),
     ).toHaveLength(10);
+  });
+
+  describe('sort', () => {
+    const ROWS: UsageRow[] = [
+      { name: 'b', price: 2 },
+      { name: 'c', price: 1 },
+      { name: 'a', price: 2 },
+      { name: 'd', price: null },
+    ];
+    const byName = {
+      select: [
+        { expr: field('name'), as: 'name' },
+        { expr: fn('sum', field('price')), as: 'spend' },
+      ],
+      groupBy: ['name'],
+    };
+    const namesOf = (answer: Record<string, unknown>[]) =>
+      answer.map((row) => row.name);
+
+    it('sorts by every key in order before it cuts the page', () => {
+      expect(
+        namesOf(
+          run(ROWS, {
+            ...byName,
+            sort: [
+              { field: 'spend', dir: 'desc' },
+              { field: 'name', dir: 'asc' },
+            ],
+            limit: 3,
+          }),
+        ),
+      ).toEqual(['d', 'a', 'b']);
+    });
+
+    it('puts NULL last when ascending and first when descending', () => {
+      const ascending = run(ROWS, {
+        ...byName,
+        sort: [
+          { field: 'spend', dir: 'asc' },
+          { field: 'name', dir: 'asc' },
+        ],
+      });
+      expect(namesOf(ascending)).toEqual(['c', 'a', 'b', 'd']);
+    });
+
+    it('sorts timestamps by their instant', () => {
+      const rows: UsageRow[] = [
+        { name: 'late', at: new Date('2026-12-02T10:00:00.000Z') },
+        { name: 'early', at: new Date('2026-12-01T10:00:00.000Z') },
+      ];
+      expect(
+        namesOf(
+          run(rows, {
+            select: [
+              { expr: field('name'), as: 'name' },
+              { expr: fn('max', field('at')), as: 'latest' },
+            ],
+            groupBy: ['name'],
+            sort: [{ field: 'latest', dir: 'asc' }],
+          }),
+        ),
+      ).toEqual(['early', 'late']);
+    });
+
+    it('sorts text byte by byte in UTF-8, as ClickHouse does, not in UTF-16 code units', () => {
+      const rows: UsageRow[] = [
+        { name: 'conv/\u{1F4C1}', price: 1 },
+        { name: 'conv/\uFB01', price: 1 },
+      ];
+
+      expect(
+        namesOf(
+          run(rows, { ...byName, sort: [{ field: 'name', dir: 'asc' }] }),
+        ),
+      ).toEqual(['conv/\uFB01', 'conv/\u{1F4C1}']);
+    });
+
+    it('throws when the sort names no output column', () => {
+      expect(() =>
+        run(ROWS, { ...byName, sort: [{ field: 'price', dir: 'asc' }] }),
+      ).toThrow();
+    });
+  });
+
+  describe('having', () => {
+    const ROWS: UsageRow[] = [
+      { name: 'a', price: 2, at: '2026-12-01 09:00:00.000' },
+      { name: 'b', price: 2, at: '2026-12-01 10:00:00.000' },
+      { name: 'c', price: 1, at: '2026-12-01 08:00:00.000' },
+      { name: 'd', price: null, at: '2026-12-01 07:00:00.000' },
+    ];
+    const select = [
+      { expr: field('name'), as: 'name' },
+      { expr: fn('sum', field('price')), as: 'spend' },
+      { expr: fn('max', field('at')), as: 'latest' },
+      { expr: fn('count'), as: 'calls' },
+    ];
+    const value = (value_type: string, text: string): UsageExpr =>
+      ({ type: 'value', value_type, value: text }) as UsageExpr;
+    const names = (having: UsageCondition) =>
+      (
+        evaluateUsageQuery(
+          {
+            entity: 'rows',
+            mode: 'aggregate',
+            filter: { op: 'and', args: [] },
+            select,
+            group_by: ['name'],
+            sort: [{ field: 'name', dir: 'asc' }],
+            having,
+            page: { type: 'offset', offset: 0, limit: 10 },
+          } as UsageQuery,
+          ROWS,
+          CALLER,
+        ) as { name: string }[]
+      ).map((row) => row.name);
+
+    it('keeps the groups after a keyset: a smaller decimal key, or the same key and a larger id', () => {
+      const smallerKey: UsageCondition = {
+        op: 'lt',
+        args: [field('spend'), value('decimal', '2')],
+      };
+      const sameKeyLargerId: UsageCondition = {
+        op: 'and',
+        args: [
+          { op: 'eq', args: [field('spend'), value('decimal', '2')] },
+          { op: 'gt', args: [field('name'), text('a')] },
+        ],
+      };
+
+      expect(names({ op: 'or', args: [smallerKey, sameKeyLargerId] })).toEqual([
+        'b',
+        'c',
+      ]);
+    });
+
+    it('compares text keys in text order and counts against a long literal', () => {
+      expect(
+        names({
+          op: 'le',
+          args: [field('latest'), text('2026-12-01 08:00:00.000')],
+        }),
+      ).toEqual(['c', 'd']);
+      expect(
+        names({ op: 'ge', args: [field('calls'), value('long', '1')] }),
+      ).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('keeps no group whose key is NULL', () => {
+      expect(
+        names({ op: 'lt', args: [field('spend'), value('decimal', '5')] }),
+      ).toEqual(['a', 'b', 'c']);
+    });
+
+    it('throws when having names no output column', () => {
+      expect(() =>
+        names({ op: 'gt', args: [field('price'), value('decimal', '0')] }),
+      ).toThrow();
+    });
+  });
+
+  it('counts the rows gt and le keep in a filter', () => {
+    const rows: UsageRow[] = [{ v: 1 }, { v: 2 }, { v: 3 }];
+    const integer = (text: string): UsageExpr =>
+      ({ type: 'value', value_type: 'integer', value: text }) as UsageExpr;
+
+    expect(
+      run(rows, { filter: [{ op: 'gt', args: [field('v'), integer('1')] }] }),
+    ).toEqual([{ n: 2 }]);
+    expect(
+      run(rows, { filter: [{ op: 'le', args: [field('v'), integer('1')] }] }),
+    ).toEqual([{ n: 1 }]);
   });
 });

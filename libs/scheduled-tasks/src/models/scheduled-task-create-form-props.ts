@@ -2,6 +2,7 @@ import type { TextRefinementLabels } from '@epam/ai-dial-chat-shared';
 import type { EditorThemes } from '@epam/ai-dial-ui-kit';
 import type { ReactNode } from 'react';
 import type { ScheduledTaskRepeat } from '../types/scheduled-task-schedule';
+import type { ScheduledTaskCreateFormBudget } from './scheduled-task-budget-props';
 import type {
   ScheduledTaskTimezoneClassNames,
   ScheduledTaskTimezoneColors,
@@ -59,6 +60,8 @@ export interface ScheduledTaskCreateFormValues {
   prompt: string;
   /** Optional selected skill references, independent of its display metadata. */
   skillUrls?: string[];
+  /** Budget the task runs on: a budget id, or `null`/`undefined` for Default. Read only while the host passes the `budget` group. */
+  budget?: string | null;
 }
 
 /** Validation error messages keyed by {@link ScheduledTaskCreateFormValues} field. */
@@ -91,6 +94,8 @@ export interface ScheduledTaskCreateFormErrors {
   prompt?: string;
   /** Error shown under the skill field, or at form level when the slot is hidden. */
   skillUrls?: string;
+  /** Error shown under the budget field. */
+  budget?: string;
 }
 
 /** Localized labels used by the {@link ScheduledTaskCreateForm} component. */
@@ -243,6 +248,8 @@ export interface ScheduledTaskCreateFormProps {
   labels: ScheduledTaskCreateFormLabels;
   /** Time zone picker data; omit it to hide the picker and leave the zone to the host. */
   timezone?: ScheduledTaskCreateFormTimezone;
+  /** Budget field data; omit it to hide the field and leave the budget to the host. */
+  budget?: ScheduledTaskCreateFormBudget;
   /** Current field values. */
   values: ScheduledTaskCreateFormValues;
   /**

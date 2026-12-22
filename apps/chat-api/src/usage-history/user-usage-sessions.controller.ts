@@ -7,12 +7,13 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
+import { type HttpRequest } from '../http';
 import { GetUserUsageSessionsQueryDto } from './dto/get-user-usage-sessions-query.dto';
 import { UserUsageSessionsResponseDto } from './dto/user-usage-sessions-response.dto';
 import { toBudgetRequest } from './queries/usage-history.queries';
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
+import { decodeSessionsCursor } from './usage-sessions-cursor';
 import { UsageSessionsService } from './usage-sessions.service';
 
 /*
@@ -55,8 +56,13 @@ export class UserUsageSessionsController {
       'first and latest request, turns, model calls and spend; the window has totals over every ' +
       'session, the calls without a session id, and the distinct sessions per UTC date. A ' +
       'session counts the priced model calls at every depth of the call chain (`deployment_price`), ' +
-      'so its figures differ from the usage history, which counts root spans. At most the 100 ' +
-      'latest sessions are listed, and `truncated` says whether more exist. With `costObject` and ' +
+      'so its figures differ from the usage history, which counts root spans. The sessions of the ' +
+      'whole window are sorted by `sort` (the latest request, the spend or the model calls, ' +
+      'descending or ascending; latest first by default, ties by `id`), and at most `limit` of ' +
+      'them (100 by default, at most 200) are listed; `truncated` says whether more exist, and ' +
+      '`nextCursor`, sent back as `cursor` with the same window, budget and sort, reads the page ' +
+      "after them over the first page's window; a later page leaves out `totals`, " +
+      '`withoutSession` and `daily`, and costs one ADAS query, two with the MCP count. With `costObject` and ' +
       '`policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model ' +
       'calls that budget paid for; with `budget` instead (the instance id of a `budgets` entry of ' +
       '`GET /user/budgets`), whatever policy it had at the time. ' +
@@ -78,22 +84,26 @@ export class UserUsageSessionsController {
       'Neither or both of `period` and `date`; a repeated or unknown `period`; a repeated, ' +
       'malformed, impossible, future `date` or one before the first day of the previous UTC ' +
       'month; only one of `costObject` and `policy`, `budget` with either of them, an empty or ' +
-      'over-long one; or an unexpected query parameter',
+      'over-long one; a `limit` that is not an integer from 1 to 200; an unknown `sort`; a ' +
+      '`cursor` that is not a `nextCursor` of this route, or one of another window, budget or ' +
+      'sort; or an unexpected query parameter',
   })
   @ApiResponse({
     status: 401,
     description: 'Not authenticated — valid session cookie required',
   })
   getUserUsageSessions(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: GetUserUsageSessionsQueryDto,
   ): Promise<UserUsageSessionsResponseDto> {
     const { at } = req.user as SessionUser;
-    const { period, date } = query;
+    const { period, date, sort, limit, cursor } = query;
     return this.usageSessionsService.getUsageSessions(
       at,
       toSpan(period, date),
       toBudgetRequest(query),
+      /* The DTO has decoded the cursor once already, so this decode succeeds. */
+      { sort, limit, cursor: decodeSessionsCursor(cursor) },
     );
   }
 }

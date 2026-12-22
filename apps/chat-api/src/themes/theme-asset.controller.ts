@@ -1,8 +1,12 @@
 import { Controller, Get, Param, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
 import { Public } from '../common/decorators/public.decorator';
 import { SVG_CONTENT_SECURITY_POLICY } from '../common/utils/svg-content-security-policy';
+import {
+  sendResponseBody,
+  setResponseHeader,
+  type HttpResponse,
+} from '../http';
 import { GetThemeAssetDto } from './dto/get-theme-asset.dto';
 import { ThemeAssetService } from './theme-asset.service';
 import { ThemeAssetMediaType } from './types/theme-catalog';
@@ -83,13 +87,17 @@ export class ThemeAssetController {
   })
   async getThemeAsset(
     @Param() params: GetThemeAssetDto,
-    @Res() response: Response,
+    @Res() response: HttpResponse,
   ): Promise<void> {
     const asset = await this.themeAssetService.getThemeAsset(params.assetId);
-    response.setHeader('Content-Type', asset.mediaType);
-    response.setHeader('Cache-Control', IMMUTABLE_CACHE_CONTROL);
-    response.setHeader('X-Content-Type-Options', 'nosniff');
-    response.setHeader('Content-Security-Policy', SVG_CONTENT_SECURITY_POLICY);
-    response.send(asset.body);
+    setResponseHeader(response, 'Content-Type', asset.mediaType);
+    setResponseHeader(response, 'Cache-Control', IMMUTABLE_CACHE_CONTROL);
+    setResponseHeader(response, 'X-Content-Type-Options', 'nosniff');
+    setResponseHeader(
+      response,
+      'Content-Security-Policy',
+      SVG_CONTENT_SECURITY_POLICY,
+    );
+    sendResponseBody(response, asset.body);
   }
 }

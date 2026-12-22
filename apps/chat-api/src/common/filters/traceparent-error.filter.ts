@@ -6,7 +6,11 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import {
+  isResponseHeadersSent,
+  sendResponseJson,
+  type HttpResponse,
+} from '../../http';
 import { getActiveTraceparent } from '../../telemetry/traceparent.middleware';
 import {
   describeErrorForLog,
@@ -32,7 +36,7 @@ export class TraceparentErrorFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
-    const response = ctx.getResponse<Response>();
+    const response = ctx.getResponse<HttpResponse>();
 
     /*
      * A streaming/SSE response that already started sending data (or any response whose headers
@@ -40,7 +44,7 @@ export class TraceparentErrorFilter implements ExceptionFilter {
      * would throw `ERR_HTTP_HEADERS_SENT`. Leave it untouched, matching
      * `traceparentMiddleware`'s own no-op behavior for responses it can no longer affect.
      */
-    if (response.headersSent) {
+    if (isResponseHeadersSent(response)) {
       return;
     }
 
@@ -82,6 +86,6 @@ export class TraceparentErrorFilter implements ExceptionFilter {
       (responseBody as Record<string, unknown>).traceparent = traceparent;
     }
 
-    response.status(status).json(responseBody);
+    sendResponseJson(response, status, responseBody);
   }
 }

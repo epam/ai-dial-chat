@@ -8,13 +8,13 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
   getUserDisplayName,
   resolveDisplayAuthor,
 } from '../common/utils/user-display-name';
+import { type HttpRequest } from '../http';
 import { PublishRulesGate } from '../publish/publish-rules.gate';
 import { ConversationPublishService } from './conversation-publish.service';
 import { ConversationAttachmentMissingErrorDto } from './dto/conversation-attachment-missing-error.dto';
@@ -102,7 +102,7 @@ export class ConversationPublishController {
     description: 'DIAL Core is unavailable or timed out',
   })
   async publish(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() { path }: ConversationPathDto,
     @Body() { folderPath, author, rules }: PublishConversationDto,
   ): Promise<PublishConversationResultDto> {
@@ -167,7 +167,7 @@ export class ConversationPublishController {
     description: 'DIAL Core is unavailable or timed out',
   })
   unpublish(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() { path }: ConversationPathDto,
     @Body() { folderPath }: UnpublishConversationDto,
   ): Promise<UnpublishConversationResultDto> {
@@ -210,7 +210,7 @@ export class ConversationPublishController {
     description: 'DIAL Core is unavailable or timed out',
   })
   getPublishHistory(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() { path }: ConversationPathDto,
   ): Promise<PublishConversationResultDto[]> {
     const { at, bucket } = req.user as SessionUser;

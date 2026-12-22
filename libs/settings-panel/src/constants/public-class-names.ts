@@ -19,14 +19,16 @@ export const SETTINGS_PANEL_CLASS = {
 } as const;
 
 /*
- * Public, host-addressable class names of `PackageSelector`: the same contract
+ * Public, host-addressable class names of the budget components: the same contract
  * as `SETTINGS_PANEL_CLASS`, with no declarations of their own.
  */
-export const PACKAGE_SELECTOR_CLASS = {
-  /** The radio group root holding the cards. */
-  list: 'dial-settings-panel-package-list',
-  /** Every package card, picked or not. */
-  card: 'dial-settings-panel-package-card',
-  /** The picked package card, in addition to `card`. */
-  cardSelected: 'dial-settings-panel-package-card-selected',
+export const BUDGET_ASSIGNMENTS_CLASS = {
+  /** The list holding the budget cards. */
+  list: 'dial-settings-panel-budget-list',
+  /** Every budget card. */
+  card: 'dial-settings-panel-budget-card',
+  /** The Assignments section root. */
+  assignments: 'dial-settings-panel-budget-assignments',
+  /** Every assignment row (Chats, Scheduled tasks). */
+  assignmentRow: 'dial-settings-panel-budget-assignment-row',
 } as const;

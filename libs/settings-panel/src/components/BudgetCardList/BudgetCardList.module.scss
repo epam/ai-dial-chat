@@ -1,0 +1,80 @@
+/*
+ * The cards are read-only, so nothing may change on hover. `CardShell` lifts a card with the `translate`
+ * property (not `transform`) and swaps `--tw-shadow` for a larger one, so the hover rule cancels both: it
+ * clears `translate` and restores `shadow-md`'s own value. The resting shadow and the transparent border
+ * stay `CardShell`'s. The doubled class keeps this ahead of its single-class utilities.
+ */
+.card.card,
+.card.card:hover {
+  background: linear-gradient(
+      var(--sp-budget-bg, var(--bg-layer-raised, #fcfcfc)),
+      var(--sp-budget-bg, var(--bg-layer-raised, #fcfcfc))
+    )
+    padding-box;
+  color: var(--sp-budget-title, var(--text-primary, #161b2d));
+}
+
+.card.card:hover {
+  translate: none;
+  --tw-shadow:
+    0 10px 30px 9px
+      var(--tw-shadow-color, var(--shadow-md-2, var(--shadow-md, #2764d90f))),
+    0 0 8px 2px var(--tw-shadow-color, var(--shadow-md-1, #2764d90a));
+}
+
+.heading {
+  color: var(--sp-budget-title, var(--text-primary, #161b2d));
+}
+
+.iconTile {
+  background: var(--sp-budget-icon-bg, var(--bg-layer-sunken, #eef1f7));
+  color: var(--sp-budget-icon-fg, var(--text-primary, #161b2d));
+}
+
+.title {
+  color: var(--sp-budget-title, var(--text-primary, #161b2d));
+}
+
+/* The hex is darker than the kit's secondary fallback so it keeps the 7:1 contrast of WCAG AAA. */
+.detail {
+  color: var(--sp-budget-detail, var(--text-secondary, #434f63));
+}
+
+.amount {
+  color: var(--sp-budget-amount, var(--text-primary, #161b2d));
+}
+
+.percentWarning {
+  color: var(--sp-budget-percent-warning, var(--text-warning, #6b4e00));
+}
+
+.percentError {
+  color: var(--sp-budget-percent-error, var(--text-error, #8f1f1f));
+}
+
+/* The doubled class keeps the track color ahead of ProgressBar's own single-class utility. */
+.progressTrack.progressTrack {
+  background: var(--sp-budget-track, var(--bg-layer-sunken, #eef1f7));
+}
+
+/* Targets ProgressBar's inner fill element (its only child), which has no color-override prop. */
+.progressFillDefault.progressFillDefault > div {
+  background: var(
+    --sp-budget-progress-default,
+    var(--text-control-accent-hover, #5976e9)
+  );
+}
+
+.progressFillWarning.progressFillWarning > div {
+  background: var(
+    --sp-budget-progress-warning,
+    var(--text-warning-icon, #eec840)
+  );
+}
+
+.progressFillError.progressFillError > div {
+  background: var(
+    --sp-budget-progress-error,
+    var(--bg-control-error-active, #cc4545)
+  );
+}

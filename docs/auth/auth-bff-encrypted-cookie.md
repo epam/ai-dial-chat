@@ -543,7 +543,6 @@ apps/chat-api/src/auth/
 ├── refresh/
 │   └── refresh.service.ts              # server-side token refresh + per-pod sid-keyed mutex (cookie path only)
 ├── session/
-│   ├── express.d.ts                    # Request.user / Request.authSource augmentation
 │   ├── session.guard.ts                # global APP_GUARD; isPublic skip, iterates AUTH_STRATEGIES in order
 │   ├── optional-session.guard.ts       # no-throw variant using authenticateOptional() where available
 │   ├── session.service.ts              # JWE encrypt/decrypt (jose A256GCM)

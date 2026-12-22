@@ -3,7 +3,7 @@ import type {
   UserBudgetWindowStatsDto,
 } from '@epam/ai-dial-chat-api-client';
 import { formatCost } from '@epam/ai-dial-chat-shared';
-import { PackageStatus } from '@epam/ai-dial-settings-panel';
+import { BudgetStatus } from '@epam/ai-dial-settings-panel';
 import {
   RUNNING_LOW_THRESHOLD_PERCENT,
   UNLIMITED_TOTAL_THRESHOLD,
@@ -60,7 +60,7 @@ export interface PackageCardData {
   /** `percent` clamped to 0–100, for the bar fill; set only when limited. */
   fillPercent: number | undefined;
   /** Bar and percent colour state; `WithinLimits` when the card has no bar. */
-  status: PackageStatus;
+  status: BudgetStatus;
   /** The reset date, formatted; `undefined` when `resetsAt` is absent or unparseable. */
   resetDateLabel: string | undefined;
   /** The month window the card is built from, for the "On pace" projection; `undefined` when there is none. */
@@ -95,12 +95,12 @@ const pickWorstMonthWindow = (
   return worst;
 };
 
-const getStatus = (ratio: number): PackageStatus => {
-  if (ratio >= 1) return PackageStatus.LimitReached;
+const getStatus = (ratio: number): BudgetStatus => {
+  if (ratio >= 1) return BudgetStatus.LimitReached;
   if (ratio * FULL_PERCENT >= RUNNING_LOW_THRESHOLD_PERCENT) {
-    return PackageStatus.RunningLow;
+    return BudgetStatus.RunningLow;
   }
-  return PackageStatus.WithinLimits;
+  return BudgetStatus.WithinLimits;
 };
 
 /**
@@ -151,7 +151,7 @@ export const mapUserBudgetToPackageCard = (
       totalLabel: undefined,
       percent: undefined,
       fillPercent: undefined,
-      status: PackageStatus.WithinLimits,
+      status: BudgetStatus.WithinLimits,
       resetDateLabel: undefined,
     };
   }
@@ -170,7 +170,7 @@ export const mapUserBudgetToPackageCard = (
       totalLabel: undefined,
       percent: undefined,
       fillPercent: undefined,
-      status: PackageStatus.WithinLimits,
+      status: BudgetStatus.WithinLimits,
       resetDateLabel,
     };
   }

@@ -18,6 +18,14 @@ import {
   type RecordedRequest,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
+import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
+import { UsageSessionsSource } from '../types/usage-sessions-source';
+import {
+  encodeSessionsCursor,
+  sessionsCursorScope,
+  type UsageSessionsCursor,
+} from '../usage-sessions-cursor';
 import { UsageSessionsService } from '../usage-sessions.service';
 import { UserUsageSessionsController } from '../user-usage-sessions.controller';
 
@@ -163,6 +171,25 @@ const adas = (recorded: RecordedRequest): FakeResponse => {
   return ok({ rows: [{ usage_day: '2026-11-30', usage_sessions: 1 }] });
 };
 
+const WEEK_NOW = new Date('2026-12-02T10:00:00.000Z');
+
+/* A cursor of a `period=week` page in the default sort, read at WEEK_NOW. */
+const weekCursor = (overrides: Partial<UsageSessionsCursor> = {}): string =>
+  encodeSessionsCursor({
+    scope: sessionsCursorScope({
+      span: { period: UsageHistoryPeriod.Week },
+      from: new Date('2026-11-30T00:00:00.000Z'),
+      sort: UsageSessionsSort.LatestDesc,
+    }),
+    to: WEEK_NOW.getTime(),
+    source: UsageSessionsSource.Log,
+    tokens: false,
+    mcp: false,
+    key: '2026-12-01 09:00:00.000',
+    id: 'previous-session',
+    ...overrides,
+  });
+
 describe('UserUsageSessionsController (integration)', () => {
   let analytics: FakeAnalyticsServer;
   let app: INestApplication | undefined;
@@ -216,6 +243,17 @@ describe('UserUsageSessionsController (integration)', () => {
       ],
       ['a search parameter', '?period=week&search=abc'],
       ['an offset parameter', '?period=week&offset=100'],
+      ['a title filter', '?period=week&q=report'],
+      ['a limit of zero', '?period=week&limit=0'],
+      ['a limit over the largest', '?period=week&limit=201'],
+      ['a fractional limit', '?period=week&limit=1.5'],
+      ['a limit that is not a number', '?period=week&limit=abc'],
+      ['an empty limit', '?period=week&limit='],
+      ['a repeated limit', '?period=week&limit=10&limit=20'],
+      ['an unknown sort', '?period=week&sort=title_asc'],
+      ['a duration sort', '?period=week&sort=duration_desc'],
+      ['an empty sort', '?period=week&sort='],
+      ['a repeated sort', '?period=week&sort=latest_desc&sort=spend_desc'],
     ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
       await request(app?.getHttpServer())
         .get(`${SESSIONS_PATH}${query}`)
@@ -266,6 +304,173 @@ describe('UserUsageSessionsController (integration)', () => {
           ],
         });
       });
+    });
+  });
+
+  it('answers an out-of-range limit in the validation error shape', async () => {
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week&limit=500`)
+      .expect(400);
+
+    expect(response.body).toEqual({
+      statusCode: 400,
+      error: 'Bad Request',
+      message: ['limit must be an integer from 1 to 200'],
+    });
+  });
+
+  it('rejects an invalid limit before the configuration check', async () => {
+    configureAnalytics(undefined);
+    app = await buildApp();
+
+    await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week&limit=500`)
+      .expect(400);
+  });
+
+  it('accepts a page size and a sort, and sends the page in them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week&limit=50&sort=spend_desc`)
+      .expect(200);
+
+    expect(response.body.available).toBe(true);
+    const page = analytics.requests.find(
+      (recorded) =>
+        recorded.path === QUERY_PATH &&
+        (recorded.body as { group_by: string[] }).group_by.join() ===
+          'usage_session_id' &&
+        !JSON.stringify(recorded.body).includes('usage_mcp_calls'),
+    );
+    expect(page?.body).toMatchObject({
+      sort: [
+        { field: 'usage_spend_rank', dir: 'desc' },
+        { field: 'usage_session_id', dir: 'asc' },
+      ],
+      page: { type: 'offset', offset: 0, limit: 51 },
+    });
+  });
+
+  describe('cursor', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(WEEK_NOW);
+    });
+
+    it.each([
+      ['an empty cursor', ''],
+      ['a cursor with other characters', 'abc.def'],
+      ['a cursor that does not decode', 'abcdef'],
+      ['a cursor over 8192 characters', 'a'.repeat(8193)],
+    ])(
+      'rejects %s with the malformed-cursor message and calls no upstream',
+      async (_label, cursor) => {
+        configureAnalytics(analytics.url);
+        app = await buildApp();
+
+        const response = await request(app.getHttpServer())
+          .get(SESSIONS_PATH)
+          .query({ period: 'week', cursor })
+          .expect(400);
+
+        expect(response.body).toEqual({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: ['cursor must be a value of nextCursor from this route'],
+        });
+        expect(analytics.requests).toEqual([]);
+      },
+    );
+
+    it('rejects a repeated cursor', async () => {
+      configureAnalytics(analytics.url);
+      app = await buildApp();
+
+      await request(app.getHttpServer())
+        .get(
+          `${SESSIONS_PATH}?period=week&cursor=${weekCursor()}&cursor=${weekCursor()}`,
+        )
+        .expect(400);
+      expect(analytics.requests).toEqual([]);
+    });
+
+    it.each([
+      ['another sort', 'period=week&sort=spend_desc'],
+      ['another period', 'period=month'],
+      ['a date', 'date=2026-12-02'],
+      ['a budget', 'period=week&budget=engineering%2Falice'],
+      ['a budget named by its policy', `period=week&${BUDGET_QUERY}`],
+    ])(
+      'rejects a cursor sent with %s in the validation error shape and calls no upstream',
+      async (_label, query) => {
+        configureAnalytics(analytics.url);
+        app = await buildApp();
+
+        const response = await request(app.getHttpServer())
+          .get(`${SESSIONS_PATH}?${query}&cursor=${weekCursor()}`)
+          .expect(400);
+
+        expect(response.body).toEqual({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: ['cursor belongs to another window, budget or sort'],
+        });
+        expect(analytics.requests).toEqual([]);
+      },
+    );
+
+    it('rejects a foreign cursor before the configuration check', async () => {
+      configureAnalytics(undefined);
+      app = await buildApp();
+
+      await request(app.getHttpServer())
+        .get(
+          `${SESSIONS_PATH}?period=week&sort=spend_desc&cursor=${weekCursor()}`,
+        )
+        .expect(400);
+    });
+
+    it('returns a later page without the window figures, with no-store, in one call', async () => {
+      configureAnalytics(analytics.url);
+      app = await buildApp();
+
+      const response = await request(app.getHttpServer())
+        .get(`${SESSIONS_PATH}?period=week&limit=2&cursor=${weekCursor()}`)
+        .expect(200);
+
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.body).toEqual({
+        available: true,
+        period: {
+          name: 'week',
+          from: '2026-11-30T00:00:00.000Z',
+          to: '2026-12-02T10:00:00.000Z',
+        },
+        currency: 'USD',
+        sessions: [
+          {
+            id: '019ad3c1-7e2f-7b40-9a61-3c5d8e9f0a1b',
+            source: 'thread-id',
+            client: 'codex',
+            firstRequestAt: '2026-11-30T16:20:00.000Z',
+            lastRequestAt: '2026-11-30T16:51:47.250Z',
+            turns: 5,
+            requests: 7,
+            spend: 0.071201,
+          },
+        ],
+        truncated: false,
+      });
+      expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+        QUERY_PATH,
+      ]);
     });
   });
 
