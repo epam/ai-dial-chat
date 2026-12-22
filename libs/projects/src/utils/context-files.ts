@@ -8,6 +8,7 @@ import type {
   ProjectContextFile,
   StoredProjectContextFile,
 } from '../models/project-context-file';
+import type { ProjectCreateFormErrors } from '../models/project-create-form-props';
 import { ContextFileRejection } from '../types/context-file-rejection';
 import { validateProjectName } from './project-name';
 
@@ -57,6 +58,22 @@ const getFileExtension = (name: string): string => {
 export const isStoredContextFile = (
   file: ProjectContextFile,
 ): file is StoredProjectContextFile => 'isStored' in file && file.isStored;
+
+/**
+ * The newly added (never a stored) context file a host context error names, while that error is set
+ * and the file is still in the list; `undefined` otherwise. The form marks this card and disables Create
+ * while it exists, and `useProjectDraft` keeps the error until it is gone, so both read one rule.
+ */
+export const findRejectedContextFile = (
+  files: ProjectContextFile[],
+  errors: Pick<ProjectCreateFormErrors, 'context' | 'contextFileName'>,
+): ProjectContextFile | undefined =>
+  errors.context && errors.contextFileName != null
+    ? files.find(
+        (file) =>
+          !isStoredContextFile(file) && file.name === errors.contextFileName,
+      )
+    : undefined;
 
 /** Size of one context file in bytes: the stored size, or the added `File`'s size. */
 const getContextFileSize = (file: ProjectContextFile): number =>

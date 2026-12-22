@@ -9,6 +9,7 @@ import {
   type Attachment,
 } from '@epam/ai-dial-chat-shared';
 import type { ProjectContextFile } from '@epam/ai-dial-projects';
+import { NotificationVariant } from '@epam/ai-dial-ui-kit';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -69,6 +70,7 @@ interface FakeFormProps {
   onFieldChange: (field: string, value: string) => void;
   contextFiles: ProjectContextFile[];
   onContextFilesChange: (files: ProjectContextFile[]) => void;
+  onContextFilesRejected?: (messages: string[]) => void;
   onContextFileClick?: (id: string) => void;
   onContextFileDownload?: (id: string) => void;
   selectedContextFileId?: string;
@@ -733,6 +735,22 @@ describe('ProjectEditPage', () => {
     });
     expect(notification.action).toBeTruthy();
     expect(formProps.current?.values.instructions).toBe('Draft instructions');
+  });
+
+  it('shows a file the form rejects as an error toast', async () => {
+    renderAt();
+    await screen.findByRole('heading', { name: ProjectsI18nKeys.EditTitle });
+
+    act(() =>
+      formProps.current?.onContextFilesRejected?.([
+        'big.pdf: file is too large',
+      ]),
+    );
+
+    expect(showNotificationMock).toHaveBeenCalledWith({
+      message: 'big.pdf: file is too large',
+      variant: NotificationVariant.Error,
+    });
   });
 
   it('puts a file rejection under Context', async () => {

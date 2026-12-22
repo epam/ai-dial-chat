@@ -225,6 +225,7 @@ export const Projects: FC<ProjectsProps> = ({
                 clearLabel={labels.clearSearchLabel}
                 aria-label={labels.searchAriaLabel}
                 size={isMobile ? ElementSize.Standard : ElementSize.Large}
+                wrapperClassName="desktop:h-12 desktop:rounded-xl desktop:px-4"
               />
             </div>
             <SortMenuButton

@@ -64,7 +64,7 @@ The page maps outcomes as follows:
   The client pre-check (`checkContextFiles` and `findInvalidContentFiles`) already rejects these files before submit, so the server path is a fallback.
 - **Any other failure** (`403`, `502`, `503`, network): `showErrorNotification` with `projects.create.toast.error`. The form keeps its state.
 
-`useProjectDraft` SHALL clear `errors.context` and `errors.contextFileName` together whenever the context files change.
+`useProjectDraft` SHALL clear `errors.context` and `errors.contextFileName` together when the context files change, unless `errors.contextFileName` names a newly added file that is still in the list: removing an unrelated file does not fix that error, so it stays. It SHALL decide this with `findRejectedContextFile` from `@epam/ai-dial-projects` (`libs/projects/src/utils/context-files.ts`), the same function `ProjectCreateForm` uses to mark the card and disable Create, so the error and the disabled Create can never disagree.
 
 #### Scenario: Successful create
 
@@ -95,6 +95,11 @@ The page maps outcomes as follows:
 
 - **WHEN** a server rejection set `errors.context` and `errors.contextFileName` to `bad.pdf`, and the user removes the `bad.pdf` card
 - **THEN** both errors are cleared, and no card is in the error state
+
+#### Scenario: Removing another file keeps the server file error
+
+- **WHEN** a server rejection set `errors.context` and `errors.contextFileName` to `bad.pdf`, and the user removes the `ok.csv` card
+- **THEN** both errors stay, the `bad.pdf` card stays in the error state, and Create stays disabled
 
 ### Requirement: ProjectCreateForm is a host-agnostic presentational component
 
@@ -187,6 +192,7 @@ Create SHALL be disabled while any of these holds:
 
 - `validateProjectName(values.name.trim())` returns an error;
 - the host reports `errors.name` (for example a taken name) and the name is editable; editing the name clears that error, which re-enables Create, and a read-only name never blocks Create on it;
+- the host reports `errors.context` with an `errors.contextFileName` that names a newly added file still in the list; removing that file clears the error and re-enables Create;
 - `isSubmitting` is true;
 - a refinement is pending.
 
@@ -305,7 +311,7 @@ Text of exactly 32000 code points is accepted. A refined text is checked like ty
 
 The Context section SHALL render:
 
-- **A drop zone**: the kit `FileDropzone`. Its label is `labels.dropZoneLabel(links)` ("Drag&drop context, upload from device or file manager"), where `links` (`ProjectDropZoneLinks`) holds two empty elements the host fills with their text: `fromDevice`, an underlined span (the whole zone opens the device picker), and `fileManager`, a button that calls `onPickFromFileManager()` without opening the device picker, present only when that prop is supplied. The app renders the sentence with `Trans` and the keys `projects.create.context.dropZone` / `projects.create.context.dropZoneDeviceOnly`. The file input's accessible name is `labels.dropZoneAriaLabel` ("Upload context from device"). Its hint is the host-resolved `labels.dropZoneHint` ("File formats .csv, .pdf, .xlsx (max 1 MB)"), which names the same limits the host passes as props. The kit renders the area as a label over a visually hidden file input, so it is keyboard-operable and announced as a file input. The `accept` attribute is built from `allowedExtensions`. While idle the zone's background is `var(--pcf-dropzone-bg, var(--bg-layer-raised, #d1dbea))` (`styles.colors.dropZoneBackground`), on every screen size; a disabled zone and one being dragged over keep the kit's own backgrounds.
+- **A drop zone.** The kit `FileDropzone` has a 164 px minimum height, 8 px corner radius, 36 px block padding, 24 px inline padding and a 16 px gap. Its label is `labels.dropZoneLabel(links)`, where `links` (`ProjectDropZoneLinks`) supplies two elements the host fills with text. The underlined `fromDevice` span labels the device picker, which opens from anywhere in the zone. When `onPickFromFileManager` is supplied, the `fileManager` button calls it directly. The app renders the label with `Trans`. On desktop it says “Drag&drop context, upload from device or file manager.” On mobile it says “Upload from device or file manager.” Each layout has a device-only variant for use without a file manager. The hint comes from `labels.dropZoneHint` and reflects the same configured formats and per-file size limit the host passes to the form. The kit draws a label over a visually hidden file input, which is keyboard-operable and announced as a file input named by `labels.dropZoneAriaLabel` (“Upload context from device”). The `accept` attribute is built from `allowedExtensions`. The idle background uses `styles.colors.dropZoneBackground` through `var(--pcf-dropzone-bg, var(--bg-layer-raised, #d1dbea))`. The kit supplies its disabled and drag-active backgrounds.
 - **A drag overlay**: `FileDndOverlay` from `@epam/ai-dial-attachment-input`, shown while a file-bearing drag is over the form.
 
 The Context header carries only the `labels.contextLabel` heading: there is no Add menu and no capacity meter.
@@ -331,7 +337,12 @@ The members of `ContextFileRejection` are `TooManyFiles = 'too-many-files'`, `Un
 - a name already present in `contextFiles` or earlier in the same batch;
 - a name that fails `validateProjectName`.
 
-Accepted files are appended through `onContextFilesChange`. Each rejection, `labels.fileRejections[reason](name)`, is shown as the kit `FileDropzone` `errorText`, one rejection per line in the order the files were dropped, followed by a non-empty `errors.context`. The kit draws it in the error color under the area, gives the area an error border, and links it to the file input with `aria-describedby` and `aria-invalid`. Rejections are replaced by the next add and cleared by a remove; there is no toast.
+Accepted files are appended through `onContextFilesChange`. Each rejection message, `labels.fileRejections[reason](name)`, names the file and the reason. A rejected file never joins the list, so its message is not a state of the form:
+
+- When the host passes `onContextFilesRejected`, the form calls it once per add that rejected anything, with every message of that add. The form then shows no rejection caption, the drop zone no error and no error border, and the form status region announces only the accepted files. `apps/chat` passes it on the New and Edit project pages through `useProjectFileRejectionNotifications` (`apps/chat/src/hooks/projects/useProjectFileRejectionNotifications.tsx`), which shows one error toast per add: the message itself for one file, or a list with one line per message for several. A large drop is therefore one alert, not one per file; a plain toast dismisses itself.
+- Without `onContextFilesRejected`, the rejections are shown as a kit `CaptionText` (description variant) under the drop zone, one per line in the order the files were dropped, until the next add, and are announced through the form status region. They never set the drop zone `errorText`, its error border or `aria-invalid`. Removing a file from the list does not clear them.
+
+Only a non-empty `errors.context` from the host is shown as the drop zone `errorText`. The kit draws it in the error color under the area, gives the area an error border, and links it to the file input with `aria-describedby` and `aria-invalid`.
 
 `labels.fileRejections` keeps `TooManyFiles` optional and adds an optional `InvalidContent` entry. A missing `InvalidContent` entry falls back to the English default `` `${name}: the file content doesn't match its format` ``. The app fills it with `projects.create.errors.invalidContent`.
 
@@ -358,8 +369,18 @@ Picked files go through the same two checks as files from the device.
 
 #### Scenario: Unsupported and oversized files are rejected on the client
 
-- **WHEN** the user drops `notes.docx` and a 2 MB `big.pdf` with the default limits
-- **THEN** neither is added, and both rejection messages are shown as the drop zone error and announced
+- **WHEN** the user drops `notes.docx` and an 8 MB `big.pdf` with the default limits on the New project page
+- **THEN** neither is added, each rejection message is shown as an error toast that dismisses itself, and the drop zone shows no error
+
+#### Scenario: Removing an unrelated file keeps the form state
+
+- **WHEN** a file was rejected, and the user then removes another file from the list
+- **THEN** only that file leaves the list; the rejection was already reported and nothing else changes
+
+#### Scenario: A duplicate name is not added
+
+- **WHEN** the user adds `tickets.csv` while `tickets.csv` is already in the list
+- **THEN** the new file is not added, its rejection is shown as an error toast, and the form keeps no error highlight, so Save stays as valid as the rest of the form
 
 #### Scenario: Capacity overflow is rejected on the client
 
@@ -369,7 +390,7 @@ Picked files go through the same two checks as files from the device.
 #### Scenario: A file whose content does not match its extension is rejected on the client
 
 - **WHEN** the user drops a valid `ok.csv` and `bad.pdf`, a text file whose content is `this is not a pdf`
-- **THEN** only `ok.csv` gets a card, and "bad.pdf: the file content doesn't match its format" is shown as the drop zone error and announced
+- **THEN** only `ok.csv` gets a card, and "bad.pdf: the file content doesn't match its format" is shown as an error toast (or, for a host without `onContextFilesRejected`, as the rejection caption) and announced
 
 #### Scenario: Valid files and an empty CSV pass the content check
 
@@ -439,7 +460,7 @@ The error state draws an error border on the card, which is direction-agnostic, 
 The form SHALL contain a visually hidden `role="status"` `aria-live="polite"` region, which announces:
 
 - each accepted add (`labels.filesAddedStatus(count)`);
-- each rejection batch;
+- each rejection batch, unless the host passes `onContextFilesRejected`, whose toasts announce them;
 - each remove (`labels.fileRemovedStatus(name)`);
 - the start of a submission (`labels.creatingStatus`, "Creating project…").
 
@@ -463,6 +484,8 @@ Every user-visible string SHALL be resolved in `ProjectCreatePage` with `useTran
 - `projects.create.context.label`
 - `projects.create.context.dropZone` (wraps `<device>` and `<manager>`)
 - `projects.create.context.dropZoneDeviceOnly` (wraps `<device>`)
+- `projects.create.context.dropZoneMobile` (wraps `<device>` and `<manager>`)
+- `projects.create.context.dropZoneMobileDeviceOnly` (wraps `<device>`)
 - `projects.create.context.uploadFromDevice`
 - `projects.create.context.hint` (interpolates `{{extensions}}` and `{{maxSize}}`)
 - `projects.create.context.fileManagerTitle`

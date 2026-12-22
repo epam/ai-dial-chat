@@ -87,12 +87,17 @@ The user menu in the drawer SHALL carry the keyboard-shortcut group in addition 
 
 In the `mobile` band `Header` (hidden from the `desktop` band) SHALL render a 48px-high row with a 1px `border-b border-b-tertiary` divider and a transparent background, as a three-column grid: on the start side the sidebar toggle (a `GhostIconButton` with the sidebar glyph, mirrored under RTL, named `t('navigation.menu')` ("Navigation menu") — or `t('conversationPanel.chatsAndTasks')` while `hide-navigation-menu` leaves the drawer with the chats alone — under the same name in both states, with `aria-expanded` and `aria-controls`) followed by a New chat button (a plus glyph named `t('buttons.newChat')`); in the middle the logo; on the end side the sources toggle with the right-panel glyph, mirrored under RTL.
 
-The toggle SHALL render when the header is enabled and the drawer is reachable: `hide-navigation-menu` is off, or the conversation section and its panel toggle are both on. The New chat button SHALL render on every route when the header is enabled, `hide-new-conversation` is off and a handler is given. The sources toggle keeps its existing rules. With `header` off and `show-header-logo` on, the row carries only the logo.
+The toggle SHALL render when the header is enabled and the drawer is reachable: `hide-navigation-menu` is off, or the conversation section and its panel toggle are both on. The New chat button SHALL render only on regular conversation pages under `/conversations/` when the header is enabled, `hide-new-conversation` is off and a handler is given. The welcome screen, project chats, and conversation invitation pages use the drawer for New chat, as do the other pages. The sources toggle keeps its existing rules. With `header` off and `show-header-logo` on, the row carries only the logo.
 
 #### Scenario: Toggle and plus sit on the start side
 
-- **WHEN** the header is enabled on any route
-- **THEN** the sidebar toggle is followed by a New chat button, including on the start page
+- **WHEN** the header is enabled on a regular conversation page and a New chat handler is supplied
+- **THEN** the sidebar toggle is followed by a New chat button
+
+#### Scenario: The other pages use the drawer for New chat
+
+- **WHEN** the mobile header is enabled outside a regular conversation page
+- **THEN** the header omits the New chat shortcut and shows the sidebar toggle and logo according to their existing controls
 
 #### Scenario: The toggle opens the drawer
 

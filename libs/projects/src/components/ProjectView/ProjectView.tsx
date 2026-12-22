@@ -77,7 +77,7 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
   isAccessDenied = false,
   isPinned,
   isPinPending = false,
-  contextSearchQuery,
+  contextSearchQuery = '',
   onContextSearchQueryChange,
   onBack,
   headerLeading,
@@ -94,6 +94,7 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
   onContextFileClick,
   onContextFileDownload,
   selectedContextFileId,
+  filesContent,
   isDetailsStacked = false,
   onRetry,
   onBrowseProjects,
@@ -378,7 +379,7 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
           <Search
             value={contextSearchQuery}
             onChange={(value?: string) =>
-              onContextSearchQueryChange(value ?? '')
+              onContextSearchQueryChange?.(value ?? '')
             }
             placeholder={labels.contextSearchPlaceholder}
             clearLabel={labels.clearSearchLabel}
@@ -626,14 +627,19 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
               )}
             </section>
           )}
-          <section className="flex min-w-0 flex-col gap-2">
-            <h3
-              className={mergeClasses(sectionTitleClassName, styles.secondary)}
-            >
-              {labels.contextLabel}
-            </h3>
-            {renderContext()}
-          </section>
+          {filesContent ?? (
+            <section className="flex min-w-0 flex-col gap-2">
+              <h3
+                className={mergeClasses(
+                  sectionTitleClassName,
+                  styles.secondary,
+                )}
+              >
+                {labels.contextLabel}
+              </h3>
+              {renderContext()}
+            </section>
+          )}
         </aside>
       </div>
     </div>
