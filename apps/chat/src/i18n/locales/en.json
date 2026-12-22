@@ -176,6 +176,18 @@
       "promptDownloadError": "Couldn't download this prompt. Please try again.",
       "skillDownloadError": "Couldn't download this skill. Please try again.",
       "tabLimits": "Limits",
+      "tabAbout": "About",
+      "tabOverview": "Overview",
+      "tabPricing": "Pricing",
+      "overviewYes": "Yes",
+      "overviewNo": "No",
+      "entityType": {
+        "model": "Model",
+        "agent": "Agent",
+        "toolset": "Toolset",
+        "skill": "Skill",
+        "prompt": "Prompt"
+      },
       "api": {
         "chatCompletions": "Chat Completions",
         "responses": "Responses",
