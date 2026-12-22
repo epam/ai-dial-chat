@@ -6,6 +6,7 @@ import type {
 import {
   COMBINED_PAGE_LIMIT,
   SESSION_DAY_BOUNDS_LIMIT,
+  USAGE_LOG_ENTITY,
   type UsageQuery,
 } from '../queries/usage-history.queries';
 import { evaluateUsageQuery, type UsageRow } from './usage-query-evaluator';
@@ -938,15 +939,24 @@ export const sessionsDailySchemaWithout = (
   },
 });
 
+/* Whether a query document names the column anywhere. */
+const namesColumn = (query: UsageQuery, column: string): boolean =>
+  JSON.stringify(query).includes(
+    `"type":"field","name":${JSON.stringify(column)}`,
+  );
+
 /**
  * ADAS holding these calls for the sessions route, for a caller with the
  * sessions rollup or without it (a 404 to its schema read). It runs each query
  * it gets over the calls, so a figure depends on the conditions of the
- * document.
+ * document. `hiddenLogColumns` are left out of the log's schema, and a query
+ * that names one of them is answered `400`, as ADAS answers a column its
+ * `columns` allowlist hides.
  */
 export const sessionsAdasWithCalls = (
   source: 'rollup' | 'log',
   calls: readonly UsageCall[],
+  hiddenLogColumns: readonly string[] = [],
 ): ((request: RecordedRequest) => FakeResponse) => {
   const logRows = calls.map(toLogRow);
   const dailyRows = toSessionsDailyRows(calls);
@@ -955,7 +965,9 @@ export const sessionsAdasWithCalls = (
     body: {
       fields: Object.keys(
         toLogRow({ time: NOW.toISOString(), deployment: 'any' }),
-      ).map((name) => ({ name })),
+      )
+        .filter((name) => !hiddenLogColumns.includes(name))
+        .map((name) => ({ name })),
     },
   };
   return (request: RecordedRequest): FakeResponse => {
@@ -968,6 +980,12 @@ export const sessionsAdasWithCalls = (
         return source === 'log' ? logSchema : { status: 500 };
       case '/v1/queries/execute': {
         const query = request.body as UsageQuery;
+        if (
+          query.entity === USAGE_LOG_ENTITY &&
+          hiddenLogColumns.some((column) => namesColumn(query, column))
+        ) {
+          return { status: 400 };
+        }
         return rows(
           ...evaluateUsageQuery(
             query,

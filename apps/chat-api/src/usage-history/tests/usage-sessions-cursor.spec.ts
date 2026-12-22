@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import { UsageSessionsSource } from '../types/usage-sessions-source';
 import { resolveUsageDayWindow, resolveUsageWindow } from '../usage-period';
@@ -32,6 +33,7 @@ const cursorOf = (
   source: UsageSessionsSource.Rollup,
   tokens: true,
   mcp: false,
+  modelCall: UsageSessionsModelCall.Full,
   key: '2026-12-03 09:40:02.731',
   id: '7c1e9a20-4b3d-4f6e-8a1c-2d5e7f9a0b1c',
   ...overrides,
@@ -85,6 +87,55 @@ describe('usage sessions cursor', () => {
     ['an empty id', textOf({ ...RAW, id: '' })],
   ])('refuses %s', (_label, text) => {
     expect(decodeSessionsCursor(text)).toBeUndefined();
+  });
+
+  /*
+   * A log first page with a narrowed model-call rule adds `mc`; every other
+   * cursor keeps the eight keys it had
+   * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D3).
+   */
+  describe('model-call rule', () => {
+    const LOG_RAW = { ...RAW, src: 'log' };
+
+    it.each([
+      UsageSessionsModelCall.PricedOrOutcome,
+      UsageSessionsModelCall.Priced,
+    ])('round-trips the %s rule of a log cursor in mc', (modelCall) => {
+      const cursor = cursorOf({
+        source: UsageSessionsSource.Log,
+        modelCall,
+      });
+      const text = encodeSessionsCursor(cursor);
+
+      expect(JSON.parse(Buffer.from(text, 'base64url').toString())).toEqual({
+        ...LOG_RAW,
+        mc: modelCall,
+        k: cursor.key,
+        id: cursor.id,
+      });
+      expect(decodeSessionsCursor(text)).toEqual(cursor);
+    });
+
+    it('writes no mc for the whole rule, so the cursor keeps its bytes, and reads its absence as the whole rule', () => {
+      const cursor = cursorOf({ source: UsageSessionsSource.Log });
+
+      expect(cursor.modelCall).toBe(UsageSessionsModelCall.Full);
+      expect(encodeSessionsCursor(cursor)).toBe(
+        textOf({ ...LOG_RAW, k: cursor.key, id: cursor.id }),
+      );
+      expect(decodeSessionsCursor(encodeSessionsCursor(cursor))).toEqual(
+        cursor,
+      );
+    });
+
+    it.each([
+      ['the whole rule, which is never written', { ...LOG_RAW, mc: 'full' }],
+      ['an unknown rule', { ...LOG_RAW, mc: 'cheap' }],
+      ['a rule that is not a string', { ...LOG_RAW, mc: 1 }],
+      ['a rule on a rollup cursor', { ...RAW, mc: 'priced' }],
+    ])('refuses a cursor with %s', (_name, json) => {
+      expect(decodeSessionsCursor(textOf(json))).toBeUndefined();
+    });
   });
 
   it('takes any session id that fits the cursor length, and none that does not', () => {

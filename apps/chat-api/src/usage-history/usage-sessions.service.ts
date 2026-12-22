@@ -12,6 +12,7 @@ import {
   buildSessionMcpCallsQuery,
   buildSessionPageQuery,
   buildSessionTotalsQuery,
+  sessionModelCall,
   SESSION_DAY_BOUNDS_LIMIT,
   SESSION_DAY_BOUNDS_MAX_RANGES,
   SESSION_PAGE_SIZE,
@@ -21,6 +22,7 @@ import {
   type UsageQuery,
 } from './queries/usage-history.queries';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
+import { UsageSessionsModelCall } from './types/usage-sessions-model-call';
 import { UsageSessionsSort } from './types/usage-sessions-sort';
 import { UsageSessionsSource } from './types/usage-sessions-source';
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
@@ -91,6 +93,8 @@ interface CursorBase {
   source: UsageSessionsSource;
   tokens: boolean;
   mcp: boolean;
+  /* The log's model-call rule; `Full` on the rollup, which has none. */
+  modelCall: UsageSessionsModelCall;
 }
 
 /* What every ADAS call of one sessions request needs. */
@@ -111,11 +115,29 @@ interface SessionsRequest {
   shape: SessionPageShape;
 }
 
-/* The optional columns a source lacks, as both discoveries report them. */
+/*
+ * The optional columns a source lacks, as both discoveries report them; only
+ * the log's has model-call columns.
+ */
 type OptionalColumns = Pick<
   SessionSchemaDiscovery | SessionsDailySchemaDiscovery,
   'missingTokenColumns' | 'missingMcpColumns'
->;
+> &
+  Partial<Pick<SessionSchemaDiscovery, 'missingModelCallColumns'>>;
+
+/*
+ * What a narrowed model-call rule leaves out, for the warn line; the whole
+ * rule leaves out nothing
+ * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D4).
+ */
+const MODEL_CALL_LOSS: Readonly<
+  Partial<Record<UsageSessionsModelCall, string>>
+> = {
+  [UsageSessionsModelCall.PricedOrOutcome]:
+    'failed calls without a price are not counted',
+  [UsageSessionsModelCall.Priced]:
+    'failed calls without a price are not counted, nor refused calls',
+};
 
 const unavailable = (
   reason: UsageSessionsUnavailableReason,
@@ -298,7 +320,18 @@ export class UsageSessionsService {
      */
     const hasTokens = discovery.missingTokenColumns.length === 0;
     const hasMcp = discovery.missingMcpColumns.length === 0;
-    this.warnOptionalFieldsOmitted(subject, USAGE_LOG_ENTITY, discovery);
+    /*
+     * Without a column of the model-call rule the documents narrow it rather
+     * than name the column (design D1 of
+     * openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md).
+     */
+    const modelCall = sessionModelCall(discovery.missingModelCallColumns);
+    this.warnOptionalFieldsOmitted(
+      subject,
+      USAGE_LOG_ENTITY,
+      discovery,
+      modelCall,
+    );
 
     /*
      * Step 2: the page, the window totals and the daily series at once. All
@@ -315,11 +348,18 @@ export class UsageSessionsService {
           caller,
           buildSessionPageQuery(window, budget, {
             tokens: hasTokens,
+            modelCall,
             ...shape,
           }),
         ),
-        this.runQuery(caller, buildSessionTotalsQuery(window, budget)),
-        this.runQuery(caller, buildSessionDailyQuery(window, budget)),
+        this.runQuery(
+          caller,
+          buildSessionTotalsQuery(window, budget, modelCall),
+        ),
+        this.runQuery(
+          caller,
+          buildSessionDailyQuery(window, budget, modelCall),
+        ),
       ]);
       page = mapSessionPage(pageBody, window, hasTokens, shape);
       totals = mapSessionTotals(totalsBody);
@@ -361,7 +401,7 @@ export class UsageSessionsService {
     let durations: Map<string, number>;
     try {
       durations = await this.queryDayBounds(caller, ranges, (range) =>
-        buildSessionDayBoundsQuery(range, budget),
+        buildSessionDayBoundsQuery(range, budget, modelCall),
       );
     } catch (error) {
       /* S1-S3 have run the own-rows filter, so a 400 here is not `forbidden`. */
@@ -390,6 +430,7 @@ export class UsageSessionsService {
         source: UsageSessionsSource.Log,
         tokens: hasTokens,
         mcp: hasMcp,
+        modelCall,
       }),
     });
   }
@@ -491,6 +532,7 @@ export class UsageSessionsService {
         source: UsageSessionsSource.Rollup,
         tokens: hasTokens,
         mcp: hasMcp,
+        modelCall: UsageSessionsModelCall.Full,
       }),
     });
   }
@@ -535,7 +577,10 @@ export class UsageSessionsService {
           caller,
           isRollup
             ? buildDailySessionPageQuery(window, budget, options)
-            : buildSessionPageQuery(window, budget, options),
+            : buildSessionPageQuery(window, budget, {
+                ...options,
+                modelCall: cursor.modelCall,
+              }),
         ),
         instants,
         cursor.tokens,
@@ -581,7 +626,7 @@ export class UsageSessionsService {
   private nextCursorOf(
     { subject, span, window, budget, shape }: SessionsRequest,
     page: SessionPage,
-    { source, tokens, mcp }: CursorBase,
+    { source, tokens, mcp, modelCall }: CursorBase,
   ): string | undefined {
     const last = page.sessions.at(-1);
     if (!page.truncated || !last) return undefined;
@@ -596,6 +641,7 @@ export class UsageSessionsService {
       source,
       tokens,
       mcp,
+      modelCall,
       key: sessionSortKey(shape.sort, last),
       id: last.id,
     });
@@ -669,27 +715,43 @@ export class UsageSessionsService {
   }
 
   /*
-   * One warn line for every optional field the caller's schema leaves out,
-   * naming each missing column once, so a hidden `event_kind`, which both
-   * fields read, is reported once.
+   * One warn line for everything the caller's schema leaves out: the failed
+   * calls a narrowed model-call rule does not count, and the optional fields.
+   * It names each missing column once, so a hidden `event_kind`, which all
+   * three read, is reported once (design D4 of
+   * openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md).
    */
   private warnOptionalFieldsOmitted(
     subject: string,
     entity: string,
-    { missingTokenColumns, missingMcpColumns }: OptionalColumns,
+    {
+      missingModelCallColumns = [],
+      missingTokenColumns,
+      missingMcpColumns,
+    }: OptionalColumns,
+    modelCall: UsageSessionsModelCall = UsageSessionsModelCall.Full,
   ): void {
+    const modelCallLoss = MODEL_CALL_LOSS[modelCall];
     const fields = [
       ...(missingTokenColumns.length > 0
         ? ['promptTokens', 'cachedPromptTokens']
         : []),
       ...(missingMcpColumns.length > 0 ? ['mcpCalls'] : []),
     ];
-    if (fields.length === 0) return;
+    const losses = [
+      ...(modelCallLoss === undefined ? [] : [modelCallLoss]),
+      ...(fields.length > 0 ? [`${fields.join(', ')} omitted`] : []),
+    ];
+    if (losses.length === 0) return;
     const columns = [
-      ...new Set([...missingTokenColumns, ...missingMcpColumns]),
+      ...new Set([
+        ...missingModelCallColumns,
+        ...missingTokenColumns,
+        ...missingMcpColumns,
+      ]),
     ];
     this.logger.warn(
-      `${subject}: ${fields.join(', ')} omitted, the caller's DIAL Analytics schema of ` +
+      `${subject}: ${losses.join('; ')}, the caller's DIAL Analytics schema of ` +
         `${entity} does not list ${columns.join(', ')}; add them to the columns ` +
         'allowlist of its `*` grant to read them',
     );

@@ -400,13 +400,13 @@ describe('usage analytics', () => {
     ];
     const TOKEN_COLUMNS = ['prompt_tokens', 'cached_prompt_tokens'];
     /* The user scope's model-call condition reads these beside SESSION_COLUMNS. */
-    const USER_SCOPE_COLUMNS = [
-      ...SESSION_COLUMNS,
+    const MODEL_CALL_COLUMNS = [
       'event_kind',
       'success',
       'deployment',
       'budget_outcome',
     ];
+    const USER_SCOPE_COLUMNS = [...SESSION_COLUMNS, ...MODEL_CALL_COLUMNS];
     const schemaOf = (names: readonly string[]) =>
       ({ fields: names.map((name) => ({ name })) }) as never;
 
@@ -423,23 +423,41 @@ describe('usage analytics', () => {
       ).toEqual({
         missingSessionColumns: [],
         missingBudgetColumns: [],
+        missingModelCallColumns: [],
         missingTokenColumns: [],
         missingMcpColumns: [],
       });
     });
 
-    it.each(USER_SCOPE_COLUMNS)(
+    it.each(SESSION_COLUMNS)(
       'names the session column %s when the schema hides it',
       (hidden) => {
         expect(
           discoverSessionSchema(
             schemaOf(USER_SCOPE_COLUMNS.filter((name) => name !== hidden)),
-          ).missingSessionColumns,
-        ).toEqual([hidden]);
+          ),
+        ).toMatchObject({
+          missingSessionColumns: [hidden],
+          missingModelCallColumns: [],
+        });
       },
     );
 
-    it('requires no model-call column but the budget ones for a budget', () => {
+    it.each(MODEL_CALL_COLUMNS)(
+      'names the model-call column %s apart, not as a session column, when the schema hides it',
+      (hidden) => {
+        expect(
+          discoverSessionSchema(
+            schemaOf(USER_SCOPE_COLUMNS.filter((name) => name !== hidden)),
+          ),
+        ).toMatchObject({
+          missingSessionColumns: [],
+          missingModelCallColumns: [hidden],
+        });
+      },
+    );
+
+    it('requires no model-call column but the budget ones for a budget, and reports none missing', () => {
       expect(
         discoverSessionSchema(
           schemaOf([...SESSION_COLUMNS, ...BUDGET_COLUMNS]),
@@ -448,7 +466,11 @@ describe('usage analytics', () => {
             policy: 'policies/pro',
           },
         ),
-      ).toMatchObject({ missingSessionColumns: [], missingBudgetColumns: [] });
+      ).toMatchObject({
+        missingSessionColumns: [],
+        missingBudgetColumns: [],
+        missingModelCallColumns: [],
+      });
     });
 
     it('names the budget column an allowlist hides', () => {
@@ -489,8 +511,9 @@ describe('usage analytics', () => {
 
     it('reads a schema without a field list as listing nothing', () => {
       expect(discoverSessionSchema({} as never)).toEqual({
-        missingSessionColumns: USER_SCOPE_COLUMNS,
+        missingSessionColumns: SESSION_COLUMNS,
         missingBudgetColumns: [],
+        missingModelCallColumns: MODEL_CALL_COLUMNS,
         missingTokenColumns: [...TOKEN_COLUMNS, 'event_kind'],
         missingMcpColumns: ['event_kind', 'mcp_method'],
       });
