@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { DialAnalyticsClientService } from '../dial/dial-analytics-client.service';
 import type { UserUsageSessionsResponseDto } from './dto/user-usage-sessions-response.dto';
 import {
@@ -14,12 +14,14 @@ import {
   buildSessionTotalsQuery,
   SESSION_DAY_BOUNDS_LIMIT,
   SESSION_DAY_BOUNDS_MAX_RANGES,
+  SESSION_PAGE_SIZE,
   USAGE_LOG_ENTITY,
   USAGE_SESSIONS_DAILY_ENTITY,
   type UsageBudgetRequest,
   type UsageQuery,
 } from './queries/usage-history.queries';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
+import { UsageSessionsSort } from './types/usage-sessions-sort';
 import { UsageSessionsSource } from './types/usage-sessions-source';
 import type { UsageSessionsSpan } from './types/usage-sessions-span';
 import { UsageSessionsUnavailableReason } from './types/usage-sessions-unavailable-reason';
@@ -47,7 +49,16 @@ import {
   type UsageWindow,
 } from './usage-period';
 import {
+  checkSessionsCursor,
+  encodeSessionsCursor,
+  isDecodableSessionsCursor,
+  sessionsCursorScope,
+  sessionsCursorWindowEnd,
+  type UsageSessionsCursor,
+} from './usage-sessions-cursor';
+import {
   buildAvailableSessions,
+  buildLaterSessionsPage,
   mapMcpCalls,
   mapSessionDaily,
   mapSessionDayBounds,
@@ -55,11 +66,32 @@ import {
   mapSessionPage,
   mapSessionTotals,
   planSessionDayBounds,
+  sessionSortKey,
   type SessionDayCount,
   type SessionDays,
   type SessionPage,
+  type SessionPageShape,
   type SessionTotals,
 } from './usage-sessions.mapper';
+
+/**
+ * The paging inputs of a sessions request; an omitted one takes its default
+ * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D5).
+ */
+export interface UsageSessionsPaging {
+  sort?: UsageSessionsSort;
+  /** Sessions per page, 1 to SESSION_PAGE_MAX. */
+  limit?: number;
+  /** A decoded `nextCursor`: the request reads the page after it. */
+  cursor?: UsageSessionsCursor;
+}
+
+/* What a page's `nextCursor` carries beside its last session. */
+interface CursorBase {
+  source: UsageSessionsSource;
+  tokens: boolean;
+  mcp: boolean;
+}
 
 /* What every ADAS call of one sessions request needs. */
 interface SessionsCaller {
@@ -75,6 +107,8 @@ interface SessionsRequest {
   span: UsageSessionsSpan;
   window: UsageWindow;
   budget?: UsageBudgetRequest;
+  /* The sort and size of the page. */
+  shape: SessionPageShape;
 }
 
 /* The optional columns a source lacks, as both discoveries report them. */
@@ -137,23 +171,50 @@ export class UsageSessionsService {
    * @param budget narrows every session figure to the model calls this budget
    * paid for; without it every model call with a session id counts.
    * Sessions group by session, so ANALYTICS_BUDGET_BREAKDOWN does not apply.
+   * @param paging the sort and size of the page, and the cursor of a later
+   * page; a request without them gets the 100 sessions with the latest request.
+   * @throws BadRequestException when the cursor belongs to another window,
+   * budget or sort, before any ADAS call and before the configuration check.
    */
   async getUsageSessions(
     accessToken: string,
     span: UsageSessionsSpan,
     budget?: UsageBudgetRequest,
+    {
+      sort = UsageSessionsSort.LatestDesc,
+      limit = SESSION_PAGE_SIZE,
+      cursor,
+    }: UsageSessionsPaging = {},
   ): Promise<UserUsageSessionsResponseDto> {
-    const subject = `Usage sessions (${'date' in span ? span.date : span.period})`;
+    const name = 'date' in span ? span.date : span.period;
+    const subject = `Usage sessions (${name}${cursor ? ' page' : ''})`;
+    /* One request instant for the window, the cursor check and the documents. */
+    const window = resolveSpanWindow(span, new Date());
+    if (cursor) {
+      const refusal = checkSessionsCursor(
+        cursor,
+        { span, from: window.from, budget, sort },
+        window,
+      );
+      if (refusal) throw new BadRequestException([refusal]);
+    }
     if (!this.analytics.isConfigured) {
       this.logger.debug(`${subject} not configured: ANALYTICS_URL is unset`);
       return unavailable(UsageSessionsUnavailableReason.NotConfigured);
     }
-    const window = resolveSpanWindow(span, new Date());
     const caller: SessionsCaller = {
       accessToken,
       limiter: createAnalyticsCallLimiter(ANALYTICS_REQUEST_CONCURRENCY),
     };
-    const request: SessionsRequest = { caller, subject, span, window, budget };
+    const request: SessionsRequest = {
+      caller,
+      subject,
+      span,
+      window,
+      budget,
+      shape: { sort, limit },
+    };
+    if (cursor) return this.getLaterSessionsPage(request, cursor);
 
     /*
      * Step 0: the rollup when the caller's schema of it lists the request's
@@ -188,13 +249,10 @@ export class UsageSessionsService {
   }
 
   /* Today's reads of `dial_usage_log`, unchanged by the rollup. */
-  private async getLogSessions({
-    caller,
-    subject,
-    span,
-    window,
-    budget,
-  }: SessionsRequest): Promise<UserUsageSessionsResponseDto> {
+  private async getLogSessions(
+    request: SessionsRequest,
+  ): Promise<UserUsageSessionsResponseDto> {
+    const { caller, subject, span, window, budget, shape } = request;
     const { accessToken } = caller;
     /*
      * Step 1: every query names a `usage_client_identity` field, so the schema
@@ -255,12 +313,15 @@ export class UsageSessionsService {
       const [pageBody, totalsBody, dailyBody] = await Promise.all([
         this.runQuery(
           caller,
-          buildSessionPageQuery(window, budget, { tokens: hasTokens }),
+          buildSessionPageQuery(window, budget, {
+            tokens: hasTokens,
+            ...shape,
+          }),
         ),
         this.runQuery(caller, buildSessionTotalsQuery(window, budget)),
         this.runQuery(caller, buildSessionDailyQuery(window, budget)),
       ]);
-      page = mapSessionPage(pageBody, window, hasTokens);
+      page = mapSessionPage(pageBody, window, hasTokens, shape);
       totals = mapSessionTotals(totalsBody);
       daily = mapSessionDaily(dailyBody, window);
     } catch (error) {
@@ -293,7 +354,7 @@ export class UsageSessionsService {
         ? this.queryMcpCalls(
             caller,
             subject,
-            buildSessionMcpCallsQuery(window, sessionIds),
+            buildSessionMcpCallsQuery(window, sessionIds, shape.limit),
             sessionIds,
           )
         : Promise.resolve(undefined);
@@ -325,6 +386,11 @@ export class UsageSessionsService {
       daily,
       durations,
       mcpCalls: await mcpCalls,
+      nextCursor: this.nextCursorOf(request, page, {
+        source: UsageSessionsSource.Log,
+        tokens: hasTokens,
+        mcp: hasMcp,
+      }),
     });
   }
 
@@ -336,9 +402,10 @@ export class UsageSessionsService {
    * (design D6).
    */
   private async getRollupSessions(
-    { caller, subject, span, window, budget }: SessionsRequest,
+    request: SessionsRequest,
     discovery: SessionsDailySchemaDiscovery,
   ): Promise<UserUsageSessionsResponseDto> {
+    const { caller, subject, span, window, budget, shape } = request;
     const hasTokens = discovery.missingTokenColumns.length === 0;
     const hasMcp = discovery.missingMcpColumns.length === 0;
     this.warnOptionalFieldsOmitted(
@@ -354,12 +421,15 @@ export class UsageSessionsService {
       const [pageBody, totalsBody, boundsBody] = await Promise.all([
         this.runQuery(
           caller,
-          buildDailySessionPageQuery(window, budget, { tokens: hasTokens }),
+          buildDailySessionPageQuery(window, budget, {
+            tokens: hasTokens,
+            ...shape,
+          }),
         ),
         this.runQuery(caller, buildDailySessionTotalsQuery(window, budget)),
         this.runQuery(caller, buildDailySessionBoundsQuery(window, budget)),
       ]);
-      page = mapSessionPage(pageBody, window, hasTokens);
+      page = mapSessionPage(pageBody, window, hasTokens, shape);
       totals = mapSessionTotals(totalsBody);
       days = mapSessionDays(boundsBody, window);
     } catch (error) {
@@ -372,7 +442,7 @@ export class UsageSessionsService {
         ? this.queryMcpCalls(
             caller,
             subject,
-            buildDailySessionMcpCallsQuery(window, sessionIds),
+            buildDailySessionMcpCallsQuery(window, sessionIds, shape.limit),
             sessionIds,
           )
         : Promise.resolve(undefined);
@@ -417,7 +487,123 @@ export class UsageSessionsService {
       daily,
       durations,
       mcpCalls: await mcpCalls,
+      nextCursor: this.nextCursorOf(request, page, {
+        source: UsageSessionsSource.Rollup,
+        tokens: hasTokens,
+        mcp: hasMcp,
+      }),
     });
+  }
+
+  /*
+   * A later page: the page after the cursor on the source the cursor names,
+   * over the first page's window, then the optional MCP count for its ids. No
+   * schema, totals, daily or day-bounds read; a `400` is `unavailable`, as the
+   * first page has already run the own-rows filter for this scope
+   * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D4).
+   */
+  private async getLaterSessionsPage(
+    request: SessionsRequest,
+    cursor: UsageSessionsCursor,
+  ): Promise<UserUsageSessionsResponseDto> {
+    const { caller, subject, span, budget, shape } = request;
+    const window: UsageWindow = {
+      ...request.window,
+      to: sessionsCursorWindowEnd(cursor, request.window),
+    };
+    const isRollup = cursor.source === UsageSessionsSource.Rollup;
+    const entity = isRollup ? USAGE_SESSIONS_DAILY_ENTITY : USAGE_LOG_ENTITY;
+    this.logger.debug(
+      `${subject}: reading ${entity}, sorted by ${shape.sort}, ${shape.limit} per page`,
+    );
+    const options = {
+      tokens: cursor.tokens,
+      ...shape,
+      after: { key: cursor.key, id: cursor.id },
+    };
+    /*
+     * The rollup cannot cut inside a day: `day < to` returns the current day's
+     * row whole, so a session can carry calls after the first page's end, up
+     * to the request instant. Its instants are checked against that bound;
+     * `period.to` stays the first page's (design D3).
+     */
+    const instants = isRollup ? request.window : window;
+    let page: SessionPage;
+    try {
+      page = mapSessionPage(
+        await this.runQuery(
+          caller,
+          isRollup
+            ? buildDailySessionPageQuery(window, budget, options)
+            : buildSessionPageQuery(window, budget, options),
+        ),
+        instants,
+        cursor.tokens,
+        shape,
+      );
+    } catch (error) {
+      return unavailable(
+        toSessionsReason(
+          reportQueryFailure(this.logger, subject, entity, error, true),
+        ),
+      );
+    }
+    const sessionIds = page.sessions.map((session) => session.id);
+    const buildMcp = isRollup
+      ? buildDailySessionMcpCallsQuery
+      : buildSessionMcpCallsQuery;
+    const mcpCalls =
+      cursor.mcp && sessionIds.length > 0
+        ? await this.queryMcpCalls(
+            caller,
+            subject,
+            buildMcp(window, sessionIds, shape.limit),
+            sessionIds,
+          )
+        : undefined;
+    return buildLaterSessionsPage({
+      span,
+      window,
+      budget,
+      page,
+      mcpCalls,
+      nextCursor: this.nextCursorOf({ ...request, window }, page, cursor),
+    });
+  }
+
+  /*
+   * The cursor of the page after `page`, present when it is truncated: its
+   * last session, the request's scope and window end, and the source and
+   * optional fields every later page keeps (design D2). A session id too long
+   * for a cursor leaves it out, with one `warn` that names no id, rather than
+   * hand out a cursor the route would refuse.
+   */
+  private nextCursorOf(
+    { subject, span, window, budget, shape }: SessionsRequest,
+    page: SessionPage,
+    { source, tokens, mcp }: CursorBase,
+  ): string | undefined {
+    const last = page.sessions.at(-1);
+    if (!page.truncated || !last) return undefined;
+    const cursor = encodeSessionsCursor({
+      scope: sessionsCursorScope({
+        span,
+        from: window.from,
+        budget,
+        sort: shape.sort,
+      }),
+      to: window.to.getTime(),
+      source,
+      tokens,
+      mcp,
+      key: sessionSortKey(shape.sort, last),
+      id: last.id,
+    });
+    if (isDecodableSessionsCursor(cursor)) return cursor;
+    this.logger.warn(
+      `${subject}: nextCursor omitted, the last listed session id is longer than a cursor holds`,
+    );
+    return undefined;
   }
 
   /*
