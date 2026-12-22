@@ -16,7 +16,7 @@ applyTo: 'apps/**/*.ts,apps/**/*.tsx'
 
 Before adding an enum, interface, constant or helper under `apps/*`, look for it in the libs' public exports (`@epam/ai-dial-chat-hooks`, `@epam/ai-dial-chat-shared`, `@epam/ai-dial-catalog`, and the lib that renders the feature). A copy drifts on the lib's next change, and a copied string enum does not even type-check against the lib's own signatures.
 
-- **Import the lib's enum, never a structurally identical one.** `RowAuthType` re-declared `ExternalServiceAuthType` value for value. `npm run validate:lib-duplicates` (PR gate) fails on an app enum whose value set equals a lib enum's; an intentional one goes in `scripts/lib-duplicates.allow.json` with a `reason`.
+- **Import the lib's enum, never a structurally identical one.** `RowAuthType` re-declared `ExternalServiceAuthType` value for value. `npm run validate:lib-duplicates` (run locally before a PR) fails on an app enum whose value set equals a lib enum's; an intentional one goes in `scripts/lib-duplicates.allow.json` with a `reason`.
 - **Use the lib's request and model types.** `ListScheduledTasksParams` copied `ScheduledTasksListRequest`; an app wrapper takes the lib type and passes it through.
 - **No mirrors.** A comment like "mirrors `X` in `libs/…`, kept in sync" means the lib should export `X` — export it there and import it, as `CATALOG_TAB_ORDER` now is. `npm run validate:lib-duplicates` fails on such a comment in `apps/*`.
 - **No raw DIAL Core status literals.** Compare against the enum (`ExternalServiceAuthStatus.SignedIn`, `ToolsetAuthStatus.SignedIn`), not `'SIGNED_IN'`.
