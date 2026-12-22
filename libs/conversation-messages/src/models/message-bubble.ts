@@ -54,6 +54,20 @@ export interface MessageBubbleStyles {
   timestampClassName?: string;
 }
 
+/**
+ * Texts of a message's attachment group, without the five that have their own
+ * `attachment*` field in `MessageBubbleLabels` (`clickLabel`,
+ * `downloadLabel`, `retryLabel`, `openInNewTabLabel`, `loadingLabel`).
+ */
+export type MessageAttachmentGroupLabels = Omit<
+  AttachmentGroupLabels,
+  | 'clickLabel'
+  | 'downloadLabel'
+  | 'retryLabel'
+  | 'openInNewTabLabel'
+  | 'loadingLabel'
+>;
+
 /** Localised labels for message bubble components. */
 export interface MessageBubbleLabels {
   /** Expand button label. Defaults to `"Show more"`. */
@@ -83,10 +97,10 @@ export interface MessageBubbleLabels {
    * (`ariaLabel`), `downloadAllLabel`, the count header
    * (`getHeaderLabel(count)`), the type names (`promptLabel`, `pastedLabel`,
    * `imageLabel`) and the error titles of a failed tile (`genericErrorLabel`,
-   * `errorReasonLabels`). A field set here wins over the matching
-   * `attachment*` label above.
+   * `errorReasonLabels`). The `attachment*` labels above are not part of
+   * it, so each text has one owner.
    */
-  attachmentLabels?: AttachmentGroupLabels;
+  attachmentLabels?: MessageAttachmentGroupLabels;
   /** Bold prefix for the status banner. Used when `role === MessageRole.Status`. Defaults to `"Model switched."`. */
   statusTitleText?: string;
   /** Body text for the status banner. Required when `role === MessageRole.Status`. */

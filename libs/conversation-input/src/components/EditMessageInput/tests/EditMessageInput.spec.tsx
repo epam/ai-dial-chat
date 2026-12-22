@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SendOnEnter } from '../../../models/Input';
+import { SendOnEnter, type InputAttachmentLabels } from '../../../models/Input';
 import { EditMessageInput } from '../EditMessageInput';
 
 describe('EditMessageInput — external pendingDropFiles', () => {
@@ -386,5 +386,48 @@ describe('EditMessageInput — send shortcut', () => {
     });
 
     expect(onSave).toHaveBeenCalledWith('hello', [], []);
+  });
+});
+
+describe('EditMessageInput — attachmentLabels', () => {
+  const REPORT = {
+    id: 'report',
+    name: 'report.pdf',
+    contentType: 'application/pdf',
+    type: AttachmentType.File,
+    status: RequestStatus.Idle,
+    url: 'files/report.pdf',
+  };
+
+  it('forwards attachmentLabels to the attachment tray', () => {
+    render(
+      <EditMessageInput
+        onCancel={vi.fn()}
+        onSave={vi.fn()}
+        initialAttachments={[REPORT]}
+        attachmentLabels={{ ariaLabel: 'Fichiers joints' }}
+      />,
+    );
+
+    expect(screen.getByRole('list', { name: 'Fichiers joints' })).toBeTruthy();
+  });
+
+  it('keeps clickLabel when attachmentLabels carries an undefined clickLabel', () => {
+    // @ts-expect-error clickLabel has its own prop, so attachmentLabels cannot set it
+    const labels: InputAttachmentLabels = { clickLabel: undefined };
+    render(
+      <EditMessageInput
+        onCancel={vi.fn()}
+        onSave={vi.fn()}
+        initialAttachments={[REPORT]}
+        onAttachmentClick={vi.fn()}
+        clickLabel="Открыть в холсте"
+        attachmentLabels={labels}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Открыть в холсте' }),
+    ).toBeTruthy();
   });
 });

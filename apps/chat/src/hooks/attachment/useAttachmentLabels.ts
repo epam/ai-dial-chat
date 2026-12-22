@@ -1,6 +1,6 @@
-import type { AttachmentGroupLabels } from '@epam/ai-dial-attachment-input';
 import { AttachmentErrorReason } from '@epam/ai-dial-chat-shared';
 import type { InputAttachmentLabels } from '@epam/ai-dial-conversation-input';
+import type { MessageAttachmentGroupLabels } from '@epam/ai-dial-conversation-messages';
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,32 +11,15 @@ import {
 } from '../../constants/translation-keys';
 import type { AppFilledLabels } from '../../types/lib-labels';
 
-/*
- * Each call site already passes these as their own props (`removeLabel`,
- * `attachmentClickLabel`, …), often with a site-specific name such as "Open
- * in canvas", so the shared objects below leave them out rather than
- * overriding them.
- */
-type ComposerLabelsPassedSeparately =
-  | 'removeLabel'
-  | 'retryLabel'
-  | 'clickLabel'
-  | 'expandLabel'
-  | 'uploadingLabel'
-  | 'loadingLabel';
-
-type GroupLabelsPassedSeparately =
-  | 'clickLabel'
-  | 'downloadLabel'
-  | 'retryLabel'
-  | 'openInNewTabLabel'
-  | 'loadingLabel';
+/* Pasted images are PNG; only the base name is translated, so no translation changes the extension. */
+const SCREENSHOT_EXTENSION = '.png';
 
 const buildSharedAttachmentLabels = (t: TFunction) => ({
   promptLabel: t(AttachmentsI18nKeys.TypePrompt),
   pastedLabel: t(AttachmentsI18nKeys.TypePasted),
   imageLabel: t(AttachmentsI18nKeys.TypeImage),
   genericErrorLabel: t(DialFileManagerI18nKeys.UploadFailed),
+  /* Every reason, so a reason the lib adds fails to compile here. */
   errorReasonLabels: {
     [AttachmentErrorReason.Network]: t(AttachmentsI18nKeys.ErrorReasonNetwork),
     [AttachmentErrorReason.UnsupportedType]: t(
@@ -45,7 +28,7 @@ const buildSharedAttachmentLabels = (t: TFunction) => ({
     [AttachmentErrorReason.FileTooLarge]: t(
       AttachmentsI18nKeys.ErrorReasonFileTooLarge,
     ),
-  },
+  } satisfies Record<AttachmentErrorReason, string>,
 });
 
 /** Translated attachment texts for the composer tray and for a message's attachment group. */
@@ -53,7 +36,7 @@ export interface AttachmentLabels {
   /** Pass as `attachmentLabels` to `ConversationInput` / `EditMessageInput`. */
   composerLabels: InputAttachmentLabels;
   /** Pass as `labels.attachmentLabels` to a message bubble. */
-  groupLabels: AttachmentGroupLabels;
+  groupLabels: MessageAttachmentGroupLabels;
 }
 
 /**
@@ -72,22 +55,16 @@ export const useAttachmentLabels = (): AttachmentLabels => {
         ...shared,
         ariaLabel: t(AttachmentsI18nKeys.TrayAriaLabel),
         openInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
-        screenshotName: t(AttachmentsI18nKeys.ScreenshotName),
+        screenshotName: `${t(AttachmentsI18nKeys.ScreenshotName)}${SCREENSHOT_EXTENSION}`,
         pastedTextName: t(AttachmentsI18nKeys.PastedTextName),
-      } satisfies AppFilledLabels<
-        InputAttachmentLabels,
-        ComposerLabelsPassedSeparately
-      >,
+      } satisfies AppFilledLabels<InputAttachmentLabels>,
       groupLabels: {
         ...shared,
         ariaLabel: t(AttachmentsI18nKeys.GroupAriaLabel),
         downloadAllLabel: t(SidebarI18nKeys.DownloadAll),
         getHeaderLabel: (count: number) =>
           t(AttachmentsI18nKeys.Count, { count }),
-      } satisfies AppFilledLabels<
-        AttachmentGroupLabels,
-        GroupLabelsPassedSeparately
-      >,
+      } satisfies AppFilledLabels<MessageAttachmentGroupLabels>,
     };
   }, [t]);
 };

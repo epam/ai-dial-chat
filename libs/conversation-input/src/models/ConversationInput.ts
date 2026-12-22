@@ -163,8 +163,9 @@ export interface EditMessageInputProps {
    * region name, the type names (`promptLabel`, `pastedLabel`, `imageLabel`),
    * `openInNewTabLabel`, the error titles a failed card announces
    * (`genericErrorLabel`, `errorReasonLabels`) and the file names given to a
-   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). A
-   * field set here wins over the matching single label prop above.
+   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). The six
+   * texts that have their own prop above are not part of it, so each text has
+   * one owner.
    */
   attachmentLabels?: InputAttachmentLabels;
   /** Accessible label for the add-menu trigger button. */
@@ -385,8 +386,9 @@ export interface ConversationInputProps {
    * region name, the type names (`promptLabel`, `pastedLabel`, `imageLabel`),
    * `openInNewTabLabel`, the error titles a failed card announces
    * (`genericErrorLabel`, `errorReasonLabels`) and the file names given to a
-   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). A
-   * field set here wins over the matching single label prop above.
+   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). The six
+   * texts that have their own prop above are not part of it, so each text has
+   * one owner.
    */
   attachmentLabels?: InputAttachmentLabels;
   /**

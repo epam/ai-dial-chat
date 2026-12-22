@@ -600,13 +600,13 @@ export const Input = forwardRef<InputHandle, InputProps>(
             onRetry={handleRetry}
             onExpand={handleExpand}
             labels={{
+              ...attachmentLabels,
               removeLabel,
               retryLabel,
               uploadingLabel,
               loadingLabel: imageLoadingLabel,
               expandLabel,
               clickLabel,
-              ...attachmentLabels,
             }}
             styles={{
               ...attachmentTray,

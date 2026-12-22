@@ -32,11 +32,24 @@ export enum ActionRowLayout {
   Inline = 'inline',
 }
 
-/** CSS custom-property overrides for the `Input` component. */
-/** Texts of the composer's attachment tray and of the files a paste creates. */
-export type InputAttachmentLabels = AttachmentTrayLabels &
+/**
+ * Texts of the composer's attachment tray and of the files a paste creates,
+ * without the six the tray takes from their own `Input` props
+ * (`removeLabel`, `retryLabel`, `clickLabel`, `expandLabel`,
+ * `uploadingLabel`, and `imageLoadingLabel` for `loadingLabel`).
+ */
+export type InputAttachmentLabels = Omit<
+  AttachmentTrayLabels,
+  | 'removeLabel'
+  | 'retryLabel'
+  | 'clickLabel'
+  | 'expandLabel'
+  | 'uploadingLabel'
+  | 'loadingLabel'
+> &
   UseClipboardPasteLabels;
 
+/** CSS custom-property overrides for the `Input` component. */
 export interface InputColors {
   /** Input area background color. */
   background?: string;
@@ -370,8 +383,9 @@ export interface InputProps {
    * region name, the type names (`promptLabel`, `pastedLabel`, `imageLabel`),
    * `openInNewTabLabel`, the error titles a failed card announces
    * (`genericErrorLabel`, `errorReasonLabels`) and the file names given to a
-   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). A
-   * field set here wins over the matching single label prop above.
+   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). The six
+   * texts that have their own prop above are not part of it, so each text has
+   * one owner.
    */
   attachmentLabels?: InputAttachmentLabels;
   /** Accessible label for the send button. */

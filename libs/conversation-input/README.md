@@ -223,9 +223,10 @@ tray and of pasted content, so the composer shows no English default: the tray
 region name (`ariaLabel`), the type names (`promptLabel`, `pastedLabel`,
 `imageLabel`), `openInNewTabLabel`, the error titles a failed card announces
 (`genericErrorLabel`, `errorReasonLabels`) and the file names a pasted
-screenshot or long text gets (`screenshotName`, `pastedTextName`). A field set
-there wins over the matching single label prop. All three components accept
-it.
+screenshot or long text gets (`screenshotName`, `pastedTextName`). The six
+texts that have their own prop (`removeLabel`, `retryLabel`, `clickLabel`,
+`expandLabel`, `uploadingLabel`, `imageLoadingLabel`) are not part of it, so
+each text has one owner. All three components accept it.
 
 ```tsx
 <ConversationInput

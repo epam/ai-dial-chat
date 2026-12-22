@@ -38,6 +38,7 @@ type PanelProps = {
     destination: { rootKey: string; path: string[] } | undefined,
   ) => void;
   isSubmitDisabled?: boolean;
+  panelLabels?: { createFolderLabel?: string };
   getDisabledReason?: (destination: {
     rootKey: string;
     path: string[];

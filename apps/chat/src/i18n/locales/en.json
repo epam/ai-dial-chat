@@ -868,7 +868,7 @@
       "unsupportedType": "Upload failed · unsupported file type",
       "fileTooLarge": "Upload failed · file too large"
     },
-    "screenshotName": "Screenshot.png",
+    "screenshotName": "Screenshot",
     "pastedTextName": "Pasted text",
     "unsupportedType": {
       "title": "File extension not supported",

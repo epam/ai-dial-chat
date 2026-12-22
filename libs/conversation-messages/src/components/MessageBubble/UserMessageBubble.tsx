@@ -192,12 +192,12 @@ export const UserMessageBubble: FC<UserMessageBubbleProps> = ({
           isAttachmentDownloadable={isAttachmentDownloadable}
           onRetry={onAttachmentRetry}
           labels={{
+            ...attachmentLabels,
             clickLabel: attachmentClickLabel,
             downloadLabel: attachmentDownloadLabel,
             retryLabel: attachmentRetryLabel,
             openInNewTabLabel: attachmentOpenInNewTabLabel,
             loadingLabel: attachmentImageLoadingLabel,
-            ...attachmentLabels,
           }}
           styles={{
             ...attachmentGroupStyles,

@@ -26,7 +26,10 @@ const collectTexts = (value: unknown): string[] => {
 describe('useAttachmentLabels', () => {
   it('builds every composer and group text from a key en.json defines', () => {
     const { result } = renderHook(() => useAttachmentLabels());
-    const keys = collectTexts(result.current);
+    /* The screenshot name is a key plus an extension, checked on its own below. */
+    const { screenshotName: _screenshotName, ...composerLabels } =
+      result.current.composerLabels;
+    const keys = collectTexts({ ...result.current, composerLabels });
 
     expect(keys.length).toBeGreaterThan(0);
     for (const key of keys) {
@@ -38,6 +41,15 @@ describe('useAttachmentLabels', () => {
         expect(typeof resolve(key), key).toBe('string');
       }
     }
+  });
+
+  it('adds the .png extension to a screenshot name that is translated without one', () => {
+    const { result } = renderHook(() => useAttachmentLabels());
+
+    expect(result.current.composerLabels.screenshotName).toBe(
+      `${AttachmentsI18nKeys.ScreenshotName}.png`,
+    );
+    expect(resolve(AttachmentsI18nKeys.ScreenshotName)).toBe('Screenshot');
   });
 
   it('formats the group header through the plural count key', () => {
