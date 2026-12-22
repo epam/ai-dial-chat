@@ -111,4 +111,24 @@ export class ScheduledTaskDto {
   })
   @IsOptional()
   skillUrls?: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: 'PRJ/team-a',
+    description:
+      "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.",
+  })
+  @IsOptional()
+  @IsString()
+  budget?: string | null;
+
+  @ApiPropertyOptional({
+    example: true,
+    description:
+      'Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  repauseFailed?: boolean;
 }

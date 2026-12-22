@@ -11,6 +11,11 @@ import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import { type HttpRequest } from '../http';
+import { UserBudgetsService } from '../user-budgets/user-budgets.service';
+import {
+  UpdateBudgetsDto,
+  UpdateBudgetsResponseDto,
+} from './dto/update-budgets.dto';
 import { UpdateInstalledPromptDto } from './dto/update-installed-prompt.dto';
 import { UpdateInstalledSkillDto } from './dto/update-installed-skill.dto';
 import { UpdateInstalledDto } from './dto/update-installed.dto';
@@ -22,7 +27,10 @@ import { UserConfigService } from './user-config.service';
 @ApiTags('user-config')
 @Controller({ path: 'user-config', version: '1' })
 export class UserConfigController {
-  constructor(private readonly userConfigService: UserConfigService) {}
+  constructor(
+    private readonly userConfigService: UserConfigService,
+    private readonly userBudgets: UserBudgetsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Get current user configuration' })
@@ -145,5 +153,50 @@ export class UserConfigController {
   ) {
     const { at, bucket } = req.user as SessionUser;
     return this.userConfigService.updateSelectedDeployment(dto.id, at, bucket);
+  }
+
+  @Patch('budgets')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'updateUserConfigBudgets',
+    summary: 'Set or clear the Chats budget and the Scheduled tasks default',
+    description:
+      'Changes `chat.budget` and/or `scheduler.budget` of the user config and nothing else. A string sets ' +
+      'the value and must be a budget the caller holds; `null` removes it; an omitted field is left ' +
+      "unchanged. DIAL Core's own default budget is not touched. Answers both stored values.",
+  })
+  @ApiBody({ type: UpdateBudgetsDto })
+  @ApiDialCoreErrors()
+  @ApiResponse({
+    status: 200,
+    description: 'Both stored budgets after the write',
+    type: UpdateBudgetsResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Malformed body, or a budget the caller does not hold (code budgetNotHeld, field chat or scheduler)',
+  })
+  @ApiResponse({ status: 401, description: 'Not authenticated' })
+  @ApiResponse({
+    status: 403,
+    description: 'The request failed CSRF validation',
+  })
+  async updateBudgets(
+    @Req() req: HttpRequest,
+    @Body() dto: UpdateBudgetsDto,
+  ): Promise<UpdateBudgetsResponseDto> {
+    const { at, bucket } = req.user as SessionUser;
+    const ids = [dto.chat, dto.scheduler].filter(
+      (id): id is string => typeof id === 'string',
+    );
+    await this.userBudgets.assertBudgetsHeld(at, ids, (id) =>
+      id === dto.chat ? 'chat' : 'scheduler',
+    );
+    return this.userConfigService.updateBudgets(
+      { chat: dto.chat, scheduler: dto.scheduler },
+      at,
+      bucket,
+    );
   }
 }

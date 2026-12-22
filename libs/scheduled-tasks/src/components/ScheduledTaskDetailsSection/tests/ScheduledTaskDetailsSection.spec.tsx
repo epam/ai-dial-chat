@@ -1,3 +1,4 @@
+import { BudgetOptionIcon } from '@epam/ai-dial-chat-shared';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ScheduledTaskDetailsSectionProps } from '../../../models/scheduled-task-details-section-props';
@@ -96,5 +97,81 @@ describe('ScheduledTaskDetailsSection', () => {
     for (const group of groups) {
       expect(group?.className).toContain('min-w-0');
     }
+  });
+
+  describe('budget row', () => {
+    it('shows the label and the budget title with its cost object', () => {
+      renderSection({
+        repeatsLabel: 'Daily at 09:00',
+        budget: {
+          title: 'Personal',
+          costObject: 'ORG',
+          icon: BudgetOptionIcon.Tinted,
+          iconTint: { background: '#d6edf9', foreground: '#1d4ed8' },
+        },
+      });
+
+      expect(screen.getByText('Budget')).toBeTruthy();
+      expect(screen.getByText('Personal')).toBeTruthy();
+      expect(screen.getByText('ORG')).toBeTruthy();
+    });
+
+    it('wraps the Default budget in the host prefix and suffix', () => {
+      renderSection({
+        budget: {
+          title: 'Team A',
+          costObject: 'PRJ',
+          icon: BudgetOptionIcon.Neutral,
+          prefix: 'Default (',
+          suffix: ')',
+        },
+      });
+
+      expect(screen.getByText('Team A').parentElement?.textContent).toBe(
+        'Default (Team A PRJ)',
+      );
+    });
+
+    it('shows a raw id without a cost object', () => {
+      renderSection({ budget: { title: 'PRJ/old' } });
+
+      expect(screen.getByText('PRJ/old')).toBeTruthy();
+    });
+
+    it('uses the host label for the field', () => {
+      renderSection({
+        labels: { ...labels, budgetLabel: 'Budget (host)' },
+        budget: { title: 'Personal' },
+      });
+
+      expect(screen.getByText('Budget (host)')).toBeTruthy();
+      expect(screen.queryByText('Budget')).toBeNull();
+    });
+
+    it('is absent without a budget', () => {
+      renderSection({ repeatsLabel: 'Daily at 09:00' });
+
+      expect(screen.queryByText('Budget')).toBeNull();
+    });
+
+    it('comes after the Repeats row and before the activity window', () => {
+      renderSection({
+        repeatsLabel: 'Daily at 09:00',
+        activeWindowLabel: 'Aug 1 – Dec 31',
+        budget: { title: 'Personal' },
+      });
+
+      const order = ['Repeats', 'Budget', 'Active'].map((text) =>
+        screen.getByText(text),
+      );
+      expect(
+        order[0].compareDocumentPosition(order[1]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        order[1].compareDocumentPosition(order[2]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
   });
 });

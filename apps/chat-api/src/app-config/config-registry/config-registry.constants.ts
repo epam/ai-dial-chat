@@ -933,6 +933,22 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     management: localOnlyKey(LocalOnlyReason.Capability),
   },
   {
+    key: 'features.scheduledTaskBudgetsEnabled',
+    type: 'feature',
+    valueType: 'boolean',
+    visibility: 'client',
+    defaultValue: false,
+    critical: false,
+    description:
+      'Whether the scheduled-task budget settings are on: the budget of each scheduled task, ' +
+      'the Scheduled tasks default budget in Settings, and the per-task budgets endpoints. ' +
+      'Turn it on only with a DIAL Scheduler that resolves task budgets (properties.dial and ' +
+      'scheduler.budget). Takes effect only with features.scheduledTasksEnabled. Off by default.',
+    owner: 'chat-team',
+    envVar: 'SCHEDULED_TASK_BUDGETS_ENABLED',
+    management: localOnlyKey(LocalOnlyReason.Capability),
+  },
+  {
     key: 'features.projectsEnabled',
     type: 'feature',
     valueType: 'boolean',

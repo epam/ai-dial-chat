@@ -22,6 +22,7 @@ import {
   updateInstalledDeployment,
   updateInstalledToolset,
   updateSelectedDeployment as apiUpdateSelectedDeployment,
+  updateUserConfigBudgets,
 } from '../server-api/user-config.api';
 import { UserConfigStatus } from '../types/user-config-status';
 import { useUser } from './auth/UserContext';
@@ -33,6 +34,10 @@ interface UserConfigContextType {
   installedToolsetIds: string[];
   installedDeploymentIds: string[];
   selectedDeploymentId: string | null;
+  /** `chat.budget` as stored: the Chats budget, `null` when unset. It may name a budget the user no longer holds. */
+  chatBudget: string | null;
+  /** `scheduler.budget` as stored: the Scheduled tasks default, `null` when unset. It may name a budget the user no longer holds. */
+  schedulerBudget: string | null;
   /**
    * Every installed id exactly as the last load returned it, so
    * `FavoriteApplicationsProvider` seeds its state without fetching the
@@ -47,6 +52,14 @@ interface UserConfigContextType {
   setInstalledToolset: (id: string, isInstalled: boolean) => Promise<void>;
   setInstalledDeployment: (id: string, isInstalled: boolean) => Promise<void>;
   setSelectedDeployment: (id: string | null) => Promise<void>;
+  /**
+   * Stores the Chats budget and/or the Scheduled tasks default (`null` clears one, an omitted key is left unchanged)
+   * and takes both values from the answer. Rejects when the request fails, leaving the held values unchanged.
+   */
+  saveBudgets: (changes: {
+    chat?: string | null;
+    scheduler?: string | null;
+  }) => Promise<void>;
 }
 
 const EMPTY_FAVORITES: FavoritesPayload = {
@@ -80,6 +93,8 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
   const [selectedDeploymentId, setSelectedDeploymentId] = useState<
     string | null
   >(null);
+  const [chatBudget, setChatBudget] = useState<string | null>(null);
+  const [schedulerBudget, setSchedulerBudget] = useState<string | null>(null);
   const [loadedFavorites, setLoadedFavorites] =
     useState<FavoritesPayload>(EMPTY_FAVORITES);
 
@@ -100,6 +115,8 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
       setInstalledToolsetIds([]);
       setInstalledDeploymentIds([]);
       setSelectedDeploymentId(null);
+      setChatBudget(null);
+      setSchedulerBudget(null);
       setLoadedFavorites(EMPTY_FAVORITES);
       try {
         const config = await getUserConfig();
@@ -109,6 +126,8 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
         setInstalledToolsetIds(config.toolsets?.installed ?? []);
         setInstalledDeploymentIds(config.deployments?.installed ?? []);
         setSelectedDeploymentId(config.deployments?.selectedId ?? null);
+        setChatBudget(config.chat?.budget ?? null);
+        setSchedulerBudget(config.scheduler?.budget ?? null);
         setLoadedFavorites({
           deployments: config.deployments?.installed ?? [],
           toolsets: config.toolsets?.installed ?? [],
@@ -227,6 +246,15 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  const saveBudgets = useCallback(
+    async (changes: { chat?: string | null; scheduler?: string | null }) => {
+      const saved = await updateUserConfigBudgets(changes);
+      setChatBudget(saved.chat);
+      setSchedulerBudget(saved.scheduler);
+    },
+    [],
+  );
+
   const value = useMemo(
     () => ({
       pinnedConversationIds,
@@ -234,6 +262,8 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
       installedToolsetIds,
       installedDeploymentIds,
       selectedDeploymentId,
+      chatBudget,
+      schedulerBudget,
       loadedFavorites,
       status,
       setPinnedConversation,
@@ -242,6 +272,7 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
       setInstalledToolset,
       setInstalledDeployment,
       setSelectedDeployment,
+      saveBudgets,
     }),
     [
       pinnedConversationIds,
@@ -249,6 +280,8 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
       installedToolsetIds,
       installedDeploymentIds,
       selectedDeploymentId,
+      chatBudget,
+      schedulerBudget,
       loadedFavorites,
       status,
       setPinnedConversation,
@@ -257,6 +290,7 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
       setInstalledToolset,
       setInstalledDeployment,
       setSelectedDeployment,
+      saveBudgets,
     ],
   );
 

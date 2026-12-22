@@ -726,6 +726,42 @@ describe('ScheduledTaskDetailView', () => {
       ).toBeNull();
     });
 
+    /* Placeholder fields are inert and aria-hidden, so they are counted from the inert wrapper of each busy region. */
+    const readSkeletonFieldCounts = () =>
+      /* eslint-disable testing-library/no-node-access -- see above */
+      Array.from(document.body.querySelectorAll('[aria-busy="true"]')).map(
+        (region) =>
+          region.querySelector(':scope > [aria-hidden="true"]')?.children
+            .length,
+      );
+    /* eslint-enable testing-library/no-node-access */
+
+    it('holds four placeholder fields when the host shows no budget row', () => {
+      renderLoading();
+
+      expect(readSkeletonFieldCounts()).toContain(4);
+      expect(readSkeletonFieldCounts()).not.toContain(5);
+    });
+
+    it('holds a fifth placeholder field when the host announces the budget row', () => {
+      renderLoading({ showBudgetRow: true });
+
+      expect(readSkeletonFieldCounts()).toContain(5);
+      expect(readSkeletonFieldCounts()).not.toContain(4);
+    });
+
+    it('shows the budget row with its value once the task has loaded', () => {
+      render(
+        buildLoaded({
+          labels: { ...labels, budgetLabel: 'Budget' },
+          budget: { title: 'Personal', costObject: 'ORG' },
+        }),
+      );
+
+      expect(screen.getByText('Budget')).toBeTruthy();
+      expect(screen.getByText('Personal')).toBeTruthy();
+    });
+
     it('renders the header actions disabled, and the Active switch disabled and off, while loading', () => {
       renderLoading({
         onStartNow: vi.fn(),
