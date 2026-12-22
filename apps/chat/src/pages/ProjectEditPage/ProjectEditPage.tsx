@@ -327,6 +327,7 @@ const ProjectEditPage: FC = () => {
         selectedContextFileId={selectedContextFileId}
         allowedExtensions={allowedExtensions}
         maxFiles={maxFiles}
+        instructionsMaxLength={config.projectInstructionsMaxLength}
         maxFileBytes={maxFileBytes}
         maxTotalBytes={maxTotalBytes}
         onPickFromFileManager={

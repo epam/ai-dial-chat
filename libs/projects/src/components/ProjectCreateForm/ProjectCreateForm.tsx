@@ -97,6 +97,7 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   selectedContextFileId,
   allowedExtensions,
   maxFiles,
+  instructionsMaxLength = PROJECT_INSTRUCTIONS_MAX_LENGTH,
   maxFileBytes,
   maxTotalBytes,
   onPickFromFileManager,
@@ -159,10 +160,11 @@ export const ProjectCreateForm: FC<ProjectCreateFormProps> = ({
   const hasHostNameError = !isNameReadOnly && Boolean(errors.name);
   const isInstructionsTooLong = isProjectInstructionsTooLong(
     values.instructions,
+    instructionsMaxLength,
   );
   const instructionsError = isInstructionsTooLong
     ? (labels.instructionsTooLongError ?? DEFAULT_INSTRUCTIONS_TOO_LONG_ERROR)(
-        PROJECT_INSTRUCTIONS_MAX_LENGTH,
+        instructionsMaxLength,
       )
     : undefined;
   const contextError = errors.context;

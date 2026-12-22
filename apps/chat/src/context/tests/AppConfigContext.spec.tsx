@@ -1683,6 +1683,7 @@ describe('AppConfigContext config mapping', () => {
         "projectContextFileMaxBytes": 5242880,
         "projectContextMaxFiles": undefined,
         "projectContextTotalMaxBytes": 66060288,
+        "projectInstructionsMaxLength": undefined,
         "publicationFilterSources": [
           "title",
           "role",
@@ -1707,6 +1708,7 @@ describe('AppConfigContext config mapping', () => {
         'iconGenerationAvailable',
         'skillUploadMaxFiles',
         'projectContextMaxFiles',
+        'projectInstructionsMaxLength',
         'skillFileUploadMaxBytes',
         'skillUploadMaxTotalBytes',
         'activeEventId',
@@ -1800,6 +1802,7 @@ describe('AppConfigContext config mapping', () => {
         "projectContextFileMaxBytes": 5242880,
         "projectContextMaxFiles": null,
         "projectContextTotalMaxBytes": 66060288,
+        "projectInstructionsMaxLength": undefined,
         "publicationFilterSources": [
           "title",
           "role",
@@ -1824,6 +1827,7 @@ describe('AppConfigContext config mapping', () => {
         iconGenerationAvailable: true,
         skillUploadMaxFiles: 7,
         projectContextMaxFiles: 9,
+        projectInstructionsMaxLength: 100000,
         skillFileUploadMaxBytes: 1000,
         skillUploadMaxTotalBytes: 5000,
         activeEventId: 'winter',
@@ -1958,6 +1962,7 @@ describe('AppConfigContext config mapping', () => {
         "projectContextFileMaxBytes": 2048,
         "projectContextMaxFiles": 9,
         "projectContextTotalMaxBytes": 4096,
+        "projectInstructionsMaxLength": 100000,
         "publicationFilterSources": [
           "title",
         ],

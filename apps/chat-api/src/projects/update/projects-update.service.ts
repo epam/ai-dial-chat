@@ -138,6 +138,7 @@ export class ProjectsUpdateService {
     );
 
     this.createService.validateName(input.name);
+    this.createService.validateInstructions(input.instructions);
     const fileNames = this.createService.validateIncomingFiles(
       input.fileNames,
       files,

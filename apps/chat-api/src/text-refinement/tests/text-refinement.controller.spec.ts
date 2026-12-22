@@ -217,6 +217,33 @@ describe('Text refinement HTTP contract', () => {
     });
     expect(JSON.stringify(response.body)).not.toContain('sensitive');
   });
+  it('accepts 100000 project instruction characters when configured', async () => {
+    const get = config.get.bind(config);
+    vi.spyOn(config, 'get').mockImplementation((key) =>
+      key === 'PROJECT_INSTRUCTIONS_MAX_LENGTH' ? 100000 : get(key),
+    );
+    await post()
+      .send({
+        purpose: TextRefinementPurpose.ProjectInstructions,
+        text: 'a'.repeat(100000),
+      })
+      .expect(200);
+  });
+
+  it('returns a complete retry for a full-size project draft whose rewrite grew', async () => {
+    const text = 'a'.repeat(32_000);
+    send.mockResolvedValueOnce({
+      response: new Response(),
+      data: {
+        choices: [{ finish_reason: 'stop', message: { content: text + '!' } }],
+      },
+    });
+    await post()
+      .send({ purpose: TextRefinementPurpose.ProjectInstructions, text })
+      .expect(200, { text: 'Refined' });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it('returns 502 for a truncated result', async () => {
     send.mockResolvedValue({
       response: new globalThis.Response(),
