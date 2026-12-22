@@ -29,7 +29,7 @@ import {
 import { APPLICATION_DESCRIPTION_PROMPT } from './prompts/application-description.prompt';
 import { APPLICATION_NAME_PROMPT } from './prompts/application-name.prompt';
 import { PROJECT_DESCRIPTION_PROMPT } from './prompts/project-description.prompt';
-import { PROJECT_INSTRUCTIONS_PROMPT } from './prompts/project-instructions.prompt';
+import { projectInstructionsPrompt } from './prompts/project-instructions.prompt';
 import { PROMPT_DESCRIPTION_PROMPT } from './prompts/prompt-description.prompt';
 import { PROMPT_INSTRUCTIONS_PROMPT } from './prompts/prompt-instructions.prompt';
 import {
@@ -86,13 +86,13 @@ export class TextRefinementService {
     budget?: string,
   ): Promise<RefineTextResponseDto> {
     if (!user?.at) throw new UnauthorizedException();
-    const limit = TEXT_REFINEMENT_LIMITS[dto.purpose];
-    if (
-      !limit ||
-      typeof dto.text !== 'string' ||
-      !dto.text.trim() ||
-      [...dto.text].length > limit
-    ) {
+    const isProject = dto.purpose === TextRefinementPurpose.ProjectInstructions;
+    const limit = isProject
+      ? (this.config.get('PROJECT_INSTRUCTIONS_MAX_LENGTH', { infer: true }) ??
+        TEXT_REFINEMENT_LIMITS[dto.purpose])
+      : TEXT_REFINEMENT_LIMITS[dto.purpose];
+    const draftLength = typeof dto.text === 'string' ? [...dto.text].length : 0;
+    if (!limit || !draftLength || !dto.text.trim() || draftLength > limit) {
       throw new BadRequestException(
         'Invalid text for the selected refinement purpose',
       );
@@ -125,7 +125,8 @@ export class TextRefinementService {
       [TextRefinementPurpose.PromptDescription]: PROMPT_DESCRIPTION_PROMPT,
       [TextRefinementPurpose.PromptInstructions]: PROMPT_INSTRUCTIONS_PROMPT,
       [TextRefinementPurpose.ProjectDescription]: PROJECT_DESCRIPTION_PROMPT,
-      [TextRefinementPurpose.ProjectInstructions]: PROJECT_INSTRUCTIONS_PROMPT,
+      [TextRefinementPurpose.ProjectInstructions]:
+        projectInstructionsPrompt(limit),
     }[dto.purpose];
     const promptKey = {
       [TextRefinementPurpose.SkillDescription]:
@@ -160,8 +161,9 @@ export class TextRefinementService {
     const abort = () => controller.abort();
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
-    const timeout = setTimeout(abort, 30_000);
+    const timeout = setTimeout(abort, isProject ? 120_000 : 30_000);
     let rejectAborted: (() => void) | undefined;
+    const draft = wrapRefinementDraft(dto.text);
     try {
       const aborted = new Promise<never>((_resolve, reject) => {
         rejectAborted = () =>
@@ -174,64 +176,85 @@ export class TextRefinementService {
         if (controller.signal.aborted) rejectAborted();
       });
       if (controller.signal.aborted) return await aborted;
-      const result = await Promise.race([
-        this.dialClient.client.sendChatCompletionRequest(model, {
-          /* The SDK schema marks optional sampling controls as required; use the same
-           * request-body boundary as conversation naming and leave model defaults intact. */
-          body: {
-            messages: [
-              { role: 'system', content: prompt },
-              { role: 'user', content: wrapRefinementDraft(dto.text) },
-            ],
-            stream: false,
-          } as Parameters<
-            DialClientService['client']['sendChatCompletionRequest']
-          >[1]['body'],
-          headers: {
-            ...getBearerAuthHeaders(user.at),
-            ...buildBudgetHeaders(budget),
-          },
-          params: { query: { 'api-version': this.dialClient.dialApiVersion } },
-          signal: controller.signal,
-        }),
-        aborted,
-      ]);
-      if (result.response.status === 403)
-        throw new ForbiddenException('Text refinement is not permitted');
-      if (result.response.status === 429)
-        throw new HttpException(
-          {
-            statusCode: 429,
-            error: 'Too Many Requests',
-            message: 'Text refinement quota exceeded',
-          },
-          HttpStatus.TOO_MANY_REQUESTS,
+      const requestRewrite = async (
+        guidance: string,
+      ): Promise<RefineTextResponseDto | { retryTarget: number }> => {
+        const result = await Promise.race([
+          this.dialClient.client.sendChatCompletionRequest(model, {
+            /* The SDK schema marks optional sampling controls as required; use the same
+             * request-body boundary as conversation naming and leave model defaults intact. */
+            body: {
+              messages: [
+                { role: 'system', content: prompt },
+                { role: 'user', content: guidance + draft },
+              ],
+              stream: false,
+            } as Parameters<
+              DialClientService['client']['sendChatCompletionRequest']
+            >[1]['body'],
+            headers: {
+              ...getBearerAuthHeaders(user.at),
+              ...buildBudgetHeaders(budget),
+            },
+            params: {
+              query: { 'api-version': this.dialClient.dialApiVersion },
+            },
+            signal: controller.signal,
+          }),
+          aborted,
+        ]);
+        if (result.response.status === 403)
+          throw new ForbiddenException('Text refinement is not permitted');
+        if (result.response.status === 429)
+          throw new HttpException(
+            {
+              statusCode: 429,
+              error: 'Too Many Requests',
+              message: 'Text refinement quota exceeded',
+            },
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        if (!result.response.ok || result.error != null)
+          throw new BadGatewayException('Text refinement failed');
+        const data: unknown = result.data;
+        const choices =
+          typeof data === 'object' && data !== null && 'choices' in data
+            ? data.choices
+            : undefined;
+        const choice = (Array.isArray(choices) ? choices[0] : undefined) as
+          | {
+              finish_reason?: unknown;
+              message?: { content?: unknown };
+            }
+          | undefined;
+        const content = choice?.message?.content;
+        const text =
+          typeof content === 'string' ? unwrapRefinementDraft(content) : '';
+        const truncated = choice?.finish_reason === 'length';
+        if (!truncated && (choice?.finish_reason !== 'stop' || !text.trim()))
+          throw new BadGatewayException('Invalid text refinement response');
+        const length = [...text].length;
+        if (!truncated && length <= limit) return { text };
+
+        // A token cutoff can occur well below the configured character limit.
+        const available = text.trim() ? Math.min(length, limit) : limit;
+        return { retryTarget: Math.max(1, Math.floor(available * 0.9)) };
+      };
+
+      const guidance =
+        isProject && draftLength >= limit * 0.8
+          ? `The draft contains ${draftLength} Unicode code points. Keep the complete rewrite shorter than the draft and within ${limit} code points.\n`
+          : '';
+      let result = await requestRewrite(guidance);
+      if ('retryTarget' in result && isProject) {
+        if (controller.signal.aborted) return await aborted;
+        result = await requestRewrite(
+          `The previous rewrite was too long. Condense the entire draft to at most ${result.retryTarget} Unicode code points. Preserve all requirements and return a complete rewrite.\n`,
         );
-      if (!result.response.ok || result.error != null)
-        throw new BadGatewayException('Text refinement failed');
-      const data: unknown = result.data;
-      const choices =
-        typeof data === 'object' && data !== null && 'choices' in data
-          ? data.choices
-          : undefined;
-      const choice = (Array.isArray(choices) ? choices[0] : undefined) as
-        | {
-            finish_reason?: unknown;
-            message?: { content?: unknown };
-          }
-        | undefined;
-      const content = choice?.message?.content;
-      const text =
-        typeof content === 'string' ? unwrapRefinementDraft(content) : content;
-      if (
-        choice?.finish_reason !== 'stop' ||
-        typeof text !== 'string' ||
-        !text.trim() ||
-        [...text].length > limit
-      ) {
-        throw new BadGatewayException('Invalid text refinement response');
       }
-      return { text };
+      if ('retryTarget' in result)
+        throw new BadGatewayException('Invalid text refinement response');
+      return result;
     } catch (error) {
       /* Never pass SDK errors or response bodies to logging: they can contain the draft. */
       const status = error instanceof HttpException ? error.getStatus() : 503;

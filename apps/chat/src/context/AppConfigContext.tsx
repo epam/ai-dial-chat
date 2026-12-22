@@ -69,6 +69,7 @@ export interface AppConfigState {
   config: {
     activeEventId: string | null;
     aiTextRefinementAvailable?: boolean;
+    projectInstructionsMaxLength?: number;
     projectContextMaxFiles?: number;
     skillUploadMaxFiles?: number;
     skillFileUploadMaxBytes?: number;
@@ -220,6 +221,8 @@ const toProviderState = (
     features: (response.features ?? {}) as Record<string, boolean>,
     config: {
       activeEventId: response.config?.activeEventId ?? null,
+      projectInstructionsMaxLength:
+        response.config?.projectInstructionsMaxLength ?? undefined,
       projectContextMaxFiles: response.config?.projectContextMaxFiles,
       skillUploadMaxFiles: response.config?.skillUploadMaxFiles,
       skillFileUploadMaxBytes: response.config?.skillFileUploadMaxBytes,

@@ -19,6 +19,7 @@ const SERVICE_ASSEMBLED_FIELDS = [
   'catalogCreationPermissions',
   'modelCatalogAvailable',
   'themesBaseUrl',
+  'projectInstructionsMaxLength',
   'projectContextMaxFiles',
   'skillUploadMaxFiles',
   'skillFileUploadMaxBytes',

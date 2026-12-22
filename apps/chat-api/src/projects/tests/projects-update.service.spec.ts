@@ -150,6 +150,25 @@ describe('ProjectsUpdateService', () => {
     vi.restoreAllMocks();
   });
 
+  it('rejects instructions beyond the configured limit before writing', async () => {
+    const { service, client } = makeService({
+      settings: new ConfigService<EnvironmentVariables>({
+        PROJECT_INSTRUCTIONS_MAX_LENGTH: 10,
+      }),
+    });
+    await expect(
+      service.updateProject(
+        PROJECT,
+        { name: 'q4', instructions: 'a'.repeat(11) },
+        [],
+        '"cv1"',
+        USER_BUCKET,
+        'token',
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(client.uploadProjectFolder).not.toHaveBeenCalled();
+  });
+
   it('saves a text-only edit in exactly one conditional write', async () => {
     const { service, client } = makeService();
 

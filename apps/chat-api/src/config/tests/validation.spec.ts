@@ -854,14 +854,26 @@ describe('validate', () => {
       ).toThrow(/PROJECT_CONTEXT_ALLOWED_EXTENSIONS/);
     });
 
-    it.each(['PROJECT_CONTEXT_MAX_FILES', 'PROJECT_ARCHIVE_READ_MAX_BYTES'])(
-      'rejects invalid %s at startup',
-      (key) => {
-        for (const value of ['0', '-1', '1.5', 'invalid']) {
-          expect(() => validate({ ...baseConfig, [key]: value })).toThrow(key);
-        }
-      },
-    );
+    it('defaults project instructions to 32000 and supports up to 100000', () => {
+      expect(validate(baseConfig).PROJECT_INSTRUCTIONS_MAX_LENGTH).toBe(32000);
+      expect(
+        validate({ ...baseConfig, PROJECT_INSTRUCTIONS_MAX_LENGTH: '100000' })
+          .PROJECT_INSTRUCTIONS_MAX_LENGTH,
+      ).toBe(100000);
+      expect(() =>
+        validate({ ...baseConfig, PROJECT_INSTRUCTIONS_MAX_LENGTH: '100001' }),
+      ).toThrow('PROJECT_INSTRUCTIONS_MAX_LENGTH');
+    });
+
+    it.each([
+      'PROJECT_CONTEXT_MAX_FILES',
+      'PROJECT_ARCHIVE_READ_MAX_BYTES',
+      'PROJECT_INSTRUCTIONS_MAX_LENGTH',
+    ])('rejects invalid %s at startup', (key) => {
+      for (const value of ['0', '-1', '1.5', 'invalid']) {
+        expect(() => validate({ ...baseConfig, [key]: value })).toThrow(key);
+      }
+    });
 
     it('accepts custom byte limits', () => {
       const config = validate({

@@ -66,7 +66,7 @@ export class TextRefinementController {
   @ApiResponse({
     status: 503,
     description:
-      'Model unconfigured, network unavailable or 30-second deadline exceeded',
+      'Model unconfigured, network unavailable or deadline exceeded (120 seconds for project instructions, 30 seconds otherwise)',
   })
   async refineText(
     @Body() dto: RefineTextRequestDto,

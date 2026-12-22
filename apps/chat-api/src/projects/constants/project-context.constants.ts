@@ -1,3 +1,9 @@
+/** Default project instruction limit in Unicode code points. */
+export const DEFAULT_PROJECT_INSTRUCTIONS_MAX_LENGTH = 32_000;
+
+/** Hard ceiling for project instruction limits. */
+export const PROJECT_INSTRUCTIONS_MAX_LENGTH = 100_000;
+
 /** Default `PROJECT_CONTEXT_FILE_MAX_BYTES`: 1 MiB per context file. */
 export const DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES = 1_048_576;
 
@@ -42,7 +48,7 @@ export const parseProjectContextExtensions = (value: unknown): string[] => {
 export const DEFAULT_PROJECT_ARCHIVE_READ_MAX_BYTES = 64 * 1_048_576;
 
 /* `PROJECT.md` larger than this is treated as absent rather than inflated;
- * the instructions purpose caps the body at 32,000 characters. */
+ * even 100,000 four-byte code points leave room for the frontmatter. */
 export const PROJECT_MANIFEST_MAX_BYTES = 1_048_576;
 
 /*

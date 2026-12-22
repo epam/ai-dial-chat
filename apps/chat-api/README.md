@@ -1058,6 +1058,8 @@ files inside hidden folders at any depth. Filtering is limited to this list:
 it does not remove stored files or change explicit authorized downloads, ZIP
 archive downloads, or project-save preservation.
 
+Set `PROJECT_INSTRUCTIONS_MAX_LENGTH=100000` to allow longer project instructions. The default is 32000 Unicode code points. The API accepts integers from 1 through 100000 and publishes the value as `config.projectInstructionsMaxLength` for the create and edit forms. Restart chat-api and reload the client after changing the value. Lowering it can require shortening existing instructions on the next save.
+
 For 500 context files, 10 MiB per file and 100 MiB of context, use these chat-api settings:
 
 ```dotenv
@@ -3091,9 +3093,11 @@ regenerated output — never hand-edit generated files.
 
 ### Text refinement
 
-Uses the existing `UTILITY_MODEL` deployment with caller credentials, a 30-second timeout, and disconnect cancellation. No separate refinement model variable is required.
+Uses the existing `UTILITY_MODEL` deployment with caller credentials and disconnect cancellation. The timeout is 30 seconds except for project instructions. No separate refinement model variable is required.
 
-`POST /api/v1/text-refinement` accepts only `{ purpose, text }` and returns `{ text }` with HTTP 200 and `Cache-Control: no-store`. It uses authentication and cookie-session CSRF protection; scheduled-task purposes also require the existing scheduled-tasks feature decision. There is no persistence, caching, retry, service credential fallback, or draft-body logging.
+`POST /api/v1/text-refinement` accepts only `{ purpose, text }` and returns `{ text }` with HTTP 200 and `Cache-Control: no-store`. It uses authentication and cookie-session CSRF protection; scheduled-task purposes also require the existing scheduled-tasks feature decision. There is no persistence, caching, service credential fallback, or draft-body logging.
+
+For `project-instructions`, input and output use `PROJECT_INSTRUCTIONS_MAX_LENGTH`. At 80% of this limit or more, the model is asked to shorten the draft. If the rewrite exceeds the limit or ends with `finish_reason: length`, the service requests one more complete rewrite from the original draft, targeting 90% of the configured limit. If the model returned a shorter, nonblank partial rewrite before hitting its token limit, the retry targets 90% of that rewrite?s length in Unicode code points. The model's output token limit may prevent a complete rewrite. Both calls share a 120-second deadline and use the caller's budget. Other purposes and upstream errors are never retried.
 
 Supports `skill-description` (4000 Unicode code points for input and output), `skill-instructions` (32000), `scheduled-task-description` (500), and `scheduled-task-instructions` (32000). Default server-owned prompts instruct the model to preserve language, intent, constraints, code, and placeholders; operators can replace them using the [built-in prompt overrides](#built-in-prompt-overrides). Input and output whitespace is preserved. Blank, oversized, malformed, or incomplete results are rejected rather than truncated.
 

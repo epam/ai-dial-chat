@@ -21,7 +21,7 @@ The request is `multipart/form-data`, validated by `CreateProjectDto`, which use
 | --- | --- | --- |
 | `name` | yes | the project-name rule in "Project names are validated with the DIAL entity-name allowlist" |
 | `description` | no | string, at most 4,000 code points, defaults to `''` |
-| `instructions` | no | string, at most 32,000 code points, defaults to `''` |
+| `instructions` | no | string, at most `PROJECT_INSTRUCTIONS_MAX_LENGTH` Unicode code points (default 32,000), defaults to `''` |
 | `fileNames` | no | a JSON-encoded array of strings, positionally paired with the repeated `files` parts, defaults to `'[]'` |
 | `files` | no | the repeated binary parts. They are read by `ProjectContextUploadInterceptor`, not modelled on the DTO |
 
@@ -249,6 +249,7 @@ The handler SHALL have:
 
 `EnvironmentVariables` (`apps/chat-api/src/config/environment.config.ts`) SHALL declare the following environment variables:
 
+- `PROJECT_INSTRUCTIONS_MAX_LENGTH` is an integer from 1 to 100000 with default 32000. The service SHALL publish it as `config.projectInstructionsMaxLength` and enforce it on create, edit and instructions refinement.
 - `PROJECT_CONTEXT_MAX_FILES`: a positive integer, default `100`. The count is published as `config.projectContextMaxFiles`.
 - `PROJECT_ARCHIVE_READ_MAX_BYTES`: a positive integer, default `67108864`. It must exceed the total context budget by at least 1 MiB.
 - `PROJECT_CONTEXT_FILE_MAX_BYTES`: a positive integer, default `1048576`.

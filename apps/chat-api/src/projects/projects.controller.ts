@@ -56,6 +56,7 @@ import {
   trackSseSubscription,
 } from '../telemetry/runtime-metrics';
 import { ProjectArtifactsListService } from './artifacts/projects-artifacts-list.service';
+import { PROJECT_INSTRUCTIONS_MAX_LENGTH } from './constants/project-context.constants';
 import type { UploadedContextFile } from './create/projects-create.service';
 import {
   type ProjectDownload,
@@ -317,6 +318,9 @@ export class ProjectsController {
         },
         instructions: {
           type: 'string',
+          maxLength: PROJECT_INSTRUCTIONS_MAX_LENGTH,
+          description:
+            'Maximum length is set by projectInstructionsMaxLength (default 32000 Unicode code points).',
           example: '## Approach\nExplain your reasoning step by step.',
         },
         fileNames: { type: 'string', example: '["retro.pdf"]' },
@@ -710,6 +714,9 @@ export class ProjectsController {
         },
         instructions: {
           type: 'string',
+          maxLength: PROJECT_INSTRUCTIONS_MAX_LENGTH,
+          description:
+            'Maximum length is set by projectInstructionsMaxLength (default 32000 Unicode code points).',
           example: '## Approach\nExplain your reasoning step by step.',
         },
         fileNames: {
