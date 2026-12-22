@@ -6,6 +6,7 @@ import {
   useAppConfig as mockUseAppConfig,
   useFeatureFlag as mockUseFeatureFlag,
 } from '../../../context/tests/app-config-context-mock';
+import { isProjectDeployment } from '../../../utils/deployments';
 import { useDeploymentSelectorFieldOverlay } from '../useDeploymentSelectorFieldOverlay';
 import { useDeploymentSelectorOverlay } from '../useDeploymentSelectorOverlay';
 
@@ -16,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   items: [] as DeploymentItemDto[],
   selectedItemId: 'conversation-model' as string | null,
   isAfterLoadIdle: false,
+  overlayProps: vi.fn(),
+  catalogProps: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -64,33 +67,39 @@ vi.mock('../DeploymentSelectorOverlay', () => ({
     searchQuery,
     onSearchQueryChange,
     onBrowseCatalog,
+    ...props
   }: {
     pinnedItem?: { id: string };
     searchQuery?: string;
     onSearchQueryChange: (value: string) => void;
     onBrowseCatalog: () => void;
-  }) => (
-    <>
-      <div data-testid="pinned-item">{pinnedItem?.id}</div>
-      <input
-        aria-label="Model search"
-        value={searchQuery}
-        onChange={(event) => onSearchQueryChange(event.target.value)}
-      />
-      <button onClick={onBrowseCatalog}>Browse catalog</button>
-    </>
-  ),
+  }) => {
+    mocks.overlayProps({ pinnedItem, ...props });
+    return (
+      <>
+        <div data-testid="pinned-item">{pinnedItem?.id}</div>
+        <input
+          aria-label="Model search"
+          value={searchQuery}
+          onChange={(event) => onSearchQueryChange(event.target.value)}
+        />
+        <button onClick={onBrowseCatalog}>Browse catalog</button>
+      </>
+    );
+  },
 }));
 vi.mock('../CatalogModal', () => ({
-  default: ({ isOpen }: { isOpen: boolean }) => (
-    <p>{isOpen ? 'Model catalog open' : 'Model catalog closed'}</p>
-  ),
+  default: ({ isOpen, ...props }: { isOpen: boolean }) => {
+    mocks.catalogProps(props);
+    return <p>{isOpen ? 'Model catalog open' : 'Model catalog closed'}</p>;
+  },
 }));
 
 const makeDeployment = (id: string): DeploymentItemDto =>
   ({ id, displayName: id, type: 'model' }) as DeploymentItemDto;
 
 const resetMocks = () => {
+  vi.clearAllMocks();
   mocks.defaultDeploymentId = 'default-model';
   mocks.isDefaultDeploymentPinned = true;
   mocks.favoriteIds = new Set();
@@ -104,6 +113,96 @@ const resetMocks = () => {
 
 describe('useDeploymentSelectorOverlay', () => {
   beforeEach(resetMocks);
+
+  it('keeps models in favorites while filtering incompatible agent selections and the full catalog', async () => {
+    const quickApp = {
+      ...makeDeployment('quick-app'),
+      type: 'application',
+      applicationTypeSchemaId: 'schemas/quickapps2',
+    };
+    mocks.items.push(
+      quickApp as DeploymentItemDto,
+      {
+        ...makeDeployment('code-app'),
+        type: 'application',
+        applicationTypeSchemaId: 'custom_app',
+      } as DeploymentItemDto,
+      { id: 'custom-app', displayName: 'Custom App', type: 'application' },
+    );
+    mocks.defaultDeploymentId = 'code-app';
+    mocks.selectedItemId = 'custom-app';
+    mocks.favoriteIds = new Set(mocks.items.map(({ id }) => id));
+    mocks.isAfterLoadIdle = true;
+    const { result } = renderHook(() =>
+      useDeploymentSelectorOverlay({ deploymentFilter: isProjectDeployment }),
+    );
+    render(
+      <>
+        {result.current.renderOverlay(vi.fn())}
+        {result.current.catalogModal}
+      </>,
+    );
+
+    await screen.findByRole('button', { name: 'Browse catalog' });
+    expect(mocks.overlayProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        favorites: [
+          expect.objectContaining({ id: 'default-model' }),
+          expect.objectContaining({ id: 'conversation-model' }),
+          expect.objectContaining({ id: 'quick-app' }),
+        ],
+        pinnedItem: undefined,
+        selectedItem: undefined,
+        selectedId: null,
+      }),
+    );
+    await screen.findByText('Model catalog closed');
+    expect(mocks.catalogProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ deploymentFilter: isProjectDeployment }),
+    );
+  });
+
+  it('retains pinned and currently selected models in the project picker', async () => {
+    const { result } = renderHook(() =>
+      useDeploymentSelectorOverlay({ deploymentFilter: isProjectDeployment }),
+    );
+    render(result.current.renderOverlay(vi.fn()));
+    await screen.findByRole('button', { name: 'Browse catalog' });
+    expect(mocks.overlayProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pinnedItem: expect.objectContaining({ id: 'default-model' }),
+        selectedItem: expect.objectContaining({ id: 'conversation-model' }),
+        selectedId: 'conversation-model',
+      }),
+    );
+  });
+
+  it('does not reinterpret an excluded selected or pinned application as a model reference', async () => {
+    mocks.items.push(
+      { id: 'custom-app', displayName: 'Custom App', type: 'application' },
+      {
+        id: 'other-model',
+        displayName: 'Other Model',
+        type: 'model',
+        reference: 'custom-app',
+      },
+    );
+    mocks.selectedItemId = 'custom-app';
+    mocks.defaultDeploymentId = 'custom-app';
+    const { result } = renderHook(() =>
+      useDeploymentSelectorOverlay({ deploymentFilter: isProjectDeployment }),
+    );
+    render(result.current.renderOverlay(vi.fn()));
+
+    await screen.findByRole('button', { name: 'Browse catalog' });
+    expect(mocks.overlayProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        selectedItem: undefined,
+        selectedId: null,
+        pinnedItem: undefined,
+      }),
+    );
+  });
 
   it('retains search across overlay remounts and clears it on dismissal', async () => {
     const user = userEvent.setup();

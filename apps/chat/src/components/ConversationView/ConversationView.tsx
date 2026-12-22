@@ -91,6 +91,7 @@ import { useKeyboardShortcutPreference } from '../../hooks/keyboard-shortcut/use
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { attachmentCanvasUrlResolvers } from '../../utils/attachment-display-resolvers';
 import { buildAttachmentValidationNotification } from '../../utils/attachment-validation-notification';
+import { isProjectConversationId } from '../../utils/conversation-id-match';
 import { markFirstScreenRendered } from '../../utils/load-idle';
 import ConversationInput from '../ConversationInputLoader/ConversationInputLoader';
 import ConversationMessageItem from '../ConversationMessageItemLoader/ConversationMessageItemLoader';
@@ -264,11 +265,9 @@ const ConversationView: FC<Props> = ({
   hasMessageTimestamps = false,
 }) => {
   const isModelFixed = !!fixedModel;
-  const {
-    renderOverlay,
-    catalogModal,
-    onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
+  const isProjectConversation = isProjectConversationId(
+    draftConversationId ?? conversation.id,
+  );
   const { t } = useTranslation();
   /* The view's first commit is the first screen: deferred overlays and
    * preloads wait for it (`scheduleAfterLoadIdle`), so they stay out of the
@@ -278,6 +277,7 @@ const ConversationView: FC<Props> = ({
   }, []);
   const {
     items,
+    deploymentFilter,
     setSelectedItemId,
     isLoading,
     toolsets,
@@ -288,7 +288,14 @@ const ConversationView: FC<Props> = ({
     deploymentItems,
     fixedDeploymentItems,
     modelSelectorLabels,
-  } = useConversationDeploymentState({ fixedModel });
+  } = useConversationDeploymentState({ fixedModel, isProjectConversation });
+  const isProjectGenerationDisabled =
+    isProjectConversation && !isModelFixed && !selectedDeployment;
+  const {
+    renderOverlay,
+    catalogModal,
+    onOpenChange: onModelPickerOpenChange,
+  } = useDeploymentSelectorOverlay({ deploymentFilter });
   /*
    * The last assistant message is the single authority for the in-conversation
    * input: its `form_schema` may carry `dial:chatMessageInputDisabled`, making
@@ -774,21 +781,39 @@ const ConversationView: FC<Props> = ({
                     responseFormat={responseFormat}
                     fallbackCitationGroups={fallbackCitationGroups}
                     editingMessageIndexes={editingMessageIndexes}
-                    onSelectStarter={onSelectStarter}
+                    onSelectStarter={
+                      isProjectGenerationDisabled ? undefined : onSelectStarter
+                    }
                     /* A read-only conversation is not the viewer's to continue,
                        so its starter buttons stay visible but inert (#6878). */
-                    isStarterSelectionDisabled={isReadOnly}
+                    isStarterSelectionDisabled={
+                      isReadOnly || isProjectGenerationDisabled
+                    }
                     isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
-                    onVisualizerSendMessage={onVisualizerSendMessage}
-                    onStartEdit={isReadOnly ? undefined : handleStartEdit}
+                    onVisualizerSendMessage={
+                      isProjectGenerationDisabled
+                        ? undefined
+                        : onVisualizerSendMessage
+                    }
+                    onStartEdit={
+                      isReadOnly || isProjectGenerationDisabled
+                        ? undefined
+                        : handleStartEdit
+                    }
                     onDeleteMessage={isReadOnly ? undefined : onDeleteMessage}
                     onRegenerateMessage={
-                      isReadOnly ? undefined : handleRegenerateMessageWithAnchor
+                      isReadOnly || isProjectGenerationDisabled
+                        ? undefined
+                        : handleRegenerateMessageWithAnchor
                     }
                     onRateMessage={isReadOnly ? undefined : onRateMessage}
                     onDislikeMessage={isReadOnly ? undefined : onDislikeMessage}
                     onCancelEdit={handleCancelEdit}
-                    onEditMessage={handleEditMessageWithAnchor}
+                    onEditMessage={
+                      isProjectGenerationDisabled
+                        ? undefined
+                        : handleEditMessageWithAnchor
+                    }
                     editMessage={editMessage}
                     editMessageRevision={editMessageRevision}
                     editActiveMentions={editActiveMentions}
@@ -980,7 +1005,8 @@ const ConversationView: FC<Props> = ({
                 isSendDisabled={
                   isDisabledSendEnabled ||
                   isSkillUnsupported ||
-                  isSelectedModelHidden
+                  isSelectedModelHidden ||
+                  isProjectGenerationDisabled
                 }
                 isInputDisabled={isInputDisabled}
                 modelSelectorLabels={modelSelectorLabels}

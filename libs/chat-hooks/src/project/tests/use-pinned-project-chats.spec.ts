@@ -145,6 +145,34 @@ describe('usePinnedProjectChats', () => {
     waitFor(() => expect(result.current.isLoading).toBe(false));
 
   describe('loading', () => {
+    it('can provide the full listing to a host that limits rows locally and batches pending titles', async () => {
+      const items = chats(P, 105).map((item) => ({
+        ...item,
+        isTitlePending: true,
+      }));
+      listProjectConversations.mockResolvedValue({ items });
+      getProjectConversationTitles.mockImplementation(async (_id, names) => ({
+        items: items
+          .filter((item) => names.includes(item.name))
+          .map((item) => ({
+            ...item,
+            title: `Resolved ${item.name}`,
+            isTitlePending: false,
+          })),
+      }));
+      const { result } = renderPinned([P], { includeAllChats: true });
+      await loaded(result);
+
+      expect(result.current.projects[0].chats).toHaveLength(105);
+      expect(result.current.projects[0].chats[104].title).toBe('Resolved c105');
+      expect(result.current.projects[0].hasMore).toBe(false);
+      expect(
+        getProjectConversationTitles.mock.calls.map(
+          ([, names]) => names.length,
+        ),
+      ).toEqual([100, 5]);
+    });
+
     it('keeps the first ten of twelve chats and reports more', async () => {
       listProjectConversations.mockResolvedValue({ items: chats(P, 12) });
       const { result } = renderPinned();

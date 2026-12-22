@@ -189,8 +189,17 @@ describe('SigninInterruptDialog', () => {
     });
     render(<SigninInterruptDialog />);
     expect(screen.getByRole('group', { name: 'app' })).toBeTruthy();
-    expect(screen.getByText('applications/b/app')).toBeTruthy();
-    expect(screen.getByText(ResourceConsentI18nKeys.OriginOwn)).toBeTruthy();
+    expect(screen.queryByText('applications/b/app')).toBeNull();
+    expect(screen.queryByText('resourceConsent.originOwn')).toBeNull();
+    expect(
+      screen.getByText(ResourceConsentI18nKeys.PermissionsDescription),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(ResourceConsentI18nKeys.ProjectFilesPermission),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(ResourceConsentI18nKeys.PersonalChatFilesPermission),
+    ).toBeTruthy();
     expect(mockGetToolset).not.toHaveBeenCalled();
     expect(mockGetExternalService).not.toHaveBeenCalled();
     await waitFor(() =>
@@ -239,7 +248,7 @@ describe('SigninInterruptDialog', () => {
   };
 
   it.each([false, true])(
-    'shows only title and app info without access descriptions for administrator=%s',
+    'shows the consent identity and permissions without a resource path for administrator=%s',
     async (isAdmin) => {
       vi.mocked(useUser).mockReturnValue({
         user: { bucket: 'b', isAdmin },
@@ -256,8 +265,17 @@ describe('SigninInterruptDialog', () => {
       expect(
         screen.getByRole('group', { name: 'Research assistant' }),
       ).toBeTruthy();
-      expect(screen.getByText('applications/b/app')).toBeTruthy();
-      expect(screen.getByText(ResourceConsentI18nKeys.OriginOwn)).toBeTruthy();
+      expect(screen.queryByText('applications/b/app')).toBeNull();
+      expect(screen.queryByText('resourceConsent.originOwn')).toBeNull();
+      expect(
+        screen.getByText(ResourceConsentI18nKeys.PermissionsDescription),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(ResourceConsentI18nKeys.ProjectFilesPermission),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(ResourceConsentI18nKeys.PersonalChatFilesPermission),
+      ).toBeTruthy();
       expect(
         screen.queryByText(
           /Access to all your data|Including administrator rights|Read only|resourceConsent\.access(All|ReadOnly|AdminRights)/,

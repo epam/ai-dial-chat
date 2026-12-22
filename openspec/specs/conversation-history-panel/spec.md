@@ -1059,11 +1059,33 @@ interface PinnedProjects {
 }
 ```
 
-**Rendering.** The lib SHALL NOT trim, sort or fetch: it renders exactly what the host passes. With `pinnedProjects` present, the Pinned group SHALL render each visible project, in order, before the pinned conversations, as these rows:
+**Rendering.** The lib SHALL NOT sort or fetch. It renders the host's chats, applying only an optional host-owned `PinnedProjectGroup.groupLimit` as described below. With `pinnedProjects` present, the Pinned group SHALL render each visible project, in order, before the pinned conversations, as these rows:
 
 1. **Project row.** It has the project icon (default Tabler `IconBriefcase`, 16px glyph in the 24px slot, `aria-hidden`, `DIAL_KIT_ICON_STROKE`, in the `textSecondary` color), the name truncated through `Highlight`, and the ⋮ trigger when `getActions` returns items.
 2. **One nested row per conversation.** By default it is an `Indicator` row (status point, title, `aria-current` when it matches `activeConversationId`) without a ⋮ trigger. With `conversationRowVariant: ConversationRowVariant.Avatar` it is the panel's own `Avatar` row instead — the deployment avatar or `leadingIcon`, the title, and the trailing unread dot — still without a ⋮ trigger or drag, and with the same indent and guide line.
 3. **A See all row, when `hasMore` is set.** Its visible text is `labels.seeAllLabel` (default `'See all'`) in the `textSecondary` color, and its accessible name is `labels.seeAllAriaLabel(name)` (default `` `See all chats in ${name}` ``). It SHALL be navigation-only: activating it calls `onSeeAll(project.id)`, and it SHALL NOT render an actions trigger or menu even when `getActions` returns project actions. `getActions` and `onActionMenuOpen` apply only to the project row.
+
+When a project supplies `groupLimit?: ConversationGroupLimit`, a shared
+`GroupFooter` SHALL replace the legacy See all row. The host passes the full
+conversation list and owns `limit`, `isLimited` and `onToggle`. The list SHALL
+apply the same `applyGroupLimit` behavior as regular chats: preserve order and
+the active chat beyond the preview, ignore the cap during search, and omit the
+footer when nothing is hidden or the list fits its limit. The footer SHALL use
+the same Show more / Show less labels, chevrons, button styling and gradient
+fade as regular groups. Its fade SHALL disappear while expanded or when the
+last shown chat is active. Toggling SHALL call only the host's `onToggle`, not
+`onSeeAll` or project navigation. It SHALL expose `aria-expanded` and
+`aria-controls`, retain the nested row's ARIA position and guide line, and
+retain keyboard focus after the virtual list moves its footer. A host that
+omits `groupLimit` keeps the existing See all contract.
+
+#### Scenario: Project preview uses the regular group footer
+
+- **GIVEN** P has four chats and `groupLimit` limits it to two
+- **WHEN** Show more is activated
+- **THEN** all four chats render and the button becomes Show less, with no navigation
+- **AND** Show less restores the preview and its shared gradient fade
+- **AND** keyboard activation keeps focus on the relocated footer
 
 The Pinned header SHALL render when the section has at least one visible project or pinned conversation. Collapsing it hides the project rows too.
 

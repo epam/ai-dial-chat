@@ -2698,21 +2698,25 @@ icon and ignores Escape and outside clicks; declining is the way out. The popup
 closes when both `rows` and `consentRows` are empty; its hidden announcement
 region stays mounted so the final decision is still announced.
 
-`ResourceConsentOrigin` is exported for host-resolved consent presentation:
+`ResourceConsentOrigin` remains exported for host-side origin classification:
 `Own` (`'own'`), `Published` (`'published'`), `Administrators`
-(`'administrators'`) and `Shared` (`'shared'`). The host supplies the origin;
-the catalog never looks up the current user or the application's bucket.
+(`'administrators'`) and `Shared` (`'shared'`). The consent card does not display
+the origin or look up the current user or the application's bucket.
 
 **Resource consent.** `consentRows` defaults to `[]`. Each exported
-`SigninConsentRow` model holds `id`, `displayName`, optional `iconUrl`, the full
-`applicationId`, `origin`, `isLoading`, optional
+`SigninConsentRow` model holds `id`, `displayName`, optional `iconUrl`, `isLoading`, optional
 `loadErrorMessage`, `isProcessing`, `isReportRetry` and optional `errorMessage`.
 The internal memoized row receives only resolved values and callbacks; it never
 fetches data. One consent alone uses `consentTitle(name)` and Decline/Allow in the
 footer. Mixed lists and multiple consents use `multipleRequestsTitle(total)`
 and list consents after sign-ins. Sign-in-only titles and actions are unchanged.
-Consent rows show only app identity and consent actions, with no access description,
-read-only or administrator-rights notes, or empty details area after loading.
+Each consent card centers the avatar and application name in a horizontal row,
+without the resource path or origin label. A horizontal divider separates that
+identity from the secondary permission introduction and two outlined-icon rows:
+project files (folder) and files uploaded or generated in chats outside of the
+project (chat bubble). Permission icons share the avatar's inline-start edge, with the
+same token-based icon-to-label spacing. All content stays inside the existing
+card; the popup title, size, footer and consent actions are unchanged.
 
 Bind `onAllowConsent`, `onRefuseConsent`, `onRetryConsentLoad` and
 `onRetryConsentReport` to the host's headless actions. Load errors retry only
@@ -2725,7 +2729,7 @@ awaiting a report retry, so it cannot reverse an in-flight grant.
 
 The consent status check reserves no description space and draws no skeleton:
 it controls action availability rather than loading visible row content.
-Name, avatar, full id, origin and Decline remain real. Slow checks are announced
+Name, avatar, permission copy and Decline remain real. Slow checks are announced
 using the kit's `useSkeletonTiming` delay without rendering a placeholder.
 It sets `minDuration: 0`, so an immediate retry starts its own announcement delay
 and a fast retry never inherits the previous check's loading announcement.
@@ -2741,10 +2745,9 @@ Consent labels and their English defaults are:
 | ------------------------------ | --------------------------------------------------------------- |
 | `consentTitle(name)`           | `{{name}} wants access to your data`                            |
 | `multipleRequestsTitle(count)` | `{{count}} requests need your answer`                           |
-| `originOwn`                    | Your application                                                |
-| `originPublished`              | Published application                                           |
-| `originAdmin`                  | From administrators                                             |
-| `originShared`                 | Shared application                                              |
+| `permissionsDescription`       | The application will have access to your AI Factory Files, including: |
+| `projectFilesPermission`       | Files within the project                                        |
+| `personalChatFilesPermission`  | Files uploaded or generated in chats outside of this project     |
 | `allow`, `refuse`              | Allow, Decline                                                  |
 | `loadingLabel(name)`           | `Loading access details for {{name}}`                           |
 | `loadFailed`                   | Could not load access details. Try again.                       |
@@ -2925,8 +2928,11 @@ back to generic text without it; each label defaults to its English text.
 (`--bg-layer-base`), `successText` (`--text-success`), `waitingBackground`
 (`--bg-layer-sunken`), `progressTrackBackground` (`--stroke-tertiary`) and
 `progressBarBackground` (`--text-success`) as `--cat-signin-*` custom properties
-inside the popup. Consent rows
-reuse the existing card, identity, hint and error color channels.
+inside the popup. Consent rows reuse the existing card, identity, hint and error
+color channels. `consentDividerBorder` overrides `--cat-signin-consent-divider-border`
+(default: inherited card border), and `consentPermissionText` overrides
+`--cat-signin-consent-permission-text` (default: `--text-primary`). The consent
+introduction uses `hintText`, preserving the secondary text styling.
 Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
 (`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`),
 `hintClassName` (`'dial-small-text'`, also used for the version),
@@ -2936,6 +2942,8 @@ heading), `privacyClassName` (`'dial-tiny-text'`, the privacy note) and
 `progressClassName` (`'dial-tiny-text'`, the done count of the list).
 `consentAvatarClassName` and `consentActionClassName` default to
 `'dial-small-semi-text'` for avatar initials and actions respectively.
+`consentPermissionClassName` defaults to `'dial-small-text'` for the permission
+rows. `hintClassName` also styles the consent introduction.
 
 ## Responsive menus and details
 

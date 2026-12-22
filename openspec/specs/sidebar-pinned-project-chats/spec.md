@@ -30,6 +30,8 @@ interface PinnedProjectChatsOptions {
   onProjectDeleted: (projectId: string) => void;
   /** Id of the chat the host has open. When it is not among the newest chats of its project, it takes the last slot of that project's list, so the list never exceeds `PINNED_PROJECT_CHATS_LIMIT`. */
   activeConversationId?: string;
+  /** Returns every listed chat for a host-owned preview limit. Defaults to false. */
+  includeAllChats?: boolean;
 }
 
 interface PinnedProjectChats {
@@ -66,6 +68,11 @@ For every id in `projectIds`, the hook SHALL:
 - keep the listing items past them, so an open chat among them can be listed;
 - when any kept item has `isTitlePending`, call `client.getProjectConversationTitles(id, names)` once with the kept pending names. If that call fails, the file-name titles stay.
 
+With `includeAllChats: true`, the hook SHALL keep every listing item in `chats`,
+set `hasMore` to `false`, and resolve pending titles in sequential batches of at
+most 100 names. This mode lets the host apply a local preview cap without losing
+older search results. Requests retain the same abort, loading and watch rules.
+
 The hook SHALL also follow these rules:
 
 - A `404` from `getProject` SHALL drop the project and call `onProjectDeleted(id)`. Any other `getProject` failure on the first load keeps the project out of `projects` and retries the load after 1, 2, 4, 8 and 16 seconds, then gives up. No error is surfaced, and removing the id cancels a pending retry.
@@ -74,7 +81,7 @@ The hook SHALL also follow these rules:
 - Every request is aborted on unmount, when `enabled` turns `false`, and for an id that leaves `projectIds`.
 - The hook never constructs a client, reads a route or a pin store, shows a toast, or navigates.
 
-**Owner of the state:** `usePinnedProjectChats` holds the per-project snapshots and the viewed marks. `apps/chat` derives the lib props from them and owns nothing else.
+**Owner of the state:** `usePinnedProjectChats` holds the per-project snapshots and the viewed marks. `apps/chat` derives the lib props and owns each project's local preview-limit state.
 
 #### Scenario: A project with twelve chats
 
@@ -105,6 +112,12 @@ The hook SHALL also follow these rules:
 
 - **WHEN** the listing has 10 items
 - **THEN** `chats` holds all 10, and `hasMore` is `false`
+
+#### Scenario: A host requests a full snapshot
+
+- **WHEN** `includeAllChats` is true and the listing holds 105 chats with pending titles
+- **THEN** `chats` holds all 105, `hasMore` is false, and the titles are resolved in requests of 100 and 5 names
+- **AND** the host can expand and shorten its local preview without re-reading the listing
 
 #### Scenario: Pending titles are resolved for the kept rows only
 
@@ -203,6 +216,7 @@ When `client.watchProjects` is defined, `enabled` is `true` and the first load o
   - `id` and `name`;
   - `href` from `getProjectViewRoute(id)`, and `source` mapped from the project source (`personal` → `FilterTab.MyChats`, `shared` → `FilterTab.Shared`, `organization` → `FilterTab.Organization`);
   - `hasMore`;
+  - `groupLimit` with a limit of `PINNED_PROJECT_CHATS_LIMIT`, the project's current `isLimited` state and an `onToggle` callback; the adapter holds that state per project and requests `includeAllChats: true` so the lib can apply the cap locally;
   - `conversations` as `ConversationItem`s, each with `href` from `getProjectConversationRoute(id)` and `isUnread`. `isUnread` is forced to `false` for the open chat.
 - The open project chat comes from the `ProjectChat` route params through `parseProjectConversationRouteParams`, and it is passed as the list's `activeConversationId` while that route is open. On the project view and edit routes, the project id is passed as `activeProjectId`.
 
@@ -212,7 +226,7 @@ Navigation goes through a new `onOpenRoute(path)` prop of `ConversationPanelView
 
 - Activating a project row opens `getProjectViewRoute(id)`.
 - Activating a nested chat first calls the hook's `markViewed(id)`, then opens `getProjectConversationRoute(id)`.
-- Activating See all opens `getProjectViewRoute(id)`, whose Chats list includes all project conversations rather than only the sidebar's ten-chat preview. Conversations beyond the page's initial batch remain available through its load-more control.
+- Activating Show more reveals every chat of that project in the sidebar; Show less restores its ten-chat preview, keeping the active chat visible. Both actions use the same footer button and gradient shadow as regular chats, change no route, close no drawer, and send no new listing request. The project row itself still opens `getProjectViewRoute(id)`.
 
 **Live read state**
 
@@ -241,11 +255,13 @@ The adapter SHALL set `pinnedProjects.isLoading` to the hook's `isLoading` until
 - **WHEN** the user activates an unread nested chat C of P
 - **THEN** C loses its unread dot at once, the router is at `getProjectConversationRoute(C)`, and C's row has `aria-current="page"`
 
-#### Scenario: See all
+#### Scenario: Project Show more and Show less
 
 - **GIVEN** P contains 20 conversations and the sidebar previews its first 10
-- **WHEN** the user activates P's See all row
-- **THEN** the router is at `getProjectViewRoute(P)` and its Chats list shows all 20 conversations belonging to P
+- **WHEN** the user activates P's Show more button
+- **THEN** all 20 conversations are shown in the sidebar, the route is unchanged and the button becomes Show less
+- **AND** Show less restores the preview, with the same gradient fade as regular chat groups unless its last shown chat is the active one
+- **AND** no new listing request is sent by either toggle
 
 #### Scenario: Mobile drawer closes
 
@@ -283,7 +299,7 @@ The adapter SHALL set `pinnedProjects.isLoading` to the hook's `isLoading` until
 
 ### Requirement: The project row's menu offers the caller's project actions
 
-The adapter SHALL build `getActions` for project rows only with these entries, in this order. See all rows SHALL be navigation-only and SHALL NOT expose an actions trigger or menu:
+The adapter SHALL build `getActions` for project rows only with these entries, in this order. Project preview footers SHALL NOT expose an actions trigger or menu; legacy See all rows retain their navigation-only behavior:
 
 | Item | Shown | Behaviour |
 | --- | --- | --- |
@@ -312,10 +328,10 @@ The adapter SHALL build `getActions` for project rows only with these entries, i
 - **WHEN** the owner opens the ⋮ of their own pinned project
 - **THEN** Unpin, Edit, Share and Delete are offered, in that order, and Publish is absent
 
-#### Scenario: See all has no menu
+#### Scenario: Project preview footer has no menu
 
-- **GIVEN** a pinned project shows a See all row
-- **WHEN** the user hovers or focuses the See all row
+- **GIVEN** a pinned project shows a Show more / Show less footer
+- **WHEN** the user hovers or focuses the footer
 - **THEN** no ⋮ trigger or Unpin, Edit, Share or Delete menu is shown on that row, and the project row's own actions remain unchanged
 
 #### Scenario: Editor menu
@@ -363,10 +379,14 @@ The adapter SHALL build `getActions` for project rows only with these entries, i
 
 The adapter passes them as the list's `seeAllLabel`, `seeAllAriaLabel`, `expandProjectLabel` and `collapseProjectLabel`. Menu items reuse `ButtonsI18nKeys.Unpin`, `Edit`, `Publish`, `Share` and `Delete`. The ⋮ trigger reuses the existing `actionsLabel` (`ButtonsI18nKeys.MoreActions`). The unread dot reuses the panel's existing unread label. No other string is added.
 
-#### Scenario: Translated See all
+The project preview footer reuses `buttons.showMore` and `buttons.showLess`
+through `ButtonsI18nKeys.ShowMore` and `ButtonsI18nKeys.ShowLess`, passed as the
+list's `showMoreLabel` and `showLessLabel`. No project-specific duplicate is added.
+
+#### Scenario: Translated project preview footer
 
 - **WHEN** the UI language is not English
-- **THEN** the See all row shows `t(ConversationPanelI18nKeys.SeeAll)`, and its accessible name is `t(ConversationPanelI18nKeys.SeeAllProjectChats, { name })`
+- **THEN** the preview footer shows `t(ButtonsI18nKeys.ShowMore)` or `t(ButtonsI18nKeys.ShowLess)` and exposes its expanded state; legacy See all labels remain available to hosts without a project limit
 
 #### Scenario: Translated chevron label
 

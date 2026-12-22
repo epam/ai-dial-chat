@@ -244,6 +244,36 @@ describe('buildProjectRows', () => {
     expect(buildProjectRows(project)).toHaveLength(4);
   });
 
+  it('uses the same group limit for project previews, search and active-chat preservation', () => {
+    const onToggle = vi.fn();
+    const limited = {
+      ...project,
+      hasMore: false,
+      conversations: Array.from({ length: 4 }, (_, index) => ({
+        id: `c${index + 1}`,
+        title: `Chat ${index + 1}`,
+      })),
+      groupLimit: { limit: 2, isLimited: true, onToggle },
+    };
+    const rows = buildProjectRows(limited, true);
+    expect(rows).toHaveLength(4);
+    expect(rows.at(-1)).toMatchObject({
+      footer: { isLimited: true, isFaded: true, onToggle },
+    });
+    expect(
+      buildProjectRows(
+        { ...limited, groupLimit: { ...limited.groupLimit, isLimited: false } },
+        true,
+      ),
+    ).toHaveLength(6);
+    expect(buildProjectRows(limited, true, 'Chat')).toHaveLength(5);
+    const activeRows = buildProjectRows(limited, true, '', 'c4');
+    expect(activeRows).toHaveLength(5);
+    expect(activeRows.at(-1)).toMatchObject({
+      footer: { isLimited: true, isFaded: false },
+    });
+  });
+
   it('returns only the project row while collapsed', () => {
     const rows = buildProjectRows(project, false);
 

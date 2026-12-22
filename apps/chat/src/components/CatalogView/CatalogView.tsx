@@ -90,6 +90,8 @@ interface Props {
    * model/agent picker.
    */
   visibleTypes?: ReadonlySet<CatalogEntityType>;
+  /** Restricts deployments in selector mode before items, favorites and filter choices are built. */
+  deploymentFilter?: (deployment: DeploymentItemDto) => boolean;
   /**
    * Whether the dialog's `Suspense` fallback (`CatalogViewSkeleton`) was
    * drawn before this catalog mounted. Only then does the catalog draw its own
@@ -112,6 +114,7 @@ const CatalogView: FC<Props> = ({
   onClose,
   onSelect,
   visibleTypes = PICKER_VISIBLE_TYPES,
+  deploymentFilter,
   isFullWidth = false,
   isFallbackSkeletonDrawn = false,
 }) => {
@@ -154,7 +157,7 @@ const CatalogView: FC<Props> = ({
   const dialCoreExternalUrl = config.dialCoreExternalUrl;
   const themesBaseUrl = config.themesBaseUrl;
   const {
-    items: deployments,
+    items: allDeployments,
     selectedItemId,
     isLoading: isDeploymentsLoading,
     schemas,
@@ -163,6 +166,13 @@ const CatalogView: FC<Props> = ({
     refetchToolsets,
     refetchDeployments,
   } = useDeployments();
+  const deployments = useMemo(
+    () =>
+      isSelectorMode && deploymentFilter
+        ? allDeployments.filter((deployment) => deploymentFilter(deployment))
+        : allDeployments,
+    [allDeployments, isSelectorMode, deploymentFilter],
+  );
   const {
     favoriteIds,
     isLoading: isFavoritesLoading,

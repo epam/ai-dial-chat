@@ -24,6 +24,7 @@ import type {
 } from '../../../models/pinned-projects';
 import { ConversationTypeFilter } from '../../../types/conversation-kind';
 import { ConversationRowVariant } from '../../../types/conversation-row-variant';
+import footerStyles from '../../GroupFooter/GroupFooter.module.scss';
 import { ConversationList } from '../ConversationList';
 
 /* The visible row range the mocked virtual list reports; `null` reports nothing. */
@@ -79,17 +80,20 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   LinkButton: ({
     onClick,
     label,
+    className,
     'aria-expanded': ariaExpanded,
     'aria-controls': ariaControls,
   }: {
     onClick: () => void;
     label: string;
+    className?: string;
     'aria-expanded'?: boolean;
     'aria-controls'?: string;
   }) => (
     <button
       type="button"
       onClick={onClick}
+      className={className}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
     >
@@ -1293,6 +1297,73 @@ describe('ConversationList — pinned projects', () => {
     if (!row) throw new Error(`No list item with "${text}"`);
     return row;
   };
+
+  it('uses the regular group footer and shadow to expand and collapse the full project list without navigation', () => {
+    const onSeeAll = vi.fn();
+    const Host = () => {
+      const [isLimited, setIsLimited] = React.useState(true);
+      return (
+        <ConversationList
+          {...BASE_PROPS}
+          conversations={Array.from({ length: 4 }, (_, index) => ({
+            id: `regular-${index}`,
+            title: `Regular ${index}`,
+            source: FilterTab.MyChats,
+          }))}
+          rowVariant={ConversationRowVariant.Indicator}
+          groupLimits={{
+            [FilterTab.MyChats]: {
+              limit: 2,
+              isLimited: true,
+              onToggle: vi.fn(),
+            },
+          }}
+          pinnedProjects={{
+            projects: [
+              makeProject({
+                conversations: Array.from({ length: 4 }, (_, index) => ({
+                  id: `nested-${index}`,
+                  title: `Nested ${index}`,
+                })),
+                hasMore: false,
+                groupLimit: {
+                  limit: 2,
+                  isLimited,
+                  onToggle: () => setIsLimited((current) => !current),
+                },
+              }),
+            ],
+            onSelectProject: vi.fn(),
+            onSelectConversation: vi.fn(),
+            onSeeAll,
+          }}
+        />
+      );
+    };
+    const { container: listRoot } = render(<Host />);
+    const more = within(getListItem('Show more')).getByRole('button', {
+      name: 'Show more',
+    });
+    expect(more.classList.contains(footerStyles.toggle)).toBe(true);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Nested 3')).toBeNull();
+    /* Decorative fade layers have no accessible role; their shared CSS class proves both footers use the same shadow. */
+    // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
+    const fades = listRoot.getElementsByClassName(footerStyles.fade);
+    expect(fades).toHaveLength(2);
+
+    fireEvent.click(more, { detail: 0 });
+
+    expect(screen.getByText('Nested 3')).toBeTruthy();
+    const less = screen.getByRole('button', { name: 'Show less' });
+    expect(less.getAttribute('aria-expanded')).toBe('true');
+    expect(less.matches(':focus')).toBe(true);
+    expect(fades).toHaveLength(1);
+    fireEvent.click(less, { detail: 0 });
+    expect(screen.queryByText('Nested 3')).toBeNull();
+    expect(fades).toHaveLength(2);
+    expect(onSeeAll).not.toHaveBeenCalled();
+  });
 
   it('draws nested chats as Indicator rows unless the Avatar variant is set', () => {
     const { rerender } = render(

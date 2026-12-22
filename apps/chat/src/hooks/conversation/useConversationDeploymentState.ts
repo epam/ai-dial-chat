@@ -1,8 +1,10 @@
+import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useModelSelectorLabels } from '../../hooks/conversation/useModelSelectorLabels';
 import { useLanguage } from '../../hooks/language/useLanguage';
+import { isProjectDeployment } from '../../utils/deployments';
 import { resolveLocalizedText } from '../../utils/locale';
 import { useResolveCatalogIconUrl } from '../catalog/useResolveCatalogIconUrl';
 
@@ -10,6 +12,8 @@ interface UseConversationDeploymentStateParams {
   /* Pinned by the app editor's preview pane; otherwise the selected deployment applies. */
   fixedModel:
     { id: string; displayName?: string; iconUrl?: string } | undefined;
+  /** Project chats keep models available but only offer Quick Apps as agents. */
+  isProjectConversation?: boolean;
 }
 
 /**
@@ -21,17 +25,39 @@ interface UseConversationDeploymentStateParams {
  */
 export const useConversationDeploymentState = ({
   fixedModel,
+  isProjectConversation = false,
 }: UseConversationDeploymentStateParams) => {
   const { language } = useLanguage();
   const {
-    items,
+    items: allItems,
+    schemas,
     selectedItemId,
     setSelectedItemId,
     isLoading,
     error,
     toolsets,
   } = useDeployments();
-  const activeDeploymentId = fixedModel?.id ?? selectedItemId;
+  const projectDeploymentFilter = useCallback(
+    (deployment: DeploymentItemDto) => isProjectDeployment(deployment, schemas),
+    [schemas],
+  );
+  const deploymentFilter =
+    isProjectConversation && !fixedModel ? projectDeploymentFilter : undefined;
+  const items = useMemo(
+    () => (deploymentFilter ? allItems.filter(deploymentFilter) : allItems),
+    [allItems, deploymentFilter],
+  );
+  const activeDeploymentId = useMemo(() => {
+    if (fixedModel) return fixedModel.id;
+    if (deploymentFilter) {
+      const deployment = findDeploymentByIdOrReference(
+        allItems,
+        selectedItemId,
+      );
+      return deployment && deploymentFilter(deployment) ? deployment.id : null;
+    }
+    return selectedItemId;
+  }, [fixedModel, deploymentFilter, allItems, selectedItemId]);
 
   const selectedDeployment = useMemo(() => {
     const deployment = findDeploymentByIdOrReference(items, activeDeploymentId);
@@ -102,6 +128,7 @@ export const useConversationDeploymentState = ({
 
   return {
     items,
+    deploymentFilter,
     setSelectedItemId,
     isLoading,
     toolsets,

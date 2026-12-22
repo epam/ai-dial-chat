@@ -85,6 +85,7 @@ The direct server-api calls, the routing and the read-only rule SHALL remain beh
 - keep one visually hidden kit `LiveRegion` mounted at the top of the page while the project loads and put the not-found or access-denied state's title and description text into it, so a project that resolves to `404`, to `403`, or to another failure with no summary replaces the conversation's loading skeleton with an announced state. The region is not part of the branch it announces, so it exists before its text; it takes no space. The `StateScreen` itself, with its Browse projects action, renders outside the region, so the button label is not read as part of the message and no control sits inside an atomic live region. `StateScreen` gets no `announce` of its own, which would mount its region together with its text;
 - when `useProject` reports `isAccessDenied` (the details read answered `403`), render the same centred kit `StateScreen` it uses for not-found, even when router state supplied a summary, because the caller can no longer read or write the project's chats: the title is `t(ProjectsI18nKeys.ViewAccessDenied)` ("You no longer have access to this project"), the description is `t(ProjectsI18nKeys.ViewAccessDeniedDescription)` ("The owner may have stopped sharing it or deleted it."), and the only action is the `PrimaryButton` `t(ProjectsI18nKeys.ViewBrowseProjects)` navigating to `ROUTES.Projects`. No Retry is offered;
 - wrap `ConversationPage` in `ConversationDataSourceContext.Provider` with the project value, and pass it the parsed `conversationId` (the page's optional `conversationId` prop; it defaults to the `/conversations/*` splat);
+- apply the same deployment filter as the project view to an open project chat's model selector, including when opened from the chat panel. `ConversationView` (`apps/chat/src/components/ConversationView/ConversationView.tsx`) SHALL identify project chats from the full route id (`draftConversationId`, falling back to the stored conversation id) with `isProjectConversationId` (`apps/chat/src/utils/conversation-id-match.ts`). `useConversationDeploymentState` (`apps/chat/src/hooks/conversation/useConversationDeploymentState.ts`) SHALL filter the input's deployment list and supply the same filter to `useDeploymentSelectorOverlay`, covering favorites, pinned/current selections and the full catalog. Models and the Models tab SHALL remain available; only Quick Apps SHALL appear as agents. An incompatible selected application SHALL NOT be shown as a selectable item or used to send a message. Switching to a regular chat SHALL restore its unrestricted picker. Fixed-model application previews SHALL remain unchanged;
 - render a breadcrumb (`ProjectChatHeader`). On desktop it is portalled into the start cell of `ChatLayout`'s top bar through `ChatLayoutHeaderSlotContext` (`apps/chat/src/context/ChatLayoutHeaderSlotContext.tsx`), beside the sources toggle, with no border of its own; on mobile, where that bar is hidden, it is a bar above the conversation: a back `GhostIconButton` named `projects.chat.backToProject` (with `IconArrowNarrowLeft`, `aria-hidden`, `stroke={DIAL_KIT_ICON_STROKE}`, `rtl:scale-x-[-1]`), then the project name truncated with `EllipsisTooltip`, linking to `getProjectViewRoute(projectId)`.
 
 **Who may write.** `canEdit` is `true` for the owner and for a recipient with edit access (see the `project-detail-api` capability). For both, the project value of `ConversationDataSourceContext` is writable: the input, regenerate, message edit and delete, and rating work as in a regular chat. The conversation is read-only only when `canEdit` is `false` (a view-only recipient or an organization project). `ProjectChatNavigationState.project.canEdit` keeps the same meaning: whether the caller may write the project's chats.
@@ -102,6 +103,29 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 
 - **WHEN** a recipient with edit access (`canEdit: true`, `canManage: false`) opens a conversation the owner started
 - **THEN** the input, regenerate and message edit actions render, and sending a message posts to `POST /api/v1/projects/{id}/conversations/completions`
+
+#### Scenario: Open project chat retains the project agent filter
+
+- **WHEN** a user selects a project chat from the chat panel and opens its model selector or full catalog
+- **THEN** models remain available, and its agents, favorites and pinned/current selections exclude Custom Apps, Code Apps and other non-Quick Apps
+- **AND** an incompatible selected application cannot send a project message
+
+#### Scenario: Every project generation entry point respects selection eligibility
+
+- **GIVEN** a project chat has an incompatible application selected globally
+- **WHEN** the user sends, regenerates, submits an edit, activates a starter or confirms a pending starter
+- **THEN** the app's `useConversationHandlers` adapter (`apps/chat/src/hooks/conversation/useConversationHandlers.ts`) prevents the generating handler from running before message state changes
+- **AND** the conversation view disables generation actions while leaving deletion, rating and cancellation available
+
+#### Scenario: Switching out of a project restores regular selection
+
+- **WHEN** the user switches from a project chat to a regular chat
+- **THEN** the model selector and full catalog again offer the regular chat's supported applications
+
+#### Scenario: Route identity retains project filtering
+
+- **WHEN** the project route id starts with `projects/` but the stored body id is bucket-relative
+- **THEN** the open chat's agent selector still applies the project filter
 
 #### Scenario: Back to project
 
@@ -249,6 +273,7 @@ The section renders:
 1. **The chat input, only when `project.canEdit`.**
    - It is `NewConversationComposer` with a new `ComposerLayout.Embedded` (`apps/chat/src/types/conversation-composer.ts`): no greeting, no page footer (`FooterMessage`: operator message and app version), the input in normal flow at the top of the column, with the model selector, attachments, tools, the `+` menu's Prompts and Skills entries, the `/` command menu, skill mentions (sent as the first message's `skills`, restored on a failed create) and the deployment's `isChatMessageInputDisabled`, exactly as on the new-conversation screen. Both screens take the prompt and skill wiring from one hook, `useComposerMenus` (`apps/chat/src/hooks/conversation/useComposerMenus.tsx`), so the two composers cannot drift apart.
    - The selection comes from `DeploymentsContext`, and the section calls `restoreDefaultSelection` on mount, as `ConversationRoute` does, so a model restored from a viewed chat does not leak in.
+   - The project picker SHALL keep models and the Models tab available. Only Quick Apps SHALL be offered in its Agents section. The host filters applications by their schema using the existing Quick App classification, before building the input list, favorites, pinned/current selection and full catalog results or filter choices. Custom Apps, Code Apps and other application schemas SHALL NOT appear. An incompatible application selected globally is not shown or used to create a project chat. Models remain selectable and ordinary chat pickers remain unrestricted.
    - Its placeholder is the shared `chat.placeholder` ("How can I help you today?").
    - The host owns the gutters: the embedded composer adds zero padding at every width, including a desktop override of the reusable input's default. With no visible usage notice, the input begins 24px below the header, not 24px plus an empty-notice margin.
 2. **The Outputs section, when `outputs` is set**, for every reader (owner or not).
@@ -309,6 +334,21 @@ Handlers are memoised with `useCallback`, and the mapped items with `useMemo`.
 
 - **WHEN** the owner types a message and sends it on the project page
 - **THEN** `createProjectConversation` is called, and the router is at `/projects/chat/{bucket}/{projectPath}/.conversations/{name}`, where the reply streams
+
+#### Scenario: Project agent selection excludes incompatible applications
+
+- **GIVEN** available deployments include Quick Apps, Custom Apps, Code Apps and models, with an incompatible app selected globally or pinned as the default
+- **WHEN** an editor opens the project agent picker or its full catalog
+- **THEN** the Agents section only offers Quick Apps, including among favorites and pinned/current selections
+- **AND** the Models tab and model selections remain available
+- **AND** no project chat can be created with the incompatible global selection
+
+#### Scenario: Hidden project selector cannot turn an invalid send into success
+
+- **GIVEN** no compatible deployment is selected and the host hides the empty-chat selector
+- **WHEN** the owner enters a draft in the project composer
+- **THEN** sending is disabled independently of the selector's visibility
+- **AND** a send attempted without a selection rejects, preserving the draft and attachments rather than treating the no-op as a successful creation
 
 #### Scenario: Shared project shows chats without the input
 

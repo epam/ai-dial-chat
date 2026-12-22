@@ -69,7 +69,11 @@ import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeploymentChangeEffect } from '../../hooks/useDeploymentChangeEffect';
 import { ROUTES } from '../../types/routes';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
-import { conversationIdsMatch } from '../../utils/conversation-id-match';
+import {
+  conversationIdsMatch,
+  isProjectConversationId,
+} from '../../utils/conversation-id-match';
+import { isProjectDeployment } from '../../utils/deployments';
 
 interface Props {
   onDuplicateReadonly?: () => void;
@@ -463,6 +467,15 @@ export const ConversationPage: FC<Props> = ({
     () => currentSelectedItemId ?? conversation?.model.id ?? '',
     [currentSelectedItemId, conversation?.model.id],
   );
+  const isGenerationDisabled = useMemo(() => {
+    if (!conversationId || !isProjectConversationId(conversationId))
+      return false;
+    const deployment = findDeploymentByIdOrReference(
+      deployments,
+      currentSelectedItemId,
+    );
+    return !deployment || !isProjectDeployment(deployment, schemas);
+  }, [conversationId, deployments, currentSelectedItemId, schemas]);
 
   const handleConversationDeleted = useCallback(() => {
     if (conversationId) removeConversationFromList(conversationId);
@@ -487,6 +500,7 @@ export const ConversationPage: FC<Props> = ({
     pendingStarterContext,
     setPendingStarterContext,
   } = useConversationHandlers({
+    isGenerationDisabled,
     conversation,
     conversationId,
     bucket,
@@ -799,6 +813,7 @@ export const ConversationPage: FC<Props> = ({
             }
             confirmLabel={t(ButtonsI18nKeys.Confirm)}
             cancelLabel={t(ButtonsI18nKeys.Cancel)}
+            disableConfirmButton={isGenerationDisabled}
             onConfirm={handleConfirmStarter}
             onClose={() => setPendingStarterContext(null)}
           />

@@ -1,5 +1,18 @@
-import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks/utils';
+import {
+  PROJECT_CONVERSATIONS_SEGMENT,
+  safeDecodeURIComponent,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { normalizeConversationId } from '../constants/routes';
+
+/** Recognizes a project chat from its full resource, panel or route id without decoding its name. */
+export const isProjectConversationId = (id: string): boolean => {
+  const segments = normalizeConversationId(id).split('/');
+  return (
+    segments[0] === 'projects' &&
+    segments.length >= 5 &&
+    segments[segments.length - 2] === PROJECT_CONVERSATIONS_SEGMENT
+  );
+};
 
 /** Canonical id used in the conversation panel and route matching. */
 export const toPanelConversationId = (id: string): string =>

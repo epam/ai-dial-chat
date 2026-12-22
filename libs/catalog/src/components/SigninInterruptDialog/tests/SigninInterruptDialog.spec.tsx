@@ -8,7 +8,6 @@ import type {
   SigninInterruptDialogProps,
   SigninInterruptDialogRow,
 } from '../../../models/signin-interrupt-dialog';
-import { ResourceConsentOrigin } from '../../../models/signin-interrupt-dialog';
 import { SigninInterruptResolution } from '../../../types/signin-interrupt';
 import { ToolsetAuthenticationType } from '../../../types/toolset-auth';
 import { SigninInterruptDialog } from '../SigninInterruptDialog';
@@ -99,8 +98,6 @@ describe('SigninInterruptDialog', () => {
   const consentRow: SigninConsentRow = {
     id: 'applications/b/app',
     displayName: 'Research assistant',
-    applicationId: 'applications/b/app',
-    origin: ResourceConsentOrigin.Own,
     isLoading: false,
     isProcessing: false,
     isReportRetry: false,
@@ -122,6 +119,19 @@ describe('SigninInterruptDialog', () => {
     ).toBeTruthy();
     expect(
       screen.getByRole('group', { name: consentRow.displayName }),
+    ).toBeTruthy();
+    expect(screen.queryByText(consentRow.id)).toBeNull();
+    expect(screen.queryByText('Your application')).toBeNull();
+    expect(
+      screen.getByText(
+        'The application will have access to your AI Factory Files, including:',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Files within the project')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Files uploaded or generated in chats outside of this project',
+      ),
     ).toBeTruthy();
     const popupProps = vi.mocked(Popup).mock.lastCall?.[0];
     expect(popupProps?.footer).toBeUndefined();

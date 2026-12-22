@@ -1,6 +1,7 @@
 import type { FilterTab } from '@epam/ai-dial-chat-shared';
 import type { DropdownItem } from '@epam/ai-dial-ui-kit';
 import type { ConversationRowVariant } from '../types/conversation-row-variant';
+import type { ConversationGroupLimit } from './conversation-list';
 import type { ConversationItem } from './panel-props';
 
 /** A pinned project and the chats the host chose to list under it. */
@@ -19,6 +20,8 @@ export interface PinnedProjectGroup {
   hasMore: boolean;
   /** Whether the project's chats are shown. Defaults to `true`; a search matching one of its chats shows them whatever this says. */
   isExpanded?: boolean;
+  /** Optional preview limit and Show more / Show less callback, applied like regular chat group limits. Replaces the navigation-only See all row. */
+  groupLimit?: ConversationGroupLimit;
 }
 
 /** The project trees of the Pinned section and their callbacks. */

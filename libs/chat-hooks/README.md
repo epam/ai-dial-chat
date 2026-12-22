@@ -984,7 +984,7 @@ const ProjectPage = () => {
 };
 ```
 
-`usePinnedProjectChats(client, projectIds, { enabled, onProjectDeleted, activeConversationId? })`
+`usePinnedProjectChats(client, projectIds, { enabled, onProjectDeleted, activeConversationId?, includeAllChats? })`
 loads the trees a sidebar shows for pinned projects. For each id it reads the
 details (`getProject`) and the listing (`listProjectConversations`) in
 parallel, keeps the first `PINNED_PROJECT_CHATS_LIMIT` (10) chats newest first
@@ -994,6 +994,13 @@ pending titles in one `getProjectConversationTitles` call. It returns
 `PinnedProjectChats[]` (`project`, `chats` of `PinnedProjectChat` — `id`,
 `title`, `isUnread?` — and `hasMore`) in `projectIds` order, without the ids
 whose load failed.
+
+`includeAllChats` defaults to `false`. Set it to `true` when the host needs the
+full snapshot for local preview limits and search. `chats` then includes every
+listing item, `hasMore` is `false`, and pending titles are resolved in sequential
+batches of at most 100 names. DIAL Chat's sidebar uses this mode and passes each
+project a `ConversationGroupLimit`; Show more / Show less therefore changes only
+the rows displayed, without navigation or another listing request.
 
 When `activeConversationId` names a chat that is not among a project's newest
 chats, it replaces the last of the kept ones and comes last, so the list stays

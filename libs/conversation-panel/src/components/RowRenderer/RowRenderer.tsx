@@ -6,7 +6,11 @@ import type { NestedRowPosition } from '../../models/pinned-projects';
 import type { RowRendererData } from '../../models/virtual-row';
 import { ConversationRowVariant } from '../../types/conversation-row-variant';
 import { VirtualRowKind } from '../../types/virtual-row';
-import { GROUP_FOOTER_ATTRIBUTE } from '../../utils/group-footer-focus';
+import { getNestedRowProps } from '../../utils/conversation-row';
+import {
+  GROUP_FOOTER_ATTRIBUTE,
+  getFooterFocusState,
+} from '../../utils/group-footer-focus';
 import { ConversationGroupHeader } from '../ConversationGroupHeader/ConversationGroupHeader';
 import { ConversationRow } from '../ConversationRow/ConversationRow';
 import { GroupFooter } from '../GroupFooter/GroupFooter';
@@ -169,6 +173,27 @@ export const RowRenderer = ({
   }
 
   if (row.kind === VirtualRowKind.ProjectSeeAll) {
+    if (row.footer) {
+      const nestedProps = getNestedRowProps(nestedPosition);
+      return (
+        <div role="presentation" style={style} className="pt-0.5">
+          <li
+            {...nestedProps}
+            className={mergeClasses('relative', nestedProps.className)}
+            {...{
+              [GROUP_FOOTER_ATTRIBUTE]: getFooterFocusState(row)?.groupKey,
+            }}
+          >
+            <GroupFooter
+              {...row.footer}
+              showMoreLabel={showMoreLabel}
+              showLessLabel={showLessLabel}
+              listId={listId}
+            />
+          </li>
+        </div>
+      );
+    }
     return (
       <div role="presentation" style={style} className="pt-0.5">
         <ProjectSeeAllRow

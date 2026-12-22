@@ -1,3 +1,27 @@
+import type { VirtualRow } from '../models/virtual-row';
+import { VirtualRowKind } from '../types/virtual-row';
+
+interface FooterFocusState {
+  /** Stable key of the regular or project footer. */
+  groupKey: string;
+  /** Whether the footer currently closes a limited list. */
+  isLimited: boolean;
+}
+
+/** Returns the focus key and limit state of a regular or project group footer. */
+export const getFooterFocusState = (
+  row: VirtualRow,
+): FooterFocusState | null => {
+  if (row.kind === VirtualRowKind.GroupFooter)
+    return { groupKey: row.groupKey, isLimited: row.isLimited };
+  if (row.kind === VirtualRowKind.ProjectSeeAll && row.footer)
+    return {
+      groupKey: `project:${row.projectId}`,
+      isLimited: row.footer.isLimited,
+    };
+  return null;
+};
+
 /** Attribute that names the group a footer row closes, so focus can find the row again after the rows are rebuilt. */
 export const GROUP_FOOTER_ATTRIBUTE = 'data-group-footer';
 
@@ -25,9 +49,12 @@ export const focusGroupFooter = (
   groupKey: string,
   framesLeft = MAX_FOCUS_FRAMES,
 ): void => {
-  const control = root
-    ?.querySelector(`[${GROUP_FOOTER_ATTRIBUTE}="${groupKey}"]`)
-    ?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+  const footer = Array.from(
+    root?.querySelectorAll(`[${GROUP_FOOTER_ATTRIBUTE}]`) ?? [],
+  ).find(
+    (element) => element.getAttribute(GROUP_FOOTER_ATTRIBUTE) === groupKey,
+  );
+  const control = footer?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
   if (control) {
     /* The list scrolled to the row itself; the browser must not scroll again. */
     control.focus({ preventScroll: true });

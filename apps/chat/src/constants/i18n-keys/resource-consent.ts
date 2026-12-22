@@ -1,10 +1,9 @@
 export enum ResourceConsentI18nKeys {
   Title = 'resourceConsent.title',
   MultipleRequestsTitle = 'resourceConsent.multipleRequestsTitle',
-  OriginOwn = 'resourceConsent.originOwn',
-  OriginPublished = 'resourceConsent.originPublished',
-  OriginAdmin = 'resourceConsent.originAdmin',
-  OriginShared = 'resourceConsent.originShared',
+  PermissionsDescription = 'resourceConsent.permissionsDescription',
+  ProjectFilesPermission = 'resourceConsent.projectFilesPermission',
+  PersonalChatFilesPermission = 'resourceConsent.personalChatFilesPermission',
   Allow = 'resourceConsent.allow',
   Refuse = 'resourceConsent.refuse',
   Loading = 'resourceConsent.loading',

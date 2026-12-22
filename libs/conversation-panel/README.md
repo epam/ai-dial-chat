@@ -498,6 +498,16 @@ re-renders on every host render.
 
 ### Group limits
 
+Pinned projects can use the same control by passing `groupLimit` on each
+`PinnedProjectGroup`: a `ConversationGroupLimit` with `limit`, `isLimited` and
+`onToggle`. Pass the project's full conversation list. The list applies the
+preview cap, keeps the active chat visible and renders the same `GroupFooter`,
+with the same Show more / Show less labels, icons and gradient fade as regular
+chats. Search ignores the cap and hides the footer. Keyboard activation retains
+focus on the footer when its position changes. The host owns each project's
+limit state; toggling never invokes project navigation. Without `groupLimit`,
+the existing `hasMore` / `onSeeAll` navigation contract is unchanged.
+
 `groupLimits` (on `ConversationList` and `ConversationPanel`) caps how many
 chats a group shows, per group. A group over its cap closes with a Show more /
 Show less button that the list renders itself. The list owns the cut and the

@@ -1,3 +1,4 @@
+import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   attachmentsToDtos,
@@ -41,6 +42,7 @@ import { useProjectChatLastUsedItems } from '../../hooks/projects/useProjectChat
 import { useProjectConversationsPanelLabels } from '../../hooks/projects/useProjectConversationsPanelLabels';
 import type { ProjectChatProjectSummary } from '../../models/project-chat';
 import { ComposerLayout } from '../../types/conversation-composer';
+import { isProjectDeployment } from '../../utils/deployments';
 import { resolveLocalizedText } from '../../utils/locale';
 import { useDeploymentSelectorOverlay } from '../DeploymentSelector/useDeploymentSelectorOverlay';
 import NewConversationComposer, {
@@ -99,7 +101,8 @@ const ProjectConversationsSection: FC<Props> = ({
   } = conversations;
   const lastUsedItems = useProjectChatLastUsedItems(items);
   const {
-    items: deployments,
+    items: allDeployments,
+    schemas,
     selectedItemId,
     setSelectedItemId,
     restoreDefaultSelection,
@@ -107,11 +110,29 @@ const ProjectConversationsSection: FC<Props> = ({
     isLoading: isDeploymentsLoading,
     error: deploymentsError,
   } = useDeployments();
+  const deploymentFilter = useCallback(
+    (deployment: DeploymentItemDto) => isProjectDeployment(deployment, schemas),
+    [schemas],
+  );
+  const deployments = useMemo(
+    () => allDeployments.filter(deploymentFilter),
+    [allDeployments, deploymentFilter],
+  );
+  const selectedDeployment = useMemo(() => {
+    const deployment = findDeploymentByIdOrReference(
+      allDeployments,
+      selectedItemId,
+    );
+    return deployment && deploymentFilter(deployment) ? deployment : undefined;
+  }, [allDeployments, deploymentFilter, selectedItemId]);
+  const projectSelectedItemId = selectedDeployment ? selectedItemId : null;
   const {
     renderOverlay,
     catalogModal,
     onOpenChange: onModelPickerOpenChange,
-  } = useDeploymentSelectorOverlay();
+  } = useDeploymentSelectorOverlay({
+    deploymentFilter,
+  });
 
   /* A model restored from a viewed chat must not leak into a new project chat, as on the new-conversation screen. */
   useEffect(() => {
@@ -120,8 +141,10 @@ const ProjectConversationsSection: FC<Props> = ({
 
   const { toolsMenuItems, onToolToggle, toolConfigurationValue } = useToolsMenu(
     {
-      selectedItemId,
-      selectedDeploymentConfiguration,
+      selectedItemId: projectSelectedItemId,
+      selectedDeploymentConfiguration: selectedDeployment
+        ? selectedDeploymentConfiguration
+        : null,
       toolIcon: (
         <IconTelescope
           size={DIAL_ICON_SIZE.SM}
@@ -130,10 +153,6 @@ const ProjectConversationsSection: FC<Props> = ({
         />
       ),
     },
-  );
-  const selectedDeployment = useMemo(
-    () => findDeploymentByIdOrReference(deployments, selectedItemId),
-    [deployments, selectedItemId],
   );
   /* Prompts, skills and the `/` menu exactly as on the new-conversation screen. */
   const {
@@ -180,7 +199,7 @@ const ProjectConversationsSection: FC<Props> = ({
       attachments: Attachment[],
       chatSettingsValues: NewConversationChatSettings,
     ) => {
-      if (!selectedItemId) {
+      if (!projectSelectedItemId) {
         return;
       }
       const skillsForSend = selectedSkills;
@@ -193,7 +212,7 @@ const ProjectConversationsSection: FC<Props> = ({
           projectId,
           {
             firstMessage: message,
-            deploymentId: selectedItemId,
+            deploymentId: projectSelectedItemId,
             attachments: attachmentsToDtos(attachments || []),
             configurationValue: hasActiveToolConfig(toolConfigurationValue)
               ? toolConfigurationValue
@@ -236,7 +255,7 @@ const ProjectConversationsSection: FC<Props> = ({
       projectId,
       resetSkillMentions,
       seedSkillMentions,
-      selectedItemId,
+      projectSelectedItemId,
       selectedSkills,
       showErrorNotification,
       t,
@@ -321,10 +340,11 @@ const ProjectConversationsSection: FC<Props> = ({
               {...composerProps}
               layout={ComposerLayout.Embedded}
               deployments={deploymentItems}
-              selectedDeploymentId={selectedItemId}
+              selectedDeploymentId={projectSelectedItemId}
               onDeploymentChange={setSelectedItemId}
               selectedDeployment={selectedDeployment}
               isInputDisabled={
+                !!selectedDeployment &&
                 !!selectedDeploymentConfiguration?.isChatMessageInputDisabled
               }
               isModelSelectorLoading={isDeploymentsLoading}

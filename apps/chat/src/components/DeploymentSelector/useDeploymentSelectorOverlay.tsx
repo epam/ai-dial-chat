@@ -1,3 +1,4 @@
+import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
@@ -36,7 +37,14 @@ interface UseDeploymentSelectorOverlayResult {
   catalogModal: ReactNode;
 }
 
-export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResult {
+interface UseDeploymentSelectorOverlayOptions {
+  /** Restricts every picker surface, including favorites and the full catalog. */
+  deploymentFilter?: (deployment: DeploymentItemDto) => boolean;
+}
+
+export function useDeploymentSelectorOverlay({
+  deploymentFilter,
+}: UseDeploymentSelectorOverlayOptions = {}): UseDeploymentSelectorOverlayResult {
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const onOpenChange = useCallback((open: boolean) => {
@@ -45,11 +53,18 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
 
   const { t } = useTranslation();
   const {
-    items,
+    items: deployments,
     isLoading: isDeploymentsLoading,
     selectedItemId,
     setSelectedItemId,
   } = useDeployments();
+  const items = useMemo(
+    () =>
+      deploymentFilter
+        ? deployments.filter((deployment) => deploymentFilter(deployment))
+        : deployments,
+    [deployments, deploymentFilter],
+  );
   const { config: appConfig } = useAppConfig();
   const { themesBaseUrl } = appConfig;
   const isDefaultDeploymentPinned = useFeatureFlag('defaultDeploymentPinned');
@@ -78,10 +93,15 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
     [items, favoriteIds, t, language, isToolsetsEnabled, themesBaseUrl],
   );
 
-  const selectedDeployment = useMemo(
-    () => findDeploymentByIdOrReference(items, selectedItemId),
-    [items, selectedItemId],
-  );
+  const selectedDeployment = useMemo(() => {
+    const deployment = findDeploymentByIdOrReference(
+      deployments,
+      selectedItemId,
+    );
+    if (deployment && (!deploymentFilter || deploymentFilter(deployment)))
+      return deployment;
+    return undefined;
+  }, [deployments, deploymentFilter, selectedItemId]);
 
   const selectedCatalogItem = useMemo(
     () =>
@@ -107,10 +127,11 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
   const pinnedCatalogItem = useMemo(() => {
     if (!isDefaultDeploymentPinned) return undefined;
     const pinnedDeployment = findDeploymentByIdOrReference(
-      items,
+      deployments,
       appConfig.defaultDeploymentId,
     );
-    return pinnedDeployment
+    return pinnedDeployment &&
+      (!deploymentFilter || deploymentFilter(pinnedDeployment))
       ? mapDeploymentToCatalogItem(pinnedDeployment, {
           favoriteIds,
           t,
@@ -121,7 +142,8 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
       : undefined;
   }, [
     isDefaultDeploymentPinned,
-    items,
+    deployments,
+    deploymentFilter,
     appConfig.defaultDeploymentId,
     favoriteIds,
     t,
@@ -139,7 +161,9 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
           onSearchQueryChange={setSearchQuery}
           favorites={favoriteCatalogItems}
           pinnedItem={pinnedCatalogItem}
-          selectedId={selectedItemId}
+          selectedId={
+            deploymentFilter && !selectedDeployment ? null : selectedItemId
+          }
           selectedItem={selectedCatalogItem}
           onSelect={setSelectedItemId}
           onToggleFavorite={toggleFavorite}
@@ -154,6 +178,8 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
       favoriteCatalogItems,
       pinnedCatalogItem,
       selectedItemId,
+      selectedDeployment,
+      deploymentFilter,
       selectedCatalogItem,
       setSelectedItemId,
       toggleFavorite,
@@ -165,6 +191,7 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
   const catalogModal = isCatalogMounted ? (
     <Suspense fallback={null}>
       <CatalogModal
+        deploymentFilter={deploymentFilter}
         isOpen={isCatalogOpen}
         onClose={() => setIsCatalogOpen(false)}
       />

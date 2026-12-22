@@ -14,6 +14,8 @@ export const PINNED_PROJECT_CHATS_LIMIT = 10;
 
 /* Most project ids one watch subscribes to; the same bound the BFF enforces. */
 const PROJECTS_WATCH_MAX_IDS = 1000;
+/* The same request batch used by the project's full Chats list. */
+const TITLES_BATCH_SIZE = 100;
 
 /* Delays before each retry of a first load that failed with anything but a `404`. */
 const LOAD_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
@@ -27,8 +29,10 @@ export interface PinnedProjectChatsOptions {
   enabled: boolean;
   /** The project no longer exists (a watch `DELETE`, or `404` on a read). Called at most once per id. */
   onProjectDeleted: (projectId: string) => void;
-  /** Id of the chat the host has open. When it is not among the newest chats of its project, it takes the last slot of that project's list, so the list never exceeds `PINNED_PROJECT_CHATS_LIMIT`. */
+  /** Id of the chat the host has open. In a capped list it replaces the last newest chat when necessary, keeping the list within `PINNED_PROJECT_CHATS_LIMIT`. */
   activeConversationId?: string;
+  /** Returns every listed chat so the host can apply its own preview limit. Defaults to false. */
+  includeAllChats?: boolean;
 }
 
 /** A chat listed under a pinned project. */
@@ -45,7 +49,7 @@ export interface PinnedProjectChat {
 export interface PinnedProjectChats {
   /** The project's details as last read; `canEdit`, `canManage`, `contentVersion` and `conversationCount` feed the host's actions. */
   project: ProjectDetailsDto;
-  /** At most `PINNED_PROJECT_CHATS_LIMIT` chats, newest first; an open chat past the newest ones replaces the last of them and comes last. */
+  /** Newest chats, capped at `PINNED_PROJECT_CHATS_LIMIT` unless `includeAllChats` is true; an open chat past a capped list replaces its last chat. */
   chats: PinnedProjectChat[];
   /** The project has more chats than `chats` holds. */
   hasMore: boolean;
@@ -175,7 +179,7 @@ const mergeTitles = (
 };
 
 /**
- * Loads each pinned project's details and newest chats through the injected
+ * Loads each pinned project's details and chats through the injected
  * client, and keeps them current with one watch stream over every pinned
  * project. A changed project is refreshed silently, one refresh at a time per
  * project plus one trailing run; a deleted one is dropped and reported. A
@@ -185,6 +189,8 @@ const mergeTitles = (
  * project; a watch that cannot be opened is not retried for the same projects.
  * Requests are aborted on unmount, when `enabled` turns false, and for an id
  * that leaves `projectIds`.
+ * `includeAllChats` lets the host limit the full snapshot locally; pending
+ * titles are read in the same bounded batches as the project's full Chats list.
  *
  * @param client - Configured project requests, from `createProjectsApiClient`; it must be referentially stable, because a new object reloads.
  * @param projectIds - The pinned project ids, in display order.
@@ -203,6 +209,7 @@ export const usePinnedProjectChats = (
     enabled,
     onProjectDeleted,
     activeConversationId,
+    includeAllChats = false,
   }: PinnedProjectChatsOptions,
 ): PinnedProjectChatsResult => {
   const [state, setState] = useState<PinnedProjectsState>(EMPTY_STATE);
@@ -240,18 +247,28 @@ export const usePinnedProjectChats = (
       ]);
       if (details.status === 'rejected') throw details.reason;
       const items = listing.status === 'fulfilled' ? listing.value.items : [];
-      let kept = items.slice(0, PINNED_PROJECT_CHATS_LIMIT);
+      let kept = includeAllChats
+        ? items
+        : items.slice(0, PINNED_PROJECT_CHATS_LIMIT);
       const pendingNames = kept
         .filter((item) => item.isTitlePending)
         .map((item) => item.name);
       if (pendingNames.length > 0) {
         try {
-          const { items: resolved } = await client.getProjectConversationTitles(
-            id,
-            pendingNames,
-            signal,
-          );
-          kept = mergeTitles(kept, resolved);
+          for (
+            let start = 0;
+            start < pendingNames.length;
+            start += TITLES_BATCH_SIZE
+          ) {
+            if (signal.aborted) break;
+            const { items: resolved } =
+              await client.getProjectConversationTitles(
+                id,
+                pendingNames.slice(start, start + TITLES_BATCH_SIZE),
+                signal,
+              );
+            kept = mergeTitles(kept, resolved);
+          }
         } catch {
           /* The file-name titles stay; the next refresh tries again. */
         }
@@ -259,11 +276,13 @@ export const usePinnedProjectChats = (
       return {
         project: details.value,
         items: kept,
-        overflow: items.slice(PINNED_PROJECT_CHATS_LIMIT),
-        hasMore: items.length > PINNED_PROJECT_CHATS_LIMIT,
+        overflow: includeAllChats
+          ? []
+          : items.slice(PINNED_PROJECT_CHATS_LIMIT),
+        hasMore: !includeAllChats && items.length > PINNED_PROJECT_CHATS_LIMIT,
       };
     },
-    [client],
+    [client, includeAllChats],
   );
 
   /* Applies the viewed marks at settle time, so a mark set while the read was in flight wins. */
@@ -461,7 +480,7 @@ export const usePinnedProjectChats = (
       updatedAtRef.current.clear();
       setState(EMPTY_STATE);
     },
-    [client, enabled],
+    [client, enabled, includeAllChats],
   );
 
   /* Loads the ids that joined the set and drops the ones that left it. */

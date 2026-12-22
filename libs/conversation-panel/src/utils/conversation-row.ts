@@ -136,17 +136,32 @@ export const isProjectExpanded = (
   (searchQuery !== '' &&
     project.conversations.some((item) => matchesSearch(item, searchQuery)));
 
-/** Returns a pinned project's rows: the project row, and when `isExpanded` one row per conversation and the See all row when `hasMore` is set. */
+/** Returns the pinned project, its shown chats and either its shared limit footer or its legacy See all link. */
 export const buildProjectRows = (
   project: PinnedProjectGroup,
   isExpanded = true,
+  searchQuery = '',
+  activeConversationId?: string,
 ): VirtualRow[] => {
   const rows: VirtualRow[] = [
     { kind: VirtualRowKind.Project, project, isExpanded },
   ];
   if (!isExpanded) return rows;
-  const setSize = project.conversations.length + (project.hasMore ? 1 : 0);
-  project.conversations.forEach((item, index) => {
+  const limited = project.groupLimit
+    ? applyGroupLimit(
+        project.conversations,
+        project.groupLimit,
+        searchQuery,
+        activeConversationId ? [activeConversationId] : [],
+      )
+    : { items: project.conversations, footer: null };
+  const footer =
+    limited.footer && project.groupLimit?.onToggle
+      ? { ...limited.footer, onToggle: project.groupLimit.onToggle }
+      : undefined;
+  const hasFooter = project.groupLimit ? footer != null : project.hasMore;
+  const setSize = limited.items.length + (hasFooter ? 1 : 0);
+  limited.items.forEach((item, index) => {
     rows.push({
       kind: VirtualRowKind.ProjectConversation,
       item,
@@ -157,7 +172,7 @@ export const buildProjectRows = (
       isLastNested: index + 1 === setSize,
     });
   });
-  if (project.hasMore) {
+  if (hasFooter) {
     rows.push({
       kind: VirtualRowKind.ProjectSeeAll,
       project,
@@ -166,6 +181,7 @@ export const buildProjectRows = (
       setSize,
       isFirstNested: setSize === 1,
       isLastNested: true,
+      ...(footer ? { footer } : {}),
     });
   }
   return rows;

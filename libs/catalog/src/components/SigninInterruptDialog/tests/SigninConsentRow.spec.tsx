@@ -8,17 +8,12 @@ import {
   expectFastLoadWithoutSkeleton,
   queryBusyRegion,
 } from '../../../../../../tools/testing/skeleton.mjs';
-import {
-  ResourceConsentOrigin,
-  type SigninConsentRow as ConsentRow,
-} from '../../../models/signin-interrupt-dialog';
+import type { SigninConsentRow as ConsentRow } from '../../../models/signin-interrupt-dialog';
 import { SigninConsentRow } from '../SigninConsentRow';
 
 const row: ConsentRow = {
-  id: 'application',
+  id: 'applications/public/research__1.0',
   displayName: 'Research assistant',
-  applicationId: 'applications/public/research__1.0',
-  origin: ResourceConsentOrigin.Published,
   isLoading: false,
   isProcessing: false,
   isReportRetry: false,
@@ -41,26 +36,38 @@ const renderRow = (overrides: Partial<ConsentRow> = {}) => {
 describe('SigninConsentRow', () => {
   afterEach(() => vi.useRealTimers());
 
-  it.each([
-    [ResourceConsentOrigin.Own, 'Your application'],
-    [ResourceConsentOrigin.Published, 'Published application'],
-    [ResourceConsentOrigin.Administrators, 'From administrators'],
-    [ResourceConsentOrigin.Shared, 'Shared application'],
-  ])('shows the full identity and %s origin', (origin, originLabel) => {
-    renderRow({ origin });
+  it('shows the avatar name and permissions inside the card without a resource path or origin', () => {
+    renderRow();
     const group = screen.getByRole('group', { name: row.displayName });
-    expect(within(group).getByText(row.applicationId)).toBeTruthy();
-    expect(within(group).getByText(originLabel)).toBeTruthy();
+    expect(within(group).getByText(row.displayName)).toBeTruthy();
+    expect(within(group).queryByText(row.id)).toBeNull();
+    expect(within(group).queryByText('Your application')).toBeNull();
+    expect(within(group).getByRole('separator')).toBeTruthy();
+    expect(
+      within(group).getByText(
+        'The application will have access to your AI Factory Files, including:',
+      ),
+    ).toBeTruthy();
+    const permissions = within(within(group).getByRole('list')).getAllByRole(
+      'listitem',
+    );
+    expect(permissions).toHaveLength(2);
+    expect(permissions[0].textContent).toBe('Files within the project');
+    expect(permissions[1].textContent).toBe(
+      'Files uploaded or generated in chats outside of this project',
+    );
   });
 
-  it('shows only app identity and actions without access descriptions after loading', () => {
+  it('omits the former generic access and administrator-rights descriptions', () => {
     renderRow();
     expect(
       screen.queryByText('Access to all your data in DIAL with your rights'),
     ).toBeNull();
     expect(screen.queryByText('Read only')).toBeNull();
     expect(screen.queryByText('Including administrator rights')).toBeNull();
-    expect(screen.queryByRole('paragraph')).toBeNull();
+    expect(screen.getByRole('paragraph').textContent).toBe(
+      'The application will have access to your AI Factory Files, including:',
+    );
     expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Decline' })).toBeTruthy();
   });
@@ -121,7 +128,13 @@ describe('SigninConsentRow', () => {
 
   it('keeps identity and refusal real without a placeholder while consent loads', () => {
     renderRow({ isLoading: true });
-    expect(screen.getByText(row.applicationId)).toBeTruthy();
+    expect(screen.getByText(row.displayName)).toBeTruthy();
+    expect(screen.getByText('Files within the project')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Files uploaded or generated in chats outside of this project',
+      ),
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Decline' }).hasAttribute('disabled'),
     ).toBe(false);
@@ -151,7 +164,9 @@ describe('SigninConsentRow', () => {
     expect(queryBusyRegion()).toBeNull();
     advancePastSkeletonMinDuration();
     expect(queryBusyRegion()).toBeNull();
-    expect(screen.queryByRole('paragraph')).toBeNull();
+    expect(screen.getByRole('paragraph').textContent).toBe(
+      'The application will have access to your AI Factory Files, including:',
+    );
     expect(
       screen.getByRole('button', { name: 'Allow' }).hasAttribute('disabled'),
     ).toBe(false);
@@ -225,7 +240,9 @@ describe('SigninConsentRow', () => {
       loadingLabel: `Loading access details for ${row.displayName}`,
       querySettled: () => screen.queryByRole('button', { name: 'Allow' }),
     });
-    expect(screen.queryByRole('paragraph')).toBeNull();
+    expect(screen.getByRole('paragraph').textContent).toBe(
+      'The application will have access to your AI Factory Files, including:',
+    );
     expect(screen.queryByText('Including administrator rights')).toBeNull();
   });
 
@@ -238,16 +255,33 @@ describe('SigninConsentRow', () => {
           labels={{
             allow: 'السماح',
             refuse: 'رفض',
+            permissionsDescription: 'سيتمكن التطبيق من الوصول إلى:',
+            projectFilesPermission: 'ملفات المشروع',
+            personalChatFilesPermission: 'ملفات المحادثات الشخصية',
           }}
           onAllowConsent={onAllowConsent}
           onRefuseConsent={vi.fn()}
           nameClassName="host-name"
+          hintClassName="host-hint"
+          consentPermissionClassName="host-permission"
         />
       </div>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'السماح' }));
     expect(onAllowConsent).toHaveBeenCalledWith(row.id);
     expect(screen.getByRole('button', { name: 'رفض' })).toBeTruthy();
+    expect(
+      screen
+        .getByText('سيتمكن التطبيق من الوصول إلى:')
+        .classList.contains('host-hint'),
+    ).toBe(true);
+    expect(screen.getByText('ملفات المشروع')).toBeTruthy();
+    expect(screen.getByText('ملفات المحادثات الشخصية')).toBeTruthy();
+    screen
+      .getAllByRole('listitem')
+      .forEach((item) =>
+        expect(item.classList.contains('host-permission')).toBe(true),
+      );
     expect(
       screen.getByText(row.displayName).classList.contains('host-name'),
     ).toBe(true);

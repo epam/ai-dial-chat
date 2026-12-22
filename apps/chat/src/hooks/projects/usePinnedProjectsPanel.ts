@@ -3,6 +3,7 @@ import {
   getPinnedProjectMenuActions,
   mapProjectSourceToFilterTab,
   PinnedProjectMenuAction,
+  PINNED_PROJECT_CHATS_LIMIT,
   usePinnedProjectChats,
 } from '@epam/ai-dial-chat-hooks/project';
 import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
@@ -110,6 +111,17 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     useUserConfig();
   const { showErrorNotification } = useNotification();
   const { notifyOperationSuccess } = useOperationNotification();
+  const [unlimitedProjectIds, setUnlimitedProjectIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const handleToggleProjectLimit = useCallback((projectId: string) => {
+    setUnlimitedProjectIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      return next;
+    });
+  }, []);
 
   const chatMatch = useMatch(ROUTES.ProjectChat);
   const viewMatch = useMatch(ROUTES.ProjectView);
@@ -145,6 +157,7 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     enabled: isEnabled,
     onProjectDeleted: handleProjectDeleted,
     activeConversationId,
+    includeAllChats: true,
   });
 
   /* Only the first load of the trees holds the Pinned section's placeholder
@@ -237,6 +250,11 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
         source: mapProjectSourceToFilterTab(project.source),
         hasMore,
         isExpanded: !collapsedSet.has(project.id) || revealedId === project.id,
+        groupLimit: {
+          limit: PINNED_PROJECT_CHATS_LIMIT,
+          isLimited: !unlimitedProjectIds.has(project.id),
+          onToggle: () => handleToggleProjectLimit(project.id),
+        },
         conversations: chats.map((chat) => ({
           id: chat.id,
           title: chat.title,
@@ -246,7 +264,14 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
             : {}),
         })),
       })),
-    [projects, activeConversationId, collapsedSet, revealedId],
+    [
+      projects,
+      activeConversationId,
+      collapsedSet,
+      revealedId,
+      unlimitedProjectIds,
+      handleToggleProjectLimit,
+    ],
   );
 
   const handleOpenProject = useCallback(

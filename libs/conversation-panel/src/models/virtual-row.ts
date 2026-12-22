@@ -53,6 +53,8 @@ interface ProjectSeeAllRow extends NestedRowPosition {
   project: PinnedProjectGroup;
   /** Id of the project, the same as `project.id`. */
   projectId: string;
+  /** Shared group footer when the host supplies a project preview limit; otherwise the legacy See all link renders. */
+  footer?: Pick<GroupFooterRow, 'isLimited' | 'isFaded' | 'onToggle'>;
 }
 
 /** The placeholder rows holding the pinned projects' place while their trees first load. */

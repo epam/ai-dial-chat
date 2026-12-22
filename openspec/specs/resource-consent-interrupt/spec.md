@@ -188,11 +188,14 @@ The consent row SHALL render in the existing global sign-in interrupt dialog (`l
 
 A row SHALL show:
 - the application's display name and icon (from the deployments the user can call; when the application is not listed, the last path segment of its id and the kit's default icon);
-- its full id;
-- its origin: own, published, from administrators or someone else's (`resourceConsent.originOwn` / `originPublished` / `originAdmin` / `originShared`), derived from the id and the user's bucket by a pure function in `libs/chat-hooks`;
+- a horizontal divider below the application identity;
+- the host-supplied secondary-text introduction `resourceConsent.permissionsDescription` ("The application will have access to your AI DIAL Files, including:" in DIAL Chat); other hosts supply their own wording through `SigninInterruptDialogLabels.permissionsDescription`;
+- two permission rows: a folder outline icon with `resourceConsent.projectFilesPermission` ("Files within the project") and a chat-bubble outline icon with `resourceConsent.personalChatFilesPermission` ("Files uploaded or generated in chats outside of this project");
 - Refuse (`resourceConsent.refuse`) and Allow (`resourceConsent.allow`).
 
-The row SHALL NOT show access descriptions or rights qualifiers, including "Access to all your data in DIAL with your rights", "Read only" and "Including administrator rights". Once details have loaded successfully, every row SHALL render only its app identity and consent actions, with no access-details area or reserved blank space. Requested access and administrator status SHALL retain their existing effect on consent decisions, but SHALL NOT appear in the row's presentation.
+The avatar and name SHALL form one vertically centered horizontal row. The permission icons SHALL align with the avatar's inline-start edge and use consistent token-based icon-to-label spacing. All identity and permission information SHALL stay inside the existing card. The popup's title, configured dimensions, footer buttons, typography and theme tokens SHALL remain unchanged. No hardcoded colors, pixel sizes or arbitrary spacing SHALL be added.
+
+The row SHALL NOT show the application resource path, any origin label (including "Your application"), or the former generic access and rights descriptions ("Access to all your data in DIAL with your rights", "Read only", "Including administrator rights"). The app SHALL pass only rendered presentation fields and action state to the catalog's `SigninConsentRow`; the canonical row id remains available for callbacks without being displayed. The permission introduction and labels SHALL come through `SigninInterruptDialogLabels` with English defaults. Requested access and administrator status SHALL retain their existing effect on consent decisions; this change alters explanatory presentation only.
 
 Titles:
 - one consent row alone: `resourceConsent.title` ("{{name}} wants access to your data");
@@ -201,9 +204,9 @@ Titles:
 
 The existing "Skip the rest" action (`toolsetSignin.skipRest`, shown when more than one row is pending) SHALL also answer every consent row `denied` for its current question ids.
 
-New strings are `*Labels` fields with English defaults in `libs/catalog`, filled by the app with `t()` from the `ResourceConsentI18nKeys` enum (`resourceConsent.*` in `apps/chat/src/i18n/locales/en.json`): `title`, `multipleRequestsTitle`, `originOwn`, `originPublished`, `originAdmin`, `originShared`, `allow`, `refuse`, `loading`, `loadFailed`, `grantFailed`, `reportFailed`, `statusAllowed`, `statusRefused`, `statusExpired`. Retry reuses `buttons.retry`.
+Strings are `*Labels` fields with English defaults in `libs/catalog`, filled by the app with `t()` from the `ResourceConsentI18nKeys` enum (`resourceConsent.*` in `apps/chat/src/i18n/locales/en.json`): `title`, `multipleRequestsTitle`, `permissionsDescription`, `projectFilesPermission`, `personalChatFilesPermission`, `allow`, `refuse`, `loading`, `loadFailed`, `grantFailed`, `reportFailed`, `statusAllowed`, `statusRefused`, `statusExpired`. Retry reuses `buttons.retry`.
 
-Accessibility: each row is a `role="group"` named by the application's name; Allow and Decline are text-labelled kit buttons named by their labels (`resourceConsent.refuse` retains its key and displays "Decline"); consent outcomes and sign-in/loading progress are announced through separate always-mounted `LiveRegion` instances, so a later sign-in update does not repeat a resolved consent announcement; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical Tailwind utilities only; no directional icon is added, so nothing is mirrored. Mobile: the row uses the dialog's existing responsive layout and stacks its actions at phone width. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
+Accessibility: each row is a `role="group"` named by the application's name; the divider is a semantic horizontal rule and permissions form a two-item list. Folder and chat-bubble icons are decorative (`aria-hidden`) and use `DIAL_ICON_SIZE` with `DIAL_KIT_ICON_STROKE`. Allow and Decline are text-labelled kit buttons named by their labels (`resourceConsent.refuse` retains its key and displays "Decline"); consent outcomes and sign-in/loading progress are announced through separate always-mounted `LiveRegion` instances, so a later sign-in update does not repeat a resolved consent announcement; the dialog keeps its existing focus trap, keyboard order and `aria-modal`. RTL: logical layout and inherited document direction only; the decorative icons carry no navigation direction. Mobile: permission labels wrap within the existing card, and the row retains its existing responsive actions. Memoisation: the app maps rows and labels with `useMemo` and passes stable callbacks; the row component is `memo`.
 
 Gating: the row exists only where the client channel exists (`liveChatInteraction`, `FeatureKey.LiveChatInteraction`) and the overlay allows the dialog (`OverlayFeature.LiveChatInteraction`); no new feature key or role.
 
@@ -215,19 +218,19 @@ Telemetry: none added. The BFF calls are covered by the existing `MetricsInterce
 
 #### Scenario: Own application asking for read-only access
 - **WHEN** a consent row is shown for `applications/<user bucket>/my-app__1.0` whose `*` entry declares `["read"]`, for a user who is not an administrator
-- **THEN** the row shows the app's name, icon, full id, "Your application" and consent actions, without access descriptions or rights qualifiers
+- **THEN** the card shows the centered avatar/name row, divider, permission introduction, two permission rows and consent actions, with no resource path, "Your application" label or rights qualifier
 
-#### Scenario: No access description
+#### Scenario: Permission copy stays inside the card
 - **WHEN** a consent row has loaded successfully, regardless of requested access or administrator status
-- **THEN** the row shows its identity and actions without an access description or an empty access-details area
+- **THEN** the identity and both permission rows stay inside the card, with icons aligned at the avatar's inline-start edge and long labels wrapping instead of overflowing
 
 #### Scenario: Administrator
 - **WHEN** a consent row is shown for a user whose session reports `isAdmin: true`
-- **THEN** the row shows only app identity and consent actions, without "Including administrator rights" or any other access description
+- **THEN** the card shows the same identity and permission copy without "Including administrator rights" or an origin label
 
 #### Scenario: Application not in the deployment list
 - **WHEN** the asking application is not among the user's deployments
-- **THEN** the row shows the last segment of its id as the name and the default icon, with the full id below
+- **THEN** the row shows the last segment of its id as the name and the default icon, without displaying the full resource path
 
 #### Scenario: Mixed list title
 - **WHEN** one toolset sign-in row and one consent row are pending
@@ -243,7 +246,7 @@ Telemetry: none added. The BFF calls are covered by the existing `MetricsInterce
 
 ### Requirement: The consent status loads without reserving description space
 
-Each consent row SHALL check its consent status (`GET /api/v1/consent/{appId}` through `getConsent`) without rendering a skeleton or reserving description space. The request controls action availability rather than loading visible row content. Allow SHALL be disabled while it loads. The name, icon, id, origin and Refuse SHALL stay real, since the app resolves them without this request. A slow check SHALL be announced through the dialog's always-mounted `LiveRegion` with `resourceConsent.loading`, using the kit's `useSkeletonTiming` delay only; no visual placeholder SHALL be mounted, even during that delay. Loading announcements SHALL clear when the check ends. A failed load SHALL immediately show `resourceConsent.loadFailed` with a Retry (`buttons.retry`) that reloads only the status, without a minimum skeleton wait. Refuse stays available.
+Each consent row SHALL check its consent status (`GET /api/v1/consent/{appId}` through `getConsent`) without rendering a skeleton or reserving extra loading space. The request controls action availability rather than loading visible row content. Allow SHALL be disabled while it loads. The name, avatar, divider, static permission copy and Refuse SHALL stay real throughout the check. A slow check SHALL be announced through the dialog's always-mounted `LiveRegion` with `resourceConsent.loading`, using the kit's `useSkeletonTiming` delay only; no visual placeholder SHALL be mounted, even during that delay. Loading announcements SHALL clear when the check ends. A failed load SHALL immediately show `resourceConsent.loadFailed` with a Retry (`buttons.retry`) that reloads only the status, without a minimum skeleton wait. Refuse stays available.
 
 Every check, including an immediate Retry after a slow failed check, SHALL start a fresh loading-announcement delay. Because no visual skeleton is drawn, the row SHALL use `useSkeletonTiming` with `minDuration: 0` rather than retain the prior check's minimum-display state. A retry that resolves before the kit's delay SHALL announce no loading message.
 
@@ -253,7 +256,7 @@ Every check, including an immediate Retry after a slow failed check, SHALL start
 
 #### Scenario: Fast load
 - **WHEN** the consent status resolves before the kit's skeleton delay
-- **THEN** no skeleton is drawn and the row retains only its app identity and consent actions, with no access-details area
+- **THEN** no skeleton is drawn and the same identity and permission content remains in place, without reserving or collapsing a loading area
 
 #### Scenario: Load fails
 - **WHEN** the consent status request fails

@@ -45,6 +45,7 @@ import { getCatalogUnpublishAccess } from '../../../server-api/publish.api';
 import { deleteSkill } from '../../../server-api/skills.api';
 import { AuthStatus } from '../../../types/auth-status';
 import { UserConfigStatus } from '../../../types/user-config-status';
+import { isProjectDeployment } from '../../../utils/deployments';
 import CatalogView from '../CatalogView';
 
 const mockNavigate = vi.fn();
@@ -1526,6 +1527,62 @@ describe('CatalogView', () => {
       );
 
       expect(onSelect).toHaveBeenCalledWith('gpt-4o');
+    });
+
+    it('keeps models available while restricting project agents and favorites to Quick Apps', () => {
+      vi.mocked(useDeployments).mockReturnValue({
+        ...vi.mocked(useDeployments)(),
+        items: [
+          {
+            id: 'quick-app',
+            displayName: 'Quick App',
+            type: 'application',
+            applicationTypeSchemaId: 'schemas/quickapps2',
+          },
+          { id: 'custom-app', displayName: 'Custom App', type: 'application' },
+          {
+            id: 'code-app',
+            displayName: 'Code App',
+            type: 'application',
+            applicationTypeSchemaId: 'custom_app',
+          },
+          { id: 'model', displayName: 'Model', type: 'model' },
+        ],
+      });
+      vi.mocked(useFavoriteApplications).mockReturnValue({
+        ...vi.mocked(useFavoriteApplications)(),
+        favoriteIds: new Set(['quick-app', 'custom-app', 'code-app', 'model']),
+      });
+      const { rerender } = render(
+        <CatalogView isSelectorMode deploymentFilter={isProjectDeployment} />,
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'card select quick-app' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'card select model' }),
+      ).toBeTruthy();
+      for (const id of ['custom-app', 'code-app']) {
+        expect(
+          screen.queryByRole('button', { name: `card select ${id}` }),
+        ).toBeNull();
+      }
+      expect(screen.getByLabelText('Favorite item ids').textContent).toBe(
+        'quick-app,model',
+      );
+
+      rerender(<CatalogView />);
+
+      expect(
+        screen.getByRole('button', { name: 'card select custom-app' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'card select code-app' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'card select model' }),
+      ).toBeTruthy();
     });
 
     describe('public application of an org unit', () => {

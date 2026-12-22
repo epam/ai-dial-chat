@@ -21,10 +21,6 @@ export interface SigninConsentRow {
   displayName: string;
   /** Resolved application icon URL. */
   iconUrl?: string;
-  /** Full application id. */
-  applicationId: string;
-  /** Source resolved by the host. */
-  origin: ResourceConsentOrigin;
   /** Whether access details are loading. */
   isLoading: boolean;
   /** Translated, recoverable access-detail error. */
@@ -127,14 +123,12 @@ export interface SigninInterruptDialogLabels {
   consentTitle?: (name: string) => string;
   /** Mixed request heading. Defaults to `(count) => `${count} requests need your answer``. */
   multipleRequestsTitle?: (count: number) => string;
-  /** Own application origin. Defaults to 'Your application'. */
-  originOwn?: string;
-  /** Public application origin. Defaults to 'Published application'. */
-  originPublished?: string;
-  /** Configured application origin. Defaults to 'From administrators'. */
-  originAdmin?: string;
-  /** Shared application origin. Defaults to 'Shared application'. */
-  originShared?: string;
+  /** Consent permission introduction. Defaults to 'The application will have access to your AI Factory Files, including:'. */
+  permissionsDescription?: string;
+  /** Project-file permission. Defaults to 'Files within the project'. */
+  projectFilesPermission?: string;
+  /** File permission outside the project. Defaults to 'Files uploaded or generated in chats outside of this project'. */
+  personalChatFilesPermission?: string;
   /** Grant action. Defaults to 'Allow'. */
   allow?: string;
   /** Deny action. Defaults to 'Decline'. */
@@ -245,13 +239,17 @@ export interface SigninInterruptDialogLabels {
 
 /** Color overrides of `SigninInterruptDialog`, applied as `--cat-signin-*` custom properties. */
 export interface SigninInterruptDialogColors {
+  /** Consent divider border. Defaults to the card's border color. */
+  consentDividerBorder?: string;
+  /** Consent permission text and icons. Defaults to `--text-primary`. */
+  consentPermissionText?: string;
   /** Row background on hover and while a row control has focus. Defaults to `--bg-control-neutral-hover-muted`. */
   rowHoverBackground?: string;
   /** Row name text. Defaults to `--text-primary`. */
   nameText?: string;
   /** Row error text and icon. Defaults to `--text-error`. */
   errorText?: string;
-  /** Row version, DIAL-native hint and no-credentials label. Defaults to `--text-secondary`. */
+  /** Row version, DIAL-native hint, no-credentials label and consent introduction. Defaults to `--text-secondary`. */
   hintText?: string;
   /** Text under the heading. Defaults to `--text-secondary`. */
   descriptionText?: string;
@@ -325,7 +323,7 @@ export interface SigninInterruptDialogProps {
   nameClassName?: string;
   /** Typography class of each row error. Defaults to `'dial-small-text'`. */
   errorClassName?: string;
-  /** Typography class of the row version, the DIAL-native hint and the no-credentials label. Defaults to `'dial-small-text'`. */
+  /** Typography class of the row version, DIAL-native hint, no-credentials label and consent introduction. Defaults to `'dial-small-text'`. */
   hintClassName?: string;
   /** Typography class of the What happens next heading of a single OAuth request. Defaults to `'dial-small-semi-text'`. */
   stepsHeadingClassName?: string;
@@ -339,4 +337,6 @@ export interface SigninInterruptDialogProps {
   consentAvatarClassName?: string;
   /** Consent button typography. Defaults to 'dial-small-semi-text'. */
   consentActionClassName?: string;
+  /** Consent permission typography. Defaults to 'dial-small-text'. */
+  consentPermissionClassName?: string;
 }
