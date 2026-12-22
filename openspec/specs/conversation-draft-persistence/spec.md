@@ -192,14 +192,16 @@ The hook SHALL behave as follows:
   - `normalizeId: toPanelConversationId` from `apps/chat/src/utils/conversation-id-match.ts`, so route, list and DIAL Core id forms of one conversation share one entry.
   It returns `undefined` while there is no signed-in user, or while the `conversation-drafts` UI feature is off (see "Drafts are gated by the conversation-drafts UI feature" below).
 - **Legacy key.** Drafts written before the `v2` key were stored under `` `${StorageKey.ConversationDrafts}:${user.sub}` `` and keyed with `normalizeConversationId`, which left an encoded application segment (`My%20App`) encoded. When the store is built, `useConversationDraftStore` moves each of them into the `v2` store, unless the `v2` store already holds a draft for that id, and then removes the old key, so a second run moves nothing.
-- **Composer.** `ConversationView` (`apps/chat/src/components/ConversationView/ConversationView.tsx`) wires the hook as follows:
+- **Composer.** `ConversationView` (`apps/chat/src/components/ConversationView/ConversationView.tsx`) uses `useComposerDraftWiring` (`apps/chat/src/hooks/conversation/useComposerDraftWiring.ts`) to connect the composer to the draft hook.
   - The draft is keyed by `draftConversationId ?? conversation.id`. `ConversationPage` passes `draftConversationId` as the route id (or the project id it was given), which is encoded like a list id. The conversation body id is a fallback only: a scheduler writes it as plain text, and decoding it would alter a name that literally contains `%25` or `%2F`.
-  - `restoreDraft` calls `seedSkillMentions(text, skills)` from the main `useSkillSelectorOverlay` instance when the draft has skills and `selectedDeployment.features?.skillsSupported === true`. Otherwise it calls `seedComposerSeed(text)`.
+  - When the draft key changes, the composer SHALL clear the outgoing conversation's active mentions before restoring the incoming draft. The reset SHALL leave both stored drafts intact, including while restoration is deferred.
+  - `restoreDraft` calls `seedSkillMentions(text, skills)` from the main `useSkillSelectorOverlay` instance when the draft has skills and `selectedDeployment.features?.skillsSupported === true`. Otherwise it synchronizes the skill hook's plain text through `onDraftChange(text)` and calls `seedComposerSeed(text)` with no active mentions.
   - `isRestoreReady` is false only while the stored draft has skills, `selectedDeployment` is unresolved, and the deployments are still loading. A deployment that is still missing once they have loaded gets the text restored only.
   - `shouldSkipRestore` is true for the conversation open at mount when `inputContentRevision` is non-zero at mount, and for no other id afterwards. That includes the same id reopened in the same view.
   - Overlay content present at mount is passed to `handleExternalContent`, and an `inputContentRevision` change back to `0` is ignored.
   - `ConversationInput.onChange` calls the skill hook's `onDraftChange` and then `handleTextChange`.
-  - `selectedSkills` changes call `handleSkillsChange`.
+  - Selecting a skill from a menu SHALL record the resulting text and skill references together, even when insertion bypasses `ConversationInput.onChange`.
+  - `selectedSkills` changes within the same conversation call `handleSkillsChange`. The reset on navigation is excluded.
   - The overlay `inputContent` seed source calls `handleExternalContent`.
   - `handleSendWithAnchor` routes through `sendWithDraft`, with `resetSkillMentions()` running after it resolves.
 - **Overlay hand-off.** `ConversationPage` (`apps/chat/src/pages/Conversation/Conversation.tsx`) treats overlay input content as one-shot. Once `ConversationView` has rendered with it, the page passes `inputContentRevision={0}`, so a later view remount (another conversation opened behind the page's loading skeleton) does not take the stale content for fresh content at mount. The page counts the view as rendered only once it is mounted, on the skeleton timing's `showContent`, so content set while a conversation loads reaches the view that mounts for it.
@@ -219,6 +221,17 @@ The hook SHALL behave as follows:
 
 - **WHEN** A's draft contains a `/summarize` mention, the deployment supports skills, and the user leaves and returns
 - **THEN** the input shows the text with the `/summarize` mention active, and sending includes that skill
+
+#### Scenario: Switching to an empty conversation clears the skill chip
+
+- **WHEN** conversation A has an active `/summarize` mention and the user opens conversation B with no draft
+- **THEN** B's input is empty, the placeholder is visible, and no skill chip is visible or focusable
+- **AND** sending plain text in B includes no skills from A
+
+#### Scenario: A skill selection survives immediate navigation
+
+- **WHEN** the user selects `/summarize` from the slash menu in A, switches to B without typing another character and returns to A
+- **THEN** A's input contains the inserted text with a single active `/summarize` chip on a deployment that supports skills
 
 #### Scenario: Skill mentions degrade to text when skills are unsupported
 
