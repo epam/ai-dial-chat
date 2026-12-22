@@ -4,7 +4,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 
 /*
  * Shared `vi.mock` factories and mock state for the
@@ -45,14 +45,14 @@ export const panelPropsLog: Array<{
   pinnedProjectsLoadingLabel?: string;
   pinnedProjects?: { isLoading?: boolean };
 }> = [];
-export const getShareRecipientsCount = vi.fn();
+export const getShareRecipientsCount = vi.fn() as Mock;
 /* A stable value, like the provider's state-backed `items`. */
 export const deploymentsValue = {
   items: [] as { id: string; isHidden?: boolean }[],
   selectedItemId: null as string | null,
 };
 export const mockUseIsMobile = vi.fn(() => false);
-export const mockNavigate = vi.fn();
+export const mockNavigate = vi.fn() as Mock;
 
 /* Components here render without AppConfigProvider; resolve icons without a themes base URL. */
 export const mockUseResolveCatalogIconUrl = async () => {
@@ -428,8 +428,8 @@ export const mockReactRouter = () => ({
 });
 
 export const mockConversationPublishApi = () => ({
-  getConversationPublishHistory: vi.fn().mockResolvedValue([]),
-  unpublishConversation: vi.fn().mockResolvedValue({
+  getConversationPublishHistory: (vi.fn() as Mock).mockResolvedValue([]),
+  unpublishConversation: (vi.fn() as Mock).mockResolvedValue({
     path: 'conversations/bucket-123/conv1',
     folderPath: 'Organization/Shared chats',
     requestedAt: '2026-08-13T10:00:00.000Z',
@@ -491,7 +491,7 @@ export const mockLoadPublishConversationPanel = async (
   ...(await importOriginal<
     typeof import('../../PublishConversationPanelContainer/load-publish-conversation-panel')
   >()),
-  preloadPublishConversationPanel: vi.fn(),
+  preloadPublishConversationPanel: vi.fn() as Mock,
 });
 
 export const mockPublishConversationPanelContainer = () => ({
@@ -524,8 +524,8 @@ export const mockConversationTransfer = async (
     >();
   return {
     ...actual,
-    useConversationExport: vi.fn(),
-    useConversationImport: vi.fn(),
+    useConversationExport: vi.fn() as Mock,
+    useConversationImport: vi.fn() as Mock,
   };
 };
 
@@ -542,8 +542,8 @@ export const mockUserContext = () => ({
 export const mockOrgUnitsState = {
   status: 'idle',
   hasAdminAccess: false,
-  ensureUnits: vi.fn(),
-  refreshUnits: vi.fn(),
+  ensureUnits: vi.fn() as Mock,
+  refreshUnits: vi.fn() as Mock,
   canApprovePublicationsAt: vi.fn((_path: string) => false),
   isInsideOrgUnit: vi.fn((_path: string) => false),
 };

@@ -5,7 +5,7 @@ import {
 } from '@epam/ai-dial-chat-hooks/conversation-transfer';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { fireEvent, screen } from '@testing-library/react';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import { useConversations } from '../../../context/ConversationsContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
@@ -45,19 +45,21 @@ export const REVOKE_ERROR = 'conversationPanel.revoke.revokeError';
 
 export const mockDeleteAllConversations =
   vi.fn<() => Promise<ConversationDeletionResultDto>>();
-export const mockShowNotification = vi.fn();
-export const mockCancelJob = vi.fn();
-export const mockCancelImportJob = vi.fn();
-export const mockExportSingle = vi.fn().mockResolvedValue(undefined);
-export const mockExportAll = vi.fn().mockResolvedValue(undefined);
-export const mockDismissJob = vi.fn();
-export const mockRetryJob = vi.fn();
-export const mockImportConversations = vi.fn().mockResolvedValue(undefined);
-export const mockDismissImportJob = vi.fn();
-export const mockRetryImportJob = vi.fn();
-export const mockGenerateConversationTitle = vi
-  .fn()
-  .mockResolvedValue('AI title');
+export const mockShowNotification = vi.fn() as Mock;
+export const mockCancelJob = vi.fn() as Mock;
+export const mockCancelImportJob = vi.fn() as Mock;
+export const mockExportSingle = (vi.fn() as Mock).mockResolvedValue(undefined);
+export const mockExportAll = (vi.fn() as Mock).mockResolvedValue(undefined);
+export const mockDismissJob = vi.fn() as Mock;
+export const mockRetryJob = vi.fn() as Mock;
+export const mockImportConversations = (vi.fn() as Mock).mockResolvedValue(
+  undefined,
+);
+export const mockDismissImportJob = vi.fn() as Mock;
+export const mockRetryImportJob = vi.fn() as Mock;
+export const mockGenerateConversationTitle = (
+  vi.fn() as Mock
+).mockResolvedValue('AI title');
 
 export const EXPORT_LABEL = 'conversationExport.exportLabel';
 export const EXPORT_ALL_LABEL = 'conversationExport.exportAllLabel';
@@ -90,21 +92,21 @@ export const baseContextValue = {
   ],
   isLoading: false,
   error: null,
-  pinConversation: vi.fn(),
-  markConversationViewed: vi.fn(),
-  deleteConversation: vi.fn(),
-  renameConversation: vi.fn(),
+  pinConversation: vi.fn() as Mock,
+  markConversationViewed: vi.fn() as Mock,
+  deleteConversation: vi.fn() as Mock,
+  renameConversation: vi.fn() as Mock,
   generateConversationTitle: mockGenerateConversationTitle,
-  duplicateConversation: vi.fn(),
-  refreshConversations: vi.fn(),
+  duplicateConversation: vi.fn() as Mock,
+  refreshConversations: vi.fn() as Mock,
   deleteAllConversations: mockDeleteAllConversations,
-  setVisibleConversationIds: vi.fn(),
+  setVisibleConversationIds: vi.fn() as Mock,
 };
 
 export const defaultProps = {
   activeConversationId: 'conv1',
-  onSelectConversation: vi.fn(),
-  onOpenRoute: vi.fn(),
+  onSelectConversation: vi.fn() as Mock,
+  onOpenRoute: vi.fn() as Mock,
 };
 
 export const openDropdown = () => {
@@ -137,7 +139,7 @@ export const setupConversationPanelView = (): void => {
     cancelJob: mockCancelJob,
     dismissJob: mockDismissJob,
     retryJob: mockRetryJob,
-    dismissAll: vi.fn(),
+    dismissAll: vi.fn() as Mock,
   });
   vi.mocked(useConversationImport).mockReturnValue({
     jobs: [],
@@ -145,6 +147,6 @@ export const setupConversationPanelView = (): void => {
     cancelJob: mockCancelImportJob,
     dismissJob: mockDismissImportJob,
     retryJob: mockRetryImportJob,
-    dismissAll: vi.fn(),
+    dismissAll: vi.fn() as Mock,
   });
 };

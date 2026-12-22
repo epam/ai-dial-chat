@@ -4,7 +4,7 @@ import type {
   MessageBubble,
 } from '@epam/ai-dial-conversation-messages';
 import { Fragment, type ComponentProps, type ReactNode } from 'react';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 
 /*
  * Shared `vi.mock` factories for the `ConversationMessageItem.*.spec.tsx`
@@ -36,8 +36,8 @@ type ImportOriginal = <T>() => Promise<T>;
  */
 type ModuleMock = Promise<Record<string, unknown>>;
 
-export const mockHandleAttachmentClick = vi.fn();
-export const mockOpenCanvas = vi.fn();
+export const mockHandleAttachmentClick = vi.fn() as Mock;
+export const mockOpenCanvas = vi.fn() as Mock;
 
 const DEFAULT_THEME_STATE = {
   currentTheme: 'dark',
@@ -134,7 +134,7 @@ export const mockAttachmentCanvas = async (
     ...actual,
     useAttachmentCanvas: () => ({
       openCanvas: mockOpenCanvas,
-      closeCanvas: vi.fn(),
+      closeCanvas: vi.fn() as Mock,
     }),
   };
 };
@@ -149,15 +149,17 @@ export const mockVisualizerConnector = async (
   ...(await importOriginal<
     typeof import('@epam/ai-dial-visualizer-connector')
   >()),
-  VisualizerConnector: vi.fn().mockImplementation(function (root: HTMLElement) {
+  VisualizerConnector: (vi.fn() as Mock).mockImplementation(function (
+    root: HTMLElement,
+  ) {
     root.appendChild(document.createElement('iframe'));
     return {
       ready: () => new Promise(() => undefined),
-      send: vi.fn(),
-      destroy: vi.fn(),
+      send: vi.fn() as Mock,
+      destroy: vi.fn() as Mock,
       subscribe: (eventType: string, callback: (payload: unknown) => void) => {
         visualizerSubscriptions.set(eventType, callback);
-        return vi.fn();
+        return vi.fn() as Mock;
       },
     };
   }),

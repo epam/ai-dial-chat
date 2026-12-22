@@ -1,5 +1,5 @@
 import { MessageRole, type Message } from '@epam/ai-dial-chat-shared';
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 
 /* Shared fixtures for the `ConversationMessageItem.*.spec.tsx` files. */
 
@@ -39,9 +39,9 @@ export const defaultProps = {
   stepsLabel: (count: number) => `${count} Steps`,
   mcpAppTools: [],
   mcpAppCache: {
-    get: vi.fn(),
-    set: vi.fn(),
-    invalidate: vi.fn(),
-    getOrFetch: vi.fn(),
+    get: vi.fn() as Mock,
+    set: vi.fn() as Mock,
+    invalidate: vi.fn() as Mock,
+    getOrFetch: vi.fn() as Mock,
   },
 };
