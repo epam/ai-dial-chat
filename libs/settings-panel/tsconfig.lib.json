@@ -14,7 +14,7 @@
     "jsx": "react-jsx",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "lib": ["dom"],
+    "lib": ["es2022", "dom"],
     "forceConsistentCasingInFileNames": true,
     "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
     "ignoreDeprecations": "6.0"
