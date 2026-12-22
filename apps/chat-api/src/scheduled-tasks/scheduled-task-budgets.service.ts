@@ -83,7 +83,10 @@ export class ScheduledTaskBudgetsService {
   ) {}
 
   /**
-   * Answers the per-task budget list; any failing schedule read fails the call.
+   * Answers the per-task budget list. A schedule whose full read answers 404 was deleted while the list was
+   * read and is dropped; any other failing read fails the call, so there is no partial list. The list is read
+   * until a bare array, `next: null`, a reached `count` or a short page, or after 50 pages (logged, and the
+   * list is then truncated); a schedule listed twice counts once.
    * @param accessToken - the caller's DIAL Core token
    */
   async listTaskBudgets(

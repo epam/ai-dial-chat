@@ -14,7 +14,6 @@ import {
 } from 'react';
 import { setSelectedBudget } from '../server-api/budget-header';
 import { getUserBudgets } from '../server-api/user-budgets.api';
-import { UserConfigStatus } from '../types/user-config-status';
 import { useUserConfig } from './UserConfigContext';
 
 /** The user's DIAL Core budgets (packages) and the budgets assigned to Chats and Scheduled tasks, as shared by the whole app. */
@@ -39,7 +38,7 @@ export type UserBudgetsContextValue = Pick<
    * while the user holds it, else `null`. `null` while the assignments are pending.
    */
   tasksDefaultBudget: string | null;
-  /** `true` until both the user config and the budget list have loaded; `selectedBudget` and `tasksDefaultBudget` are not final before. */
+  /** `true` until the budget list has loaded; `selectedBudget` and `tasksDefaultBudget` are not final before. */
   isAssignmentsPending: boolean;
 };
 
@@ -54,7 +53,8 @@ interface Props {
 /**
  * Loads the signed-in user's budgets once, derives the Chats budget and the Scheduled tasks default
  * from them and the user config, and is the only writer of the Chats budget that transports read
- * outside React (`setSelectedBudget`).
+ * outside React (`setSelectedBudget`). It mounts only after the user config has loaded (`UserConfigProvider`
+ * renders a spinner instead of its children until then), so the user config is always ready here.
  */
 export const UserBudgetsProvider: FC<Props> = ({ children }) => {
   const {
@@ -67,10 +67,9 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
     reload,
     notifyGenerationCompleted,
   } = useUserBudgets({ getUserBudgets });
-  const { chatBudget, schedulerBudget, status } = useUserConfig();
+  const { chatBudget, schedulerBudget } = useUserConfig();
 
-  const isAssignmentsPending =
-    !hasLoaded || status === UserConfigStatus.Loading;
+  const isAssignmentsPending = !hasLoaded;
 
   const selectedBudget = useMemo(
     () =>

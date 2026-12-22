@@ -89,7 +89,8 @@ no DIAL Core budgets; an explicit budget in a body is checked with `UserBudgetsS
 (`400` `budgetNotHeld`).
 
 - `GET /api/v1/scheduled-tasks/budgets/tasks` returns `{ tasks: [{ id, displayName, budget }] }`, one entry per live
-  schedule, `budget: null` for Default. A schedule that cannot be read fails the request.
+  schedule, `budget: null` for Default. A schedule whose full read answers `404` was deleted while the list was read
+  and is dropped; any other read error fails the request, with no partial list. `tasks` has each schedule id once.
 - `PUT /api/v1/scheduled-tasks/budgets` takes `{ tasks: [{ id, budget }] }` (1 to 500 entries, `budget` an id or
   `null`) and rewrites only those schedules; paused ones are paused again. The answer is
   `{ updated, repauseFailed, failed }`: a task whose re-pause failed is in `updated` and `repauseFailed`, and
@@ -98,7 +99,9 @@ no DIAL Core budgets; an explicit budget in a body is checked with `UserBudgetsS
   caller does not hold answers `400` `budgetNotHeld`.
 
 "Live" means not deleted and not finished (a fired one-time task, or a recurring one whose window has closed). The
-list is read in pages of 100 by offset, schedules are read and rewritten at most 4 at a time
+list is read in pages of 100 by offset until a bare-array answer (taken once), a `next` of `null`, `offset` plus the
+page reaching `count`, or a short page, and in any case after 50 pages: that cap is logged as a warning and the
+list is then truncated. A schedule listed twice counts once. Schedules are read and rewritten at most 4 at a time
 (`mapWithConcurrency`), and a rewrite rebuilds the Scheduler body from the stored schedule with only the budget
 fields changed, `metadata` carried over unchanged and `properties.url` removed.
 

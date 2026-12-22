@@ -28,15 +28,10 @@ const UsageLimitBanner: FC<Props> = ({
     config: { usageLimitsWarningThresholdPercent, spendingLimitsMode },
   } = useAppConfig();
 
-  const { budgets, selectedBudget, budgetMandatory, isAssignmentsPending } =
-    useUserBudgetsContext();
-  /* No package input while the assignments are pending: the Chats budget is not known yet, so a missing pick must not be reported. */
+  const { budgets, selectedBudget, budgetMandatory } = useUserBudgetsContext();
   const packageBanner = useMemo(
-    () =>
-      isAssignmentsPending
-        ? undefined
-        : { budgets, selectedBudget, budgetMandatory },
-    [isAssignmentsPending, budgets, selectedBudget, budgetMandatory],
+    () => ({ budgets, selectedBudget, budgetMandatory }),
+    [budgets, selectedBudget, budgetMandatory],
   );
 
   const { banner } = useUsageLimitBanner({

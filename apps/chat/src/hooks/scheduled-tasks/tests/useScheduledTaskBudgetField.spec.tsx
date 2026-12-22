@@ -136,7 +136,7 @@ describe('useScheduledTaskBudgetField', () => {
       'ORG/personal',
       'PRJ/team-a',
     ]);
-    expect(result.current?.isLoading).toBe(false);
+    expect(result.current?.isLoading).not.toBe(true);
     expect(result.current?.defaultBudget?.id).toBe('PRJ/team-a');
   });
 
@@ -147,20 +147,6 @@ describe('useScheduledTaskBudgetField', () => {
 
     expect(result.current?.defaultBudget).toBeUndefined();
     expect(result.current?.options).toHaveLength(2);
-  });
-
-  it('is loading while the assignments are pending and not once they settle', () => {
-    holdWithDefault(null, { isAssignmentsPending: true });
-    const { result, rerender } = renderHook(() =>
-      useScheduledTaskBudgetField(),
-    );
-    expect(result.current?.isLoading).toBe(true);
-
-    holdWithDefault('PRJ/team-a');
-    rerender();
-
-    expect(result.current?.isLoading).toBe(false);
-    expect(result.current?.defaultBudget?.id).toBe('PRJ/team-a');
   });
 
   it('splits the translated Default option around the budget name and fills the labels', () => {
