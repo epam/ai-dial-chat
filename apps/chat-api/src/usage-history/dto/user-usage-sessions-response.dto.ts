@@ -314,9 +314,10 @@ export class UsageSessionEntryDto {
 export class UserUsageSessionsResponseDto {
   @ApiProperty({
     description:
-      'Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, ' +
-      '`daily`, `sessions` and `truncated` are present (and `budget` when the request named one). ' +
-      '`false`: only `reason` is present.',
+      'Whether DIAL Analytics answered. `true`: `period`, `currency`, `sessions` and `truncated` ' +
+      'are present; `totals`, `withoutSession` and `daily` on a first page (a request without ' +
+      '`cursor`); `nextCursor` when `truncated` is `true`; and `budget` when the request ' +
+      'named one. `false`: only `reason` is present.',
     example: true,
   })
   available!: boolean;
@@ -362,42 +363,57 @@ export class UserUsageSessionsResponseDto {
 
   @ApiPropertyOptional({
     type: () => UsageSessionsTotalsDto,
-    description: `Present only when \`available\` is \`true\`. Every session of the window. ${COUNTED_ROWS}`,
+    description: `Present only when \`available\` is \`true\` on a first page (a request without \`cursor\`). Every session of the window. ${COUNTED_ROWS}`,
   })
   totals?: UsageSessionsTotalsDto;
 
   @ApiPropertyOptional({
     type: () => UsageSessionsWithoutSessionDto,
     description:
-      'Present only when `available` is `true`. The counted model calls of the window that no ' +
-      'session lists, so a client can say what the list leaves out.',
+      'Present only when `available` is `true` on a first page (a request without `cursor`). The ' +
+      'counted model calls of the window that no session lists, so a client can say what the ' +
+      'list leaves out.',
   })
   withoutSession?: UsageSessionsWithoutSessionDto;
 
   @ApiPropertyOptional({
     type: () => [UsageSessionsDailyEntryDto],
     description:
-      'Present only when `available` is `true`. One entry per UTC date of the window, ascending, ' +
-      'zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.',
+      'Present only when `available` is `true` on a first page (a request without `cursor`). One ' +
+      'entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the ' +
+      'busiest day is the entry with the most sessions.',
   })
   daily?: UsageSessionsDailyEntryDto[];
 
   @ApiPropertyOptional({
     type: () => [UsageSessionEntryDto],
     description:
-      'Present only when `available` is `true`. At most the 100 sessions with the latest ' +
-      '`lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its ' +
-      "rows of the window: with `date`, that date's, so the sessions add up to the date's " +
-      '`totals`. There is no search or offset: filter this page, and read `truncated` to know ' +
-      'whether it is partial.',
+      'Present only when `available` is `true`. At most `limit` sessions (100 by default) of the ' +
+      'whole window in the order of `sort`: by default the latest `lastRequestAt` first, then by ' +
+      "`id`. Every figure of a session counts only its rows of the window: with `date`, that date's, " +
+      "so the sessions add up to the date's `totals`. There is no search, title filter or offset: " +
+      'read `truncated` to know whether the page is partial.',
   })
   sessions?: UsageSessionEntryDto[];
 
   @ApiPropertyOptional({
     description:
-      'Present only when `available` is `true`. Whether the window has more sessions than ' +
-      '`sessions` lists; `totals` and `daily` always cover them all.',
+      'Present only when `available` is `true`. Whether the window has more sessions after ' +
+      "`sessions` in the order of `sort`; the first page's `totals` and `daily` cover them all.",
     example: false,
   })
   truncated?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Present when `truncated` is `true`, unless the last listed session id is longer than a ' +
+      'cursor holds (over 4096 characters). Send it back as `cursor`, with the same ' +
+      '`period` or `date`, budget and `sort`, to read the page after this one. Opaque: it keeps ' +
+      "the first page's window end, so every later page reads the same window. A session the " +
+      'sort places before the cursor is never listed again; while calls still arrive, an ' +
+      'ascending sort can list a session twice, so key sessions by `id`. A week or month that ' +
+      'rolls over ends the walk (`400`).',
+    example: 'eyJ2IjoxLCJoIjoi',
+  })
+  nextCursor?: string;
 }
