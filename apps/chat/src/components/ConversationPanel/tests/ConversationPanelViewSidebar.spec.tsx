@@ -736,6 +736,15 @@ describe('ConversationPanelView', () => {
       expect(labels.showLessLabel).toBe('buttons.showLess');
     });
 
+    it('translates the Show more and Show less toggle of a limited section', () => {
+      renderSidebar();
+
+      expect(sectionProps.current?.labels).toMatchObject({
+        showMoreLabel: 'buttons.showMore',
+        showLessLabel: 'buttons.showLess',
+      });
+    });
+
     it('translates the project toggle labels', () => {
       renderSidebar();
 

@@ -45,6 +45,7 @@ export const EditMessageInput: FC<EditMessageInputProps> = ({
   imageLoadingLabel,
   expandLabel,
   clickLabel,
+  attachmentLabels,
   addMenuTitle = 'Add',
   attachLabel = 'Attach file',
   menuTitle = 'Menu',
@@ -183,6 +184,7 @@ export const EditMessageInput: FC<EditMessageInputProps> = ({
         imageLoadingLabel={imageLoadingLabel}
         expandLabel={expandLabel}
         clickLabel={clickLabel}
+        attachmentLabels={attachmentLabels}
         className="max-w-full"
         prefixAttachments={keptAttachments}
         onRemovePrefixAttachment={handleRemovePreExisting}

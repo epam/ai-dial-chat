@@ -13,6 +13,7 @@ import type {
   ChatSettingsConfig,
   CommandMenuConfig,
   HighlightedTextRange,
+  InputAttachmentLabels,
   InputColors,
   InputTypography,
   MenuOverlayConfig,
@@ -157,6 +158,16 @@ export interface EditMessageInputProps {
   expandLabel?: string;
   /** Accessible name of each non-pasted attachment card when `onAttachmentClick` makes it interactive. Name it after what the host handler does (e.g. opening the attachment in a canvas). When omitted, the card default applies (`'Open attachment'` on image tiles, `'Download attachment'` on file and link tiles). Pasted-text cards keep `expandLabel`. */
   clickLabel?: string;
+  /**
+   * Every other text of the attachment tray and of pasted content: the tray
+   * region name, the type names (`promptLabel`, `pastedLabel`, `imageLabel`),
+   * `openInNewTabLabel`, the error titles a failed card announces
+   * (`genericErrorLabel`, `errorReasonLabels`) and the file names given to a
+   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). The six
+   * texts that have their own prop above are not part of it, so each text has
+   * one owner.
+   */
+  attachmentLabels?: InputAttachmentLabels;
   /** Accessible label for the add-menu trigger button. */
   addMenuTitle?: string;
   /** Label for the attach-file menu item. */
@@ -370,6 +381,16 @@ export interface ConversationInputProps {
   expandLabel?: string;
   /** Accessible name of each non-pasted attachment card when `onAttachmentClick` makes it interactive. Name it after what the host handler does (e.g. opening the attachment in a canvas). When omitted, the card default applies (`'Open attachment'` on image tiles, `'Download attachment'` on file and link tiles). Pasted-text cards keep `expandLabel`. */
   clickLabel?: string;
+  /**
+   * Every other text of the attachment tray and of pasted content: the tray
+   * region name, the type names (`promptLabel`, `pastedLabel`, `imageLabel`),
+   * `openInNewTabLabel`, the error titles a failed card announces
+   * (`genericErrorLabel`, `errorReasonLabels`) and the file names given to a
+   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). The six
+   * texts that have their own prop above are not part of it, so each text has
+   * one owner.
+   */
+  attachmentLabels?: InputAttachmentLabels;
   /**
    * When `true`, blocks typing, the attach menu, dictation, Enter-to-send,
    * and dropped files (`pendingDropFiles` are consumed and discarded, never

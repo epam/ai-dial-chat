@@ -64,11 +64,11 @@ Fail the pipeline for:
 - A requirement of an existing `openspec/specs/*/spec.md` broken by the diff without a delta spec that modifies or removes it (see the Existing-spec conformance gate in `SKILL.md`).
 - API/OpenAPI/generated-client contract mismatch.
 - Hand-authored `libs/*` leaking host/external integration details.
-- A confirmed `lib-theming` or `i18n-strings` finding, a `ui-kit-review` loading finding (one of the signals the Architecture axis lists), or a `ui-kit-review` typography finding in `libs/*`, on an added line, and a new surface that renders server data without its skeleton (see the Architecture axis in `SKILL.md`).
+- A confirmed `lib-theming` or `validate-i18n` finding, a `ui-kit-review` loading finding (one of the signals the Architecture axis lists), or a `ui-kit-review` typography finding in `libs/*`, on an added line, and a new surface that renders server data without its skeleton (see the Architecture axis in `SKILL.md`).
 - Security, authz, secret exposure, data loss, or broken public contract risks.
 - `npm run validate:docs` failure, or a lib's public API changing without its README, when the diff touches `libs/*/src/index.ts`, any README, or `docs/**`.
 
-The three scanners (`lib-theming`, `i18n-strings`, `ui-kit-review` `scan-diff.mjs`) need `node`. When the environment does not allow it, for example the CI `code-review` agent, whose Bash allows only `git diff`, `git log` and `git show`, check the diff by hand against each skill's signal list instead, and list every scanner that did not run as skipped in `verification`. A finding confirmed by hand fails the pipeline like a scanner hit; a skipped scanner with no confirmed finding gives at most `verdict: "warn"`, never `"pass"`.
+The three scanners (`lib-theming`, `scripts/validate-i18n.mjs`, `ui-kit-review` `scan-diff.mjs`) need `node`. When the environment does not allow it, for example the CI `code-review` agent, whose Bash allows only `git diff`, `git log` and `git show`, check the diff by hand against each skill's signal list instead, and list every scanner that did not run as skipped in `verification`. A finding confirmed by hand fails the pipeline like a scanner hit; a skipped scanner with no confirmed finding gives at most `verdict: "warn"`, never `"pass"`.
 
 Do not fail the pipeline for `nit`, `optional`, or `fyi` findings. Use `warning` for non-blocking risk, missing non-critical evidence, or human-follow-up items.
 

@@ -1,4 +1,8 @@
-import type { AttachmentTrayStyles } from '@epam/ai-dial-attachment-input';
+import type {
+  AttachmentTrayLabels,
+  AttachmentTrayStyles,
+  UseClipboardPasteLabels,
+} from '@epam/ai-dial-attachment-input';
 import type {
   Attachment,
   AttachmentErrorReason,
@@ -27,6 +31,23 @@ export enum ActionRowLayout {
   /** Add button, textarea, and footer actions share one line; tool chips move to their own row above. Applies below the desktop breakpoint only when the host opts in. */
   Inline = 'inline',
 }
+
+/**
+ * Texts of the composer's attachment tray and of the files a paste creates,
+ * without the six the tray takes from their own `Input` props
+ * (`removeLabel`, `retryLabel`, `clickLabel`, `expandLabel`,
+ * `uploadingLabel`, and `imageLoadingLabel` for `loadingLabel`).
+ */
+export type InputAttachmentLabels = Omit<
+  AttachmentTrayLabels,
+  | 'removeLabel'
+  | 'retryLabel'
+  | 'clickLabel'
+  | 'expandLabel'
+  | 'uploadingLabel'
+  | 'loadingLabel'
+> &
+  UseClipboardPasteLabels;
 
 /** CSS custom-property overrides for the `Input` component. */
 export interface InputColors {
@@ -357,6 +378,16 @@ export interface InputProps {
   expandLabel?: string;
   /** Accessible name of each non-pasted attachment card when `onAttachmentClick` makes it interactive. Name it after what the host handler does (e.g. opening the attachment in a canvas). When omitted, the card default applies (`'Open attachment'` on image tiles, `'Download attachment'` on file and link tiles). Pasted-text cards keep `expandLabel`. */
   clickLabel?: string;
+  /**
+   * Every other text of the attachment tray and of pasted content: the tray
+   * region name, the type names (`promptLabel`, `pastedLabel`, `imageLabel`),
+   * `openInNewTabLabel`, the error titles a failed card announces
+   * (`genericErrorLabel`, `errorReasonLabels`) and the file names given to a
+   * pasted screenshot or long text (`screenshotName`, `pastedTextName`). The six
+   * texts that have their own prop above are not part of it, so each text has
+   * one owner.
+   */
+  attachmentLabels?: InputAttachmentLabels;
   /** Accessible label for the send button. */
   sendLabel?: string;
   /** Tooltip shown on hover over the send button. */

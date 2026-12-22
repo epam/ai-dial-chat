@@ -80,6 +80,7 @@ import { useUser } from '../../context/auth/UserContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachmentCanvasResolvers';
+import { useAttachmentLabels } from '../../hooks/attachment/useAttachmentLabels';
 import { useAnchoredMessageActions } from '../../hooks/conversation/useAnchoredMessageActions';
 import { useChatSettingsFormLabels } from '../../hooks/conversation/useChatSettingsFormLabels';
 import { useComposerDraftWiring } from '../../hooks/conversation/useComposerDraftWiring';
@@ -265,6 +266,7 @@ const ConversationView: FC<Props> = ({
 }) => {
   const isModelFixed = !!fixedModel;
   const { t } = useTranslation();
+  const { composerLabels: attachmentLabels } = useAttachmentLabels();
   /* The view's first commit is the first screen: deferred overlays and
    * preloads wait for it (`scheduleAfterLoadIdle`), so they stay out of the
    * render that paints the greeting or the messages. */
@@ -995,6 +997,7 @@ const ConversationView: FC<Props> = ({
                 retryLabel={t(AttachmentsI18nKeys.RetryLabel)}
                 uploadingLabel={t(AttachmentsI18nKeys.UploadingLabel)}
                 imageLoadingLabel={t(AttachmentsI18nKeys.ImageLoadingLabel)}
+                attachmentLabels={attachmentLabels}
                 expandLabel={t(AttachmentsI18nKeys.ExpandPastedText)}
                 clickLabel={t(ButtonsI18nKeys.OpenInCanvas)}
                 deployments={
