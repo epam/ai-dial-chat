@@ -1,5 +1,11 @@
 import { TextRefinementPurpose } from '@epam/ai-dial-chat-api-client';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   createContext,
@@ -23,6 +29,12 @@ import {
   useFeatureFlag as useFeatureFlagMock,
 } from '../../../context/tests/app-config-context-mock';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
+import {
+  buildUserBudgetsValue,
+  holdBudgets,
+  makeBudget,
+  useUserBudgetsContext,
+} from '../../../context/tests/user-budgets-context-mock';
 import { UnsavedChangesProvider } from '../../../context/UnsavedChangesContext';
 import { renderWithLeaveGuard } from '../../../hooks/unsaved-changes/tests/render-with-leave-guard';
 import ScheduledTaskCreatePage from '../ScheduledTaskCreatePage';
@@ -73,6 +85,11 @@ vi.mock(
       />
     ),
   }),
+);
+
+vi.mock(
+  '../../../context/UserBudgetsContext',
+  async () => import('../../../context/tests/user-budgets-context-mock'),
 );
 
 vi.mock(
@@ -187,6 +204,13 @@ interface FormProps {
     endDate?: string;
     runAt?: string;
     daysOfWeek?: string[];
+    budget?: string | null;
+  };
+  budget?: {
+    options: { id: string }[];
+    defaultBudget?: { id: string };
+    isReadOnly?: boolean;
+    isLoading?: boolean;
   };
   errors: Record<string, string | undefined>;
   skillSelector?: ReactNode;
@@ -228,6 +252,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
   ScheduledTaskCreateForm: ({
     labels,
     values,
+    budget,
     errors,
     skillSelector,
     modelSelector,
@@ -280,6 +305,31 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
       <output aria-label="modelLabelId">{modelLabelId}</output>
       {modelSelector}
       {skillSelector}
+      {budget && (
+        <>
+          <output aria-label="budgetGroup">
+            {JSON.stringify({
+              options: budget.options.map((option) => option.id),
+              defaultBudget: budget.defaultBudget?.id ?? null,
+              isReadOnly: Boolean(budget.isReadOnly),
+              isLoading: Boolean(budget.isLoading),
+            })}
+          </output>
+          <select
+            aria-label="budget"
+            value={values.budget ?? ''}
+            onChange={(e) => onFieldChange('budget', e.target.value || null)}
+          >
+            <option value="" />
+            {budget.options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.id}
+              </option>
+            ))}
+          </select>
+          {errors.budget && <span>{errors.budget}</span>}
+        </>
+      )}
       {errors.skillUrls && <span>{errors.skillUrls}</span>}
       <textarea
         aria-label="prompt"
@@ -586,6 +636,7 @@ describe('ScheduledTaskCreatePage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    holdBudgets([]);
     useFeatureFlagMock.mockReturnValue(true);
     useDeploymentsMock.mockReturnValue({
       items: [
@@ -1236,6 +1287,150 @@ describe('ScheduledTaskCreatePage', () => {
 
       expect(await screen.findByText('list page')).toBeTruthy();
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  describe('Budget field', () => {
+    const personal = makeBudget('ORG/personal', 'Personal');
+    const teamA = makeBudget('PRJ/team-a', 'Team A');
+    const readGroup = () =>
+      JSON.parse(screen.getByLabelText('budgetGroup').textContent ?? '{}');
+
+    it('passes no group and sends no budget when the user holds none', async () => {
+      createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
+      renderAtRoute('/scheduled-tasks/new');
+      await fillValidForm();
+
+      expect(screen.queryByLabelText('budgetGroup')).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.create' }),
+      );
+
+      expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
+        'budget',
+      );
+    });
+
+    it('passes no group and sends no budget while the scheduled-task budgets feature is off', async () => {
+      useFeatureFlagMock.mockImplementation(
+        (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
+      );
+      holdBudgets([personal, teamA]);
+      createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
+      renderAtRoute('/scheduled-tasks/new');
+      await fillValidForm();
+
+      expect(screen.queryByLabelText('budgetGroup')).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.create' }),
+      );
+
+      expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
+        'budget',
+      );
+    });
+
+    it('lists the budgets in order, names the Default from the Scheduled tasks default and submits Default as null', async () => {
+      useUserBudgetsContext.mockReturnValue(
+        buildUserBudgetsValue([personal, teamA], 'ORG/personal', {
+          tasksDefaultBudget: 'PRJ/team-a',
+        }),
+      );
+      createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
+      renderAtRoute('/scheduled-tasks/new');
+      await fillValidForm();
+
+      await waitFor(() =>
+        expect(readGroup()).toEqual({
+          options: ['ORG/personal', 'PRJ/team-a'],
+          defaultBudget: 'PRJ/team-a',
+          isReadOnly: false,
+          isLoading: false,
+        }),
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.create' }),
+      );
+
+      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBeNull();
+    });
+
+    it('submits the picked budget id', async () => {
+      holdBudgets([personal, teamA]);
+      createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
+      renderAtRoute('/scheduled-tasks/new');
+      await fillValidForm();
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'budget' }),
+        'ORG/personal',
+      );
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.create' }),
+      );
+
+      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBe(
+        'ORG/personal',
+      );
+    });
+
+    it('shows one budget read-only and submits Default', async () => {
+      holdBudgets([personal]);
+      createScheduledTaskMock.mockResolvedValue({ id: 'new-task' });
+      renderAtRoute('/scheduled-tasks/new');
+      await fillValidForm();
+
+      expect(readGroup().isReadOnly).toBe(true);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.create' }),
+      );
+
+      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBeNull();
+    });
+
+    it('shows the localized field error when the BFF refuses the budget', async () => {
+      /* Earlier specs leave canned error details behind; this one decodes the real response. */
+      getApiErrorDetailsMock.mockReset();
+      getApiErrorStatusMock.mockReset();
+      holdBudgets([personal, teamA]);
+      createScheduledTaskMock.mockRejectedValue({
+        response: new Response(JSON.stringify({ code: 'budgetNotHeld' }), {
+          status: 400,
+        }),
+      });
+      renderAtRoute('/scheduled-tasks/new');
+      await fillValidForm();
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'budget' }),
+        'ORG/personal',
+      );
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.create' }),
+      );
+
+      expect(
+        await screen.findByText('scheduledTasks.form.budgetNotHeld'),
+      ).toBeTruthy();
+      expect(screen.getByRole('combobox', { name: 'budget' })).toHaveProperty(
+        'value',
+        'ORG/personal',
+      );
+    });
+
+    it('asks before leaving when only the budget changed', async () => {
+      holdBudgets([personal, teamA]);
+      renderAtRoute('/scheduled-tasks/new');
+      await userEvent.selectOptions(
+        screen.getByRole('combobox', { name: 'budget' }),
+        'PRJ/team-a',
+      );
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'buttons.cancel' }),
+      );
+
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
     });
   });
 });

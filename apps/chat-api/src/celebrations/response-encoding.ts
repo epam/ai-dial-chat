@@ -1,10 +1,15 @@
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip } from 'node:zlib';
-import type { Request, Response } from 'express';
 import {
   acceptedQuality,
   parseAcceptEncoding,
 } from '../common/utils/accept-encoding';
+import {
+  sendResponseBody,
+  setResponseHeader,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import {
   CELEBRATION_SVG_CONTENT_SECURITY_POLICY,
   GZIP_LEVEL,
@@ -86,8 +91,8 @@ const contentType = (mediaType: string) =>
  * the `ETag` and answers a matching `If-None-Match` with `304`.
  */
 export const sendCelebrationResponse = async (
-  request: Request,
-  response: Response,
+  request: HttpRequest,
+  response: HttpResponse,
   { body, mediaType, cacheControl, encode }: CelebrationResponseBody,
 ): Promise<void> => {
   const encoding = negotiateCelebrationEncoding(
@@ -97,18 +102,19 @@ export const sendCelebrationResponse = async (
   /* Compressed before any header is set, so a failure leaves the error
    * response free of this body's headers. */
   const payload = encoding ? await encode(encoding) : body;
-  response.setHeader('Content-Type', contentType(mediaType));
-  response.setHeader('Cache-Control', cacheControl);
-  response.setHeader('X-Content-Type-Options', 'nosniff');
+  setResponseHeader(response, 'Content-Type', contentType(mediaType));
+  setResponseHeader(response, 'Cache-Control', cacheControl);
+  setResponseHeader(response, 'X-Content-Type-Options', 'nosniff');
   if (isCompressibleCelebrationMediaType(mediaType)) {
-    response.setHeader('Vary', 'Accept-Encoding');
+    setResponseHeader(response, 'Vary', 'Accept-Encoding');
   }
   if (mediaType === CelebrationMediaType.Svg) {
-    response.setHeader(
+    setResponseHeader(
+      response,
       'Content-Security-Policy',
       CELEBRATION_SVG_CONTENT_SECURITY_POLICY,
     );
   }
-  if (encoding) response.setHeader('Content-Encoding', encoding);
-  response.send(payload);
+  if (encoding) setResponseHeader(response, 'Content-Encoding', encoding);
+  sendResponseBody(response, payload);
 };

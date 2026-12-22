@@ -7,32 +7,32 @@ Lets a user check a project's context file in place, in the shared attachment ca
 
 ### Requirement: A context file card opens the file in the attachment canvas, as a conversation attachment does
 
-On the New project page (`/projects/new`), the edit page (`/projects/edit/:bucket/*`) and the view page (`/projects/view/:bucket/*`), activating a context file card (click, Enter or Space) SHALL open that file in `AttachmentCanvas` from `@epam/ai-dial-attachment-canvas`, on the inline-end side of the page. The canvas header shows the file name, **Download** and **Close**, with the labels the canvas already uses on conversation routes.
+On the New project page (`/projects/new`) and edit page (`/projects/edit/:bucket/*`), activating a context file card (click, Enter or Space) SHALL open that file in `AttachmentCanvas` from `@epam/ai-dial-attachment-canvas`, on the inline-end side of the page. On the view page (`/projects/view/:bucket/*`), `ProjectFilesSection` exposes the same behavior through context-file rows in the Details tree. The library's default Context cards keep their existing behavior when `ProjectView.filesContent` is omitted. The canvas header shows the file name, **Download** and **Close**, with the labels the canvas already uses on conversation routes.
 
 - The page opens the file the way `ConversationView` opens a message attachment: `useOpenAttachmentCanvas` with the app's `useAttachmentCanvasResolvers`, and a request guard from `useLatestCanvasRequest`, so the loading state, the content resolvers, the error states, the theme and the panel coordination (`onBeforeOpen`) are the conversation's. No project-specific hook, request or content resolver exists.
-- The open file's card renders selected (`isSelected`, exposed as `aria-pressed`); no other card does. Activating another card replaces the preview. Re-activating the open card closes the canvas, so the card's pressed state toggles. On the view page the same holds for an Outputs card.
+- The open file's card renders selected (`isSelected`, exposed as `aria-pressed`); no other card does. The Details tree instead exposes `aria-selected` on the file's `treeitem`. Activating another file replaces the preview. Re-activating the open file closes the canvas and clears its selection. On the view page the same holds for an Outputs card or output tree row, whose identity retains its artifact-relative path.
 - **Close** closes the canvas.
 - Every format a project accepts by default (`.csv`, `.pdf`, `.xlsx`) renders in its viewer, and so does any other extension the deployment allows that the canvas supports (`.txt`, `.md`, `.json`, images, `.docx`, `.pptx`). A type the canvas cannot render (the allowed extensions are configurable through `PROJECT_CONTEXT_ALLOWED_EXTENSIONS`) shows the canvas's existing unsupported state, which offers Download.
 - The pages already render the not-found page when `FeatureKey.ProjectsEnabled` (`PROJECTS_ENABLED`) is off, so no preview can open without the flag.
 
-**State ownership.** The open file is the shared `AttachmentCanvasContext` state (`useAttachmentCanvas`, provided in `apps/chat/src/AppRoot.tsx`). No new context is introduced. Each page derives its selected card from the canvas's `attachmentId`.
+**State ownership.** The open file is the shared `AttachmentCanvasContext` state (`useAttachmentCanvas`, provided in `apps/chat/src/AppRoot.tsx`). No new context is introduced. Each page derives its selected card or tree row from the canvas's `attachmentId`. `ProjectFilesSection` owns its search and expansion state, while `ProjectViewPage` supplies files and preview/download callbacks.
 
 #### Scenario: Open a saved file from the view page
 
-- **WHEN** the user activates the `tickets.csv` card on the view page
-- **THEN** the canvas opens on the inline end with the header "tickets.csv", Download and Close, the `tickets.csv` card renders selected, and the CSV table is shown
+- **WHEN** the user activates the `tickets.csv` context-file row on the view page
+- **THEN** the canvas opens on the inline end with the header "tickets.csv", Download and Close, the `tickets.csv` row exposes `aria-selected="true"`, and the CSV table is shown
 
 #### Scenario: Switch to another file
 
 - **GIVEN** `tickets.csv` is open
-- **WHEN** the user activates the `report.pdf` card
-- **THEN** the canvas shows `report.pdf`, and only the `report.pdf` card renders selected
+- **WHEN** the user activates the `report.pdf` card or Details tree row
+- **THEN** the canvas shows `report.pdf`, and only the corresponding file control renders selected
 
 #### Scenario: Close
 
 - **GIVEN** a file is open
 - **WHEN** the user activates **Close**
-- **THEN** the canvas closes and no card renders selected
+- **THEN** the canvas closes and no card or Details tree row renders selected
 
 #### Scenario: Unsupported type
 
@@ -187,15 +187,18 @@ The canvas closes when the `pathname` changes, as on every route (`useConversati
 
 | Component | Prop | Type |
 | --- | --- | --- |
-| `ProjectView` | `onContextFileClick` | `(id: string) => void`, replaces `onOpenFile`; `id` is the file name |
+| `ProjectView` | `onContextFileClick` | optional `(id: string) => void` for the default Context cards; `id` is the file name |
 | `ProjectView` | `selectedContextFileId` | optional `string` |
 | `ProjectView` | `onContextFileDownload` | optional `(id: string) => void`; `id` is the file name. Cards show no download button when omitted |
 | `ProjectView` | `isDetailsStacked` | optional `boolean`, default `false`: renders the Details panel below the main column at every width |
+| `ProjectView` | `filesContent` | optional `ReactNode`: replaces the default Context section with a host-owned files section |
 | `ProjectCreateForm` | `onContextFileClick` | optional `(id: string) => void`; `id` is `ProjectContextFile.id`. Cards are not clickable when omitted |
 | `ProjectCreateForm` | `selectedContextFileId` | optional `string` |
 | `ProjectCreateForm` | `onContextFileDownload` | optional `(id: string) => void`; `id` is `ProjectContextFile.id`. Cards show no download button when omitted |
 
 Each context card receives `onClick` and `isSelected={id === selectedContextFileId}` on `AttachmentCard`. `ProjectCreateFormLabels` gains an optional `openFileLabel: (name: string) => string`, the accessible name of a clickable card, defaulting to `Preview {name}`; `ProjectViewLabels.openFileLabel` already exists for the view page. Each card also receives `onDownload={onContextFileDownload}`, and `ProjectCreateFormLabels` and `ProjectViewLabels` gain an optional `downloadFileLabel: (name: string) => string`, the accessible name of that button, defaulting to `Download {name}`.
+
+When `filesContent` is supplied, the host owns its file controls, labels and selection. DIAL Chat passes `ProjectFilesSection`, the preview hook's selected context/output identities, and the existing preview/download callbacks. The presentation library neither interprets tree paths nor imports the host's tree component. Omitting the slot preserves the default Context cards and their controlled search props.
 
 The lib SHALL NOT import `@epam/ai-dial-attachment-canvas`, build a REST path, load bytes, or use `react-i18next`. How a file is opened and where its bytes come from are decided by the app. The `libs/projects` README documents the new props, and every declared prop is read.
 
@@ -206,8 +209,14 @@ The lib SHALL NOT import `@epam/ai-dial-attachment-canvas`, build a REST path, l
 
 #### Scenario: Selected card
 
-- **WHEN** `ProjectView` renders with `selectedContextFileId="tickets.csv"`
+- **WHEN** `ProjectView` renders its default Context cards with `selectedContextFileId="tickets.csv"`
 - **THEN** only the `tickets.csv` card renders selected
+
+#### Scenario: Host-owned files replace the default Context section
+
+- **WHEN** `ProjectView` receives `filesContent`
+- **THEN** that node renders in Details instead of the default Context section
+- **AND** DIAL Chat's tree receives the page's preview selection and callbacks directly
 
 #### Scenario: Form without the callback
 
@@ -223,7 +232,7 @@ The lib SHALL NOT import `@epam/ai-dial-attachment-canvas`, build a REST path, l
 
 A clickable `AttachmentCard` file tile (`libs/attachment-input/src/components/AttachmentCard/Attachments/File.tsx`) SHALL show the full file name, extension included, in a kit `Tooltip` on its action button while the two-line name is clamped, and no tooltip while the name fits; the clamp is measured with `useIsVerticallyClamped` from `@epam/ai-dial-chat-shared`. The action button covers the tile, so a tooltip on the name element itself never receives the pointer.
 
-On the New project, edit and view pages, each context card SHALL carry a download button. `useProjectFilePreview` (`libs/chat-hooks/src/project/use-project-file-preview.ts`) returns `onContextFileDownload(cardId)`, which resolves the card through `resolveContextAttachment` and calls `downloadProjectFileAttachment`: a file added in this session downloads from its own `File` with no request, and a stored file downloads from the URL the host's `resolveDownloadUrl` returns for its locator (`resolveProjectFileDownloadUrl` in `apps/chat/src/utils/dial-file.ts`). Downloading neither opens nor closes the canvas and does not mark the form as changed.
+On the New project and edit pages, each context card SHALL carry a download button. The library's default view-page Context cards keep that button. DIAL Chat's Details tree instead offers Download in each file row's action menu. `useProjectFilePreview` (`libs/chat-hooks/src/project/use-project-file-preview.ts`) returns `onContextFileDownload(cardId)`, which resolves the file through `resolveContextAttachment` and calls `downloadProjectFileAttachment`: a file added in this session downloads from its own `File` with no request, and a stored file downloads from the URL the host's `resolveDownloadUrl` returns for its locator (`resolveProjectFileDownloadUrl` in `apps/chat/src/utils/dial-file.ts`). Downloading neither opens nor closes the canvas and does not mark the form as changed.
 
 #### Scenario: Clamped name
 
@@ -242,24 +251,37 @@ On the New project, edit and view pages, each context card SHALL carry a downloa
 
 #### Scenario: Download a stored file
 
-- **WHEN** the user activates the download button of a stored context file card
+- **WHEN** the user activates a stored context file's card download button or Details tree Download action
 - **THEN** the browser downloads it from the project file endpoint, and the canvas keeps its state
 
 ### Requirement: Preview is operable by keyboard and screen reader and is RTL-safe
 
 The preview SHALL meet the following.
 
-- Each context card is an interactive control named by `labels.openFileLabel(name)`, reachable by Tab and activated by Enter or Space. The selected card exposes `aria-pressed="true"` and the others `aria-pressed="false"` (see the `attachment-input-lib` capability).
+- Context cards in create/edit forms and the default `ProjectView` Context section are interactive controls named by `labels.openFileLabel(name)`, reachable by Tab and activated by Enter or Space. The selected card exposes `aria-pressed="true"` and the others `aria-pressed="false"` (see the `attachment-input-lib` capability).
+- DIAL Chat's Details tree exposes each file as a `treeitem` named by its file name. Tab enters the tree through its roving tab stop; arrow keys move between visible rows and expand or collapse folders. Enter or Space on a file opens its preview. The active file exposes `aria-selected="true"` and other file rows expose `aria-selected="false"`. The full artifact-relative path distinguishes identically named outputs. The row action menu offers Download without changing the preview.
 - Everything else about keyboard and screen-reader behavior of the open canvas is the conversation canvas's, because it is the same panel: this capability adds no Escape key, focus return or live-region announcement of its own. They are a follow-up for the shared canvas, so that the conversation gets them too.
 - **Direction.** The canvas is on the inline end, so it opens on the left in RTL. The stacked Details panel uses a top border and no physical left or right classes. No directional icon is added.
-- **Memoisation.** The card click handlers are `useCallback`, and the page keeps its `memo` wrapper.
+- **Memoisation.** The page's preview/download callbacks are `useCallback`, and the page and Details tree keep their `memo` wrappers.
 - **Observability.** None: the preview emits no new telemetry or metrics.
 
 #### Scenario: Pressed state
 
 - **GIVEN** `tickets.csv` is open
-- **WHEN** the cards are read by assistive technology
+- **WHEN** context cards in a form or the default Context section are read by assistive technology
 - **THEN** the `tickets.csv` card is announced as pressed and the others as not pressed
+
+#### Scenario: Details tree selection is announced
+
+- **GIVEN** `tickets.csv` is open from DIAL Chat's Details tree
+- **WHEN** its file rows are read by assistive technology
+- **THEN** the `tickets.csv` row is announced as selected and the others as not selected
+
+#### Scenario: Keyboard activates a Details file row
+
+- **WHEN** the user focuses the `tickets.csv` Details tree row and presses Enter or Space
+- **THEN** the page opens that file in the existing attachment canvas
+- **AND** activating the selected row again closes the preview
 
 #### Scenario: RTL placement
 
@@ -269,12 +291,16 @@ The preview SHALL meet the following.
 
 ### Requirement: Preview strings flow through react-i18next
 
-The app SHALL resolve every user-visible string of the preview with `t()` through `ProjectsI18nKeys` in `apps/chat/src/constants/translation-keys.ts`, with matching entries in `apps/chat/src/i18n/locales/en.json`. The canvas's own labels are unchanged, and the preview adds only the card's accessible name:
+The app SHALL resolve every user-visible interface string of the preview with `t()` through enum members in `apps/chat/src/constants/translation-keys.ts`, with matching entries in `apps/chat/src/i18n/locales/en.json`. File names remain data. The canvas's own labels are unchanged. The cards and Details tree use these project labels:
 
 | Key | English |
 | --- | --- |
 | `projects.create.context.open` | `Preview {{name}}`, the card's accessible name on the New project and edit pages |
-| `projects.view.openFile` | `Preview {{name}}`, the card's accessible name on the view page |
+| `projects.view.openFile` | `Preview {{name}}`, the accessible name of default Context and Outputs cards on the view page |
+| `projects.view.projectFiles` | `Project files`, the Details tree's heading and accessible name |
+| `projects.view.projectFilesSearch` | `Search project files`, the tree search's accessible name |
+
+The tree reuses the translated Context/Outputs folder labels, result-count label, loading/error labels and generic Download, More actions and Retry labels. Tree rows take their accessible names from file metadata, not from a hardcoded English preview prefix.
 
 #### Scenario: No raw literals
 
@@ -299,13 +325,13 @@ Adding any of them is a change to the `canvas` capability, with the conversation
 
 ### Requirement: The open card toggles the canvas and a removed file closes it
 
-On the New project, edit and view pages, activating the card of the file the canvas shows SHALL close the canvas instead of loading the file again, so `aria-pressed` toggles; on the view page this holds for Outputs cards too. On the New project and edit pages, removing the file the canvas shows SHALL close the canvas. Each page calls `closeCanvas` from `useAttachmentCanvas`; the lib only receives `selectedContextFileId` and `onContextFileClick`.
+On the New project, edit and view pages, activating the file control for the file the canvas shows SHALL close the canvas instead of loading it again. Card controls toggle `aria-pressed`; DIAL Chat's Details tree rows toggle `aria-selected`. On the view page this holds for Outputs cards and output tree rows too. On the New project and edit pages, removing the file the canvas shows SHALL close the canvas. Each page calls `closeCanvas` from `useAttachmentCanvas`; the lib only receives selection and callback props, or the host-owned `filesContent` slot.
 
 #### Scenario: Re-activating the open card closes the canvas
 
 - **GIVEN** `tickets.csv` is open
-- **WHEN** the user activates the `tickets.csv` card again
-- **THEN** the canvas closes, the card is no longer pressed, and the file is not requested again
+- **WHEN** the user activates the `tickets.csv` card or Details tree row again
+- **THEN** the canvas closes, that control is no longer selected, and the file is not requested again
 
 #### Scenario: Removing the open file closes the canvas
 

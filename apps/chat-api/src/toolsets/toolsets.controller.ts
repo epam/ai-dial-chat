@@ -11,7 +11,6 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
@@ -21,6 +20,7 @@ import {
   ResourceIdResponseDto,
 } from '../common/dto/resource-folder.dto';
 import { ResourceNameConflictDto } from '../common/dto/resource-name-conflict.dto';
+import { type HttpRequest } from '../http';
 import {
   DialToolsetDto,
   DialToolsetListResponseDto,
@@ -76,7 +76,7 @@ export class ToolsetsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  listToolsets(@Req() req: Request) {
+  listToolsets(@Req() req: HttpRequest) {
     const { sub, at, bucket } = req.user as SessionUser;
     return this.toolsetsService.listToolsets(sub, at, bucket);
   }
@@ -110,7 +110,7 @@ export class ToolsetsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   listToolsetFolders(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ListResourceFoldersQueryDto,
   ): Promise<ResourceFoldersResponseDto> {
     const { at } = req.user as SessionUser;
@@ -161,7 +161,7 @@ export class ToolsetsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   moveToolset(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetToolsetDto,
     @Body() body: MoveResourceDto,
   ): Promise<ResourceIdResponseDto> {
@@ -213,7 +213,7 @@ export class ToolsetsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  getToolset(@Req() req: Request, @Param() dto: GetToolsetDto) {
+  getToolset(@Req() req: HttpRequest, @Param() dto: GetToolsetDto) {
     const { sub, at, bucket } = req.user as SessionUser;
     return this.toolsetsService.getToolset(sub, at, bucket, dto.toolsetName);
   }
@@ -257,7 +257,7 @@ export class ToolsetsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   createToolset(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() body: CreateToolsetBodyDto,
   ): Promise<MutatedToolsetDto> {
     const { sub, at } = req.user as SessionUser;
@@ -304,7 +304,7 @@ export class ToolsetsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   updateToolset(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetToolsetDto,
     @Body() body: ToolsetBodyDto,
   ): Promise<MutatedToolsetDto> {
@@ -344,7 +344,7 @@ export class ToolsetsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   deleteToolset(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetToolsetDto,
   ): Promise<void> {
     const { sub, at } = req.user as SessionUser;
@@ -382,7 +382,7 @@ export class ToolsetsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   async loginToolset(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetToolsetDto,
     @Body() body: ToolsetLoginBodyDto,
   ): Promise<ToolsetAuthResultDto> {
@@ -428,7 +428,7 @@ export class ToolsetsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   async logoutToolset(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetToolsetDto,
     @Body() body: ToolsetLogoutBodyDto,
   ): Promise<ToolsetAuthResultDto> {
@@ -484,7 +484,7 @@ export class ToolsetsController {
     description: 'DIAL Core is unavailable or timed out',
   })
   async repairToolset(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetToolsetDto,
   ): Promise<ToolsetAuthResultDto> {
     const { sub, at } = req.user as SessionUser;

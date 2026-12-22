@@ -6,7 +6,15 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import {
+  getRequestOriginalUrl,
+  isResponseHeadersSent,
+  sendResponseBody,
+  setResponseHeaders,
+  setResponseStatus,
+  type HttpRequest,
+  type HttpResponse,
+} from '../../http';
 import { getActiveTraceparent } from '../../telemetry/traceparent.middleware';
 import {
   describeErrorForLog,
@@ -32,8 +40,8 @@ export class TraceparentErrorFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
-    const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>();
+    const response = ctx.getResponse<HttpResponse>();
+    const request = ctx.getRequest<HttpRequest | undefined>();
 
     /*
      * A streaming/SSE response that already started sending data (or any response whose headers
@@ -41,7 +49,7 @@ export class TraceparentErrorFilter implements ExceptionFilter {
      * would throw `ERR_HTTP_HEADERS_SENT`. Leave it untouched, matching
      * `traceparentMiddleware`'s own no-op behavior for responses it can no longer affect.
      */
-    if (response.headersSent) {
+    if (isResponseHeadersSent(response)) {
       return;
     }
 
@@ -87,10 +95,9 @@ export class TraceparentErrorFilter implements ExceptionFilter {
       (responseBody as Record<string, unknown>).traceparent = traceparent;
     }
 
-    response
-      .status(status)
-      .type('application/json')
-      .send(toHtmlSafeJson(responseBody));
+    setResponseStatus(response, status);
+    setResponseHeaders(response, { 'Content-Type': 'application/json' });
+    sendResponseBody(response, toHtmlSafeJson(responseBody));
   }
 }
 
@@ -104,12 +111,12 @@ export const NOT_FOUND_MESSAGE = 'Not Found';
 const isUnmatchedRouteNotFound = (
   status: number,
   body: object,
-  request: Request | undefined,
+  request: HttpRequest | undefined,
 ): boolean =>
   status === HttpStatus.NOT_FOUND &&
   request != null &&
   'message' in body &&
-  body.message === `Cannot ${request.method} ${request.originalUrl}`;
+  body.message === `Cannot ${request.method} ${getRequestOriginalUrl(request)}`;
 
 const HTML_SIGNIFICANT_CHARACTERS = /[<>&]/g;
 

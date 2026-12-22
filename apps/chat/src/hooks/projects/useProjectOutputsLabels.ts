@@ -24,6 +24,9 @@ export const useProjectOutputsLabels = (): ProjectOutputsLabels => {
         t(ProjectsI18nKeys.CreateContextDownload, { name: id ?? name }),
       errorLabel: t(ProjectsI18nKeys.OutputsError),
       retryLabel: t(ButtonsI18nKeys.Retry),
+      loadingLabel: t(ProjectsI18nKeys.OutputsLoading),
+      emptyTitle: t(ProjectsI18nKeys.OutputsEmpty),
+      emptyDescription: t(ProjectsI18nKeys.OutputsEmptyDescription),
     }),
     [t],
   );

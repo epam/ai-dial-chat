@@ -32,11 +32,11 @@ const createResponse = (headersSent = false): Response => {
   const res = {
     headersSent,
     status: vi.fn(),
-    type: vi.fn(),
+    set: vi.fn(),
     send: vi.fn(),
   } as unknown as Response;
   vi.mocked(res.status).mockReturnValue(res);
-  vi.mocked(res.type).mockReturnValue(res);
+  vi.mocked(res.set).mockReturnValue(res);
   return res;
 };
 

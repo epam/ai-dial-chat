@@ -311,7 +311,7 @@ Text of exactly 32000 code points is accepted. A refined text is checked like ty
 
 The Context section SHALL render:
 
-- **A drop zone**: the kit `FileDropzone`. Its label is `labels.dropZoneLabel(links)` ("Drag&drop context, upload from device or file manager"), where `links` (`ProjectDropZoneLinks`) holds two empty elements the host fills with their text: `fromDevice`, an underlined span (the whole zone opens the device picker), and `fileManager`, a button that calls `onPickFromFileManager()` without opening the device picker, present only when that prop is supplied. The app renders the sentence with `Trans` and the keys `projects.create.context.dropZone` / `projects.create.context.dropZoneDeviceOnly`. The file input's accessible name is `labels.dropZoneAriaLabel` ("Upload context from device"). Its hint is the host-resolved `labels.dropZoneHint` ("File formats .csv, .pdf, .xlsx (max 1 MB)"), which names the same limits the host passes as props. The kit renders the area as a label over a visually hidden file input, so it is keyboard-operable and announced as a file input. The `accept` attribute is built from `allowedExtensions`. While idle the zone's background is `var(--pcf-dropzone-bg, var(--bg-layer-raised, #d1dbea))` (`styles.colors.dropZoneBackground`), on every screen size; a disabled zone and one being dragged over keep the kit's own backgrounds.
+- **A drop zone.** The kit `FileDropzone` has a 164 px minimum height, 8 px corner radius, 36 px block padding, 24 px inline padding and a 16 px gap. Its label is `labels.dropZoneLabel(links)`, where `links` (`ProjectDropZoneLinks`) supplies two elements the host fills with text. The underlined `fromDevice` span labels the device picker, which opens from anywhere in the zone. When `onPickFromFileManager` is supplied, the `fileManager` button calls it directly. The app renders the label with `Trans`. On desktop it says “Drag&drop context, upload from device or file manager.” On mobile it says “Upload from device or file manager.” Each layout has a device-only variant for use without a file manager. The hint comes from `labels.dropZoneHint` and reflects the same configured formats and per-file size limit the host passes to the form. The kit draws a label over a visually hidden file input, which is keyboard-operable and announced as a file input named by `labels.dropZoneAriaLabel` (“Upload context from device”). The `accept` attribute is built from `allowedExtensions`. The idle background uses `styles.colors.dropZoneBackground` through `var(--pcf-dropzone-bg, var(--bg-layer-raised, #d1dbea))`. The kit supplies its disabled and drag-active backgrounds.
 - **A drag overlay**: `FileDndOverlay` from `@epam/ai-dial-attachment-input`, shown while a file-bearing drag is over the form.
 
 The Context header carries only the `labels.contextLabel` heading: there is no Add menu and no capacity meter.
@@ -484,6 +484,8 @@ Every user-visible string SHALL be resolved in `ProjectCreatePage` with `useTran
 - `projects.create.context.label`
 - `projects.create.context.dropZone` (wraps `<device>` and `<manager>`)
 - `projects.create.context.dropZoneDeviceOnly` (wraps `<device>`)
+- `projects.create.context.dropZoneMobile` (wraps `<device>` and `<manager>`)
+- `projects.create.context.dropZoneMobileDeviceOnly` (wraps `<device>`)
 - `projects.create.context.uploadFromDevice`
 - `projects.create.context.hint` (interpolates `{{extensions}}` and `{{maxSize}}`)
 - `projects.create.context.fileManagerTitle`

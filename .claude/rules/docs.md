@@ -137,13 +137,14 @@ and `license: "Apache-2.0"` at the head of the manifest, next to `name` and `ver
 
 ## Spec references
 
-`openspec/specs/*/spec.md` is checked on every PR by two scripts
-(`openspec/changes/**` is historical and never scanned):
+`openspec/specs/*/spec.md` is checked by two scripts
+(`openspec/changes/**` is historical and never scanned). Neither runs as a PR
+workflow step, so run `validate:specs` locally before opening a PR:
 
 ```sh
-npm run validate:specs        # hard gate
-npm run spec:impact           # advisory; --base <ref>, default origin/development
-npm run validate:specs:test   # unit tests for both
+npm run validate:specs  # local check; fails on drift
+node scripts/spec-impact.mjs  # advisory; --base <ref>, default origin/development
+node --test scripts/validate-spec-references.spec.mjs scripts/spec-impact.spec.mjs
 ```
 
 `validate:specs` reads every inline `code` span and **fails** only on
@@ -169,11 +170,10 @@ nowhere under `apps/ libs/ tools/ scripts/`.
   `reason` is required; an entry that matches nothing is reported so it can be
   removed.
 
-`spec:impact` lists specs whose referenced files changed in the diff while
+`scripts/spec-impact.mjs` lists specs whose referenced files changed in the diff while
 neither the spec nor a delta spec for that capability did, ranked by changed
 files. Broad directories (fewer than four literal segments), hub files cited by
-more than 20 specs, and `openspec/` references are ignored. In CI it annotates
-each spec and writes a step-summary table; it never fails the job.
+more than 20 specs, and `openspec/` references are ignored. It never fails.
 
 The script itself stays advisory, but its `--json` output feeds a blocking
 review gate: the Existing-spec conformance gate in `code-review-and-quality`

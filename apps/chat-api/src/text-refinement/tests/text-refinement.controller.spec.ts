@@ -7,7 +7,6 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import type { Request, Response } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
@@ -18,6 +17,7 @@ import { SessionGuard } from '../../auth/session/session.guard';
 import { UserRolesService } from '../../auth/user-roles.service';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
+import type { HttpRequest, HttpResponse } from '../../http';
 import { TextRefinementPurpose } from '../dto/refine-text.dto';
 import { TextRefinementController } from '../text-refinement.controller';
 import { TextRefinementService } from '../text-refinement.service';
@@ -256,8 +256,8 @@ describe('Text refinement HTTP contract', () => {
     const controller = new TextRefinementController(service);
     const pending = controller.refineText(
       body,
-      req as unknown as Request,
-      res as unknown as Response,
+      req as unknown as HttpRequest,
+      res as unknown as HttpResponse,
       undefined,
     );
     res.emit('close');

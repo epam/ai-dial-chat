@@ -9,14 +9,17 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import {
   ApiBudgetHeader,
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
-import { createDisconnectSignal } from '../common/utils/request-abort';
+import {
+  watchResponseDisconnect,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
 import {
   GenerateDescriptionRequestDto,
   GeneratedDescriptionDto,
@@ -71,12 +74,12 @@ export class MetadataGenerationController {
   })
   async generateDescription(
     @Body() dto: GenerateDescriptionRequestDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<GeneratedDescriptionDto> {
     const budget = assertValidOptionalBudget(budgetHeader);
-    const { signal, dispose } = createDisconnectSignal(req, res);
+    const { signal, dispose } = watchResponseDisconnect(req, res);
     try {
       return await this.service.generateDescription(
         dto,
@@ -129,12 +132,12 @@ export class MetadataGenerationController {
   })
   async generateIcon(
     @Body() dto: GenerateIconRequestDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: HttpRequest,
+    @Res({ passthrough: true }) res: HttpResponse,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<GeneratedIconDto> {
     const budget = assertValidOptionalBudget(budgetHeader);
-    const { signal, dispose } = createDisconnectSignal(req, res);
+    const { signal, dispose } = watchResponseDisconnect(req, res);
     try {
       return await this.service.generateIcon(
         dto,

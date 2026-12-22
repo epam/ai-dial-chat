@@ -12,3 +12,6 @@ export const DEFAULT_SKILLS_LOADING_LABEL = 'Loading skills';
 
 /** English default announced while the scheduled tasks list's first-page placeholder cards are shown. */
 export const DEFAULT_LIST_LOADING_LABEL = 'Loading scheduled tasks';
+
+/** English default announced while the form's Budget field placeholder bar is shown. */
+export const DEFAULT_BUDGET_LOADING_LABEL = 'Loading budgets';

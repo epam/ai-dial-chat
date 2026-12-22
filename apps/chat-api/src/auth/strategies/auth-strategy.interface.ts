@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express';
+import type { HttpRequest, HttpResponse } from '../../http';
 import type { AuthSource } from '../auth-source.enum';
 import type { SessionUser } from '../session/session.types';
 
@@ -18,7 +18,7 @@ export interface AuthStrategy {
   readonly source: AuthSource;
 
   /** Whether this strategy's credential is present on the request. */
-  supports(req: Request): boolean;
+  supports(req: HttpRequest): boolean;
 
   /**
    * Authenticates the request. Returns `null` only when the strategy has
@@ -26,8 +26,8 @@ export interface AuthStrategy {
    * Invalid/expired credentials this strategy owns must throw instead.
    */
   authenticate(
-    req: Request,
-    res: Response,
+    req: HttpRequest,
+    res: HttpResponse,
     options?: AuthenticateOptions,
   ): Promise<SessionUser | null>;
 
@@ -39,5 +39,5 @@ export interface AuthStrategy {
    * header auth) can omit this; the guard falls back to `authenticate` and
    * swallows any exception it throws.
    */
-  authenticateOptional?(req: Request): Promise<SessionUser | null>;
+  authenticateOptional?(req: HttpRequest): Promise<SessionUser | null>;
 }

@@ -22,7 +22,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
@@ -34,6 +33,11 @@ import {
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
 import {
+  setResponseHeader,
+  type HttpRequest,
+  type HttpResponse,
+} from '../http';
+import {
   CreateScheduledTaskBodyDto,
   CreatedScheduledTaskDto,
 } from './dto/create-scheduled-task.dto';
@@ -43,6 +47,11 @@ import { ListScheduledTaskRunsQueryDto } from './dto/list-scheduled-task-runs-qu
 import { ListScheduledTaskRunsResponseDto } from './dto/list-scheduled-task-runs.dto';
 import { ListScheduledTasksQueryDto } from './dto/list-scheduled-tasks-query.dto';
 import { ListScheduledTasksResponseDto } from './dto/list-scheduled-tasks.dto';
+import {
+  SaveScheduledTaskBudgetsRequestDto,
+  SaveScheduledTaskBudgetsResponseDto,
+  ScheduledTaskBudgetListDto,
+} from './dto/scheduled-task-budgets.dto';
 import { ScheduledTaskRunDto } from './dto/scheduled-task-run.dto';
 import { ScheduledTaskValidationErrorDto } from './dto/scheduled-task-validation-error.dto';
 import { ScheduledTaskDto } from './dto/scheduled-task.dto';
@@ -50,15 +59,47 @@ import {
   UpdateScheduledTaskBodyDto,
   UpdatedScheduledTaskDto,
 } from './dto/update-scheduled-task.dto';
+import { ScheduledTaskBudgetsGate } from './scheduled-task-budgets.gate';
 import { ScheduledTaskRateLimitException } from './scheduled-task-rate-limit.exception';
-import { ScheduledTasksService } from './scheduled-tasks.service';
+import {
+  ScheduledTasksService,
+  type TaskBudgetRequest,
+} from './scheduled-tasks.service';
+
+/** Says the budget header is read by create and update only while the budgets flag is off. */
+const BUDGET_HEADER_FLAG_OFF_DESCRIPTION =
+  'Read only while `features.scheduledTaskBudgetsEnabled` is off: the budget the user picked in Chat, stored as the ' +
+  "task's `X-DIAL-BUDGET` extra header. Ignored while the flag is on, when the body `budget` is used instead. " +
+  'Two path elements, for example `PRJ/team-a`.';
 
 @ApiTags('scheduled-tasks')
 @Controller({ path: 'scheduled-tasks', version: '1' })
 @UseGuards(FeatureGuard)
 @RequireFeature(FeatureKey.ScheduledTasksEnabled)
 export class ScheduledTasksController {
-  constructor(private readonly scheduledTasksService: ScheduledTasksService) {}
+  constructor(
+    private readonly scheduledTasksService: ScheduledTasksService,
+    private readonly budgetsGate: ScheduledTaskBudgetsGate,
+  ) {}
+
+  /**
+   * Decides how a create or update carries the task's budget. With the flag on the budget comes from
+   * the body and the request header is ignored; with it off the header is validated and used.
+   * @param user - the session user the request belongs to
+   * @param budgetHeader - the raw `X-DIAL-BUDGET` request header
+   */
+  private async resolveBudgetRequest(
+    user: SessionUser,
+    budgetHeader: string | string[] | undefined,
+  ): Promise<TaskBudgetRequest> {
+    if (await this.budgetsGate.isEnabled(user)) {
+      return { isBudgetsEnabled: true };
+    }
+    return {
+      isBudgetsEnabled: false,
+      budgetHeader: assertValidOptionalBudget(budgetHeader),
+    };
+  }
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
@@ -118,7 +159,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   listScheduledTasks(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Query() query: ListScheduledTasksQueryDto,
   ): Promise<ListScheduledTasksResponseDto> {
     const { sub, at } = req.user as SessionUser;
@@ -133,10 +174,14 @@ export class ScheduledTasksController {
     description:
       'Creates a DIAL Scheduler schedule that runs a chat completion on the given model ' +
       'and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. ' +
+      'With `features.scheduledTaskBudgetsEnabled` on, the body `budget` (`null` follows the Scheduled tasks ' +
+      'default) is stored in `properties.dial.budget`, and for an explicit budget also in the `X-DIAL-BUDGET` ' +
+      'extra header; an incoming `X-DIAL-BUDGET` request header is ignored. With it off, the body `budget` is ' +
+      'ignored and a valid `X-DIAL-BUDGET` request header is stored as the `X-DIAL-BUDGET` extra header. ' +
       'Invalidates the scheduled tasks list cache on success.',
   })
   @ApiBody({ type: CreateScheduledTaskBodyDto })
-  @ApiBudgetHeader()
+  @ApiBudgetHeader(BUDGET_HEADER_FLAG_OFF_DESCRIPTION)
   @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
   @ApiResponse({
     status: 201,
@@ -146,7 +191,7 @@ export class ScheduledTasksController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — missing or invalid fields, or invalid X-DIAL-BUDGET header',
+      'Validation error — missing or invalid fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
@@ -172,18 +217,112 @@ export class ScheduledTasksController {
     description: 'Selected model is unavailable',
     type: ScheduledTaskValidationErrorDto,
   })
-  createScheduledTask(
-    @Req() req: Request,
+  async createScheduledTask(
+    @Req() req: HttpRequest,
     @Body() body: CreateScheduledTaskBodyDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<CreatedScheduledTaskDto> {
-    const { sub, at, bucket } = req.user as SessionUser;
+    const user = req.user as SessionUser;
     return this.scheduledTasksService.createScheduledTask(
-      sub,
-      at,
+      user.sub,
+      user.at,
       body,
-      bucket,
-      assertValidOptionalBudget(budgetHeader),
+      user.bucket,
+      await this.resolveBudgetRequest(user, budgetHeader),
+    );
+  }
+
+  @Get('budgets/tasks')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    operationId: 'listScheduledTaskBudgets',
+    summary: 'List the budget of every live scheduled task',
+    description:
+      'Returns one entry per live schedule (not deleted, not finished) with its explicit budget, or ' +
+      '`null` when it follows the Scheduled tasks default. A schedule that cannot be read fails ' +
+      'the whole request; no partial list is returned. Not cached.',
+  })
+  @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Task budgets',
+    type: ScheduledTaskBudgetListDto,
+  })
+  @ApiResponse({ status: 401, description: 'Not authenticated' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'The scheduledTasksEnabled or scheduledTaskBudgetsEnabled feature is not enabled for this user',
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'DIAL Core or DIAL Scheduler returned an error response',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
+  })
+  async listScheduledTaskBudgets(
+    @Req() req: HttpRequest,
+  ): Promise<ScheduledTaskBudgetListDto> {
+    const user = req.user as SessionUser;
+    await this.budgetsGate.assertEnabled(user);
+    return this.scheduledTasksService.listScheduledTaskBudgets(user.at);
+  }
+
+  @Put('budgets')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    operationId: 'saveScheduledTaskBudgets',
+    summary: 'Save the budget of the named scheduled tasks',
+    description:
+      'Rewrites only the live schedules named in `tasks` with the given budget (`null` follows the ' +
+      'Scheduled tasks default). Paused tasks stay paused; one that could not be paused again is in ' +
+      '`updated` and `repauseFailed`. A partial failure answers 200 with the schedules in `failed`.',
+  })
+  @ApiBody({ type: SaveScheduledTaskBudgetsRequestDto })
+  @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Save result with the per-task outcome',
+    type: SaveScheduledTaskBudgetsResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid body, or a budget the caller does not hold (code budgetNotHeld)',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({ status: 401, description: 'Not authenticated' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'The scheduledTasksEnabled or scheduledTaskBudgetsEnabled feature is not enabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent (code scheduledTaskAdminConsentRequired)',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'DIAL Core or DIAL Scheduler returned an error response',
+    type: ScheduledTaskValidationErrorDto,
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
+  })
+  async saveScheduledTaskBudgets(
+    @Req() req: HttpRequest,
+    @Body() body: SaveScheduledTaskBudgetsRequestDto,
+  ): Promise<SaveScheduledTaskBudgetsResponseDto> {
+    const user = req.user as SessionUser;
+    await this.budgetsGate.assertEnabled(user);
+    return this.scheduledTasksService.saveScheduledTaskBudgets(
+      user.sub,
+      user.at,
+      body,
     );
   }
 
@@ -225,7 +364,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   getScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
   ): Promise<ScheduledTaskDto> {
     const { at } = req.user as SessionUser;
@@ -284,7 +423,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   listScheduledTaskRuns(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
     @Query() query: ListScheduledTaskRunsQueryDto,
   ): Promise<ListScheduledTaskRunsResponseDto> {
@@ -350,9 +489,9 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   async getScheduledTaskRun(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskRunDto,
-    @Res({ passthrough: true }) response: Response,
+    @Res({ passthrough: true }) response: HttpResponse,
   ): Promise<ScheduledTaskRunDto> {
     const { at } = req.user as SessionUser;
     try {
@@ -366,7 +505,7 @@ export class ScheduledTasksController {
         error instanceof ScheduledTaskRateLimitException &&
         error.retryAfter
       ) {
-        response.setHeader('Retry-After', error.retryAfter);
+        setResponseHeader(response, 'Retry-After', error.retryAfter);
       }
       throw error;
     }
@@ -432,9 +571,9 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   async startScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
-    @Res({ passthrough: true }) response: Response,
+    @Res({ passthrough: true }) response: HttpResponse,
   ): Promise<ScheduledTaskRunDto> {
     const { at } = req.user as SessionUser;
     try {
@@ -447,7 +586,7 @@ export class ScheduledTasksController {
         error instanceof ScheduledTaskRateLimitException &&
         error.retryAfter
       ) {
-        response.setHeader('Retry-After', error.retryAfter);
+        setResponseHeader(response, 'Retry-After', error.retryAfter);
       }
       throw error;
     }
@@ -492,7 +631,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   pauseScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
   ): Promise<ScheduledTaskDto> {
     const { sub, at } = req.user as SessionUser;
@@ -543,7 +682,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   resumeScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
   ): Promise<ScheduledTaskDto> {
     const { sub, at } = req.user as SessionUser;
@@ -561,11 +700,14 @@ export class ScheduledTasksController {
     summary: 'Update a scheduled task',
     description:
       'Updates an existing DIAL Scheduler schedule for the authenticated session user. ' +
-      'Omitting skillUrls preserves saved references; [] removes them. ' +
+      'Omitting skillUrls preserves saved references; [] removes them. With `features.scheduledTaskBudgetsEnabled` on, ' +
+      'omitting `budget` keeps the stored budget; with it off, `budget` is ignored and a valid `X-DIAL-BUDGET` ' +
+      'request header replaces the stored header (an update without it keeps the stored one). ' +
+      'A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. ' +
       'Invalidates the scheduled tasks list cache on success.',
   })
   @ApiBody({ type: UpdateScheduledTaskBodyDto })
-  @ApiBudgetHeader()
+  @ApiBudgetHeader(BUDGET_HEADER_FLAG_OFF_DESCRIPTION)
   @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
   @ApiResponse({
     status: 200,
@@ -575,7 +717,7 @@ export class ScheduledTasksController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — invalid scheduleId, body fields or X-DIAL-BUDGET header',
+      'Validation error — invalid scheduleId or body fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
@@ -602,20 +744,20 @@ export class ScheduledTasksController {
     description:
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
-  updateScheduledTask(
-    @Req() req: Request,
+  async updateScheduledTask(
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
     @Body() body: UpdateScheduledTaskBodyDto,
     @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<UpdatedScheduledTaskDto> {
-    const { sub, at, bucket } = req.user as SessionUser;
+    const user = req.user as SessionUser;
     return this.scheduledTasksService.updateScheduledTask(
-      sub,
-      at,
+      user.sub,
+      user.at,
       params.scheduleId,
       body,
-      bucket,
-      assertValidOptionalBudget(budgetHeader),
+      user.bucket,
+      await this.resolveBudgetRequest(user, budgetHeader),
     );
   }
 
@@ -670,7 +812,7 @@ export class ScheduledTasksController {
       'DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured',
   })
   deleteScheduledTask(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() params: GetScheduledTaskDto,
   ): Promise<void> {
     const { sub, at } = req.user as SessionUser;
