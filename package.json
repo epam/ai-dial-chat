@@ -211,7 +211,7 @@
     "brace-expansion@^5.0.0": "^5.0.12",
     "glob@^10.0.0": "^14.0.6",
     "glob@^13.0.0": "^14.0.6",
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.2.1",
     "smol-toml": "^1.9.0",
     "shell-quote": "1.11.0",
     "axios": "1.20.0",
