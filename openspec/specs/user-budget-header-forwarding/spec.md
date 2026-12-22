@@ -19,7 +19,7 @@ While the app holds a non-null `selectedBudget` — the Chats budget of `UserBud
   for ordinary and project conversations;
 - the legacy helpers of `apps/chat/src/server-api/base.ts`.
 
-With `selectedBudget` `null` the header SHALL be absent. While the Chats budget is pending — until both the user config and the budget list have loaded — `selectedBudget` is `null`, so no request carries the header, rather than one carrying DIAL Core's default while `chat.budget` names another budget. A completion stream SHALL read the value when the request
+With `selectedBudget` `null` the header SHALL be absent. While the Chats budget is pending — until the budget list has loaded — `selectedBudget` is `null`, so no request carries the header. A completion stream SHALL read the value when the request
 starts, so a pick changed during a stream applies from the next request. Libraries SHALL receive the value through
 a getter parameter, never by reading app state themselves. The Scheduled tasks default (`scheduler.budget`) is never
 sent as this header.
@@ -46,8 +46,8 @@ sent as this header.
 
 #### Scenario: No header while the Chats budget is pending
 
-- **WHEN** the budget list has loaded with `defaultBudget` `PRJ/team-a` but the user config has not loaded yet, and the user sends a message
-- **THEN** the completion request carries no `X-DIAL-BUDGET`; once the user config loads with `chat.budget: "ORG/personal"`, the next request carries `X-DIAL-BUDGET: ORG/personal`
+- **WHEN** `GET /api/v1/user/budgets` has not answered yet and the user sends a message
+- **THEN** the completion request carries no `X-DIAL-BUDGET`; once the list loads, the next request carries the Chats budget
 
 ### Requirement: BFF validates the incoming budget header
 

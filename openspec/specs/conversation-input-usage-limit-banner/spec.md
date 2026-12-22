@@ -430,7 +430,6 @@ The package rows SHALL come from the user-budgets context of capability `setting
 `budgetMandatory`. The hook takes no client and no endpoint for them. The hook itself decides which rows exist,
 using the effective spending limits mode it already resolves from the account usage response.
 
-While the user's assignments are pending (`isAssignmentsPending` of `UserBudgetsContext`: the budget list has not loaded, or the user config is still loading), the app passes no `packageBanner` at all, because the Chats budget is not known yet and `selectedBudget` is `null` only for lack of an answer. So neither package rows nor the select-a-budget state can show before the assignments are known; no `X-DIAL-BUDGET` header is sent in that window either.
 
 - **Only in effective enforce mode.** The rows count only when the effective mode (requirement "Effective
   spending limits mode" of `usage-spending-budgets`) is `enforce`. In `shadow` and `off` there are none, because
@@ -503,11 +502,6 @@ while the condition holds. The banner SHALL never render DIAL Core's own error t
 
 - **WHEN** the answer is `budgetMandatory: true` with `budgets: []`
 - **THEN** no select-a-package banner is shown
-
-#### Scenario: Assignments still pending
-
-- **WHEN** the budget list has loaded with `budgetMandatory: true` and two budgets, but the user config is still loading
-- **THEN** no select-a-budget banner is shown; once the user config has loaded and the user holds no pick, the banner shows
 
 #### Scenario: Pick made
 

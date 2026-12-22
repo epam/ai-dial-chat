@@ -28,13 +28,8 @@ export const useScheduledTaskBudgetField = ():
   const { t } = useTranslation() as {
     t: (key: string, params?: Record<string, unknown>) => string;
   };
-  const {
-    budgets,
-    tasksDefaultBudget,
-    isAssignmentsPending,
-    hasLoaded,
-    loadError,
-  } = useUserBudgetsContext();
+  const { budgets, tasksDefaultBudget, hasLoaded, loadError } =
+    useUserBudgetsContext();
   const isEnabled = useFeatureFlag('scheduledTaskBudgetsEnabled');
   const hasChoice = budgets.length >= MIN_BUDGETS_FOR_CHOICE;
 
@@ -69,7 +64,6 @@ export const useScheduledTaskBudgetField = ():
       options,
       defaultBudget,
       isReadOnly: !hasChoice,
-      isLoading: isAssignmentsPending,
       labels,
     };
   }, [
@@ -78,7 +72,6 @@ export const useScheduledTaskBudgetField = ():
     hasChoice,
     labels,
     tasksDefaultBudget,
-    isAssignmentsPending,
     hasLoaded,
     loadError,
   ]);

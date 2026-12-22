@@ -2589,6 +2589,31 @@ describe('ScheduledTaskDetailPage — completed state', () => {
         expect(readShowBudgetRow()).toBe('showBudgetRow:true');
       });
 
+      it('announces it while the budgets have not answered yet', () => {
+        useFeatureFlagMock.mockReturnValue(true);
+        useUserBudgetsContext.mockReturnValue(
+          buildUserBudgetsValue([], null, { hasLoaded: false }),
+        );
+        getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+        renderDetailPage();
+
+        expect(readShowBudgetRow()).toBe('showBudgetRow:true');
+      });
+
+      it('does not announce it once the budgets failed to load', () => {
+        useFeatureFlagMock.mockReturnValue(true);
+        useUserBudgetsContext.mockReturnValue(
+          buildUserBudgetsValue([], null, {
+            hasLoaded: false,
+            loadError: new Error('500'),
+          }),
+        );
+        getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+        renderDetailPage();
+
+        expect(readShowBudgetRow()).toBe('showBudgetRow:false');
+      });
+
       it('does not announce it when the user holds no budget', () => {
         useFeatureFlagMock.mockReturnValue(true);
         holdBudgets([]);

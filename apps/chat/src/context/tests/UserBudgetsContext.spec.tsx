@@ -235,27 +235,6 @@ describe('UserBudgetsContext', () => {
       expect(getSelectedBudget()).toBeNull();
     });
 
-    it('is pending, with no header, until the user config has loaded', async () => {
-      config.value = {
-        chatBudget: 'ORG/personal',
-        schedulerBudget: null,
-        status: UserConfigStatus.Loading,
-      };
-      const { result, rerender } = renderContext();
-
-      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
-      expect(result.current.isAssignmentsPending).toBe(true);
-      expect(result.current.selectedBudget).toBeNull();
-      expect(getSelectedBudget()).toBeNull();
-
-      config.value = { ...config.value, status: UserConfigStatus.Ready };
-      rerender();
-
-      expect(result.current.isAssignmentsPending).toBe(false);
-      expect(result.current.selectedBudget).toBe('ORG/personal');
-      expect(getSelectedBudget()).toBe('ORG/personal');
-    });
-
     it('is pending until the budget list has loaded', async () => {
       const { result } = renderContext();
 

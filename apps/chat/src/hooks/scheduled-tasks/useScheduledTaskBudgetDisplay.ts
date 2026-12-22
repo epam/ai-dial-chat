@@ -77,11 +77,13 @@ export const useScheduledTaskBudgetDisplay = (
 };
 
 /**
- * Whether the task detail page will show a Budget row: the scheduled-task budgets feature is on and the
- * user holds at least one budget. Known before the task loads, so the details skeleton can hold the row.
+ * Whether the task detail page will (or may) show a Budget row: the scheduled-task budgets feature is on
+ * and the user holds at least one budget, or the budgets have not answered yet and have not failed, in
+ * which case the row is assumed, as `useScheduledTaskBudgetField` assumes its field. Known before the
+ * task loads, so the details skeleton can hold the row.
  */
 export const useHasScheduledTaskBudgetRow = (): boolean => {
   const isEnabled = useFeatureFlag('scheduledTaskBudgetsEnabled');
-  const { budgets } = useUserBudgetsContext();
-  return isEnabled && budgets.length > 0;
+  const { budgets, hasLoaded, loadError } = useUserBudgetsContext();
+  return isEnabled && (budgets.length > 0 || (!hasLoaded && loadError == null));
 };
