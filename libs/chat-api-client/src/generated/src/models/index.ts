@@ -13350,7 +13350,7 @@ export interface UserUsageSessionsResponseDto {
    */
   truncated?: boolean;
   /**
-   * Present when `truncated` is `true`, unless the last listed session id is longer than a cursor holds (over 4096 characters). Send it back as `cursor`, with the same `period` or `date`, budget and `sort`, to read the page after this one. Opaque: it keeps the first page's window end, so every later page reads the same window. A session the sort places before the cursor is never listed again; while calls still arrive, an ascending sort can list a session twice, so key sessions by `id`. A week or month that rolls over ends the walk (`400`).
+   * Present when `truncated` is `true`, unless the cursor would be longer than 8192 characters: the last listed session id takes about 6000 bytes of its UTF-8 (fewer where JSON escapes a character). Send it back as `cursor`, with the same `period` or `date`, budget and `sort`, to read the page after this one. Opaque: it keeps the first page's window end, so every later page reads the same window. A walk lists every session of a window that no longer changes. While calls still arrive on the sessions rollup, a session whose key changes moves: in a descending sort it moves in front of the cursor and is skipped for the rest of the walk, in an ascending sort it can be listed twice. Key sessions by `id`, and read the first page again when the walk must be complete. A week or month that rolls over ends the walk (`400`).
    * @type {string}
    * @memberof UserUsageSessionsResponseDto
    */

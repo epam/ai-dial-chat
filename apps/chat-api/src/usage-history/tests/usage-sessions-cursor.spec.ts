@@ -8,6 +8,7 @@ import {
   decodeSessionsCursor,
   encodeSessionsCursor,
   FOREIGN_CURSOR_MESSAGE,
+  isDecodableSessionsCursor,
   type SessionsCursorScope,
   sessionsCursorScope,
   sessionsCursorWindowEnd,
@@ -82,9 +83,20 @@ describe('usage sessions cursor', () => {
     ['a key over 64 characters', textOf({ ...RAW, k: '1'.repeat(65) })],
     ['a numeric key', textOf({ ...RAW, k: 7 })],
     ['an empty id', textOf({ ...RAW, id: '' })],
-    ['an id over 4096 characters', textOf({ ...RAW, id: 'i'.repeat(4097) })],
   ])('refuses %s', (_label, text) => {
     expect(decodeSessionsCursor(text)).toBeUndefined();
+  });
+
+  it('takes any session id that fits the cursor length, and none that does not', () => {
+    const fits = encodeSessionsCursor(cursorOf({ id: 'i'.repeat(6000) }));
+    const cjk = encodeSessionsCursor(cursorOf({ id: '\u4e2d'.repeat(2100) }));
+    const escaped = encodeSessionsCursor(
+      cursorOf({ id: '\u0001'.repeat(1400) }),
+    );
+
+    expect(isDecodableSessionsCursor(fits)).toBe(true);
+    expect(isDecodableSessionsCursor(cjk)).toBe(false);
+    expect(isDecodableSessionsCursor(escaped)).toBe(false);
   });
 
   describe('checkSessionsCursor', () => {

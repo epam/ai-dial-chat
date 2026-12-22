@@ -2027,7 +2027,7 @@ without `pricing` and spending budgets no successful call has a price or a budge
 
 **Paging.** A truncated page carries `nextCursor`. Send it back as `cursor`, with the same `period` or `date`, budget and
 `sort`, to read the page after it; `limit` may change between pages. Keep following `nextCursor` until a page has none,
-and the walk reaches every session of the window. The cursor is opaque base64url and holds no authority: it names the
+and the walk reaches every session of a window that no longer changes (see below for one that does). The cursor is opaque base64url and holds no authority: it names the
 last listed session (its sort key and id), the source and optional fields of the first page, and the first page's
 window end. Every later page reads `[from, that end)`, so its `period.to` is the first page's. A later page leaves out
 `totals`, `withoutSession` and `daily`, which the first page returned once for the whole window. It reads no schema
@@ -2041,7 +2041,9 @@ logged. While calls still arrive, a walk on the log reads only rows before the f
 current day's row keeps growing (it cannot be cut inside a day), so a later page can count a session's calls after
 `period.to`, and a session active after the first page can move: in
 a descending sort it moves in front of the cursor and is not listed again in that walk, and in an ascending sort it can
-be listed twice. Clients key sessions by `id`.
+be listed twice. Clients key sessions by `id`, and read the first page again when a walk must be complete. A page
+has no `nextCursor`, though `truncated` is `true`, when the cursor would exceed 8192 characters, which takes a session id
+of about 6000 bytes of UTF-8 (fewer where JSON escapes a character); one `warn` says so.
 
 **Two sources.** A request first reads the caller's schema of the recommended catalog's `user_sessions_daily` (prerequisite
 12). When it lists the request's columns, every figure comes from that rollup; otherwise from `dial_usage_log` as below,

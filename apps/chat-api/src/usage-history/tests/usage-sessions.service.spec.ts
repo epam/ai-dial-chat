@@ -1710,7 +1710,8 @@ describe('UsageSessionsService', () => {
     });
 
     it('leaves the cursor out, with one warn naming no id, when the last session id is too long for one', async () => {
-      const longId = 'x'.repeat(5000);
+      /* Over 6000 bytes of UTF-8: its cursor would pass 8192 characters. */
+      const longId = 'x'.repeat(7000);
       analytics.setHandler(
         adas({
           queries: {

@@ -3135,7 +3135,8 @@ a `400`.
 
 #### Scenario: A session id too long for a cursor
 
-- **GIVEN** a truncated page whose last listed session has an id of more than 4096 characters
+- **GIVEN** a truncated page whose last listed session id would make the cursor longer than 8192 characters (about
+  6000 bytes of UTF-8, fewer where JSON escapes a character)
 - **WHEN** the page is returned
 - **THEN** it has `truncated: true` and no `nextCursor`, rather than a cursor the route would refuse, and one `warn` line
   says that `nextCursor` was omitted without naming the id

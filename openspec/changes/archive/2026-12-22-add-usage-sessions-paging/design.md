@@ -118,7 +118,7 @@ request, not about ADAS.
 
 1. The DTO validator `IsUsageSessionsCursor`, beside `usage-date.validator.ts`, checks the shape. The cursor must
    match `^[A-Za-z0-9_-]{1,8192}$`, decode to JSON with exactly these keys, have `v = 1`, a 22-character `h`, a safe
-   integer `to`, `src` from the enum, boolean `tok` and `mcp`, an `id` of 1 to 4096 characters, and a `k` that parses
+   integer `to`, `src` from the enum, boolean `tok` and `mcp`, a non-empty `id` (the cursor length is its only cap), and a `k` that parses
    for its sort. The sort is checked in layer 2, because the validator does not know it. Each failure is the message
    `cursor must be a value of nextCursor from this route`.
 2. A pure function in the new cursor module checks the scope. It takes the decoded cursor, the request's span, budget,
@@ -200,9 +200,10 @@ builders take the limit as an argument in place of `SESSION_MCP_LIMIT` and check
 `truncated` is `true` exactly when ADAS returned more than `limit` rows. `nextCursor` is set then, from the
 last listed row. On page one without parameters this is today's `truncated`, so a client that does not page reads it as
 before.
-The one exception is a last listed session whose id is too long for a cursor (over 4096 characters, or a cursor over
-8192 characters after its JSON escapes). Session ids are the clients' own and have no cap. The page then has no
-`nextCursor` and logs one `warn` that names no id, rather than hand out a cursor the route would refuse.
+The one exception is a last listed session whose id is too long for a cursor: one whose cursor would pass 8192
+characters, about 6000 bytes of the id's UTF-8, fewer where JSON escapes a character. Session ids are the clients' own
+and have no cap. The page then has no `nextCursor` and logs one `warn` that names no id, rather than hand out a cursor
+the route would refuse.
 
 ### D7. Observability
 

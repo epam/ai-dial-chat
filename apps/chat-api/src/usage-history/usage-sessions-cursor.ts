@@ -23,9 +23,10 @@ export const FOREIGN_CURSOR_MESSAGE =
   'cursor belongs to another window, budget or sort';
 
 /*
- * The length a cursor may have: room for a session id of
- * SESSION_ID_MAX_LENGTH characters with its JSON escapes, and still well
- * inside a request line.
+ * The length a cursor may have, well inside a request line: the base64url of
+ * its UTF-8 JSON. It is the only cap on the session id, which the clients
+ * choose: about 6000 bytes of the id's UTF-8 fit (some 6000 ASCII characters,
+ * some 2000 CJK ones), fewer where JSON escapes a character.
  */
 export const SESSIONS_CURSOR_MAX_LENGTH = 8192;
 /** The characters and the length a cursor may have. */
@@ -35,7 +36,6 @@ export const SESSIONS_CURSOR_PATTERN = new RegExp(
 
 const CURSOR_VERSION = 1;
 const SCOPE_HASH_PATTERN = /^[A-Za-z0-9_-]{22}$/;
-const SESSION_ID_MAX_LENGTH = 4096;
 const KEY_MAX_LENGTH = 64;
 const LATEST_KEY_PATTERN =
   /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,9})?$/;
@@ -191,8 +191,7 @@ export const decodeSessionsCursor = (
     k.length === 0 ||
     k.length > KEY_MAX_LENGTH ||
     typeof id !== 'string' ||
-    id.length === 0 ||
-    id.length > SESSION_ID_MAX_LENGTH
+    id.length === 0
   ) {
     return undefined;
   }
