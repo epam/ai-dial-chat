@@ -19,8 +19,8 @@ vi.mock('../../../server-api/project-conversations.api', () => ({
 }));
 
 const PROJECT_ID = 'projects/a1b2c3/q4';
-const ID = `${PROJECT_ID}/conversations/gpt-4o__Hi__1`;
-const PATH = 'a1b2c3/q4/conversations/gpt-4o__Hi__1';
+const ID = `${PROJECT_ID}/.conversations/gpt-4o__Hi__1`;
+const PATH = 'a1b2c3/q4/.conversations/gpt-4o__Hi__1';
 
 const create = (canEdit = true) =>
   createProjectConversationDataSource({ projectId: PROJECT_ID, canEdit });
@@ -102,7 +102,7 @@ describe('createProjectConversationDataSource', () => {
     const source = create(false);
 
     expect(source.getConversationRoute(ID)).toBe(
-      '/projects/chat/a1b2c3/q4/conversations/gpt-4o__Hi__1',
+      '/projects/chat/a1b2c3/q4/.conversations/gpt-4o__Hi__1',
     );
     expect(source.getExitRoute()).toBe('/projects/view/a1b2c3/q4');
     expect(source.notFoundMessageKey).toBe(ProjectsI18nKeys.ChatNotFound);

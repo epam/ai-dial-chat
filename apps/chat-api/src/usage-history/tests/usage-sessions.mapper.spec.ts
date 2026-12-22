@@ -7,6 +7,7 @@ import {
   mapMcpCalls,
   mapSessionDaily,
   mapSessionDayBounds,
+  mapSessionDays,
   mapSessionPage,
   mapSessionTotals,
   planSessionDayBounds,
@@ -438,6 +439,89 @@ describe('usage sessions mapper', () => {
 
       expect(() => mapSessionDayBounds([read(fullPage)])).toThrow(
         UsageHistoryMappingError,
+      );
+    });
+  });
+
+  describe('mapSessionDays', () => {
+    const bounds = (
+      date: string,
+      id: string,
+      first: string,
+      last: string,
+    ): Cells => ({
+      usage_day: `${date} 00:00:00.000`,
+      usage_session_id: id,
+      usage_first_request: `${date} ${first}`,
+      usage_latest_request: `${date} ${last}`,
+    });
+
+    it('counts the sessions of every date, zero-filled, and sums their spans', () => {
+      expect(
+        mapSessionDays(
+          body([
+            bounds('2026-11-30', 'a', '09:00:00.000', '09:30:00.000'),
+            bounds('2026-11-30', 'b', '10:00:00.000', '10:00:00.500'),
+            bounds('2026-12-02', 'a', '08:00:00.000', '08:01:00.000'),
+          ]),
+          WEEK,
+        ),
+      ).toEqual({
+        daily: [
+          { date: '2026-11-30', sessions: 2 },
+          { date: '2026-12-01', sessions: 0 },
+          { date: '2026-12-02', sessions: 1 },
+        ],
+        durations: new Map([
+          ['2026-11-30', 1800500],
+          ['2026-12-02', 60000],
+        ]),
+      });
+    });
+
+    it('counts a session active on two dates on both', () => {
+      const days = mapSessionDays(
+        body([
+          bounds('2026-11-30', 'a', '23:50:00.000', '23:58:00.000'),
+          bounds('2026-12-01', 'a', '00:10:00.000', '00:40:00.000'),
+        ]),
+        WEEK,
+      );
+
+      expect(days?.daily.map(({ sessions }) => sessions)).toEqual([1, 1, 0]);
+    });
+
+    it('zero-fills a window without a session', () => {
+      expect(mapSessionDays(body([]), WEEK)).toEqual({
+        daily: WEEK.dates.map((date) => ({ date, sessions: 0 })),
+        durations: new Map(),
+      });
+    });
+
+    it('rejects a malformed row as mapSessionDayBounds does', () => {
+      expect(() =>
+        mapSessionDays(
+          body([
+            bounds('2026-12-01', 'a', '09:00:00.000', '09:30:00.000'),
+            bounds('2026-12-01', 'a', '10:00:00.000', '10:30:00.000'),
+          ]),
+          WEEK,
+        ),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it.each([
+      [999, true],
+      [1000, false],
+    ])('maps %i rows: %s', (count, isMapped) => {
+      const rows = Array.from({ length: count }, (_, index) =>
+        bounds('2026-11-30', `s-${index}`, '08:00:00.000', '08:00:01.000'),
+      );
+
+      const days = mapSessionDays(body(rows), WEEK);
+
+      expect(days?.daily[0]).toEqual(
+        isMapped ? { date: '2026-11-30', sessions: 999 } : undefined,
       );
     });
   });

@@ -241,16 +241,17 @@ existing `sendTooltip` prop without opting into `emptyMessageTooltip`.
 
 `aboveInputSlot` renders a host-supplied node directly above the input, inside
 the same width-constrained container (`700px` on the welcome screen, `748px`
-otherwise), separated from it by a fixed block-axis gap. Omitting it, or
-passing `null`, adds no element and leaves the layout unchanged. The lib does
-not inspect the node — the host decides what to render and when.
+otherwise). The slot owns its block-axis spacing; the library adds no wrapper
+or gap, so an empty always-mounted live region takes no space. Omitting it, or
+passing `null`, leaves the layout unchanged. The lib does not inspect the node
+— the host decides what to render and when.
 `belowWelcomeSlot` sits higher, between the welcome heading and the composer.
 For a usage-limit notice, pass a [`UsageLimitBannerView`](#usagelimitbannerview).
 
 ```tsx
 <ConversationInput
   onSend={handleSend}
-  aboveInputSlot={<p role="status">Daily token limit 80% used.</p>}
+  aboveInputSlot={<p className="mb-2">Daily token limit 80% used.</p>}
 />
 ```
 
@@ -288,6 +289,7 @@ import {
   aboveInputSlot={
     isBannerVisible ? (
       <UsageLimitBannerView
+        className="mb-2"
         severity={UsageLimitBannerSeverity.Warning}
         limitText="Daily token limit 80% used."
         reset={{

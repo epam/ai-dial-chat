@@ -7,13 +7,12 @@ import {
 } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { useLocation } from 'react-router';
-import { isSafePathSegment } from '../constants/routes';
+import { getRouteConversationId } from '../constants/routes';
 import {
   useScheduledTaskRuns,
   type UseScheduledTaskRunsResult,
 } from '../hooks/scheduled-tasks/useScheduledTaskRuns';
 import { getScheduledTask } from '../server-api/scheduled-tasks.api';
-import { ROUTES } from '../types/routes';
 import { conversationIdsMatch } from '../utils/conversation-id-match';
 import { useFeatureFlag } from './AppConfigContext';
 import { useConversations } from './ConversationsContext';
@@ -78,16 +77,7 @@ const ActiveScheduledTaskContext = createContext<
 const useRouteConversationId = (): string | null => {
   const { pathname } = useLocation();
 
-  return useMemo(() => {
-    const prefix = `${ROUTES.Conversations}/`;
-    if (!pathname.startsWith(prefix)) return null;
-    const id = pathname.slice(prefix.length);
-    if (!id) return null;
-    if (id.split('/').some((segment) => !isSafePathSegment(segment))) {
-      return null;
-    }
-    return id;
-  }, [pathname]);
+  return useMemo(() => getRouteConversationId(pathname), [pathname]);
 };
 
 /**

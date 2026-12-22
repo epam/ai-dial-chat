@@ -92,4 +92,16 @@ describe('toTerminalFields', () => {
         ?.streamErrorMessage,
     ).toBe(RESPONSES_FAILED_MESSAGE);
   });
+
+  it('carries stored custom_fields through to the terminal fields', () => {
+    const customFields = { configuration: { deep_research: false } };
+    const withFields = {
+      ...(stored as object),
+      custom_fields: customFields,
+    } as never;
+    expect(
+      toTerminalFields(withFields, { id: RESPONSE_ID, status: 'completed' })
+        ?.custom_fields,
+    ).toEqual(customFields);
+  });
 });

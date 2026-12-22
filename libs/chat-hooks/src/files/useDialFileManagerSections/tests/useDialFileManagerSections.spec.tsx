@@ -335,6 +335,43 @@ describe('useDialFileManagerSections', () => {
       await waitFor(() => expect(filesApi.deleteFiles).toHaveBeenCalledOnce());
     });
 
+    it('does not re-run a My files search after browsing another section', async () => {
+      vi.mocked(filesApi.deleteFiles).mockResolvedValue({
+        results: [{ path: 'reports/old.pdf', success: true }],
+      });
+      const countRecursiveCalls = (): number =>
+        vi
+          .mocked(filesApi.listFiles)
+          .mock.calls.filter(([query]) => query.recursive === true).length;
+      const { result } = renderSections();
+      await waitForSettled(result);
+      act(() => result.current.onSearchFiles('/My files', 'reports'));
+      await waitFor(() => expect(result.current.searchResults).not.toBeNull());
+      act(() => result.current.onPathChange('/Organization'));
+      await waitFor(() =>
+        expect(result.current.sectionTab).toBe(
+          DialFileManagerTabs.Organization,
+        ),
+      );
+      const callsBefore = countRecursiveCalls();
+
+      act(() =>
+        result.current.onDeleteFiles(
+          [
+            {
+              sourceUrl: '/My files/reports/old.pdf',
+              nodeType: DialFileNodeType.ITEM,
+            },
+          ],
+          '/My files/reports',
+        ),
+      );
+      await waitFor(() => expect(filesApi.deleteFiles).toHaveBeenCalledOnce());
+      await waitForSettled(result);
+
+      expect(countRecursiveCalls()).toBe(callsBefore);
+    });
+
     it('splits a delete spanning two sections into one request per section', async () => {
       vi.mocked(filesApi.deleteFiles).mockResolvedValue({ results: [] });
       const { result } = renderSections();

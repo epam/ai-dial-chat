@@ -1319,7 +1319,7 @@ describe('OverlayContext', () => {
             setSystemPrompt: vi.fn(),
             setTemperature: vi.fn(),
           },
-          'brand-new-conv',
+          'bkt/gpt-4o__My%20chat__u',
         );
       });
 
@@ -1337,7 +1337,10 @@ describe('OverlayContext', () => {
           }
         ).payload;
         expect(conversations).toHaveLength(1);
-        expect(conversations[0].id).toBe('brand-new-conv');
+        /* The list's id shape, the one createConversation reports too. */
+        expect(conversations[0].id).toBe(
+          'conversations/bkt/gpt-4o__My%20chat__u',
+        );
       });
     });
 

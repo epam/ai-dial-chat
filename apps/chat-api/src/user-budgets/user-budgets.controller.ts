@@ -43,9 +43,11 @@ export class UserBudgetsController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({
     operationId: 'putUserDefaultBudget',
+    deprecated: true,
     summary: "Set or clear the signed-in user's default budget",
     description:
-      'Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. ' +
+      'Deprecated: Chat no longer calls it (its Chats budget is `chat.budget` of the user config); ' +
+      'it stays for other hosts. Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. ' +
       "DIAL Core charges the default when a call names no budget and the default lies in the call's " +
       'cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its ' +
       "message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session " +

@@ -14,9 +14,14 @@ import {
   GhostIconButton,
   LinkButton,
   LiveRegion,
-  Spinner,
+  SkeletonListRows,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { IconDotsVertical } from '@tabler/icons-react';
+import {
+  IconDotsVertical,
+  IconPencilMinus,
+  IconTrashX,
+} from '@tabler/icons-react';
 import { type FC, memo, useId, useMemo, useState } from 'react';
 import type {
   ProjectConversationListItem,
@@ -25,11 +30,14 @@ import type {
 } from '../../models/project-conversation-list-props';
 import styles from './ProjectConversationList.module.scss';
 
+const SKELETON_ROW_COUNT = 3;
+
 interface RowProps {
   item: ProjectConversationListItem;
   labels: ProjectConversationListLabels;
   rowTitleClassName: string;
   unreadRowTitleClassName: string;
+  lastUsedClassName: string;
   onOpen: (id: string) => void;
   onRename?: (id: string) => void;
   onDelete?: (id: string) => void;
@@ -40,13 +48,16 @@ const ConversationRow: FC<RowProps> = ({
   labels,
   rowTitleClassName,
   unreadRowTitleClassName,
+  lastUsedClassName,
   onOpen,
   onRename,
   onDelete,
 }) => {
   const unreadId = useId();
+  const lastUsedId = useId();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const isUnread = item.isUnread === true;
+  const hasLastUsedText = Boolean(item.lastUsedText);
   const menuItems = useMemo<DropdownItem[]>(
     () => [
       ...(onRename
@@ -54,6 +65,13 @@ const ConversationRow: FC<RowProps> = ({
             {
               key: 'rename',
               label: labels.renameLabel,
+              icon: (
+                <IconPencilMinus
+                  size={DIAL_ICON_SIZE.SM}
+                  aria-hidden
+                  stroke={DIAL_KIT_ICON_STROKE}
+                />
+              ),
               onClick: () => onRename(item.id),
             },
           ]
@@ -63,6 +81,13 @@ const ConversationRow: FC<RowProps> = ({
             {
               key: 'delete',
               label: labels.deleteLabel,
+              icon: (
+                <IconTrashX
+                  size={DIAL_ICON_SIZE.SM}
+                  aria-hidden
+                  stroke={DIAL_KIT_ICON_STROKE}
+                />
+              ),
               danger: true,
               onClick: () => onDelete(item.id),
             },
@@ -75,14 +100,21 @@ const ConversationRow: FC<RowProps> = ({
   return (
     <li
       className={mergeClasses(
-        'group/row flex min-w-0 items-center gap-1 rounded-xl',
+        'group/row relative flex min-w-0 items-center gap-1 rounded-xl',
         styles.row,
       )}
     >
       <button
         type="button"
         aria-label={labels.openLabel(item.title, item.authorName)}
-        aria-describedby={isUnread ? unreadId : undefined}
+        aria-describedby={
+          [
+            isUnread ? unreadId : undefined,
+            hasLastUsedText ? lastUsedId : undefined,
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-3 text-start focus-visible:outline-2 focus-visible:-outline-offset-2"
         onClick={() => onOpen(item.id)}
       >
@@ -122,6 +154,22 @@ const ConversationRow: FC<RowProps> = ({
               />
             </span>
           ))}
+        {hasLastUsedText && (
+          <span
+            id={lastUsedId}
+            className={mergeClasses(
+              'ms-1 hidden shrink-0 whitespace-nowrap desktop:inline',
+              lastUsedClassName,
+              styles.lastUsed,
+              menuItems.length > 0 &&
+                (isMenuOpen
+                  ? 'desktop:invisible'
+                  : 'desktop:group-focus-within/row:invisible desktop:group-hover/row:invisible'),
+            )}
+          >
+            {item.lastUsedText}
+          </span>
+        )}
       </button>
       {isUnread && (
         <span id={unreadId} className="sr-only">
@@ -129,31 +177,38 @@ const ConversationRow: FC<RowProps> = ({
         </span>
       )}
       {menuItems.length > 0 && (
-        <ActionMenu
-          items={menuItems}
-          title={labels.moreActionsLabel(item.title)}
-          closeLabel={labels.closeLabel}
-          placement="bottom-end"
-          onOpenChange={setIsMenuOpen}
+        <div
+          className={mergeClasses(
+            'me-2 flex shrink-0 items-center',
+            hasLastUsedText &&
+              'desktop:absolute desktop:inset-y-0 desktop:inset-e-0',
+          )}
         >
-          {/* On desktop the trigger shows on hover, focus or while its menu is open; touch screens have no hover, so it always shows there. */}
-          <GhostIconButton
-            aria-label={labels.moreActionsLabel(item.title)}
-            size={ElementSize.Small}
-            className={mergeClasses(
-              'me-2 shrink-0',
-              !isMenuOpen &&
-                'desktop:opacity-0 desktop:group-focus-within/row:opacity-100 desktop:group-hover/row:opacity-100',
-            )}
-            icon={
-              <IconDotsVertical
-                aria-hidden
-                size={DIAL_ICON_SIZE.SM}
-                stroke={DIAL_KIT_ICON_STROKE}
-              />
-            }
-          />
-        </ActionMenu>
+          <ActionMenu
+            items={menuItems}
+            title={labels.moreActionsLabel(item.title)}
+            closeLabel={labels.closeLabel}
+            placement="bottom-end"
+            onOpenChange={setIsMenuOpen}
+          >
+            <GhostIconButton
+              aria-label={labels.moreActionsLabel(item.title)}
+              size={ElementSize.Small}
+              className={mergeClasses(
+                'shrink-0',
+                !isMenuOpen &&
+                  'desktop:opacity-0 desktop:group-focus-within/row:opacity-100 desktop:group-hover/row:opacity-100',
+              )}
+              icon={
+                <IconDotsVertical
+                  aria-hidden
+                  size={DIAL_ICON_SIZE.SM}
+                  stroke={DIAL_KIT_ICON_STROKE}
+                />
+              }
+            />
+          </ActionMenu>
+        </div>
       )}
     </li>
   );
@@ -168,6 +223,7 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
   isLoadingMore = false,
   onLoadMore,
   isEmptyStateShown = true,
+  isEmptyHeadingShown = false,
   onOpen,
   onRename,
   onDelete,
@@ -180,30 +236,36 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
   const rowTitleClassName = typography?.rowTitleClassName ?? 'dial-body-text';
   const unreadRowTitleClassName =
     typography?.unreadRowTitleClassName ?? 'dial-body-semi-text';
+  const lastUsedClassName = typography?.lastUsedClassName ?? 'dial-body-text';
   const cssVars = useMemo(
     () =>
       buildCssVars({
+        '--pcl-row-bg': colors?.rowBackground,
         '--pcl-read-dot': colors?.readDot,
         '--pcl-unread-dot': colors?.unreadDot,
         '--pcl-row-hover': colors?.rowHoverBackground,
+        '--pcl-last-used-text': colors?.lastUsedText,
       }),
-    [colors?.readDot, colors?.unreadDot, colors?.rowHoverBackground],
+    [
+      colors?.rowBackground,
+      colors?.readDot,
+      colors?.unreadDot,
+      colors?.rowHoverBackground,
+      colors?.lastUsedText,
+    ],
   );
   const messageClassName = typography?.messageClassName ?? 'dial-small-text';
-  /* The design shows only the empty state, with no Chats heading, while the project has no chats. */
-  const isEmpty = !isLoading && !hasError && items.length === 0;
+  const {
+    showPlaceholder,
+    showSkeleton,
+    showContent,
+    placeholderClassName,
+    contentClassName,
+  } = useSkeletonTiming(isLoading, { crossfade: true });
+  const isEmpty = showContent && !hasError && items.length === 0;
+  const showHeading = !isEmpty || isEmptyHeadingShown;
 
   const renderBody = () => {
-    if (isLoading) {
-      return (
-        <div className="flex justify-center py-6">
-          {/* The kit spinner is a status of its own; the section's live region carries the localized text instead. */}
-          <span aria-hidden>
-            <Spinner />
-          </span>
-        </div>
-      );
-    }
     if (hasError) {
       return (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -234,6 +296,7 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
               labels={labels}
               rowTitleClassName={rowTitleClassName}
               unreadRowTitleClassName={unreadRowTitleClassName}
+              lastUsedClassName={lastUsedClassName}
               onOpen={onOpen}
               onRename={onRename}
               onDelete={onDelete}
@@ -253,7 +316,7 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
   };
 
   const renderStatus = () => {
-    if (isLoading) return labels.loadingLabel;
+    if (!showContent) return null;
     if (hasError) return labels.errorLabel;
     if (isEmpty) {
       return (
@@ -270,19 +333,37 @@ const ProjectConversationListComponent: FC<ProjectConversationListProps> = ({
 
   return (
     <section
-      aria-labelledby={isEmpty ? undefined : headingId}
-      aria-label={isEmpty ? labels.title : undefined}
+      aria-labelledby={showHeading ? headingId : undefined}
+      aria-label={showHeading ? undefined : labels.title}
       className="flex min-w-0 flex-col gap-2 pt-3"
       style={cssVars}
     >
-      {!isEmpty && (
+      {showHeading && (
         <h2 id={headingId} className={mergeClasses('m-0', titleClassName)}>
           {labels.title}
         </h2>
       )}
       {/* Mounted across loading, error and empty so each state is announced when it replaces the previous one. */}
       <LiveRegion visuallyHidden>{renderStatus()}</LiveRegion>
-      {renderBody()}
+      <div className="relative min-w-0">
+        {showPlaceholder && (
+          <SkeletonListRows
+            rowCount={SKELETON_ROW_COUNT}
+            className={mergeClasses('p-3', placeholderClassName)}
+            label={showSkeleton ? labels.loadingLabel : undefined}
+          />
+        )}
+        {showContent && (
+          <div
+            className={mergeClasses(
+              'flex min-w-0 flex-col gap-2',
+              contentClassName,
+            )}
+          >
+            {renderBody()}
+          </div>
+        )}
+      </div>
     </section>
   );
 };

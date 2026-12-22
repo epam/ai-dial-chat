@@ -43,7 +43,7 @@ Page shell: header with title/subtitle and an optional create action (the header
 
 The sort control is an icon-only button (`SortMenuButton` from `@epam/ai-dial-chat-shared`) named and tooltipped by `labels.sortLabel`, whichever option is applied; `sortIcon` replaces its glyph and `styles.colors.sortButtonText` colours it (fallback `--text-secondary`). Inside the menu each option is a `menuitemradio` whose `aria-checked` marks the sort currently in effect, with a trailing check carrying the same meaning visually; picking one reports through `onSortChange` and closes the menu. The lib never sorts `items` — it renders them in the order it receives them.
 
-`banner` renders between the toolbar and the content region, in every content-region state (loading, error, empty, populated), inside a wrapper capped to the card grid's `maxWidth` (`gridLayout?.maxWidth`, default `SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH` = `'1180px'`) so the banner stays aligned with the cards; pass no `banner` while it would render nothing visible, so the hidden slot adds no gap between the toolbar and the content. It is opaque `ReactNode` content — the host app decides what it contains (e.g. a status notice); the lib attaches no behavior or styling to it beyond layout placement.
+`banner` renders between the toolbar and the content region, in every content-region state (loading, error, empty, populated), inside a wrapper capped to the card grid's `maxWidth` (`gridLayout?.maxWidth`, default `SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH` = `'1600px'`) so the banner stays aligned with the cards; pass no `banner` while it would render nothing visible, so the hidden slot adds no gap between the toolbar and the content. It is opaque `ReactNode` content — the host app decides what it contains (e.g. a status notice); the lib attaches no behavior or styling to it beyond layout placement.
 
 The create button collapses to an icon-only 40px circle below 1280px. With no `onCreateClick` callback the header renders no create button at all.
 
@@ -213,6 +213,24 @@ const options: ScheduledTaskTimezoneOption[] = [
 />;
 ```
 
+#### Budget
+
+`ScheduledTaskCreateFormValues.budget` is the budget the task runs on: a budget id, or `null`/`undefined` for Default. Pass the optional `budget` prop (`ScheduledTaskCreateFormBudget`) to show the Budget field in the Details column after the schedule fields; without it the field is hidden and the host owns the budget. The lib knows nothing of DIAL Core or the BFF: the host passes ready options.
+
+| Field           | Type                                   | Meaning                                                                                                                                                                                                                      |
+| --------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `options`       | `ScheduledTaskBudgetOption[]`          | The budgets the user holds, in the order listed after the Default option. Each has `id`, `title`, `costObject` and an `iconTint` pair.                                                                                       |
+| `defaultBudget` | `ScheduledTaskBudgetOption` (optional) | The budget the Default option stands for. Without it the Default option reads `labels.defaultOptionNone`.                                                                                                                    |
+| `isReadOnly`    | `boolean` (optional, `false`)          | Show the form's `budget` value as text under the label instead of a selector, for a user who holds one budget: the held option it names, else its raw id, else the Default wording for `null`.                               |
+| `isLoading`     | `boolean` (optional, `false`)          | Draw a placeholder bar in the field slot, timed by the kit's `useSkeletonTiming`, while the host is still preparing the budgets and the Default option (also for a read-only group, whose Default wording is not final yet). |
+| `labels`        | `ScheduledTaskBudgetLabels`            | `label` (`'Budget'`), `defaultOptionPrefix` (`'Default ('`), `defaultOptionSuffix` (`')'`), `defaultOptionNone` (`'Default'`), `loadingLabel` (`'Loading budgets'`).                                                         |
+| `colors`        | `ScheduledTaskBudgetColors`            | `title`, `costObject` and `neutralIcon` colors, set as the `--bol-*` custom properties of `BudgetOptionLabel`.                                                                                                               |
+| `classNames`    | `ScheduledTaskBudgetClassNames`        | `titleClassName`, `costObjectClassName` (both inherit by default) and `readOnlyValueClassName` (`'dial-small-text'`).                                                                                                        |
+
+The selector is the kit 2.0 `Select`. Its first option is Default: a neutral outline package icon, then the prefix, the default budget's title, its cost object in secondary text and the suffix, so a host that translated "Default ({{name}})" cuts the sentence around its placeholder and translators keep the word order. The other options lead with a tinted package icon. Picking Default reports `onFieldChange('budget', null)`, picking a budget reports its id. A `values.budget` that is not among `options` (a budget the user no longer holds) is shown as its raw id and is not offered, in the selector and in the read-only state alike. While `isLoading` the label stays real, a skeleton bar announced with `labels.loadingLabel` stands in for the selector, and the other fields stay usable. `errors.budget` shows under the selector, and a changed budget counts as an unsaved change. Icons are not mirrored in RTL.
+
+The details view takes the matching `budget` prop (`ScheduledTaskBudgetDisplay`: `title`, optional `costObject`, `icon` as a `BudgetOptionIcon`, `iconTint`, `prefix`, `suffix`) and `budgetColors`, and renders a "Budget" row (`labels.budgetLabel`, default `'Budget'`) after Repeats; omit `budget` to hide the row. The Details skeleton holds 4 placeholder fields, or 5 when the host passes `showBudgetRow` (default `false`): pass it as soon as the host knows the row will exist, which is before the task loads.
+
 ### ScheduledTaskTimezoneField
 
 A "Change timezone" link (with the selected zone written beside it unless `isSummaryShown` is `false`) that opens a searchable, grouped list of zones: a popover on desktop, a bottom sheet under `useIsPhone`. The host passes already-sorted `options` (the list is rendered in the order given, with `browserTimezoneId` repeated first under "Your time zone"), the selected `value`, and `onChange(timezoneId)`. Typing filters by substring against each option's `searchTerms` and highlights the match in the offset, identifier and abbreviation; with a query the two group headings give way to one flat list, the result count is announced through a live region, and an empty result shows an announced empty state. Arrow keys move between rows, Enter selects, and Escape closes and returns focus to the link. A row reads `GMT+01:00  Europe/Berlin • CET`; the bullet and abbreviation are omitted when `abbreviation` is not set. The lib builds no zone list itself — `getTimezoneOptions` in `@epam/ai-dial-chat-hooks` does.
@@ -247,8 +265,8 @@ the actions wrap. The back arrow mirrors in RTL, while the Start now play icon
 does not.
 
 While `isLoading` is `true` the view shows a skeleton instead of the task's
-own data: a title bar in both title copies, four label-and-value placeholder
-fields in Details, and a label with paragraph lines in Configuration, each in
+own data: a title bar in both title copies, five label-and-value placeholder
+fields in Details (the fifth stands for the budget row), and a label with paragraph lines in Configuration, each in
 the slot its content takes, and each crossfading into its content when the task
 arrives. The back control, section titles, the mobile tab
 row and the History panel stay rendered; the header actions whose callbacks are
@@ -838,8 +856,8 @@ Do not import builder source styles: compiling a module as plain CSS loses
 the class names used by the published JavaScript.
 
 - `gridLayout` (or CardGrid's `layout`) supports `maxColumns` (3),
-  `minCardWidth` (320px), `maxWidth` (`SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH`,
-  1180px), `gap` (20px) and
+  `minCardWidth` (372px), `maxWidth` (`SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH`,
+  1600px, which also caps the page column around the heading, toolbar and banner; the column's inline padding sits inside that cap, as on Catalog and Projects), `gap` (20px) and
   `cardHeight` (232px). Columns respond to the available container width;
   skeletons inherit the same height. `cardHeight` applies from the desktop
   breakpoint (1280px) up; below it cards and skeletons size to their content,

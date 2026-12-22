@@ -9,9 +9,11 @@ const budget = (id: string) =>
 const response = (
   defaultBudget: string | null | undefined,
   ids = ['PRJ/team-a', 'ORG/personal'],
+  costObject?: string,
 ): UserBudgetsResponseDto =>
   ({
     defaultBudget,
+    ...(costObject == null ? {} : { costObject }),
     budgetMandatory: true,
     autoBudgetSelection: false,
     budgets: ids.map(budget),
@@ -19,15 +21,13 @@ const response = (
 
 describe('useUserBudgets', () => {
   const getUserBudgets = vi.fn();
-  const putUserDefaultBudget = vi.fn();
-  const render = () =>
-    renderHook(() => useUserBudgets({ getUserBudgets, putUserDefaultBudget }));
+  const render = () => renderHook(() => useUserBudgets({ getUserBudgets }));
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('loads the list and the pick on mount', async () => {
+  it('loads the list and the DIAL Core default on mount', async () => {
     getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
 
     const { result } = render();
@@ -35,7 +35,7 @@ describe('useUserBudgets', () => {
     expect(result.current.budgets).toEqual([]);
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.selectedBudget).toBe('PRJ/team-a');
+    expect(result.current.defaultBudget).toBe('PRJ/team-a');
     expect(result.current.budgets.map((entry) => entry.budget)).toEqual([
       'PRJ/team-a',
       'ORG/personal',
@@ -44,14 +44,14 @@ describe('useUserBudgets', () => {
   });
 
   it.each([null, undefined])(
-    'reads a %s default as no pick',
+    'reads a %s default as none',
     async (defaultBudget) => {
       getUserBudgets.mockResolvedValue(response(defaultBudget));
 
       const { result } = render();
 
       await waitFor(() => expect(result.current.isLoading).toBe(false));
-      expect(result.current.selectedBudget).toBeNull();
+      expect(result.current.defaultBudget).toBeNull();
       expect(result.current.budgets).toHaveLength(2);
     },
   );
@@ -63,7 +63,7 @@ describe('useUserBudgets', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.budgets).toEqual([]);
-    expect(result.current.selectedBudget).toBeNull();
+    expect(result.current.defaultBudget).toBeNull();
     expect(result.current.budgetMandatory).toBe(false);
   });
 
@@ -77,11 +77,116 @@ describe('useUserBudgets', () => {
     await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    expect(result.current.selectedBudget).toBe('PRJ/team-a');
+    expect(result.current.defaultBudget).toBe('PRJ/team-a');
     expect(result.current.budgets).toHaveLength(2);
   });
 
-  it('picks up a changed pick on reload', async () => {
+  describe('load state', () => {
+    it('reports a loaded first read with no error', async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+
+      const { result } = render();
+      expect(result.current.hasLoaded).toBe(false);
+      expect(result.current.loadError).toBeUndefined();
+
+      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+      expect(result.current.loadError).toBeUndefined();
+    });
+
+    it('reports a failed first read: not loaded, error set, list empty', async () => {
+      const failure = new Error('503');
+      getUserBudgets.mockRejectedValue(failure);
+
+      const { result } = render();
+
+      await waitFor(() => expect(result.current.loadError).toBe(failure));
+      expect(result.current.hasLoaded).toBe(false);
+      expect(result.current.budgets).toEqual([]);
+    });
+
+    it('wraps a rejection that is not an Error', async () => {
+      getUserBudgets.mockRejectedValue('boom');
+
+      const { result } = render();
+
+      await waitFor(() => expect(result.current.loadError).toBeDefined());
+      expect(result.current.loadError).toBeInstanceOf(Error);
+      expect(result.current.loadError?.message).toBe('boom');
+    });
+
+    it('keeps the list and hasLoaded when a reload fails, and sets the error', async () => {
+      getUserBudgets.mockResolvedValueOnce(response('PRJ/team-a'));
+      const { result } = render();
+      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+
+      const failure = new Error('503');
+      getUserBudgets.mockRejectedValueOnce(failure);
+      act(() => result.current.reload());
+
+      await waitFor(() => expect(result.current.loadError).toBe(failure));
+      expect(result.current.hasLoaded).toBe(true);
+      expect(result.current.budgets).toHaveLength(2);
+      expect(result.current.defaultBudget).toBe('PRJ/team-a');
+    });
+
+    it('keeps the error while the next read is in flight and clears it when that read succeeds', async () => {
+      const failure = new Error('503');
+      getUserBudgets.mockRejectedValueOnce(failure);
+      const { result } = render();
+      await waitFor(() => expect(result.current.loadError).toBe(failure));
+
+      let resolveRead: (value: UserBudgetsResponseDto) => void = () =>
+        undefined;
+      getUserBudgets.mockImplementationOnce(
+        () => new Promise((resolve) => (resolveRead = resolve)),
+      );
+      act(() => result.current.reload());
+
+      await waitFor(() => expect(result.current.isLoading).toBe(true));
+      expect(result.current.loadError).toBe(failure);
+
+      await act(async () => resolveRead(response('PRJ/team-a')));
+
+      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+      expect(result.current.loadError).toBeUndefined();
+    });
+
+    it('replaces the error with a new one when the next read fails too', async () => {
+      const first = new Error('503');
+      const second = new Error('502');
+      getUserBudgets.mockRejectedValueOnce(first);
+      const { result } = render();
+      await waitFor(() => expect(result.current.loadError).toBe(first));
+
+      getUserBudgets.mockRejectedValueOnce(second);
+      act(() => result.current.reload());
+
+      await waitFor(() => expect(result.current.loadError).toBe(second));
+      expect(result.current.hasLoaded).toBe(false);
+    });
+
+    it('forwards the costObject of the response', async () => {
+      getUserBudgets.mockResolvedValue(
+        response('PRJ/team-a', undefined, 'ORG'),
+      );
+
+      const { result } = render();
+      expect(result.current.costObject).toBeUndefined();
+
+      await waitFor(() => expect(result.current.costObject).toBe('ORG'));
+    });
+
+    it('leaves costObject undefined when the response omits it', async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+
+      const { result } = render();
+
+      await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+      expect(result.current.costObject).toBeUndefined();
+    });
+  });
+
+  it('picks up a changed default on reload', async () => {
     getUserBudgets.mockResolvedValueOnce(response('PRJ/team-a'));
     const { result } = render();
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -89,7 +194,7 @@ describe('useUserBudgets', () => {
     getUserBudgets.mockResolvedValueOnce(response(null));
     act(() => result.current.reload());
 
-    await waitFor(() => expect(result.current.selectedBudget).toBeNull());
+    await waitFor(() => expect(result.current.defaultBudget).toBeNull());
   });
 
   it('ignores a slow older read once a newer one was started', async () => {
@@ -102,11 +207,11 @@ describe('useUserBudgets', () => {
 
     act(() => result.current.reload());
     await waitFor(() =>
-      expect(result.current.selectedBudget).toBe('ORG/personal'),
+      expect(result.current.defaultBudget).toBe('ORG/personal'),
     );
     await act(async () => resolveFirst(response('PRJ/team-a')));
 
-    expect(result.current.selectedBudget).toBe('ORG/personal');
+    expect(result.current.defaultBudget).toBe('ORG/personal');
   });
 
   describe('generation reports', () => {
@@ -199,35 +304,66 @@ describe('useUserBudgets', () => {
 
     await act(async () => resolveLoad(response('PRJ/team-a')));
 
-    expect(result.current.selectedBudget).toBeNull();
+    expect(result.current.defaultBudget).toBeNull();
   });
+  describe('deprecated 1.4.19 members', () => {
+    it('keeps selectedBudget equal to defaultBudget', async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+      const { result } = render();
 
-  it('saves the pick, shows the stored value and reloads', async () => {
-    getUserBudgets
-      .mockResolvedValueOnce(response(null))
-      .mockResolvedValueOnce(response('ORG/personal'));
-    putUserDefaultBudget.mockResolvedValue({ budget: 'ORG/personal' });
-    const { result } = render();
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.selectedBudget).toBeNull();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    await act(() => result.current.saveDefaultBudget('ORG/personal'));
+      expect(result.current.selectedBudget).toBe('PRJ/team-a');
+      expect(result.current.selectedBudget).toBe(result.current.defaultBudget);
+    });
 
-    expect(putUserDefaultBudget).toHaveBeenCalledWith('ORG/personal');
-    expect(result.current.selectedBudget).toBe('ORG/personal');
-    await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
-  });
+    it('saves the pick through putUserDefaultBudget, shows the stored value and reloads', async () => {
+      const putUserDefaultBudget = vi
+        .fn()
+        .mockResolvedValue({ budget: 'ORG/personal' });
+      getUserBudgets
+        .mockResolvedValueOnce(response(null))
+        .mockResolvedValueOnce(response('ORG/personal'));
+      const { result } = renderHook(() =>
+        useUserBudgets({ getUserBudgets, putUserDefaultBudget }),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-  it('rejects and keeps the state when the save fails', async () => {
-    getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
-    putUserDefaultBudget.mockRejectedValue(new Error('400'));
-    const { result } = render();
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+      await act(() => result.current.saveDefaultBudget('ORG/personal'));
 
-    await expect(
-      act(() => result.current.saveDefaultBudget('ORG/personal')),
-    ).rejects.toThrow('400');
+      expect(putUserDefaultBudget).toHaveBeenCalledWith('ORG/personal');
+      expect(result.current.defaultBudget).toBe('ORG/personal');
+      expect(result.current.selectedBudget).toBe('ORG/personal');
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+    });
 
-    expect(result.current.selectedBudget).toBe('PRJ/team-a');
-    expect(getUserBudgets).toHaveBeenCalledTimes(1);
+    it('rejects and keeps the state when the save fails', async () => {
+      const putUserDefaultBudget = vi.fn().mockRejectedValue(new Error('400'));
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+      const { result } = renderHook(() =>
+        useUserBudgets({ getUserBudgets, putUserDefaultBudget }),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await expect(
+        act(() => result.current.saveDefaultBudget('ORG/personal')),
+      ).rejects.toThrow('400');
+
+      expect(result.current.selectedBudget).toBe('PRJ/team-a');
+      expect(getUserBudgets).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects saveDefaultBudget when the host passes no putUserDefaultBudget', async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+      const { result } = render();
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await expect(
+        act(() => result.current.saveDefaultBudget('ORG/personal')),
+      ).rejects.toThrow('putUserDefaultBudget');
+
+      expect(result.current.defaultBudget).toBe('PRJ/team-a');
+    });
   });
 });

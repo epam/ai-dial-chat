@@ -1824,185 +1824,65 @@
         "tags": ["user-config"]
       }
     },
-    "/api/v1/user/usage/history": {
-      "get": {
-        "description": "Returns the signed-in user's spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308); without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
-        "operationId": "getUserUsageHistory",
-        "parameters": [
-          {
-            "name": "period",
-            "required": true,
-            "in": "query",
-            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time.",
-            "schema": {
-              "example": "month",
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/UsageHistoryPeriod"
-                }
-              ]
-            }
-          },
-          {
-            "name": "costObject",
-            "required": false,
-            "in": "query",
-            "description": "Cost object of the budget to narrow the history to, as `costObject` of a `budgets` entry of `GET /user/limits`. Requires `policy`.",
-            "schema": {
-              "maxLength": 1024,
-              "example": "engineering",
-              "type": "string"
-            }
-          },
-          {
-            "name": "policy",
-            "required": false,
-            "in": "query",
-            "description": "Policy of the budget to narrow the history to, as `policy` of a `budgets` entry of `GET /user/limits`. Requires `costObject`.",
-            "schema": {
-              "maxLength": 1024,
-              "example": "policies/company/pro",
-              "type": "string"
+    "/api/v1/user-config/budgets": {
+      "patch": {
+        "description": "Changes `chat.budget` and/or `scheduler.budget` of the user config and nothing else. A string sets the value and must be a budget the caller holds; `null` removes it; an omitted field is left unchanged. DIAL Core's own default budget is not touched. Answers both stored values.",
+        "operationId": "updateUserConfigBudgets",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBudgetsDto"
+              }
             }
           }
-        ],
+        },
         "responses": {
           "200": {
-            "description": "Usage history (`available: true`), or why it is not available (`available: false` with `reason`)",
+            "description": "Both stored budgets after the write",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserUsageHistoryResponseDto"
+                  "$ref": "#/components/schemas/UpdateBudgetsResponseDto"
                 }
               }
             }
           },
           "400": {
-            "description": "Missing or unknown `period`, only one of `costObject` and `policy`, an empty or over-long one, or an unexpected query parameter"
+            "description": "Malformed body, or a budget the caller does not hold (code budgetNotHeld, field chat or scheduler)"
           },
           "401": {
-            "description": "Not authenticated — valid session cookie required"
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "The request failed CSRF validation"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core returned a server error or an unexpected response"
+          },
+          "503": {
+            "description": "DIAL Core is unreachable or timed out"
           }
         },
-        "summary": "Get the caller's own usage history for the current UTC day, week or month",
-        "tags": ["user"]
-      }
-    },
-    "/api/v1/user/usage/totals": {
-      "get": {
-        "description": "Returns the signed-in user's spend and request count from DIAL Analytics (ADAS) across all of their budgets, for the current UTC day, ISO week (Monday start) or month from its start to the request time (`current`), and for the previous day, week or month over the same elapsed time, cut at its own end (`previous`): on 20 October, 1–20 October and 1–20 September; on 31 March, all of February. Only model calls a budget paid for count (`budget_outcome` `paid`, as DIAL Core logs the charged budget, ai-dial-core#2308), each at its own price, so calls charged to no budget and rows written before Core logged the budget are not counted. Without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and both queries keep only the caller's own rows (`user_hash = caller.user_hash`). When ADAS cannot answer, or either window fails, the response is still `200`, with `available: false` and a `reason`. Not cached.",
-        "operationId": "getUserUsageTotals",
-        "parameters": [
-          {
-            "name": "period",
-            "required": true,
-            "in": "query",
-            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time, compared with the previous day, week or month over the same elapsed time.",
-            "schema": {
-              "example": "month",
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/UsageHistoryPeriod"
-                }
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Spend totals of both windows (`available: true`), or why they are not available (`available: false` with `reason`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserUsageTotalsResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Missing, repeated or unknown `period`, or another query parameter"
-          },
-          "401": {
-            "description": "Not authenticated — valid session cookie required"
-          }
-        },
-        "summary": "Get the caller's budget-paid spend for the current UTC period and the same time of the previous one",
-        "tags": ["user"]
-      }
-    },
-    "/api/v1/user/usage/sessions": {
-      "get": {
-        "description": "Returns the signed-in user's sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client's own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
-        "operationId": "getUserUsageSessions",
-        "parameters": [
-          {
-            "name": "period",
-            "required": false,
-            "in": "query",
-            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time. Required unless `date` is given; cannot be combined with `date`.",
-            "schema": {
-              "example": "week",
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/UsageHistoryPeriod"
-                }
-              ]
-            }
-          },
-          {
-            "name": "date",
-            "required": false,
-            "in": "query",
-            "description": "One UTC calendar date, `YYYY-MM-DD`, from the first day of the previous UTC month through the current UTC date: the window runs from its 00:00:00.000Z to the next one, or to the request time for the current date, and every figure counts only that date. Cannot be combined with `period`.",
-            "schema": {
-              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-              "example": "2026-12-09",
-              "type": "string"
-            }
-          },
-          {
-            "name": "costObject",
-            "required": false,
-            "in": "query",
-            "description": "Cost object of the budget to narrow the sessions to, as `costObject` of a `budgets` entry of `GET /user/limits`. Requires `policy`.",
-            "schema": {
-              "maxLength": 1024,
-              "example": "engineering",
-              "type": "string"
-            }
-          },
-          {
-            "name": "policy",
-            "required": false,
-            "in": "query",
-            "description": "Policy of the budget to narrow the sessions to, as `policy` of a `budgets` entry of `GET /user/limits`. Requires `costObject`.",
-            "schema": {
-              "maxLength": 1024,
-              "example": "policies/company/pro",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Sessions (`available: true`), or why they are not available (`available: false` with `reason`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserUsageSessionsResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Neither or both of `period` and `date`; a repeated or unknown `period`; a repeated, malformed, impossible, future `date` or one before the first day of the previous UTC month; only one of `costObject` and `policy`, an empty or over-long one; or an unexpected query parameter"
-          },
-          "401": {
-            "description": "Not authenticated — valid session cookie required"
-          }
-        },
-        "summary": "Get the caller's own sessions for the current UTC day, week or month, or one UTC date",
-        "tags": ["user"]
+        "summary": "Set or clear the Chats budget and the Scheduled tasks default",
+        "tags": ["user-config"]
       }
     },
     "/api/v1/user/budgets": {
@@ -2061,7 +1941,8 @@
     },
     "/api/v1/user/budgets/default": {
       "put": {
-        "description": "Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call's cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session access token. Returns `{ \"budget\": null }` when the default is cleared.",
+        "deprecated": true,
+        "description": "Deprecated: Chat no longer calls it (its Chats budget is `chat.budget` of the user config); it stays for other hosts. Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call's cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session access token. Returns `{ \"budget\": null }` when the default is cleared.",
         "operationId": "putUserDefaultBudget",
         "parameters": [],
         "requestBody": {
@@ -2120,6 +2001,231 @@
           }
         },
         "summary": "Set or clear the signed-in user's default budget",
+        "tags": ["user"]
+      }
+    },
+    "/api/v1/user/usage/history": {
+      "get": {
+        "description": "Returns the signed-in user's spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time, or with `from` and `to` instead for a range of at most 31 UTC dates, both inclusive, from the first day of the previous UTC month through the current date: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308). With `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), it covers every call that budget paid for, whatever policy it had at the time. Without the budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
+        "operationId": "getUserUsageHistory",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time. Required unless `from` and `to` are given; cannot be combined with them.",
+            "schema": {
+              "example": "month",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/UsageHistoryPeriod"
+                }
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First UTC calendar date of a range, `YYYY-MM-DD`, inclusive: the window starts at its 00:00:00.000Z. Requires `to`. The range holds at most 31 dates, from the first day of the previous UTC month through the current UTC date. Cannot be combined with `period`.",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-11-27",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last UTC calendar date of a range, `YYYY-MM-DD`, inclusive, not before `from`: the window ends at the next 00:00:00.000Z, or at the request time for the current date. The `period.to` of the response is that instant, exclusive. Requires `from`. The range holds at most 31 dates, from the first day of the previous UTC month through the current UTC date. Cannot be combined with `period`.",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-03",
+              "type": "string"
+            }
+          },
+          {
+            "name": "costObject",
+            "required": false,
+            "in": "query",
+            "description": "Cost object of the budget to narrow the history to, as `costObject` of a `budgets` entry of `GET /user/limits`. Requires `policy`.",
+            "schema": {
+              "maxLength": 1024,
+              "example": "engineering",
+              "type": "string"
+            }
+          },
+          {
+            "name": "policy",
+            "required": false,
+            "in": "query",
+            "description": "Policy of the budget to narrow the history to, as `policy` of a `budgets` entry of `GET /user/limits`. Requires `costObject`.",
+            "schema": {
+              "maxLength": 1024,
+              "example": "policies/company/pro",
+              "type": "string"
+            }
+          },
+          {
+            "name": "budget",
+            "required": false,
+            "in": "query",
+            "description": "Instance id of the budget to narrow the history to, as `budget` of a `budgets` entry of `GET /user/budgets`. It stays the same when the assignment behind the budget is pointed at another policy, so the history keeps the calls made before the change. Cannot be combined with `costObject` or `policy`.",
+            "schema": {
+              "maxLength": 1024,
+              "example": "engineering/alice",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usage history (`available: true`), or why it is not available (`available: false` with `reason`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserUsageHistoryResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of `period` and the range; an unknown `period`; only one of `from` and `to`; a repeated, malformed or impossible date, `from` after `to`, `to` after the current UTC date, `from` before the first day of the previous UTC month, or more than 31 dates; only one of `costObject` and `policy`, `budget` with either of them, an empty or over-long one; or an unexpected query parameter. The messages name the parameters at fault"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          }
+        },
+        "summary": "Get the caller's own usage history for the current UTC day, week or month, or a range of UTC dates",
+        "tags": ["user"]
+      }
+    },
+    "/api/v1/user/usage/totals": {
+      "get": {
+        "description": "Returns the signed-in user's spend and request count from DIAL Analytics (ADAS) across all of their budgets, for the current UTC day, ISO week (Monday start) or month from its start to the request time (`current`), and for the previous day, week or month over the same elapsed time, cut at its own end (`previous`): on 20 October, 1–20 October and 1–20 September; on 31 March, all of February. Only model calls a budget paid for count (`budget_outcome` `paid`, as DIAL Core logs the charged budget, ai-dial-core#2308), each at its own price, so calls charged to no budget and rows written before Core logged the budget are not counted. Without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and both queries keep only the caller's own rows (`user_hash = caller.user_hash`). When ADAS cannot answer, or either window fails, the response is still `200`, with `available: false` and a `reason`. Not cached.",
+        "operationId": "getUserUsageTotals",
+        "parameters": [
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time, compared with the previous day, week or month over the same elapsed time.",
+            "schema": {
+              "example": "month",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/UsageHistoryPeriod"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Spend totals of both windows (`available: true`), or why they are not available (`available: false` with `reason`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserUsageTotalsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing, repeated or unknown `period`, or another query parameter"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          }
+        },
+        "summary": "Get the caller's budget-paid spend for the current UTC period and the same time of the previous one",
+        "tags": ["user"]
+      }
+    },
+    "/api/v1/user/usage/sessions": {
+      "get": {
+        "description": "Returns the signed-in user's sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client's own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for; with `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), whatever policy it had at the time. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
+        "operationId": "getUserUsageSessions",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time. Required unless `date` is given; cannot be combined with `date`.",
+            "schema": {
+              "example": "week",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/UsageHistoryPeriod"
+                }
+              ]
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "One UTC calendar date, `YYYY-MM-DD`, from the first day of the previous UTC month through the current UTC date: the window runs from its 00:00:00.000Z to the next one, or to the request time for the current date, and every figure counts only that date. Cannot be combined with `period`.",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "example": "2026-12-09",
+              "type": "string"
+            }
+          },
+          {
+            "name": "costObject",
+            "required": false,
+            "in": "query",
+            "description": "Cost object of the budget to narrow the sessions to, as `costObject` of a `budgets` entry of `GET /user/limits`. Requires `policy`.",
+            "schema": {
+              "maxLength": 1024,
+              "example": "engineering",
+              "type": "string"
+            }
+          },
+          {
+            "name": "policy",
+            "required": false,
+            "in": "query",
+            "description": "Policy of the budget to narrow the sessions to, as `policy` of a `budgets` entry of `GET /user/limits`. Requires `costObject`.",
+            "schema": {
+              "maxLength": 1024,
+              "example": "policies/company/pro",
+              "type": "string"
+            }
+          },
+          {
+            "name": "budget",
+            "required": false,
+            "in": "query",
+            "description": "Instance id of the budget to narrow the sessions to, as `budget` of a `budgets` entry of `GET /user/budgets`. It stays the same when the assignment behind the budget is pointed at another policy, so the sessions keep the calls made before the change. Cannot be combined with `costObject` or `policy`.",
+            "schema": {
+              "maxLength": 1024,
+              "example": "engineering/alice",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessions (`available: true`), or why they are not available (`available: false` with `reason`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserUsageSessionsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of `period` and `date`; a repeated or unknown `period`; a repeated, malformed, impossible, future `date` or one before the first day of the previous UTC month; only one of `costObject` and `policy`, `budget` with either of them, an empty or over-long one; or an unexpected query parameter"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          }
+        },
+        "summary": "Get the caller's own sessions for the current UTC day, week or month, or one UTC date",
         "tags": ["user"]
       }
     },
@@ -4255,7 +4361,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4314,7 +4420,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4383,7 +4489,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4452,7 +4558,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4580,7 +4686,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4651,7 +4757,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -4806,7 +4912,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5125,7 +5231,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5253,7 +5359,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5339,7 +5445,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5411,7 +5517,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -5476,7 +5582,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "Conversation path (uuid__name). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded): the listed id decoded once. May contain slashes.",
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
@@ -7909,7 +8015,7 @@
     },
     "/api/v1/share": {
       "post": {
-        "description": "Creates a share link for a DIAL Core resource (catalog entity — agent, application, skill, toolset, or model — conversation, or prompt) by proxying DIAL Core's resource-sharing API. Returns the share URL, access level, and expiry.",
+        "description": "Creates a share link for a DIAL Core resource (catalog entity — agent, application, skill, toolset, or model — conversation, or prompt) by proxying DIAL Core's resource-sharing API. Returns the share URL (with the shared item in its `item` query for an application only, and left out when the link would be too long for a login callback), access level, and expiry. For an application or a conversation the invitation also grants the item's first-level dependencies in the caller's own bucket with `READ` only, whatever the access level of the item, and the answer lists in `dependencies` what was shared and what was not. A dependency application of a conversation that no longer exists, or that DIAL Core refuses to share, is left out of the link and listed in `notShared` with the reason `unavailable`.",
         "operationId": "createShareLink",
         "parameters": [],
         "requestBody": {
@@ -7959,7 +8065,14 @@
             "description": "DIAL Core rejected the payload as too large"
           },
           "422": {
-            "description": "DIAL Core could not process the request"
+            "description": "Only for an application share: an application blocks the link and `resourceUrl` names it. `code: shareDependencyNotFound` when an application the shared item uses no longer exists, `code: shareDependencyRejected` when DIAL Core refuses to share one of them, `code: shareApplicationFileRejected` when DIAL Core refuses the shared application itself because its schema names a file that is public or belongs to another user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareDependencyErrorDto"
+                }
+              }
+            }
           },
           "429": {
             "description": "DIAL Core rate-limited the request"
@@ -7977,7 +8090,7 @@
     },
     "/api/v1/share/invitations/{invitationId}": {
       "get": {
-        "description": "Accepts a share invitation via DIAL Core, granting the authenticated user the invitation's access level, and returns the shared entity's identifier so the frontend can navigate to it.",
+        "description": "Accepts a share invitation via DIAL Core, granting the authenticated user the invitation's access level, and returns the shared entity's identifier so the frontend can navigate to it. When the invitation holds several resources, the optional `itemId` (the `item` of the share link) picks the item to return.",
         "operationId": "acceptInvitation",
         "parameters": [
           {
@@ -7988,6 +8101,16 @@
             "schema": {
               "pattern": "^[\\w-]+$",
               "example": "abc123",
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": false,
+            "in": "query",
+            "description": "Resource id of the item the link was created for (the `item` parameter of the share link). Used to pick the item when the invitation holds several resources. It is only compared with the invitation’s own resources, so a value that names none of them, is not a resource id at all, or is too long to have come from a share link is ignored and the item is chosen by kind. It never fails the request.",
+            "schema": {
+              "example": "applications/bucket-1/Helper__1.0.0",
               "type": "string"
             }
           }
@@ -8004,7 +8127,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid invitationId — or (`code: shareInvitationAcceptedUsersLimitReached`) the shared resource has already been accepted by its maximum number of users",
+            "description": "Validation error — invalid invitationId or itemId — or (`code: shareInvitationAcceptedUsersLimitReached`) the shared resource has already been accepted by its maximum number of users",
             "content": {
               "application/json": {
                 "schema": {
@@ -10461,13 +10584,13 @@
         "tags": ["scheduled-tasks"]
       },
       "post": {
-        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. Invalidates the scheduled tasks list cache on success.",
+        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. With `features.scheduledTaskBudgetsEnabled` on, the body `budget` (`null` follows the Scheduled tasks default) is stored in `properties.dial.budget`, and for an explicit budget also in the `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. With it off, the body `budget` is ignored and a valid `X-DIAL-BUDGET` request header is stored as the `X-DIAL-BUDGET` extra header. Invalidates the scheduled tasks list cache on success.",
         "operationId": "createScheduledTask",
         "parameters": [
           {
             "name": "X-DIAL-BUDGET",
             "in": "header",
-            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "description": "Read only while `features.scheduledTaskBudgetsEnabled` is off: the budget the user picked in Chat, stored as the task's `X-DIAL-BUDGET` extra header. Ignored while the flag is on, when the body `budget` is used instead. Two path elements, for example `PRJ/team-a`.",
             "required": false,
             "schema": {
               "type": "string",
@@ -10499,7 +10622,7 @@
             }
           },
           "400": {
-            "description": "Validation error — missing or invalid fields, or invalid X-DIAL-BUDGET header",
+            "description": "Validation error — missing or invalid fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10586,6 +10709,209 @@
           }
         },
         "summary": "Create a scheduled task",
+        "tags": ["scheduled-tasks"]
+      }
+    },
+    "/api/v1/scheduled-tasks/budgets/tasks": {
+      "get": {
+        "description": "Returns one entry per live schedule (not deleted, not finished) with its explicit budget, or `null` when it follows the Scheduled tasks default. A schedule that cannot be read fails the whole request; no partial list is returned. Not cached.",
+        "operationId": "listScheduledTaskBudgets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Task budgets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskBudgetListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DIAL Core rejected the request as invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "The scheduledTasksEnabled or scheduledTaskBudgetsEnabled feature is not enabled for this user"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DIAL Core could not process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "DIAL Core or DIAL Scheduler returned an error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured"
+          }
+        },
+        "summary": "List the budget of every live scheduled task",
+        "tags": ["scheduled-tasks"]
+      }
+    },
+    "/api/v1/scheduled-tasks/budgets": {
+      "put": {
+        "description": "Rewrites only the live schedules named in `tasks` with the given budget (`null` follows the Scheduled tasks default). Paused tasks stay paused; one that could not be paused again is in `updated` and `repauseFailed`. A partial failure answers 200 with the schedules in `failed`.",
+        "operationId": "saveScheduledTaskBudgets",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveScheduledTaskBudgetsRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save result with the per-task outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveScheduledTaskBudgetsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or a budget the caller does not hold (code budgetNotHeld)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "The scheduledTasksEnabled or scheduledTaskBudgetsEnabled feature is not enabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent (code scheduledTaskAdminConsentRequired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DIAL Core could not process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "DIAL Core or DIAL Scheduler returned an error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured"
+          }
+        },
+        "summary": "Save the budget of the named scheduled tasks",
         "tags": ["scheduled-tasks"]
       }
     },
@@ -10694,7 +11020,7 @@
         "tags": ["scheduled-tasks"]
       },
       "put": {
-        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. Invalidates the scheduled tasks list cache on success.",
+        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. With `features.scheduledTaskBudgetsEnabled` on, omitting `budget` keeps the stored budget; with it off, `budget` is ignored and a valid `X-DIAL-BUDGET` request header replaces the stored header (an update without it keeps the stored one). A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.",
         "operationId": "updateScheduledTask",
         "parameters": [
           {
@@ -10711,7 +11037,7 @@
           {
             "name": "X-DIAL-BUDGET",
             "in": "header",
-            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "description": "Read only while `features.scheduledTaskBudgetsEnabled` is off: the budget the user picked in Chat, stored as the task's `X-DIAL-BUDGET` extra header. Ignored while the flag is on, when the body `budget` is used instead. Two path elements, for example `PRJ/team-a`.",
             "required": false,
             "schema": {
               "type": "string",
@@ -10743,7 +11069,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid scheduleId, body fields or X-DIAL-BUDGET header",
+            "description": "Validation error — invalid scheduleId or body fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)",
             "content": {
               "application/json": {
                 "schema": {
@@ -12157,7 +12483,7 @@
     },
     "/api/v1/projects/{id}/artifacts": {
       "get": {
-        "description": "Lists the files directly under the project `artifacts/` folder, where the agents of the project's chats save their outputs, newest first. Nested paths are not listed. Any reader of the project may call it.",
+        "description": "Lists visible files at every depth under the project `artifacts/` folder, where the agents of the project's chats save their outputs, newest first. Files containing a dot-prefixed path segment are excluded. Each name is the file basename; path retains the full artifact-relative location, such as `run-1/report.pdf`, for identity and downloads. Any reader of the project may call it.",
         "operationId": "listProjectArtifacts",
         "parameters": [
           {
@@ -12173,7 +12499,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The outputs; a project without `artifacts/` lists none",
+            "description": "The visible outputs; an absent artifacts folder or a folder with only hidden files lists none",
             "content": {
               "application/json": {
                 "schema": {
@@ -12292,7 +12618,7 @@
     },
     "/api/v1/projects/{id}/conversations": {
       "get": {
-        "description": "Lists every conversation stored in the project's `conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.",
+        "description": "Lists every conversation stored in the project's `.conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.",
         "operationId": "listProjectConversations",
         "parameters": [
           {
@@ -12706,7 +13032,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -12776,7 +13102,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -12863,7 +13189,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -12942,7 +13268,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -13007,7 +13333,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -13091,7 +13417,7 @@
             "name": "conversationName",
             "required": true,
             "in": "path",
-            "description": "File name of the conversation under the project `conversations/` folder, URL-encoded.",
+            "description": "File name of the conversation under the project `.conversations/` folder, URL-encoded.",
             "schema": {
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
@@ -14643,12 +14969,12 @@
           "projectContextFileMaxBytes": {
             "type": "number",
             "description": "Maximum size in bytes of one project context file. Sourced from PROJECT_CONTEXT_FILE_MAX_BYTES, which POST /api/v1/projects enforces.",
-            "example": 1048576
+            "example": 5242880
           },
           "projectContextTotalMaxBytes": {
             "type": "number",
             "description": "Maximum combined size in bytes of a project's context files. Sourced from PROJECT_CONTEXT_TOTAL_MAX_BYTES, which POST /api/v1/projects enforces.",
-            "example": 10485760
+            "example": 66060288
           },
           "projectContextAllowedExtensions": {
             "description": "Lower-case file extensions, without a dot, accepted as project context files. Sourced from PROJECT_CONTEXT_ALLOWED_EXTENSIONS, which POST /api/v1/projects enforces.",
@@ -16575,6 +16901,26 @@
         },
         "required": ["installed"]
       },
+      "ChatConfigDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Budget id Chat charges its own DIAL Core calls to. Missing means the DIAL Core default. May name a budget the user no longer holds.",
+            "example": "ORG/personal"
+          }
+        }
+      },
+      "SchedulerConfigDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. Missing means the DIAL Core default. May name a budget the user no longer holds.",
+            "example": "PRJ/team-a"
+          }
+        }
+      },
       "UserConfigDto": {
         "type": "object",
         "properties": {
@@ -16600,6 +16946,22 @@
           },
           "skills": {
             "$ref": "#/components/schemas/SkillsConfigDto"
+          },
+          "chat": {
+            "description": "Present only after a Chats budget was stored.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatConfigDto"
+              }
+            ]
+          },
+          "scheduler": {
+            "description": "Present only after a Scheduled tasks default was stored.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SchedulerConfigDto"
+              }
+            ]
           }
         },
         "required": [
@@ -16688,662 +17050,48 @@
           }
         }
       },
-      "UsageHistoryPeriod": {
-        "type": "string",
-        "enum": ["today", "week", "month"]
-      },
-      "UsageHistoryUnavailableReason": {
-        "type": "string",
-        "enum": [
-          "not_configured",
-          "unavailable",
-          "forbidden",
-          "budget_unsupported"
-        ],
-        "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns."
-      },
-      "UsageHistoryBudgetBreakdown": {
-        "type": "string",
-        "enum": ["model", "root", "root_nested"],
-        "description": "How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server with `budget`; optional so that a client also reads a server without it."
-      },
-      "UsageHistoryBudgetDto": {
+      "UpdateBudgetsDto": {
         "type": "object",
         "properties": {
-          "costObject": {
+          "chat": {
             "type": "string",
-            "description": "Cost object of the budget the history is narrowed to.",
-            "example": "engineering"
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "ORG/personal",
+            "description": "Chats budget: the budget Chat's own DIAL Core calls are charged to. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged."
           },
-          "policy": {
+          "scheduler": {
             "type": "string",
-            "description": "Policy of the budget the history is narrowed to.",
-            "example": "policies/company/pro"
-          },
-          "breakdown": {
-            "description": "How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server with `budget`; optional so that a client also reads a server without it.",
-            "example": "root_nested",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryBudgetBreakdown"
-              }
-            ]
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "PRJ/team-a",
+            "description": "Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged."
           }
-        },
-        "required": ["costObject", "policy"]
+        }
       },
-      "UsageHistoryWindowDto": {
+      "UpdateBudgetsResponseDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "description": "The requested period.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryPeriod"
-              }
-            ]
-          },
-          "from": {
+          "chat": {
             "type": "string",
-            "description": "Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st.",
-            "example": "2026-11-01T00:00:00.000Z"
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "ORG/personal",
+            "description": "The stored Chats budget after the write, `null` when unset."
           },
-          "to": {
+          "scheduler": {
             "type": "string",
-            "description": "Exclusive window end: the request time.",
-            "example": "2026-11-18T14:05:09.120Z"
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "PRJ/team-a",
+            "description": "The stored Scheduled tasks default after the write, `null` when unset."
           }
         },
-        "required": ["name", "from", "to"]
-      },
-      "UsageHistoryTotalsDto": {
-        "type": "object",
-        "properties": {
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
-            "example": 1.234568
-          },
-          "requests": {
-            "type": "number",
-            "description": "Number in the window. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
-            "example": 42
-          }
-        },
-        "required": ["spend", "requests"]
-      },
-      "UsageHistoryTokensDto": {
-        "type": "object",
-        "properties": {
-          "prompt": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Prompt (input) tokens. Summed over the caller's priced model calls of the window (rows with a `deployment_price`) at every depth of the call chain, whatever their DIAL Analytics `event_kind`, so Anthropic Messages and OpenAI Responses calls count: unlike `totals`, it includes the model calls an application made. Embedding calls add 0. An application's own row, failed and refused calls, and calls to a model without pricing carry no price and add nothing. With `budget`, only that budget's priced paid calls. DIAL Core accounts them the OpenAI way: this number includes `cached` and `cacheCreation`, so `cached / prompt` is the cache hit rate. Rows whose provider reported no cache counters add only to this number, so that rate is a lower bound.",
-            "example": 182400
-          },
-          "cached": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Prompt tokens the provider served from its cache (cache reads), a part of `prompt`. A row whose provider reported no cache counters adds 0.",
-            "example": 121600
-          },
-          "cacheCreation": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Prompt tokens the provider wrote to its cache (cache writes), a part of `prompt`. A row whose provider reported no cache counters adds 0, and rows written by DIAL Core older than 0.47 never report it.",
-            "example": 9800
-          }
-        },
-        "required": ["prompt", "cached", "cacheCreation"]
-      },
-      "UsageHistoryDailyEntryDto": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "description": "UTC calendar date, `YYYY-MM-DD`.",
-            "example": "2026-11-02"
-          },
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
-            "example": 1
-          },
-          "requests": {
-            "type": "number",
-            "description": "Number on that date. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
-            "example": 30
-          },
-          "byModel": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "That date's spend per entry, keyed by the `deployment` names of the top-level `byModel` (including `other` and `unattributed`). Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
-            "example": {
-              "gpt-4o": 0.9,
-              "my-app": 0.1
-            }
-          },
-          "byClient": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other` (fewer when a client without spend would take the place of a paid `other`), plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
-            "example": {
-              "chat": 0.9,
-              "claudecode": 0.1
-            }
-          }
-        },
-        "required": ["date", "spend", "requests", "byModel"]
-      },
-      "UsageHistoryServedByEntryDto": {
-        "type": "object",
-        "properties": {
-          "deployment": {
-            "type": "string",
-            "description": "Model that served the root's paid calls, or `other` for the difference when the served-by read of the window returned its limit of 1000 (root, model) pairs.",
-            "example": "gpt-4o"
-          },
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
-            "example": 0.8
-          },
-          "requests": {
-            "type": "number",
-            "description": "Number of model calls the budget paid for, of this model under the root.",
-            "example": 30
-          }
-        },
-        "required": ["deployment", "spend", "requests"]
-      },
-      "UsageHistoryModelEntryDto": {
-        "type": "object",
-        "properties": {
-          "deployment": {
-            "type": "string",
-            "description": "Without `budget`: the root deployment the user called. With `budget` and `breakdown` `model`: the model the budget paid for. With `breakdown` `root` or `root_nested`: the deployment or route the user called (DIAL Core's `root_deployment`). Reserved names: `other` holds the remainder beyond the top 10 by spend; `unattributed` (a budget with a root breakdown, or the whole history read from the hourly rollup; always last) holds the calls whose rows carry no root, for example rows written before DIAL Core recorded it. In a root breakdown, and in the whole history read from the hourly rollup, a real root named `other` or `unattributed` is never listed by name: it is counted in `other`, so both names always mean the remainder and the calls without a root.",
-            "example": "gpt-4o"
-          },
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
-            "example": 1.134568
-          },
-          "requests": {
-            "type": "number",
-            "description": "Number for this entry. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.",
-            "example": 39
-          },
-          "servedBy": {
-            "description": "Present only with `budget` and `breakdown` `root_nested`, on every named root (never on `other` or `unattributed`). The models that served the paid calls of this root in the window, by spend descending, then requests descending, then name. Their exact spend and requests sum to this entry's, except for paid calls ingested between the two DIAL Analytics reads, which can make them sum slightly above it. Each spend is rounded on its own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be cut, and a final `other` entry holds what the listed models leave of this entry.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UsageHistoryServedByEntryDto"
-            }
-          }
-        },
-        "required": ["deployment", "spend", "requests"]
-      },
-      "UsageHistoryClientEntryDto": {
-        "type": "object",
-        "properties": {
-          "client": {
-            "type": "string",
-            "description": "Client type from DIAL Analytics' `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`, `other`), or `unknown` when the enrichment has no value for the request.",
-            "example": "chat"
-          },
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. With `budget`, summed from the own price of the model calls that budget paid for.",
-            "example": 1
-          },
-          "requests": {
-            "type": "number",
-            "description": "Number from this client. Failed requests count. Without `budget`, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; with `budget`, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
-            "example": 35
-          }
-        },
-        "required": ["client", "spend", "requests"]
-      },
-      "UserUsageHistoryResponseDto": {
-        "type": "object",
-        "properties": {
-          "available": {
-            "type": "boolean",
-            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` and every `daily[].byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row and the history is read from the usage log, `tokens` when the token totals were read). `false`: only `reason` is present.",
-            "example": true
-          },
-          "reason": {
-            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryUnavailableReason"
-              }
-            ]
-          },
-          "budget": {
-            "description": "Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for, grouped as `breakdown` says. Rows written before DIAL Core logged the charged budget carry none and are not counted.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryBudgetDto"
-              }
-            ]
-          },
-          "period": {
-            "description": "Present only when `available` is `true`. The half-open window `[from, to)`.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryWindowDto"
-              }
-            ]
-          },
-          "latestRequestAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest user request, with `budget` the latest model call that budget paid for), failed or not, ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted, and when the history is read from the hourly rollup, which keeps no request times.",
-            "example": "2026-11-18T13:52:17.204Z"
-          },
-          "currency": {
-            "type": "string",
-            "description": "Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.",
-            "example": "USD"
-          },
-          "totals": {
-            "description": "Present only when `available` is `true`. Spend and requests of the whole window.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryTotalsDto"
-              }
-            ]
-          },
-          "tokens": {
-            "description": "Present only when `available` is `true` and the token totals were read: the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens`, `event_kind` and `deployment_price`, and their query succeeded. Otherwise absent, not zero-filled; the other fields do not depend on it. Application rows, failed and refused calls, and calls to a model without pricing add nothing, so an application's own usage report is not counted on top of its models.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryTokensDto"
-              }
-            ]
-          },
-          "daily": {
-            "description": "Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UsageHistoryDailyEntryDto"
-            }
-          },
-          "byModel": {
-            "description": "Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage, then, when the history is read from the hourly rollup, `unattributed` for calls without a root. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment (`breakdown` `model`), or the deployments or routes the user called (`root`, `root_nested`), then `other`, then `unattributed` for paid calls without a root.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UsageHistoryModelEntryDto"
-            }
-          },
-          "byClient": {
-            "description": "Present only when `available` is `true` and DIAL Analytics exposes the client-identity enrichment to the caller; absent (not empty) otherwise. Sorted by spend descending. When the request named a budget, each paid model call is classified from its own request headers, so a model call made by an application may count toward that application's client rather than the client the user called the application from.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UsageHistoryClientEntryDto"
-            }
-          }
-        },
-        "required": ["available"]
-      },
-      "UsageTotalsWindowDto": {
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "string",
-            "description": "Inclusive window start, ISO-8601 UTC with milliseconds.",
-            "example": "2026-10-01T00:00:00.000Z"
-          },
-          "to": {
-            "type": "string",
-            "description": "Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. `previous`: its start plus the time elapsed in `current`, or the start of `current` when the previous period is shorter. Read from the hourly rollup, the window counts its last UTC hour whole, so `previous` can include up to an hour of usage after its `to`.",
-            "example": "2026-10-20T14:05:09.120Z"
-          },
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
-            "example": 318
-          },
-          "requests": {
-            "type": "number",
-            "description": "Number of model calls budgets paid for in the window. Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
-            "example": 412
-          }
-        },
-        "required": ["from", "to", "spend", "requests"]
-      },
-      "UserUsageTotalsResponseDto": {
-        "type": "object",
-        "properties": {
-          "available": {
-            "type": "boolean",
-            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `current` and `previous` are present. `false`: only `reason` is present.",
-            "example": true
-          },
-          "reason": {
-            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response, for either window. `budget_unsupported`: the caller's DIAL Analytics schema of the usage log lacks `budget_outcome` or `deployment_price`.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryUnavailableReason"
-              }
-            ]
-          },
-          "period": {
-            "description": "Present only when `available` is `true`. The requested period.",
-            "example": "month",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryPeriod"
-              }
-            ]
-          },
-          "currency": {
-            "type": "string",
-            "description": "Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.",
-            "example": "USD"
-          },
-          "current": {
-            "description": "Present only when `available` is `true`. The current UTC day, ISO week (Monday start) or month, from its start to the request time.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageTotalsWindowDto"
-              }
-            ]
-          },
-          "previous": {
-            "description": "Present only when `available` is `true`, always together with `current`. The previous day, ISO week or month over the same elapsed time, cut at its own end.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageTotalsWindowDto"
-              }
-            ]
-          }
-        },
-        "required": ["available"]
-      },
-      "UsageSessionsUnavailableReason": {
-        "type": "string",
-        "enum": [
-          "not_configured",
-          "unavailable",
-          "forbidden",
-          "budget_unsupported",
-          "sessions_unsupported"
-        ],
-        "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: `costObject` and `policy` were given, but that schema has no budget columns."
-      },
-      "UsageSessionsWindowDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "description": "The requested period; present exactly when the request named `period`.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageHistoryPeriod"
-              }
-            ]
-          },
-          "date": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "The requested UTC calendar date, `YYYY-MM-DD`; present exactly when the request named `date`.",
-            "example": "2026-12-09"
-          },
-          "from": {
-            "type": "string",
-            "description": "Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday or month 1st, or of the requested date.",
-            "example": "2026-12-09T00:00:00.000Z"
-          },
-          "to": {
-            "type": "string",
-            "description": "Exclusive window end: the request time, or the next 00:00:00.000Z for a date before the current one.",
-            "example": "2026-12-10T00:00:00.000Z"
-          }
-        },
-        "required": ["from", "to"]
-      },
-      "UsageSessionsBudgetDto": {
-        "type": "object",
-        "properties": {
-          "costObject": {
-            "type": "string",
-            "description": "Cost object of the budget the sessions are narrowed to.",
-            "example": "engineering"
-          },
-          "policy": {
-            "type": "string",
-            "description": "Policy of the budget the sessions are narrowed to.",
-            "example": "policies/company/pro"
-          }
-        },
-        "required": ["costObject", "policy"]
-      },
-      "UsageSessionsTotalsDto": {
-        "type": "object",
-        "properties": {
-          "sessions": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Number of distinct sessions of the window, every session and not only the listed page.",
-            "example": 3
-          },
-          "turns": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Number of distinct turns (`trace_id`) with a counted row. Over every session of the window.",
-            "example": 41
-          },
-          "requests": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Number of counted rows: model calls, including those an application or router made and embedding calls. The usage history counts a user request to an application once; here each model call it made counts. Over every session of the window.",
-            "example": 118
-          },
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without `budget` it can differ from the usage history, which sums root spans' chain-inclusive `total_price`. Over every session of the window.",
-            "example": 4.183201
-          }
-        },
-        "required": ["sessions", "turns", "requests", "spend"]
-      },
-      "UsageSessionsWithoutSessionDto": {
-        "type": "object",
-        "properties": {
-          "requests": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Number of priced model calls of the window, in the same scope, that have no session id: from clients that send no conversation or session id, model calls an application made below a coding-agent session (DIAL Core does not pass the harness header on), and calls ingested in the last minute or so, which the enrichment has not reached yet.",
-            "example": 6
-          },
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD of those calls, the sum of `deployment_price`, rounded to 6 decimal places.",
-            "example": 0.052
-          }
-        },
-        "required": ["requests", "spend"]
-      },
-      "UsageSessionsDailyEntryDto": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "description": "UTC calendar date, `YYYY-MM-DD`.",
-            "example": "2026-12-02"
-          },
-          "sessions": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Number of distinct sessions with a counted row on that date. A session active on two dates counts on both, so the entries can sum to more than `totals.sessions`.",
-            "example": 2
-          },
-          "durationMs": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Time in sessions on that date, in milliseconds: for each session counted on that date, the time from its first to its last counted request on that date (pauses included), summed over those sessions. It covers every session of the window, not only the listed ones; a session active across midnight adds its span on each date, never the gap across midnight.",
-            "example": 8731698
-          }
-        },
-        "required": ["date", "sessions", "durationMs"]
-      },
-      "UsageSessionEntryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The client's own session id, as the `usage_client_identity` enrichment normalises it: the DIAL conversation id for chat traffic, else the Claude Code, Codex or OpenCode session header. Id spaces differ per client: read it with `source` and `client`.",
-            "example": "2f6d1c3e-8a7b-4c19-9e55-0b1d2a3c4e5f"
-          },
-          "source": {
-            "type": "string",
-            "description": "Which field the id was taken from, as DIAL Analytics labels it (for example `chat_id`, `x-claude-code-session-id`, `thread-id`, `x-session-id`): the largest value over the session's rows, as the DIAL Analytics sessions rollup takes it.",
-            "example": "x-claude-code-session-id"
-          },
-          "client": {
-            "type": "string",
-            "description": "Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the session's rows, so a session whose hops are labelled `chat` and a harness reads as the harness; `unknown` when the enrichment has no value.",
-            "example": "claudecode"
-          },
-          "firstRequestAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "`request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window (with `date`, before that date) starts here at its first request in the window.",
-            "example": "2026-12-02T08:11:03.120Z"
-          },
-          "lastRequestAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "`request_time` of the session's latest counted row in the window (with `date`, on that date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist.",
-            "example": "2026-12-02T09:58:41.007Z"
-          },
-          "turns": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Number of distinct turns (`trace_id`) with a counted row.",
-            "example": 27
-          },
-          "requests": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Number of counted rows: model calls, including those an application or router made and embedding calls. The usage history counts a user request to an application once; here each model call it made counts.",
-            "example": 96
-          },
-          "spend": {
-            "type": "number",
-            "description": "Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without `budget` it can differ from the usage history, which sums root spans' chain-inclusive `total_price`.",
-            "example": 3.912
-          },
-          "promptTokens": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Prompt (input) tokens of the session's counted rows other than embedding calls, including the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / promptTokens` is the cache hit rate, a lower bound when a provider reports no cache counters. Applications are not counted on top of their models. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens` and `event_kind`; absent otherwise, not zero-filled.",
-            "example": 2840000
-          },
-          "cachedPromptTokens": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Prompt tokens the provider served from its cache (cache reads), a part of `promptTokens`, over the same rows. A row whose provider reported no cache counters adds 0. Present exactly when `promptTokens` is.",
-            "example": 2556000
-          },
-          "mcpCalls": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that date) that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so with `budget` this is not narrowed: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count was read; absent otherwise, not zero-filled.",
-            "example": 14
-          }
-        },
-        "required": [
-          "id",
-          "source",
-          "client",
-          "firstRequestAt",
-          "lastRequestAt",
-          "turns",
-          "requests",
-          "spend"
-        ]
-      },
-      "UserUsageSessionsResponseDto": {
-        "type": "object",
-        "properties": {
-          "available": {
-            "type": "boolean",
-            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, `daily`, `sessions` and `truncated` are present (and `budget` when the request named one). `false`: only `reason` is present.",
-            "example": true
-          },
-          "reason": {
-            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: `costObject` and `policy` were given, but that schema has no budget columns.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageSessionsUnavailableReason"
-              }
-            ]
-          },
-          "period": {
-            "description": "Present only when `available` is `true`. The half-open window `[from, to)`, with `name` for a `period` request or `date` for a `date` request. Every figure counts only the rows of this window.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageSessionsWindowDto"
-              }
-            ]
-          },
-          "budget": {
-            "description": "Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageSessionsBudgetDto"
-              }
-            ]
-          },
-          "currency": {
-            "type": "string",
-            "description": "Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.",
-            "example": "USD"
-          },
-          "totals": {
-            "description": "Present only when `available` is `true`. Every session of the window. Counted rows are the caller's priced model calls of the window (a `deployment_price`, as DIAL Core writes it for a call that cost something) at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics; with `budget`, only the calls that budget paid for. Application, router, MCP and route rows, failed and refused calls, and calls to a model without pricing carry no price and are not counted.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageSessionsTotalsDto"
-              }
-            ]
-          },
-          "withoutSession": {
-            "description": "Present only when `available` is `true`. The priced model calls of the window that no session lists, so a client can say what the list leaves out.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UsageSessionsWithoutSessionDto"
-              }
-            ]
-          },
-          "daily": {
-            "description": "Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UsageSessionsDailyEntryDto"
-            }
-          },
-          "sessions": {
-            "description": "Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UsageSessionEntryDto"
-            }
-          },
-          "truncated": {
-            "type": "boolean",
-            "description": "Present only when `available` is `true`. Whether the window has more sessions than `sessions` lists; `totals` and `daily` always cover them all.",
-            "example": false
-          }
-        },
-        "required": ["available"]
+        "required": ["chat", "scheduler"]
       },
       "UserBudgetWindowStatsDto": {
         "type": "object",
@@ -17523,6 +17271,11 @@
             "type": "boolean",
             "description": "When true, DIAL Core refuses a call to a model that does not carry the `X-DIAL-BUDGET` header, with `400`. A default budget does not satisfy it."
           },
+          "costObject": {
+            "type": "string",
+            "example": "ORG",
+            "description": "The cost object the caller's model calls are charged to, with the same meaning as the top-level `costObject` of `GET /api/v1/user/limits`. Sent by DIAL Core from epam/ai-dial-core#2523 and omitted when spending limits are off. The BFF forwards it verbatim."
+          },
           "defaultBudget": {
             "type": "string",
             "nullable": true,
@@ -17561,6 +17314,684 @@
             "description": "The caller's default budget as DIAL Core reports it; DIAL Core sends `null` when the default was cleared or none is set."
           }
         }
+      },
+      "UsageHistoryPeriod": {
+        "type": "string",
+        "enum": ["today", "week", "month"]
+      },
+      "UsageHistoryUnavailableReason": {
+        "type": "string",
+        "enum": [
+          "not_configured",
+          "unavailable",
+          "forbidden",
+          "budget_unsupported"
+        ],
+        "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, for a budget in a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: a budget was requested, but the caller's DIAL Analytics schema of the usage log does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not."
+      },
+      "UsageHistoryBudgetBreakdown": {
+        "type": "string",
+        "enum": ["model", "root", "root_nested"],
+        "description": "How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server for a budget; optional so that a client also reads a server without it."
+      },
+      "UsageHistoryBudgetDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Instance id of the budget the history is narrowed to. Sent exactly when the request named `budget`, without `costObject` and `policy`.",
+            "example": "engineering/alice"
+          },
+          "costObject": {
+            "type": "string",
+            "description": "Cost object of the budget the history is narrowed to. Always sent when the request named `costObject` and `policy`, never when it named `budget`.",
+            "example": "engineering"
+          },
+          "policy": {
+            "type": "string",
+            "description": "Policy of the budget the history is narrowed to. Sent exactly when `costObject` is.",
+            "example": "policies/company/pro"
+          },
+          "breakdown": {
+            "description": "How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server for a budget; optional so that a client also reads a server without it.",
+            "example": "root_nested",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryBudgetBreakdown"
+              }
+            ]
+          }
+        }
+      },
+      "UsageHistoryWindowKind": {
+        "type": "string",
+        "enum": ["range"],
+        "description": "`range`; present exactly when the request named `from` and `to`, instead of `name`."
+      },
+      "UsageHistoryWindowDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The requested period; present exactly when the request named `period`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryPeriod"
+              }
+            ]
+          },
+          "kind": {
+            "description": "`range`; present exactly when the request named `from` and `to`, instead of `name`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryWindowKind"
+              }
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday, or month 1st, or of the requested `from`.",
+            "example": "2026-11-01T00:00:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive window end: the request time, or, for a range that ended before the current UTC date, the 00:00:00.000Z after its last date (the `to` parameter, which is inclusive).",
+            "example": "2026-11-18T14:05:09.120Z"
+          }
+        },
+        "required": ["from", "to"]
+      },
+      "UsageHistoryTotalsDto": {
+        "type": "object",
+        "properties": {
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.",
+            "example": 1.234568
+          },
+          "requests": {
+            "type": "number",
+            "description": "Number in the window. Failed requests count. For the whole history, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; narrowed to a budget, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
+            "example": 42
+          }
+        },
+        "required": ["spend", "requests"]
+      },
+      "UsageHistoryTokensDto": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt (input) tokens. Summed over the caller's priced model calls of the window (rows with a `deployment_price`) at every depth of the call chain, whatever their DIAL Analytics `event_kind`, so Anthropic Messages and OpenAI Responses calls count: unlike `totals`, it includes the model calls an application made. Embedding calls add 0. An application's own row, failed and refused calls, and calls to a model without pricing carry no price and add nothing. Narrowed to a budget, only that budget's priced paid calls. DIAL Core accounts them the OpenAI way: this number includes `cached` and `cacheCreation`, so `cached / prompt` is the cache hit rate. Rows whose provider reported no cache counters add only to this number, so that rate is a lower bound.",
+            "example": 182400
+          },
+          "cached": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt tokens the provider served from its cache (cache reads), a part of `prompt`. A row whose provider reported no cache counters adds 0.",
+            "example": 121600
+          },
+          "cacheCreation": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt tokens the provider wrote to its cache (cache writes), a part of `prompt`. A row whose provider reported no cache counters adds 0, and rows written by DIAL Core older than 0.47 never report it.",
+            "example": 9800
+          }
+        },
+        "required": ["prompt", "cached", "cacheCreation"]
+      },
+      "UsageHistoryDailyEntryDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "UTC calendar date, `YYYY-MM-DD`.",
+            "example": "2026-11-02"
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.",
+            "example": 1
+          },
+          "requests": {
+            "type": "number",
+            "description": "Number on that date. Failed requests count. For the whole history, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; narrowed to a budget, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
+            "example": 30
+          },
+          "byModel": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "That date's spend per entry, keyed by the `deployment` names of the top-level `byModel` (including `other` and `unattributed`). Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
+            "example": {
+              "gpt-4o": 0.9,
+              "my-app": 0.1
+            }
+          },
+          "byClient": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other` (fewer when a client without spend would take the place of a paid `other`), plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
+            "example": {
+              "chat": 0.9,
+              "claudecode": 0.1
+            }
+          }
+        },
+        "required": ["date", "spend", "requests", "byModel"]
+      },
+      "UsageHistoryServedByEntryDto": {
+        "type": "object",
+        "properties": {
+          "deployment": {
+            "type": "string",
+            "description": "Model that served the root's paid calls, or `other` for the difference when the served-by read of the window returned its limit of 1000 (root, model) pairs.",
+            "example": "gpt-4o"
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.",
+            "example": 0.8
+          },
+          "requests": {
+            "type": "number",
+            "description": "Number of model calls the budget paid for, of this model under the root.",
+            "example": 30
+          }
+        },
+        "required": ["deployment", "spend", "requests"]
+      },
+      "UsageHistoryModelEntryDto": {
+        "type": "object",
+        "properties": {
+          "deployment": {
+            "type": "string",
+            "description": "For the whole history: the root deployment the user called. Narrowed to a budget with `breakdown` `model`: the model the budget paid for. With `breakdown` `root` or `root_nested`: the deployment or route the user called (DIAL Core's `root_deployment`). Reserved names: `other` holds the remainder beyond the top 10 by spend; `unattributed` (a budget with a root breakdown, or the whole history read from the hourly rollup; always last) holds the calls whose rows carry no root, for example rows written before DIAL Core recorded it. In a root breakdown, and in the whole history read from the hourly rollup, a real root named `other` or `unattributed` is never listed by name: it is counted in `other`, so both names always mean the remainder and the calls without a root.",
+            "example": "gpt-4o"
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.",
+            "example": 1.134568
+          },
+          "requests": {
+            "type": "number",
+            "description": "Number for this entry. Failed requests count. For the whole history, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; narrowed to a budget, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.",
+            "example": 39
+          },
+          "servedBy": {
+            "description": "Present only when narrowed to a budget with `breakdown` `root_nested`, on every named root (never on `other` or `unattributed`). The models that served the paid calls of this root in the window, by spend descending, then requests descending, then name. Their exact spend and requests sum to this entry's, except for paid calls that become visible between the two DIAL Analytics reads, which can make them sum slightly above it or, on the hourly rollup, below it. Each spend is rounded on its own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be cut, and a final `other` entry holds what the listed models leave of this entry.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageHistoryServedByEntryDto"
+            }
+          }
+        },
+        "required": ["deployment", "spend", "requests"]
+      },
+      "UsageHistoryClientEntryDto": {
+        "type": "object",
+        "properties": {
+          "client": {
+            "type": "string",
+            "description": "Client type from DIAL Analytics' `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`, `other`), or `unknown` when the enrichment has no value for the request.",
+            "example": "chat"
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). For the whole history, summed from the root span's chain-inclusive price: a call to an application includes the models it called; when the history is read from the DIAL Analytics hourly rollup, from the own price of every call of the chain. Narrowed to a budget, summed from the own price of the model calls that budget paid for.",
+            "example": 1
+          },
+          "requests": {
+            "type": "number",
+            "description": "Number from this client. Failed requests count. For the whole history, every user request that reached a deployment counts once (root spans only), one that spending limits refused and an MCP or feature call included; narrowed to a budget, every model call the budget paid for, so a refused call does not count. A request without a price (a failed one, or a call to a model without pricing) adds no spend.",
+            "example": 35
+          }
+        },
+        "required": ["client", "spend", "requests"]
+      },
+      "UserUsageHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` and every `daily[].byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row and the history is read from the usage log, `tokens` when the token totals were read). `false`: only `reason` is present.",
+            "example": true
+          },
+          "reason": {
+            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, for a budget in a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: a budget was requested, but the caller's DIAL Analytics schema of the usage log does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryUnavailableReason"
+              }
+            ]
+          },
+          "budget": {
+            "description": "Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for, grouped as `breakdown` says. Rows written before DIAL Core logged the charged budget carry none and are not counted.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryBudgetDto"
+              }
+            ]
+          },
+          "period": {
+            "description": "Present only when `available` is `true`. The half-open window `[from, to)`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryWindowDto"
+              }
+            ]
+          },
+          "latestRequestAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (for the whole history the latest user request, narrowed to a budget the latest model call it paid for), failed or not, ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted, and when the history is read from the hourly rollup, which keeps no request times.",
+            "example": "2026-11-18T13:52:17.204Z"
+          },
+          "currency": {
+            "type": "string",
+            "description": "Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.",
+            "example": "USD"
+          },
+          "totals": {
+            "description": "Present only when `available` is `true`. Spend and requests of the whole window.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryTotalsDto"
+              }
+            ]
+          },
+          "tokens": {
+            "description": "Present only when `available` is `true` and the token totals were read: the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens`, `event_kind` and `deployment_price`, and their query succeeded. Otherwise absent, not zero-filled; the other fields do not depend on it. Application rows, failed and refused calls, and calls to a model without pricing add nothing, so an application's own usage report is not counted on top of its models.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryTokensDto"
+              }
+            ]
+          },
+          "daily": {
+            "description": "Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageHistoryDailyEntryDto"
+            }
+          },
+          "byModel": {
+            "description": "Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage, then, when the history is read from the hourly rollup, `unattributed` for calls without a root. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment (`breakdown` `model`), or the deployments or routes the user called (`root`, `root_nested`), then `other`, then `unattributed` for paid calls without a root.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageHistoryModelEntryDto"
+            }
+          },
+          "byClient": {
+            "description": "Present only when `available` is `true` and DIAL Analytics exposes the client-identity enrichment to the caller; absent (not empty) otherwise. Sorted by spend descending. When the request named a budget, each paid model call is classified from its own request headers, so a model call made by an application may count toward that application's client rather than the client the user called the application from.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageHistoryClientEntryDto"
+            }
+          }
+        },
+        "required": ["available"]
+      },
+      "UsageTotalsWindowDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Inclusive window start, ISO-8601 UTC with milliseconds.",
+            "example": "2026-10-01T00:00:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. `previous`: its start plus the time elapsed in `current`, or the start of `current` when the previous period is shorter. Read from the hourly rollup, the window counts its last UTC hour whole, so `previous` can include up to an hour of usage after its `to`.",
+            "example": "2026-10-20T14:05:09.120Z"
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
+            "example": 318
+          },
+          "requests": {
+            "type": "number",
+            "description": "Number of model calls budgets paid for in the window. Every model call a budget paid for counts (`budget_outcome` `paid`, whatever the cost object and policy). A paid call that failed, or a call to a model without pricing, has no price: it counts as a request and adds no spend. Calls that spending limits refused, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
+            "example": 412
+          }
+        },
+        "required": ["from", "to", "spend", "requests"]
+      },
+      "UserUsageTotalsResponseDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `current` and `previous` are present. `false`: only `reason` is present.",
+            "example": true
+          },
+          "reason": {
+            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response, for either window. `budget_unsupported`: the caller's DIAL Analytics schema of the usage log lacks `budget_outcome` or `deployment_price`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryUnavailableReason"
+              }
+            ]
+          },
+          "period": {
+            "description": "Present only when `available` is `true`. The requested period.",
+            "example": "month",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryPeriod"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "description": "Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.",
+            "example": "USD"
+          },
+          "current": {
+            "description": "Present only when `available` is `true`. The current UTC day, ISO week (Monday start) or month, from its start to the request time.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageTotalsWindowDto"
+              }
+            ]
+          },
+          "previous": {
+            "description": "Present only when `available` is `true`, always together with `current`. The previous day, ISO week or month over the same elapsed time, cut at its own end.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageTotalsWindowDto"
+              }
+            ]
+          }
+        },
+        "required": ["available"]
+      },
+      "UsageSessionsUnavailableReason": {
+        "type": "string",
+        "enum": [
+          "not_configured",
+          "unavailable",
+          "forbidden",
+          "budget_unsupported",
+          "sessions_unsupported"
+        ],
+        "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log or the `user_sessions_daily` rollup it has, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a budget was requested, but that schema does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not."
+      },
+      "UsageSessionsWindowDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The requested period; present exactly when the request named `period`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryPeriod"
+              }
+            ]
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The requested UTC calendar date, `YYYY-MM-DD`; present exactly when the request named `date`.",
+            "example": "2026-12-09"
+          },
+          "from": {
+            "type": "string",
+            "description": "Inclusive window start: 00:00:00.000Z of the current UTC day, ISO week Monday or month 1st, or of the requested date.",
+            "example": "2026-12-09T00:00:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive window end: the request time, or the next 00:00:00.000Z for a date before the current one.",
+            "example": "2026-12-10T00:00:00.000Z"
+          }
+        },
+        "required": ["from", "to"]
+      },
+      "UsageSessionsBudgetDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Instance id of the budget the sessions are narrowed to. Sent exactly when the request named `budget`, without `costObject` and `policy`.",
+            "example": "engineering/alice"
+          },
+          "costObject": {
+            "type": "string",
+            "description": "Cost object of the budget the sessions are narrowed to. Always sent when the request named `costObject` and `policy`, never when it named `budget`.",
+            "example": "engineering"
+          },
+          "policy": {
+            "type": "string",
+            "description": "Policy of the budget the sessions are narrowed to. Sent exactly when `costObject` is.",
+            "example": "policies/company/pro"
+          }
+        }
+      },
+      "UsageSessionsTotalsDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of distinct sessions of the window, every session and not only the listed page.",
+            "example": 3
+          },
+          "turns": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of distinct turns (`trace_id`) with a counted row. Over every session of the window.",
+            "example": 41
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of counted rows: model calls, including those an application or router made, embedding calls, and failed and refused calls, which add no spend. The usage history counts a user request to an application once; here each model call it made counts. Over every session of the window.",
+            "example": 118
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without a budget it can differ from the usage history, which sums root spans' chain-inclusive `total_price`. Over every session of the window.",
+            "example": 4.183201
+          }
+        },
+        "required": ["sessions", "turns", "requests", "spend"]
+      },
+      "UsageSessionsWithoutSessionDto": {
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of counted model calls of the window, in the same scope, that have no session id: from clients that send no conversation or session id, model calls an application made below a coding-agent session (DIAL Core does not pass the harness header on), and calls ingested in the last minute or so, which the enrichment has not reached yet.",
+            "example": 6
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD of those calls, the sum of `deployment_price`, rounded to 6 decimal places.",
+            "example": 0.052
+          }
+        },
+        "required": ["requests", "spend"]
+      },
+      "UsageSessionsDailyEntryDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "UTC calendar date, `YYYY-MM-DD`.",
+            "example": "2026-12-02"
+          },
+          "sessions": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of distinct sessions with a counted row on that date. A session active on two dates counts on both, so the entries can sum to more than `totals.sessions`.",
+            "example": 2
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Time in sessions on that date, in milliseconds: for each session counted on that date, the time from its first to its last counted request on that date (pauses included), summed over those sessions. It covers every session of the window, not only the listed ones; a session active across midnight adds its span on each date, never the gap across midnight. Read from the rollup, the span covers every call other than MCP calls of the rollup rows the session counts, so it can be a little longer.",
+            "example": 8731698
+          }
+        },
+        "required": ["date", "sessions", "durationMs"]
+      },
+      "UsageSessionEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The client's own session id, as the `usage_client_identity` enrichment normalises it: the DIAL conversation id for chat traffic, else the Claude Code, Codex or OpenCode session header. Id spaces differ per client: read it with `source` and `client`.",
+            "example": "2f6d1c3e-8a7b-4c19-9e55-0b1d2a3c4e5f"
+          },
+          "source": {
+            "type": "string",
+            "description": "Which field the id was taken from, as DIAL Analytics labels it (for example `chat_id`, `x-claude-code-session-id`, `thread-id`, `x-session-id`): the largest value over the session's rows, as the DIAL Analytics sessions rollup takes it.",
+            "example": "x-claude-code-session-id"
+          },
+          "client": {
+            "type": "string",
+            "description": "Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the session's rows, so a session whose hops are labelled `chat` and a harness reads as the harness; `unknown` when the enrichment has no value. Read from the `user_sessions_daily` rollup, it is the largest client that started a chain (`root_client_type`): a nested call with a conversation id reads `chat`, or `scheduler` for a scheduled task.",
+            "example": "claudecode"
+          },
+          "firstRequestAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "`request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window (with `date`, before that date) starts here at its first request in the window. Read from the rollup, it is the earliest call other than an MCP call of the rollup rows the session counts, such as the own call of an application that shares a row with its model call, so it can be a little earlier.",
+            "example": "2026-12-02T08:11:03.120Z"
+          },
+          "lastRequestAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "`request_time` of the session's latest counted row in the window (with `date`, on that date), ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist; the rollup adds up to 5 minutes more. Read from the rollup, it is the latest call other than an MCP call of the rollup rows the session counts, so it can be a little later.",
+            "example": "2026-12-02T09:58:41.007Z"
+          },
+          "turns": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of distinct turns (`trace_id`) with a counted row.",
+            "example": 27
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of counted rows: model calls, including those an application or router made, embedding calls, and failed and refused calls, which add no spend. The usage history counts a user request to an application once; here each model call it made counts.",
+            "example": 96
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without a budget it can differ from the usage history, which sums root spans' chain-inclusive `total_price`.",
+            "example": 3.912
+          },
+          "promptTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt (input) tokens of the session's priced rows other than embedding calls, including the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / promptTokens` is the cache hit rate, a lower bound when a provider reports no cache counters. Applications are not counted on top of their models. Present on every session only when the caller's DIAL Analytics schema of the source lists the token columns: `prompt_tokens`, `cached_prompt_tokens` and `event_kind` on the usage log, `prompt_tokens` and `cached_prompt_tokens` on the `user_sessions_daily` rollup; absent otherwise, not zero-filled.",
+            "example": 2840000
+          },
+          "cachedPromptTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt tokens the provider served from its cache (cache reads), a part of `promptTokens`, over the same rows. A row whose provider reported no cache counters adds 0. Present exactly when `promptTokens` is.",
+            "example": 2556000
+          },
+          "mcpCalls": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of the caller's own MCP tool calls through DIAL in the window (with `date`, on that date) that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call` (on the `user_sessions_daily` rollup, the sum of its `mcp_tool_calls`), whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so this is never narrowed to one: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the source lists its columns (`event_kind` and `mcp_method` on the usage log, `mcp_tool_calls` on the rollup) and the count was read; absent otherwise, not zero-filled.",
+            "example": 14
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "client",
+          "firstRequestAt",
+          "lastRequestAt",
+          "turns",
+          "requests",
+          "spend"
+        ]
+      },
+      "UserUsageSessionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, `daily`, `sessions` and `truncated` are present (and `budget` when the request named one). `false`: only `reason` is present.",
+            "example": true
+          },
+          "reason": {
+            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log or the `user_sessions_daily` rollup it has, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: a budget was requested, but that schema does not list its columns. The `budget` parameter also needs `budget_assignment`, so `costObject` with `policy` can still be available when it is not.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageSessionsUnavailableReason"
+              }
+            ]
+          },
+          "period": {
+            "description": "Present only when `available` is `true`. The half-open window `[from, to)`, with `name` for a `period` request or `date` for a `date` request. Every figure counts only the rows of this window.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageSessionsWindowDto"
+              }
+            ]
+          },
+          "budget": {
+            "description": "Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageSessionsBudgetDto"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "description": "Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.",
+            "example": "USD"
+          },
+          "totals": {
+            "description": "Present only when `available` is `true`. Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageSessionsTotalsDto"
+              }
+            ]
+          },
+          "withoutSession": {
+            "description": "Present only when `available` is `true`. The counted model calls of the window that no session lists, so a client can say what the list leaves out.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageSessionsWithoutSessionDto"
+              }
+            ]
+          },
+          "daily": {
+            "description": "Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageSessionsDailyEntryDto"
+            }
+          },
+          "sessions": {
+            "description": "Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageSessionEntryDto"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Present only when `available` is `true`. Whether the window has more sessions than `sessions` lists; `totals` and `daily` always cover them all.",
+            "example": false
+          }
+        },
+        "required": ["available"]
       },
       "DialModelFeaturesDto": {
         "type": "object",
@@ -19765,6 +20196,11 @@
             "type": "string",
             "description": "Deployment that produced this message. Present on assistant and status messages.",
             "example": "gpt-4o"
+          },
+          "custom_fields": {
+            "type": "object",
+            "description": "Raw custom fields in the DIAL wire format. `configuration` carries a key-value dictionary an assistant message uses to set tools-menu toggle values.",
+            "additionalProperties": true
           }
         },
         "required": ["role", "content", "timestamp"]
@@ -20180,7 +20616,7 @@
           },
           "path": {
             "type": "string",
-            "description": "Conversation path ({deploymentId}__{name}__{uuid}). May contain slashes.",
+            "description": "Plain conversation path (not percent-encoded), {deploymentId}__{name}__{uuid}. May contain slashes.",
             "example": "gpt-4o__My Conversation__cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8"
           },
           "model": {
@@ -20258,7 +20694,7 @@
           },
           "path": {
             "type": "string",
-            "description": "Conversation path of the active generation.",
+            "description": "Plain conversation path (not percent-encoded) of the active generation.",
             "example": "gpt-4o__My Conversation__cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8"
           },
           "content": {
@@ -20274,7 +20710,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Conversation sub-path (bucket-stripped), e.g. \"gpt-4o__My Chat\".",
+            "description": "Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. \"gpt-4o__My Chat\".",
             "example": "gpt-4o__My Chat"
           }
         },
@@ -20484,7 +20920,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Conversation sub-path (bucket-stripped), e.g. \"gpt-4o__My Chat\".",
+            "description": "Plain conversation sub-path (not percent-encoded, bucket-stripped), e.g. \"gpt-4o__My Chat\".",
             "example": "gpt-4o__My Chat"
           }
         },
@@ -22543,9 +22979,68 @@
               "type": "string",
               "enum": ["view", "edit"]
             }
+          },
+          "includeDependencies": {
+            "type": "boolean",
+            "description": "Whether the link also grants what the shared item uses. Applies to conversations only and defaults to `true`; `false` shares the conversation and its attachment files without its agents, toolsets and skills, which DIAL Core counts accepted users against separately. Ignored for every other kind of item.",
+            "default": true,
+            "example": false
           }
         },
         "required": ["itemId", "access"]
+      },
+      "ShareNotSharedReason": {
+        "type": "string",
+        "enum": ["notOwned", "unavailable"],
+        "description": "`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to."
+      },
+      "ShareNotSharedDependencyDto": {
+        "type": "object",
+        "properties": {
+          "dependency": {
+            "$ref": "#/components/schemas/ResourceDependencyDto"
+          },
+          "reason": {
+            "description": "`notOwned`: the dependency is in another user’s bucket, so the sharer cannot grant access to it. `unavailable`: a dependency application of a conversation no longer exists or DIAL Core refuses to share it, so the link leaves it out, together with what only it refers to.",
+            "example": "notOwned",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShareNotSharedReason"
+              }
+            ]
+          }
+        },
+        "required": ["dependency", "reason"]
+      },
+      "ShareDependenciesDto": {
+        "type": "object",
+        "properties": {
+          "isComplete": {
+            "type": "boolean",
+            "description": "`false` when the dependencies of an application could not be fully read, so the lists may be incomplete.",
+            "example": true
+          },
+          "shared": {
+            "description": "Dependencies in the bucket that owns the item (for a normal share, the sharer’s own) that the invitation covers, in the order they were found.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceDependencyDto"
+            }
+          },
+          "notShared": {
+            "description": "Dependencies that were not sent to DIAL Core, each with the reason.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShareNotSharedDependencyDto"
+            }
+          },
+          "hasUnexpandedApplications": {
+            "type": "boolean",
+            "description": "`true` when `shared` holds an application whose own dependencies were not read, so they are not granted: every application of an application share, a second-level application of a conversation share.",
+            "example": false
+          }
+        },
+        "required": ["isComplete", "shared", "notShared"]
       },
       "ShareLinkResponseDto": {
         "type": "object",
@@ -22573,9 +23068,57 @@
               "type": "string",
               "enum": ["view", "edit"]
             }
+          },
+          "dependencies": {
+            "description": "What the link grants besides the item and what it does not. Present for an application or a conversation, absent for every other kind of item.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShareDependenciesDto"
+              }
+            ]
           }
         },
         "required": ["url", "access"]
+      },
+      "ShareDependencyErrorCode": {
+        "type": "string",
+        "enum": [
+          "shareDependencyNotFound",
+          "shareDependencyRejected",
+          "shareApplicationFileRejected"
+        ],
+        "description": "`shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user."
+      },
+      "ShareDependencyErrorDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 422
+          },
+          "error": {
+            "type": "string",
+            "example": "Unprocessable Entity"
+          },
+          "message": {
+            "type": "string",
+            "example": "An application the shared item uses no longer exists"
+          },
+          "code": {
+            "description": "`shareDependencyNotFound`: an application the shared item uses no longer exists. `shareDependencyRejected`: DIAL Core refused to share an application the shared item uses, for example because its schema names a file outside the sharer’s bucket. `shareApplicationFileRejected`: DIAL Core refused to share the application itself because its schema names a file that is public or belongs to another user.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShareDependencyErrorCode"
+              }
+            ]
+          },
+          "resourceUrl": {
+            "type": "string",
+            "description": "DIAL Core resource url of the application the code is about: a dependency application, or the shared application for `shareApplicationFileRejected`.",
+            "example": "applications/bucket-1/Helper__1.0.0"
+          }
+        },
+        "required": ["statusCode", "error", "message", "code"]
       },
       "SkillMetadataItemDto": {
         "type": "object",
@@ -23437,6 +23980,17 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]
@@ -23486,7 +24040,8 @@
           "scheduledTaskSkillUnsupported",
           "scheduledTaskInstructionsOrSkillRequired",
           "scheduledTaskDeploymentUnavailable",
-          "scheduledTaskAdminConsentRequired"
+          "scheduledTaskAdminConsentRequired",
+          "budgetNotHeld"
         ]
       },
       "ScheduledTaskValidationErrorDto": {
@@ -23576,6 +24131,14 @@
           "description": {
             "type": "string",
             "example": "Summarizes unread inbox items every morning"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "description": "Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds."
           }
         },
         "required": ["displayName", "trigger", "model", "prompt"]
@@ -23655,9 +24218,140 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]
+      },
+      "ScheduledTaskBudgetItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "sched_1"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Urgent Issues Summary"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "PRJ/team-a",
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default."
+          }
+        },
+        "required": ["id", "displayName", "budget"]
+      },
+      "ScheduledTaskBudgetListDto": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledTaskBudgetItemDto"
+            }
+          }
+        },
+        "required": ["tasks"]
+      },
+      "ScheduledTaskBudgetChoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "sched_2",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "ORG/personal",
+            "description": "`null` makes the task follow the Scheduled tasks default; a string pins it to a budget the caller holds."
+          }
+        },
+        "required": ["id", "budget"]
+      },
+      "SaveScheduledTaskBudgetsRequestDto": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Tasks whose budget changes, 1 to 500 per request, each task id at most once.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledTaskBudgetChoiceDto"
+            }
+          }
+        },
+        "required": ["tasks"]
+      },
+      "ScheduledTaskBudgetFailureCode": {
+        "type": "string",
+        "enum": ["signInRequired", "upstreamError"],
+        "description": "`signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished."
+      },
+      "ScheduledTaskBudgetFailureDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "sched_9"
+          },
+          "code": {
+            "example": "signInRequired",
+            "description": "`signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScheduledTaskBudgetFailureCode"
+              }
+            ]
+          }
+        },
+        "required": ["id", "code"]
+      },
+      "SaveScheduledTaskBudgetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "example": ["sched_2", "sched_5"],
+            "description": "Schedules whose budget was written, including one whose re-pause then failed.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repauseFailed": {
+            "example": [],
+            "description": "The subset of `updated` that was paused and is active now because pausing it again failed. Their budget is saved.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledTaskBudgetFailureDto"
+            }
+          }
+        },
+        "required": ["updated", "repauseFailed", "failed"]
       },
       "ScheduledTaskRunDto": {
         "type": "object",
@@ -23686,6 +24380,7 @@
           },
           "conversationId": {
             "type": "string",
+            "description": "Conversation resource url of the run, each path segment percent-encoded once (the form of a conversation list id).",
             "example": "conversations/bucket/.scheduler/sched_123/dial-chathub-v2-gemini-3.5-flash__123123123123123__run_9f2a"
           },
           "resultStage": {
@@ -23779,6 +24474,14 @@
           "description": {
             "type": "string",
             "example": "Summarizes unread inbox items every morning"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "description": "Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds."
           }
         },
         "required": ["displayName", "trigger", "model", "prompt"]
@@ -23858,6 +24561,17 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]
@@ -24207,8 +24921,13 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "File name under the project `artifacts/` folder.",
+            "description": "File basename for display, without its containing folders.",
             "example": "report.pdf"
+          },
+          "path": {
+            "type": "string",
+            "description": "Full path relative to the project artifacts folder, used for downloads and identity; no segment starts with a dot. Always returned by this BFF; optional for older-server compatibility.",
+            "example": "run-1/report.pdf"
           },
           "updatedAt": {
             "type": "number",
@@ -24227,7 +24946,7 @@
         "type": "object",
         "properties": {
           "items": {
-            "description": "Files directly under `artifacts/`, newest first; nested paths are not listed.",
+            "description": "Visible files at every depth under artifacts, newest first; dotfiles and files inside dot-folders are excluded.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectArtifactItemDto"
@@ -24270,12 +24989,12 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Locator of the conversation, `projects/{bucket}/{projectPath}/conversations/{name}`; it is the conversation id.",
-            "example": "projects/a1b2c3/support-quality/conversations/gpt-4o__Weekly support health summary__7c1d"
+            "description": "Locator of the conversation, `projects/{bucket}/{projectPath}/.conversations/{name}`; it is the conversation id.",
+            "example": "projects/a1b2c3/support-quality/.conversations/gpt-4o__Weekly support health summary__7c1d"
           },
           "name": {
             "type": "string",
-            "description": "File name under the project `conversations/` folder.",
+            "description": "File name under the project `.conversations/` folder.",
             "example": "gpt-4o__Weekly support health summary__7c1d"
           },
           "title": {
@@ -24323,7 +25042,7 @@
         "type": "object",
         "properties": {
           "names": {
-            "description": "File names under the project `conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.",
+            "description": "File names under the project `.conversations/` folder, as listed in `name`. Duplicates are resolved once; names the project does not hold are omitted.",
             "minItems": 1,
             "maxItems": 100,
             "example": ["gpt-4o__Weekly support health summary__7c1d"],

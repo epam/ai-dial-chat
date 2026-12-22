@@ -10,6 +10,8 @@ import {
   CACHE_CREATION_TOKENS_ALIAS,
   CACHED_TOKENS_ALIAS,
   CLIENT_ALIAS,
+  CLIENT_SPLIT_LIMIT,
+  COMBINED_PAGE_LIMIT,
   DAILY_TOP_CLIENT_COUNT,
   DAY_ALIAS,
   DEPLOYMENT_FIELD,
@@ -28,7 +30,8 @@ import {
   type UsageBudget,
   type UsageSource,
 } from './queries/usage-history.queries';
-import type { UsageHistoryPeriod } from './types/usage-history-period';
+import type { UsageHistorySpan } from './types/usage-history-span';
+import { UsageHistoryWindowKind } from './types/usage-history-window-kind';
 import type { UsageWindow } from './usage-period';
 
 /** Name of the remainder entry beyond the top deployments. */
@@ -89,6 +92,11 @@ const addUsage = (a: Usage, b: Usage): Usage => ({
   spend: a.spend + b.spend,
   requests: a.requests + b.requests,
 });
+
+/* Adds `usage` to what `sums` holds for `key`. */
+const addTo = (sums: Map<string, Usage>, key: string, usage: Usage): void => {
+  sums.set(key, addUsage(sums.get(key) ?? ZERO, usage));
+};
 
 const isEmptyUsage = (usage: Usage): boolean =>
   usage.spend === 0n && usage.requests === 0;
@@ -254,6 +262,17 @@ export const readRows = (body: StructuredQueryResultDto): Row[] => {
   return rows;
 };
 
+/**
+ * Whether the answer to a combined document (H1-H3) fills its page, so rows
+ * beyond it may be missing and none of it may be used
+ * (openspec/changes/archive/2026-12-17-reduce-usage-history-queries/design.md, D4).
+ * An answer without rows is not full: whoever reads it refuses it.
+ */
+export const isFullCombinedPage = ({
+  rows,
+}: StructuredQueryResultDto): boolean =>
+  Array.isArray(rows) && rows.length >= COMBINED_PAGE_LIMIT;
+
 interface RankedDeployment extends Usage {
   deployment: string;
 }
@@ -344,6 +363,10 @@ export interface TopDeployments {
   hasOther: boolean;
 }
 
+/** The deployments or roots `byModel` lists by name. */
+export const namesOf = ({ top }: TopDeployments): Set<string> =>
+  new Set(top.map((entry) => entry.deployment));
+
 /* The names `byModel` reserves in a root breakdown, never listed as a root. */
 const RESERVED_ROOT_NAMES: ReadonlySet<string> = new Set([
   OTHER_DEPLOYMENT,
@@ -359,7 +382,7 @@ const RESERVED_ROOT_NAMES: ReadonlySet<string> = new Set([
  * remainder exists, which it is then folded into.
  */
 export const selectTopDeployments = (
-  ranking: DeploymentRanking,
+  ranking: Pick<DeploymentRanking, 'named'>,
   budget: UsageBudget | undefined,
   source: UsageSource,
 ): TopDeployments => {
@@ -438,7 +461,8 @@ export interface UsageClientBreakdownSources {
 }
 
 export interface UsageHistorySources {
-  period: UsageHistoryPeriod;
+  /** The period or the range of dates the request named; `period` echoes it. */
+  period: UsageHistorySpan;
   window: UsageWindow;
   /** The budget every query was narrowed to; absent for the user's whole history. */
   budget?: UsageBudget;
@@ -511,14 +535,14 @@ const mapDailyTopModels = (
 };
 
 /** Q6 rows, read: the models of each requested root, and whether the page is full. */
-interface ServedByRows {
+export interface ServedByRows {
   byRoot: Map<string, Map<string, Usage>>;
   /** Whether Q6 returned its limit, so its lowest-spend pairs may be cut. */
   isFullPage: boolean;
 }
 
 /** Q6 rows → the models of each requested root, with their usage. */
-const mapServedBy = (
+export const mapServedBy = (
   body: StructuredQueryResultDto,
   topNames: ReadonlySet<string>,
 ): ServedByRows => {
@@ -544,8 +568,9 @@ const mapServedBy = (
  * Below the served-by limit every model of the root is listed. At the limit
  * the page may have cut the lowest-spend pairs, so a final `other` holds what
  * the listed models leave of the root's figures, and a real model called
- * `other` is folded into it. Q6 runs after the ranking, so calls ingested in
- * between can make the listed models sum slightly above their root.
+ * `other` is folded into it. Q6 runs after the ranking, and H3 beside H1, so
+ * rows added in between can make the listed models sum slightly above their
+ * root, or with H3 slightly below it.
  */
 const buildServedBy = (
   root: Usage,
@@ -580,6 +605,19 @@ const buildServedBy = (
   return entries;
 };
 
+/* The clients in rank order, each spend rounded once. */
+const toClientEntries = (
+  byClient: ReadonlyMap<string, Usage>,
+): UsageHistoryClientEntryDto[] =>
+  [...byClient.entries()]
+    .map(([client, usage]) => ({ client, ...usage }))
+    .sort(byUsageThenName((entry) => entry.client))
+    .map(({ client, spend, requests }) => ({
+      client,
+      spend: toRoundedSpend(spend),
+      requests,
+    }));
+
 /** Q4 rows → clients by spend, with missing enrichment values merged into `unknown`. */
 export const mapClientSplit = (
   body: StructuredQueryResultDto,
@@ -592,14 +630,7 @@ export const mapClientSplit = (
       addUsage(byClient.get(client) ?? ZERO, parseUsage(row)),
     );
   }
-  return [...byClient.entries()]
-    .map(([client, usage]) => ({ client, ...usage }))
-    .sort(byUsageThenName((entry) => entry.client))
-    .map(({ client, spend, requests }) => ({
-      client,
-      spend: toRoundedSpend(spend),
-      requests,
-    }));
+  return toClientEntries(byClient);
 };
 
 /** The client types the per-day client split lists by name, and whether an `other` remainder follows them. */
@@ -658,13 +689,64 @@ export const mapDailyClientSplit = (
 };
 
 /** The client split of the window and of each of its dates. */
-interface ClientBreakdown {
+export interface ClientBreakdown {
   byClient: UsageHistoryClientEntryDto[];
   top: TopClients;
+  /** The usage of each listed client type per date. */
   byDate: Map<string, Map<string, Usage>>;
 }
 
-const mapClientBreakdown = (
+/* Keeps only the listed names of each date: the rest of a day is its remainder. */
+const keepListed = (
+  byDate: ReadonlyMap<string, ReadonlyMap<string, Usage>>,
+  listed: ReadonlySet<string>,
+): Map<string, Map<string, Usage>> =>
+  new Map(
+    [...byDate].map(([date, day]) => [
+      date,
+      new Map([...day].filter(([name]) => listed.has(name))),
+    ]),
+  );
+
+/* Adds `usage` to what `byDate` holds for `name` on `date`. */
+const addToDate = (
+  byDate: Map<string, Map<string, Usage>>,
+  date: string,
+  name: string,
+  usage: Usage,
+): void => {
+  const day = byDate.get(date) ?? new Map<string, Usage>();
+  addTo(day, name, usage);
+  byDate.set(date, day);
+};
+
+/**
+ * H2 rows → the client split of the window and of each date. `byClient` lists
+ * as many client types as Q4's page holds, so the body does not depend on which
+ * queries were read. The one exception is a null or literal `unknown` client
+ * type, which the recommended catalog never stores: Q8 cannot match it, while
+ * here it counts in `unknown` on its date too.
+ */
+export const combineDailyClients = (
+  body: StructuredQueryResultDto,
+  dates: ReadonlySet<string>,
+): ClientBreakdown => {
+  const totals = new Map<string, Usage>();
+  const byDate = new Map<string, Map<string, Usage>>();
+  for (const row of readRows(body)) {
+    const date = parseDay(row[DAY_ALIAS], dates);
+    const client = parseClientName(row[CLIENT_ALIAS]);
+    const usage = parseUsage(row);
+    addTo(totals, client, usage);
+    addToDate(byDate, date, client, usage);
+  }
+  const byClient = toClientEntries(totals).slice(0, CLIENT_SPLIT_LIMIT);
+  const top = selectTopClients(byClient);
+  return { byClient, top, byDate: keepListed(byDate, new Set(top.listed)) };
+};
+
+/** Q4 and Q8 → the client split of the window and of each date. */
+export const mapClientBreakdown = (
   { byClient, top, dailyClientSplit }: UsageClientBreakdownSources,
   dates: ReadonlySet<string>,
 ): ClientBreakdown => {
@@ -712,48 +794,147 @@ const dailyClientsOf = (
   return byClientOfDay;
 };
 
-/** Builds the `available: true` response from the ADAS query results. */
-export const buildAvailableHistory = (
-  sources: UsageHistorySources,
-): UserUsageHistoryResponseDto => {
-  const { source } = sources;
-  const dates = new Set(sources.window.dates);
-  const dailyTotals = mapDailyTotals(sources.dailyTotals, dates);
-  const totals = [...dailyTotals.values()].reduce(addUsage, ZERO);
-  /* The rollup has no request times, so its body has no latest request (D5). */
-  const latestRequest = source.hasLatestRequest
-    ? latestRequestOf(sources.dailyTotals, dates)
-    : undefined;
-  const clientBreakdown =
-    sources.clientBreakdown === undefined
-      ? undefined
-      : mapClientBreakdown(sources.clientBreakdown, dates);
+/** The rows by day and group of one history, whichever queries supplied them. */
+export interface GroupFigures {
+  dailyTotals: Map<string, Usage>;
+  top: TopDeployments;
+  /** The usage of each listed deployment or root per date. */
+  dailyTopModels: Map<string, Map<string, Usage>>;
+  /** The rows without a root per date (a root breakdown only). */
+  dailyUnattributed: Map<string, Usage>;
+}
 
-  const { top, hasOther } = selectTopDeployments(
-    sources.ranked,
-    sources.budget,
+/** Q1, Q2, Q3 and Q5 → the rows by day and group. */
+export const mapSeparateGroups = (
+  {
+    dailyTotals,
+    ranked,
+    dailyTopModels,
+    dailyUnattributed,
+  }: Pick<
+    UsageHistorySources,
+    'dailyTotals' | 'ranked' | 'dailyTopModels' | 'dailyUnattributed'
+  >,
+  dates: ReadonlySet<string>,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): GroupFigures => {
+  const top = selectTopDeployments(ranked, budget, source);
+  return {
+    dailyTotals: mapDailyTotals(dailyTotals, dates),
+    top,
+    dailyTopModels:
+      dailyTopModels === undefined
+        ? new Map<string, Map<string, Usage>>()
+        : mapDailyTopModels(
+            dailyTopModels,
+            dates,
+            namesOf(top),
+            groupField(budget, source),
+          ),
+    /* Its own query, so rows without a root never count in `other`. */
+    dailyUnattributed:
+      dailyUnattributed === undefined
+        ? new Map<string, Usage>()
+        : mapDailyTotals(dailyUnattributed, dates),
+  };
+};
+
+/**
+ * H1 rows → the same figures: the daily totals, the ranking, the listed groups
+ * per date and the rows without a root are all sums of its (day, group) rows,
+ * ranked and folded by the rules of the separate queries
+ * (openspec/changes/archive/2026-12-17-reduce-usage-history-queries/design.md, D2, D3).
+ */
+export const combineDailyGroups = (
+  body: StructuredQueryResultDto,
+  dates: ReadonlySet<string>,
+  budget: UsageBudget | undefined,
+  source: UsageSource,
+): GroupFigures => {
+  const group = groupField(budget, source);
+  const acceptsNoRoot = isRootBreakdown(budget, source);
+  const dailyTotals = new Map<string, Usage>();
+  const dailyUnattributed = new Map<string, Usage>();
+  const totals = new Map<string, Usage>();
+  const byDate = new Map<string, Map<string, Usage>>();
+  for (const row of readRows(body)) {
+    const date = parseDay(row[DAY_ALIAS], dates);
+    const usage = parseUsage(row);
+    addTo(dailyTotals, date, usage);
+    if (acceptsNoRoot && isNoRoot(row[group], source)) {
+      addTo(dailyUnattributed, date, usage);
+      continue;
+    }
+    const name = parseName(row[group], group);
+    addTo(totals, name, usage);
+    addToDate(byDate, date, name, usage);
+  }
+  const top = selectTopDeployments(
+    {
+      named: [...totals]
+        .map(([deployment, usage]) => ({ deployment, ...usage }))
+        .sort(byUsageThenName((entry) => entry.deployment)),
+    },
+    budget,
     source,
   );
-  const topNames = new Set(top.map((entry) => entry.deployment));
-  const dailyTopModels =
-    sources.dailyTopModels === undefined
-      ? new Map<string, Map<string, Usage>>()
-      : mapDailyTopModels(
-          sources.dailyTopModels,
-          dates,
-          topNames,
-          groupField(sources.budget, source),
-        );
-  /* Its own query, so rows without a root never count in `other`. */
-  const dailyUnattributed =
-    sources.dailyUnattributed === undefined
-      ? new Map<string, Usage>()
-      : mapDailyTotals(sources.dailyUnattributed, dates);
+  return {
+    dailyTotals,
+    top,
+    dailyTopModels: keepListed(byDate, namesOf(top)),
+    dailyUnattributed,
+  };
+};
+
+/**
+ * H3 rows → the models of each listed root. The rows of every other root are
+ * left out before they are read, so they can never fail the history.
+ */
+export const selectServedModels = (
+  body: StructuredQueryResultDto,
+  topNames: ReadonlySet<string>,
+): ServedByRows => {
+  const rows = readRows(body).filter((row) => {
+    const root = row[ROOT_DEPLOYMENT_FIELD];
+    return typeof root === 'string' && topNames.has(root);
+  });
+  return mapServedBy({ ...body, rows }, topNames);
+};
+
+/** What the body of one history is built from. */
+interface HistoryFigures {
+  /** The period or the range of dates the request named; `period` echoes it. */
+  period: UsageHistorySpan;
+  window: UsageWindow;
+  /** The budget every query was narrowed to; absent for the user's whole history. */
+  budget?: UsageBudget;
+  groups: GroupFigures;
+  /** The models of each listed root (root_nested only). */
+  servedBy?: ServedByRows;
+  /** Absent when the client types were not read. */
+  clientBreakdown?: ClientBreakdown;
+  /** The latest counted request; absent on the rollup and without rows. */
+  latestRequest?: Date;
+  /** Q7's sums, already mapped; absent when they were not read. */
+  tokens?: UsageTokens;
+}
+
+/** Builds the `available: true` response from the figures of one history. */
+export const assembleHistory = ({
+  period,
+  window,
+  budget,
+  groups,
+  servedBy,
+  clientBreakdown,
+  latestRequest,
+  tokens,
+}: HistoryFigures): UserUsageHistoryResponseDto => {
+  const { dailyTotals, dailyTopModels, dailyUnattributed } = groups;
+  const { top, hasOther } = groups.top;
+  const totals = [...dailyTotals.values()].reduce(addUsage, ZERO);
   const unattributed = [...dailyUnattributed.values()].reduce(addUsage, ZERO);
-  const servedBy =
-    sources.servedBy === undefined
-      ? undefined
-      : mapServedBy(sources.servedBy, topNames);
 
   const byModel: UsageHistoryModelEntryDto[] = top.map((entry) => ({
     deployment: entry.deployment,
@@ -788,73 +969,98 @@ export const buildAvailableHistory = (
     });
   }
 
-  const daily: UsageHistoryDailyEntryDto[] = sources.window.dates.map(
-    (date) => {
-      const dayTotal = dailyTotals.get(date) ?? ZERO;
-      const dayModels = dailyTopModels.get(date) ?? new Map<string, Usage>();
-      const dayUnattributed = dailyUnattributed.get(date) ?? ZERO;
-      const byModelOfDay: Record<string, number> = {};
-      for (const entry of top) {
-        const usage = dayModels.get(entry.deployment);
-        if (usage && !isEmptyUsage(usage)) {
-          byModelOfDay[entry.deployment] = toRoundedSpend(usage.spend);
-        }
+  const daily: UsageHistoryDailyEntryDto[] = window.dates.map((date) => {
+    const dayTotal = dailyTotals.get(date) ?? ZERO;
+    const dayModels = dailyTopModels.get(date) ?? new Map<string, Usage>();
+    const dayUnattributed = dailyUnattributed.get(date) ?? ZERO;
+    const byModelOfDay: Record<string, number> = {};
+    for (const entry of top) {
+      const usage = dayModels.get(entry.deployment);
+      if (usage && !isEmptyUsage(usage)) {
+        byModelOfDay[entry.deployment] = toRoundedSpend(usage.spend);
       }
-      if (hasOther) {
-        const other = remainder(
-          dayTotal,
-          addUsage(
-            [...dayModels.values()].reduce(addUsage, ZERO),
-            dayUnattributed,
-          ),
-        );
-        if (!isEmptyUsage(other)) {
-          byModelOfDay[OTHER_DEPLOYMENT] = toRoundedSpend(other.spend);
-        }
+    }
+    if (hasOther) {
+      const other = remainder(
+        dayTotal,
+        addUsage(
+          [...dayModels.values()].reduce(addUsage, ZERO),
+          dayUnattributed,
+        ),
+      );
+      if (!isEmptyUsage(other)) {
+        byModelOfDay[OTHER_DEPLOYMENT] = toRoundedSpend(other.spend);
       }
-      if (!isEmptyUsage(dayUnattributed)) {
-        byModelOfDay[UNATTRIBUTED_DEPLOYMENT] = toRoundedSpend(
-          dayUnattributed.spend,
-        );
-      }
-      return {
-        date,
-        spend: toRoundedSpend(dayTotal.spend),
-        requests: dayTotal.requests,
-        byModel: byModelOfDay,
-        ...(clientBreakdown === undefined
-          ? {}
-          : { byClient: dailyClientsOf(clientBreakdown, date, dayTotal) }),
-      };
-    },
-  );
+    }
+    if (!isEmptyUsage(dayUnattributed)) {
+      byModelOfDay[UNATTRIBUTED_DEPLOYMENT] = toRoundedSpend(
+        dayUnattributed.spend,
+      );
+    }
+    return {
+      date,
+      spend: toRoundedSpend(dayTotal.spend),
+      requests: dayTotal.requests,
+      byModel: byModelOfDay,
+      ...(clientBreakdown === undefined
+        ? {}
+        : { byClient: dailyClientsOf(clientBreakdown, date, dayTotal) }),
+    };
+  });
 
   return {
     available: true,
     period: {
-      name: sources.period,
-      from: sources.window.from.toISOString(),
-      to: sources.window.to.toISOString(),
+      ...(typeof period === 'string'
+        ? { name: period }
+        : { kind: UsageHistoryWindowKind.Range }),
+      from: window.from.toISOString(),
+      to: window.to.toISOString(),
     },
     ...(latestRequest === undefined
       ? {}
       : { latestRequestAt: latestRequest.toISOString() }),
-    ...(sources.budget === undefined
+    ...(budget === undefined
       ? {}
       : {
-          budget: {
-            costObject: sources.budget.costObject,
-            policy: sources.budget.policy,
-            breakdown: sources.budget.breakdown,
-          },
+          /* The values the request named, with the configured breakdown. */
+          budget,
         }),
     currency: USAGE_CURRENCY,
     totals: { spend: toRoundedSpend(totals.spend), requests: totals.requests },
-    ...(sources.tokens === undefined ? {} : { tokens: { ...sources.tokens } }),
+    ...(tokens === undefined ? {} : { tokens: { ...tokens } }),
     daily,
     byModel,
     ...(clientBreakdown === undefined
       ? {}
       : { byClient: clientBreakdown.byClient }),
   };
+};
+
+/** Builds the `available: true` response from the answers to the separate queries. */
+export const buildAvailableHistory = (
+  sources: UsageHistorySources,
+): UserUsageHistoryResponseDto => {
+  const { period, window, budget, source, tokens } = sources;
+  const dates = new Set(window.dates);
+  const groups = mapSeparateGroups(sources, dates, budget, source);
+  return assembleHistory({
+    period,
+    window,
+    budget,
+    groups,
+    /* The rollup has no request times, so its body has no latest request (D5). */
+    latestRequest: source.hasLatestRequest
+      ? latestRequestOf(sources.dailyTotals, dates)
+      : undefined,
+    clientBreakdown:
+      sources.clientBreakdown === undefined
+        ? undefined
+        : mapClientBreakdown(sources.clientBreakdown, dates),
+    servedBy:
+      sources.servedBy === undefined
+        ? undefined
+        : mapServedBy(sources.servedBy, namesOf(groups.top)),
+    tokens,
+  });
 };

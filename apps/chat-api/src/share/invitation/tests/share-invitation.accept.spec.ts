@@ -485,4 +485,210 @@ describe('ShareInvitationService', () => {
       expect(result).toEqual({ itemId: 'gpt-4o' });
     });
   });
+
+  describe('acceptInvitation — item hint and kind priority', () => {
+    const URLS = {
+      file: 'files/b/icon.png',
+      prompt: 'prompts/b/Greeting',
+      toolset: 'toolsets/b/Search__1.0',
+      skill: 'skills/b/Docs',
+      application: 'applications/b/My%20App__1.0',
+      project: 'projects/b/Q4',
+      conversation: 'conversations/b/gpt-4o__Plan',
+    };
+
+    const accept = async (urls: string[], itemId?: string) => {
+      const harness = makeService();
+      vi.mocked(harness.dialClient.client.getInvitation).mockResolvedValue(
+        okResponse({
+          id: 'abc123',
+          resources: urls.map((url) => ({ url })),
+        }),
+      );
+      const result = await harness.service.acceptInvitation(
+        'token',
+        'abc123',
+        'user-sub-1',
+        'bucket-1',
+        itemId,
+      );
+      return { ...harness, result };
+    };
+
+    it('uses the hint when it names a resource of the invitation', async () => {
+      const { result } = await accept(
+        [URLS.toolset, URLS.application, URLS.skill, URLS.file],
+        URLS.toolset,
+      );
+
+      expect(result.itemId).toBe(URLS.toolset);
+    });
+
+    it('compares the hint to the resources percent-decoded', async () => {
+      const { result } = await accept(
+        [URLS.toolset, URLS.application],
+        'applications/b/My App__1.0',
+      );
+
+      expect(result.itemId).toBe(URLS.application);
+    });
+
+    it('lands on a hinted application, not on the toolset and agent beside it', async () => {
+      const { result } = await accept(
+        [
+          URLS.toolset,
+          'applications/b/Agent__1.0',
+          URLS.application,
+          URLS.file,
+        ],
+        URLS.application,
+      );
+
+      expect(result.itemId).toBe(URLS.application);
+    });
+
+    it('chooses the first resource of the highest-priority kind without a hint', async () => {
+      const { result } = await accept([
+        URLS.file,
+        URLS.prompt,
+        URLS.toolset,
+        URLS.skill,
+        URLS.application,
+        URLS.project,
+        URLS.conversation,
+      ]);
+
+      expect(result.itemId).toBe(URLS.conversation);
+    });
+
+    it.each([
+      [
+        'project',
+        [
+          URLS.file,
+          URLS.prompt,
+          URLS.toolset,
+          URLS.skill,
+          URLS.application,
+          URLS.project,
+        ],
+      ],
+      [
+        'application',
+        [URLS.file, URLS.prompt, URLS.toolset, URLS.skill, URLS.application],
+      ],
+      ['skill', [URLS.file, URLS.prompt, URLS.toolset, URLS.skill]],
+      ['toolset', [URLS.file, URLS.prompt, URLS.toolset]],
+      ['prompt', [URLS.file, URLS.prompt]],
+      ['file', [URLS.file]],
+    ])(
+      'the priority order puts the %s first among the rest',
+      async (kind, urls) => {
+        const { result } = await accept(urls);
+
+        expect(result.itemId).toBe(URLS[kind as keyof typeof URLS]);
+      },
+    );
+
+    it('chooses the first of several resources of the same kind', async () => {
+      const { result } = await accept([
+        URLS.file,
+        'applications/b/Second__1.0',
+        URLS.application,
+      ]);
+
+      expect(result.itemId).toBe('applications/b/Second__1.0');
+    });
+
+    it('keeps an unknown kind behind the known ones and ahead of files', async () => {
+      expect(
+        (await accept([URLS.file, 'gpt-4o', URLS.prompt])).result.itemId,
+      ).toBe(URLS.prompt);
+      expect((await accept([URLS.file, 'gpt-4o'])).result.itemId).toBe(
+        'gpt-4o',
+      );
+    });
+
+    it('falls back to the priority when the hint names no resource of the invitation', async () => {
+      const { result } = await accept(
+        [URLS.toolset, URLS.application],
+        'applications/b/Unrelated__1.0',
+      );
+
+      expect(result.itemId).toBe(URLS.application);
+    });
+
+    it('ignores a hint longer than a share link can be and still accepts, choosing by kind', async () => {
+      const { result, dialClient } = await accept(
+        [URLS.toolset, URLS.application],
+        `toolsets/b/${'a'.repeat(2100)}`,
+      );
+
+      expect(result.itemId).toBe(URLS.application);
+      expect(dialClient.client.getInvitation).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a malformed percent-encoded hint and still accepts', async () => {
+      const { result } = await accept(
+        [URLS.toolset, URLS.application],
+        'applications/b/a%zzb',
+      );
+
+      expect(result.itemId).toBe(URLS.application);
+    });
+
+    it('falls back to the first resource when only files are shared', async () => {
+      const { result } = await accept(['files/b/a.png', 'files/b/b.png']);
+
+      expect(result.itemId).toBe('files/b/a.png');
+    });
+
+    it('resolves the summary of the chosen item', async () => {
+      const { deploymentsService, toolsetsService } = await accept(
+        [URLS.toolset, URLS.application],
+        URLS.application,
+      );
+
+      expect(deploymentsService.resolveDeploymentItem).toHaveBeenCalledWith(
+        URLS.application,
+        'token',
+        'bucket-1',
+      );
+      expect(toolsetsService.resolveToolsetItem).not.toHaveBeenCalled();
+    });
+
+    it('names the chosen item in the accepted-users limit error', async () => {
+      const limitError = {
+        error: 'Limit is exceeded on the number of accepted users: abc123',
+        response: { status: 400 } as Response,
+      } as never;
+      const run = async (itemId: string) => {
+        const { service, dialClient } = makeService();
+        vi.mocked(dialClient.client.getInvitation)
+          .mockResolvedValueOnce(
+            okResponse({
+              id: 'abc123',
+              resources: [
+                { url: URLS.application },
+                { url: URLS.conversation },
+              ],
+            }),
+          )
+          .mockResolvedValueOnce(limitError);
+        return service
+          .acceptInvitation('token', 'abc123', 'user-sub-1', 'bucket-1', itemId)
+          .catch((err: unknown) => err);
+      };
+
+      const forConversation = (await run(
+        URLS.conversation,
+      )) as BadRequestException;
+      const forApplication = (await run(
+        URLS.application,
+      )) as BadRequestException;
+
+      expect(forConversation.getResponse()).toMatchObject({ itemName: 'Plan' });
+      expect(forApplication.getResponse()).not.toHaveProperty('itemName');
+    });
+  });
 });

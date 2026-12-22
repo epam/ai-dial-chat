@@ -78,7 +78,7 @@ Clicking the action SHALL only call `openUnshareDialog(contextId, rowActionsTrig
 1. Call `discardSharedCatalogItem(idToUnshare)` with the pending id (existing wrapper from `apps/chat/src/server-api/share.api.ts`, unchanged signature).
 2. On success, call `refreshConversations()` from `ConversationsContext`; if this refresh call rejects, the discard is still treated as successful (see next requirement) — no mutation error is surfaced and no retry is invited.
 3. Show a success notification: `showSuccessNotification` with `title={t(ConversationPanelI18nKeys.UnshareSuccessTitle)}` ("Removed from My List"), `message={t(ConversationPanelI18nKeys.UnshareSuccess, { name: pendingUnshareTitle })}` (`"{{name}}" was removed from your list.`).
-4. If the discarded conversation id matches `panelActiveConversationId` (via the existing `conversationIdsMatch` helper, same comparison already used by `handleConfirmDelete`), call `navigate(ROUTES.Root)`.
+4. If the discarded conversation id matches `panelActiveConversationId` (via `matchesPanelConversationId(idToUnshare, panelActiveConversationId)` from `apps/chat/src/utils/conversation-id-match.ts`, which decodes only the encoded list id, because the panel id is already decoded once and decoding it again would alter a name that literally contains `%2F` or `%25`), call `navigate(ROUTES.Root)`.
 
 When `run` resolves, `confirmUnshareDialog` closes the popup (clears the pending id and error, resets `isUnsharing`).
 

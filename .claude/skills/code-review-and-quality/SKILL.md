@@ -35,102 +35,7 @@ For PR review, read full changed files, not only diff hunks. Diffs show what cha
 
 ## Pipeline review mode
 
-Use this mode when the review is executed by CI, a scheduled bot, or any non-interactive automation. Keep the normal five-axis review, but make the result deterministic and machine-readable.
-
-### Scope
-
-- Review only the PR/diff scope. Do not fail the pipeline for pre-existing issues unless the PR worsens them or makes them newly reachable.
-- Read full changed files and related artifacts for context, but comments/findings must point to changed lines or changed artifacts whenever possible.
-- Do not run Nx `build` targets from this review pipeline. Treat build as a separate CI concern and only record its status when an existing CI check already provides it.
-- Separate review from publishing:
-  - Review step produces a structured result artifact.
-  - Comment-publishing step may post inline comments and one top-level summary, but only from the structured result.
-
-### Output artifact
-
-Emit a JSON object with this shape:
-
-```json
-{
-  "verdict": "pass | warn | fail",
-  "summary": "Short human-readable summary.",
-  "findings": [
-    {
-      "severity": "critical | required | warning | nit | optional | fyi",
-      "category": "correctness | readability | architecture | security | performance | responsive | documentation | openspec | verification",
-      "file": "path/from/repo/root",
-      "line": 123,
-      "side": "RIGHT | LEFT",
-      "startLine": null,
-      "startSide": null,
-      "anchorable": true,
-      "message": "Review comment body.",
-      "blocking": true
-    }
-  ],
-  "verification": [
-    {
-      "command": "npm exec nx test @epam/chat",
-      "status": "passed | failed | skipped",
-      "reason": "Only for failed/skipped or notable context."
-    }
-  ],
-  "topLevelComment": "Markdown summary suitable for a PR conversation comment."
-}
-```
-
-Use `verdict: "fail"` when any finding is blocking or a required verification command failed. Use `verdict: "warn"` only for non-blocking risks or skipped verification. Use `verdict: "pass"` when there are no blocking findings and required verification is green or explicitly covered by trusted CI.
-
-`file`, `line`, `side`, `startLine`, and `startSide` are intended to be compatible with GitHub pull request review comments. Use `side: "RIGHT"` for new/head lines and `side: "LEFT"` only when the finding must anchor to a removed/base line. Use `startLine`/`startSide` only for multi-line comments; otherwise set them to `null`.
-
-Set `anchorable: true` only when the finding points to a line present in the PR diff. If the issue is real but cannot be anchored to a changed line, set `anchorable: false`, keep `file`/`line` as best-effort context if known, and include the finding in `topLevelComment` instead of attempting an inline comment.
-
-Every finding must include a non-empty `message` containing the full review comment body. Do not put the explanation only in custom fields, summary text, or the top-level comment; pipeline publishers use `message` for both inline review comments and the sticky summary table.
-
-### Pipeline fail rules
-
-Fail the pipeline for:
-
-- Any `critical` or `required` finding.
-- Relevant non-build Nx target failure run by this review pipeline, such as test, lint, OpenAPI, or generated-client checks.
-- OpenSpec drift: implementation materially diverges from proposal/design/tasks/specs.
-- A requirement of an existing `openspec/specs/*/spec.md` broken by the diff without a delta spec that modifies or removes it (see the Existing-spec conformance gate).
-- API/OpenAPI/generated-client contract mismatch.
-- Hand-authored `libs/*` leaking host/external integration details.
-- A confirmed `lib-theming` or `i18n-strings` finding, or a `ui-kit-review` typography finding in `libs/*`, on an added line (see the Architecture axis below).
-- Security, authz, secret exposure, data loss, or broken public contract risks.
-- `npm run validate:docs` failure, or a lib's public API changing without its README, when the diff touches `libs/*/src/index.ts`, any README, or `docs/**`.
-
-Do not fail the pipeline for `nit`, `optional`, or `fyi` findings. Use `warning` for non-blocking risk, missing non-critical evidence, or human-follow-up items.
-
-Simplification and extraction findings usually use `nit` or `optional`. Use `warning` only when duplication or missing extraction creates meaningful maintenance risk, repeated bug-prone logic, expensive test setup, or an ownership-boundary concern. Use `required` only when the structure causes a concrete defect, violates library isolation, or breaks a documented architecture rule.
-
-### Comment publishing
-
-If a pipeline job is configured to publish comments:
-
-- Post inline comments only for `critical`, `required`, and high-signal `warning` findings with `anchorable: true`.
-- Do not post inline comments for `nit` by default unless explicitly configured.
-- Do not attempt inline comments for findings with `anchorable: false`; summarize them in the top-level PR comment.
-- Always post one top-level PR conversation comment.
-- If everything is good, post a concise positive summary instead of staying silent, for example:
-
-```markdown
-Automated review passed.
-
-- No blocking findings.
-- Verification: `npm exec nx affected --target=test --base=origin/development` passed.
-- Scope checked: correctness, architecture boundaries, security, performance, responsive parity, documentation accuracy, OpenSpec alignment, and existing-spec conformance (N specs checked).
-```
-
-If there are findings, the top-level comment must summarize the verdict, count blocking/non-blocking findings, and list verification status. Inline comments carry the detailed code-specific feedback.
-
-GitHub publishing step requirements:
-
-- Add the PR head SHA as `commit_id` at publish time; do not require the review agent to hardcode it into findings.
-- For individual inline comments, use GitHub's pull request review comment API with `path`, `line`, `side`, optional `start_line`/`start_side`, `body`, and `commit_id`.
-- If the API rejects an inline comment because the line is not in the diff, retry once as a top-level PR comment entry and mark the finding as not anchored in the publishing log.
-- For the top-level summary, use a PR conversation comment or a review body, depending on the CI integration.
+In CI, a scheduled bot or any other non-interactive run, **read [`references/pipeline.md`](references/pipeline.md) before reviewing**. It limits the scope to the diff, defines the JSON result artifact every finding goes into, lists the fail rules and the comment-publishing rules. Never run Nx `build` targets in this mode.
 
 ## OpenSpec review gate
 
@@ -196,6 +101,7 @@ When no candidate spec is found, or none of their requirements is affected, say 
 - Every color in `libs/*` comes from a `*Colors` prop through a CSS custom property — `var(--<prefix>-x, var(--theme-token, #hex))` in the component's `.module.scss`, set with `buildCssVars` — never a Tailwind color utility in lib JSX (`text-secondary`, `bg-layer-raised`, `border-tertiary`, `hover:bg-*`), a literal hex in lib CSS, or a bare theme token no prop can override. Typography follows the same rule: every `dial-*-text` class comes from a `*ClassName` prop (or `*Typography` field) default, never written straight into JSX, a module constant, or a hardcoded `*ClassName` passed to a child. Run `node .claude/skills/lib-theming/scan.mjs --base <base>` on any diff that touches `libs/*` and verify each hit per `.claude/skills/lib-theming/SKILL.md`. An added line is `required`; a pre-existing hit in a touched file is `optional`.
 - Typography stays on the kit `dial-*-text` scale in `apps/*` and `libs/*` alike — no raw Tailwind font utilities, font CSS or unknown scale classes. That check belongs to `ui-kit-review` (`node .claude/skills/ui-kit-review/scan-diff.mjs --base <base>`); a confirmed hit on an added line is `required` in `libs/*` and `warning` in `apps/*`.
 - Every user-visible string is translated: in `libs/*` it comes from a `*Labels` prop with an English default (no `react-i18next` in libs), and `apps/chat` passes every `*Labels` field of a lib component it renders, built with `t()` and a `translation-keys.ts` enum member. Run `node .claude/skills/i18n-strings/scan.mjs --base <base>` and verify each hit per `.claude/skills/i18n-strings/SKILL.md`. A literal string or an untranslated label on an added line is `required`.
+- UI that renders server-loaded data ships its loading skeleton in the same change (`AGENTS.md` "Cross-cutting UI rules", `.claude/rules/loading-skeleton.md`): a new panel, page, list, card grid, popup or dropdown that fetches data without one is `required`. The `ui-kit-review` scanner (`node .claude/skills/ui-kit-review/scan-diff.mjs --base <base>`) reports the loading signals on added lines — `spinner-for-loading`, `nothing-while-loading`, `null-fallback-in-overlay`, `non-compliant-skeleton`, `missing-loading-gate`; verify each per its table in `.claude/skills/ui-kit-review/SKILL.md`. A confirmed hit is `required`. The scanner sees only added lines, so also read the loading branches of every touched surface: a diff that removes or changes a gate (deleting `!isLoading &&`) makes an unchanged empty state show before the data — `required` too. Compare with the file at the base (`git show <base>:<file>`) when unsure.
 - No unjustified new patterns; justified new ones are called out
 - No sneaky circular deps or leaky module APIs
 - Reusable helpers live at the right ownership level: app-specific helpers stay in `apps/*`, host-agnostic helpers/components may move to `libs/*`, and shared types stay in `libs/chat-shared`
@@ -232,7 +138,7 @@ review is the only gate.
 - README code fences name only symbols that exist, with the required props present, the right value types, and imports from the package that actually exports the name (`CatalogEntityType` is `@epam/ai-dial-chat-shared`, not `@epam/ai-dial-catalog`).
 - Prose describes what the code does today, not an intended capability. A claimed feature the component lacks is `required`, not a nit — readers act on it.
 - Structural additions (lib, app, backend domain, context, route, `ApiEndpoints` entry) update `docs/architecture.md`; new or removed environment variables update `apps/chat-api/README.md` **and** `.env.template`.
-- Deleting a doc means fixing every link to it, including the `dial-docs` skill index.
+- Deleting a doc means fixing every link to it, including its row in the `docs/README.md` index (`npm run validate:docs` checks the index).
 - See `.claude/rules/docs.md` for the same-change update matrix and the drift classes already found here.
 
 ## Repo-specific routing
@@ -247,12 +153,13 @@ Use the repository skills and rules as the source of truth before applying gener
 | `apps/chat-api/**`                                                                    | `apps/chat-api/AGENTS.md`                                                                                                                                                   |
 | `libs/*` React components                                                             | `openspec/config.yaml`, library isolation rules from `AGENTS.md`, `openspec/lib-styling-guide.md` plus exported-symbol JSDoc rules                                          |
 | User-visible text, i18n                                                               | `.claude/skills/i18n-strings/SKILL.md` — run its scanner with `--base` and verify each hit                                                                                  |
+| Server-loaded data, loading states                                                    | `.claude/rules/loading-skeleton.md`; `.claude/skills/ui-kit-review/SKILL.md` — its loading signals                                                                          |
 | Colors and typography props in `libs/*`                                               | `.claude/skills/lib-theming/SKILL.md` — run its scanner with `--base` and verify each hit                                                                                   |
 | Typography on the kit scale (`apps/*` and `libs/*`)                                   | `.claude/skills/ui-kit-review/SKILL.md` — its typography signals                                                                                                            |
 | UI kit components                                                                     | `.claude/skills/ui-kit-review/SKILL.md`; use the `@epam/ai-dial-ui-kit` MCP tools before recommending raw HTML primitives                                                   |
 | Responsive / mobile parity                                                            | `.claude/skills/responsive-design/SKILL.md`                                                                                                                                 |
 | MCP App adapters (`libs/mcp-apps/src/adapters/**`, `libs/chat-hooks/src/mcp-apps/**`) | `.claude/rules/mcp-apps-adapters.md` — kind-specific code stays in its adapter, no adapter imports another, the conformance suite has a sample and `docs/mcp-apps.md` a row |
-| READMEs, `docs/**`, lib public API                                                    | `.claude/rules/docs.md` plus `npm run validate:docs`; use the `dial-docs` skill to find the authoritative doc                                                               |
+| READMEs, `docs/**`, lib public API                                                    | `.claude/rules/docs.md` plus `npm run validate:docs`; `docs/README.md` indexes the authoritative docs                                                                       |
 | CI status                                                                             | the PR's GitHub Actions checks (`gh pr checks <n>`); cite the run for the current head SHA, not an older one                                                                |
 
 Do not import generic standards that conflict with these repo rules. For example, do not require a new REST response envelope, direct frontend REST helpers, raw HTML controls, or a generic project structure when local conventions say otherwise.
@@ -357,76 +264,7 @@ Judge the commit subject and PR body against the `git-ship` skill's format (`exa
 
 ## Review checklist
 
-Use as a literal template when writing a review:
-
-```markdown
-## Review: [title]
-
-### Context
-
-- [ ] I understand intent and expected behavior
-- [ ] I read related OpenSpec artifacts, or confirmed none apply
-
-### Correctness
-
-- [ ] Matches spec/task
-- [ ] Edge and error paths
-- [ ] Tests adequate and meaningful
-
-### Readability
-
-- [ ] Clear names and flow
-- [ ] No unnecessary complexity
-
-### Architecture
-
-- [ ] Fits monorepo boundaries and patterns
-- [ ] Hand-authored `libs/*` remain isolated from host/external integration details
-- [ ] Every lib color added in the diff comes from a `*Colors` prop as `var(--<prefix>-x, fallback)` and every lib typography class from a `*ClassName` prop default (`lib-theming` scanner run, hits verified), and all typography added in the diff stays on the kit `dial-*-text` scale (`ui-kit-review` `scan-diff.mjs` run, typography hits verified)
-- [ ] Every user-visible string added in the diff is translated (`i18n-strings` scanner run, hits verified)
-- [ ] `libs/chat-api-client` changes, if any, are generated OpenAPI client changes
-- [ ] MCP App adapter changes, if any, follow `.claude/rules/mcp-apps-adapters.md` (kind-specific code stays in its adapter, conformance suite passes, `docs/mcp-apps.md` row updated)
-- [ ] Coupling and abstraction level appropriate
-- [ ] API/generated-client/OpenSpec contract rules followed when relevant
-- [ ] Relative TypeScript source imports are extensionless
-- [ ] Named finite TypeScript value sets use string enums where the project convention applies
-
-### Security
-
-- [ ] No secrets; boundaries validated; auth as needed
-- [ ] New deps justified
-
-### Performance
-
-- [ ] No obvious N+1 / unbounded work / UI hot-path issues
-
-### Responsive parity
-
-- [ ] Uses project's named breakpoint prefixes; mobile-first authoring
-- [ ] JS branches go through `useIsMobile`, not `window.innerWidth`
-- [ ] Touch targets, hover-only affordances, and 360px overflow checked
-- [ ] Verification names the breakpoints exercised
-
-### Documentation accuracy
-
-- [ ] `npm run validate:docs` green
-- [ ] Public API changes (`libs/*/src/index.ts`, prop renames, new required props) reflected in the lib README in this diff
-- [ ] README examples name only existing symbols, include required props, and import from the owning package
-- [ ] Prose describes current behavior, not intended behavior
-- [ ] `docs/architecture.md` updated for structural changes; `apps/chat-api/README.md` + `.env.template` for env vars
-- [ ] No links left pointing at a deleted or renamed doc
-
-### Verification
-
-- [ ] Relevant Nx targets (or CI) green
-- [ ] OpenAPI/generated-client checks run when API contracts changed
-- [ ] `npm run validate:docs` run when READMEs, `docs/**`, or a lib's public API changed
-- [ ] Manual / visual check noted if UI
-
-### Verdict
-
-- [ ] Approve | [ ] Request changes (list blocking items)
-```
+Write the review with [`references/review-template.md`](references/review-template.md) as a literal template.
 
 ## Rationalizations to reject
 

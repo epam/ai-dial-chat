@@ -6,7 +6,7 @@ import {
 } from '../projects-api-client';
 
 const PROJECT_ID = 'projects/a1b2c3/q4';
-const CHAT_ID = `${PROJECT_ID}/conversations/gpt-4o__Hi__1`;
+const CHAT_ID = `${PROJECT_ID}/.conversations/gpt-4o__Hi__1`;
 const PARTS = { id: PROJECT_ID, conversationName: 'gpt-4o__Hi__1' };
 
 const makeClient = () => {
@@ -47,7 +47,7 @@ describe('splitProjectConversationId', () => {
     });
     expect(
       splitProjectConversationId(
-        'projects/a1b2c3/conversations/team/conversations/x',
+        'projects/a1b2c3/conversations/team/.conversations/x',
       ),
     ).toEqual({
       projectId: 'projects/a1b2c3/conversations/team',
@@ -60,6 +60,20 @@ describe('splitProjectConversationId', () => {
     expect(
       splitProjectConversationId('projects/a1b2c3/q4/context/x'),
     ).toBeNull();
+    expect(
+      splitProjectConversationId('projects/a1b2c3/q4/conversations/x'),
+    ).toBeNull();
+  });
+
+  it('keeps an earlier hidden-folder segment in the project id', () => {
+    expect(
+      splitProjectConversationId(
+        'projects/a1b2c3/.conversations/team/.conversations/x',
+      ),
+    ).toEqual({
+      projectId: 'projects/a1b2c3/.conversations/team',
+      conversationName: 'x',
+    });
   });
 });
 
@@ -235,14 +249,20 @@ describe('createProjectsApiClient', () => {
       .mockResolvedValueOnce({ raw: new Response(null) });
 
     await expect(
-      client.attachToProjectGeneration(PROJECT_ID, 'a1b2c3/q4/conversations/x'),
+      client.attachToProjectGeneration(
+        PROJECT_ID,
+        'a1b2c3/q4/.conversations/x',
+      ),
     ).resolves.toBeInstanceOf(ReadableStream);
     await expect(
-      client.attachToProjectGeneration(PROJECT_ID, 'a1b2c3/q4/conversations/x'),
+      client.attachToProjectGeneration(
+        PROJECT_ID,
+        'a1b2c3/q4/.conversations/x',
+      ),
     ).rejects.toThrow();
     expect(generated.attachToProjectGenerationRaw).toHaveBeenCalledWith({
       id: PROJECT_ID,
-      attachGenerationDto: { path: 'a1b2c3/q4/conversations/x' },
+      attachGenerationDto: { path: 'a1b2c3/q4/.conversations/x' },
     });
   });
 

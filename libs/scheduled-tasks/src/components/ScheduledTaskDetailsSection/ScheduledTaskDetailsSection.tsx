@@ -1,7 +1,8 @@
-import { mergeClasses } from '@epam/ai-dial-chat-shared';
+import { BudgetOptionLabel, mergeClasses } from '@epam/ai-dial-chat-shared';
 import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
 import { type FC } from 'react';
 import { DEFAULT_MODEL_LOADING_LABEL } from '../../constants/loading-labels';
+import { DEFAULT_BUDGET_LABEL } from '../../constants/scheduled-task-budget';
 import type { ScheduledTaskDetailsSectionProps } from '../../models/scheduled-task-details-section-props';
 import { ScheduledTaskFieldValueSkeleton } from '../ScheduledTaskDetailSkeleton/ScheduledTaskFieldValueSkeleton';
 import styles from './ScheduledTaskDetailsSection.module.scss';
@@ -24,6 +25,8 @@ export const ScheduledTaskDetailsSection: FC<
   repeatsLabel,
   activeWindowLabel,
   completedLabel,
+  budget,
+  budgetColors,
   fieldLabelClassName = 'dial-tiny-text',
   fieldValueClassName = 'dial-small-text',
 }) => {
@@ -124,6 +127,27 @@ export const ScheduledTaskDetailsSection: FC<
             {labels.repeatsLabel}
           </span>
           <p className={fieldValueClassName}>{repeatsLabel}</p>
+        </div>
+      )}
+
+      {budget && (
+        <div className="flex min-w-0 flex-col gap-1">
+          <span
+            className={mergeClasses(fieldLabelClassName, styles.subtitleText)}
+          >
+            {labels.budgetLabel ?? DEFAULT_BUDGET_LABEL}
+          </span>
+          <p className={fieldValueClassName}>
+            <BudgetOptionLabel
+              title={budget.title}
+              costObject={budget.costObject}
+              icon={budget.icon}
+              iconTint={budget.iconTint}
+              prefix={budget.prefix}
+              suffix={budget.suffix}
+              colors={budgetColors}
+            />
+          </p>
         </div>
       )}
 

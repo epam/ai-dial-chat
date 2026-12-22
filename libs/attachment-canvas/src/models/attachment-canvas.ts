@@ -365,7 +365,7 @@ export interface AttachmentCanvasColors {
   mcpAppDividerColor?: string;
   /** MCP App version text color in the panel title. Defaults to `--text-secondary`. */
   mcpAppVersionColor?: string;
-  /** Bottom border color of the panel header. Defaults to `--stroke-tertiary`. */
+  /** Panel header border color when a host adds a border through `panelStyles.headerClassName`. Defaults to `--stroke-tertiary`. */
   headerBorder?: string;
   /** Focus outline color of the XLSX formula value field. Defaults to `--stroke-focus`. */
   focusOutline?: string;
@@ -443,6 +443,10 @@ export interface AttachmentCanvasLabels {
   closeLabel?: string;
   /** Accessible label for the panel's drag-to-resize handle. Defaults to `'Resize panel'`. */
   resizeLabel?: string;
+  /** Label and tooltip of the button that switches the panel to full width. Defaults to `'Expand to full width'`. */
+  fullWidthLabel?: string;
+  /** Label and tooltip of the button that returns a full-width panel to its side-panel width. Defaults to `'Exit full width'`. */
+  exitFullWidthLabel?: string;
   /** Message shown in the canvas body when the content type is `Unsupported`. Defaults to `'Preview is not supported for this file'`. */
   unsupportedLabel?: string;
   /** Message shown in the canvas body when content type is `Error` with `errorType: LoadFailed`. Defaults to `'Failed to load file'`. */
@@ -565,6 +569,15 @@ export interface AttachmentCanvasProps {
   maxWidth?: number;
   /** Called with the new width in pixels after the user finishes a resize drag. */
   onResizeStop?: (width: number) => void;
+  /**
+   * Whether the panel fills the remaining width of its flex row instead of its
+   * side-panel width. Applies only on desktop — ignored when `isMobile` or
+   * `isBoundedOverlay` is set. The host hides its own main content meanwhile.
+   * Defaults to `false`.
+   */
+  isFullWidth?: boolean;
+  /** Called when the user activates the full-width toggle. When omitted the toggle is hidden; it is also hidden on mobile and in the bounded overlay. */
+  onToggleFullWidth?: () => void;
   /** Style overrides for the content body and the underlying SidebarPanel chrome. */
   styles?: AttachmentCanvasStyles;
   /** Syntax highlight color theme forwarded to MarkdownRenderer code blocks. */

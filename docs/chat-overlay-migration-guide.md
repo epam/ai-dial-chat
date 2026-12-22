@@ -714,7 +714,7 @@ integrations from typos and removed keys.
 
 ### Supported flags and defaults
 
-The new chat supports 52 flags.
+The new chat supports 59 flags.
 
 Enabled by default:
 
@@ -1154,8 +1154,8 @@ when `allowFullscreen` is set — the fullscreen button, and re-lays them out on
 `resize` and `orientationchange`. Below a 1280px viewport the panel ignores
 `position`, `width`, and `height` and covers the full screen.
 
-One asymmetry to plan around: `ChatOverlayManager.setOverlayOptions()`
-accepts only `theme`, `modelId`, `overlayConversationId`, and
-`enabledFeatures` — not `auth`. Per-provider login modes can therefore only be
-set through `createOverlay()` for manager-created overlays; changing them at
-runtime requires a directly constructed `ChatOverlay`.
+`ChatOverlayManager.setOverlayOptions(overlayId, options)` accepts the same
+mutable subset as `ChatOverlay.setOverlayOptions()` — `theme`, `modelId`,
+`overlayConversationId`, `enabledFeatures` and `auth` — and forwards it to
+that overlay, so per-provider login modes can be changed at runtime on a
+manager-created overlay too.

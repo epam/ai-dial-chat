@@ -1,0 +1,1 @@
+../../.claude/rules/loading-skeleton.md

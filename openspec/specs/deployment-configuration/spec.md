@@ -134,6 +134,11 @@ Cache key owned by context: none — context relies on the backend cache.
 - **WHEN** the selection changes or the provider unmounts while the fetches are in flight
 - **THEN** the in-flight results are discarded (an `isCancelled` signal prevents `setState`)
 
+#### Scenario: Previous deployment's schema is dropped on selection change
+
+- **WHEN** `resolvedSelectedDeploymentId` changes to a different non-null value while the previous fetch is still in flight
+- **THEN** `selectedDeploymentConfiguration` is set to `null` immediately, before the new fetch resolves, so consumers never read a schema that belongs to another deployment
+
 #### Scenario: Configuration fetch error does not crash the context
 
 - **WHEN** `getDeploymentConfiguration` rejects (e.g. deployment returns 404)

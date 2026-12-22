@@ -48,8 +48,10 @@ export interface DeploymentsContextType {
    * Restores the selected deployment without persisting to user config.
    * Use when loading a conversation to reflect its last-used model without
    * overwriting the user's own model preference for new chats.
+   * Returns the normalised catalog id that was actually selected, so callers
+   * can bind side effects (e.g. tool-config restore) to the same id.
    */
-  restoreSelectedItemId: (id: string) => void;
+  restoreSelectedItemId: (id: string) => string;
   /**
    * Re-resolves `selectedItemId` back to the default for a new chat (the
    * overlay host's `modelId` in overlay mode, otherwise the user's own
@@ -256,8 +258,17 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
   const [selectedItemId, setSelectedItemIdState] = useState<string | null>(
     null,
   );
+  /*
+   * Stored together with the deployment id it was fetched for, so the exposed
+   * value can be nulled during render (not in an effect) whenever the
+   * selection changes — children then never see a schema that belongs to
+   * another deployment in the same commit.
+   */
   const [selectedDeploymentConfiguration, setSelectedDeploymentConfiguration] =
-    useState<DeploymentConfigurationSchema | null>(null);
+    useState<{
+      deploymentId: string;
+      schema: DeploymentConfigurationSchema;
+    } | null>(null);
   const [selectedDeploymentDetails, setSelectedDeploymentDetails] =
     useState<DeploymentDetailsDto | null>(null);
   const [isDeploymentDetailsLoading, setIsDeploymentDetailsLoading] =
@@ -612,7 +623,10 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
 
       setSelectedDeploymentConfiguration(
         configurationResult.status === 'fulfilled'
-          ? configurationResult.value
+          ? {
+              deploymentId: resolvedSelectedDeploymentId,
+              schema: configurationResult.value,
+            }
           : null,
       );
       setSelectedDeploymentDetails(
@@ -642,7 +656,7 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
     [setSelectedDeployment],
   );
 
-  const restoreSelectedItemId = useCallback((id: string) => {
+  const restoreSelectedItemId = useCallback((id: string): string => {
     selectionExplicitlySetRef.current = true;
     /*
      * A stored conversation/message may address a deployment by `reference`
@@ -650,9 +664,10 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
      * is what the next completion sends as `model`, and the backend resolves
      * deployment details by `id` only, so normalise to the catalog `id`.
      */
-    setSelectedItemIdState(
-      findDeploymentByIdOrReference(itemsRef.current, id)?.id ?? id,
-    );
+    const normalisedId =
+      findDeploymentByIdOrReference(itemsRef.current, id)?.id ?? id;
+    setSelectedItemIdState(normalisedId);
+    return normalisedId;
   }, []);
 
   const restoreDefaultSelection = useCallback(() => {
@@ -672,6 +687,21 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
     if (resolved != null) setSelectedItemIdState(resolved);
   }, []);
 
+  /*
+   * Expose the schema only when it was fetched for the currently resolved
+   * deployment; on a selection change the previous schema is hidden during
+   * render (not in an effect), so no commit ever pairs a new selectedItemId
+   * with the old schema.
+   */
+  const exposedDeploymentConfiguration = useMemo(
+    () =>
+      selectedDeploymentConfiguration?.deploymentId ===
+      resolvedSelectedDeploymentId
+        ? selectedDeploymentConfiguration.schema
+        : null,
+    [selectedDeploymentConfiguration, resolvedSelectedDeploymentId],
+  );
+
   const contextValue = useMemo(
     () => ({
       items,
@@ -679,7 +709,7 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
       setSelectedItemId,
       restoreSelectedItemId,
       restoreDefaultSelection,
-      selectedDeploymentConfiguration,
+      selectedDeploymentConfiguration: exposedDeploymentConfiguration,
       selectedDeploymentDetails,
       isDeploymentDetailsLoading,
       isLoading,
@@ -696,7 +726,7 @@ export const DeploymentsProvider = ({ children }: { children: ReactNode }) => {
       setSelectedItemId,
       restoreSelectedItemId,
       restoreDefaultSelection,
-      selectedDeploymentConfiguration,
+      exposedDeploymentConfiguration,
       selectedDeploymentDetails,
       isDeploymentDetailsLoading,
       isLoading,

@@ -555,13 +555,14 @@ export class ProjectsController {
     operationId: 'listProjectArtifacts',
     summary: "List a project's outputs",
     description:
-      "Lists the files directly under the project `artifacts/` folder, where the agents of the project's chats save their outputs, newest first. Nested paths are not listed. Any reader of the project may call it.",
+      "Lists visible files at every depth under the project `artifacts/` folder, where the agents of the project's chats save their outputs, newest first. Files containing a dot-prefixed path segment are excluded. Each name is the file basename; path retains the full artifact-relative location, such as `run-1/report.pdf`, for identity and downloads. Any reader of the project may call it.",
   })
   @ApiParam(PROJECT_ID_PARAM)
   @ApiDialCoreErrors()
   @ApiResponse({
     status: 200,
-    description: 'The outputs; a project without `artifacts/` lists none',
+    description:
+      'The visible outputs; an absent artifacts folder or a folder with only hidden files lists none',
     type: ProjectArtifactListResponseDto,
   })
   @ApiResponse({ status: 400, description: 'The project id is invalid' })

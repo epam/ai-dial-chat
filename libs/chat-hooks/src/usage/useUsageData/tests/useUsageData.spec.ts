@@ -163,6 +163,28 @@ describe('useUsageData', () => {
       expect(result.current.usage).toEqual(first);
     });
 
+    it('clears the error once a later read succeeds', async () => {
+      const second = { deployments: { 'gpt-4o': {} } };
+      mockGetUserUsage
+        .mockRejectedValueOnce(new Error('first failed'))
+        .mockResolvedValueOnce(second);
+
+      const { result, rerender } = renderHook(
+        ({ refreshToken }) =>
+          useUsageData(mockGetUserUsage, true, refreshToken),
+        { initialProps: { refreshToken: 0 } },
+      );
+
+      await waitFor(() =>
+        expect(result.current.usageError).toBeInstanceOf(Error),
+      );
+
+      rerender({ refreshToken: 1 });
+
+      await waitFor(() => expect(result.current.usage).toEqual(second));
+      expect(result.current.usageError).toBeUndefined();
+    });
+
     it('does not fetch on a token change while disabled', async () => {
       const { rerender } = renderHook(
         ({ refreshToken }) =>

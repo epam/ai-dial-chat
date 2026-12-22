@@ -29,10 +29,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import ProjectConversationsSection from '../../components/ProjectConversationsSection/ProjectConversationsSection';
 import ProjectDeleteConfirmation from '../../components/ProjectDeleteConfirmation/ProjectDeleteConfirmation';
+import ProjectFilesSection from '../../components/ProjectFilesSection/ProjectFilesSection';
 import ProjectRemoveFromListConfirmation from '../../components/ProjectRemoveFromListConfirmation/ProjectRemoveFromListConfirmation';
 import ProjectRevokeAccessConfirmation from '../../components/ProjectRevokeAccessConfirmation/ProjectRevokeAccessConfirmation';
 import ProjectShareOverlay from '../../components/ProjectShareOverlay/ProjectShareOverlay';
-import PublishProjectPanelContainer from '../../components/PublishProjectPanelContainer/PublishProjectPanelContainer';
 import RouteFallback from '../../components/RouteFallback/RouteFallback';
 import {
   getProjectEditRoute,
@@ -111,18 +111,24 @@ const ProjectViewPage: FC = () => {
   );
   const { refresh: refreshConversations } = conversations;
   const { refresh: refreshArtifacts } = artifacts;
+  const leaveOnRefreshOutcome = useCallback(
+    (outcome: ProjectRefreshOutcome) => {
+      if (outcome === ProjectRefreshOutcome.NotFound) {
+        leaveProject(ProjectsI18nKeys.ViewDeletedElsewhere);
+      } else if (outcome === ProjectRefreshOutcome.AccessLost) {
+        leaveProject(ProjectsI18nKeys.ViewAccessDenied);
+      }
+    },
+    [leaveProject],
+  );
   const handleProjectChanged = useCallback(async () => {
     const [outcome] = await Promise.all([
       refresh(),
       refreshConversations(),
       refreshArtifacts(),
     ]);
-    if (outcome === ProjectRefreshOutcome.NotFound) {
-      leaveProject(ProjectsI18nKeys.ViewDeletedElsewhere);
-    } else if (outcome === ProjectRefreshOutcome.AccessLost) {
-      leaveProject(ProjectsI18nKeys.ViewAccessDenied);
-    }
-  }, [leaveProject, refresh, refreshArtifacts, refreshConversations]);
+    leaveOnRefreshOutcome(outcome);
+  }, [leaveOnRefreshOutcome, refresh, refreshArtifacts, refreshConversations]);
   /*
    * A created chat opens right away, and the page's own writes would only
    * trigger refreshes that the navigation cancels. A created chat always
@@ -159,17 +165,11 @@ const ProjectViewPage: FC = () => {
   const labels = useProjectViewLabels();
   const outputsLabels = useProjectOutputsLabels();
 
-  const [contextSearchQuery, setContextSearchQuery] = useState('');
   const [isShareOpen, setIsShareOpen] = useState(false);
-  const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [isRevokeOpen, setIsRevokeOpen] = useState(false);
   const handleCloseRevoke = useCallback(() => setIsRevokeOpen(false), []);
   const handleRequestRevoke = useCallback(() => setIsRevokeOpen(true), []);
   const [isRemoveOpen, setIsRemoveOpen] = useState(false);
-  /* The publish panel loads the public folder tree on mount, so it mounts on
-   * the first open and then stays mounted for its slide-out animation. */
-  const [hasOpenedPublish, setHasOpenedPublish] = useState(false);
-  const publishTriggerRef = useRef<HTMLElement | null>(null);
 
   const viewModel = useMemo(
     () => (project ? mapProjectDetailsToViewModel(project) : null),
@@ -193,8 +193,10 @@ const ProjectViewPage: FC = () => {
     [viewModel, projectId],
   );
   const resolveOutputAttachment = useCallback(
-    (name: string) => {
-      const item = outputItems.find((output) => output.name === name);
+    (id: string) => {
+      const item = outputItems.find(
+        (output) => (output.id ?? output.name) === id,
+      );
       if (!item || projectId == null) return undefined;
       return toProjectOutputAttachment(item, projectId);
     },
@@ -207,6 +209,7 @@ const ProjectViewPage: FC = () => {
     onContextFileClick: handleContextFileClick,
     onContextFileDownload: handleContextFileDownload,
     onOutputClick: handleOpenOutput,
+    onOutputDownload: handleDownloadOutput,
   } = useProjectFilePreview({
     scope: projectId ?? '',
     attachmentId,
@@ -227,22 +230,6 @@ const ProjectViewPage: FC = () => {
     },
     [project, requestRecipients],
   );
-  /* Chats deleted from the list since `project` was read; a fresh read resets the count. */
-  const [deletedChats, setDeletedChats] = useState({ project, count: 0 });
-  const deletedChatCount =
-    deletedChats.project === project ? deletedChats.count : 0;
-  const conversationCount = Math.max(
-    0,
-    (project?.conversationCount ?? 0) - deletedChatCount,
-  );
-  const handleConversationDeleted = useCallback(
-    () =>
-      setDeletedChats((prev) => ({
-        project,
-        count: (prev.project === project ? prev.count : 0) + 1,
-      })),
-    [project],
-  );
 
   const handleBrowseProjects = useCallback(
     () => navigate(ROUTES.Projects),
@@ -253,22 +240,12 @@ const ProjectViewPage: FC = () => {
   }, [navigate, projectId]);
   const handleShare = useCallback(() => setIsShareOpen(true), []);
   const handleCloseShare = useCallback(() => setIsShareOpen(false), []);
-  const handlePublish = useCallback(() => {
-    /* The panel returns focus to whatever opened it. */
-    publishTriggerRef.current = document.activeElement as HTMLElement | null;
-    setHasOpenedPublish(true);
-    setIsPublishOpen(true);
-  }, []);
-  const handleClosePublish = useCallback(() => setIsPublishOpen(false), []);
   const { user } = useUser();
   const unpublish = useProjectUnpublish({
     project,
     isAdmin: user?.isAdmin ?? false,
   });
-  /* Exactly one of Publish and Unpublish, and neither until the publish state settles. */
   const hasPublishedFolders = unpublish.publishedFolders.length > 0;
-  const shouldOfferPublish =
-    canManage && unpublish.isPublishStateResolved && !hasPublishedFolders;
   const unpublishLabels = useUnpublishDialogLabels(
     {
       title: ProjectsI18nKeys.UnpublishConfirmTitle,
@@ -289,7 +266,14 @@ const ProjectViewPage: FC = () => {
   const handleConfirmRemove = useCallback(() => {
     void confirmRemove();
   }, [confirmRemove]);
-  const { togglePin, downloadArchive, confirmDelete } = actions;
+  const { togglePin, downloadArchive, requestDelete, confirmDelete } = actions;
+  /* The chat count changes only on load or a watch event, and the watch may be
+     unavailable, so the confirmation re-reads the project to name the chats
+     the delete removes now. */
+  const handleRequestDelete = useCallback(() => {
+    requestDelete();
+    void refresh().then(leaveOnRefreshOutcome);
+  }, [leaveOnRefreshOutcome, refresh, requestDelete]);
   const handleTogglePin = useCallback(() => {
     void togglePin();
   }, [togglePin]);
@@ -310,6 +294,7 @@ const ProjectViewPage: FC = () => {
 
   return (
     <>
+      {/* TODO: Add Publish to the project actions menu when project publishing is supported. */}
       <ProjectView
         project={viewModel}
         isLoading={isLoading}
@@ -318,11 +303,8 @@ const ProjectViewPage: FC = () => {
         isAccessDenied={isAccessDenied}
         isPinned={actions.isPinned}
         isPinPending={actions.isPinPending}
-        contextSearchQuery={contextSearchQuery}
-        onContextSearchQueryChange={setContextSearchQuery}
         onBack={handleBrowseProjects}
         onTogglePin={handleTogglePin}
-        onPublish={shouldOfferPublish ? handlePublish : undefined}
         onUnpublish={
           hasPublishedFolders ? unpublish.requestUnpublish : undefined
         }
@@ -334,12 +316,29 @@ const ProjectViewPage: FC = () => {
             : undefined
         }
         onActionMenuOpenChange={handleActionMenuOpenChange}
-        onDelete={canManage ? actions.requestDelete : undefined}
+        onDelete={canManage ? handleRequestDelete : undefined}
         onRemoveFromMyList={isSharedWithMe ? handleRequestRemove : undefined}
         onDownload={handleDownload}
-        onContextFileClick={handleContextFileClick}
-        onContextFileDownload={handleContextFileDownload}
-        selectedContextFileId={selectedContextFileId}
+        filesContent={
+          project &&
+          viewModel && (
+            <ProjectFilesSection
+              key={project.id}
+              projectName={viewModel.name}
+              contextFiles={viewModel.contextFiles}
+              outputs={outputItems}
+              isLoadingOutputs={artifacts.isLoading}
+              hasOutputsError={artifacts.hasError}
+              selectedContextFileId={selectedContextFileId}
+              selectedOutputId={selectedOutputName}
+              onOpenContextFile={handleContextFileClick}
+              onOpenOutput={handleOpenOutput}
+              onDownloadContextFile={handleContextFileDownload}
+              onDownloadOutput={handleDownloadOutput}
+              onRetryOutputs={artifacts.retry}
+            />
+          )
+        }
         isDetailsStacked={selectedCardId != null}
         onRetry={retry}
         onBrowseProjects={handleBrowseProjects}
@@ -350,16 +349,15 @@ const ProjectViewPage: FC = () => {
               projectName={project.name}
               canEdit={canEdit}
               conversations={conversations}
-              onConversationDeleted={handleConversationDeleted}
               onChatCreateStart={handleChatCreateStart}
               onChatCreateFailed={handleChatCreateFailed}
-              /* An Outputs section with files or an error is content of its own, so no "no outputs" empty state under it. */
-              hasOutputs={outputItems.length > 0 || artifacts.hasError}
-              /* Always mounted: it shows nothing until there are outputs or an error, and keeps its live region in place. */
               outputs={
                 <ProjectOutputs
                   items={outputItems}
+                  isLoading={artifacts.isLoading}
+                  isEmptyStateShown
                   onOpenOutput={handleOpenOutput}
+                  onDownloadOutput={handleDownloadOutput}
                   selectedOutputName={selectedOutputName}
                   hasError={artifacts.hasError}
                   onRetry={artifacts.retry}
@@ -384,17 +382,6 @@ const ProjectViewPage: FC = () => {
           onClose={handleCloseShare}
         />
       )}
-      {project && canManage && hasOpenedPublish && (
-        <PublishProjectPanelContainer
-          isOpen={isPublishOpen}
-          projectId={project.id}
-          projectName={project.name}
-          conversationCount={conversationCount}
-          onClose={handleClosePublish}
-          onPublished={unpublish.refreshPublishState}
-          returnFocusRef={publishTriggerRef}
-        />
-      )}
       <UnpublishConfirmationDialog
         {...unpublish.dialog}
         labels={unpublishLabels}
@@ -412,6 +399,7 @@ const ProjectViewPage: FC = () => {
         <ProjectDeleteConfirmation
           isOpen={actions.isDeleteOpen}
           projectName={project.name}
+          conversationCount={project.conversationCount}
           isDeleting={actions.isDeleting}
           onConfirm={handleConfirmDelete}
           onClose={actions.cancelDelete}

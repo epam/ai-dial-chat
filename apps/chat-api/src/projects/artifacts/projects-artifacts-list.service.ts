@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import { isSafeDialRelativePath } from '../../common/validators/dial-entity-name.validator';
 import { DialClientService } from '../../dial/dial-client.service';
 import type {
   ProjectArtifactItemDto,
@@ -16,11 +17,52 @@ const CORE_PAGE_LIMIT = 1000;
 
 /** One entry of Core's `listProjectFileMetadata` answer. */
 interface CoreFileItem {
-  name?: string;
+  name?: string | null;
+  parentPath?: string | null;
+  url?: string;
   nodeType?: string;
   author?: string;
   updatedAt?: number;
 }
+
+/* Only URLs are encoded; Core's name and parentPath metadata are already plain. */
+const resolveArtifactPath = (
+  item: CoreFileItem,
+  project: ParsedProjectId,
+): string | undefined => {
+  const projectArtifactPrefix = `${project.id}/files/${PROJECT_ARTIFACTS_FOLDER}/`;
+  if (item.url != null) {
+    let path: string;
+    try {
+      const segments = item.url.split('/').map(decodeURIComponent);
+      if (segments.some((segment) => segment.includes('/'))) return undefined;
+      path = segments.join('/');
+    } catch {
+      return undefined;
+    }
+    return path.startsWith(projectArtifactPrefix)
+      ? path.slice(projectArtifactPrefix.length)
+      : undefined;
+  }
+
+  if (item.parentPath != null) {
+    if (
+      typeof item.parentPath !== 'string' ||
+      typeof item.name !== 'string' ||
+      !item.name ||
+      item.name.includes('/')
+    ) {
+      return undefined;
+    }
+    const parentPath = item.parentPath.replace(/\/$/, '');
+    const path = parentPath ? `${parentPath}/${item.name}` : item.name;
+    // Core parents are bucket-relative, without the resource type or bucket.
+    const prefix = `${project.path}/files/${PROJECT_ARTIFACTS_FOLDER}/`;
+    return path.startsWith(prefix) ? path.slice(prefix.length) : undefined;
+  }
+
+  return undefined;
+};
 
 interface CoreFileListing {
   items?: CoreFileItem[];
@@ -37,21 +79,35 @@ const newestFirst = (
 ): number => {
   const byTime = (b.updatedAt ?? 0) - (a.updatedAt ?? 0);
   if (byTime !== 0) return byTime;
-  if (a.name === b.name) return 0;
-  return a.name < b.name ? -1 : 1;
+  const aPath = a.path ?? a.name;
+  const bPath = b.path ?? b.name;
+  if (aPath === bPath) return 0;
+  return aPath < bPath ? -1 : 1;
 };
 
 const toItem = (
-  item: CoreFileItem & { name: string },
-): ProjectArtifactItemDto => ({
-  name: item.name,
-  ...(item.updatedAt != null ? { updatedAt: item.updatedAt } : {}),
-  ...(item.author != null ? { author: item.author } : {}),
-});
+  item: CoreFileItem,
+  project: ParsedProjectId,
+): ProjectArtifactItemDto | undefined => {
+  const path = resolveArtifactPath(item, project);
+  if (
+    !isSafeDialRelativePath(path) ||
+    path.split('/').some((segment) => segment.startsWith('.'))
+  ) {
+    return undefined;
+  }
+  return {
+    name: path.slice(path.lastIndexOf('/') + 1),
+    path,
+    ...(item.updatedAt != null ? { updatedAt: item.updatedAt } : {}),
+    ...(item.author != null ? { author: item.author } : {}),
+  };
+};
 
 /**
- * Lists the files directly under a project's `artifacts/` folder, where the
- * agents of its chats save their outputs, newest first. The archive snapshot
+ * Lists visible files at every depth under a project's `artifacts/` folder,
+ * where the agents of its chats save their outputs, newest first. Dotfiles
+ * and files inside dot-folders are excluded. The archive snapshot
  * carries no times, so the order comes from Core's file metadata
  * (`openspec/changes/archive/2026-11-02-add-project-view-outputs/design.md`
  * D1). Every item is returned: Core caps a project at 1,000 files. Logs carry
@@ -88,7 +144,7 @@ export class ProjectArtifactsListService {
               params: {
                 query: {
                   limit: CORE_PAGE_LIMIT,
-                  recursive: false,
+                  recursive: true,
                   ...(token ? { token } : {}),
                 },
               },
@@ -107,9 +163,9 @@ export class ProjectArtifactsListService {
         return handleDialSdkError(err, LIST_CONTEXT, this.logger);
       }
       for (const item of listing.items ?? []) {
-        if (item.nodeType === 'ITEM' && item.name) {
-          items.push(toItem({ ...item, name: item.name }));
-        }
+        if (item.nodeType !== 'ITEM') continue;
+        const artifact = toItem(item, project);
+        if (artifact != null) items.push(artifact);
       }
       token = listing.nextToken || undefined;
     } while (token);

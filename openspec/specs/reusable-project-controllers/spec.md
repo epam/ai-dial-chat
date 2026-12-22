@@ -120,8 +120,8 @@ The library SHALL export the `ConversationDataSource` and `ConversationListSync`
 
 #### Scenario: Normalised ids
 
-- **WHEN** the project source saves with the path `a1b2c3/q4/conversations/x` and with `projects/a1b2c3/q4/conversations/x`
-- **THEN** both save the conversation `projects/a1b2c3/q4/conversations/x`
+- **WHEN** the project source saves with the path `a1b2c3/q4/.conversations/x` and with `projects/a1b2c3/q4/.conversations/x`
+- **THEN** both save the conversation `projects/a1b2c3/q4/.conversations/x`
 
 #### Scenario: Read-only follows ownership
 
@@ -184,3 +184,17 @@ A project form's "File manager" source SHALL use the shared promise-based file-s
 
 - **WHEN** `npm run validate:specs` runs
 - **THEN** every repo path cited by the project specs exists
+
+### Requirement: Configured project requests accept hidden-folder conversation IDs
+
+Project request adapters SHALL resolve a conversation id only when its terminal folder segment is `.conversations`, preserving all preceding project-path segments. Hosts SHALL continue supplying the configured generated client, route callbacks and stream configuration; this change SHALL NOT transfer host-owned integration into a library. The former project `conversations/` locator SHALL NOT be accepted as an alias.
+
+#### Scenario: Hidden-folder identifier is split into request parameters
+
+- **WHEN** a configured project adapter receives `projects/a1b2c3/q4/.conversations/x`
+- **THEN** it uses project id `projects/a1b2c3/q4` and conversation name `x` with the existing generated project operation
+
+#### Scenario: Former identifier is not a project-chat alias
+
+- **WHEN** the adapter receives `projects/a1b2c3/q4/conversations/x`
+- **THEN** it rejects that identifier without translating it to a hidden-folder chat

@@ -4,6 +4,31 @@ import { makeAdapter } from './responses-adapter.fixtures';
 
 describe('ResponsesAdapter', () => {
   describe('buildInputItem — exercised via buildRequest', () => {
+    it('does not replay message-level custom_fields into the upstream input', () => {
+      const { adapter } = makeAdapter();
+      const request = adapter.buildRequest({
+        model: 'gpt-4o',
+        startConversation: { prompt: '' } as never,
+        messagesForCompletion: [
+          {
+            role: ConversationMessageRole.Assistant,
+            content: 'Answer',
+            custom_fields: {
+              annotations: [{ index: 0 }],
+              configuration: { deep_research: false },
+            },
+          } as never,
+        ],
+        temperatureSupported: false,
+      });
+
+      expect(request.input[0]).toEqual({
+        role: 'assistant',
+        content: 'Answer',
+      });
+      expect(request).not.toHaveProperty('custom_fields');
+    });
+
     it('replays an assistant message with attachments as plain text, never input_text parts', () => {
       const { adapter } = makeAdapter();
       const request = adapter.buildRequest({

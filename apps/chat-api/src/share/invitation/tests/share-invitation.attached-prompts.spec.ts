@@ -28,10 +28,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/owner-bucket/My%20App__1.0',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/My%20App__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(dialClient.client.getCustomApplication).toHaveBeenCalledWith(
         'owner-bucket',
@@ -74,10 +79,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/owner-bucket/my-app__1.0',
-        access: [ShareAccess.View, ShareAccess.Edit],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View, ShareAccess.Edit],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -90,11 +100,11 @@ describe('ShareInvitationService', () => {
             },
             {
               url: 'prompts/owner-bucket/first',
-              permissions: ['READ', 'WRITE'],
+              permissions: ['READ'],
             },
             {
               url: 'prompts/owner-bucket/second',
-              permissions: ['READ', 'WRITE'],
+              permissions: ['READ'],
             },
           ],
         },
@@ -120,10 +130,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/owner-bucket/my-app__1.0',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -159,10 +174,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/owner-bucket/my-app__1.0',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -196,10 +216,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/owner-bucket/my-app__1.0',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -238,10 +263,15 @@ describe('ShareInvitationService', () => {
       ]) {
         getApp.mockResolvedValueOnce(okResponse({ iconUrl }));
 
-        await service.createShareLink('token-abc', 'session-bucket', {
-          itemId: 'applications/owner-bucket/my-app__1.0',
-          access: [ShareAccess.View],
-        });
+        await service.createShareLink(
+          'token-abc',
+          'session-bucket',
+          {
+            itemId: 'applications/owner-bucket/my-app__1.0',
+            access: [ShareAccess.View],
+          },
+          'user-sub',
+        );
 
         expect(shareSpy).toHaveBeenLastCalledWith({
           headers: { Authorization: 'Bearer token-abc' },
@@ -276,10 +306,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/my%20bucket/my-app__1.0',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/my%20bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -317,10 +352,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/owner-bucket/my-app__1.0',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -345,10 +385,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/owner-bucket/my-app__1.0',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(dialClient.client.getCustomApplication).toHaveBeenCalledOnce();
       expect(shareSpy).toHaveBeenCalledWith({
@@ -362,6 +407,146 @@ describe('ShareInvitationService', () => {
             },
           ],
         },
+      });
+    });
+
+    it('grants a prompt named by a dial-prompt skill and by the schema once, encoded', async () => {
+      const { service, dialClient, dependencyResolver } = makeService();
+      vi.spyOn(dialClient.client, 'getCustomApplication').mockResolvedValue(
+        okResponse({
+          application_type_schema_id: 'https://schema/quick',
+          application_properties: {
+            skills: [
+              {
+                type: 'dial-prompt',
+                url: 'prompts/owner-bucket/My%20prompt',
+              },
+            ],
+          },
+        }),
+      );
+      vi.mocked(dependencyResolver.resolveFromValues).mockResolvedValue([
+        {
+          id: 'prompts/owner-bucket/My prompt',
+          name: 'My prompt',
+          type: 'prompt' as never,
+          location: '',
+        },
+      ]);
+      const shareSpy = vi
+        .spyOn(dialClient.client, 'shareResource')
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
+
+      const result = await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
+
+      expect(dependencyResolver.resolveFromValues).toHaveBeenCalledWith(
+        { accessToken: 'token-abc', userSub: 'user-sub' },
+        'https://schema/quick',
+        expect.any(Object),
+        { includeDialFile: true },
+      );
+      expect(shareSpy.mock.calls[0][0].body.resources).toEqual([
+        {
+          url: 'applications/owner-bucket/my-app__1.0',
+          permissions: ['READ'],
+        },
+        {
+          url: 'prompts/owner-bucket/My%20prompt',
+          permissions: ['READ'],
+        },
+      ]);
+      expect(result.dependencies?.shared).toHaveLength(1);
+    });
+
+    it('does not send an icon that is also a schema file, and lists the file as shared', async () => {
+      const { service, dialClient, dependencyResolver } = makeService();
+      vi.spyOn(dialClient.client, 'getCustomApplication').mockResolvedValue(
+        okResponse({
+          application_type_schema_id: 'https://schema/quick',
+          application_properties: {},
+          iconUrl: 'files/owner-bucket/icons/app%20icon.png',
+        }),
+      );
+      vi.mocked(dependencyResolver.resolveFromValues).mockResolvedValue([
+        {
+          id: 'files/owner-bucket/icons/app icon.png',
+          name: 'app icon.png',
+          type: 'file' as never,
+          location: 'icons',
+        },
+      ]);
+      const shareSpy = vi
+        .spyOn(dialClient.client, 'shareResource')
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
+
+      const result = await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
+
+      expect(shareSpy.mock.calls[0][0].body.resources).toEqual([
+        {
+          url: 'applications/owner-bucket/my-app__1.0',
+          permissions: ['READ'],
+        },
+      ]);
+      expect(result.dependencies?.shared.map(({ type }) => type)).toEqual([
+        'file',
+      ]);
+    });
+
+    it('reports a prompt in another private bucket as not owned and a public one in neither list', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getCustomApplication').mockResolvedValue(
+        okResponse({
+          application_properties: {
+            skills: [
+              { type: 'dial-prompt', url: 'prompts/other-user-bucket/theirs' },
+              { type: 'dial-prompt', url: 'prompts/public/shared' },
+            ],
+          },
+        }),
+      );
+      const shareSpy = vi
+        .spyOn(dialClient.client, 'shareResource')
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
+
+      const result = await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
+
+      expect(shareSpy.mock.calls[0][0].body.resources).toHaveLength(1);
+      expect(result.dependencies).toEqual({
+        isComplete: true,
+        shared: [],
+        notShared: [
+          {
+            dependency: expect.objectContaining({
+              id: 'prompts/other-user-bucket/theirs',
+            }),
+            reason: 'notOwned',
+          },
+        ],
+        hasUnexpandedApplications: false,
       });
     });
 
@@ -381,6 +566,7 @@ describe('ShareInvitationService', () => {
           itemId: 'applications/owner-bucket/my-app__1.0',
           access: [ShareAccess.View],
         },
+        'user-sub',
       );
 
       expect(shareSpy).toHaveBeenCalledOnce();
@@ -396,7 +582,15 @@ describe('ShareInvitationService', () => {
           ],
         },
       });
-      expect(result.url).toBe('https://example.com/catalog/shared/app');
+      expect(result.url).toBe(
+        'https://example.com/catalog/shared/app?item=applications%2Fowner-bucket%2Fmy-app__1.0',
+      );
+      expect(result.dependencies).toEqual({
+        isComplete: false,
+        shared: [],
+        notShared: [],
+        hasUnexpandedApplications: false,
+      });
     });
 
     it('shares the app alone when the application pre-read returns an upstream error, without blocking the share', async () => {
@@ -415,6 +609,7 @@ describe('ShareInvitationService', () => {
           itemId: 'applications/owner-bucket/my-app__1.0',
           access: [ShareAccess.View],
         },
+        'user-sub',
       );
 
       expect(shareSpy).toHaveBeenCalledOnce();
@@ -430,7 +625,15 @@ describe('ShareInvitationService', () => {
           ],
         },
       });
-      expect(result.url).toBe('https://example.com/catalog/shared/app');
+      expect(result.url).toBe(
+        'https://example.com/catalog/shared/app?item=applications%2Fowner-bucket%2Fmy-app__1.0',
+      );
+      expect(result.dependencies).toEqual({
+        isComplete: false,
+        shared: [],
+        notShared: [],
+        hasUnexpandedApplications: false,
+      });
     });
 
     it('shares no related resources when the application lookup returns no data', async () => {
@@ -442,10 +645,15 @@ describe('ShareInvitationService', () => {
         .spyOn(dialClient.client, 'shareResource')
         .mockResolvedValue(okResponse({ invitationLink: '/invite/app' }));
 
-      await service.createShareLink('token-abc', 'session-bucket', {
-        itemId: 'applications/owner-bucket/my-app__1.0',
-        access: [ShareAccess.View],
-      });
+      await service.createShareLink(
+        'token-abc',
+        'session-bucket',
+        {
+          itemId: 'applications/owner-bucket/my-app__1.0',
+          access: [ShareAccess.View],
+        },
+        'user-sub',
+      );
 
       expect(shareSpy).toHaveBeenCalledOnce();
       expect(shareSpy).toHaveBeenCalledWith({

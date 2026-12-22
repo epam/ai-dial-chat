@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import { gateAnalyticsCalls } from '../../dial/tests/analytics-call-gate';
 import { trackAnalyticsCalls } from '../../dial/tests/analytics-call-tracking';
 import {
   type FakeAnalyticsServer,
@@ -11,15 +12,20 @@ import {
   refusedAnalyticsUrl,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
+import type { UsageBudgetRequest } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { ANALYTICS_REQUEST_CONCURRENCY } from '../usage-analytics';
 import { UsageSessionsService } from '../usage-sessions.service';
 
 const TOKEN = 'session-token-for-sessions';
 const NOW = new Date('2026-12-02T10:00:00.000Z');
 const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+/* The sessions rollup's schema read, which `adas` answers `404`: the log path. */
+const ROLLUP_SCHEMA_PATH = '/v1/queries/entities/schema/user_sessions_daily';
 const QUERY_PATH = '/v1/queries/execute';
 const SESSION_ID = '2f6d1c3e-8a7b-4c19-9e55-0b1d2a3c4e5f';
 const BUDGET = { costObject: 'engineering', policy: 'policies/company/pro' };
+const INSTANCE = { budget: 'engineering/alice' };
 
 const OWN_ROWS =
   '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}';
@@ -38,6 +44,14 @@ const BUDGET_COLUMNS = [
   'budget_policy',
   'budget_outcome',
 ];
+/* The columns of the user scope's model-call condition, beside SESSION_COLUMNS. */
+const MODEL_CALL_COLUMNS = [
+  'event_kind',
+  'success',
+  'deployment',
+  'budget_outcome',
+];
+const USER_SCOPE_COLUMNS = [...SESSION_COLUMNS, ...MODEL_CALL_COLUMNS];
 
 const schemaOf = (names: readonly string[]): FakeResponse => ({
   status: 200,
@@ -47,10 +61,12 @@ const schemaOf = (names: readonly string[]): FakeResponse => ({
 const TOKEN_COLUMNS = ['prompt_tokens', 'cached_prompt_tokens', 'event_kind'];
 
 const FULL_SCHEMA = schemaOf([
-  ...SESSION_COLUMNS,
-  ...BUDGET_COLUMNS,
-  ...TOKEN_COLUMNS,
-  'mcp_method',
+  ...new Set([
+    ...USER_SCOPE_COLUMNS,
+    ...BUDGET_COLUMNS,
+    ...TOKEN_COLUMNS,
+    'mcp_method',
+  ]),
 ]);
 
 /* How often `text` occurs in `line`. */
@@ -149,10 +165,12 @@ describe('UsageSessionsService', () => {
     ReturnType<typeof vi.spyOn>
   >;
 
-  const sessions = (period = UsageHistoryPeriod.Week, budget?: typeof BUDGET) =>
-    service.getUsageSessions(TOKEN, { period }, budget);
+  const sessions = (
+    period = UsageHistoryPeriod.Week,
+    budget?: UsageBudgetRequest,
+  ) => service.getUsageSessions(TOKEN, { period }, budget);
 
-  const sessionsOn = (date: string, budget?: typeof BUDGET) =>
+  const sessionsOn = (date: string, budget?: UsageBudgetRequest) =>
     service.getUsageSessions(TOKEN, { date }, budget);
 
   const logged = (): string =>
@@ -243,13 +261,14 @@ describe('UsageSessionsService', () => {
       expect(logs.error).not.toHaveBeenCalled();
     });
 
-    it('reads the schema, sends the three queries before any is answered, then the MCP count and the day bounds', async () => {
+    it('reads the rollup schema and the log schema, sends the three queries before any is answered, then the MCP count and the day bounds', async () => {
       let queriesSeenAtFirstAnswer = 0;
       let release: () => void = () => undefined;
       const allArrived = new Promise<void>((resolve) => {
         release = resolve;
       });
       analytics.setHandler(async (request) => {
+        if (request.path === ROLLUP_SCHEMA_PATH) return { status: 404 };
         if (request.path === SCHEMA_PATH) return FULL_SCHEMA;
         if (executed(analytics).length >= 3) release();
         if (['mcp', 'bounds'].includes(docOf(request.body))) {
@@ -267,6 +286,7 @@ describe('UsageSessionsService', () => {
       await expect(sessions()).resolves.toMatchObject({ available: true });
 
       expect(analytics.requests.map((request) => request.path)).toEqual([
+        ROLLUP_SCHEMA_PATH,
         SCHEMA_PATH,
         QUERY_PATH,
         QUERY_PATH,
@@ -280,7 +300,7 @@ describe('UsageSessionsService', () => {
       expect(docs.slice(3).sort()).toEqual(['bounds', 'mcp']);
     });
 
-    it('sends the session token on every call and the own-rows and priced predicates in every query', async () => {
+    it('sends the session token on every call, the own-rows predicate in every query and the model-call condition in every query but the MCP count', async () => {
       await sessions();
 
       for (const request of analytics.requests) {
@@ -294,14 +314,59 @@ describe('UsageSessionsService', () => {
         );
         expect(filter).toContain(OWN_ROWS);
         expect(filter).not.toContain('parent_deployment');
-        expect(filter).not.toContain('budget_outcome');
-        /* MCP rows carry no price; every other document tests it. */
+        /* MCP rows are no model calls; every other document counts those. */
         if (docOf(request.body) === 'mcp') {
           expect(filter).not.toContain('deployment_price');
+          expect(filter).not.toContain('budget_outcome');
           expect(filter).toContain('"value":"tools/call"');
           expect(filter).toContain(`"value":"${SESSION_ID}"`);
         } else {
-          expect(filter).toContain(PRICED);
+          expect(filter).toContain(`{"op":"or","args":[${PRICED},`);
+          expect(filter).toContain('"name":"success"');
+        }
+      }
+    });
+
+    it('narrows every query but the MCP count to the budget instance, and echoes only its id', async () => {
+      /* Without the cost object column, which an instance does not read. */
+      analytics.setHandler(
+        adas({
+          schema: schemaOf([
+            ...SESSION_COLUMNS,
+            'budget_assignment',
+            'budget_policy',
+            'budget_outcome',
+            ...TOKEN_COLUMNS,
+            'mcp_method',
+          ]),
+        }),
+      );
+
+      const result = await sessions(UsageHistoryPeriod.Week, INSTANCE);
+
+      expect(result.available).toBe(true);
+      expect(result.budget).toEqual(INSTANCE);
+      const docs = executed(analytics).map((request) => ({
+        doc: docOf(request.body),
+        filter: JSON.stringify((request.body as { filter: unknown }).filter),
+      }));
+      expect(docs.map(({ doc }) => doc).sort()).toEqual([
+        'bounds',
+        'daily',
+        'mcp',
+        'page',
+        'totals',
+      ]);
+      for (const { doc, filter } of docs) {
+        expect(filter).toContain(OWN_ROWS);
+        if (doc === 'mcp') {
+          expect(filter).not.toContain('budget_');
+        } else {
+          expect(filter).toContain(
+            '{"op":"eq","args":[{"type":"field","name":"budget_assignment"},{"type":"value","value_type":"string","value":"engineering/alice"}]}',
+          );
+          expect(filter).not.toContain('deployment_price');
+          expect(filter).not.toContain('budget_cost_object');
         }
       }
     });
@@ -324,18 +389,18 @@ describe('UsageSessionsService', () => {
         expect(filter).toContain('"value":"engineering"');
         expect(filter).toContain('"value":"policies/company/pro"');
         expect(filter).toContain('"value":"paid"');
-        expect(filter).toContain(PRICED);
+        expect(filter).not.toContain('deployment_price');
         expect(filter).not.toContain('parent_deployment');
       }
     });
 
-    it.each(TOKEN_COLUMNS)(
+    it.each(['prompt_tokens', 'cached_prompt_tokens'])(
       'omits the session tokens, names no token column and warns once when the schema hides %s',
       async (hidden) => {
         analytics.setHandler(
           adas({
             schema: schemaOf(
-              [...SESSION_COLUMNS, ...TOKEN_COLUMNS, 'mcp_method'].filter(
+              [...USER_SCOPE_COLUMNS, ...TOKEN_COLUMNS, 'mcp_method'].filter(
                 (name) => name !== hidden,
               ),
             ),
@@ -427,14 +492,15 @@ describe('UsageSessionsService', () => {
         expect(executed(analytics).map((r) => docOf(r.body))).not.toContain(
           'mcp',
         );
-        expect(analytics.requests).toHaveLength(4);
+        expect(analytics.requests).toHaveLength(5);
       });
 
-      it('sends no MCP count and names event_kind in one warn line without it', async () => {
+      it('sends no MCP count and names event_kind in one warn line without it, for a budget', async () => {
         analytics.setHandler(
           adas({
             schema: schemaOf([
               ...SESSION_COLUMNS,
+              ...BUDGET_COLUMNS,
               'prompt_tokens',
               'cached_prompt_tokens',
               'mcp_method',
@@ -442,10 +508,11 @@ describe('UsageSessionsService', () => {
           }),
         );
 
-        const result = await sessions();
+        const result = await sessions(UsageHistoryPeriod.Week, BUDGET);
 
         expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
-        expect(analytics.requests).toHaveLength(5);
+        expect(result.sessions?.[0]).not.toHaveProperty('promptTokens');
+        expect(analytics.requests).toHaveLength(6);
         expect(logs.warn).toHaveBeenCalledOnce();
         const line = String(logs.warn.mock.calls[0][0]);
         expect(line).toContain('mcpCalls');
@@ -455,7 +522,9 @@ describe('UsageSessionsService', () => {
       it('sends no MCP count without mcp_method and keeps the tokens', async () => {
         analytics.setHandler(
           adas({
-            schema: schemaOf([...SESSION_COLUMNS, ...TOKEN_COLUMNS]),
+            schema: schemaOf([
+              ...new Set([...USER_SCOPE_COLUMNS, ...TOKEN_COLUMNS]),
+            ]),
           }),
         );
 
@@ -463,7 +532,7 @@ describe('UsageSessionsService', () => {
 
         expect(result.sessions?.[0]).toMatchObject({ promptTokens: 2840000 });
         expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
-        expect(analytics.requests).toHaveLength(5);
+        expect(analytics.requests).toHaveLength(6);
         expect(logs.warn).toHaveBeenCalledOnce();
         const line = String(logs.warn.mock.calls[0][0]);
         expect(line).toContain('mcpCalls omitted');
@@ -723,7 +792,127 @@ describe('UsageSessionsService', () => {
         expect(filter).toContain('"value":"policies/company/pro"');
         expect(filter).toContain('"value":"paid"');
         expect(filter).toContain(OWN_ROWS);
-        expect(filter).toContain(PRICED);
+        expect(filter).not.toContain('deployment_price');
+      });
+    });
+
+    describe('call concurrency', () => {
+      /* Five dates of 700 pairs each: five day-bounds ranges beside the MCP count. */
+      const busyMonth = () => {
+        vi.setSystemTime(new Date('2026-12-05T10:00:00.000Z'));
+        const base = adas({
+          queries: {
+            daily: rows(
+              ...[1, 2, 3, 4, 5].map((day) => ({
+                usage_day: `2026-12-0${day}`,
+                usage_sessions: 700,
+              })),
+            ),
+          },
+        });
+        return (request: RecordedRequest): FakeResponse => {
+          if (request.path !== QUERY_PATH || docOf(request.body) !== 'bounds') {
+            return base(request);
+          }
+          /* The example pair of 2026-12-02 only for the range that holds that date. */
+          return JSON.stringify(request.body).includes(
+            `"${Date.parse('2026-12-02T00:00:00.000Z')}"`,
+          ) &&
+            !JSON.stringify(request.body).includes(
+              `"${Date.parse('2026-12-01T00:00:00.000Z')}"`,
+            )
+            ? base(request)
+            : rows();
+        };
+      };
+
+      /* The busy month with each query held: step 3 for `stepThreeMs`, the others 10 ms. */
+      const slowBusyMonth = (stepThreeMs = 50) => {
+        const answer = busyMonth();
+        return async (request: RecordedRequest): Promise<FakeResponse> => {
+          if (request.path === QUERY_PATH) {
+            const doc = docOf(request.body);
+            const isStepThree = doc === 'bounds' || doc === 'mcp';
+            await new Promise((resolve) =>
+              setTimeout(resolve, isStepThree ? stepThreeMs : 10),
+            );
+          }
+          return answer(request);
+        };
+      };
+
+      it('never has more than four ADAS calls of one request in flight', async () => {
+        const gate = gateAnalyticsCalls(analyticsCalls, busyMonth());
+        analytics.setHandler(gate.handler);
+
+        const pending = sessions(UsageHistoryPeriod.Month);
+        const inFlight = await gate.drain(pending);
+        const result = await pending;
+
+        expect(result).toMatchObject({
+          available: true,
+          sessions: [{ id: SESSION_ID, mcpCalls: 14 }],
+        });
+        expect(result.daily?.[1].durationMs).toBe(6457887);
+        const docs = executed(analytics).map(({ body }) => docOf(body));
+        expect(docs.slice(3).sort()).toEqual([
+          'bounds',
+          'bounds',
+          'bounds',
+          'bounds',
+          'bounds',
+          'mcp',
+        ]);
+        expect(Math.max(...inFlight)).toBeLessThanOrEqual(
+          ANALYTICS_REQUEST_CONCURRENCY,
+        );
+        expect(inFlight).toContain(ANALYTICS_REQUEST_CONCURRENCY);
+      });
+
+      it('does not time a read out while it waits for a slot', async () => {
+        /*
+         * With ANALYTICS_TIMEOUT_MS at 1000, the last two reads wait 600 ms for
+         * a slot and then take 600 ms themselves.
+         */
+        analytics.setHandler(slowBusyMonth(600));
+
+        await expect(sessions(UsageHistoryPeriod.Month)).resolves.toMatchObject(
+          { available: true },
+        );
+        expect(logs.error).not.toHaveBeenCalled();
+      });
+
+      it('gives each request its own four slots', async () => {
+        const gate = gateAnalyticsCalls(analyticsCalls, busyMonth());
+        analytics.setHandler(gate.handler);
+
+        const inFlight = await gate.drain(
+          Promise.all([
+            sessions(UsageHistoryPeriod.Month),
+            sessions(UsageHistoryPeriod.Month),
+          ]),
+        );
+
+        expect(Math.max(...inFlight)).toBeGreaterThan(
+          ANALYTICS_REQUEST_CONCURRENCY,
+        );
+      });
+
+      it('passes the slot of a failed read to the next one', async () => {
+        const base = slowBusyMonth();
+        analytics.setHandler(async (request) => {
+          const answer = await base(request);
+          return request.path === QUERY_PATH && docOf(request.body) === 'bounds'
+            ? { status: 503 }
+            : answer;
+        });
+
+        await expect(sessions(UsageHistoryPeriod.Month)).resolves.toEqual({
+          available: false,
+          reason: 'unavailable',
+        });
+        await vi.waitFor(() => expect(executed(analytics)).toHaveLength(9));
+        expect(logs.error).toHaveBeenCalledOnce();
       });
     });
 
@@ -731,7 +920,7 @@ describe('UsageSessionsService', () => {
       await sessions(UsageHistoryPeriod.Today);
       await sessions(UsageHistoryPeriod.Today);
 
-      expect(analytics.requests).toHaveLength(12);
+      expect(analytics.requests).toHaveLength(14);
     });
 
     it('never logs the token, a session id or row values', async () => {
@@ -773,12 +962,14 @@ describe('UsageSessionsService', () => {
       expect(analytics.requests).toHaveLength(0);
     });
 
-    it.each(SESSION_COLUMNS)(
+    it.each(USER_SCOPE_COLUMNS)(
       'answers sessions_unsupported at warn and runs no query when the schema hides %s',
       async (hidden) => {
         analytics.setHandler(
           adas({
-            schema: schemaOf(SESSION_COLUMNS.filter((name) => name !== hidden)),
+            schema: schemaOf(
+              USER_SCOPE_COLUMNS.filter((name) => name !== hidden),
+            ),
           }),
         );
 
@@ -816,10 +1007,48 @@ describe('UsageSessionsService', () => {
       );
     });
 
-    it('needs no budget column without a budget', async () => {
-      analytics.setHandler(adas({ schema: schemaOf(SESSION_COLUMNS) }));
+    it('answers budget_unsupported for an instance when only the assignment is hidden, after reading only the two schemas', async () => {
+      await expect(
+        sessions(UsageHistoryPeriod.Week, INSTANCE),
+      ).resolves.toEqual({ available: false, reason: 'budget_unsupported' });
+      expect(analytics.requests.map((request) => request.path)).toEqual([
+        ROLLUP_SCHEMA_PATH,
+        SCHEMA_PATH,
+      ]);
+      expect(logs.warn).toHaveBeenCalledOnce();
+      const line = String(logs.warn.mock.calls[0][0]);
+      expect(line).toContain('does not list budget_assignment;');
+      expect(line).toContain('`*` grant on dial_usage_log');
+      expect(line).not.toContain(INSTANCE.budget);
+
+      await expect(
+        sessions(UsageHistoryPeriod.Week, BUDGET),
+      ).resolves.toMatchObject({ available: true, budget: BUDGET });
+    });
+
+    it('reports the missing session columns before the missing assignment', async () => {
+      analytics.setHandler(adas({ schema: schemaOf(BUDGET_COLUMNS) }));
+
+      await expect(
+        sessions(UsageHistoryPeriod.Week, INSTANCE),
+      ).resolves.toEqual({ available: false, reason: 'sessions_unsupported' });
+      expect(executed(analytics)).toHaveLength(0);
+    });
+
+    it('needs no budget cost object or policy without a budget', async () => {
+      analytics.setHandler(adas({ schema: schemaOf(USER_SCOPE_COLUMNS) }));
 
       await expect(sessions()).resolves.toMatchObject({ available: true });
+    });
+
+    it('needs none of the model-call columns but budget_outcome for a budget', async () => {
+      analytics.setHandler(
+        adas({ schema: schemaOf([...SESSION_COLUMNS, ...BUDGET_COLUMNS]) }),
+      );
+
+      await expect(
+        sessions(UsageHistoryPeriod.Week, BUDGET),
+      ).resolves.toMatchObject({ available: true, budget: BUDGET });
     });
 
     it.each<[string, FakeResponse, string, 'warn' | 'error']>([
@@ -1103,12 +1332,12 @@ describe('UsageSessionsService', () => {
       });
     });
 
-    it('makes six ADAS calls in three steps, with one day-bounds read over the whole date', async () => {
+    it('makes seven ADAS calls in four steps on the log, with one day-bounds read over the whole date', async () => {
       analytics.setHandler(dayAdas());
 
       await sessionsOn(DAY);
 
-      expect(analytics.requests).toHaveLength(6);
+      expect(analytics.requests).toHaveLength(7);
       const bounds = executed(analytics).filter(
         (request) => docOf(request.body) === 'bounds',
       );

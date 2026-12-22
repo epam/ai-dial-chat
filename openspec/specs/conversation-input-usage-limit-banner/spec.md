@@ -63,8 +63,9 @@ The threshold governs the banner only. The dial's running-low mark,
 `ConversationInput` in `@epam/ai-dial-conversation-input` SHALL accept an optional `aboveInputSlot?: ReactNode`
 (component file `libs/conversation-input/src/components/ConversationInput/ConversationInput.tsx`). It SHALL render the slot
 inside the same width-constrained container as `Input`, directly above it,
-separated from it by a fixed gap. It SHALL render nothing extra when the slot is
-`null` or `undefined`, so the existing layout is preserved. The prop SHALL be
+without adding a wrapper or margin. The host's visible content SHALL own its
+spacing; an empty always-mounted LiveRegion SHALL add no gap. It SHALL render
+nothing extra when the slot is `null` or `undefined`, preserving the layout. The prop SHALL be
 documented with JSDoc on `ConversationInputProps` and in the lib's `README.md`.
 
 The lib SHALL NOT know what the slot contains: no usage DTO, threshold, flag,
@@ -84,6 +85,16 @@ spacing SHALL use logical or block-axis utilities.
 - **THEN** the rendered DOM matches the output before this change
 
 ---
+
+#### Scenario: Empty LiveRegion adds no gap
+
+- **WHEN** the above-input slot contains the app's always-mounted LiveRegion with no visible notice
+- **THEN** the region stays mounted and neither the slot nor input adds a margin-bearing wrapper
+
+#### Scenario: Only the visible banner owns spacing
+
+- **WHEN** a usage notice appears and is then dismissed
+- **THEN** only its visible view contributes the 8px gap; dismissal removes that gap without remounting the live region
 
 ### Requirement: Banner severity and source row
 
@@ -236,8 +247,8 @@ in `ConversationInputUsageBannerI18nKeys` in `apps/chat/src/constants/translatio
 | Token | Reached | `reachedTokenDay` — "Daily token limit reached." | `reachedTokenWeek` — "Weekly token limit reached." | `reachedTokenMonth` — "Monthly token limit reached." |
 | Cost | Warning | `warningCostDay` — "Daily cost limit {{percent}}% used." | `warningCostWeek` — "Weekly cost limit {{percent}}% used." | `warningCostMonth` — "Monthly cost limit {{percent}}% used." |
 | Cost | Reached | `reachedCostDay` — "Daily cost limit reached." | `reachedCostWeek` — "Weekly cost limit reached." | `reachedCostMonth` — "Monthly cost limit reached." |
-| Package | Warning | `warningPackageDay` — "Daily package limit {{percent}}% used." | none: a package has no week window | `warningPackageMonth` — "Monthly package limit {{percent}}% used." |
-| Package | Reached | `reachedPackageDay` — "Daily package limit reached." | none: a package has no week window | `reachedPackageMonth` — "Monthly package limit reached." |
+| Package | Warning | `warningPackageDay` — "Daily budget limit {{percent}}% used." | none: a package has no week window | `warningPackageMonth` — "Monthly budget limit {{percent}}% used." |
+| Package | Reached | `reachedPackageDay` — "Daily budget limit reached." | none: a package has no week window | `reachedPackageMonth` — "Monthly budget limit reached." |
 
 Every key in the table is prefixed `conversationInput.usageBanner.`. The unqualified keys
 `warningDay`, `warningWeek`, `warningMonth`, `reachedDay`, `reachedWeek` and `reachedMonth` SHALL NOT
@@ -245,7 +256,7 @@ exist, nor `warningPackageWeek` and `reachedPackageWeek`, in the key table, the 
 renders through `useUsageLimitBanner` SHALL define the 16 keys above in its translation bundle.
 
 The select-a-package state (requirement "Select-a-package state") uses one more full sentence,
-`conversationInput.usageBanner.selectPackage` — "Select a package in Settings to send messages." —
+`conversationInput.usageBanner.selectPackage` — "Select a budget in Settings to send messages." —
 listed in `ConversationInputUsageBannerI18nKeys` and `USAGE_BANNER_I18N_KEYS`. It renders with the
 `Reached` severity and no reset sentence.
 
@@ -277,7 +288,7 @@ sentence, nor the live region of requirement "Banner accessibility, direction, a
 #### Scenario: Package wording
 
 - **WHEN** the source row is the picked package's `windows.month` at 90%
-- **THEN** the banner reads "Monthly package limit 90% used." followed by the reset sentence
+- **THEN** the banner reads "Monthly budget limit 90% used." followed by the reset sentence
 
 #### Scenario: Token and cost limits are told apart
 
@@ -396,8 +407,8 @@ their behaviour cannot drift. `ConversationView` SHALL pass
 
 ### Requirement: Banner accessibility, direction, and memoisation
 
-- **Live region:** the banner's root SHALL have `role="status"`, overriding the kit's assertive `role="alert"` for both severities. `UsageLimitBannerView` sets the role, and the app does not override it. The banner appears on page load and after streaming, not in response to a user action, so it SHALL NOT interrupt the screen reader.
-- **Close button:** it is the kit's own and reachable by Tab. Its accessible name is owned by `@epam/ai-dial-ui-kit`. The kit exposes no label prop, so translating it is out of scope here and is recorded as a kit gap in `design.md`.
+- **Live region:** the app SHALL keep one polite `LiveRegion` mounted before and after any visible notice, including loading and dismissal. `UsageLimitBannerView` receives `isLiveRegion={false}` inside it, so the host region is the only announcement source and no assertive alert is introduced. The banner appears on page load and after streaming, not in response to a user action, so it SHALL NOT interrupt the screen reader.
+- **Close button:** the view's kit `CloseButton` is reachable by Tab and named through the host-provided close label. Dismissal removes the visible notice and its margin, not the host LiveRegion.
 - **Contrast and icons:** text contrast comes from the kit's Notification tokens. The warning and error icons are symmetric, so nothing is mirrored for RTL. Layout uses only logical properties.
 - **Memoisation:** the component SHALL be exported as `memo(UsageLimitBanner)`. Source-row selection and the formatted strings SHALL be computed with `useMemo` keyed on the DTO, threshold, locale, and `t`. The close handler SHALL be a `useCallback`.
 - **Observability:** none. No telemetry or metrics events are added.
@@ -419,6 +430,8 @@ The package rows SHALL come from the user-budgets context of capability `setting
 `budgetMandatory`. The hook takes no client and no endpoint for them. The hook itself decides which rows exist,
 using the effective spending limits mode it already resolves from the account usage response.
 
+While the user's assignments are pending (`isAssignmentsPending` of `UserBudgetsContext`: the budget list has not loaded, or the user config is still loading), the app passes no `packageBanner` at all, because the Chats budget is not known yet and `selectedBudget` is `null` only for lack of an answer. So neither package rows nor the select-a-budget state can show before the assignments are known; no `X-DIAL-BUDGET` header is sent in that window either.
+
 - **Only in effective enforce mode.** The rows count only when the effective mode (requirement "Effective
   spending limits mode" of `usage-spending-budgets`) is `enforce`. In `shadow` and `off` there are none, because
   DIAL Core does not refuse calls there.
@@ -439,17 +452,17 @@ and so on), and the dismissal rules of "Dismissal until the situation worsens" a
 #### Scenario: Picked package near its month limit
 
 - **WHEN** the effective mode is `enforce`, the picked package's `windows.month` is `{ "used": 450, "total": 500 }`, every other row is lower, and the threshold is 75
-- **THEN** the banner shows the Warning severity for the Monthly period at 90%, with "Monthly package limit 90% used."
+- **THEN** the banner shows the Warning severity for the Monthly period at 90%, with "Monthly budget limit 90% used."
 
 #### Scenario: Day limit reached
 
 - **WHEN** the effective mode is `enforce` and the picked package's `windows.day` is `{ "used": 20, "total": 20 }`
-- **THEN** the banner shows "Daily package limit reached." with the day reset sentence
+- **THEN** the banner shows "Daily budget limit reached." with the day reset sentence
 
 #### Scenario: Slice of the selected model
 
 - **WHEN** the picked package has slices `gpt-4o` at $61 of $300 and `claude` at $290 of $300 for the month, and the selected deployment is `gpt-4o`
-- **THEN** no package row raises the banner; after the user selects `claude`, the banner shows "Monthly package limit 97% used."
+- **THEN** no package row raises the banner; after the user selects `claude`, the banner shows "Monthly budget limit 97% used."
 
 #### Scenario: Agent selected on a per-model package
 
@@ -464,7 +477,7 @@ and so on), and the dismissal rules of "Dismissal until the situation worsens" a
 ### Requirement: Select-a-package state
 
 The banner SHALL show the Reached severity with the sentence `conversationInput.usageBanner.selectPackage`
-("Select a package in Settings to send messages."), and no reset sentence, when all of these hold:
+("Select a budget in Settings to send messages."), and no reset sentence, when all of these hold:
 
 - `budgetMandatory` is `true`;
 - `budgets` is not empty;
@@ -483,20 +496,36 @@ while the condition holds. The banner SHALL never render DIAL Core's own error t
 
 #### Scenario: Mandatory without a pick
 
-- **WHEN** `GET /api/v1/user/budgets` answers `budgetMandatory: true`, two packages, and `defaultBudget: null`
-- **THEN** the composer shows "Select a package in Settings to send messages." as an error banner, whatever the selected model
+- **WHEN** `GET /api/v1/user/budgets` answers `budgetMandatory: true`, two packages, and `defaultBudget: null`, and the user config holds no `chat.budget`
+- **THEN** the composer shows "Select a budget in Settings to send messages." as an error banner, whatever the selected model
 
 #### Scenario: Mandatory with no packages at all
 
 - **WHEN** the answer is `budgetMandatory: true` with `budgets: []`
 - **THEN** no select-a-package banner is shown
 
+#### Scenario: Assignments still pending
+
+- **WHEN** the budget list has loaded with `budgetMandatory: true` and two budgets, but the user config is still loading
+- **THEN** no select-a-budget banner is shown; once the user config has loaded and the user holds no pick, the banner shows
+
 #### Scenario: Pick made
 
-- **WHEN** the user then saves a package in Settings
+- **WHEN** the user then saves a Chats budget in Settings (stored as `chat.budget`)
 - **THEN** the select-a-package banner disappears without a reload
 
 #### Scenario: Not mandatory
 
 - **WHEN** `budgetMandatory` is `false` and nothing is picked
 - **THEN** no select-a-package banner is shown
+
+### Requirement: Budget wording in the banner
+
+The banner's user-visible sentences SHALL say "budget" where they said "package", matching the Settings tab: the
+English values of `conversationInput.usageBanner.warningPackageDay`, `warningPackageMonth`, `reachedPackageDay`,
+`reachedPackageMonth` and `selectPackage` change; the keys, enum members, thresholds and logic stay unchanged.
+
+#### Scenario: Select-a-budget sentence
+
+- **WHEN** budget selection is mandatory and nothing is picked
+- **THEN** the banner reads "Select a budget in Settings to send messages."

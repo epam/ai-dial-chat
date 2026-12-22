@@ -1,12 +1,15 @@
 ---
 description: NestJS conventions for apps/chat-api — controllers thin + Swagger, services use Logger/ConfigService, DIAL Core and DIAL Analytics calls prefer @epam/ai-dial-typescript-sdk, DTOs validated, errors as HTTP exceptions. Source of truth lives in apps/chat-api/AGENTS.md.
+paths:
+  - 'apps/chat-api/**'
+applyTo: 'apps/chat-api/**'
 ---
 
 # NestJS best practices (apps/chat-api)
 
 ## TL;DR
 
-- **All business HTTP APIs must be versioned** with URI versioning. `main.ts` must call
+- **All business HTTP APIs must be versioned** with URI versioning. `bootstrap.ts` (loaded by `main.ts` after telemetry starts) must call
   `app.setGlobalPrefix('api')` **and** `app.enableVersioning({ type: VersioningType.URI })`.
   Business controllers use `@Controller({ path: '<resource>', version: '1' })` →
   routes resolve to `/api/v1/<resource>`. Infrastructure endpoints (health, metrics) are

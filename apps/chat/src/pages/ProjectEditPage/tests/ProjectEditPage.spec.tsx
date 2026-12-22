@@ -9,6 +9,7 @@ import {
   type Attachment,
 } from '@epam/ai-dial-chat-shared';
 import type { ProjectContextFile } from '@epam/ai-dial-projects';
+import { NotificationVariant } from '@epam/ai-dial-ui-kit';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -65,10 +66,11 @@ vi.mock('../../../hooks/attachment/useAttachmentCanvasResolvers', async () => {
 
 interface FakeFormProps {
   values: { name: string; instructions: string };
-  errors: { name?: string; context?: string };
+  errors: { name?: string; context?: string; contextFileName?: string };
   onFieldChange: (field: string, value: string) => void;
   contextFiles: ProjectContextFile[];
   onContextFilesChange: (files: ProjectContextFile[]) => void;
+  onContextFilesRejected?: (messages: string[]) => void;
   onContextFileClick?: (id: string) => void;
   onContextFileDownload?: (id: string) => void;
   selectedContextFileId?: string;
@@ -735,6 +737,22 @@ describe('ProjectEditPage', () => {
     expect(formProps.current?.values.instructions).toBe('Draft instructions');
   });
 
+  it('shows a file the form rejects as an error toast', async () => {
+    renderAt();
+    await screen.findByRole('heading', { name: ProjectsI18nKeys.EditTitle });
+
+    act(() =>
+      formProps.current?.onContextFilesRejected?.([
+        'big.pdf: file is too large',
+      ]),
+    );
+
+    expect(showNotificationMock).toHaveBeenCalledWith({
+      message: 'big.pdf: file is too large',
+      variant: NotificationVariant.Error,
+    });
+  });
+
   it('puts a file rejection under Context', async () => {
     vi.mocked(updateProject).mockRejectedValue(
       responseError(413, { code: 'capacity-exceeded' }),
@@ -748,6 +766,23 @@ describe('ProjectEditPage', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       ProjectsI18nKeys.CreateErrorFilesRejected,
     );
+  });
+
+  it('names a rejected new file under Context', async () => {
+    vi.mocked(updateProject).mockRejectedValue(
+      responseError(400, { code: 'unsupported-file-type', field: 'bad.pdf' }),
+    );
+    renderAt();
+    await screen.findByRole('heading', { name: ProjectsI18nKeys.EditTitle });
+
+    await userEvent.click(screen.getByRole('button', { name: 'add file' }));
+    await userEvent.click(screen.getByRole('button', { name: 'buttons.save' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      ProjectsI18nKeys.CreateErrorInvalidContent,
+    );
+    expect(formProps.current?.errors.contextFileName).toBe('bad.pdf');
+    expect(showNotificationMock).not.toHaveBeenCalled();
   });
 
   it('shows the not-found state for a missing project', async () => {

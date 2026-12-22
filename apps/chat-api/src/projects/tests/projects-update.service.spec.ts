@@ -290,7 +290,7 @@ describe('ProjectsUpdateService', () => {
         {
           conversationEntries: [{ name: 'gpt-4o__Q4 summary__1b2c', size: 7 }],
         },
-        { 'conversations/gpt-4o__Q4 summary__1b2c': '{"a":1}' },
+        { '.conversations/gpt-4o__Q4 summary__1b2c': '{"a":1}' },
       ),
     });
 
@@ -304,14 +304,41 @@ describe('ProjectsUpdateService', () => {
     );
 
     const file = uploadedParts(client).file(
-      'conversations/gpt-4o__Q4 summary__1b2c',
+      '.conversations/gpt-4o__Q4 summary__1b2c',
     );
     expect(file?.type).toBe('application/json');
     expect(await file?.text()).toBe('{"a":1}');
   });
 
+  it('preserves hidden chats and former-folder content without migrating either', async () => {
+    const { service, client } = makeService({
+      snapshot: snapshotOf(
+        {
+          conversationEntries: [{ name: 'new-chat', size: 3 }],
+          otherEntries: ['conversations/old-chat'],
+        },
+        { '.conversations/new-chat': 'new', 'conversations/old-chat': 'old' },
+      ),
+    });
+
+    await service.updateProject(
+      PROJECT,
+      { name: 'q4' },
+      [],
+      '"cv1"',
+      USER_BUCKET,
+      'token',
+    );
+
+    const parts = uploadedParts(client);
+    expect(await parts.file('.conversations/new-chat')?.text()).toBe('new');
+    expect(await parts.file('conversations/old-chat')?.text()).toBe('old');
+    expect(parts.names).not.toContain('conversations/new-chat');
+    expect(parts.names).not.toContain('.conversations/old-chat');
+  });
+
   it('retries a 412 with the fresh snapshot and its newer conversation bytes', async () => {
-    const conversation = 'conversations/gpt-4o__Q4 summary__1b2c';
+    const conversation = '.conversations/gpt-4o__Q4 summary__1b2c';
     const entries = [{ name: 'gpt-4o__Q4 summary__1b2c', size: 1 }];
     let uploads = 0;
     const { service, client } = makeService({
@@ -488,7 +515,7 @@ describe('ProjectsUpdateService', () => {
   it('enforces the capacity against the stored files', async () => {
     const { service, client } = makeService({
       snapshot: snapshotOf({
-        contextFiles: [{ name: 'big.csv', size: 9.5 * MIB }],
+        contextFiles: [{ name: 'big.csv', size: 62.5 * MIB }],
       }),
     });
 

@@ -90,6 +90,18 @@ describe('resolveInlineHtmlWidgetText', () => {
     expect(result).toBe('<p>hi</p>');
   });
 
+  it.each(['', '  \n\t '])(
+    'returns null for empty or whitespace-only inline data (%j)',
+    async (text) => {
+      const result = await resolveInlineHtmlWidgetText(
+        makeWidget({ data: btoa(text) }),
+        resolvers,
+      );
+
+      expect(result).toBeNull();
+    },
+  );
+
   it('returns null for inline data over the 1 MiB limit', async () => {
     const result = await resolveInlineHtmlWidgetText(
       makeWidget({ data: btoa('a'.repeat(1_048_577)) }),

@@ -158,7 +158,7 @@ export const Projects: FC<ProjectsProps> = ({
     }
 
     return (
-      <ul className="m-0 grid w-full min-w-0 list-none grid-cols-1 gap-4 p-0 desktop:grid-cols-3 desktop:gap-5">
+      <ul className="m-0 grid w-full min-w-0 list-none grid-cols-[repeat(auto-fill,minmax(min(100%,372px),1fr))] gap-4 p-0 desktop:gap-5">
         {visibleProjects.map((project) => (
           <ProjectCard
             key={project.id}
@@ -197,64 +197,69 @@ export const Projects: FC<ProjectsProps> = ({
       )}
     >
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto">
-        {/* The title stays on mobile too, as on Scheduled tasks; only the header's
-         * New project button gives way to the floating one. */}
-        <div className="flex min-w-0 items-start gap-2 px-4 pt-4 desktop:px-8">
-          <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5">
-            <h1 className={mergeClasses('wrap-break-word', titleClassName)}>
-              {labels.title}
-            </h1>
-            {labels.subtitle && (
-              <p className={mergeClasses(subtitleClassName, styles.subtitle)}>
-                {labels.subtitle}
-              </p>
-            )}
+        {/* The heading, toolbar and cards share one centered column at most
+         * 1600px wide, so wide screens do not stretch them. */}
+        <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-1 flex-col">
+          {/* The title stays on mobile too, as on Scheduled tasks; only the header's
+           * New project button gives way to the floating one. */}
+          <div className="flex min-w-0 items-start gap-2 px-4 pt-4 desktop:px-8">
+            <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5">
+              <h1 className={mergeClasses('wrap-break-word', titleClassName)}>
+                {labels.title}
+              </h1>
+              {labels.subtitle && (
+                <p className={mergeClasses(subtitleClassName, styles.subtitle)}>
+                  {labels.subtitle}
+                </p>
+              )}
+            </div>
+            {!isMobile && renderCreateButton(ButtonVariant.Primary)}
           </div>
-          {!isMobile && renderCreateButton(ButtonVariant.Primary)}
-        </div>
 
-        <div className="flex items-center gap-2 p-4 desktop:gap-3 desktop:px-8 desktop:pt-4 desktop:pb-5">
-          <div role="search" className="min-w-0 flex-1">
-            <Search
-              value={searchQuery}
-              onChange={handleSearchChange}
-              placeholder={labels.searchPlaceholder}
-              clearLabel={labels.clearSearchLabel}
-              aria-label={labels.searchAriaLabel}
-              size={isMobile ? ElementSize.Standard : ElementSize.Large}
+          <div className="flex items-center gap-2 p-4 desktop:gap-3 desktop:px-8 desktop:pt-4 desktop:pb-5">
+            <div role="search" className="min-w-0 flex-1">
+              <Search
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder={labels.searchPlaceholder}
+                clearLabel={labels.clearSearchLabel}
+                aria-label={labels.searchAriaLabel}
+                size={isMobile ? ElementSize.Standard : ElementSize.Large}
+                wrapperClassName="desktop:h-12 desktop:rounded-xl desktop:px-4"
+              />
+            </div>
+            <SortMenuButton
+              options={labels.sortOptions}
+              value={sortKey}
+              onChange={handleSortChange}
+              label={labels.sortLabel}
+              colors={sortColors}
             />
           </div>
-          <SortMenuButton
-            options={labels.sortOptions}
-            value={sortKey}
-            onChange={handleSortChange}
-            label={labels.sortLabel}
-            colors={sortColors}
-          />
-        </div>
 
-        <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-          {getStatusMessage()}
-        </LiveRegion>
+          <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+            {getStatusMessage()}
+          </LiveRegion>
 
-        {/* The mobile bottom padding keeps the last card clear of the floating
-         * button (16px inset + 40px button + 24px gap). */}
-        <div className="flex w-full min-w-0 flex-1 flex-col items-center gap-4 px-4 pb-20 desktop:gap-5 desktop:px-8 desktop:pt-6 desktop:pb-8">
-          {isIncomplete && !isLoading && !hasError && !isFailedEmpty && (
-            <div className="flex w-full max-w-[1116px] flex-wrap items-center gap-3">
-              <p className={mergeClasses(subtitleClassName, styles.subtitle)}>
-                {labels.incompleteLabel}
-              </p>
-              <GhostButton label={labels.retryLabel} onClick={onRetry} />
-            </div>
-          )}
-          <div
-            className={mergeClasses(
-              'flex w-full max-w-[1116px] min-w-0 flex-col items-center',
-              isCentered && 'flex-1 justify-center',
+          {/* The mobile bottom padding keeps the last card clear of the floating
+           * button (16px inset + 40px button + 24px gap). */}
+          <div className="flex w-full min-w-0 flex-1 flex-col items-center gap-4 px-4 pb-20 desktop:gap-5 desktop:px-8 desktop:pt-6 desktop:pb-8">
+            {isIncomplete && !isLoading && !hasError && !isFailedEmpty && (
+              <div className="flex w-full flex-wrap items-center gap-3">
+                <p className={mergeClasses(subtitleClassName, styles.subtitle)}>
+                  {labels.incompleteLabel}
+                </p>
+                <GhostButton label={labels.retryLabel} onClick={onRetry} />
+              </div>
             )}
-          >
-            {renderContent()}
+            <div
+              className={mergeClasses(
+                'flex w-full min-w-0 flex-col items-center',
+                isCentered && 'flex-1 justify-center',
+              )}
+            >
+              {renderContent()}
+            </div>
           </div>
         </div>
       </div>

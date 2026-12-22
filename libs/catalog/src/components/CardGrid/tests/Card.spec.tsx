@@ -42,65 +42,39 @@ describe('Card — selected state', () => {
   });
 });
 
-describe('Card — type label (#9615)', () => {
-  const mcpAgent = makeItem({
-    type: CatalogEntityType.Agent,
-    catalogTabs: [CatalogEntityType.Agent, CatalogEntityType.Toolset],
-  });
+describe('Card — type label', () => {
+  it('renders no type label above the name', () => {
+    render(<Card item={makeItem({ type: CatalogEntityType.Agent })} />);
 
-  it('labels an agent listed under Toolsets as a toolset in the Toolsets tab', () => {
-    render(<Card item={mcpAgent} activeTab={CatalogEntityType.Toolset} />);
-
-    expect(screen.getByText(CatalogEntityType.Toolset)).toBeTruthy();
     expect(screen.queryByText(CatalogEntityType.Agent)).toBeNull();
-  });
-
-  it('labels the same agent as an agent in the Agents tab', () => {
-    render(<Card item={mcpAgent} activeTab={CatalogEntityType.Agent} />);
-
-    expect(screen.getByText(CatalogEntityType.Agent)).toBeTruthy();
-  });
-
-  it('falls back to the entity kind without an active tab', () => {
-    render(<Card item={mcpAgent} />);
-
-    expect(screen.getByText(CatalogEntityType.Agent)).toBeTruthy();
   });
 });
 
-describe('Card — name and version split', () => {
+describe('Card — name and version', () => {
   /* The name box is the clamped wrapper around the kit `Highlight` that holds the text. */
   const getNameBox = () =>
     // eslint-disable-next-line testing-library/no-node-access -- the name box has no role or name of its own; it is the text's direct parent.
     screen.getByText('Claude').parentElement as HTMLElement;
 
-  it('gives the version a 34% grow share capped at its own width', () => {
+  it('puts the version on its own line below the name, so the name keeps the whole row', () => {
     render(
       <Card item={makeItem({ version: 'With Google Search Grounding' })} />,
     );
 
-    const version = screen.getByText('With Google Search Grounding');
-    expect(version.className).toContain('min-w-0');
-    expect(version.className).toContain('flex-[34_1_0%]');
-    expect(version.className).toContain('max-w-max');
-  });
-
-  it('gives the name a 66% grow share instead of a hard cap, so a short version leaves no gap', () => {
-    render(<Card item={makeItem()} />);
-
     const name = getNameBox();
-    expect(name.className).toContain('min-w-0');
-    expect(name.className).toContain('flex-[66_1_0%]');
-    expect(name.className).toContain('max-w-max');
-    expect(name.className).not.toContain('max-w-[66%]');
+    const version = screen.getByText('With Google Search Grounding');
+    expect(name.textContent).not.toContain('With Google Search Grounding');
+    expect(name.className).not.toContain('flex-[66_1_0%]');
+    expect(version.className).not.toContain('flex-[34_1_0%]');
+    expect(
+      name.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it('lets the name take the whole row when there is no version', () => {
+  it('renders no version element when there is no version', () => {
     render(<Card item={makeItem({ version: undefined })} />);
 
-    const name = getNameBox();
-    expect(name.className).toContain('flex-1');
-    expect(name.className).not.toContain('flex-[66_1_0%]');
+    expect(screen.queryByText('1.0')).toBeNull();
   });
 });
 

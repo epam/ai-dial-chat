@@ -212,6 +212,8 @@ export const useDialFileManagerSections = ({
     }
     const tab = sectionTabOf(nextPath);
     if (tab == null) return;
+    /* The file manager clears the search of the section it browses next, never of the one being left. */
+    if (tab !== browsedTab) resultFor(browsedTab).clearSearchResults();
     setBrowsed(tab);
     resultFor(tab).onPathChange(nextPath);
   };

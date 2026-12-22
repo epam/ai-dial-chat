@@ -1,0 +1,1 @@
+../../.claude/rules/onboarding-anchors.md

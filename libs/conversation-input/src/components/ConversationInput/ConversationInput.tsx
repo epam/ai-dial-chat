@@ -74,7 +74,7 @@ export const ConversationInput: FC<ConversationInputProps> = ({
           welcomeText ? 'max-w-[700px]' : 'max-w-[748px]',
         )}
       >
-        {aboveInputSlot != null && <div className="mb-2">{aboveInputSlot}</div>}
+        {aboveInputSlot}
         <Input
           placeholder={placeholder}
           isStreaming={isStreaming}

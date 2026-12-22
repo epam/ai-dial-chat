@@ -32,6 +32,13 @@ export interface AttachmentCanvasContainerProps {
   minWidth?: number;
   /** Maximum panel width in pixels. Constrains drag-to-resize so the chat area is never fully hidden. */
   maxWidth?: number;
+  /**
+   * Shows the desktop full-width toggle, driven by the context's `isFullWidth`
+   * and `toggleFullWidth`. Opt in only when the host hides its own main content
+   * while `isFullWidth` is `true`; the panel then fills the rest of its flex
+   * row. Defaults to `false`.
+   */
+  isFullWidthToggleEnabled?: boolean;
   /** Syntax highlight color theme forwarded to MarkdownRenderer code blocks. */
   codeBlockTheme?: CodeBlockTheme;
   /** Filename used when downloading a `MarkdownTable`'s content as CSV. Defaults to `'table.csv'`. */
@@ -67,6 +74,7 @@ export const AttachmentCanvasContainer: FC<AttachmentCanvasContainerProps> =
       defaultWidth,
       minWidth,
       maxWidth,
+      isFullWidthToggleEnabled = false,
       codeBlockTheme,
       tableDownloadFilename,
       loadPdf,
@@ -77,6 +85,8 @@ export const AttachmentCanvasContainer: FC<AttachmentCanvasContainerProps> =
       const {
         ariaLabel = 'Attachment preview',
         closeLabel = 'Close',
+        fullWidthLabel,
+        exitFullWidthLabel,
         downloadLabel = 'Download',
         unsupportedLabel = 'Preview is not supported for this file',
         loadErrorLabel = 'Failed to load file',
@@ -124,6 +134,8 @@ export const AttachmentCanvasContainer: FC<AttachmentCanvasContainerProps> =
         fileName,
         closeCanvas,
         retryCanvas,
+        isFullWidth,
+        toggleFullWidth,
       } = useAttachmentCanvas();
 
       const handleDownload = useCallback(() => {
@@ -165,6 +177,8 @@ export const AttachmentCanvasContainer: FC<AttachmentCanvasContainerProps> =
           labels={{
             ariaLabel,
             closeLabel,
+            fullWidthLabel,
+            exitFullWidthLabel,
             downloadLabel,
             copyTextLabel,
             copiedTextLabel,
@@ -226,6 +240,10 @@ export const AttachmentCanvasContainer: FC<AttachmentCanvasContainerProps> =
           defaultWidth={defaultWidth}
           minWidth={minWidth}
           maxWidth={maxWidth}
+          isFullWidth={isFullWidthToggleEnabled && isFullWidth}
+          onToggleFullWidth={
+            isFullWidthToggleEnabled ? toggleFullWidth : undefined
+          }
           codeBlockTheme={codeBlockTheme}
           configurePdfWorker={configurePdfWorker}
           loadPdf={loadPdf}

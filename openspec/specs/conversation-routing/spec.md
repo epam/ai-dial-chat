@@ -38,7 +38,7 @@ When the user submits a message from the welcome screen at `/` (`ROUTES.Root`, r
 
 ### Requirement: The /conversations/* route renders the correct conversation
 
-The application SHALL declare a React Router route at `/conversations/*` in `apps/chat/src/app/app.tsx`, inside the `ChatLayout` route, wrapped in `RouteErrorBoundary` and `Suspense`. The route SHALL render the lazy-loaded `ConversationPage` exported from `apps/chat/src/pages/Conversation/Conversation.tsx`. `ConversationPage` SHALL read the conversation id from the `*` splat param via `useParams`, use the conversation passed as router state when present, and otherwise fetch it with `getConversation`. After using a router-state snapshot it SHALL replace the history entry with `state: null` so a hard refresh re-fetches from the server.
+The application SHALL declare a React Router route at `/conversations/*` in `apps/chat/src/app/app.tsx`, inside the `ChatLayout` route, wrapped in `RouteErrorBoundary` and `Suspense`. The route SHALL render the lazy-loaded `ConversationPage` exported from `apps/chat/src/pages/Conversation/Conversation.tsx`. `ConversationPage` SHALL read the conversation id with `getRouteConversationId(pathname)` from `apps/chat/src/constants/routes.ts`, which returns the still-encoded remainder of the path after `/conversations/`, or `null` when a segment, decoded once, is empty, `.` or `..`. The page SHALL NOT take the id from the router's `*` splat param, because the router decodes it and a name that literally contains `%2F` or `%25` would then name a different path. It SHALL use the conversation passed as router state when present, and otherwise fetch it with `getConversation(toConversationRequestId(id))`, which decodes each segment of the route id exactly once. After using a router-state snapshot it SHALL replace the history entry with `state: null` so a hard refresh re-fetches from the server.
 
 The message list SHALL render in `ConversationView` inside a container with `role="log"`, `aria-live="polite"`, and `aria-relevant="additions"`.
 
@@ -46,6 +46,11 @@ The message list SHALL render in `ConversationView` inside a container with `rol
 
 - **WHEN** the user navigates to `/conversations/<id>` for an existing conversation
 - **THEN** `ConversationPage` mounts, loads the conversation, and the message log is visible with `role="log"` and `aria-live="polite"`
+
+#### Scenario: A name with a literal percent escape opens
+
+- **WHEN** the user opens `/conversations/bkt/gpt-4o__50%2525%20done__u`, whose conversation is named `50%25 done`
+- **THEN** `ConversationPage` requests `bkt/gpt-4o__50%25 done__u`, not `bkt/gpt-4o__50% done__u`
 
 #### Scenario: Load failure redirects to home page with notification
 

@@ -36,6 +36,44 @@ For every new or changed endpoint, define these before coding:
 - Library impact: if a hand-authored lib needs the data/behavior, name the prop/callback/resolved value it receives (see lib-isolation note above).
 - Generated client impact: expected SDK class, method name (derived from the controller handler name via `operationIdFactory`), request type, response type, and whether callers need `Raw` access for headers/status.
 
+## Implementation Order
+
+Once the contract is agreed (and specced, for user-facing work), build it in
+this order. Each step names where the code goes and what proves it.
+
+1. **Backend.** DTOs in `apps/chat-api/src/<domain>/dto/` (`class-validator` +
+   `@ApiProperty` on every field), then the service (typed HTTP exceptions, DIAL
+   Core through `apps/chat-api/src/dial/`), then a thin controller with
+   `@ApiOperation` and one `@ApiResponse` per status. Name the handler after the
+   SDK method you want. A new domain registers its module in
+   `apps/chat-api/src/app/app.module.ts`. Co-located specs under `tests/` cover
+   the happy path, every thrown exception and validation rejection. Prove it:
+   `npm exec nx test chat-api`, `npm exec nx lint chat-api`.
+2. **Generated client.** `npm run openapi`, `npm run openapi:check`,
+   `npm exec nx build chat-api-client`, `npm exec nx lint chat-api-client`; commit
+   `libs/chat-api-client/openapi.json` and `src/generated/**` with the backend
+   change (`.claude/rules/chat-api-client.md`). Nothing in CI catches a skipped
+   regeneration.
+3. **Frontend adapter.** A new API class gets its singleton in
+   `apps/chat/src/server-api/api-client.ts`; the thin wrapper goes in
+   `apps/chat/src/server-api/<domain>.api.ts` with
+   `apps/chat/src/server-api/tests/<domain>.api.spec.ts`. The data hook goes in
+   `apps/chat/src/hooks/<domain>/`, or in `libs/chat-hooks` when every DIAL Core
+   host needs it — taking an already-configured client instance as a parameter
+   (`AGENTS.md` "Library isolation").
+4. **UI.** A lib receives resolved data and callbacks, never the client. Errors
+   shown to the user are translated (`i18n-strings`); a view of server data
+   ships its loading skeleton (`.claude/rules/loading-skeleton.md`).
+5. **Docs.** A new domain or controller base path updates `docs/architecture.md`
+   and the domain table under "API Endpoints" in `apps/chat-api/README.md`. A new
+   environment variable updates `apps/chat-api/README.md`,
+   `apps/chat-api/.env.template`, its class in `apps/chat-api/src/config/env/`
+   and the snapshot in `environment-composition.spec.ts`. `npm run postman:refresh`
+   when the Postman collection should carry the endpoint.
+6. **Verify the whole chain:** the backend checks above, `npm exec nx test chat`
+   for the adapter and hook, `npm run validate:docs`, and `npm run validate:specs`
+   when the change carries an OpenSpec delta.
+
 ## Versioning And Compatibility
 
 - Non-breaking changes need no new version: adding optional query params, adding response fields, or adding new endpoints.

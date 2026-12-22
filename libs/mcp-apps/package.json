@@ -23,13 +23,13 @@
     }
   },
   "dependencies": {
-    "@tabler/icons-react": "^3.50.0",
+    "@tabler/icons-react": "^3.59.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@epam/ai-dial-attachment-canvas": "*"
   },
   "peerDependencies": {
     "@epam/ai-dial-chat-shared": "*",
-    "@epam/ai-dial-ui-kit": "^0.17.7",
+    "@epam/ai-dial-ui-kit": "^0.17.10",
     "react": "^19.2.8"
   },
   "nx": {

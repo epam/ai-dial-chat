@@ -813,9 +813,8 @@
     "general": "General",
     "celebrations": "Seasonal celebrations",
     "celebrationsDescription": "Show holiday decorations and animations on the start page.",
-    "package": "Package",
+    "budgetAssignments": "Budget Assignments",
     "packages": {
-      "listLabel": "Packages",
       "usedOfTotal": "used of {{total}} this month",
       "spentThisMonth": "spent this month",
       "onPace": "On pace for about {{amount}} by {{date}}",
@@ -825,8 +824,31 @@
       "sliceLine": "{{model}}: {{used}} of {{total}}",
       "sliceLineUnlimited": "{{model}}: {{used}} spent",
       "noSpendPerModel": "No spend yet",
-      "progressLabel": "{{used}} of {{total}} used, {{percent}}%",
-      "saveError": "Could not save the package. Try again."
+      "progressLabel": "{{used}} of {{total}} used, {{percent}}%"
+    },
+    "budgets": {
+      "title": "Budgets",
+      "listLabel": "Budgets",
+      "assignmentsTitle": "Assignments",
+      "chats": "Chats",
+      "scheduledTasks": "Scheduled tasks",
+      "changeForEachTask": "Change for each task",
+      "saveError": "Could not save the budget assignments. Try again.",
+      "budgetForEachTask": "Budget for each task",
+      "changedCount": "{{changed}}/{{total}} changed",
+      "resetToDefault": "Reset to default",
+      "openTask": "Open {{name}} in a new tab",
+      "backToAssignments": "Back to budget assignments",
+      "tasksLoading": "Loading scheduled tasks",
+      "tasksLoadError": "Could not load scheduled tasks.",
+      "tasksEmpty": "No scheduled tasks to assign.",
+      "partialSaveError_one": "Could not update {{count}} scheduled task. Try again.",
+      "partialSaveError_other": "Could not update {{count}} scheduled tasks. Try again.",
+      "signInRequiredToSave": "Sign in to save the task budgets.",
+      "accessLimitedToSave": "Task budgets can't be saved without access to scheduled tasks.",
+      "repauseWarning": "Budgets saved. Some paused tasks are active again; pause them on their task pages.",
+      "defaultOption": "Default ({{name}})",
+      "defaultOptionNone": "Default"
     }
   },
   "extensions": {
@@ -911,7 +933,7 @@
       "newProject": "New project"
     },
     "toolbar": {
-      "searchPlaceholder": "Search projects",
+      "searchPlaceholder": "Search projects…",
       "searchAriaLabel": "Search projects",
       "sortNewest": "Newest",
       "sortOldest": "Oldest",
@@ -957,6 +979,8 @@
         "label": "Context",
         "dropZone": "Drag&drop context, upload <device>from device</device> or <manager>file manager</manager>",
         "dropZoneDeviceOnly": "Drag&drop context or upload <device>from device</device>",
+        "dropZoneMobile": "Upload <device>from device</device> or <manager>file manager</manager>",
+        "dropZoneMobileDeviceOnly": "Upload <device>from device</device>",
         "uploadFromDevice": "Upload context from device",
         "hint": "File formats {{extensions}} (max {{maxSize}})",
         "fileManagerTitle": "Add context from file manager",
@@ -983,6 +1007,7 @@
         "capacityExceeded": "{{name}}: not enough capacity left for this file",
         "duplicate": "{{name}}: a file with this name is already added",
         "invalidFileName": "{{name}}: the file name isn’t valid",
+        "invalidContent": "{{name}}: the file content doesn’t match its format",
         "tooManyFiles": "A project can’t have this many context files",
         "filesRejected": "Some files were rejected. Remove them and try again"
       },
@@ -997,6 +1022,8 @@
       "description": "Description",
       "instructions": "Instructions",
       "context": "Context",
+      "projectFiles": "Project files",
+      "projectFilesSearch": "Search project files",
       "contextSearchPlaceholder": "Search files",
       "contextSearchAriaLabel": "Search context files",
       "contextResultCount_one": "{{count}} file found",
@@ -1014,6 +1041,8 @@
     },
     "actions": {
       "deleteError": "Could not delete the project",
+      "deleteChatsConsequence_one": "The {{count}} chat in this project will be deleted",
+      "deleteChatsConsequence_other": "All {{count}} chats in this project will be deleted",
       "downloadError": "Could not download",
       "pinError": "Could not pin the project. Please try again.",
       "unpinError": "Could not unpin the project. Please try again."
@@ -1054,8 +1083,9 @@
     },
     "chats": {
       "title": "Chats",
-      "empty": "No outputs or chats yet",
-      "emptyDescription": "Your outputs and chats will appear here once started.",
+      "empty": "No chats yet",
+      "emptyDescription": "Start a chat using the chat input. Your chats will appear here.",
+      "emptyReadOnlyDescription": "Chats from this project will appear here.",
       "loading": "Loading chats",
       "error": "Could not load the chats",
       "openLabel": "{{title}}, by {{author}}",
@@ -1075,6 +1105,9 @@
     },
     "outputs": {
       "title": "Outputs",
+      "loading": "Loading outputs",
+      "empty": "No outputs yet",
+      "emptyDescription": "Outputs from this project's chats will appear here.",
       "seeAll": "See all ({{count}})",
       "error": "Could not load outputs"
     },
@@ -1246,7 +1279,8 @@
       "invalidScheduleLabel": "This task's schedule can't be edited here yet.",
       "unsupportedTriggerMessage": "This task's schedule can't be edited here yet.",
       "successNotification": "Scheduled task updated",
-      "errorNotification": "Failed to update the scheduled task"
+      "errorNotification": "Failed to update the scheduled task",
+      "repauseFailed": "Saved. The task is active again — pause it on the task page."
     },
     "conversationBanner": {
       "loadingLabel": "Loading task details…",
@@ -1282,7 +1316,12 @@
     },
     "autoLoginFailedNotification": "Couldn't sign in to the external scheduler service. Try saving the task again.",
     "loginRequiredNotification": "Couldn't save the task because you're signed out of the external scheduler service.",
-    "loginAndRetryAction": "Log in and retry"
+    "loginAndRetryAction": "Log in and retry",
+    "form": {
+      "budgetLabel": "Budget",
+      "budgetLoading": "Loading budgets",
+      "budgetNotHeld": "This budget is no longer available. Choose another one."
+    }
   },
   "dialFileManager": {
     "attach": "Attach",
@@ -1491,6 +1530,8 @@
   "attachmentCanvas": {
     "ariaLabel": "Attachment preview",
     "closeLabel": "Close attachment preview",
+    "fullWidthLabel": "Expand to full width",
+    "exitFullWidthLabel": "Exit full width",
     "downloadLabel": "Download attachment",
     "unsupportedLabel": "Preview is not supported for this file",
     "loadErrorLabel": "Failed to load file",
@@ -1577,7 +1618,6 @@
     "visibilityNoteConversation": "This conversation and its updates will be visible to users with the link.",
     "visibilityNoteProject": "This project, its chats and its updates will be visible to users with the link.",
     "visibilityNoteEditProject": "Anyone with the link will be able to view and edit this project and chat in it.",
-    "nestedItemsNote": "Nested items such as prompts and files aren't shared automatically — share them separately so the app works correctly.",
     "copiedButtonLabel": "Copied",
     "linkAriaLabel": "Share link",
     "expiryNote_one": "This link is active for {{count}} day.",
@@ -1588,6 +1628,25 @@
     "qrDownloadFileName": "share-qr-code.png",
     "loadingLabel": "Creating share link…",
     "errorTitle": "Couldn't create the share link. Please try again.",
+    "errorDependencyNotFound": "Can't create the link: {{name}}, which this {{entity}} uses, no longer exists. Remove it from the {{entity}} and try again.",
+    "errorDependencyNotFoundUnnamed": "Can't create the link: an item this {{entity}} uses no longer exists. Remove it from the {{entity}} and try again.",
+    "errorDependencyRejected": "DIAL Core can't share {{name}}, which this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.",
+    "errorDependencyRejectedUnnamed": "DIAL Core can't share an item this {{entity}} uses. Check its files and settings, or remove it from the {{entity}}.",
+    "errorApplicationFileRejected": "Can't create the link: a file this {{entity}} uses is public or belongs to someone else, so it can't be shared. Replace it with your own file and try again.",
+    "dependenciesIncludedTitle": "Included in the link",
+    "dependenciesIncludedDescription": "People who open the link can also view these items, so this {{entity}} works for them.",
+    "dependenciesIncludedNestedNote": "This {{entity}} uses applications whose own dependencies are not included.",
+    "dependenciesIncludedAnnouncement_one": "{{count}} item is included in the link",
+    "dependenciesIncludedAnnouncement_other": "{{count}} items are included in the link",
+    "dependenciesNotSharedTitle": "Not shared",
+    "dependenciesNotSharedDescription": "These items can't be shared: they belong to other people or are no longer available. This {{entity}} may not work fully for people who open the link.",
+    "dependenciesNotSharedAnnouncement_one": "{{count}} item cannot be shared",
+    "dependenciesNotSharedAnnouncement_other": "{{count}} items cannot be shared",
+    "dependenciesIncompleteNotice": "We couldn't check what this {{entity}} depends on. Some items may not be shared.",
+    "dependenciesLoading": "Checking what is included…",
+    "dependenciesRegionLabel": "What the link includes",
+    "includeDependenciesLabel": "Also share the agents and other items this conversation uses",
+    "includeDependenciesHint": "Turn this off to share only the conversation and its files. Agents and their items may limit how many people can open the link.",
     "invitationAcceptError": "This share link is invalid or has expired.",
     "invitationNotFound": "We are sorry, but the link you are trying to access has expired or does not exist.",
     "invitationUsersLimitReached": "\"{{name}}\" has already been shared with the maximum specified number of users.",
@@ -1869,20 +1928,20 @@
       "warningCostDay": "Daily cost limit {{percent}}% used.",
       "warningCostWeek": "Weekly cost limit {{percent}}% used.",
       "warningCostMonth": "Monthly cost limit {{percent}}% used.",
-      "warningPackageDay": "Daily package limit {{percent}}% used.",
-      "warningPackageMonth": "Monthly package limit {{percent}}% used.",
+      "warningPackageDay": "Daily budget limit {{percent}}% used.",
+      "warningPackageMonth": "Monthly budget limit {{percent}}% used.",
       "reachedTokenDay": "Daily token limit reached.",
       "reachedTokenWeek": "Weekly token limit reached.",
       "reachedTokenMonth": "Monthly token limit reached.",
       "reachedCostDay": "Daily cost limit reached.",
       "reachedCostWeek": "Weekly cost limit reached.",
       "reachedCostMonth": "Monthly cost limit reached.",
-      "reachedPackageDay": "Daily package limit reached.",
-      "reachedPackageMonth": "Monthly package limit reached.",
+      "reachedPackageDay": "Daily budget limit reached.",
+      "reachedPackageMonth": "Monthly budget limit reached.",
       "resetsAtTime": "Resets at {{time}}.",
       "resetsOnDate": "Resets on {{date}}.",
       "closeLabel": "Close usage notice",
-      "selectPackage": "Select a package in Settings to send messages."
+      "selectPackage": "Select a budget in Settings to send messages."
     }
   },
   "customApp": {

@@ -221,7 +221,6 @@ describe('useUsageLimitBanner', () => {
     const budgetAccount = {
       monthCostStats: { used: 95, total: 100 },
       costObject: 'ORG',
-      budgets: [],
     };
 
     it('reports no account cost in an effective enforce mode', async () => {
@@ -327,7 +326,7 @@ describe('useUsageLimitBanner', () => {
     } as UserBudgetDto;
 
     /* The evidence that makes the configured mode effective. */
-    const evidence = { costObject: 'ORG', budgets: [] };
+    const evidence = { costObject: 'ORG' };
 
     type Props = Parameters<typeof useUsageLimitBanner>[0];
 
@@ -433,7 +432,23 @@ describe('useUsageLimitBanner', () => {
       expect(result.current.banner).toBeUndefined();
     });
 
-    it('adds no row when the account usage shows no budgets, so the mode is effectively off', async () => {
+    it('keeps enforce for an account usage with a cost object and no budgets: package row used, role cost withheld', async () => {
+      const getAccountUsage = vi
+        .fn()
+        .mockResolvedValue({ ...evidence, monthCostStats: month(99, 100) });
+      const { result } = mount({
+        getAccountUsage,
+        packageBanner: picked([entry('ORG/a', month(450, 500))], 'ORG/a'),
+      });
+
+      await waitFor(() => expect(result.current.banner).toBeDefined());
+
+      expect(result.current.banner?.limitText).toBe(
+        'conversationInput.usageBanner.warningPackageMonth:{"percent":90}',
+      );
+    });
+
+    it('adds no row when the account usage shows no cost object, so the mode is effectively off', async () => {
       const getAccountUsage = vi.fn().mockResolvedValue({});
       const { result } = mount({
         getAccountUsage,

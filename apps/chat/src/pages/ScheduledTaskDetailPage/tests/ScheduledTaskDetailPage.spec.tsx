@@ -17,13 +17,25 @@ import {
   ChatI18nKeys,
   NotFoundI18nKeys,
   ScheduledTasksI18nKeys,
+  SettingsI18nKeys,
 } from '../../../constants/translation-keys';
 import {
   useAppConfig as useAppConfigMock,
   useFeatureFlag as useFeatureFlagMock,
 } from '../../../context/tests/app-config-context-mock';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
+import {
+  buildUserBudgetsValue,
+  holdBudgets,
+  makeBudget,
+  useUserBudgetsContext,
+} from '../../../context/tests/user-budgets-context-mock';
 import ScheduledTaskDetailPage from '../ScheduledTaskDetailPage';
+
+vi.mock(
+  '../../../context/UserBudgetsContext',
+  async () => import('../../../context/tests/user-budgets-context-mock'),
+);
 
 vi.mock('../../../context/SkillsContext', () => ({
   useSkills: () => ({ skills: [], publicSkills: [], sharedWithMe: [] }),
@@ -218,6 +230,8 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
     repeatsLabel,
     activeWindowLabel,
     completedLabel,
+    budget,
+    showBudgetRow,
     nextRunLabel,
     runs,
     runsError,
@@ -240,6 +254,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
       activeStatusAnnouncement?: string;
       startStatusAnnouncement?: string;
       completedFieldLabel: string;
+      budgetLabel?: string;
       codeBlockCopyLabel?: string;
       codeBlockCopiedLabel?: string;
       codeBlockDownloadLabel?: string;
@@ -273,6 +288,8 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
     repeatsLabel?: string;
     activeWindowLabel?: string;
     completedLabel?: string;
+    budget?: unknown;
+    showBudgetRow?: boolean;
     nextRunLabel?: string;
     runs: { id: string; conversationId?: string; isUnread?: boolean }[];
     runsError?: Error | null;
@@ -302,6 +319,9 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
         <span>disabledReason:{activeDisabledReason}</span>
       )}
       <span>nextRunLabel:{nextRunLabel}</span>
+      <span>budget:{JSON.stringify(budget ?? null)}</span>
+      <span>showBudgetRow:{String(Boolean(showBudgetRow))}</span>
+      <span>budgetLabel:{labels.budgetLabel}</span>
       <span>runs:{runs.length}</span>
       <span>openConversationLabel:{labels.openConversationLabel}</span>
       <span>
@@ -516,6 +536,7 @@ describe('ScheduledTaskDetailPage', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    holdBudgets([]);
     refreshConversationsMock.mockReset().mockResolvedValue(undefined);
     useAppConfigMock.mockReturnValue({ status: 'ready' });
     useDeploymentsMock.mockReturnValue({ items: [] });
@@ -2528,5 +2549,151 @@ describe('ScheduledTaskDetailPage — completed state', () => {
     expect(await screen.findByText('displayName:Daily summary')).toBeTruthy();
     expect(screen.queryByText(/^completedLabel:/)).toBeNull();
     expect(screen.queryByText(/^disabledReason:/)).toBeNull();
+  });
+
+  describe('Budget row', () => {
+    beforeEach(() => {
+      holdBudgets([]);
+    });
+
+    const teamA = makeBudget('PRJ/team-a', 'Team A');
+    const personal = makeBudget('ORG/personal', 'Personal');
+    const loadTask = (budgetFields: Record<string, unknown>) => {
+      useFeatureFlagMock.mockReturnValue(true);
+      getScheduledTaskMock.mockResolvedValue({
+        id: 'sched_123',
+        displayName: 'Daily summary',
+        trigger: {},
+        ...budgetFields,
+      });
+      renderDetailPage();
+    };
+    const readBudget = () =>
+      JSON.parse(
+        (screen.getByText(/^budget:/).textContent ?? '').replace(
+          /^budget:/,
+          '',
+        ),
+      );
+
+    describe('details skeleton row', () => {
+      const readShowBudgetRow = () =>
+        screen.getByText(/^showBudgetRow:/).textContent;
+
+      it('announces the budget row before the task loads when the feature is on and the user holds a budget', () => {
+        useFeatureFlagMock.mockReturnValue(true);
+        holdBudgets([personal]);
+        getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+        renderDetailPage();
+
+        expect(readShowBudgetRow()).toBe('showBudgetRow:true');
+      });
+
+      it('does not announce it when the user holds no budget', () => {
+        useFeatureFlagMock.mockReturnValue(true);
+        holdBudgets([]);
+        getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+        renderDetailPage();
+
+        expect(readShowBudgetRow()).toBe('showBudgetRow:false');
+      });
+
+      it('does not announce it while the feature is off', () => {
+        useFeatureFlagMock.mockImplementation(
+          (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
+        );
+        holdBudgets([personal]);
+        getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+        renderDetailPage();
+
+        expect(readShowBudgetRow()).toBe('showBudgetRow:false');
+      });
+    });
+
+    it('renders no Budget row while the scheduled-task budgets feature is off', async () => {
+      holdBudgets([personal, teamA]);
+      loadTask({ budget: 'ORG/personal' });
+      useFeatureFlagMock.mockImplementation(
+        (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
+      );
+      await screen.findByText('displayName:Daily summary');
+
+      expect(screen.getByText('budget:null')).toBeTruthy();
+    });
+
+    it('shows the Default budget named after the Scheduled tasks default, with its cost object and neutral icon', async () => {
+      useUserBudgetsContext.mockReturnValue(
+        buildUserBudgetsValue([personal, teamA], null, {
+          tasksDefaultBudget: 'PRJ/team-a',
+        }),
+      );
+      loadTask({ budget: null });
+      await screen.findByText('displayName:Daily summary');
+
+      expect(readBudget()).toMatchObject({
+        title: 'Team A',
+        costObject: 'PRJ',
+        icon: 'neutral',
+        prefix: SettingsI18nKeys.BudgetsDefaultOption,
+        suffix: '',
+      });
+    });
+
+    it('reads Default alone when the task follows Default', async () => {
+      holdBudgets([personal, teamA]);
+      loadTask({ budget: null });
+      await screen.findByText('displayName:Daily summary');
+
+      expect(readBudget()).toEqual({
+        title: SettingsI18nKeys.BudgetsDefaultOptionNone,
+        icon: 'neutral',
+      });
+    });
+
+    it('shows an explicit held budget with a tinted icon and its cost object', async () => {
+      holdBudgets([personal, teamA]);
+      loadTask({ budget: 'ORG/personal' });
+      await screen.findByText('displayName:Daily summary');
+
+      expect(readBudget()).toMatchObject({
+        title: 'Personal',
+        costObject: 'ORG',
+        icon: 'tinted',
+      });
+    });
+
+    it('shows an explicit budget the user no longer holds as its raw id only', async () => {
+      holdBudgets([personal, teamA]);
+      loadTask({ budget: 'PRJ/old' });
+      await screen.findByText('displayName:Daily summary');
+
+      expect(readBudget()).toEqual({ title: 'PRJ/old' });
+    });
+
+    it('passes no budget when the user holds none', async () => {
+      loadTask({ budget: 'ORG/personal' });
+      await screen.findByText('displayName:Daily summary');
+
+      expect(screen.getByText('budget:null')).toBeTruthy();
+    });
+
+    it('passes no budget while the task carries no budget fields', async () => {
+      holdBudgets([personal, teamA]);
+      loadTask({});
+      await screen.findByText('displayName:Daily summary');
+
+      expect(screen.getByText('budget:null')).toBeTruthy();
+    });
+
+    it('passes the translated field label to the view', async () => {
+      holdBudgets([personal]);
+      loadTask({ budget: 'ORG/personal' });
+
+      expect(
+        await screen.findByText(
+          `budgetLabel:${ScheduledTasksI18nKeys.FormBudgetLabel}`,
+        ),
+      ).toBeTruthy();
+    });
   });
 });

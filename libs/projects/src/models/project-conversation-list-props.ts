@@ -8,6 +8,8 @@ export interface ProjectConversationListItem {
   title: string;
   /** Display name of the conversation's author; part of the row's accessible name. */
   authorName?: string;
+  /** Host-formatted last-used time, shown at the end of the row. Omitted or empty text renders no timestamp. */
+  lastUsedText?: string;
   /** Whether the conversation changed since the viewer last opened it. Defaults to `false`. */
   isUnread?: boolean;
   /** Host-rendered leading visual, such as the deployment avatar; replaces the status point. Defaults to the status point. */
@@ -54,18 +56,24 @@ export interface ProjectConversationListTypography {
   rowTitleClassName?: string;
   /** CSS class applied to the title of an unread row. Defaults to `'dial-body-semi-text'`. */
   unreadRowTitleClassName?: string;
+  /** CSS class applied to the last-used time. Defaults to `'dial-body-text'`. */
+  lastUsedClassName?: string;
   /** CSS class applied to the error text. Defaults to `'dial-small-text'`. */
   messageClassName?: string;
 }
 
 /** Color overrides for the {@link ProjectConversationList} component, applied as CSS custom properties. */
 export interface ProjectConversationListColors {
+  /** Background of a row at rest. Defaults to `--bg-layer-sunken`. */
+  rowBackground?: string;
   /** Outline of a read row's status point. Defaults to `--stroke-secondary`. */
   readDot?: string;
   /** Fill of an unread row's status point. Defaults to `--text-accent`. */
   unreadDot?: string;
   /** Background of a hovered or focused row. Defaults to `--bg-control-accent-alpha-hover`. */
   rowHoverBackground?: string;
+  /** Last-used text color. Defaults to `--text-secondary`. */
+  lastUsedText?: string;
 }
 
 /** Props for the {@link ProjectConversationList} component. */
@@ -86,6 +94,8 @@ export interface ProjectConversationListProps {
   onLoadMore?: () => void;
   /** Shows the empty state while there are no conversations; when `false`, the list renders nothing then. Defaults to `true`. */
   isEmptyStateShown?: boolean;
+  /** Keeps the Chats heading visible above the empty state. Defaults to `false`. */
+  isEmptyHeadingShown?: boolean;
   /** Called with a conversation id when the user activates its row. */
   onOpen: (id: string) => void;
   /** Called from a row's Rename item; the item is hidden when omitted. */

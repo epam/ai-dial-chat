@@ -253,6 +253,10 @@ export const useConversationHandlers = ({
         ...latest.messages[messageIndex],
         content: '',
         custom_content: undefined,
+        /* The new answer may not send a configuration — drop the old one so
+         * it does not survive on reload and override the user's
+         * configuration_value. */
+        custom_fields: undefined,
         wasStoppedByUser: undefined,
         stoppedWithoutContent: undefined,
         streamErrorMessage: undefined,
