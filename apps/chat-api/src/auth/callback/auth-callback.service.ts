@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import type { IncomingMessage } from 'http';
 import {
   BadGatewayException,
   BadRequestException,
@@ -48,9 +47,8 @@ import { openAuthTransaction, type AuthTransaction } from './auth-transaction';
 export interface AuthCallbackInput {
   providerId: string;
   query: AuthCallbackQueryDto;
-  cookies: Record<string, string> | undefined;
-  /* Only for `client.callbackParams(request)`. Never written. */
-  request: IncomingMessage;
+  cookies: Readonly<Record<string, string | undefined>> | undefined;
+  requestUrl: string;
 }
 
 /** What the controller turns into the session cookie, the expired transaction cookie and the redirect. */
@@ -146,7 +144,7 @@ export class AuthCallbackService {
       client,
       redirectUri,
       txData,
-      input.request,
+      input.requestUrl,
     );
     const sessionClaims = await this.buildSessionClaims(
       client,
@@ -195,7 +193,7 @@ export class AuthCallbackService {
   private async readTransaction(
     providerId: string,
     query: AuthCallbackQueryDto,
-    cookies: Record<string, string> | undefined,
+    cookies: Readonly<Record<string, string | undefined>> | undefined,
   ): Promise<AuthTransaction> {
     const txToken: string | undefined =
       cookies?.[getTransactionCookieName(this.config)];
@@ -261,12 +259,12 @@ export class AuthCallbackService {
     client: Client,
     redirectUri: string,
     txData: AuthTransaction,
-    request: IncomingMessage,
+    requestUrl: string,
   ): Promise<CodeExchange> {
     const exchangeStartedAt = Math.floor(Date.now() / 1000);
     let tokenSet;
     try {
-      const params2 = client.callbackParams(request);
+      const params2 = client.callbackParams(requestUrl);
       tokenSet = await client.callback(redirectUri, params2, {
         state: txData.state,
         nonce: txData.nonce,

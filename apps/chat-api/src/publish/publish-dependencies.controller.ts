@@ -8,8 +8,8 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
+import { type HttpRequest } from '../http';
 import { PublishDependenciesService } from './dependencies/publish-dependencies.service';
 import { ApplicationValuesDependenciesRequestDto } from './dto/application-values-dependencies.dto';
 import { CatalogEntityParamsDto } from './dto/catalog-entity-params.dto';
@@ -56,7 +56,7 @@ export class PublishDependenciesController {
     description: 'Not authenticated — valid session cookie required',
   })
   getPublishDependencies(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
   ): Promise<ResourceDependenciesResultDto> {
     const { at, sub } = req.user as SessionUser;
@@ -95,7 +95,7 @@ export class PublishDependenciesController {
     description: 'Not authenticated — valid session cookie required',
   })
   getApplicationValuesPublishDependencies(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() { schemaId, properties }: ApplicationValuesDependenciesRequestDto,
   ): Promise<ResourceDependenciesResultDto> {
     const { at, sub, bucket } = req.user as SessionUser;

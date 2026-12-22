@@ -6,11 +6,12 @@ import {
   MeterProvider,
   MetricReader,
 } from '@opentelemetry/sdk-metrics';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
 import { SSE_RELEASE_TIMEOUT_MS } from '../../common/utils/sse';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import type { HttpResponse } from '../../http';
 import {
   initializeRuntimeMetrics,
   SseSubscriptionKind,
@@ -138,10 +139,10 @@ describe('attach-generation-backpressure', () => {
       } as unknown as Request;
 
       await Promise.all([
-        controller.attachToGeneration(req, slowRes as unknown as Response, {
+        controller.attachToGeneration(req, slowRes as unknown as HttpResponse, {
           path: PATH,
         }),
-        controller.attachToGeneration(req, fastRes as unknown as Response, {
+        controller.attachToGeneration(req, fastRes as unknown as HttpResponse, {
           path: PATH,
         }),
       ]);
@@ -200,10 +201,14 @@ describe('attach-generation-backpressure', () => {
       } as unknown as Request;
 
       await Promise.all([
-        controller.attachToGeneration(req, stalledRes as unknown as Response, {
-          path: PATH,
-        }),
-        controller.attachToGeneration(req, fastRes as unknown as Response, {
+        controller.attachToGeneration(
+          req,
+          stalledRes as unknown as HttpResponse,
+          {
+            path: PATH,
+          },
+        ),
+        controller.attachToGeneration(req, fastRes as unknown as HttpResponse, {
           path: PATH,
         }),
       ]);
@@ -246,9 +251,13 @@ describe('attach-generation-backpressure', () => {
         authSource: AuthSource.Cookie,
       } as unknown as Request;
 
-      await controller.attachToGeneration(req, slowRes as unknown as Response, {
-        path: PATH,
-      });
+      await controller.attachToGeneration(
+        req,
+        slowRes as unknown as HttpResponse,
+        {
+          path: PATH,
+        },
+      );
 
       const bigChunk = 'x'.repeat(100 * 1024);
       for (let i = 0; i < 12; i += 1) {
@@ -333,9 +342,13 @@ describe('attach-generation-backpressure', () => {
         const lease = generationService.register(OWNER_KEY, PATH, GEN_ID);
         generationService.seedAssembledMessage(lease, makeMessage('partial'));
         const res = new FakeAttachResponse(true);
-        await controller.attachToGeneration(req, res as unknown as Response, {
-          path: PATH,
-        });
+        await controller.attachToGeneration(
+          req,
+          res as unknown as HttpResponse,
+          {
+            path: PATH,
+          },
+        );
         expect(await collectAttachSubscriptions()).toBe((baseline ?? 0) + 1);
 
         if (isStoppedByUser) {
@@ -364,7 +377,7 @@ describe('attach-generation-backpressure', () => {
       const baseline = await collectAttachSubscriptions();
       const lease = generationService.register(OWNER_KEY, PATH, GEN_ID);
       const res = new FakeAttachResponse(true);
-      await controller.attachToGeneration(req, res as unknown as Response, {
+      await controller.attachToGeneration(req, res as unknown as HttpResponse, {
         path: PATH,
       });
       generationService.beginFinalizing(lease);
@@ -391,7 +404,7 @@ describe('attach-generation-backpressure', () => {
       const earlyRes = new FakeAttachResponse(true);
       await controller.attachToGeneration(
         req,
-        earlyRes as unknown as Response,
+        earlyRes as unknown as HttpResponse,
         {
           path: PATH,
         },
@@ -405,9 +418,13 @@ describe('attach-generation-backpressure', () => {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const lateRes = new FakeAttachResponse(true);
         await expect(
-          controller.attachToGeneration(req, lateRes as unknown as Response, {
-            path: PATH,
-          }),
+          controller.attachToGeneration(
+            req,
+            lateRes as unknown as HttpResponse,
+            {
+              path: PATH,
+            },
+          ),
         ).rejects.toThrow(NotFoundException);
         expect(lateRes.setHeader).not.toHaveBeenCalled();
         expect(lateRes.flushHeaders).not.toHaveBeenCalled();
@@ -463,7 +480,7 @@ describe('attach-generation-backpressure', () => {
           user: { sid: SID, at: 'tok', bucket: 'test-bucket' },
           authSource: AuthSource.Cookie,
         } as unknown as Request,
-        slowRes as unknown as Response,
+        slowRes as unknown as HttpResponse,
         { path: PATH },
       );
 

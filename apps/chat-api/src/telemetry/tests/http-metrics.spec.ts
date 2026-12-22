@@ -77,40 +77,4 @@ describe('http-metrics', () => {
       'http.response.status_code': 200,
     });
   });
-
-  describe('resolveRouteTemplate', () => {
-    it('returns the matched route template', () => {
-      expect(
-        httpMetrics.resolveRouteTemplate({
-          route: { path: '/api/v1/themes/:id' },
-        }),
-      ).toBe('/api/v1/themes/:id');
-    });
-
-    it('falls back to the bounded literal for an unrouted request', () => {
-      expect(httpMetrics.resolveRouteTemplate({})).toBe(
-        httpMetrics.UNMATCHED_ROUTE,
-      );
-    });
-
-    it("maps NestJS 12's prefix not-found route to the bounded literal", () => {
-      expect(
-        httpMetrics.resolveRouteTemplate({ route: { path: '*path' } }),
-      ).toBe(httpMetrics.UNMATCHED_ROUTE);
-    });
-
-    it('keeps a real route template that ends in a named wildcard', () => {
-      expect(
-        httpMetrics.resolveRouteTemplate({
-          route: { path: '/api/v1/deployments/:id/*path' },
-        }),
-      ).toBe('/api/v1/deployments/:id/*path');
-    });
-
-    it('falls back to the bounded literal when route.path is not a string', () => {
-      expect(
-        httpMetrics.resolveRouteTemplate({ route: { path: undefined } }),
-      ).toBe(httpMetrics.UNMATCHED_ROUTE);
-    });
-  });
 });

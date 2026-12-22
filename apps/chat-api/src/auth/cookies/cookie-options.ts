@@ -1,6 +1,12 @@
 import type { ConfigService } from '@nestjs/config';
-import type { CookieOptions, Request, Response } from 'express';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import {
+  expireResponseCookie,
+  setResponseCookie,
+  type CookieOptions,
+  type HttpRequest,
+  type HttpResponse,
+} from '../../http';
 
 const HOST_PREFIX = '__Host-';
 const COOKIE_CHUNK_SIZE = 3800;
@@ -117,7 +123,7 @@ export const splitCookieValue = (
 };
 
 export const readCookieValue = (
-  cookies: Record<string, string> | undefined,
+  cookies: Readonly<Record<string, string | undefined>> | undefined,
   cookieName: string,
 ): string | undefined => {
   if (!cookies) {
@@ -127,7 +133,7 @@ export const readCookieValue = (
   const chunks = Object.entries(cookies)
     .map(([name, value]) => ({ index: getChunkIndex(cookieName, name), value }))
     .filter((chunk): chunk is { index: number; value: string } => {
-      return chunk.index !== null;
+      return chunk.index !== null && chunk.value !== undefined;
     })
     .sort((a, b) => a.index - b.index);
 
@@ -139,7 +145,7 @@ export const readCookieValue = (
 };
 
 export const getCookieNamesToClear = (
-  cookies: Record<string, string> | undefined,
+  cookies: Readonly<Record<string, string | undefined>> | undefined,
   cookieName: string,
 ): string[] => {
   const names = new Set<string>([cookieName]);
@@ -158,34 +164,34 @@ export const getCookieNamesToClear = (
 };
 
 export const setCookieValue = (
-  res: Response,
+  res: HttpResponse,
   cookieName: string,
   value: string,
   options: CookieOptions,
-  existingCookies?: Record<string, string>,
+  existingCookies?: Readonly<Record<string, string | undefined>>,
 ): void => {
   const parts = splitCookieValue(cookieName, value);
   const partNames = new Set(parts.map((part) => part.name));
 
   for (const name of getCookieNamesToClear(existingCookies, cookieName)) {
     if (!partNames.has(name)) {
-      res.cookie(name, '', { ...options, maxAge: 0 });
+      expireResponseCookie(res, name, options);
     }
   }
 
   for (const part of parts) {
-    res.cookie(part.name, part.value, options);
+    setResponseCookie(res, part.name, part.value, options);
   }
 };
 
 export const clearCookieValue = (
-  res: Response,
+  res: HttpResponse,
   cookieName: string,
   options: CookieOptions,
-  existingCookies?: Record<string, string>,
+  existingCookies?: Readonly<Record<string, string | undefined>>,
 ): void => {
   for (const name of getCookieNamesToClear(existingCookies, cookieName)) {
-    res.cookie(name, '', { ...options, maxAge: 0 });
+    expireResponseCookie(res, name, options);
   }
 };
 
@@ -196,8 +202,8 @@ export const clearCookieValue = (
  * that never carried them — never gets an extra `Set-Cookie` header.
  */
 export const clearLegacyCookies = (
-  req: Request,
-  res: Response,
+  req: HttpRequest,
+  res: HttpResponse,
   config: ConfigService<EnvironmentVariables, true>,
 ): void => {
   const legacyNames = config.get('AUTH_LEGACY_COOKIE_NAMES', { infer: true });
@@ -205,11 +211,11 @@ export const clearLegacyCookies = (
     return;
   }
 
-  const cookies = req.cookies as Record<string, string> | undefined;
+  const cookies = req.cookies;
   const options = getCookieOptions(config);
   for (const name of legacyNames) {
     if (cookies && name in cookies) {
-      res.cookie(name, '', { ...options, maxAge: 0 });
+      expireResponseCookie(res, name, options);
     }
   }
 };

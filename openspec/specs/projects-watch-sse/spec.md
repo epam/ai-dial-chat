@@ -90,7 +90,7 @@ data: {"id":"projects/public/handbook","action":"DELETE","timestamp":17615603000
 
 `ProjectsWatchService` (`apps/chat-api/src/projects/watch/projects-watch.service.ts`) SHALL call `DialClientService.client.subscribeToResources` exactly once per request, with all requested URLs. It passes the caller's bearer headers, `Accept: text/event-stream`, `parseAs: 'stream'`, and an `AbortSignal` tied to the client connection. It SHALL decode Core's SSE frames incrementally (CR, LF and CRLF line endings, comment lines, multi-line `data:`) with a bounded per-frame size. A malformed frame or a non-JSON payload is skipped and logged at `debug`.
 
-The controller SHALL open the response with `startSseResponse`, write events with `writeSseChunk` and `waitForDrain`, and write `SSE_KEEPALIVE_PAYLOAD` every `SSE_KEEPALIVE_INTERVAL_MS`. These helpers come from `apps/chat-api/src/common/utils/sse.ts`. Its lifecycle SHALL work as follows:
+The controller SHALL write the stream through an `SseSink` built with `createSseSink` from `apps/chat-api/src/http/` over its `@Res() res: HttpResponse`. It opens the response with `start()`, writes events with `write()` and `waitForDrain()`, and writes `SSE_KEEPALIVE_PAYLOAD` every `SSE_KEEPALIVE_INTERVAL_MS`. The port and the constants come from `apps/chat-api/src/common/utils/sse.ts`, and the frames and drain timeout are the same as before. Its lifecycle SHALL work as follows:
 
 - When the client disconnects, the BFF aborts the Core request and clears the keepalive timer.
 - When Core ends the stream or errors after the response has opened, the BFF ends the response.

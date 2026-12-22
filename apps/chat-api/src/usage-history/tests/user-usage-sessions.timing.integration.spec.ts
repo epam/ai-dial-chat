@@ -16,6 +16,14 @@ import {
   type RecordedRequest,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
+import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
+import { UsageSessionsSource } from '../types/usage-sessions-source';
+import { resolveUsageWindow } from '../usage-period';
+import {
+  encodeSessionsCursor,
+  sessionsCursorScope,
+} from '../usage-sessions-cursor';
 import { UsageSessionsService } from '../usage-sessions.service';
 import { UserUsageSessionsController } from '../user-usage-sessions.controller';
 
@@ -262,4 +270,51 @@ describe('UserUsageSessionsController request timing (integration)', () => {
       10,
     );
   });
+
+  /*
+   * A log cursor of `period=today` that ends now: the one session of slowAdas,
+   * at the start of today, is inside its window.
+   */
+  const laterCursor = (mcp: boolean): string => {
+    const now = new Date();
+    return encodeSessionsCursor({
+      scope: sessionsCursorScope({
+        span: { period: UsageHistoryPeriod.Today },
+        from: resolveUsageWindow(UsageHistoryPeriod.Today, now).from,
+        sort: UsageSessionsSort.LatestDesc,
+      }),
+      to: now.getTime(),
+      source: UsageSessionsSource.Log,
+      tokens: false,
+      mcp,
+      key: '2026-12-21 23:59:59.999',
+      id: 'previous-session',
+    });
+  };
+
+  it.each([
+    [true, 2],
+    [false, 1],
+  ])(
+    'records a later page with the MCP count read %s as %s sequential analytics steps and no other call',
+    async (mcp, steps) => {
+      const before = analytics.requests.length;
+      const analyticsBefore = (await getPhases()).analytics?.sum ?? 0;
+
+      const response = await request(app.getHttpServer())
+        .get(`${SESSIONS_PATH}?period=today&cursor=${laterCursor(mcp)}`)
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        available: true,
+        sessions: [{ id: 'session-a' }],
+      });
+      expect(response.body).not.toHaveProperty('totals');
+      expect(analytics.requests.slice(before)).toHaveLength(steps);
+      const analyticsSum = (await getPhases()).analytics.sum - analyticsBefore;
+      expect(analyticsSum).toBeGreaterThanOrEqual(
+        (steps * ADAS_DELAY_MS - 15) / 1000,
+      );
+    },
+  );
 });

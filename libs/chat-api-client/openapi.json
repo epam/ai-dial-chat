@@ -2145,7 +2145,7 @@
     },
     "/api/v1/user/usage/sessions": {
       "get": {
-        "description": "Returns the signed-in user's sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client's own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for; with `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), whatever policy it had at the time. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
+        "description": "Returns the signed-in user's sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time (`period`), or for one UTC calendar date (`date=YYYY-MM-DD`, from the first day of the previous UTC month through today; the window ends at the next midnight, or at the request time for today), so a client can open one day of its activity calendar; exactly one of `period` and `date` is required, and with `date` every figure counts only that date. A session is a chat conversation or a coding-agent session, keyed by the client's own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. The sessions of the whole window are sorted by `sort` (the latest request, the spend or the model calls, descending or ascending; latest first by default, ties by `id`), and at most `limit` of them (100 by default, at most 200) are listed; `truncated` says whether more exist, and `nextCursor`, sent back as `cursor` with the same window, budget and sort, reads the page after them over the first page's window; a later page leaves out `totals`, `withoutSession` and `daily`, and costs one ADAS query, two with the MCP count. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for; with `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), whatever policy it had at the time. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
         "operationId": "getUserUsageSessions",
         "parameters": [
           {
@@ -2205,6 +2205,46 @@
               "example": "engineering/alice",
               "type": "string"
             }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Sessions per page, from 1 to 200; 100 when omitted. `truncated` and `nextCursor` say whether the window has more sessions after the page.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100,
+              "example": 100,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Order of the sessions over the whole window, before the page is cut: by the latest request (`latest_*`), the spend (`spend_*`) or the model calls (`requests_*`), descending or ascending. Sessions with equal keys are ordered by `id`, ascending. A session without a priced call ranks with spend `0`. `latest_desc` when omitted. There is no duration sort: DIAL Analytics cannot subtract timestamps.",
+            "schema": {
+              "default": "latest_desc",
+              "example": "spend_desc",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/UsageSessionsSort"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`nextCursor` of the previous page, to read the page after it. Send it with the same `period` or `date`, budget and `sort` as that page; `limit` may change. The cursor is opaque; it keeps the first page's window end, so every later page reads the same window, and a later page leaves out `totals`, `withoutSession` and `daily`. A malformed cursor, or one of another window (a week or month that has rolled over included), budget or sort, is a `400`.",
+            "schema": {
+              "maxLength": 8192,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "example": "eyJ2IjoxLCJoIjoi",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2219,7 +2259,7 @@
             }
           },
           "400": {
-            "description": "Neither or both of `period` and `date`; a repeated or unknown `period`; a repeated, malformed, impossible, future `date` or one before the first day of the previous UTC month; only one of `costObject` and `policy`, `budget` with either of them, an empty or over-long one; or an unexpected query parameter"
+            "description": "Neither or both of `period` and `date`; a repeated or unknown `period`; a repeated, malformed, impossible, future `date` or one before the first day of the previous UTC month; only one of `costObject` and `policy`, `budget` with either of them, an empty or over-long one; a `limit` that is not an integer from 1 to 200; an unknown `sort`; a `cursor` that is not a `nextCursor` of this route, or one of another window, budget or sort; or an unexpected query parameter"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
@@ -17722,6 +17762,17 @@
         },
         "required": ["available"]
       },
+      "UsageSessionsSort": {
+        "type": "string",
+        "enum": [
+          "latest_desc",
+          "latest_asc",
+          "spend_desc",
+          "spend_asc",
+          "requests_desc",
+          "requests_asc"
+        ]
+      },
       "UsageSessionsUnavailableReason": {
         "type": "string",
         "enum": [
@@ -17934,7 +17985,7 @@
         "properties": {
           "available": {
             "type": "boolean",
-            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, `daily`, `sessions` and `truncated` are present (and `budget` when the request named one). `false`: only `reason` is present.",
+            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `sessions` and `truncated` are present; `totals`, `withoutSession` and `daily` on a first page (a request without `cursor`); `nextCursor` when `truncated` is `true`; and `budget` when the request named one. `false`: only `reason` is present.",
             "example": true
           },
           "reason": {
@@ -17967,7 +18018,7 @@
             "example": "USD"
           },
           "totals": {
-            "description": "Present only when `available` is `true`. Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.",
+            "description": "Present only when `available` is `true` on a first page (a request without `cursor`). Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UsageSessionsTotalsDto"
@@ -17975,7 +18026,7 @@
             ]
           },
           "withoutSession": {
-            "description": "Present only when `available` is `true`. The counted model calls of the window that no session lists, so a client can say what the list leaves out.",
+            "description": "Present only when `available` is `true` on a first page (a request without `cursor`). The counted model calls of the window that no session lists, so a client can say what the list leaves out.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UsageSessionsWithoutSessionDto"
@@ -17983,14 +18034,14 @@
             ]
           },
           "daily": {
-            "description": "Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.",
+            "description": "Present only when `available` is `true` on a first page (a request without `cursor`). One entry per UTC date of the window, ascending, zero-filled (exactly one with `date`); the busiest day is the entry with the most sessions.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UsageSessionsDailyEntryDto"
             }
           },
           "sessions": {
-            "description": "Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.",
+            "description": "Present only when `available` is `true`. At most `limit` sessions (100 by default) of the whole window in the order of `sort`: by default the latest `lastRequestAt` first, then by `id`. Every figure of a session counts only its rows of the window: with `date`, that date's, so the sessions add up to the date's `totals`. There is no search, title filter or offset: read `truncated` to know whether the page is partial.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UsageSessionEntryDto"
@@ -17998,8 +18049,13 @@
           },
           "truncated": {
             "type": "boolean",
-            "description": "Present only when `available` is `true`. Whether the window has more sessions than `sessions` lists; `totals` and `daily` always cover them all.",
+            "description": "Present only when `available` is `true`. Whether the window has more sessions after `sessions` in the order of `sort`; the first page's `totals` and `daily` cover them all.",
             "example": false
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Present when `truncated` is `true`, unless the cursor would be longer than 8192 characters: the last listed session id takes about 6000 bytes of its UTF-8 (fewer where JSON escapes a character). Send it back as `cursor`, with the same `period` or `date`, budget and `sort`, to read the page after this one. Opaque: it keeps the first page's window end, so every later page reads the same window. A walk lists every session of a window that no longer changes. While calls still arrive on the sessions rollup, a session whose key changes moves: in a descending sort it moves in front of the cursor and is skipped for the rest of the walk, in an ascending sort it can be listed twice. Key sessions by `id`, and read the first page again when the walk must be complete. A week or month that rolls over ends the walk (`400`).",
+            "example": "eyJ2IjoxLCJoIjoi"
           }
         },
         "required": ["available"]

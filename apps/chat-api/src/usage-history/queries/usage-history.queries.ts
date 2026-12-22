@@ -1,5 +1,6 @@
 import type { AnalyticsComponents } from '@epam/ai-dial-typescript-sdk';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import type { UsageInterval } from '../usage-period';
 
 /*
@@ -69,6 +70,12 @@ import type { UsageInterval } from '../usage-period';
  * daily series, the per-day sessions read only after a full bounds page, and
  * the MCP sum. Each puts the own-rows predicate first
  * (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D2, D3).
+ * The page (S1, R1) also varies by the request's sort and size: its sort key
+ * (the latest request, a numeric spend rank or the call count, then the
+ * session id), the spend rank column for a spend sort, `limit + 1` rows,
+ * and on a later page a `having` that keeps the sessions after the cursor's
+ * key and id; without them it is the document above
+ * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D1, D5).
  */
 
 /** The ADAS entity the sessions documents and the log path read. */
@@ -375,6 +382,20 @@ interface IntegerValue {
   value: string;
 }
 
+/* A 64-bit integer literal: a later session page's call-count key. */
+interface LongValue {
+  type: 'value';
+  value_type: 'long';
+  value: string;
+}
+
+/* An exact decimal literal: a later session page's spend key, as ADAS wrote it. */
+interface DecimalValue {
+  type: 'value';
+  value_type: 'decimal';
+  value: string;
+}
+
 interface NullValue {
   type: 'value';
   value_type: 'null';
@@ -404,6 +425,8 @@ export type UsageExpr =
   | StringValue
   | TimestampValue
   | IntegerValue
+  | LongValue
+  | DecimalValue
   | NullValue
   | BooleanValue
   | ParamExpr
@@ -411,7 +434,7 @@ export type UsageExpr =
 
 /** One comparison of a usage query filter. */
 export interface UsageComparison {
-  op: 'eq' | 'ne' | 'ge' | 'lt' | 'in';
+  op: 'eq' | 'ne' | 'ge' | 'gt' | 'le' | 'lt' | 'in';
   args: UsageExpr[];
 }
 
@@ -449,6 +472,12 @@ export interface UsageQuery extends Required<
 > {
   filter: UsageFilter;
   select: UsageColumn[];
+  /*
+   * A condition on the groups, over the select aliases; only a later session
+   * page has one, so every other document is byte-identical to one built
+   * before the key existed.
+   */
+  having?: UsageCondition;
   page: UsageOffsetPage;
 }
 
@@ -484,6 +513,18 @@ const integerValue = (value: number): IntegerValue => ({
   type: 'value',
   value_type: 'integer',
   value: String(value),
+});
+
+const longValue = (value: string): LongValue => ({
+  type: 'value',
+  value_type: 'long',
+  value,
+});
+
+const decimalValue = (value: string): DecimalValue => ({
+  type: 'value',
+  value_type: 'decimal',
+  value,
 });
 
 const nullValue = (): NullValue => ({
@@ -1306,14 +1347,16 @@ export const SESSION_TOKEN_FIELDS = [
   EVENT_KIND_FIELD,
 ] as const;
 
-/** Sessions listed per response; one more is read to know whether more exist. */
+/**
+ * Sessions listed per response when the request names no `limit`, and the
+ * largest `limit`; a page reads one row more to know whether more exist
+ * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D5).
+ */
 export const SESSION_PAGE_SIZE = 100;
-export const SESSION_PAGE_LIMIT = SESSION_PAGE_SIZE + 1;
+export const SESSION_PAGE_MAX = 200;
 /** The totals group by whether a row has a session id: at most two rows. */
 export const SESSION_TOTALS_LIMIT = 2;
 export const SESSION_DAILY_LIMIT = DAILY_TOTALS_LIMIT;
-/** S4 counts the MCP tool calls of the listed sessions: one row per session. */
-export const SESSION_MCP_LIMIT = SESSION_PAGE_SIZE;
 /**
  * S5 reads the (day, session) pairs of one range of whole days per query, in
  * one page of ADAS's row limit; a range is planned below it, so a full page
@@ -1455,19 +1498,176 @@ const SESSION_TOKEN_SELECT: UsageColumn[] = [
   pricedTokenSum(CACHED_PROMPT_TOKENS_FIELD, CACHED_TOKENS_ALIAS),
 ];
 
-/** Which constant variant of S1 to send: with the token sums only when the schema lists their columns. */
+/**
+ * Which variant of the page (S1, R1) to send: with the token sums only when
+ * the schema lists their columns, in the request's sort and size; the
+ * defaults give the document of a request without paging parameters
+ * (openspec/changes/archive/2026-12-22-add-usage-sessions-paging/design.md, D1, D5).
+ */
 export interface SessionPageOptions {
   tokens: boolean;
+  sort?: UsageSessionsSort;
+  /** Sessions per page, 1 to SESSION_PAGE_MAX; one more row is read. */
+  limit?: number;
+  /** On a later page: the last session of the page before, whose followers are read. */
+  after?: SessionPageKey;
 }
 
+/** The last listed session of a page: its sort key as ADAS wrote it, and its id. */
+export interface SessionPageKey {
+  key: string;
+  id: string;
+}
+
+interface SessionSortKey {
+  /** The select alias the page sorts by. */
+  field: string;
+  dir: 'asc' | 'desc';
+}
+
+/*
+ * The sort key of each sort. `latest_*` keeps today's raw rank, `spend_*` the
+ * numeric twin of the spend text, `requests_*` the call count.
+ */
+const SESSION_SORT_KEYS: Readonly<Record<UsageSessionsSort, SessionSortKey>> = {
+  [UsageSessionsSort.LatestDesc]: {
+    field: LATEST_REQUEST_RANK_ALIAS,
+    dir: 'desc',
+  },
+  [UsageSessionsSort.LatestAsc]: {
+    field: LATEST_REQUEST_RANK_ALIAS,
+    dir: 'asc',
+  },
+  [UsageSessionsSort.SpendDesc]: { field: SPEND_RANK_ALIAS, dir: 'desc' },
+  [UsageSessionsSort.SpendAsc]: { field: SPEND_RANK_ALIAS, dir: 'asc' },
+  [UsageSessionsSort.RequestsDesc]: { field: REQUESTS_ALIAS, dir: 'desc' },
+  [UsageSessionsSort.RequestsAsc]: { field: REQUESTS_ALIAS, dir: 'asc' },
+};
+
+/** Whether the sort ranks sessions by their spend, so the page needs the spend rank. */
+export const isSpendSort = (sort: UsageSessionsSort): boolean =>
+  sort === UsageSessionsSort.SpendDesc || sort === UsageSessionsSort.SpendAsc;
+
+/*
+ * The alias a later page's `having` compares, and the literal of the key: the
+ * text of the latest request (the cursor names it exactly, below a
+ * millisecond too), the numeric spend rank against the exact decimal text,
+ * and the call count (design D1).
+ */
+const sessionKeyComparand = (
+  sort: UsageSessionsSort,
+  key: string,
+): { alias: string; literal: UsageExpr } => {
+  switch (sort) {
+    case UsageSessionsSort.LatestDesc:
+    case UsageSessionsSort.LatestAsc:
+      return { alias: LATEST_REQUEST_ALIAS, literal: stringValue(key) };
+    case UsageSessionsSort.SpendDesc:
+    case UsageSessionsSort.SpendAsc:
+      return { alias: SPEND_RANK_ALIAS, literal: decimalValue(key) };
+    case UsageSessionsSort.RequestsDesc:
+    case UsageSessionsSort.RequestsAsc:
+      return { alias: REQUESTS_ALIAS, literal: longValue(key) };
+  }
+};
+
+/*
+ * The sessions after `after` in the sort's order: a key beyond its key, or the
+ * same key and a larger id, as the id breaks ties ascending in every sort. A
+ * keyset, not an offset, so a session moving in front of the cursor never
+ * shifts the others (design D1, D3).
+ */
+const sessionPageHaving = (
+  sort: UsageSessionsSort,
+  { key, id }: SessionPageKey,
+): UsageCondition => {
+  const { alias, literal } = sessionKeyComparand(sort, key);
+  return {
+    op: 'or',
+    args: [
+      {
+        op: SESSION_SORT_KEYS[sort].dir === 'desc' ? 'lt' : 'gt',
+        args: [field(alias), literal],
+      },
+      {
+        op: 'and',
+        args: [
+          { op: 'eq', args: [field(alias), literal] },
+          { op: 'gt', args: [field(SESSION_ID_ALIAS), stringValue(id)] },
+        ],
+      },
+    ],
+  };
+};
+
+/* The key, then the session id ascending in every sort. */
+const sessionPageSort = (sort: UsageSessionsSort): UsageQuery['sort'] => [
+  SESSION_SORT_KEYS[sort],
+  { field: SESSION_ID_ALIAS, dir: 'asc' },
+];
+
+/* A page of `limit` sessions and one more row to know whether more exist. */
+const sessionPage = (limit: number): UsageOffsetPage => {
+  if (!Number.isInteger(limit) || limit < 1 || limit > SESSION_PAGE_MAX) {
+    throw new Error(
+      `The session page takes 1 to ${SESSION_PAGE_MAX} sessions, got ${limit}`,
+    );
+  }
+  return page(limit + 1);
+};
+
+/*
+ * A spend rank: the sum of a nullable price column with an unpriced row as 0,
+ * so a session of unpriced calls only ranks 0 instead of NULL, which no
+ * `having` comparison would keep. `deployment_price` on the log and `spend` on
+ * the rollup are both NULL without a price. The DSL has no `coalesce`;
+ * `to_string` of NULL is NULL, which takes the `else` branch, as in
+ * pricedTokenSum.
+ */
+const sessionSpendRank = (column: string): UsageColumn => ({
+  expr: fn(
+    'sum',
+    fn(
+      'if',
+      fn('not_empty', fn('to_string', field(column))),
+      field(column),
+      integerValue(0),
+    ),
+  ),
+  as: SPEND_RANK_ALIAS,
+});
+
+/* The MCP count takes the ids of one page: 1 to `limit`, at most SESSION_PAGE_MAX. */
+const checkMcpSessionIds = (
+  sessionIds: readonly string[],
+  limit: number,
+): void => {
+  if (limit > SESSION_PAGE_MAX) {
+    throw new Error(
+      `The MCP call query takes at most ${SESSION_PAGE_MAX} session ids, got a limit of ${limit}`,
+    );
+  }
+  if (sessionIds.length === 0 || sessionIds.length > limit) {
+    throw new Error(
+      `The MCP call query takes 1 to ${limit} session ids, got ${sessionIds.length}`,
+    );
+  }
+};
+
 /**
- * S1: the caller's sessions of the window, latest first. Source and client
- * are the largest values over a session's rows, as the rollup takes them.
+ * S1: the caller's sessions of the window in the request's sort, latest first
+ * by default. Source and client are the largest values over a session's rows,
+ * as the rollup takes them.
  */
 export const buildSessionPageQuery = (
   window: UsageInterval,
   budget: UsageBudgetRequest | undefined,
-  { tokens }: SessionPageOptions,
+  {
+    tokens,
+    sort = UsageSessionsSort.LatestDesc,
+    limit = SESSION_PAGE_SIZE,
+    after,
+  }: SessionPageOptions,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
@@ -1488,14 +1688,13 @@ export const buildSessionPageQuery = (
     { expr: countDistinct(TRACE_ID_FIELD), as: TURNS_ALIAS },
     REQUESTS_SELECT,
     SESSION_SPEND_SELECT,
+    ...(isSpendSort(sort) ? [sessionSpendRank(DEPLOYMENT_PRICE_FIELD)] : []),
     ...(tokens ? SESSION_TOKEN_SELECT : []),
   ],
   group_by: [SESSION_ID_ALIAS],
-  sort: [
-    { field: LATEST_REQUEST_RANK_ALIAS, dir: 'desc' },
-    { field: SESSION_ID_ALIAS, dir: 'asc' },
-  ],
-  page: page(SESSION_PAGE_LIMIT),
+  sort: sessionPageSort(sort),
+  ...(after && { having: sessionPageHaving(sort, after) }),
+  page: sessionPage(limit),
 });
 
 /**
@@ -1584,12 +1783,9 @@ export const buildSessionDayBoundsQuery = (
 export const buildSessionMcpCallsQuery = (
   window: UsageInterval,
   sessionIds: readonly string[],
+  limit: number = SESSION_PAGE_SIZE,
 ): UsageQuery => {
-  if (sessionIds.length === 0 || sessionIds.length > SESSION_MCP_LIMIT) {
-    throw new Error(
-      `The MCP call query takes 1 to ${SESSION_MCP_LIMIT} session ids, got ${sessionIds.length}`,
-    );
-  }
+  checkMcpSessionIds(sessionIds, limit);
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
@@ -1610,7 +1806,7 @@ export const buildSessionMcpCallsQuery = (
     select: [SESSION_ID_SELECT, { expr: fn('count'), as: MCP_CALLS_ALIAS }],
     group_by: [SESSION_ID_ALIAS],
     sort: [{ field: SESSION_ID_ALIAS, dir: 'asc' }],
-    page: page(SESSION_MCP_LIMIT),
+    page: page(limit),
   };
 };
 
@@ -1755,7 +1951,12 @@ const DAILY_TOKEN_SELECT: UsageColumn[] = [
 export const buildDailySessionPageQuery = (
   window: UsageInterval,
   budget: UsageBudgetRequest | undefined,
-  { tokens }: SessionPageOptions,
+  {
+    tokens,
+    sort = UsageSessionsSort.LatestDesc,
+    limit = SESSION_PAGE_SIZE,
+    after,
+  }: SessionPageOptions,
 ): UsageQuery => ({
   entity: USAGE_SESSIONS_DAILY_ENTITY,
   mode: 'aggregate',
@@ -1780,14 +1981,13 @@ export const buildDailySessionPageQuery = (
     DAILY_TURNS_SELECT,
     DAILY_REQUESTS_SELECT,
     DAILY_SPEND_SELECT,
+    ...(isSpendSort(sort) ? [sessionSpendRank(SPEND_FIELD)] : []),
     ...(tokens ? DAILY_TOKEN_SELECT : []),
   ],
   group_by: [SESSION_ID_ALIAS],
-  sort: [
-    { field: LATEST_REQUEST_RANK_ALIAS, dir: 'desc' },
-    { field: SESSION_ID_ALIAS, dir: 'asc' },
-  ],
-  page: page(SESSION_PAGE_LIMIT),
+  sort: sessionPageSort(sort),
+  ...(after && { having: sessionPageHaving(sort, after) }),
+  page: sessionPage(limit),
 });
 
 /** R2: S2 on the rollup, the totals with and without a session id. */
@@ -1872,12 +2072,9 @@ export const buildDailySessionCountsQuery = (
 export const buildDailySessionMcpCallsQuery = (
   window: UsageInterval,
   sessionIds: readonly string[],
+  limit: number = SESSION_PAGE_SIZE,
 ): UsageQuery => {
-  if (sessionIds.length === 0 || sessionIds.length > SESSION_MCP_LIMIT) {
-    throw new Error(
-      `The MCP call query takes 1 to ${SESSION_MCP_LIMIT} session ids, got ${sessionIds.length}`,
-    );
-  }
+  checkMcpSessionIds(sessionIds, limit);
   return {
     entity: USAGE_SESSIONS_DAILY_ENTITY,
     mode: 'aggregate',
@@ -1898,6 +2095,6 @@ export const buildDailySessionMcpCallsQuery = (
     ],
     group_by: [SESSION_ID_ALIAS],
     sort: [{ field: SESSION_ID_ALIAS, dir: 'asc' }],
-    page: page(SESSION_MCP_LIMIT),
+    page: page(limit),
   };
 };

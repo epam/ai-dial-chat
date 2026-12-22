@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Header, Put, Req } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { DefaultBudgetResponseDto } from './dto/default-budget-response.dto';
 import { UpdateDefaultBudgetRequestDto } from './dto/update-default-budget-request.dto';
 import { UserBudgetsResponseDto } from './dto/user-budgets-response.dto';
@@ -34,7 +34,7 @@ export class UserBudgetsController {
     type: UserBudgetsResponseDto,
   })
   @ApiResponse({ status: 500, description: 'Internal server error' })
-  getUserBudgets(@Req() req: Request): Promise<UserBudgetsResponseDto> {
+  getUserBudgets(@Req() req: HttpRequest): Promise<UserBudgetsResponseDto> {
     const { at } = req.user as SessionUser;
     return this.userBudgetsService.getUserBudgets(at);
   }
@@ -72,7 +72,7 @@ export class UserBudgetsController {
   })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   putUserDefaultBudget(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: UpdateDefaultBudgetRequestDto,
   ): Promise<DefaultBudgetResponseDto> {
     const { at } = req.user as SessionUser;

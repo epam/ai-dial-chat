@@ -8,9 +8,9 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { UserBudgetsService } from '../user-budgets/user-budgets.service';
 import {
   UpdateBudgetsDto,
@@ -41,7 +41,7 @@ export class UserConfigController {
     type: UserConfigDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
-  getUserConfig(@Req() req: Request): Promise<UserConfigDto> {
+  getUserConfig(@Req() req: HttpRequest): Promise<UserConfigDto> {
     const { at, bucket } = req.user as SessionUser;
     return this.userConfigService.readConfig(at, bucket);
   }
@@ -53,7 +53,7 @@ export class UserConfigController {
   @ApiResponse({ status: 204, description: 'Pin state updated' })
   @ApiResponse({ status: 400, description: 'Missing or invalid body' })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
-  updatePin(@Req() req: Request, @Body() dto: UpdatePinsDto) {
+  updatePin(@Req() req: HttpRequest, @Body() dto: UpdatePinsDto) {
     const { at, bucket } = req.user as SessionUser;
     return this.userConfigService.updatePin(dto.path, dto.isPinned, at, bucket);
   }
@@ -65,7 +65,10 @@ export class UserConfigController {
   @ApiResponse({ status: 204, description: 'Toolset install state updated' })
   @ApiResponse({ status: 400, description: 'Missing or invalid body' })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
-  updateInstalledToolset(@Req() req: Request, @Body() dto: UpdateInstalledDto) {
+  updateInstalledToolset(
+    @Req() req: HttpRequest,
+    @Body() dto: UpdateInstalledDto,
+  ) {
     const { at, bucket } = req.user as SessionUser;
     return this.userConfigService.updateInstalledToolset(
       dto.id,
@@ -83,7 +86,7 @@ export class UserConfigController {
   @ApiResponse({ status: 400, description: 'Missing or invalid body' })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   updateInstalledDeployment(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: UpdateInstalledDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -104,7 +107,7 @@ export class UserConfigController {
   @ApiResponse({ status: 400, description: 'Missing or invalid body' })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   updateInstalledPrompt(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: UpdateInstalledPromptDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -125,7 +128,7 @@ export class UserConfigController {
   @ApiResponse({ status: 400, description: 'Missing or invalid body' })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   updateInstalledSkill(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: UpdateInstalledSkillDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -145,7 +148,7 @@ export class UserConfigController {
   @ApiResponse({ status: 204, description: 'Selected deployment updated' })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   updateSelectedDeployment(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: UpdateSelectedDeploymentDto,
   ) {
     const { at, bucket } = req.user as SessionUser;
@@ -180,7 +183,7 @@ export class UserConfigController {
     description: 'The request failed CSRF validation',
   })
   async updateBudgets(
-    @Req() req: Request,
+    @Req() req: HttpRequest,
     @Body() dto: UpdateBudgetsDto,
   ): Promise<UpdateBudgetsResponseDto> {
     const { at, bucket } = req.user as SessionUser;

@@ -2,7 +2,7 @@ import type {
   CorsOptions,
   CorsOptionsDelegate,
 } from '@nestjs/common/interfaces/external/cors-options.interface';
-import type { Request } from 'express';
+import { getRequestPath, type HttpRequest } from '../http';
 
 /**
  * Routes that must never receive CORS headers. MCP Apps content is fetched
@@ -31,9 +31,9 @@ export const isCorsDeniedPath = (path: string): boolean =>
  * (no `Access-Control-Allow-Origin`, no credentials) instead.
  */
 export const buildCorsOptionsDelegate =
-  (defaultOptions: CorsOptions): CorsOptionsDelegate<Request> =>
+  (defaultOptions: CorsOptions): CorsOptionsDelegate<HttpRequest> =>
   (req, callback) => {
-    if (isCorsDeniedPath(req.path)) {
+    if (isCorsDeniedPath(getRequestPath(req))) {
       callback(null, { origin: false, credentials: false });
       return;
     }

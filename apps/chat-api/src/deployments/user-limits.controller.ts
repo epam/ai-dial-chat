@@ -1,8 +1,8 @@
 import { Controller, Get, Header, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { type HttpRequest } from '../http';
 import { UserLimitStatsResponseDto } from '../openapi/openapi-response.dto';
 import { DeploymentsService } from './deployments.service';
 import { UserStatsQueryDto } from './dto/user-stats-query.dto';
@@ -56,7 +56,7 @@ export class UserLimitsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  getUserLimits(@Req() req: Request, @Query() query: UserStatsQueryDto) {
+  getUserLimits(@Req() req: HttpRequest, @Query() query: UserStatsQueryDto) {
     const { at } = req.user as SessionUser;
     return this.deploymentsService.getUserLimits(at, query.deploymentTypes);
   }
@@ -100,7 +100,7 @@ export class UserLimitsController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  getUserUsage(@Req() req: Request, @Query() query: UserStatsQueryDto) {
+  getUserUsage(@Req() req: HttpRequest, @Query() query: UserStatsQueryDto) {
     const { at } = req.user as SessionUser;
     return this.deploymentsService.getUserUsage(at, query.deploymentTypes);
   }
