@@ -120,7 +120,7 @@
     "eslint-plugin-testing-library": "^7.16.3",
     "jiti": "2.7.0",
     "jsdom": "~22.1.0",
-    "jsonc-eslint-parser": "^2.1.0",
+    "jsonc-eslint-parser": "^3.3.2",
     "knip": "~6.57.0",
     "nx": "24.1.1",
     "playwright": "^1.66.1",
