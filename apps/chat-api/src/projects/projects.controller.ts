@@ -64,7 +64,6 @@ import {
 } from '../telemetry/runtime-metrics';
 import { ProjectArtifactsListService } from './artifacts/projects-artifacts-list.service';
 import { PROJECT_INSTRUCTIONS_MAX_LENGTH } from './constants/project-context.constants';
-import type { UploadedContextFile } from './create/projects-create.service';
 import {
   type ProjectDownload,
   ProjectsDownloadService,

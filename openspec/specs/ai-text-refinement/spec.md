@@ -216,7 +216,8 @@ The service SHALL use the configured DIAL SDK via `DialClientService`, select a 
 
 #### Scenario: Project rewrite exceeds the available space
 - **WHEN** the first project Instructions completion finishes with `length` or finishes with `stop` and exceeds the configured limit after unwrapping
-- **THEN** unless cancelled, the service SHALL request exactly one complete rewrite of the original draft targeting 90% of the configured limit, rounded down with a minimum of one code point
+- **THEN** unless cancelled, the service SHALL request exactly one complete rewrite of the original draft targeting 90% of the available space, rounded down with a minimum of one code point
+- **AND** the available space SHALL be the configured limit or, for a nonblank truncated response shorter than that limit, the number of Unicode code points in the unwrapped response
 - **AND** only a complete nonblank result within the configured limit SHALL be returned
 
 #### Scenario: Invalid output

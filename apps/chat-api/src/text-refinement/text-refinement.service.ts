@@ -161,7 +161,10 @@ export class TextRefinementService {
     );
 
     const draft = wrapRefinementDraft(dto.text);
-    const requestRewrite = async (signal: AbortSignal, guidance: string) => {
+    const requestRewrite = async (
+      signal: AbortSignal,
+      guidance: string,
+    ): Promise<RefineTextResponseDto | { retryTarget: number }> => {
       const result = await callDialModel(this.dialClient, {
         model,
         messages: [
@@ -176,10 +179,15 @@ export class TextRefinementService {
       const { finishReason, content } = readFirstChoice(result.data);
       const text =
         typeof content === 'string' ? unwrapRefinementDraft(content) : '';
-      if (finishReason === 'length') return undefined;
-      if (finishReason !== 'stop' || !text.trim())
+      const truncated = finishReason === 'length';
+      if (!truncated && (finishReason !== 'stop' || !text.trim()))
         throw new BadGatewayException('Invalid text refinement response');
-      return [...text].length > limit ? undefined : text;
+      const length = [...text].length;
+      if (!truncated && length <= limit) return { text };
+
+      // A token cutoff can occur well below the configured character limit.
+      const available = text.trim() ? Math.min(length, limit) : limit;
+      return { retryTarget: Math.max(1, Math.floor(available * 0.9)) };
     };
 
     try {
@@ -192,17 +200,17 @@ export class TextRefinementService {
             isProject && draftLength >= limit * 0.8
               ? `The draft contains ${draftLength} Unicode code points. Keep the complete rewrite shorter than the draft and within ${limit} code points.\n`
               : '';
-          let text = await requestRewrite(deadlineSignal, guidance);
-          if (text === undefined && isProject) {
+          let result = await requestRewrite(deadlineSignal, guidance);
+          if ('retryTarget' in result && isProject) {
             deadlineSignal.throwIfAborted();
-            text = await requestRewrite(
+            result = await requestRewrite(
               deadlineSignal,
-              `The previous rewrite was too long. Condense the entire draft to at most ${Math.max(1, Math.floor(limit * 0.9))} Unicode code points. Preserve all requirements and return a complete rewrite.\n`,
+              `The previous rewrite was too long. Condense the entire draft to at most ${result.retryTarget} Unicode code points. Preserve all requirements and return a complete rewrite.\n`,
             );
           }
-          if (text === undefined)
+          if ('retryTarget' in result)
             throw new BadGatewayException('Invalid text refinement response');
-          return { text };
+          return result;
         },
       );
     } catch (error) {

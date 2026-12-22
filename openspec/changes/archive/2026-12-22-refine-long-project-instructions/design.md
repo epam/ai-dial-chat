@@ -10,7 +10,7 @@ Keep the default of 32000 Unicode code points and allow deployments to configure
 
 - Validate `PROJECT_INSTRUCTIONS_MAX_LENGTH` at startup as an integer from 1 through 100000. DTOs enforce the absolute ceiling. The project write services and refinement service enforce the configured limit.
 - Publish `config.projectInstructionsMaxLength` through the generated client. Both pages pass the resolved value as `instructionsMaxLength` to `ProjectCreateForm`. The library defaults to 32000 when older servers omit the field. The existing translated error receives the effective limit.
-- At 80% of the limit, ask for a shorter rewrite. When the model exceeds the limit or stops for length, retry once from the original draft with a 90% target. Keep the same credentials, budget, cancellation signal and overall 120-second deadline. Reject incomplete or oversized final output without truncation.
+- At 80% of the limit, ask for a shorter rewrite. When the model exceeds the limit or stops for length, retry once from the original draft with a target of 90% of the configured limit. If a nonblank partial response is shorter than that limit, target 90% of its code point count instead. Keep the same credentials, budget, cancellation signal and overall 120-second deadline. Reject incomplete or oversized final output without truncation.
 
 ## Risks / Trade-offs
 

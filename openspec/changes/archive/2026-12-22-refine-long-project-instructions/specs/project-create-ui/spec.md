@@ -1,6 +1,6 @@
 ## MODIFIED Requirements
 
-### Requirement: Instructions are limited to 32000 characters
+### Requirement: Instructions respect the configured character limit
 
 `ProjectCreateForm` SHALL reject Instructions longer than its optional `instructionsMaxLength` prop (Unicode code points). Both hosts SHALL pass `config.projectInstructionsMaxLength` when supplied. If absent, the form SHALL use `PROJECT_INSTRUCTIONS_MAX_LENGTH` (32000). The check runs as the user types, so it serves `ProjectCreatePage` and `ProjectEditPage` alike:
 

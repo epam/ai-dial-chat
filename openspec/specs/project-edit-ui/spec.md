@@ -114,7 +114,7 @@ The page maps outcomes as follows:
 #### Scenario: Over-long instructions cannot be saved
 
 - **WHEN** the user pastes instructions longer than the configured maximum (default 32000 characters)
-- **THEN** the form shows the inline Instructions error and disables Save (see `project-create-ui`, "Instructions are limited to 32000 characters"), `updateProject` is not called, and no "Could not save the project" notification appears
+- **THEN** the form shows the inline Instructions error and disables Save (see `project-create-ui`, "Instructions respect the configured character limit"), `updateProject` is not called, and no "Could not save the project" notification appears
 
 #### Scenario: Save without rename
 

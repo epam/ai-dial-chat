@@ -545,11 +545,14 @@ describe('TextRefinementService', () => {
     });
 
     it.each([
-      ['stop', 'x'.repeat(32_001)],
-      ['length', 'partial'],
+      ['stop', 'x'.repeat(32_001), 28800],
+      ['length', '😀'.repeat(12_001), 10800],
+      ['length', 'x'.repeat(32_001), 28800],
+      ['length', '', 28800],
+      ['length', 'x', 1],
     ])(
       'requests a shorter complete rewrite after %s exceeds the available space',
-      async (reason, output) => {
+      async (reason, output, target) => {
         configValues['TEXT_REFINEMENT_PROJECT_INSTRUCTIONS_PROMPT'] = 'Custom';
         send.mockResolvedValueOnce(completion(output, reason));
         await expect(refineProject()).resolves.toEqual({
@@ -567,7 +570,9 @@ describe('TextRefinementService', () => {
             content: expect.stringContaining(`<draft>\n${text}\n</draft>`),
           },
         ]);
-        expect(retry[1].content).toContain('28800');
+        expect(retry[1].content).toContain(
+          `at most ${target} Unicode code points`,
+        );
       },
     );
 
