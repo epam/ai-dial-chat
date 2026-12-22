@@ -13,7 +13,13 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
-const KIT_CSS = 'node_modules/@epam/ai-dial-ui-kit/dist/index.css';
+import {
+  isCommentLine,
+  isReviewedFile,
+  isSpecFile,
+  readKitTypography,
+  typographyFindingsOnLine,
+} from '../../../scripts/validate-kit-typography.mjs';
 
 /* Legacy `Dial*` names that are not superseded components: data types, enums
    and the 1.0 components that still have no 2.0 replacement. */
@@ -30,15 +36,6 @@ const LEGACY_ALLOWLIST = new Set([
   'DialUploadFileItem',
   'DialFilePermission',
 ]);
-
-/* Files whose custom typography is an accepted exception: the 404 hero numeral
-   is larger than the kit's biggest step (`dial-display1-text`, 32/48), and the
-   welcome greeting is light 36px (`font-light text-4xl`) while every kit
-   display step is semibold. */
-const TYPOGRAPHY_EXEMPT_PATHS = [
-  /^apps\/chat\/src\/pages\/NotFound\//,
-  /^apps\/chat\/src\/components\/NewConversationComposer\/NewConversationComposer\.tsx$/,
-];
 
 const SOURCE = 'source';
 const SPEC = 'spec';
@@ -147,67 +144,6 @@ const SIGNALS = [
   },
 ];
 
-/* Typography must come from the kit's `dial-*-text` scale only. A stylesheet
-   may still declare what `.claude/rules/libs.md` allows: a caller-driven var
-   with no fallback or an `inherit` fallback, plain `inherit`, and `em`-relative
-   sizing (the pseudo-element glyph case, which needs its own comment). A var
-   with any other fallback (`var(--x, 14px)`) is reported. */
-const isAllowedTypographyValue = (value) =>
-  /^var\(--[\w-]+(,\s*inherit)?\)$/.test(value) ||
-  value === 'inherit' ||
-  /^[\d.]+em$/.test(value);
-
-const CUSTOM_TYPOGRAPHY_SIGNALS = [
-  {
-    id: 'custom-typography-class',
-    test: (path) => /\.tsx?$/.test(path),
-    re: /(?:^|[\s'"`:])((?:[a-z-]+:)*(?:text-(?:xs|sm|base|lg|[2-9]?xl|\[[\d.]+(?:px|rem|em)\])|font-(?:mono|serif|sans|thin|extralight|light|normal|medium|semibold|bold|extrabold|black|\[\d+\])|leading-[\w[\].-]+|tracking-[\w[\].-]+))(?=$|[\s'"`!])/,
-    hint: 'Tailwind size/weight/family/leading/tracking utility — use a kit `dial-*-text` class (`font-mono` → `dial-code-text`) (getEntityDetails("typography"))',
-  },
-  {
-    id: 'custom-typography-style',
-    test: (path) => /\.tsx?$/.test(path),
-    /* A value, not a `fontFamily: string` field of a *Typography interface. */
-    re: /\b(fontSize|lineHeight|fontWeight|fontFamily|letterSpacing)\s*:(?!\s*(?:string|number)\b)/,
-    hint: 'inline typography style — use a kit `dial-*-text` class',
-  },
-  {
-    id: 'custom-typography-css',
-    test: (path) => /\.s?css$/.test(path),
-    re: /^\s*((?:font-size|line-height|font-weight|letter-spacing|font-family|font)\s*:\s*([^;{}]*?))\s*(?:;|$)/,
-    allow: (match) => isAllowedTypographyValue(match[2]),
-    hint: 'typography declared in a stylesheet — only a fallback-free (or `inherit`) caller var, `inherit`, or an em-relative pseudo-element glyph with a comment',
-  },
-  {
-    id: 'redefined-kit-typography',
-    test: (path) => /\.s?css$/.test(path),
-    re: /\.dial-[a-z0-9-]+-text\b[^{]*\{/,
-    hint: 'a local `.dial-*-text` rule shadows the kit scale and drifts on upgrade',
-  },
-  {
-    id: 'typography-important',
-    test: (path) => /\.s?css$/.test(path),
-    re: /(font-size|line-height|font-weight|letter-spacing)\s*:[^;]*!important/,
-    hint: '`!important` on typography overrides the class the caller passed',
-  },
-  {
-    id: 'lead-text-double-case',
-    test: (path) => /\.tsx?$/.test(path),
-    re: /dial-[a-z]+-lead[a-z-]*-text[^'"`]*\b(uppercase|tracking-)|\b(uppercase|tracking-[\w[\].-]+)[^'"`]*dial-[a-z]+-lead[a-z-]*-text|-lead[a-z-]*-text[^\n]*\.toUpperCase\(/,
-    hint: '`*-lead-*` classes uppercase and track themselves — drop `uppercase`/`tracking-*`/`.toUpperCase()`',
-  },
-];
-
-const readKitTypography = () => {
-  if (!existsSync(KIT_CSS)) {
-    return null;
-  }
-  const css = readFileSync(KIT_CSS, 'utf8');
-  return new Set(
-    [...css.matchAll(/\.(dial-[a-z0-9-]+-text)\b/g)].map((m) => m[1]),
-  );
-};
-
 const parseArgs = (argv) => {
   const args = { base: null, head: null, pr: null, all: false };
   for (let i = 0; i < argv.length; i += 1) {
@@ -259,16 +195,6 @@ const readDiff = ({ base, head, all }) => {
   const range = base ? [`${base}...${head ?? 'HEAD'}`] : ['HEAD'];
   return execFileSync('git', ['diff', '--unified=0', ...range], options);
 };
-
-const isReviewedFile = (path) =>
-  /^(apps\/[^/]+|libs\/[^/]+)\/src\/.*\.(tsx?|s?css)$/.test(path) &&
-  !/\/(dist|out-tsc)\//.test(path) &&
-  !path.startsWith('apps/chat-api/');
-
-const isSpecFile = (path) =>
-  /\/tests\/|\.spec\.|\.stories\.|\/mocks\//.test(path);
-
-const isCommentLine = (text) => /^\s*(\/\/|\/\*|\*|\{\/\*)/.test(text);
 
 /* An empty state, a length check that decides it, and the loading gate that
    must sit beside them (`.claude/rules/loading-skeleton.md`). */
@@ -480,20 +406,12 @@ const scan = (diff, typography, readFileLines) => {
         );
       }
     }
-    const typographySignals = TYPOGRAPHY_EXEMPT_PATHS.some((re) =>
-      re.test(path),
-    )
-      ? []
-      : CUSTOM_TYPOGRAPHY_SIGNALS;
-    for (const signal of typographySignals) {
-      const match = signal.test(path) && text.match(signal.re);
-      if (match && !signal.allow?.(match)) {
-        add(
-          signal.id,
-          signal.hint,
-          match[1] ? `${entry}  [${match[1]}]` : entry,
-        );
-      }
+    for (const found of typographyFindingsOnLine(path, text, typography)) {
+      add(
+        found.id,
+        found.hint,
+        found.detail ? `${entry}  [${found.detail}]` : entry,
+      );
     }
 
     if (/\brenderOverlay=/.test(text) && !/overlayRole=/.test(nearby(-25, 5))) {
@@ -528,18 +446,6 @@ const scan = (diff, typography, readFileLines) => {
         entry,
       );
     }
-
-    if (typography) {
-      for (const [, name] of text.matchAll(/\b(dial-[a-z0-9-]+-text)\b/g)) {
-        if (!name.startsWith('dial-kit-') && !typography.has(name)) {
-          add(
-            'unknown-typography',
-            'not a class in the installed kit CSS — it compiles to nothing (unless it is a lib-owned public class)',
-            `${entry}  [${name}]`,
-          );
-        }
-      }
-    }
   }
   return hits;
 };
@@ -550,7 +456,7 @@ const main = () => {
   const hits = scan(readDiff(args), typography, createFileReader(args));
 
   if (typography == null) {
-    console.log(`! ${KIT_CSS} not found — typography check skipped\n`);
+    console.log('! ui-kit CSS not found — unknown-typography skipped\n');
   }
   if (hits.size === 0) {
     console.log('No UI-kit signals in the added lines.');

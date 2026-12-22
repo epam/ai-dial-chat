@@ -63,6 +63,8 @@
     "validate:docs": "node scripts/validate-docs.mjs && node scripts/generate-install-matrix.mjs --check && node scripts/generate-onboarding-anchors.mjs --check",
     "validate:specs": "node scripts/validate-spec-references.mjs",
     "validate:lib-duplicates": "node scripts/validate-lib-duplicates.mjs",
+    "validate:kit-typography": "node scripts/validate-kit-typography.mjs --check",
+    "validate:kit-typography:test": "node --test scripts/validate-kit-typography.spec.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "docs:install-matrix": "node scripts/generate-install-matrix.mjs",
     "docs:onboarding-anchors": "node scripts/generate-onboarding-anchors.mjs"

@@ -27,7 +27,9 @@
       },
       "lint": {
         "dependsOn": [
-          "typecheck"
+          "typecheck",
+          "validate-kit-typography-test",
+          "validate-kit-typography"
         ]
       },
       "test-oauth-browser": {
@@ -35,6 +37,36 @@
         "options": {
           "cwd": "apps/chat",
           "command": "node --test browser-tests/toolset-oauth-popup.browser.spec.mjs"
+        }
+      },
+      "validate-kit-typography": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-kit-typography.mjs",
+          "{workspaceRoot}/apps/*/src/**/*",
+          "{workspaceRoot}/libs/*/src/**/*",
+          {
+            "externalDependencies": [
+              "@epam/ai-dial-ui-kit"
+            ]
+          }
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node scripts/validate-kit-typography.mjs --check"
+        }
+      },
+      "validate-kit-typography-test": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-kit-typography.mjs",
+          "{workspaceRoot}/scripts/validate-kit-typography.spec.mjs"
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node --test scripts/validate-kit-typography.spec.mjs"
         }
       }
     },
