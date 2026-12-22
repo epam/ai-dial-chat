@@ -1,4 +1,6 @@
 import {
+  resolveChatsBudget,
+  resolveTasksDefaultBudget,
   useUserBudgets,
   type UseUserBudgetsResult,
 } from '@epam/ai-dial-chat-hooks/usage-limits';
@@ -11,24 +13,35 @@ import {
   useMemo,
 } from 'react';
 import { setSelectedBudget } from '../server-api/budget-header';
-import {
-  getUserBudgets,
-  putUserDefaultBudget,
-} from '../server-api/user-budgets.api';
+import { getUserBudgets } from '../server-api/user-budgets.api';
+import { UserConfigStatus } from '../types/user-config-status';
+import { useUserConfig } from './UserConfigContext';
 
-/** The user's DIAL Core budgets (packages) and pick, as shared by the whole app. */
+/** The user's DIAL Core budgets (packages) and the budgets assigned to Chats and Scheduled tasks, as shared by the whole app. */
 export type UserBudgetsContextValue = Pick<
   UseUserBudgetsResult,
   | 'budgets'
-  | 'selectedBudget'
+  | 'defaultBudget'
   | 'budgetMandatory'
   | 'costObject'
   | 'hasLoaded'
   | 'loadError'
   | 'reload'
-  | 'saveDefaultBudget'
   | 'notifyGenerationCompleted'
->;
+> & {
+  /**
+   * The Chats budget: `chat.budget` of the user config while the user holds it, else DIAL Core's default.
+   * `null` while the assignments are pending, so no call carries `X-DIAL-BUDGET` before it is known.
+   */
+  selectedBudget: string | null;
+  /**
+   * The budget a task on Default is shown with: `scheduler.budget` while the user holds it, else DIAL Core's default
+   * while the user holds it, else `null`. `null` while the assignments are pending.
+   */
+  tasksDefaultBudget: string | null;
+  /** `true` until both the user config and the budget list have loaded; `selectedBudget` and `tasksDefaultBudget` are not final before. */
+  isAssignmentsPending: boolean;
+};
 
 const UserBudgetsContext = createContext<UserBudgetsContextValue | undefined>(
   undefined,
@@ -39,21 +52,44 @@ interface Props {
 }
 
 /**
- * Loads the signed-in user's packages and pick once, and is the only writer of
- * the picked package that transports read outside React (`setSelectedBudget`).
+ * Loads the signed-in user's budgets once, derives the Chats budget and the Scheduled tasks default
+ * from them and the user config, and is the only writer of the Chats budget that transports read
+ * outside React (`setSelectedBudget`).
  */
 export const UserBudgetsProvider: FC<Props> = ({ children }) => {
   const {
     budgets,
-    selectedBudget,
+    defaultBudget,
     budgetMandatory,
     costObject,
     hasLoaded,
     loadError,
     reload,
-    saveDefaultBudget,
     notifyGenerationCompleted,
-  } = useUserBudgets({ getUserBudgets, putUserDefaultBudget });
+  } = useUserBudgets({ getUserBudgets });
+  const { chatBudget, schedulerBudget, status } = useUserConfig();
+
+  const isAssignmentsPending =
+    !hasLoaded || status === UserConfigStatus.Loading;
+
+  const selectedBudget = useMemo(
+    () =>
+      isAssignmentsPending
+        ? null
+        : resolveChatsBudget({ chatBudget, defaultBudget, budgets }),
+    [isAssignmentsPending, chatBudget, defaultBudget, budgets],
+  );
+  const tasksDefaultBudget = useMemo(
+    () =>
+      isAssignmentsPending
+        ? null
+        : resolveTasksDefaultBudget({
+            schedulerBudget,
+            defaultBudget,
+            budgets,
+          }),
+    [isAssignmentsPending, schedulerBudget, defaultBudget, budgets],
+  );
 
   useEffect(() => {
     setSelectedBudget(selectedBudget);
@@ -64,24 +100,28 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
   const value = useMemo(
     (): UserBudgetsContextValue => ({
       budgets,
+      defaultBudget,
       selectedBudget,
+      tasksDefaultBudget,
+      isAssignmentsPending,
       budgetMandatory,
       costObject,
       hasLoaded,
       loadError,
       reload,
-      saveDefaultBudget,
       notifyGenerationCompleted,
     }),
     [
       budgets,
+      defaultBudget,
       selectedBudget,
+      tasksDefaultBudget,
+      isAssignmentsPending,
       budgetMandatory,
       costObject,
       hasLoaded,
       loadError,
       reload,
-      saveDefaultBudget,
       notifyGenerationCompleted,
     ],
   );
@@ -93,7 +133,7 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
   );
 };
 
-/** The user's packages and pick; throws outside `UserBudgetsProvider`. */
+/** The user's budgets and their assignments; throws outside `UserBudgetsProvider`. */
 export const useUserBudgetsContext = (): UserBudgetsContextValue => {
   const context = useContext(UserBudgetsContext);
   if (context == null) {

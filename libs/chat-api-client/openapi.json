@@ -1824,6 +1824,186 @@
         "tags": ["user-config"]
       }
     },
+    "/api/v1/user-config/budgets": {
+      "patch": {
+        "description": "Changes `chat.budget` and/or `scheduler.budget` of the user config and nothing else. A string sets the value and must be a budget the caller holds; `null` removes it; an omitted field is left unchanged. DIAL Core's own default budget is not touched. Answers both stored values.",
+        "operationId": "updateUserConfigBudgets",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBudgetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Both stored budgets after the write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateBudgetsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed body, or a budget the caller does not hold (code budgetNotHeld, field chat or scheduler)"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "The request failed CSRF validation"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core returned a server error or an unexpected response"
+          },
+          "503": {
+            "description": "DIAL Core is unreachable or timed out"
+          }
+        },
+        "summary": "Set or clear the Chats budget and the Scheduled tasks default",
+        "tags": ["user-config"]
+      }
+    },
+    "/api/v1/user/budgets": {
+      "get": {
+        "description": "Returns every budget instance the caller can indicate to DIAL Core with the `X-DIAL-BUDGET` header, with its caps and current spend, the caller's default budget, and DIAL Core's budget-selection flags. Values are forwarded from DIAL Core as received: nothing is filtered, re-ordered or reformatted, and `resetsAt` is passed through unchanged. A window `total` at or above 2^53 is the unlimited sentinel. Answers an empty `budgets` list when DIAL Core has spending limits off. Proxies GET /v1/user/budgets using the caller's session access token. Not cached — every request hits DIAL Core for real-time spend.",
+        "operationId": "getUserBudgets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved the budgets the user holds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBudgetsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DIAL Core rejected the request as invalid"
+          },
+          "401": {
+            "description": "Not authenticated, or DIAL Core rejected the session token"
+          },
+          "403": {
+            "description": "DIAL Core denied access to the resource"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "502": {
+            "description": "DIAL Core returned a server error or an unexpected response"
+          },
+          "503": {
+            "description": "DIAL Core is unreachable or timed out"
+          }
+        },
+        "summary": "List the spending budgets the signed-in user holds",
+        "tags": ["user"]
+      }
+    },
+    "/api/v1/user/budgets/default": {
+      "put": {
+        "deprecated": true,
+        "description": "Deprecated: Chat no longer calls it (its Chats budget is `chat.budget` of the user config); it stays for other hosts. Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call's cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session access token. Returns `{ \"budget\": null }` when the default is cleared.",
+        "operationId": "putUserDefaultBudget",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDefaultBudgetRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The default budget as DIAL Core reports it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultBudgetResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body failed validation, or DIAL Core refused the id (for example \"You hold no budget <id>\")"
+          },
+          "401": {
+            "description": "Not authenticated, or DIAL Core rejected the session token"
+          },
+          "403": {
+            "description": "DIAL Core accepts only a signed-in user token for this operation"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "502": {
+            "description": "DIAL Core returned a server error or an unexpected response"
+          },
+          "503": {
+            "description": "DIAL Core is unreachable or timed out"
+          }
+        },
+        "summary": "Set or clear the signed-in user's default budget",
+        "tags": ["user"]
+      }
+    },
     "/api/v1/user/usage/history": {
       "get": {
         "description": "Returns the signed-in user's spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time, or with `from` and `to` instead for a range of at most 31 UTC dates, both inclusive, from the first day of the previous UTC month through the current date: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308). With `budget` instead (the instance id of a `budgets` entry of `GET /user/budgets`), it covers every call that budget paid for, whatever policy it had at the time. Without the budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
@@ -2046,124 +2226,6 @@
           }
         },
         "summary": "Get the caller's own sessions for the current UTC day, week or month, or one UTC date",
-        "tags": ["user"]
-      }
-    },
-    "/api/v1/user/budgets": {
-      "get": {
-        "description": "Returns every budget instance the caller can indicate to DIAL Core with the `X-DIAL-BUDGET` header, with its caps and current spend, the caller's default budget, and DIAL Core's budget-selection flags. Values are forwarded from DIAL Core as received: nothing is filtered, re-ordered or reformatted, and `resetsAt` is passed through unchanged. A window `total` at or above 2^53 is the unlimited sentinel. Answers an empty `budgets` list when DIAL Core has spending limits off. Proxies GET /v1/user/budgets using the caller's session access token. Not cached — every request hits DIAL Core for real-time spend.",
-        "operationId": "getUserBudgets",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Successfully retrieved the budgets the user holds",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserBudgetsResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "DIAL Core rejected the request as invalid"
-          },
-          "401": {
-            "description": "Not authenticated, or DIAL Core rejected the session token"
-          },
-          "403": {
-            "description": "DIAL Core denied access to the resource"
-          },
-          "404": {
-            "description": "DIAL Core resource not found"
-          },
-          "409": {
-            "description": "DIAL Core reported a conflict with the current resource state"
-          },
-          "413": {
-            "description": "DIAL Core rejected the payload as too large"
-          },
-          "422": {
-            "description": "DIAL Core could not process the request"
-          },
-          "429": {
-            "description": "DIAL Core rate-limited the request"
-          },
-          "500": {
-            "description": "Internal server error"
-          },
-          "502": {
-            "description": "DIAL Core returned a server error or an unexpected response"
-          },
-          "503": {
-            "description": "DIAL Core is unreachable or timed out"
-          }
-        },
-        "summary": "List the spending budgets the signed-in user holds",
-        "tags": ["user"]
-      }
-    },
-    "/api/v1/user/budgets/default": {
-      "put": {
-        "description": "Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call's cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session access token. Returns `{ \"budget\": null }` when the default is cleared.",
-        "operationId": "putUserDefaultBudget",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateDefaultBudgetRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The default budget as DIAL Core reports it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DefaultBudgetResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body failed validation, or DIAL Core refused the id (for example \"You hold no budget <id>\")"
-          },
-          "401": {
-            "description": "Not authenticated, or DIAL Core rejected the session token"
-          },
-          "403": {
-            "description": "DIAL Core accepts only a signed-in user token for this operation"
-          },
-          "404": {
-            "description": "DIAL Core resource not found"
-          },
-          "409": {
-            "description": "DIAL Core reported a conflict with the current resource state"
-          },
-          "413": {
-            "description": "DIAL Core rejected the payload as too large"
-          },
-          "422": {
-            "description": "DIAL Core could not process the request"
-          },
-          "429": {
-            "description": "DIAL Core rate-limited the request"
-          },
-          "500": {
-            "description": "Internal server error"
-          },
-          "502": {
-            "description": "DIAL Core returned a server error or an unexpected response"
-          },
-          "503": {
-            "description": "DIAL Core is unreachable or timed out"
-          }
-        },
-        "summary": "Set or clear the signed-in user's default budget",
         "tags": ["user"]
       }
     },
@@ -10522,13 +10584,13 @@
         "tags": ["scheduled-tasks"]
       },
       "post": {
-        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. Invalidates the scheduled tasks list cache on success.",
+        "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. With `features.scheduledTaskBudgetsEnabled` on, the body `budget` (`null` follows the Scheduled tasks default) is stored in `properties.dial.budget`, and for an explicit budget also in the `X-DIAL-BUDGET` extra header; an incoming `X-DIAL-BUDGET` request header is ignored. With it off, the body `budget` is ignored and a valid `X-DIAL-BUDGET` request header is stored as the `X-DIAL-BUDGET` extra header. Invalidates the scheduled tasks list cache on success.",
         "operationId": "createScheduledTask",
         "parameters": [
           {
             "name": "X-DIAL-BUDGET",
             "in": "header",
-            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "description": "Read only while `features.scheduledTaskBudgetsEnabled` is off: the budget the user picked in Chat, stored as the task's `X-DIAL-BUDGET` extra header. Ignored while the flag is on, when the body `budget` is used instead. Two path elements, for example `PRJ/team-a`.",
             "required": false,
             "schema": {
               "type": "string",
@@ -10560,7 +10622,7 @@
             }
           },
           "400": {
-            "description": "Validation error — missing or invalid fields, or invalid X-DIAL-BUDGET header",
+            "description": "Validation error — missing or invalid fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10647,6 +10709,209 @@
           }
         },
         "summary": "Create a scheduled task",
+        "tags": ["scheduled-tasks"]
+      }
+    },
+    "/api/v1/scheduled-tasks/budgets/tasks": {
+      "get": {
+        "description": "Returns one entry per live schedule (not deleted, not finished) with its explicit budget, or `null` when it follows the Scheduled tasks default. A schedule that cannot be read fails the whole request; no partial list is returned. Not cached.",
+        "operationId": "listScheduledTaskBudgets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Task budgets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskBudgetListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DIAL Core rejected the request as invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "The scheduledTasksEnabled or scheduledTaskBudgetsEnabled feature is not enabled for this user"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DIAL Core could not process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "DIAL Core or DIAL Scheduler returned an error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured"
+          }
+        },
+        "summary": "List the budget of every live scheduled task",
+        "tags": ["scheduled-tasks"]
+      }
+    },
+    "/api/v1/scheduled-tasks/budgets": {
+      "put": {
+        "description": "Rewrites only the live schedules named in `tasks` with the given budget (`null` follows the Scheduled tasks default). Paused tasks stay paused; one that could not be paused again is in `updated` and `repauseFailed`. A partial failure answers 200 with the schedules in `failed`.",
+        "operationId": "saveScheduledTaskBudgets",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveScheduledTaskBudgetsRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save result with the per-task outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveScheduledTaskBudgetsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, or a budget the caller does not hold (code budgetNotHeld)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "The scheduledTasksEnabled or scheduledTaskBudgetsEnabled feature is not enabled, the request failed CSRF validation, or an administrator revoked the DIAL_NATIVE scheduler consent (code scheduledTaskAdminConsentRequired)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "DIAL Core could not process the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "DIAL Core or DIAL Scheduler returned an error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledTaskValidationErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "DIAL Core is unavailable, timed out, or SCHEDULER_APP_ID is not configured"
+          }
+        },
+        "summary": "Save the budget of the named scheduled tasks",
         "tags": ["scheduled-tasks"]
       }
     },
@@ -10755,7 +11020,7 @@
         "tags": ["scheduled-tasks"]
       },
       "put": {
-        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. Invalidates the scheduled tasks list cache on success.",
+        "description": "Updates an existing DIAL Scheduler schedule for the authenticated session user. Omitting skillUrls preserves saved references; [] removes them. With `features.scheduledTaskBudgetsEnabled` on, omitting `budget` keeps the stored budget; with it off, `budget` is ignored and a valid `X-DIAL-BUDGET` request header replaces the stored header (an update without it keeps the stored one). A task that was paused stays paused; when the BFF cannot pause it again the response carries `repauseFailed: true`. Invalidates the scheduled tasks list cache on success.",
         "operationId": "updateScheduledTask",
         "parameters": [
           {
@@ -10772,7 +11037,7 @@
           {
             "name": "X-DIAL-BUDGET",
             "in": "header",
-            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "description": "Read only while `features.scheduledTaskBudgetsEnabled` is off: the budget the user picked in Chat, stored as the task's `X-DIAL-BUDGET` extra header. Ignored while the flag is on, when the body `budget` is used instead. Two path elements, for example `PRJ/team-a`.",
             "required": false,
             "schema": {
               "type": "string",
@@ -10804,7 +11069,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid scheduleId, body fields or X-DIAL-BUDGET header",
+            "description": "Validation error — invalid scheduleId or body fields, an invalid X-DIAL-BUDGET header (flag off), or a budget the caller does not hold (code budgetNotHeld, flag on)",
             "content": {
               "application/json": {
                 "schema": {
@@ -16636,6 +16901,26 @@
         },
         "required": ["installed"]
       },
+      "ChatConfigDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Budget id Chat charges its own DIAL Core calls to. Missing means the DIAL Core default. May name a budget the user no longer holds.",
+            "example": "ORG/personal"
+          }
+        }
+      },
+      "SchedulerConfigDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "description": "Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. Missing means the DIAL Core default. May name a budget the user no longer holds.",
+            "example": "PRJ/team-a"
+          }
+        }
+      },
       "UserConfigDto": {
         "type": "object",
         "properties": {
@@ -16661,6 +16946,22 @@
           },
           "skills": {
             "$ref": "#/components/schemas/SkillsConfigDto"
+          },
+          "chat": {
+            "description": "Present only after a Chats budget was stored.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatConfigDto"
+              }
+            ]
+          },
+          "scheduler": {
+            "description": "Present only after a Scheduled tasks default was stored.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SchedulerConfigDto"
+              }
+            ]
           }
         },
         "required": [
@@ -16746,6 +17047,271 @@
             "type": "string",
             "description": "Deployment ID to set as selected, or null to clear.",
             "nullable": true
+          }
+        }
+      },
+      "UpdateBudgetsDto": {
+        "type": "object",
+        "properties": {
+          "chat": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "ORG/personal",
+            "description": "Chats budget: the budget Chat's own DIAL Core calls are charged to. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged."
+          },
+          "scheduler": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "PRJ/team-a",
+            "description": "Scheduled tasks default: the budget DIAL Scheduler charges a task that follows Default. A string sets it (a budget the caller holds), `null` clears it, an omitted field is left unchanged."
+          }
+        }
+      },
+      "UpdateBudgetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "chat": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "ORG/personal",
+            "description": "The stored Chats budget after the write, `null` when unset."
+          },
+          "scheduler": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "PRJ/team-a",
+            "description": "The stored Scheduled tasks default after the write, `null` when unset."
+          }
+        },
+        "required": ["chat", "scheduler"]
+      },
+      "UserBudgetWindowStatsDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 100
+          },
+          "used": {
+            "type": "number",
+            "example": 10
+          },
+          "resetsAt": {
+            "type": "string",
+            "example": "2026-12-04T00:00:00Z",
+            "description": "Optional ISO-8601 instant, forwarded as DIAL Core sends it, at which this window ends and a fresh one begins. The offset is that of the rate-limit schedule time zone configured in DIAL Core: `Z` when the schedule is UTC (the default), otherwise the zone offset, for example `2026-12-04T00:00:00+01:00`. The window boundary follows that zone and its reset time, so it is not necessarily UTC midnight. DIAL Core may omit the field. The BFF never parses, reformats, converts, drops or synthesizes it."
+          }
+        },
+        "required": ["total", "used"]
+      },
+      "UserBudgetWindowsDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "description": "Spend in the current day of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's \"unlimited\" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBudgetWindowStatsDto"
+              }
+            ]
+          },
+          "month": {
+            "description": "Spend in the current month of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's \"unlimited\" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBudgetWindowStatsDto"
+              }
+            ]
+          }
+        },
+        "required": ["day", "month"]
+      },
+      "UserBudgetSliceDto": {
+        "type": "object",
+        "properties": {
+          "slice": {
+            "type": "string",
+            "example": "gpt-4o",
+            "description": "The value of the dimension the budget is split by."
+          },
+          "windows": {
+            "$ref": "#/components/schemas/UserBudgetWindowsDto"
+          }
+        },
+        "required": ["slice", "windows"]
+      },
+      "UserBudgetCapDto": {
+        "type": "object",
+        "properties": {
+          "cap": {
+            "type": "string",
+            "example": "weekend-guard",
+            "description": "The cap id."
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Weekend guard",
+            "description": "Human-readable cap name; absent when none is set."
+          },
+          "attached": {
+            "type": "boolean",
+            "description": "True when the cap hangs on the budget of this entry rather than on the cost object."
+          },
+          "packages": {
+            "description": "Deployments or groups the cap applies to.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "per": {
+            "description": "Dimensions the cap is split by.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "windows": {
+            "description": "Spend windows. Mutually exclusive with `slices`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBudgetWindowsDto"
+              }
+            ]
+          },
+          "slices": {
+            "description": "Per-slice spend windows. Mutually exclusive with `windows`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBudgetSliceDto"
+            }
+          }
+        },
+        "required": ["cap", "attached"]
+      },
+      "UserBudgetDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "example": "ORG/team-a",
+            "description": "The exact `X-DIAL-BUDGET` value for this budget, `<costObject>/<id>`."
+          },
+          "costObject": {
+            "type": "string",
+            "example": "ORG",
+            "description": "The cost object the budget belongs to."
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Team A",
+            "description": "Human-readable budget name; absent when none is set."
+          },
+          "default": {
+            "type": "boolean",
+            "description": "True when this budget is the caller's default budget."
+          },
+          "packages": {
+            "example": ["*"],
+            "description": "Deployments or groups the budget applies to.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "per": {
+            "example": ["object"],
+            "description": "Dimensions the budget is split by.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "windows": {
+            "description": "Spend windows. Mutually exclusive with `slices`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBudgetWindowsDto"
+              }
+            ]
+          },
+          "slices": {
+            "description": "Per-slice spend windows. Mutually exclusive with `windows`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBudgetSliceDto"
+            }
+          },
+          "caps": {
+            "description": "Caps that further limit this budget.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBudgetCapDto"
+            }
+          }
+        },
+        "required": ["budget", "costObject", "default"]
+      },
+      "UserBudgetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "autoBudgetSelection": {
+            "type": "boolean",
+            "description": "When true and a call names no budget and no default applies, DIAL Core picks the payer itself, walking the budgets by priority; when false it refuses such a call."
+          },
+          "budgetMandatory": {
+            "type": "boolean",
+            "description": "When true, DIAL Core refuses a call to a model that does not carry the `X-DIAL-BUDGET` header, with `400`. A default budget does not satisfy it."
+          },
+          "costObject": {
+            "type": "string",
+            "example": "ORG",
+            "description": "The cost object the caller's model calls are charged to, with the same meaning as the top-level `costObject` of `GET /api/v1/user/limits`. Sent by DIAL Core from epam/ai-dial-core#2523 and omitted when spending limits are off. The BFF forwards it verbatim."
+          },
+          "defaultBudget": {
+            "type": "string",
+            "nullable": true,
+            "example": "ORG/team-a",
+            "description": "The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default."
+          },
+          "budgets": {
+            "description": "Every budget instance the caller holds, in the order DIAL Core returns them (cost object, then priority, then id). Empty when spending limits are off.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBudgetDto"
+            }
+          }
+        },
+        "required": ["autoBudgetSelection", "budgetMandatory", "budgets"]
+      },
+      "UpdateDefaultBudgetRequestDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "ORG/research",
+            "description": "The `<costObject>/<id>` of a budget the caller holds, to set it as the default; `null` clears the default. The property must be present: DIAL Core rejects a body without it."
+          }
+        },
+        "required": ["budget"]
+      },
+      "DefaultBudgetResponseDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "ORG/research",
+            "description": "The caller's default budget as DIAL Core reports it; DIAL Core sends `null` when the default was cleared or none is set."
           }
         }
       },
@@ -17426,228 +17992,6 @@
           }
         },
         "required": ["available"]
-      },
-      "UserBudgetWindowStatsDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "number",
-            "example": 100
-          },
-          "used": {
-            "type": "number",
-            "example": 10
-          },
-          "resetsAt": {
-            "type": "string",
-            "example": "2026-12-04T00:00:00Z",
-            "description": "Optional ISO-8601 instant, forwarded as DIAL Core sends it, at which this window ends and a fresh one begins. The offset is that of the rate-limit schedule time zone configured in DIAL Core: `Z` when the schedule is UTC (the default), otherwise the zone offset, for example `2026-12-04T00:00:00+01:00`. The window boundary follows that zone and its reset time, so it is not necessarily UTC midnight. DIAL Core may omit the field. The BFF never parses, reformats, converts, drops or synthesizes it."
-          }
-        },
-        "required": ["total", "used"]
-      },
-      "UserBudgetWindowsDto": {
-        "type": "object",
-        "properties": {
-          "day": {
-            "description": "Spend in the current day of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's \"unlimited\" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UserBudgetWindowStatsDto"
-              }
-            ]
-          },
-          "month": {
-            "description": "Spend in the current month of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's \"unlimited\" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UserBudgetWindowStatsDto"
-              }
-            ]
-          }
-        },
-        "required": ["day", "month"]
-      },
-      "UserBudgetSliceDto": {
-        "type": "object",
-        "properties": {
-          "slice": {
-            "type": "string",
-            "example": "gpt-4o",
-            "description": "The value of the dimension the budget is split by."
-          },
-          "windows": {
-            "$ref": "#/components/schemas/UserBudgetWindowsDto"
-          }
-        },
-        "required": ["slice", "windows"]
-      },
-      "UserBudgetCapDto": {
-        "type": "object",
-        "properties": {
-          "cap": {
-            "type": "string",
-            "example": "weekend-guard",
-            "description": "The cap id."
-          },
-          "displayName": {
-            "type": "string",
-            "example": "Weekend guard",
-            "description": "Human-readable cap name; absent when none is set."
-          },
-          "attached": {
-            "type": "boolean",
-            "description": "True when the cap hangs on the budget of this entry rather than on the cost object."
-          },
-          "packages": {
-            "description": "Deployments or groups the cap applies to.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "per": {
-            "description": "Dimensions the cap is split by.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "windows": {
-            "description": "Spend windows. Mutually exclusive with `slices`.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UserBudgetWindowsDto"
-              }
-            ]
-          },
-          "slices": {
-            "description": "Per-slice spend windows. Mutually exclusive with `windows`.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UserBudgetSliceDto"
-            }
-          }
-        },
-        "required": ["cap", "attached"]
-      },
-      "UserBudgetDto": {
-        "type": "object",
-        "properties": {
-          "budget": {
-            "type": "string",
-            "example": "ORG/team-a",
-            "description": "The exact `X-DIAL-BUDGET` value for this budget, `<costObject>/<id>`."
-          },
-          "costObject": {
-            "type": "string",
-            "example": "ORG",
-            "description": "The cost object the budget belongs to."
-          },
-          "displayName": {
-            "type": "string",
-            "example": "Team A",
-            "description": "Human-readable budget name; absent when none is set."
-          },
-          "default": {
-            "type": "boolean",
-            "description": "True when this budget is the caller's default budget."
-          },
-          "packages": {
-            "example": ["*"],
-            "description": "Deployments or groups the budget applies to.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "per": {
-            "example": ["object"],
-            "description": "Dimensions the budget is split by.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "windows": {
-            "description": "Spend windows. Mutually exclusive with `slices`.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UserBudgetWindowsDto"
-              }
-            ]
-          },
-          "slices": {
-            "description": "Per-slice spend windows. Mutually exclusive with `windows`.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UserBudgetSliceDto"
-            }
-          },
-          "caps": {
-            "description": "Caps that further limit this budget.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UserBudgetCapDto"
-            }
-          }
-        },
-        "required": ["budget", "costObject", "default"]
-      },
-      "UserBudgetsResponseDto": {
-        "type": "object",
-        "properties": {
-          "autoBudgetSelection": {
-            "type": "boolean",
-            "description": "When true and a call names no budget and no default applies, DIAL Core picks the payer itself, walking the budgets by priority; when false it refuses such a call."
-          },
-          "budgetMandatory": {
-            "type": "boolean",
-            "description": "When true, DIAL Core refuses a call to a model that does not carry the `X-DIAL-BUDGET` header, with `400`. A default budget does not satisfy it."
-          },
-          "costObject": {
-            "type": "string",
-            "example": "ORG",
-            "description": "The cost object the caller's model calls are charged to, with the same meaning as the top-level `costObject` of `GET /api/v1/user/limits`. Sent by DIAL Core from epam/ai-dial-core#2523 and omitted when spending limits are off. The BFF forwards it verbatim."
-          },
-          "defaultBudget": {
-            "type": "string",
-            "nullable": true,
-            "example": "ORG/team-a",
-            "description": "The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default."
-          },
-          "budgets": {
-            "description": "Every budget instance the caller holds, in the order DIAL Core returns them (cost object, then priority, then id). Empty when spending limits are off.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UserBudgetDto"
-            }
-          }
-        },
-        "required": ["autoBudgetSelection", "budgetMandatory", "budgets"]
-      },
-      "UpdateDefaultBudgetRequestDto": {
-        "type": "object",
-        "properties": {
-          "budget": {
-            "type": "string",
-            "nullable": true,
-            "example": "ORG/research",
-            "description": "The `<costObject>/<id>` of a budget the caller holds, to set it as the default; `null` clears the default. The property must be present: DIAL Core rejects a body without it."
-          }
-        },
-        "required": ["budget"]
-      },
-      "DefaultBudgetResponseDto": {
-        "type": "object",
-        "properties": {
-          "budget": {
-            "type": "string",
-            "nullable": true,
-            "example": "ORG/research",
-            "description": "The caller's default budget as DIAL Core reports it; DIAL Core sends `null` when the default was cleared or none is set."
-          }
-        }
       },
       "DialModelFeaturesDto": {
         "type": "object",
@@ -23636,6 +23980,17 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]
@@ -23685,7 +24040,8 @@
           "scheduledTaskSkillUnsupported",
           "scheduledTaskInstructionsOrSkillRequired",
           "scheduledTaskDeploymentUnavailable",
-          "scheduledTaskAdminConsentRequired"
+          "scheduledTaskAdminConsentRequired",
+          "budgetNotHeld"
         ]
       },
       "ScheduledTaskValidationErrorDto": {
@@ -23775,6 +24131,14 @@
           "description": {
             "type": "string",
             "example": "Summarizes unread inbox items every morning"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "description": "Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds."
           }
         },
         "required": ["displayName", "trigger", "model", "prompt"]
@@ -23854,9 +24218,140 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]
+      },
+      "ScheduledTaskBudgetItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "sched_1"
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Urgent Issues Summary"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "PRJ/team-a",
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default."
+          }
+        },
+        "required": ["id", "displayName", "budget"]
+      },
+      "ScheduledTaskBudgetListDto": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledTaskBudgetItemDto"
+            }
+          }
+        },
+        "required": ["tasks"]
+      },
+      "ScheduledTaskBudgetChoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "sched_2",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "example": "ORG/personal",
+            "description": "`null` makes the task follow the Scheduled tasks default; a string pins it to a budget the caller holds."
+          }
+        },
+        "required": ["id", "budget"]
+      },
+      "SaveScheduledTaskBudgetsRequestDto": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "minItems": 1,
+            "maxItems": 500,
+            "description": "Tasks whose budget changes, 1 to 500 per request, each task id at most once.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledTaskBudgetChoiceDto"
+            }
+          }
+        },
+        "required": ["tasks"]
+      },
+      "ScheduledTaskBudgetFailureCode": {
+        "type": "string",
+        "enum": ["signInRequired", "upstreamError"],
+        "description": "`signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished."
+      },
+      "ScheduledTaskBudgetFailureDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "sched_9"
+          },
+          "code": {
+            "example": "signInRequired",
+            "description": "`signInRequired` when DIAL Scheduler answered 403; `upstreamError` for anything else, including a schedule that is missing, deleted meanwhile or finished.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScheduledTaskBudgetFailureCode"
+              }
+            ]
+          }
+        },
+        "required": ["id", "code"]
+      },
+      "SaveScheduledTaskBudgetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "example": ["sched_2", "sched_5"],
+            "description": "Schedules whose budget was written, including one whose re-pause then failed.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repauseFailed": {
+            "example": [],
+            "description": "The subset of `updated` that was paused and is active now because pausing it again failed. Their budget is saved.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledTaskBudgetFailureDto"
+            }
+          }
+        },
+        "required": ["updated", "repauseFailed", "failed"]
       },
       "ScheduledTaskRunDto": {
         "type": "object",
@@ -23979,6 +24474,14 @@
           "description": {
             "type": "string",
             "example": "Summarizes unread inbox items every morning"
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+            "description": "Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds."
           }
         },
         "required": ["displayName", "trigger", "model", "prompt"]
@@ -24058,6 +24561,17 @@
             "items": {
               "type": "string"
             }
+          },
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "PRJ/team-a",
+            "description": "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties."
+          },
+          "repauseFailed": {
+            "type": "boolean",
+            "example": true,
+            "description": "Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active."
           }
         },
         "required": ["id", "displayName", "trigger"]

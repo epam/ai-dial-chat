@@ -51,6 +51,9 @@ const mockUpdateInstalledDeployment = vi.mocked(
 const mockUpdateSelectedDeployment = vi.mocked(
   userConfigApi.updateSelectedDeployment,
 );
+const mockUpdateUserConfigBudgets = vi.mocked(
+  userConfigApi.updateUserConfigBudgets,
+);
 
 const fullConfig = {
   version: 7,
@@ -645,6 +648,71 @@ describe('UserConfigContext', () => {
         }),
       ).rejects.toThrow('deployment failed');
       expect(result.current.installedDeploymentIds).not.toContain('dep-1');
+    });
+  });
+
+  describe('budgets', () => {
+    const loaded = async () => {
+      const view = renderHook(() => useUserConfig(), { wrapper });
+      await waitFor(() =>
+        expect(view.result.current.status).toBe(UserConfigStatus.Ready),
+      );
+      return view;
+    };
+
+    it('reads unset budgets as null when the config has neither object', async () => {
+      const { result } = await loaded();
+
+      expect(result.current.chatBudget).toBeNull();
+      expect(result.current.schedulerBudget).toBeNull();
+    });
+
+    it('reads the stored Chats budget and Scheduled tasks default', async () => {
+      mockGetUserConfig.mockResolvedValue({
+        ...fullConfig,
+        chat: { budget: 'ORG/personal' },
+        scheduler: { budget: 'PRJ/team-a', retries: 2 },
+      } as never);
+
+      const { result } = await loaded();
+
+      expect(result.current.chatBudget).toBe('ORG/personal');
+      expect(result.current.schedulerBudget).toBe('PRJ/team-a');
+    });
+
+    it('sends the changes and takes both values from the answer', async () => {
+      mockUpdateUserConfigBudgets.mockResolvedValue({
+        chat: 'ORG/personal',
+        scheduler: null,
+      });
+      const { result } = await loaded();
+
+      await act(async () => {
+        await result.current.saveBudgets({ chat: 'ORG/personal' });
+      });
+
+      expect(mockUpdateUserConfigBudgets).toHaveBeenCalledWith({
+        chat: 'ORG/personal',
+      });
+      expect(result.current.chatBudget).toBe('ORG/personal');
+      expect(result.current.schedulerBudget).toBeNull();
+    });
+
+    it('keeps the held values and rethrows when the request fails', async () => {
+      mockGetUserConfig.mockResolvedValue({
+        ...fullConfig,
+        chat: { budget: 'ORG/personal' },
+      } as never);
+      mockUpdateUserConfigBudgets.mockRejectedValue(new Error('400'));
+      const { result } = await loaded();
+
+      await expect(
+        act(async () => {
+          await result.current.saveBudgets({ chat: null });
+        }),
+      ).rejects.toThrow('400');
+
+      expect(result.current.chatBudget).toBe('ORG/personal');
     });
   });
 });

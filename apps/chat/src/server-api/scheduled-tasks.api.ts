@@ -3,6 +3,9 @@ import type {
   CreatedScheduledTaskDto,
   ListScheduledTaskRunsResponseDto,
   ListScheduledTasksResponseDto,
+  SaveScheduledTaskBudgetsRequestDto,
+  SaveScheduledTaskBudgetsResponseDto,
+  ScheduledTaskBudgetListDto,
   ScheduledTaskRunDto,
   ScheduledTaskDto,
   UpdateScheduledTaskBodyDto,
@@ -69,3 +72,23 @@ export const listScheduledTaskRuns = (
   request: ScheduledTaskRunsListRequest,
 ): Promise<ListScheduledTaskRunsResponseDto> =>
   schedulerClient.listScheduledTaskRuns(request);
+
+/**
+ * Lists the budget of every live scheduled task.
+ * @param signal - aborts the request
+ */
+export const listScheduledTaskBudgets = (
+  signal?: AbortSignal,
+): Promise<ScheduledTaskBudgetListDto> =>
+  scheduledTasksApi.listScheduledTaskBudgets(signal ? { signal } : undefined);
+
+/**
+ * Saves the budget of the named scheduled tasks; no other task is written.
+ * @param body - the changed tasks, each with an explicit budget or `null` for Default
+ */
+export const saveScheduledTaskBudgets = (
+  body: SaveScheduledTaskBudgetsRequestDto,
+): Promise<SaveScheduledTaskBudgetsResponseDto> =>
+  scheduledTasksApi.saveScheduledTaskBudgets({
+    saveScheduledTaskBudgetsRequestDto: body,
+  });

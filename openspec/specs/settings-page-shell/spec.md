@@ -17,14 +17,15 @@ and `labels.settings` props from `apps/chat/src/components/Navigation/SidebarNav
 it SHALL open the Settings dialog (`SettingsModal`, lazily loaded) over the current page without
 changing the route. The dialog lists the configured Settings tabs from `useSettingsTabConfig`:
 
-- Package, while the user holds at least one package (see `settings-package-tab`); the pick is
-  edited as a draft and applied on Save;
+- Budget Assignments, while the user holds at least one budget (see `settings-package-tab`); the Chats,
+  Scheduled tasks and per-task choices are edited as drafts and applied on Save;
 - Preferences, edited as a draft and applied on Save;
 - Extensions, while `scheduledTasksEnabled` is on; it acts on its own and shows a Close button.
 
-Save on either draft tab SHALL apply both drafts: the package pick first, then the Preferences;
-a failed package save applies neither and keeps the dialog open. The dialog SHALL open on the first tab the config
-returns, never on a hardcoded member: Package when it is present, otherwise Preferences.
+Save on either draft tab SHALL apply all drafts: the budget assignments first (in the order of "Saving budget
+assignments" in `settings-package-tab`), then the Preferences; a failed or partial budget save applies no Preferences
+change and keeps the dialog open. The dialog SHALL open on the first tab the config returns, never on a hardcoded
+member: Budget Assignments when it is present, otherwise Preferences.
 
 The dialog's title (`BasicI18nKeys.Settings`) already names the section, so its `SettingsPanel` rail
 SHALL render no `sectionLabel` heading and SHALL be named through `ariaLabel` with the same key
@@ -43,7 +44,7 @@ unless `OverlayFeature.HideSettingsPage` resolves to `true`; in that case it pas
 `UserMenu` remains suppressed as a whole by `OverlayFeature.HideUserMenu` and for unauthenticated
 users; those are unrelated to the removed flag. The `/settings` page stays registered and reachable
 by URL, but the app offers no link to it. The page applies changes immediately and has no Save, so it
-SHALL NOT list the dialog-only Package tab.
+SHALL NOT list the dialog-only Budget Assignments tab.
 
 #### Scenario: Opening Settings from the user menu
 - **WHEN** a signed-in user opens the `UserMenu` dropdown and clicks/activates the "Settings" item
@@ -60,16 +61,16 @@ SHALL NOT list the dialog-only Package tab.
   as "Settings"
 
 #### Scenario: The dialog opens on the first configured tab
-- **WHEN** a user who holds packages opens Settings
-- **THEN** the Package tab is active; for a user without packages, Preferences is active
+- **WHEN** a user who holds budgets opens Settings
+- **THEN** the Budget Assignments tab is active; for a user without budgets, Preferences is active
 
 #### Scenario: Save applies both drafts
-- **WHEN** the user edits the theme on Preferences, switches to Package, picks another package and presses Save
-- **THEN** the package pick is saved, then the theme change is applied, and the dialog closes
+- **WHEN** the user edits the theme on Preferences, switches to Budget Assignments, picks another Chats budget and presses Save
+- **THEN** the Chats budget is saved, then the theme change is applied, and the dialog closes
 
 #### Scenario: A failed package save applies nothing
-- **WHEN** the user edits the theme and the package, presses Save, and the package save fails
-- **THEN** the theme is not changed, the dialog stays open on both drafts and shows the package save error
+- **WHEN** the user edits the theme and the Chats budget, presses Save, and the budget save fails
+- **THEN** the theme is not changed, the dialog stays open on all drafts and shows the budget save error
 
 #### Scenario: Gear icon is present for an authenticated user unless the host hides Settings
 - **WHEN** a signed-in user opens the `UserMenu` dropdown in any deployment and
