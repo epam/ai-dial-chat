@@ -7,16 +7,9 @@ import {
   ElementSize,
   ErrorText,
   LiveRegion,
-  SKELETON_BAR_CLASS_NAME,
-  SKELETON_BAR_HEIGHT,
-  SKELETON_BAR_WIDTHS,
-  Skeleton,
-  SkeletonShimmer,
-  SkeletonTone,
-  SkeletonVariant,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { type FC, memo, useEffect, useId, useMemo } from 'react';
+import { type FC, memo, useEffect, useId, useMemo, useState } from 'react';
 import {
   ResourceConsentOrigin,
   type SigninConsentRow as ConsentRow,
@@ -33,7 +26,6 @@ interface SigninConsentRowProps extends Pick<
   | 'nameClassName'
   | 'hintClassName'
   | 'errorClassName'
-  | 'consentAccessClassName'
   | 'consentAvatarClassName'
   | 'consentActionClassName'
   | 'onAllowConsent'
@@ -45,9 +37,28 @@ interface SigninConsentRowProps extends Pick<
   row: ConsentRow;
   /** Whether to render actions here rather than in the dialog footer. Defaults to true. */
   showActions?: boolean;
-  /** Sends timed loading and error messages to the dialog's existing live region. */
+  /** Sends delayed loading and error messages to the dialog's existing live region. */
   onStatusChange?: (rowId: string, message: string) => void;
 }
+
+interface ConsentLoadingAnnouncementProps {
+  /** Updates whether this check's announcement delay has elapsed. */
+  onDelayChange: (isDelayElapsed: boolean) => void;
+}
+
+/** Owns the announcement delay for one mounted consent check, without rendering DOM. */
+const ConsentLoadingAnnouncement: FC<ConsentLoadingAnnouncementProps> = ({
+  onDelayChange,
+}) => {
+  const { showSkeleton: isDelayElapsed } = useSkeletonTiming(true, {
+    minDuration: 0,
+  });
+  useEffect(() => {
+    onDelayChange(isDelayElapsed);
+    return () => onDelayChange(false);
+  }, [isDelayElapsed, onDelayChange]);
+  return null;
+};
 
 const ConsentRowView: FC<SigninConsentRowProps> = ({
   row,
@@ -57,7 +68,6 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
   nameClassName = 'dial-body-semi-text',
   hintClassName = 'dial-small-text',
   errorClassName = 'dial-small-text',
-  consentAccessClassName = 'dial-small-text',
   consentAvatarClassName = 'dial-small-semi-text',
   consentActionClassName = 'dial-small-semi-text',
   onAllowConsent,
@@ -76,19 +86,15 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
     textClassName: consentActionClassName,
   });
   const errorId = useId();
-  const {
-    showPlaceholder,
-    showSkeleton,
-    showContent,
-    placeholderClassName,
-    contentClassName,
-  } = useSkeletonTiming(row.isLoading, { crossfade: true });
+  const [shouldAnnounceLoading, setShouldAnnounceLoading] = useState(false);
   const errorMessage = row.isReportRetry
     ? row.errorMessage
     : row.loadErrorMessage;
-  const statusMessage = showSkeleton
-    ? labels.loadingLabel(row.displayName)
-    : (showContent && errorMessage) || '';
+  const isErrorShown = !row.isLoading && !!errorMessage;
+  const statusMessage =
+    row.isLoading && shouldAnnounceLoading
+      ? labels.loadingLabel(row.displayName)
+      : (isErrorShown && errorMessage) || '';
   useEffect(() => {
     onStatusChange?.(row.id, statusMessage);
     return () => onStatusChange?.(row.id, '');
@@ -110,6 +116,9 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
         styles.card,
       )}
     >
+      {row.isLoading && (
+        <ConsentLoadingAnnouncement onDelayChange={setShouldAnnounceLoading} />
+      )}
       {!onStatusChange && (
         <LiveRegion visuallyHidden>{statusMessage}</LiveRegion>
       )}
@@ -144,69 +153,26 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
           </span>
         </div>
       </div>
-      <div className="relative min-h-12" aria-busy={showPlaceholder}>
-        {showPlaceholder && (
-          <SkeletonShimmer
-            className={mergeClasses(
-              'flex flex-col gap-3',
-              placeholderClassName,
-            )}
-          >
-            {[0, 1].map((index) => (
-              <Skeleton
-                key={index}
-                variant={SkeletonVariant.Text}
-                width={SKELETON_BAR_WIDTHS[index]}
-                height={SKELETON_BAR_HEIGHT}
-                tone={index === 0 ? SkeletonTone.Sunken : SkeletonTone.Base}
-                className={SKELETON_BAR_CLASS_NAME}
-              />
-            ))}
-          </SkeletonShimmer>
-        )}
-        {showContent && (
-          <div
-            className={mergeClasses('flex flex-col gap-2', contentClassName)}
-          >
-            {errorMessage ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <ErrorText
-                  id={errorId}
-                  text={errorMessage}
-                  className={mergeClasses(errorClassName, styles.error)}
-                />
-                {!row.isReportRetry && (
-                  <Button
-                    label={labels.retry}
-                    appearance={ButtonAppearance.Outlined}
-                    variant={ButtonVariant.Neutral}
-                    textClassName={consentActionClassName}
-                    disabled={row.isProcessing || !onRetryConsentLoad}
-                    aria-describedby={errorId}
-                    onClick={() => onRetryConsentLoad?.(row.id)}
-                  />
-                )}
-              </div>
-            ) : (
-              <p
-                className={mergeClasses(
-                  'wrap-anywhere',
-                  consentAccessClassName,
-                  styles.access,
-                )}
-              >
-                {labels.accessAll}
-                {row.isReadOnly && (
-                  <span className="block">{labels.accessReadOnly}</span>
-                )}
-                {row.hasAdminRights && (
-                  <span className="block">{labels.accessAdminRights}</span>
-                )}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+      {isErrorShown && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ErrorText
+            id={errorId}
+            text={errorMessage}
+            className={mergeClasses(errorClassName, styles.error)}
+          />
+          {!row.isReportRetry && (
+            <Button
+              label={labels.retry}
+              appearance={ButtonAppearance.Outlined}
+              variant={ButtonVariant.Neutral}
+              textClassName={consentActionClassName}
+              disabled={row.isProcessing || !onRetryConsentLoad}
+              aria-describedby={errorId}
+              onClick={() => onRetryConsentLoad?.(row.id)}
+            />
+          )}
+        </div>
+      )}
       {showActions && (
         <div className="flex flex-col gap-2 tablet-up:flex-row tablet-up:justify-end">
           <Button
@@ -218,7 +184,7 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
             {...allowAction}
             size={ElementSize.Small}
             className="min-h-11 tablet-up:min-h-0"
-            aria-describedby={errorMessage ? errorId : undefined}
+            aria-describedby={isErrorShown ? errorId : undefined}
           />
         </div>
       )}
@@ -226,5 +192,5 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
   );
 };
 
-/** Memoized consent row with independently timed access details. */
+/** Memoized consent row with loading announcements that reserve no layout space. */
 export const SigninConsentRow = memo(ConsentRowView);

@@ -1,9 +1,6 @@
 export enum ResourceConsentI18nKeys {
   Title = 'resourceConsent.title',
   MultipleRequestsTitle = 'resourceConsent.multipleRequestsTitle',
-  AccessAll = 'resourceConsent.accessAll',
-  AccessReadOnly = 'resourceConsent.accessReadOnly',
-  AccessAdminRights = 'resourceConsent.accessAdminRights',
   OriginOwn = 'resourceConsent.originOwn',
   OriginPublished = 'resourceConsent.originPublished',
   OriginAdmin = 'resourceConsent.originAdmin',
