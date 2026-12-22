@@ -23,7 +23,7 @@
     }
   },
   "dependencies": {
-    "@tabler/icons-react": "^3.59.0"
+    "@tabler/icons-react": "^3.61.0"
   },
   "peerDependencies": {
     "react": "^19.2.8",
