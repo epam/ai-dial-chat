@@ -117,6 +117,23 @@ The page owns no conversation state: `ConversationPage` and `GenerationContext` 
 - **THEN** the app's `useConversationHandlers` adapter (`apps/chat/src/hooks/conversation/useConversationHandlers.ts`) prevents the generating handler from running before message state changes
 - **AND** the conversation view disables generation actions while leaving deletion, rating and cancellation available
 
+The app hook `useProjectDeploymentEligibility`
+(`apps/chat/src/hooks/conversation/useProjectDeploymentEligibility.ts`) SHALL own
+the filter, selected deployment and generation-disabled decision consumed by the
+page, `useConversationDeploymentState`, project composer and picker. Project scope
+uses the canonical route/draft id or an explicit project-composer flag. Fixed app
+previews remain exempt. The project classification SHALL reuse
+`splitProjectConversationId`; Quick App classification SHALL reuse
+`resolveCatalogEntityKind` rather than duplicate either parser.
+
+#### Scenario: An incompatible project selection explains the disabled actions
+
+- **GIVEN** a project chat selects a Custom App or another ineligible application
+- **THEN** the existing always-mounted `LiveRegion` displays
+  `conversation.projectModelUnavailableNotice`
+- **AND** the text explains that a model or Quick App must be selected
+- **AND** switching to a regular chat clears the project notice
+
 #### Scenario: Switching out of a project restores regular selection
 
 - **WHEN** the user switches from a project chat to a regular chat

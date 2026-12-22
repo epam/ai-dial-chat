@@ -18,10 +18,9 @@ export const resolveSigninInterruptLabels = (
   consentTitle: (name) => `${name} wants access to your data`,
   multipleRequestsTitle: (count) => `${count} requests need your answer`,
   permissionsDescription:
-    'The application will have access to your AI Factory Files, including:',
-  projectFilesPermission: 'Files within the project',
-  personalChatFilesPermission:
-    'Files uploaded or generated in chats outside of this project',
+    'The application will have access to your data with your permissions, including:',
+  filesAndConversationsPermission: 'Files and conversations',
+  promptsAndApplicationsPermission: 'Prompts and applications',
   allow: 'Allow',
   refuse: 'Decline',
   loadingLabel: (name) => `Loading access details for ${name}`,

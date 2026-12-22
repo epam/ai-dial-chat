@@ -91,7 +91,6 @@ import { useKeyboardShortcutPreference } from '../../hooks/keyboard-shortcut/use
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { attachmentCanvasUrlResolvers } from '../../utils/attachment-display-resolvers';
 import { buildAttachmentValidationNotification } from '../../utils/attachment-validation-notification';
-import { isProjectConversationId } from '../../utils/conversation-id-match';
 import { markFirstScreenRendered } from '../../utils/load-idle';
 import ConversationInput from '../ConversationInputLoader/ConversationInputLoader';
 import ConversationMessageItem from '../ConversationMessageItemLoader/ConversationMessageItemLoader';
@@ -265,9 +264,6 @@ const ConversationView: FC<Props> = ({
   hasMessageTimestamps = false,
 }) => {
   const isModelFixed = !!fixedModel;
-  const isProjectConversation = isProjectConversationId(
-    draftConversationId ?? conversation.id,
-  );
   const { t } = useTranslation();
   /* The view's first commit is the first screen: deferred overlays and
    * preloads wait for it (`scheduleAfterLoadIdle`), so they stay out of the
@@ -288,9 +284,13 @@ const ConversationView: FC<Props> = ({
     deploymentItems,
     fixedDeploymentItems,
     modelSelectorLabels,
-  } = useConversationDeploymentState({ fixedModel, isProjectConversation });
-  const isProjectGenerationDisabled =
-    isProjectConversation && !isModelFixed && !selectedDeployment;
+    isGenerationDisabled: isProjectGenerationDisabled,
+  } = useConversationDeploymentState({
+    fixedModel,
+    conversationId: draftConversationId ?? conversation.id,
+  });
+  const isProjectSelectionUnavailable =
+    isProjectGenerationDisabled && !isLoading;
   const {
     renderOverlay,
     catalogModal,
@@ -968,11 +968,14 @@ const ConversationView: FC<Props> = ({
               as={LiveRegionElement.P}
               className={mergeClasses(
                 'dial-small-text text-center text-secondary',
-                isSelectedModelHidden && 'pb-2',
+                (isSelectedModelHidden || isProjectSelectionUnavailable) &&
+                  'pb-2',
               )}
             >
-              {isSelectedModelHidden &&
-                t(ConversationI18nKeys.ModelUnavailableNotice)}
+              {isProjectSelectionUnavailable
+                ? t(ConversationI18nKeys.ProjectModelUnavailableNotice)
+                : isSelectedModelHidden &&
+                  t(ConversationI18nKeys.ModelUnavailableNotice)}
             </LiveRegion>
             <Suspense fallback={null}>
               <ConversationInput

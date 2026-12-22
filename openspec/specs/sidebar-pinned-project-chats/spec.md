@@ -21,10 +21,16 @@ Each `PinnedProjectChats` snapshot SHALL contain its `ProjectDetailsDto`
 `projects`, `isLoading`, `markViewed(conversationId)` and `refresh(projectId)`.
 
 For every pinned id, the hook SHALL read details and the listing in parallel,
-keep every listing item in order and resolve pending titles in sequential
-batches of at most 100 names. A title-read failure keeps file-name fallbacks.
+keep every listing item in order and settle the snapshot without waiting for
+pending titles. Initially resolve only the first `titlePreviewLimit` items
+(default 10) and `activeConversationId`, if pending. When the host includes a
+project in `expandedProjectIds`, resolve its remaining pending titles in
+sequential batches of at most 100 names. A title-read failure keeps file-name fallbacks.
 Display limits and active-chat preservation belong to the panel's host-owned
-`ConversationGroupLimit`, not to a second snapshot mode.
+`ConversationGroupLimit`, not to a second snapshot mode. Title options limit
+body-read work without limiting returned chat metadata. One title queue per
+project preserves viewed marks, aborts on removal, disable or unmount, and ignores
+responses for superseded snapshots. Failed titles retry on the next snapshot.
 
 The hook SHALL retain these lifecycle rules:
 
@@ -46,13 +52,14 @@ The hook SHALL retain these lifecycle rules:
 #### Scenario: Pending titles across the full listing
 
 - **WHEN** the 3rd and 12th listing items have pending titles
+- **AND** the 12th chat is the active chat
 - **THEN** both names are included in the titles request and resolved titles
   replace their file-name fallbacks
 
 #### Scenario: Title requests stay bounded
 
-- **WHEN** the listing holds 105 chats with pending titles
-- **THEN** all 105 are kept and titles resolve in requests of 100 and 5 names
+- **WHEN** the listing holds 105 chats with pending titles and the host expands the project
+- **THEN** all 105 are kept and requested title batches contain at most 100 names
 - **AND** the host can toggle its preview without another listing read
 
 #### Scenario: Unreadable pin
@@ -64,6 +71,12 @@ The hook SHALL retain these lifecycle rules:
 
 - **WHEN** `enabled` is false
 - **THEN** no request is sent, `projects` is empty and `isLoading` is false
+
+#### Scenario: A large snapshot renders before title reads finish
+
+- **WHEN** a project lists 105 pending-title chats and its title request is unresolved
+- **THEN** all 105 metadata rows are returned and `isLoading` is false
+- **AND** the initial title request contains only the preview's ten names
 
 ### Requirement: One watch stream follows every pinned project and refreshes the changed one
 
@@ -134,7 +147,7 @@ When `client.watchProjects` is defined, `enabled` is `true` and the first load o
 
 **The adapter**
 
-- It calls `usePinnedProjectChats(projectsClient, pinnedProjectIds, { enabled, onProjectDeleted })`.
+- It calls `usePinnedProjectChats` with the configured client and pinned ids, plus `enabled`, `onProjectDeleted`, `titlePreviewLimit: 10`, `activeConversationId` and the app-owned expanded preview ids as `expandedProjectIds`.
   - `projectsClient` comes from `apps/chat/src/hooks/projects/projects-client.ts`, and `pinnedProjectIds` from `useUserConfig()`.
   - `enabled` is `useFeatureFlag('projectsEnabled')` while the app config is ready.
   - `onProjectDeleted` calls `setPinnedProject(id, false)`, because the user config still holds the pin of a project someone else deleted. When that write fails it calls `replacePinnedProjectId(id, null)`, so the rolled-back pin cannot load and report the project again.

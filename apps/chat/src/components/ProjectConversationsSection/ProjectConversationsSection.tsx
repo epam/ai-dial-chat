@@ -1,5 +1,3 @@
-import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   attachmentsToDtos,
   hasActiveToolConfig,
@@ -36,13 +34,13 @@ import { useDeployments } from '../../context/DeploymentsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
 import { useComposerMenus } from '../../hooks/conversation/useComposerMenus';
+import { useProjectDeploymentEligibility } from '../../hooks/conversation/useProjectDeploymentEligibility';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { projectsClient } from '../../hooks/projects/projects-client';
 import { useProjectChatLastUsedItems } from '../../hooks/projects/useProjectChatLastUsedItems';
 import { useProjectConversationsPanelLabels } from '../../hooks/projects/useProjectConversationsPanelLabels';
 import type { ProjectChatProjectSummary } from '../../models/project-chat';
 import { ComposerLayout } from '../../types/conversation-composer';
-import { isProjectDeployment } from '../../utils/deployments';
 import { resolveLocalizedText } from '../../utils/locale';
 import { useDeploymentSelectorOverlay } from '../DeploymentSelector/useDeploymentSelectorOverlay';
 import NewConversationComposer, {
@@ -101,31 +99,18 @@ const ProjectConversationsSection: FC<Props> = ({
   } = conversations;
   const lastUsedItems = useProjectChatLastUsedItems(items);
   const {
-    items: allDeployments,
-    schemas,
-    selectedItemId,
     setSelectedItemId,
     restoreDefaultSelection,
     selectedDeploymentConfiguration,
     isLoading: isDeploymentsLoading,
     error: deploymentsError,
   } = useDeployments();
-  const deploymentFilter = useCallback(
-    (deployment: DeploymentItemDto) => isProjectDeployment(deployment, schemas),
-    [schemas],
-  );
-  const deployments = useMemo(
-    () => allDeployments.filter(deploymentFilter),
-    [allDeployments, deploymentFilter],
-  );
-  const selectedDeployment = useMemo(() => {
-    const deployment = findDeploymentByIdOrReference(
-      allDeployments,
-      selectedItemId,
-    );
-    return deployment && deploymentFilter(deployment) ? deployment : undefined;
-  }, [allDeployments, deploymentFilter, selectedItemId]);
-  const projectSelectedItemId = selectedDeployment ? selectedItemId : null;
+  const {
+    items: deployments,
+    deploymentFilter,
+    selectedDeployment,
+    activeDeploymentId: projectSelectedItemId,
+  } = useProjectDeploymentEligibility({ isProjectConversation: true });
   const {
     renderOverlay,
     catalogModal,

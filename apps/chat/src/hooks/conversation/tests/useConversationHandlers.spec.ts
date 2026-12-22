@@ -1,7 +1,6 @@
 import * as chatHooks from '@epam/ai-dial-chat-hooks/conversation';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConversationI18nKeys } from '../../../constants/translation-keys';
 import {
   conversationsApi,
   filesApi,
@@ -74,7 +73,7 @@ describe('useConversationHandlers', () => {
 
     await expect(
       result.current.handleSend('Keep my draft', []),
-    ).rejects.toThrow(ConversationI18nKeys.ModelUnavailableNotice);
+    ).rejects.toThrow('PROJECT_GENERATION_DISABLED');
     expect(handlers.handleSend).not.toHaveBeenCalled();
     expect(result.current.handleDeleteMessage).toBe(
       handlers.handleDeleteMessage,

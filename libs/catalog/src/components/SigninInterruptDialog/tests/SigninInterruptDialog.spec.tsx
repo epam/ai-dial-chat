@@ -124,15 +124,11 @@ describe('SigninInterruptDialog', () => {
     expect(screen.queryByText('Your application')).toBeNull();
     expect(
       screen.getByText(
-        'The application will have access to your AI Factory Files, including:',
+        'The application will have access to your data with your permissions, including:',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Files within the project')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Files uploaded or generated in chats outside of this project',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Files and conversations')).toBeTruthy();
+    expect(screen.getByText('Prompts and applications')).toBeTruthy();
     const popupProps = vi.mocked(Popup).mock.lastCall?.[0];
     expect(popupProps?.footer).toBeUndefined();
     expect(popupProps?.mainButtons).toEqual([

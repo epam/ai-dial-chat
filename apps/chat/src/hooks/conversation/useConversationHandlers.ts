@@ -4,8 +4,6 @@ import {
   type UseConversationHandlersResult,
 } from '@epam/ai-dial-chat-hooks/conversation';
 import { useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
-import { ConversationI18nKeys } from '../../constants/translation-keys';
 import {
   conversationsApi as configuredConversationsApi,
   filesApi,
@@ -34,7 +32,6 @@ export const useConversationHandlers = ({
   isGenerationDisabled = false,
   ...params
 }: ConversationHandlersParams): UseConversationHandlersResult => {
-  const { t } = useTranslation();
   const handlers = useConversationHandlersState({
     ...params,
     conversationsApi,
@@ -70,7 +67,7 @@ export const useConversationHandlers = ({
     return {
       /* A rejected send lets the composer restore its draft and attachments. */
       handleSend: async () => {
-        throw new Error(t(ConversationI18nKeys.ModelUnavailableNotice));
+        throw new Error('PROJECT_GENERATION_DISABLED');
       },
       handleRegenerateMessage: () => undefined,
       handleButtonSelect: () => undefined,
@@ -84,7 +81,6 @@ export const useConversationHandlers = ({
     handleButtonSelect,
     handleConfirmStarter,
     handleEditMessage,
-    t,
   ]);
   return { ...handlers, ...generationHandlers };
 };

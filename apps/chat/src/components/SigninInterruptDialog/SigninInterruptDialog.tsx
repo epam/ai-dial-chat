@@ -152,9 +152,11 @@ const SigninInterruptDialog: FC = () => {
       multipleRequestsTitle: (count) =>
         t(ResourceConsentI18nKeys.MultipleRequestsTitle, { count }),
       permissionsDescription: t(ResourceConsentI18nKeys.PermissionsDescription),
-      projectFilesPermission: t(ResourceConsentI18nKeys.ProjectFilesPermission),
-      personalChatFilesPermission: t(
-        ResourceConsentI18nKeys.PersonalChatFilesPermission,
+      filesAndConversationsPermission: t(
+        ResourceConsentI18nKeys.FilesAndConversationsPermission,
+      ),
+      promptsAndApplicationsPermission: t(
+        ResourceConsentI18nKeys.PromptsAndApplicationsPermission,
       ),
       allow: t(ResourceConsentI18nKeys.Allow),
       refuse: t(ResourceConsentI18nKeys.Refuse),

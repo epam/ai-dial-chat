@@ -195,10 +195,12 @@ describe('SigninInterruptDialog', () => {
       screen.getByText(ResourceConsentI18nKeys.PermissionsDescription),
     ).toBeTruthy();
     expect(
-      screen.getByText(ResourceConsentI18nKeys.ProjectFilesPermission),
+      screen.getByText(ResourceConsentI18nKeys.FilesAndConversationsPermission),
     ).toBeTruthy();
     expect(
-      screen.getByText(ResourceConsentI18nKeys.PersonalChatFilesPermission),
+      screen.getByText(
+        ResourceConsentI18nKeys.PromptsAndApplicationsPermission,
+      ),
     ).toBeTruthy();
     expect(mockGetToolset).not.toHaveBeenCalled();
     expect(mockGetExternalService).not.toHaveBeenCalled();
@@ -271,10 +273,14 @@ describe('SigninInterruptDialog', () => {
         screen.getByText(ResourceConsentI18nKeys.PermissionsDescription),
       ).toBeTruthy();
       expect(
-        screen.getByText(ResourceConsentI18nKeys.ProjectFilesPermission),
+        screen.getByText(
+          ResourceConsentI18nKeys.FilesAndConversationsPermission,
+        ),
       ).toBeTruthy();
       expect(
-        screen.getByText(ResourceConsentI18nKeys.PersonalChatFilesPermission),
+        screen.getByText(
+          ResourceConsentI18nKeys.PromptsAndApplicationsPermission,
+        ),
       ).toBeTruthy();
       expect(
         screen.queryByText(
@@ -321,6 +327,24 @@ describe('SigninInterruptDialog', () => {
             region.textContent === ResourceConsentI18nKeys.StatusAllowed,
         ),
     ).toBe(true);
+  });
+
+  it('uses context-free permission rows without any project context', () => {
+    renderConsent();
+    expect(
+      screen.getByText(ResourceConsentI18nKeys.FilesAndConversationsPermission),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        ResourceConsentI18nKeys.PromptsAndApplicationsPermission,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('resourceConsent.projectFilesPermission'),
+    ).toBeNull();
+    expect(
+      screen.queryByText('resourceConsent.personalChatFilesPermission'),
+    ).toBeNull();
   });
 
   it('does not re-announce the last consent outcome when a toolset resolves', async () => {

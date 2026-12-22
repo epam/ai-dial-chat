@@ -45,17 +45,15 @@ describe('SigninConsentRow', () => {
     expect(within(group).getByRole('separator')).toBeTruthy();
     expect(
       within(group).getByText(
-        'The application will have access to your AI Factory Files, including:',
+        'The application will have access to your data with your permissions, including:',
       ),
     ).toBeTruthy();
     const permissions = within(within(group).getByRole('list')).getAllByRole(
       'listitem',
     );
     expect(permissions).toHaveLength(2);
-    expect(permissions[0].textContent).toBe('Files within the project');
-    expect(permissions[1].textContent).toBe(
-      'Files uploaded or generated in chats outside of this project',
-    );
+    expect(permissions[0].textContent).toBe('Files and conversations');
+    expect(permissions[1].textContent).toBe('Prompts and applications');
   });
 
   it('omits the former generic access and administrator-rights descriptions', () => {
@@ -66,7 +64,7 @@ describe('SigninConsentRow', () => {
     expect(screen.queryByText('Read only')).toBeNull();
     expect(screen.queryByText('Including administrator rights')).toBeNull();
     expect(screen.getByRole('paragraph').textContent).toBe(
-      'The application will have access to your AI Factory Files, including:',
+      'The application will have access to your data with your permissions, including:',
     );
     expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Decline' })).toBeTruthy();
@@ -129,12 +127,8 @@ describe('SigninConsentRow', () => {
   it('keeps identity and refusal real without a placeholder while consent loads', () => {
     renderRow({ isLoading: true });
     expect(screen.getByText(row.displayName)).toBeTruthy();
-    expect(screen.getByText('Files within the project')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Files uploaded or generated in chats outside of this project',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Files and conversations')).toBeTruthy();
+    expect(screen.getByText('Prompts and applications')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Decline' }).hasAttribute('disabled'),
     ).toBe(false);
@@ -165,7 +159,7 @@ describe('SigninConsentRow', () => {
     advancePastSkeletonMinDuration();
     expect(queryBusyRegion()).toBeNull();
     expect(screen.getByRole('paragraph').textContent).toBe(
-      'The application will have access to your AI Factory Files, including:',
+      'The application will have access to your data with your permissions, including:',
     );
     expect(
       screen.getByRole('button', { name: 'Allow' }).hasAttribute('disabled'),
@@ -241,7 +235,7 @@ describe('SigninConsentRow', () => {
       querySettled: () => screen.queryByRole('button', { name: 'Allow' }),
     });
     expect(screen.getByRole('paragraph').textContent).toBe(
-      'The application will have access to your AI Factory Files, including:',
+      'The application will have access to your data with your permissions, including:',
     );
     expect(screen.queryByText('Including administrator rights')).toBeNull();
   });
@@ -256,8 +250,8 @@ describe('SigninConsentRow', () => {
             allow: 'السماح',
             refuse: 'رفض',
             permissionsDescription: 'سيتمكن التطبيق من الوصول إلى:',
-            projectFilesPermission: 'ملفات المشروع',
-            personalChatFilesPermission: 'ملفات المحادثات الشخصية',
+            filesAndConversationsPermission: 'ملفات المشروع',
+            promptsAndApplicationsPermission: 'ملفات المحادثات الشخصية',
           }}
           onAllowConsent={onAllowConsent}
           onRefuseConsent={vi.fn()}

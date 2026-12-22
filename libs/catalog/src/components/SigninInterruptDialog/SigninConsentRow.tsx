@@ -162,7 +162,7 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
             className="shrink-0"
           />
           <span className="min-w-0 wrap-anywhere">
-            {labels.projectFilesPermission}
+            {labels.filesAndConversationsPermission}
           </span>
         </li>
         <li
@@ -179,7 +179,7 @@ const ConsentRowView: FC<SigninConsentRowProps> = ({
             className="shrink-0"
           />
           <span className="min-w-0 wrap-anywhere">
-            {labels.personalChatFilesPermission}
+            {labels.promptsAndApplicationsPermission}
           </span>
         </li>
       </ul>

@@ -62,6 +62,7 @@ import { useCustomFieldsToolSync } from '../../hooks/conversation/useCustomField
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
+import { useProjectDeploymentEligibility } from '../../hooks/conversation/useProjectDeploymentEligibility';
 import { useSourcesSidebarConversationSync } from '../../hooks/conversation/useSourcesSidebarConversationSync';
 import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVisualizerMessageSendHandler';
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
@@ -69,11 +70,7 @@ import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeploymentChangeEffect } from '../../hooks/useDeploymentChangeEffect';
 import { ROUTES } from '../../types/routes';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
-import {
-  conversationIdsMatch,
-  isProjectConversationId,
-} from '../../utils/conversation-id-match';
-import { isProjectDeployment } from '../../utils/deployments';
+import { conversationIdsMatch } from '../../utils/conversation-id-match';
 
 interface Props {
   onDuplicateReadonly?: () => void;
@@ -467,15 +464,9 @@ export const ConversationPage: FC<Props> = ({
     () => currentSelectedItemId ?? conversation?.model.id ?? '',
     [currentSelectedItemId, conversation?.model.id],
   );
-  const isGenerationDisabled = useMemo(() => {
-    if (!conversationId || !isProjectConversationId(conversationId))
-      return false;
-    const deployment = findDeploymentByIdOrReference(
-      deployments,
-      currentSelectedItemId,
-    );
-    return !deployment || !isProjectDeployment(deployment, schemas);
-  }, [conversationId, deployments, currentSelectedItemId, schemas]);
+  const { isGenerationDisabled } = useProjectDeploymentEligibility({
+    conversationId,
+  });
 
   const handleConversationDeleted = useCallback(() => {
     if (conversationId) removeConversationFromList(conversationId);

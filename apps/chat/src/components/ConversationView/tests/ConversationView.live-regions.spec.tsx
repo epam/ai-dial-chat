@@ -261,6 +261,29 @@ describe('ConversationView project deployment selection', () => {
         .getByRole('button', { name: ChatI18nKeys.SendMessage })
         .getAttribute('aria-disabled'),
     ).toBe('true');
+    expect(
+      findStatus(ConversationI18nKeys.ProjectModelUnavailableNotice),
+    ).toBeTruthy();
+  });
+
+  it('announces an incompatible project selection through the existing status region', () => {
+    const projectConversation = {
+      ...conversation,
+      id: 'projects/bucket/q4/.conversations/chat',
+    };
+    const { rerenderWith } = renderView({ conversation: projectConversation });
+    const statuses = screen.getAllByRole('status');
+    mocks.selectedItemId = 'custom-app';
+    rerenderWith({ conversation: { ...projectConversation } });
+    const notice = findStatus(
+      ConversationI18nKeys.ProjectModelUnavailableNotice,
+    );
+    expect(notice).toBeTruthy();
+    expect(statuses).toContain(notice);
+    rerenderWith({ conversation });
+    expect(
+      findStatus(ConversationI18nKeys.ProjectModelUnavailableNotice),
+    ).toBeUndefined();
   });
 
   it.each([false, true])(

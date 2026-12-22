@@ -984,13 +984,16 @@ const ProjectPage = () => {
 };
 ```
 
-`usePinnedProjectChats(client, projectIds, { enabled, onProjectDeleted })`
+`usePinnedProjectChats(client, projectIds, { enabled, onProjectDeleted, titlePreviewLimit?, activeConversationId?, expandedProjectIds? })`
 loads each pinned project's details and full chat snapshot in parallel.
 It returns `{ projects, isLoading, markViewed, refresh }`. Each
 `PinnedProjectChats` snapshot contains `project` and every listed `chats`
 item (`id`, `title`, optional `isUnread`), newest first, in `projectIds` order.
-Pending titles resolve in sequential batches of at most 100 names. A failed
-title read keeps file-name fallbacks. Preview limits belong to the host's
+The snapshot settles before pending-title reads. Initially only the first
+`titlePreviewLimit` chats (default 10) and the active chat resolve their titles.
+Add a project to `expandedProjectIds` when its preview expands to resolve the
+rest in sequential batches of at most 100 names. Failed title reads keep
+file-name fallbacks until the next snapshot. Preview limits belong to the host's
 `ConversationGroupLimit`, not the data hook.
 
 - `isLoading` covers the current pins' first reads. An unreadable project is

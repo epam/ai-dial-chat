@@ -123,12 +123,12 @@ export interface SigninInterruptDialogLabels {
   consentTitle?: (name: string) => string;
   /** Mixed request heading. Defaults to `(count) => `${count} requests need your answer``. */
   multipleRequestsTitle?: (count: number) => string;
-  /** Consent permission introduction. Defaults to 'The application will have access to your AI Factory Files, including:'. */
+  /** Consent permission introduction. Defaults to 'The application will have access to your data with your permissions, including:'. */
   permissionsDescription?: string;
-  /** Project-file permission. Defaults to 'Files within the project'. */
-  projectFilesPermission?: string;
-  /** File permission outside the project. Defaults to 'Files uploaded or generated in chats outside of this project'. */
-  personalChatFilesPermission?: string;
+  /** File and conversation permission. Defaults to 'Files and conversations'. */
+  filesAndConversationsPermission?: string;
+  /** Other data permission. Defaults to 'Prompts and applications'. */
+  promptsAndApplicationsPermission?: string;
   /** Grant action. Defaults to 'Allow'. */
   allow?: string;
   /** Deny action. Defaults to 'Decline'. */

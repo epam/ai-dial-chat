@@ -124,6 +124,10 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
       return next;
     });
   }, []);
+  const expandedProjectIds = useMemo(
+    () => [...unlimitedProjectIds],
+    [unlimitedProjectIds],
+  );
 
   const chatMatch = useMatch(ROUTES.ProjectChat);
   const viewMatch = useMatch(ROUTES.ProjectView);
@@ -158,6 +162,9 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   } = usePinnedProjectChats(projectsClient, pinnedProjectIds, {
     enabled: isEnabled,
     onProjectDeleted: handleProjectDeleted,
+    titlePreviewLimit: PROJECT_CHAT_PREVIEW_LIMIT,
+    activeConversationId,
+    expandedProjectIds,
   });
 
   /* Only the first load of the trees holds the Pinned section's placeholder

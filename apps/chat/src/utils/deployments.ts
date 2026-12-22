@@ -1,9 +1,11 @@
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
-import { supportsChatInterface } from '@epam/ai-dial-chat-hooks/catalog';
 import {
-  isQuickAppSchema,
-  type QuickAppSchemaLike,
-} from '@epam/ai-dial-chat-hooks/utils';
+  CatalogEntityKind,
+  resolveCatalogEntityKind,
+  supportsChatInterface,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import type { QuickAppSchemaLike } from '@epam/ai-dial-chat-hooks/utils';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 
 /** Keeps models available while restricting project agents to Quick Apps. Unknown application schemas are excluded. */
 export const isProjectDeployment = (
@@ -11,12 +13,11 @@ export const isProjectDeployment = (
   schemas: QuickAppSchemaLike[] = [],
 ): boolean => {
   if (deployment.type === 'model') return true;
-  if (deployment.type !== 'application' || !deployment.applicationTypeSchemaId)
-    return false;
-  const schema = schemas.find(
-    ({ id }) => id === deployment.applicationTypeSchemaId,
-  ) ?? { id: deployment.applicationTypeSchemaId };
-  return isQuickAppSchema(schema);
+  return (
+    deployment.type === 'application' &&
+    resolveCatalogEntityKind(CatalogEntityType.Agent, deployment, schemas) ===
+      CatalogEntityKind.QuickApp
+  );
 };
 
 /**

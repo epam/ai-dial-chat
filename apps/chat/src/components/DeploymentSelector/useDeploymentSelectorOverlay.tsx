@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useFavoriteApplications } from '../../context/FavoriteApplicationsContext';
+import { useProjectDeploymentEligibility } from '../../hooks/conversation/useProjectDeploymentEligibility';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeferredOverlayMount } from '../../hooks/useDeferredOverlayMount';
 import { useUiFeature } from '../../hooks/useUiFeature';
@@ -58,13 +59,9 @@ export function useDeploymentSelectorOverlay({
     selectedItemId,
     setSelectedItemId,
   } = useDeployments();
-  const items = useMemo(
-    () =>
-      deploymentFilter
-        ? deployments.filter((deployment) => deploymentFilter(deployment))
-        : deployments,
-    [deployments, deploymentFilter],
-  );
+  const { items, selectedDeployment } = useProjectDeploymentEligibility({
+    deploymentFilter,
+  });
   const { config: appConfig } = useAppConfig();
   const { themesBaseUrl } = appConfig;
   const isDefaultDeploymentPinned = useFeatureFlag('defaultDeploymentPinned');
@@ -92,16 +89,6 @@ export function useDeploymentSelectorOverlay({
         ),
     [items, favoriteIds, t, language, isToolsetsEnabled, themesBaseUrl],
   );
-
-  const selectedDeployment = useMemo(() => {
-    const deployment = findDeploymentByIdOrReference(
-      deployments,
-      selectedItemId,
-    );
-    if (deployment && (!deploymentFilter || deploymentFilter(deployment)))
-      return deployment;
-    return undefined;
-  }, [deployments, deploymentFilter, selectedItemId]);
 
   const selectedCatalogItem = useMemo(
     () =>
