@@ -10,7 +10,12 @@ import {
 } from '../../dial/tests/fake-analytics.server';
 import type { UsageBudgetRequest } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import type { UsageSessionsSpan } from '../types/usage-sessions-span';
+import {
+  decodeSessionsCursor,
+  type UsageSessionsCursor,
+} from '../usage-sessions-cursor';
 import { UsageSessionsService } from '../usage-sessions.service';
 import {
   NOW,
@@ -470,6 +475,291 @@ describe('usage sessions sources', () => {
       expect(result).toMatchObject({
         available: true,
         totals: { sessions: 1, turns: 2, requests: 2, spend: 0.25 },
+      });
+    });
+  });
+
+  describe('walking the window', () => {
+    /* Prices exact in binary, so a sum is the same number on both sources. */
+    const PRICES = [0, 0.25, 0.5, 0.125, 0.0625];
+    const SESSION_COUNT = 250;
+
+    /*
+     * 250 sessions of November 2026 before NOW: pairs share their last call
+     * time and their call count, so keys tie across page boundaries, and every
+     * eleventh session has only a failed, unpriced call. Ids are scrambled so
+     * no sort follows them.
+     */
+    const idOf = (index: number) =>
+      `s-${String((index * 37) % SESSION_COUNT).padStart(3, '0')}`;
+    const callsOf = (index: number): UsageCall[] => {
+      const pair = Math.floor(index / 2);
+      const day = 1 + (pair % 3);
+      const minute = (pair * 13) % (9 * 60);
+      const count = 1 + (pair % 3);
+      const isFailed = index % 11 === 0;
+      return Array.from({ length: count }, (_value, call) => {
+        const instant = new Date(
+          Date.UTC(2026, 10, day, 0, minute, call),
+        ).toISOString();
+        return {
+          time: instant,
+          deployment: 'gpt-4o',
+          session: idOf(index),
+          sessionSource: 'chat_id',
+          trace: `${idOf(index)}-t${call}`,
+          ...(isFailed
+            ? { failed: true }
+            : { price: PRICES[index % PRICES.length] }),
+        };
+      });
+    };
+    const WALK_CALLS = Array.from({ length: SESSION_COUNT }, (_value, index) =>
+      callsOf(index),
+    ).flat();
+
+    /* The order every walk must give, computed from the calls themselves. */
+    const expectedIds = (sort: UsageSessionsSort): string[] => {
+      const sessions = new Map<
+        string,
+        { latest: string; spend: number; requests: number }
+      >();
+      for (const { session, time, price } of WALK_CALLS) {
+        const id = session ?? '';
+        const entry = sessions.get(id) ?? { latest: '', spend: 0, requests: 0 };
+        sessions.set(id, {
+          latest: time > entry.latest ? time : entry.latest,
+          spend: entry.spend + (price ?? 0),
+          requests: entry.requests + 1,
+        });
+      }
+      const keyOf = (id: string): string | number => {
+        const entry = sessions.get(id);
+        if (!entry) throw new Error(`No session ${id}`);
+        if (sort.startsWith('latest')) return entry.latest;
+        return sort.startsWith('spend') ? entry.spend : entry.requests;
+      };
+      const isDescending = sort.endsWith('_desc');
+      return [...sessions.keys()].sort((a, b) => {
+        const [left, right] = [keyOf(a), keyOf(b)];
+        if (left !== right) {
+          const ascending = left < right ? -1 : 1;
+          return isDescending ? -ascending : ascending;
+        }
+        return a < b ? -1 : 1;
+      });
+    };
+
+    /* Follows nextCursor from a first page until a page has none. */
+    const walk = async (
+      source: 'rollup' | 'log',
+      sort: UsageSessionsSort,
+      limits: readonly number[],
+      between?: (pageIndex: number) => void,
+    ): Promise<string[][]> => {
+      analytics.setHandler(sessionsAdasWithCalls(source, WALK_CALLS));
+      const pages: string[][] = [];
+      let cursor: UsageSessionsCursor | undefined;
+      do {
+        const limit = limits[Math.min(pages.length, limits.length - 1)];
+        const result = await service().getUsageSessions(
+          TOKEN,
+          MONTH_SPAN,
+          undefined,
+          { sort, limit, cursor },
+        );
+        if (!result.available) throw new Error('A page was unavailable');
+        pages.push((result.sessions ?? []).map((session) => session.id));
+        cursor = decodeSessionsCursor(result.nextCursor);
+        between?.(pages.length);
+      } while (cursor && pages.length < 20);
+      return pages;
+    };
+
+    const SORTS = Object.values(UsageSessionsSort);
+
+    it('has keys that tie across page boundaries and a session of failed calls only', () => {
+      const order = expectedIds(UsageSessionsSort.RequestsDesc);
+      expect(new Set(order).size).toBe(SESSION_COUNT);
+      expect(WALK_CALLS.filter((call) => call.failed).length).toBeGreaterThan(
+        0,
+      );
+    });
+
+    describe.each(['log', 'rollup'] as const)('on the %s', (source) => {
+      it.each(SORTS)(
+        'lists every session exactly once and in order, in pages of 100, 100 and 50, for %s',
+        async (sort) => {
+          const pages = await walk(source, sort, [100]);
+
+          expect(pages.map((page) => page.length)).toEqual([100, 100, 50]);
+          expect(pages.flat()).toEqual(expectedIds(sort));
+        },
+      );
+
+      it('lists every session exactly once when the page size changes during a walk', async () => {
+        const pages = await walk(
+          source,
+          UsageSessionsSort.SpendDesc,
+          [37, 200],
+        );
+
+        expect(pages.map((page) => page.length)).toEqual([37, 200, 13]);
+        expect(pages.flat()).toEqual(expectedIds(UsageSessionsSort.SpendDesc));
+      });
+    });
+
+    it.each(SORTS)(
+      'gives the same pages on both sources for %s',
+      async (sort) => {
+        expect(await walk('log', sort, [100])).toEqual(
+          await walk('rollup', sort, [100]),
+        );
+      },
+    );
+
+    it.each(['log', 'rollup'] as const)(
+      'lists every session once on the %s when tied ids order differently in UTF-8 and UTF-16',
+      async (source) => {
+        /* Four sessions with one last call and one request each: every key ties. */
+        const ids = ['c/\u{1F4C1}', 'c/\uFB01', 'c/\u{1F4C2}', 'c/\uFB02'];
+        const calls: UsageCall[] = ids.map((id) => ({
+          time: '2026-11-02T09:00:00.000Z',
+          deployment: 'gpt-4o',
+          price: 0.25,
+          session: id,
+          sessionSource: 'chat_id',
+          trace: `${id}-t`,
+        }));
+        analytics.setHandler(sessionsAdasWithCalls(source, calls));
+        const listed: string[] = [];
+        let cursor: UsageSessionsCursor | undefined;
+        do {
+          const result = await service().getUsageSessions(
+            TOKEN,
+            MONTH_SPAN,
+            undefined,
+            { sort: UsageSessionsSort.RequestsDesc, limit: 1, cursor },
+          );
+          listed.push(...(result.sessions ?? []).map((session) => session.id));
+          cursor = decodeSessionsCursor(result.nextCursor);
+        } while (cursor && listed.length < 10);
+
+        expect(listed).toEqual(
+          [...ids].sort((a, b) =>
+            Buffer.compare(Buffer.from(a), Buffer.from(b)),
+          ),
+        );
+      },
+    );
+
+    describe('while calls arrive', () => {
+      it('never lists a session twice in a descending walk on the rollup, and skips one that moved in front', async () => {
+        const order = expectedIds(UsageSessionsSort.LatestDesc);
+        const moved = order[230];
+        const pages = await walk(
+          'rollup',
+          UsageSessionsSort.LatestDesc,
+          [100],
+          (pageIndex) => {
+            if (pageIndex !== 1) return;
+            analytics.setHandler(
+              sessionsAdasWithCalls('rollup', [
+                ...WALK_CALLS,
+                {
+                  time: '2026-11-03T09:59:00.000Z',
+                  deployment: 'gpt-4o',
+                  session: moved,
+                  sessionSource: 'chat_id',
+                  trace: 'late',
+                  price: 0.25,
+                },
+              ]),
+            );
+          },
+        );
+        const listed = pages.flat();
+
+        expect(new Set(listed).size).toBe(listed.length);
+        expect(listed).not.toContain(moved);
+        expect(listed).toHaveLength(SESSION_COUNT - 1);
+
+        const fresh = await service().getUsageSessions(
+          TOKEN,
+          MONTH_SPAN,
+          undefined,
+          { sort: UsageSessionsSort.LatestDesc },
+        );
+        expect(fresh.sessions?.[0].id).toBe(moved);
+      });
+
+      it.each([
+        [UsageSessionsSort.LatestAsc, true],
+        [UsageSessionsSort.SpendAsc, true],
+        [UsageSessionsSort.RequestsDesc, false],
+      ])(
+        "stays available on the rollup in %s when a session gets a call after the first page's end",
+        async (sort, isListed) => {
+          const order = expectedIds(sort);
+          const moved = order[150];
+          const pages = await walk('rollup', sort, [100], (pageIndex) => {
+            if (pageIndex !== 1) return;
+            vi.setSystemTime(new Date(NOW.getTime() + 5 * 60 * 1000));
+            analytics.setHandler(
+              sessionsAdasWithCalls('rollup', [
+                ...WALK_CALLS,
+                {
+                  time: new Date(NOW.getTime() + 60 * 1000).toISOString(),
+                  deployment: 'gpt-4o',
+                  session: moved,
+                  sessionSource: 'chat_id',
+                  trace: 'after-the-first-page',
+                  price: 1,
+                },
+              ]),
+            );
+          });
+          const listed = pages.flat();
+
+          expect(new Set(listed).size).toBe(listed.length);
+          expect(listed.includes(moved)).toBe(isListed);
+          expect(listed).toHaveLength(SESSION_COUNT - (isListed ? 0 : 1));
+          /* Its key grew, so an ascending walk lists it later than it stood. */
+          if (isListed) expect(listed.indexOf(moved)).toBeGreaterThan(150);
+        },
+      );
+
+      it("counts on the log only the rows before the first page's end", async () => {
+        const order = expectedIds(UsageSessionsSort.RequestsDesc);
+        const [listed, unlisted] = [order[0], order[240]];
+        const later = (session: string, call: number): UsageCall => ({
+          time: new Date(NOW.getTime() + call * 1000).toISOString(),
+          deployment: 'gpt-4o',
+          session,
+          sessionSource: 'chat_id',
+          trace: `${session}-later-${call}`,
+          price: 0.25,
+        });
+        const pages = await walk(
+          'log',
+          UsageSessionsSort.RequestsDesc,
+          [100],
+          (pageIndex) => {
+            if (pageIndex !== 1) return;
+            vi.setSystemTime(new Date(NOW.getTime() + 5 * 60 * 1000));
+            analytics.setHandler(
+              sessionsAdasWithCalls('log', [
+                ...WALK_CALLS,
+                ...[1, 2, 3, 4, 5].flatMap((call) => [
+                  later(listed, call),
+                  later(unlisted, call),
+                ]),
+              ]),
+            );
+          },
+        );
+
+        expect(pages.flat()).toEqual(order);
       });
     });
   });

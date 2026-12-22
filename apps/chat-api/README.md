@@ -1995,8 +1995,13 @@ tool calls through DIAL in the window that carried its session id (`event_kind =
 count drops `mcpCalls` and logs one `warn`; the list stays available. A schema that hides a column of an optional
 field drops that field from every session and logs one `warn` naming each missing column once.
 
-At most the 100 latest sessions are listed (by `lastRequestAt`, then `id`), and `truncated` says whether more exist;
-there is no search or offset. `totals` (`sessions`, `turns`, `requests`, `spend`) and the zero-filled `daily`
+`sort` orders the sessions of the whole window before the page is cut: `latest_desc` (by `lastRequestAt`, the default),
+`latest_asc`, `spend_desc`, `spend_asc`, `requests_desc` or `requests_asc`. Sessions with equal keys are ordered by `id`,
+ascending, in every sort, and a session without a priced call ranks with spend `0`. At most `limit` sessions are listed
+(1 to 200, 100 by default), and `truncated` says whether more exist after them. A `limit` outside that range or an
+unknown `sort` is a `400` before any ADAS call. There is no duration sort, because ADAS cannot subtract two timestamps
+(the BFF adds up the day spans of `durationMs` itself), and no title search, because neither the usage log nor the
+rollup holds a session title: the title belongs to the client. `totals` (`sessions`, `turns`, `requests`, `spend`) and the zero-filled `daily`
 (distinct sessions per UTC date) always cover every session. Each `daily` entry also has `durationMs`, the time in
 sessions that date: for each session counted on that date, the milliseconds from its first to its last counted request
 on that date, pauses included, summed over those sessions. It counts the same rows as `sessions`, covers unlisted
@@ -2005,6 +2010,26 @@ counted rows that have no session id: calls from clients that send none, model c
 coding-agent session (DIAL Core passes only `X-CONVERSATION-ID` on to the calls an application makes, not the harness
 headers), and rows ingested in the last minute or so, which the enrichment has not reached yet. On an installation
 without `pricing` and spending budgets no successful call has a price or a budget outcome, so only failed calls count.
+
+**Paging.** A truncated page carries `nextCursor`. Send it back as `cursor`, with the same `period` or `date`, budget and
+`sort`, to read the page after it; `limit` may change between pages. Keep following `nextCursor` until a page has none,
+and the walk reaches every session of a window that no longer changes (see below for one that does). The cursor is opaque base64url and holds no authority: it names the
+last listed session (its sort key and id), the source and optional fields of the first page, and the first page's
+window end. Every later page reads `[from, that end)`, so its `period.to` is the first page's. A later page leaves out
+`totals`, `withoutSession` and `daily`, which the first page returned once for the whole window. It reads no schema
+and costs one ADAS query, or two when the first page read the MCP count (one for the page's `mcpCalls`), behind the
+same limit of four in flight. The next page is found by a `having` condition on the sort key and the session id (a
+keyset), never by an offset, so new sessions do not move the others between pages, and a session the sort places
+before the cursor is never listed again. A cursor sent with another `period` or `date`, budget or `sort`, or after the
+week or month has rolled over, is a `400`, as is a malformed one, before any ADAS call. The cursor can be decoded: it
+holds only one of the caller's own session ids and its key, which the previous response already held. It is never
+logged. While calls still arrive, a walk on the log reads only rows before the first page's end; on the rollup the
+current day's row keeps growing (it cannot be cut inside a day), so a later page can count a session's calls after
+`period.to`, and a session active after the first page can move: in
+a descending sort it moves in front of the cursor and is not listed again in that walk, and in an ascending sort it can
+be listed twice. Clients key sessions by `id`, and read the first page again when a walk must be complete. A page
+has no `nextCursor`, though `truncated` is `true`, when the cursor would exceed 8192 characters, which takes a session id
+of about 6000 bytes of UTF-8 (fewer where JSON escapes a character); one `warn` says so.
 
 **Two sources.** A request first reads the caller's schema of the recommended catalog's `user_sessions_daily` (prerequisite
 12). When it lists the request's columns, every figure comes from that rollup; otherwise from `dial_usage_log` as below,
@@ -2050,7 +2075,7 @@ runs from that date's 00:00:00.000Z to the next midnight, or to the request time
 `period=today`). A session is listed when it has a counted row that date, and every figure is that date's only: each
 session's first and latest request, turns, requests, spend, token sums and MCP calls, the totals, `withoutSession` and
 the single `daily` entry. So, unless `truncated` is `true`, the listed sessions add up to `totals`, and `durationMs`
-is the sum of their `lastRequestAt − firstRequestAt`. The 100-session page and `truncated` apply as for a period. The
+is the sum of their `lastRequestAt − firstRequestAt`. `sort`, `limit`, `truncated` and paging apply as for a period. The
 queries are the period's with the date's bounds, so a date needs at most one day-bounds range and seven ADAS requests;
 a date with 1000 or more sessions answers `unavailable`, as it does in a period. The body echoes the window as
 `period: { date, from, to }` instead of `{ name, from, to }`.

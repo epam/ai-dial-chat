@@ -12,7 +12,12 @@ import {
 } from '../../dial/tests/fake-analytics.server';
 import type { UsageQuery } from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
-import { UsageSessionsService } from '../usage-sessions.service';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
+import { decodeSessionsCursor } from '../usage-sessions-cursor';
+import {
+  type UsageSessionsPaging,
+  UsageSessionsService,
+} from '../usage-sessions.service';
 import {
   LOG_SCHEMA_PATH,
   NOW,
@@ -86,12 +91,17 @@ describe('UsageSessionsService on the sessions rollup', () => {
     ReturnType<typeof vi.spyOn>
   >;
 
-  const sessions = () =>
+  const sessions = (paging?: UsageSessionsPaging) =>
     new UsageSessionsService(
       new DialAnalyticsClientService(
         new ConfigService<EnvironmentVariables>({ ANALYTICS_TIMEOUT_MS: 1000 }),
       ),
-    ).getUsageSessions(TOKEN, { period: UsageHistoryPeriod.Month });
+    ).getUsageSessions(
+      TOKEN,
+      { period: UsageHistoryPeriod.Month },
+      undefined,
+      paging,
+    );
 
   const rollupAdas = sessionsAdasWithCalls('rollup', CALLS);
 
@@ -419,6 +429,71 @@ describe('UsageSessionsService on the sessions rollup', () => {
       expect(result).toEqual({ available: false, reason: 'unavailable' });
       expect(docs().filter((doc) => doc === 'bounds')).toHaveLength(1);
       expect(lines('error').join()).toContain('1000 (day, session) pairs');
+    });
+  });
+
+  describe('sort and page size', () => {
+    it('lists the sessions of the month in the requested sort over the whole window', async () => {
+      const result = await sessions({ sort: UsageSessionsSort.SpendDesc });
+
+      expect(result.sessions?.map((session) => session.id)).toEqual(['b', 'a']);
+      expect(result.truncated).toBe(false);
+    });
+
+    it('cuts a smaller page after sorting and still reads the totals of every session', async () => {
+      const result = await sessions({
+        sort: UsageSessionsSort.LatestAsc,
+        limit: 1,
+      });
+
+      expect(result.sessions?.map((session) => session.id)).toEqual(['a']);
+      expect(result.truncated).toBe(true);
+      expect(result.totals?.sessions).toBe(2);
+      const mcp = queries().find(
+        (request) => rollupDocOf(request.body) === 'mcp',
+      );
+      expect((mcp?.body as UsageQuery).page.limit).toBe(1);
+    });
+  });
+
+  describe('later pages', () => {
+    it('reads the next page from the rollup alone: the page and its MCP sum, no schema read', async () => {
+      const first = await sessions({ limit: 1 });
+      const cursor = decodeSessionsCursor(first.nextCursor);
+      const before = analytics.requests.length;
+
+      const later = await sessions({ limit: 1, cursor });
+
+      const laterRequests = analytics.requests.slice(before);
+      expect(first.sessions?.map((session) => session.id)).toEqual(['b']);
+      expect(cursor).toMatchObject({ source: 'rollup', id: 'b', mcp: true });
+      expect(laterRequests.map((request) => request.path)).toEqual([
+        QUERY_PATH,
+        QUERY_PATH,
+      ]);
+      expect(laterRequests.map((request) => rollupDocOf(request.body))).toEqual(
+        ['page', 'mcp'],
+      );
+      expect(
+        laterRequests.map((request) => (request.body as UsageQuery).entity),
+      ).toEqual(['user_sessions_daily', 'user_sessions_daily']);
+      expect(
+        later.sessions?.map((session) => [session.id, session.mcpCalls]),
+      ).toEqual([['a', 0]]);
+      expect(later.truncated).toBe(false);
+      expect(later).not.toHaveProperty('nextCursor');
+      expect(later).not.toHaveProperty('totals');
+      expect(later).not.toHaveProperty('daily');
+    });
+
+    it('keeps the token sums of the first page on the next one', async () => {
+      const first = await sessions({ limit: 1 });
+      const later = await sessions({
+        limit: 1,
+        cursor: decodeSessionsCursor(first.nextCursor),
+      });
+
+      expect(later.sessions?.[0]).toMatchObject({ id: 'a', promptTokens: 100 });
     });
   });
 });

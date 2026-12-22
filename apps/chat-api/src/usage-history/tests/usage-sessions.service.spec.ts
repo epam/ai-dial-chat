@@ -11,8 +11,19 @@ import {
   refusedAnalyticsUrl,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
-import type { UsageBudgetRequest } from '../queries/usage-history.queries';
+import type {
+  UsageBudgetRequest,
+  UsageQuery,
+} from '../queries/usage-history.queries';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsSort } from '../types/usage-sessions-sort';
+import { UsageSessionsSource } from '../types/usage-sessions-source';
+import { resolveUsageWindow } from '../usage-period';
+import {
+  decodeSessionsCursor,
+  sessionsCursorScope,
+  type UsageSessionsCursor,
+} from '../usage-sessions-cursor';
 import { UsageSessionsService } from '../usage-sessions.service';
 
 const TOKEN = 'session-token-for-sessions';
@@ -1399,6 +1410,332 @@ describe('UsageSessionsService', () => {
           expect(body).toContain('"policies/company/pro"');
         }
       }
+    });
+  });
+
+  describe('sort and page size', () => {
+    const pageOf = (): UsageQuery => {
+      const page = executed(analytics).find(
+        (request) => docOf(request.body) === 'page',
+      );
+      if (!page) throw new Error('No page query was sent');
+      return page.body as UsageQuery;
+    };
+
+    it('sends the page in the requested sort and size, and the MCP count for that size', async () => {
+      const result = await service.getUsageSessions(
+        TOKEN,
+        { period: UsageHistoryPeriod.Month },
+        undefined,
+        { sort: UsageSessionsSort.SpendDesc, limit: 50 },
+      );
+
+      expect(result.available).toBe(true);
+      expect(pageOf().sort).toEqual([
+        { field: 'usage_spend_rank', dir: 'desc' },
+        { field: 'usage_session_id', dir: 'asc' },
+      ]);
+      expect(pageOf().page).toEqual({ type: 'offset', offset: 0, limit: 51 });
+      const mcp = executed(analytics).find(
+        (request) => docOf(request.body) === 'mcp',
+      );
+      expect((mcp?.body as UsageQuery).page.limit).toBe(50);
+    });
+
+    it('sends the latest-first page of 100 sessions without paging inputs', async () => {
+      await sessions();
+
+      expect(pageOf().sort).toEqual([
+        { field: 'usage_latest_request_rank', dir: 'desc' },
+        { field: 'usage_session_id', dir: 'asc' },
+      ]);
+      expect(pageOf().page.limit).toBe(101);
+    });
+  });
+
+  describe('later pages on the log', () => {
+    const WEEK_SPAN = { period: UsageHistoryPeriod.Week };
+    /* A first page read a minute before NOW, latest first, with the MCP count. */
+    const FIRST_PAGE_END = new Date(NOW.getTime() - 60 * 1000);
+    const cursorOf = (
+      overrides: Partial<UsageSessionsCursor> = {},
+    ): UsageSessionsCursor => ({
+      scope: sessionsCursorScope({
+        span: WEEK_SPAN,
+        from: resolveUsageWindow(UsageHistoryPeriod.Week, NOW).from,
+        sort: UsageSessionsSort.LatestDesc,
+      }),
+      to: FIRST_PAGE_END.getTime(),
+      source: UsageSessionsSource.Log,
+      tokens: true,
+      mcp: true,
+      key: '2026-12-02 09:59:00.000',
+      id: 'previous-session',
+      ...overrides,
+    });
+    const laterPage = (cursor = cursorOf(), limit?: number) =>
+      service.getUsageSessions(TOKEN, WEEK_SPAN, undefined, {
+        cursor,
+        limit,
+      });
+    const docs = () =>
+      executed(analytics).map((request) => docOf(request.body));
+
+    /* The example session ends at 09:58:41, before the first page's end. */
+    it('reads the page after the cursor and its MCP count, with no schema, totals, daily or bounds read', async () => {
+      const result = await laterPage();
+
+      expect(analytics.requests.map((request) => request.path)).toEqual([
+        QUERY_PATH,
+        QUERY_PATH,
+      ]);
+      expect(docs()).toEqual(['page', 'mcp']);
+      expect(result).toEqual({
+        available: true,
+        period: {
+          name: 'week',
+          from: '2026-11-30T00:00:00.000Z',
+          to: FIRST_PAGE_END.toISOString(),
+        },
+        currency: 'USD',
+        sessions: [
+          expect.objectContaining({
+            id: SESSION_ID,
+            promptTokens: 2840000,
+            mcpCalls: 14,
+          }),
+        ],
+        truncated: false,
+      });
+    });
+
+    it("sends the keyset and the first page's window end in the page document", async () => {
+      await laterPage();
+
+      const page = executed(analytics)[0].body as UsageQuery;
+      expect(page.entity).toBe('dial_usage_log');
+      expect(JSON.stringify(page.having)).toContain(
+        '"value":"2026-12-02 09:59:00.000"',
+      );
+      expect(JSON.stringify(page.having)).toContain(
+        '"value":"previous-session"',
+      );
+      expect(JSON.stringify(page.filter)).toContain(
+        `"value":"${FIRST_PAGE_END.getTime()}"`,
+      );
+      expect(page.select.some(({ as }) => as === 'usage_prompt_tokens')).toBe(
+        true,
+      );
+    });
+
+    it('makes exactly one call when the first page read no MCP count, and keeps its fields', async () => {
+      const result = await laterPage(cursorOf({ mcp: false, tokens: false }));
+
+      expect(docs()).toEqual(['page']);
+      expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
+      expect(result.sessions?.[0]).not.toHaveProperty('promptTokens');
+    });
+
+    it('gives the next cursor when more sessions follow, and none on the last page', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            page: rows(
+              ...['b', 'a'].map((id) => ({
+                ...(EXAMPLE.page.body as { rows: object[] }).rows[0],
+                usage_session_id: id,
+              })),
+            ),
+            mcp: rows(),
+          },
+        }),
+      );
+
+      const result = await laterPage(cursorOf(), 1);
+
+      expect(result.truncated).toBe(true);
+      expect(decodeSessionsCursor(result.nextCursor)).toEqual(
+        cursorOf({ key: '2026-12-02 09:58:41.007', id: 'a' }),
+      );
+    });
+
+    it('reads a 400 to the page as unavailable, not forbidden', async () => {
+      analytics.setHandler(adas({ queries: { page: { status: 400 } } }));
+
+      await expect(laterPage()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+      expect(logs.error).toHaveBeenCalledOnce();
+      expect(logged()).toContain('(week page)');
+    });
+
+    it('reads a 404 to the page as forbidden', async () => {
+      analytics.setHandler(adas({ queries: { page: { status: 404 } } }));
+
+      await expect(laterPage()).resolves.toEqual({
+        available: false,
+        reason: 'forbidden',
+      });
+    });
+
+    it('drops only the MCP calls when their count fails', async () => {
+      analytics.setHandler(adas({ queries: { mcp: { status: 503 } } }));
+
+      const result = await laterPage();
+
+      expect(result.available).toBe(true);
+      expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
+      expect(
+        logs.warn.mock.calls.filter(([line]: unknown[]) =>
+          String(line).includes('MCP calls omitted'),
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('sends no MCP count after an empty rest of the window', async () => {
+      analytics.setHandler(adas({ queries: { page: rows() } }));
+
+      const result = await laterPage();
+
+      expect(docs()).toEqual(['page']);
+      expect(result).toMatchObject({ sessions: [], truncated: false });
+      expect(result).not.toHaveProperty('nextCursor');
+    });
+
+    it('logs one debug line without the cursor, its key or any session id', async () => {
+      await laterPage();
+
+      const line = logged();
+      expect(line).toContain(
+        'dial_usage_log, sorted by latest_desc, 100 per page',
+      );
+      expect(line).not.toContain('previous-session');
+      expect(line).not.toContain('09:59:00');
+      expect(line).not.toContain(SESSION_ID);
+    });
+
+    it.each<[string, Partial<UsageSessionsCursor>, object]>([
+      ['another sort', {}, { sort: UsageSessionsSort.SpendDesc }],
+      ['another budget', {}, { budget: { budget: 'engineering/alice' } }],
+    ])(
+      'refuses a cursor of %s with a 400 before any ADAS call',
+      async (_label, cursorChange, requestChange) => {
+        const { budget, ...paging } = requestChange as {
+          budget?: UsageBudgetRequest;
+        };
+        await expect(
+          service.getUsageSessions(TOKEN, WEEK_SPAN, budget, {
+            cursor: cursorOf(cursorChange),
+            ...paging,
+          }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: {
+            message: ['cursor belongs to another window, budget or sort'],
+          },
+        });
+        expect(analytics.requests).toEqual([]);
+      },
+    );
+
+    it("reads up to the request instant when the cursor's window end is a little ahead of this clock", async () => {
+      const result = await laterPage(cursorOf({ to: NOW.getTime() + 2000 }));
+
+      expect(result.available).toBe(true);
+      expect(result.period?.to).toBe(NOW.toISOString());
+    });
+
+    it('refuses a foreign cursor before the configuration check', async () => {
+      vi.stubEnv('ANALYTICS_URL', '');
+      const unconfigured = buildService();
+
+      await expect(
+        unconfigured.getUsageSessions(
+          TOKEN,
+          { period: UsageHistoryPeriod.Month },
+          undefined,
+          {
+            cursor: cursorOf(),
+          },
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+    });
+  });
+
+  describe('the first page cursor', () => {
+    it('names the last listed session, the source and the optional fields when the page is truncated', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            page: rows(
+              ...['b', 'a'].map((id) => ({
+                ...(EXAMPLE.page.body as { rows: object[] }).rows[0],
+                usage_session_id: id,
+              })),
+            ),
+          },
+        }),
+      );
+
+      const result = await service.getUsageSessions(
+        TOKEN,
+        { period: UsageHistoryPeriod.Week },
+        undefined,
+        { limit: 1 },
+      );
+
+      expect(result.truncated).toBe(true);
+      expect(decodeSessionsCursor(result.nextCursor)).toEqual({
+        scope: sessionsCursorScope({
+          span: { period: UsageHistoryPeriod.Week },
+          from: new Date('2026-11-30T00:00:00.000Z'),
+          sort: UsageSessionsSort.LatestDesc,
+        }),
+        to: NOW.getTime(),
+        source: UsageSessionsSource.Log,
+        tokens: true,
+        mcp: true,
+        key: '2026-12-02 09:58:41.007',
+        id: 'a',
+      });
+    });
+
+    it('leaves the cursor out, with one warn naming no id, when the last session id is too long for one', async () => {
+      /* Over 6000 bytes of UTF-8: its cursor would pass 8192 characters. */
+      const longId = 'x'.repeat(7000);
+      analytics.setHandler(
+        adas({
+          queries: {
+            page: rows(
+              ...[longId, 'y'].map((id) => ({
+                ...(EXAMPLE.page.body as { rows: object[] }).rows[0],
+                usage_session_id: id,
+              })),
+            ),
+            mcp: rows(),
+          },
+        }),
+      );
+
+      const result = await service.getUsageSessions(
+        TOKEN,
+        { period: UsageHistoryPeriod.Week },
+        undefined,
+        { limit: 1 },
+      );
+
+      expect(result.truncated).toBe(true);
+      expect(result).not.toHaveProperty('nextCursor');
+      const omitted = logs.warn.mock.calls.filter(([line]: unknown[]) =>
+        String(line).includes('nextCursor omitted'),
+      );
+      expect(omitted).toHaveLength(1);
+      expect(logged()).not.toContain(longId);
+    });
+
+    it('gives no cursor to a page that holds every session', async () => {
+      expect(await sessions()).not.toHaveProperty('nextCursor');
     });
   });
 });
