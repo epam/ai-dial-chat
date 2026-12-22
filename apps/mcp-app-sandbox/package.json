@@ -136,7 +136,7 @@
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
-    "helmet": "^8.3.1",
+    "helmet": "^9.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
     "tslib": "^2.9.1"

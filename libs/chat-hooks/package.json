@@ -165,7 +165,7 @@
     "@epam/ai-dial-chat-api-client": "*",
     "dompurify": "3.5.2",
     "fflate": "^0.8.4",
-    "lru-cache": "^10.4.3",
+    "lru-cache": "^11.6.6",
     "mime-types": "^3.0.2",
     "yaml": "^2.9.1"
   },
