@@ -1,10 +1,14 @@
-/* The catalog renders the publish flow, so its documented stylesheet includes
- * the CSS Modules of its publish-panel dependency. */
+/*
+ * The catalog renders the publish flow, so its documented stylesheet includes
+ * the CSS Modules of its publish-panel dependency.
+ */
 import '@epam/ai-dial-publish-panel/styles.css';
 
-// Headless catalog enums and catalog-item-mapping functions — see
-// `./entry-points/mapping.ts`; import `@epam/ai-dial-catalog/mapping`
-// directly to avoid resolving the catalog/publish-panel UI.
+/*
+ * Headless catalog enums and catalog-item-mapping functions — see
+ * `./entry-points/mapping.ts`; import `@epam/ai-dial-catalog/mapping`
+ * directly to avoid resolving the catalog/publish-panel UI.
+ */
 export * from './entry-points/mapping';
 
 // Types
@@ -201,9 +205,11 @@ export type { ContentTabProps } from './components/Details/TabsContent/Content';
 export { LimitsTab } from './components/Details/TabsContent/Limits/Limits';
 export type { LimitsTabColors, LimitsTabProps } from './models/limits-props';
 
-// The remaining details tabs, for hosts that render a catalog item's details
-// in their own surface instead of `DetailsPanel`. Public names follow the
-// `ContentTab`/`LimitsTab` convention; the internal components keep theirs.
+/*
+ * The remaining details tabs, for hosts that render a catalog item's details
+ * in their own surface instead of `DetailsPanel`. Public names follow the
+ * `ContentTab`/`LimitsTab` convention; the internal components keep theirs.
+ */
 export { AboutTab } from './components/Details/TabsContent/About';
 export type { AboutTabProps } from './components/Details/TabsContent/About';
 export { Overview as OverviewTab } from './components/Details/TabsContent/Overview';
@@ -213,9 +219,11 @@ export type { PricingProps as PricingTabProps } from './components/Details/TabsC
 export { Tools as ToolsTab } from './components/Details/TabsContent/Tools/Tools';
 export type { ToolsProps as ToolsTabProps } from './components/Details/TabsContent/Tools/Tools';
 
-// The Connect tab, the details header and the toolset credentials views, for
-// the same hosts. `ApiTab` follows the tab naming; `DetailsHeader` avoids a
-// bare `Header` at the package root.
+/*
+ * The Connect tab, the details header and the toolset credentials views, for
+ * the same hosts. `ApiTab` follows the tab naming; `DetailsHeader` avoids a
+ * bare `Header` at the package root.
+ */
 export { ApiDetails as ApiTab } from './components/Details/ApiDetails';
 export type { ApiDetailsProps as ApiTabProps } from './components/Details/ApiDetails';
 export { Header as DetailsHeader } from './components/Details/Header/Header';

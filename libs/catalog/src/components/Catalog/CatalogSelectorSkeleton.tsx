@@ -63,8 +63,10 @@ export const CatalogSelectorSkeleton: FC<CatalogSelectorSkeletonProps> = ({
   const loadingLabel = labels?.loadingLabel ?? 'Loading catalog';
   const favoritesTitle = labels?.favoritesTitle ?? 'Your favorites';
 
-  /* The rows mirror the selector-mode `Catalog` (no page heading or Create
-     button) while it loads, so nothing moves when it takes over. */
+  /*
+   * The rows mirror the selector-mode `Catalog` (no page heading or Create
+   * button) while it loads, so nothing moves when it takes over.
+   */
   return (
     <div className={mergeClasses(CATALOG_ROOT_LAYOUT_CLASS, styles.root)}>
       <div className={CATALOG_SCROLL_BODY_CLASS}>

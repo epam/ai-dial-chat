@@ -112,8 +112,10 @@ export const useCelebrationPacks = ({
   /* Read during render to build loaders, so state rather than a ref. */
   const [animationCache] = useState(() => new Map<string, unknown>());
 
-  /* Rebuilt from primitives, so a new policy object with the same content
-     neither refetches nor recomposes. Scene IDs are kebab-case, never commas. */
+  /*
+   * Rebuilt from primitives, so a new policy object with the same content
+   * neither refetches nor recomposes. Scene IDs are kebab-case, never commas.
+   */
   const draft = resolveCelebrationPackPlan(
     Object.keys(compiledEvents),
     activeEventId,
@@ -133,8 +135,10 @@ export const useCelebrationPacks = ({
         : null,
     [planTarget, planEventId, planSceneIds],
   );
-  /* Primitive parts, so a new binding object with the same pack neither
-     refetches nor recomposes. */
+  /*
+   * Primitive parts, so a new binding object with the same pack neither
+   * refetches nor recomposes.
+   */
   const bindingPackId = themePackRef?.packId;
   const bindingVersion = themePackRef?.version;
   const bindingKey =
@@ -181,8 +185,10 @@ export const useCelebrationPacks = ({
         try {
           pack = await loadPack(ref);
         } catch (error) {
-          /* A bound version that fails to load falls through to the index
-             default once; any other failure means bundled. */
+          /*
+           * A bound version that fails to load falls through to the index
+           * default once; any other failure means bundled.
+           */
           const isDifferentDefault =
             fallback != null &&
             ref === binding &&
@@ -226,8 +232,10 @@ export const useCelebrationPacks = ({
           const scenes = descriptor.scenes.map((scene) =>
             packs.createCelebrationSceneFromDescriptor(scene, loaders, context),
           );
-          /* Bundled IDs are replacements. Additional IDs use the compiled
-             event's secret routing, or its click pool by default. */
+          /*
+           * Bundled IDs are replacements. Additional IDs use the compiled
+           * event's secret routing, or its click pool by default.
+           */
           return packs.addCelebrationScenes(
             packs.replaceCelebrationScenes(bundled, scenes),
             scenes,

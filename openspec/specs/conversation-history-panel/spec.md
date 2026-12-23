@@ -976,7 +976,7 @@ While titles are pending, the panel SHALL distinguish a provisional empty search
 
 ### Requirement: Hovering a row's actions trigger keeps the row highlight
 
-The ⋮ trigger of a conversation or project row is a sibling of the row's button, so the highlight SHALL follow the row (`li`), not the button. See all rows have no actions trigger. While the pointer is over a trigger:
+The ⋮ trigger of a conversation or project row is a sibling of the row's button, so the highlight SHALL follow the row (`li`), not the button. Project preview footers have no actions trigger. While the pointer is over a trigger:
 
 - the row keeps the hover highlight (`--cp-item-hover`), except an active row or a row whose menu is open, which keep their active highlight (`--cp-item-active`);
 - the trigger itself gets a round background (`--cp-trigger-bg`) and the accent icon color (`--cp-trigger-icon`), the same look it has while its menu is open.
@@ -1016,208 +1016,140 @@ Hidden/collapsed/filtered-out conversations and older scheduled runs SHALL remai
 
 ### Requirement: The Pinned section renders host-supplied project trees
 
-`ConversationList` and `ConversationListSection` SHALL accept an optional `pinnedProjects?: PinnedProjects` prop. `ConversationListSection` forwards it. `@epam/ai-dial-conversation-panel` SHALL export these types (`libs/conversation-panel/src/models/pinned-projects.ts`):
+`PinnedProjectGroup` in `libs/conversation-panel/src/models/pinned-projects.ts`
+SHALL describe a project with `id`, `name`, optional `href` and `source`,
+its full `conversations: ConversationItem[]`, optional `isExpanded` and
+optional `groupLimit: ConversationGroupLimit`. `PinnedProjects` SHALL hold
+ordered `projects`, `onSelectProject`, `onSelectConversation` and optional
+`onToggleProject`, `getActions`, `onActionMenuOpen`, `activeProjectId`,
+`isLoading`, `loadingCount` and `conversationRowVariant`.
 
-```ts
-/** A pinned project and the chats the host chose to list under it. */
-interface PinnedProjectGroup {
-  /** Stable unique id. */
-  id: string;
-  /** Display name. */
-  name: string;
-  /** Browser-navigable URL of the project; when set, middle-click opens it in a new tab. */
-  href?: string;
-  /** Origin tab the project belongs to, for the Origin filter. Defaults to `FilterTab.MyChats`. */
-  source?: FilterTab;
-  /** The chats listed under the project, in display order. */
-  conversations: ConversationItem[];
-  /** Renders a See all row after `conversations`. */
-  hasMore: boolean;
-}
+The list SHALL render visible project trees before pinned conversations, in
+host order, without fetching or sorting. Each tree contains:
 
-/** The project trees of the Pinned section and their callbacks. */
-interface PinnedProjects {
-  /** Projects in display order, rendered before the pinned conversations. */
-  projects: PinnedProjectGroup[];
-  /** Called when a project row is activated. */
-  onSelectProject: (projectId: string) => void;
-  /** Called when a nested chat row is activated. */
-  onSelectConversation: (conversationId: string, projectId: string) => void;
-  /** Called when a See all row is activated. */
-  onSeeAll: (projectId: string) => void;
-  /** Builds the ⋮ actions of a project row; no trigger renders when absent or empty. */
-  getActions?: (project: PinnedProjectGroup) => DropdownItem[];
-  /** Called when the ⋮ menu of a project row opens; receives the trigger button. */
-  onActionMenuOpen?: (
-    project: PinnedProjectGroup,
-    trigger: HTMLButtonElement,
-  ) => void;
-  /** Id of the project the host currently shows; its row gets `aria-current="page"`. */
-  activeProjectId?: string;
-  /** Presentation of the chats nested under a project. Defaults to `ConversationRowVariant.Indicator`. */
-  conversationRowVariant?: ConversationRowVariant;
-}
-```
+1. A project link with its briefcase icon, highlighted name and optional
+   actions menu. Only this row has project actions.
+2. Nested chat links in display order, using `ConversationRowVariant.Indicator`
+   by default or `Avatar` when requested. They expose active and unread state
+   but have no actions or drag-and-drop.
+3. A shared `GroupFooter` when its `groupLimit` requires a preview toggle.
+   It calls only `groupLimit.onToggle`, never project navigation.
 
-**Rendering.** The lib SHALL NOT trim, sort or fetch: it renders exactly what the host passes. With `pinnedProjects` present, the Pinned group SHALL render each visible project, in order, before the pinned conversations, as these rows:
+The same `applyGroupLimit` behavior as regular chats SHALL apply: a limited
+project shows its first `limit` chats and preserves the active chat beyond
+the cap in display order. Search ignores the cap and hides the footer; clearing
+search restores the host's limit state. No footer renders when the list fits
+its limit, a limit is invalid or every hidden chat is already kept as active.
+Without `groupLimit`, every conversation renders and no footer is present.
+Ordinary group caps SHALL NOT cut project trees; each project's own cap is
+independent.
 
-1. **Project row.** It has the project icon (default Tabler `IconBriefcase`, 16px glyph in the 24px slot, `aria-hidden`, `DIAL_KIT_ICON_STROKE`, in the `textSecondary` color), the name truncated through `Highlight`, and the ⋮ trigger when `getActions` returns items.
-2. **One nested row per conversation.** By default it is an `Indicator` row (status point, title, `aria-current` when it matches `activeConversationId`) without a ⋮ trigger. With `conversationRowVariant: ConversationRowVariant.Avatar` it is the panel's own `Avatar` row instead — the deployment avatar or `leadingIcon`, the title, and the trailing unread dot — still without a ⋮ trigger or drag, and with the same indent and guide line.
-3. **A See all row, when `hasMore` is set.** Its visible text is `labels.seeAllLabel` (default `'See all'`) in the `textSecondary` color, and its accessible name is `labels.seeAllAriaLabel(name)` (default `` `See all chats in ${name}` ``). It SHALL be navigation-only: activating it calls `onSeeAll(project.id)`, and it SHALL NOT render an actions trigger or menu even when `getActions` returns project actions. `getActions` and `onActionMenuOpen` apply only to the project row.
+The footer SHALL use the regular Show more / Show less labels, chevrons,
+button styling and gradient fade. The fade is absent when expanded or when
+the last shown chat is active. Keyboard activation SHALL retain focus on the
+footer when the virtual list changes its position. Pointer toggles SHALL keep
+the existing regular-footer focus behavior.
 
-The Pinned header SHALL render when the section has at least one visible project or pinned conversation. Collapsing it hides the project rows too.
+Project, nested and footer rows SHALL retain the existing heights: 32px content
+with 2px gaps, or `ITEM_ROW_HEIGHT` for nested Avatar chats. Nested rows and
+footers retain the 28px logical indent and guide line at the project icon's
+20px center. The guide line uses `colors.projectGuideLine`; existing color and
+typography props continue to apply. The first and last guide segments retain
+their 5px insets. The briefcase is decorative and not mirrored.
 
-**Layout**, per the Figma frame "Chat - Project - See all" (`ao2NXcmfF23QrZigbiHC8M`, node `17:14375`):
+Filtering SHALL preserve all conversations when the project name matches,
+otherwise only matching chats. Expansion follows `isExpanded` or the existing
+matching-chat search override. The source filter, `hiddenSources` and task-only
+filter retain their behavior. A list containing only projects is not empty.
+The Pinned header renders when a visible project or pinned conversation exists;
+collapsing it hides the trees too.
 
-- Every row is 32px high with a 2px gap: `INDICATOR_ITEM_ROW_HEIGHT` (34); a nested row in the `Avatar` variant is `ITEM_ROW_HEIGHT` (36).
-- The project row has the same 8px inline padding and 2px icon gap as an `Indicator` row.
-- Nested and See all rows are offset 28px from the list's inline start (`padding-inline-start`). The See all row has no icon slot, so its text starts at the 8px row padding; it is start-aligned (`text-start`), since the kit `Button` centres its content.
-- A 1px vertical guide line is drawn at `inset-inline-start: 20px`, the centre of the project icon. Each nested and See all row draws its segment, so the line is continuous across the virtualized rows. The first segment starts 5px below its row's top, and the last segment (See all, or the last chat when there is none) ends 5px above its row's bottom.
-- Its color is the new `ConversationListColors.projectGuideLine` (`--cp-project-guide-line`, fallback `var(--stroke-tertiary, #e0e6f0)`), set with `buildCssVars` and read in the row's `.module.scss`.
-- Titles use `itemTitleClassName` / `unreadItemTitleClassName`, so no new typography prop is added.
-- The rows are new members of `VirtualRowKind`: `Project = 'project'`, `ProjectConversation = 'project-conversation'` and `ProjectSeeAll = 'project-see-all'`.
+Project links call `onSelectProject(id)`; nested links call the project's
+`onSelectConversation(conversationId, projectId)`, never the regular-chat
+callback. Project, chat and footer rows SHALL NOT be draggable or drop targets.
+Pinned conversations still reorder among themselves and the Pinned header
+remains their only group-level drop zone.
 
-**Search and filters**
+The root keeps `role="list"`; every row is a list item. Project links have
+`aria-level="1"`; nested links and footers have level 2, `aria-posinset` and
+`aria-setsize` counting shown chats plus any footer. Links remain real tab stops,
+not `display: contents`. The footer button exposes `aria-expanded` and
+`aria-controls`. Active project and chat links expose `aria-current="page"`;
+unread nested chats retain the hidden unread label. Focus-visible matches hover.
+RTL uses logical indent and guide properties.
 
-- **Search.** While `searchQuery` is non-empty, a project whose name matches SHALL render with all its conversations and its See all row. Otherwise it renders when at least one conversation title matches, with only the matching conversations and no See all row. A project with no match is hidden. Matches in names and titles are highlighted with `Highlight`.
-- **Origin filter.** A project renders under `FilterTab.All` and under the tab equal to its `source`.
-- **Type filter.** `ConversationTypeFilter.Task` hides every project.
-- **`hiddenSources`.** A project whose `source` is listed there is excluded.
-- **Empty state.** A list whose only rows are projects is not empty.
+Rows SHALL use `VirtualRowKind.Project`, `ProjectConversation` and
+`ProjectFooter` in `libs/conversation-panel/src/types/virtual-row.ts`. The lib
+SHALL receive ids, names, resolved URLs, data, labels and callbacks from the
+host; it knows no route, pin store, feature key or language.
 
-**Drag and drop.** Project, nested and See all rows SHALL NOT be draggable and SHALL NOT be drop targets. Dragging a pinned conversation over them reports no target, and the Pinned header stays the only Pinned drop zone. Pinned conversations still reorder among themselves.
+#### Scenario: Project preview uses the regular footer
 
-**Accessibility**
+- **GIVEN** P holds four chats with a limit of two
+- **WHEN** Show more is activated
+- **THEN** all four render and the button becomes Show less, with no navigation
+- **AND** Show less restores the preview and its shared fade
+- **AND** keyboard focus stays on the relocated footer
 
-- The list keeps `role="list"`. Every row stays a `listitem` with a focusable link, followed by its ⋮ trigger when shown. See all has only its link and no additional menu tab stop.
-- A project row, a nested row and a See all row SHALL each be reachable with Tab through their own `<a>`: the link SHALL NOT be rendered with `display: contents`, which a browser skips when moving focus.
-- Project rows SHALL carry `aria-level="1"`.
-- Nested and See all rows SHALL carry `aria-level="2"`, `aria-setsize` (conversations plus See all) and `aria-posinset`, so assistive technology hears the nesting and position without a roving-focus tree widget.
-- A project row matching `activeProjectId`, and a nested row matching `activeConversationId`, get `aria-current="page"`.
-- The visually hidden `unreadIndicatorLabel` is announced for an unread nested row.
-- Focus-visible styling matches hover on every new row.
+#### Scenario: No preview cap
 
-**RTL.** Indent, padding and guide line use logical properties only (`padding-inline-start`, `inset-inline-start`, `ps-*`). The briefcase icon is symmetric and is not mirrored.
+- **WHEN** P has no `groupLimit`
+- **THEN** all its chats render and no footer is present
 
-**Boundary.** The lib SHALL NOT know about DIAL projects, routes, pins or feature keys. Ids, names, `href` values, origin and `hasMore` come from the host, and behaviour goes through the callbacks.
+#### Scenario: Active chat beyond the preview
 
-#### Scenario: A project with more chats than listed
+- **WHEN** P's active chat lies after its preview cap
+- **THEN** it stays visible in order and is not faded when it closes the shown list
 
-- **WHEN** `pinnedProjects.projects` holds P with 10 conversations and `hasMore: true`
-- **THEN** the Pinned section renders P's row, 10 nested rows at `aria-level="2"` with `aria-setsize="11"`, and a See all row at `aria-posinset="11"`
+#### Scenario: Searching a project
 
-#### Scenario: No See all without more chats
+- **WHEN** the query matches P's name
+- **THEN** filtering retains all its chats without a footer
+- **WHEN** only a chat title matches
+- **THEN** only matching chats remain and no footer is present
 
-- **WHEN** P has `hasMore: false`
-- **THEN** no See all row renders
+#### Scenario: Project actions remain on the project row
 
-#### Scenario: See all is navigation-only even when the project has actions
+- **WHEN** P has project actions and a preview footer
+- **THEN** the actions appear only on P's row, not its chat rows or footer
 
-- **GIVEN** P has `hasMore: true` and `getActions` returns project actions
-- **WHEN** the user hovers, focuses or activates P's See all row
-- **THEN** the See all row has no actions trigger or menu, activation calls `onSeeAll(P)` once, and P's own row retains its actions menu
+#### Scenario: Nested rows retain semantics and RTL layout
 
-#### Scenario: Activating rows
-
-- **WHEN** the user activates P's row, a nested chat C and P's See all row in turn
-- **THEN** `onSelectProject(P)`, `onSelectConversation(C, P)` and `onSeeAll(P)` are called in that order, and `onSelectConversation` of the list is not called
-
-#### Scenario: Searching nested chats
-
-- **GIVEN** P is named "Support" and has chats "Weekly summary" and "Billing reply"
-- **WHEN** the query is "billing"
-- **THEN** P's row and only "Billing reply" render, with "Billing" highlighted, and no See all row renders
-
-#### Scenario: Searching by project name
-
-- **WHEN** the query is "supp"
-- **THEN** P's row renders highlighted with all its listed chats and its See all row
-
-#### Scenario: Task filter
-
-- **WHEN** the Type filter is `Task`
-- **THEN** no project row renders
-
-#### Scenario: Nested rows are not draggable
-
-- **WHEN** the user starts dragging a nested chat row
-- **THEN** no drag starts, and `onMoveConversation` is never called for it
-
-#### Scenario: RTL guide line
-
-- **WHEN** the list renders under `dir="rtl"`
-- **THEN** the nested rows are indented from the right edge, and the guide line sits 20px from the right edge
-
-#### Scenario: No pinned projects
-
-- **WHEN** `pinnedProjects` is absent
-- **THEN** the list renders the same rows as before this change, with no project, nested or See all row
-
-#### Scenario: Nested chats in the Avatar variant
-
-- **WHEN** `pinnedProjects.conversationRowVariant` is `ConversationRowVariant.Avatar`
-- **THEN** each nested chat renders as an `Avatar` row (avatar first, unread dot last) at `ITEM_ROW_HEIGHT`, while the project and See all rows keep `INDICATOR_ITEM_ROW_HEIGHT`
+- **WHEN** the tree renders under `dir="rtl"`
+- **THEN** nested chat and footer rows retain level 2 and their shown positions,
+  with logical indent and guide segments
 
 ### Requirement: `ConversationPanel` shows host-supplied pinned project trees
 
-`ConversationPanelProps` (`libs/conversation-panel/src/models/panel-props.ts`) SHALL accept an optional `pinnedProjects?: PinnedProjects`, the type exported from `@epam/ai-dial-conversation-panel` and defined by the requirement "The Pinned section renders host-supplied project trees". `ConversationPanel` SHALL forward the value to its inner `ConversationList` by reference, without copying, wrapping or filtering it. The list owns the rendering, so the project rows, nested chat rows and See all rows, their ordering inside the Pinned group, drag and drop rules, `aria-level`/`aria-setsize`/`aria-posinset` and RTL behaviour are exactly those the list defines; `ConversationPanel` adds none of its own.
+`ConversationPanelProps.pinnedProjects` SHALL accept the exported
+`PinnedProjects` type and pass it unchanged to its `ConversationList`.
+The panel SHALL forward shared `showMoreLabel` and `showLessLabel`, project
+chevron labels and the existing row labels through its memoized label object.
 
-`ConversationPanel` SHALL also forward `labels.seeAllLabel` and `labels.seeAllAriaLabel` to the list. Both fields already belong to `ConversationPanelLabels` through `ConversationListLabels`; the panel SHALL include them in its memoized list labels object and in that object's dependency list, so the object keeps its identity while the values keep theirs. With either field omitted the list's defaults apply (`'See all'` and `` (name) => `See all chats in ${name}` ``).
-
-The panel's controlled inputs already reach the list, so these hold without panel-specific code:
-
-- **Search.** The panel's search text is the list's `searchQuery`: a project is matched by name or by the titles of its chats, as the list defines.
-- **Filter chips.** The active chip is the list's `activeFilter`, and `hiddenSources` is forwarded, so the Origin filter applies to a project's `source`.
-- **Chrome.** The header, New chat button, search field and filter chips render as without `pinnedProjects`.
-
-With `pinnedProjects` omitted or `undefined`, `ConversationPanel` SHALL render exactly as before. The prop has no state owner inside the panel: the host owns the trees and their callbacks, and the lib SHALL NOT know about DIAL projects, routes, pins or feature keys. The panel is already a `memo` component, so a host SHALL pass a referentially stable `pinnedProjects` (and a stable `seeAllAriaLabel`) to keep it from re-rendering; the lib adds no memoisation of its own beyond the labels object above.
-
-The change adds no user-visible strings (the See all text is host-translated through `labels`), is not gated by `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`, adds no cache, and has no telemetry. It adds no direction-specific UI: the rows are the list's own.
-
-`libs/conversation-panel/README.md` SHALL document `pinnedProjects` and the See all labels for `ConversationPanel`.
+The panel's search, source and type filters SHALL drive the same project-tree
+behavior as the bare list. The host owns trees, preview state and callbacks.
+Without `pinnedProjects`, regular conversation behavior stays unchanged.
+A host passes a referentially stable `pinnedProjects`; unchanged label values
+SHALL keep the list's label-object identity stable. The panel stores no project
+route, pin or language knowledge. `libs/conversation-panel/README.md` SHALL
+document the API and shared footer.
 
 #### Scenario: A pinned project renders inside the panel
 
-- **GIVEN** `pinnedProjects.projects` holds P named "Support" with chats C1 and C2 and `hasMore: true`
-- **WHEN** `<ConversationPanel pinnedProjects={…} />` renders
-- **THEN** the Pinned group shows P's row, C1 and C2 as nested rows and a See all row, before any pinned conversation, below the panel's New chat button, search field and filter chips
+- **WHEN** the panel receives P with three chats and a limit of two
+- **THEN** P, its two preview chats and Show more render before pinned chats
 
-#### Scenario: Activating pinned project rows through the panel
+#### Scenario: Project activation uses project callbacks
 
-- **WHEN** the user activates P's row, C1 and P's See all row in turn
-- **THEN** `onSelectProject(P)`, `onSelectConversation(C1, P)` and `onSeeAll(P)` are called, and the panel's `onSelectConversation` is not called
+- **WHEN** P's link, a nested chat and its footer are activated
+- **THEN** only the respective project, chat and preview-toggle callbacks run
+- **AND** the panel's regular-chat selection callback is not called
 
-#### Scenario: The panel search filters project trees
+#### Scenario: Shared labels reach the footer
 
-- **GIVEN** P is named "Support" and has chats "Weekly summary" and "Billing reply"
-- **WHEN** the user types "billing" into the panel's search field
-- **THEN** P's row and only "Billing reply" render, and no See all row renders
-
-#### Scenario: The panel filter chip applies to a project's source
-
-- **GIVEN** P has `source: FilterTab.Shared`
-- **WHEN** the user selects the "My chats" chip
-- **THEN** P does not render, and it renders again under the "All" and "Shared" chips
-
-#### Scenario: See all labels reach the list
-
-- **WHEN** `labels.seeAllLabel` is `'Show all'` and `labels.seeAllAriaLabel` returns `All chats of ${name}`
-- **THEN** P's See all row shows "Show all" and is named "All chats of Support"
-
-#### Scenario: Default See all labels
-
-- **WHEN** `labels` omits `seeAllLabel` and `seeAllAriaLabel`
-- **THEN** the See all row shows "See all" and is named "See all chats in Support"
-
-#### Scenario: No project trees without the prop
-
-- **WHEN** `pinnedProjects` is omitted
-- **THEN** the Pinned group holds only pinned conversations, and the rendered output matches the panel's output before this change
-
-#### Scenario: Labels keep their identity across unrelated renders
-
-- **WHEN** the panel re-renders with new `conversations` and the same `labels` field values
-- **THEN** the labels object handed to the list is the same reference, including the See all fields
+- **WHEN** the host supplies custom Show more / Show less labels
+- **THEN** project footers use those labels
+- **AND** unchanged label values preserve the memoized label-object identity
 
 ### Requirement: A pinned project's row collapses and expands its chats
 
@@ -1231,7 +1163,7 @@ The change adds no user-visible strings (the See all text is host-translated thr
 - The chevron shares the row's 24px leading slot with the project icon. At rest, expanded or collapsed, the slot shows the project icon. While the row is hovered, has focus within, or its menu is open, the slot shows the chevron instead, and it stays reachable by keyboard while hidden. On `mobile` (below 1280px, where there is no hover) the slot always shows the chevron instead of the project icon, so the state stays readable; the ⋮ trigger and the unread dot behave as on the panel's other rows. Hovering the chevron adds its round background without removing the row's own hover highlight, and a pointer press on it does not leave it focused, so it hides again once the pointer leaves.
 - With `onToggleProject` absent the row renders as before: no chevron, and every project shows its chats.
 
-**Collapsed.** A project is collapsed when `isExpanded` is `false` and no search override applies. A collapsed project renders only its row: its nested chat rows, guide line and See all row are not rendered, and the rows of every later section move up. Its ⋮ trigger works as in the expanded state. The Pinned header, the project order and the other filters are unchanged.
+**Collapsed.** A project is collapsed when `isExpanded` is `false` and no search override applies. A collapsed project renders only its row: its nested chat rows, guide line and preview footer are not rendered, and the rows of every later section move up. Its ⋮ trigger works as in the expanded state. The Pinned header, the project order and the other filters are unchanged.
 
 **Search override.** While `searchQuery` is non-empty and at least one chat of the project matches it, the project SHALL render expanded whatever `isExpanded` says, with the matching chats as the existing search rule defines. A project that matches only by name keeps the state the host gave it. The override is derived, is never reported through `onToggleProject` and ends with the query. A press on the chevron of a project the override shows expanded asks to collapse it (`isExpanded: false`).
 
@@ -1245,7 +1177,7 @@ The change adds no feature gate, no telemetry and no cache. Memoisation: a host 
 
 #### Scenario: Collapsing a project
 
-- **GIVEN** a project P with chats C1 and C2 and `hasMore: true`, expanded
+- **GIVEN** a project P with chats C1 and C2 and a host-owned `groupLimit`, expanded
 - **WHEN** the user activates P's chevron
 - **THEN** `onToggleProject(P, false)` is called once, `onSelectProject` is not, and the host's next render with `isExpanded: false` shows only P's row, with the sections below it moved up
 

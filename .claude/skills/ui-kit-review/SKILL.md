@@ -1,6 +1,6 @@
 ---
 name: ui-kit-review
-description: Review a diff or pull request for @epam/ai-dial-ui-kit adoption — hand-rolled markup the kit already provides (ErrorText, CaptionText, StateScreen, Notification, LinkButton, Dropdown, Spinner, …), legacy Dial* components, ErrorText/CaptionText a11y wiring, icon stroke, loading skeletons (hand-rolled delay timers, hardcoded skeleton timings in specs, empty states shown before the data loads), and typography that does not come from the kit dial-*-text scale (raw Tailwind sizes, font CSS, unknown classes). Use when reviewing an MR/PR or local changes for UI kit usage, or as the UI-kit pass of code-review-and-quality.
+description: Review a diff or pull request for @epam/ai-dial-ui-kit adoption — hand-rolled markup the kit already provides (ErrorText, CaptionText, StateScreen, Notification, LinkButton, Dropdown, Spinner, …), legacy Dial* components, ErrorText/CaptionText a11y wiring, icon stroke, loading skeletons (hand-rolled delay timers, hardcoded skeleton timings in specs, empty states shown before the data loads), and typography that does not come from the kit dial-*-text scale (also enforced in lint by scripts/validate-kit-typography.mjs). Use when reviewing an MR/PR or local changes for UI kit usage, or as the UI-kit pass of code-review-and-quality.
 ---
 
 # UI kit review
@@ -79,34 +79,20 @@ the user explicitly asks; otherwise the report goes to the chat.
 | `null-fallback-in-overlay`  | `Suspense fallback={null}` in a file with a popup/dropdown             | the open overlay is 0 px high until the chunk loads; reuse the panel's skeleton as the fallback. Not a finding when the overlay has no visible surface before the chunk (a modal that mounts after it)                                                                                                                                                                                |
 | `non-compliant-skeleton`    | `Skeleton` with `paragraph`/`showTitle`/`avatar`/`color`               | always a finding — rebuild from explicit primitives per `getEntityDetails("skeleton")`; a skeleton colour prop is forbidden by the `loading-skeletons` spec                                                                                                                                                                                                                           |
 | `icon-stroke`               | Tabler icon without `stroke={DIAL_KIT_ICON_STROKE}`                    | filled glyphs and 48px+ empty-state art are exempt; multi-line JSX is not scanned, so read the props                                                                                                                                                                                                                                                                                  |
-| `unknown-typography`        | a `dial-*-text` class the kit CSS lacks — it renders unstyled          | lib-owned public class names (`dial-ci-*`, …) are not typography; otherwise look the name up with `getEntityDetails("typography")`                                                                                                                                                                                                                                                    |
 
 ## Typography: the kit scale only
 
-This skill owns the kit-scale check for `apps/*` and `libs/*` alike;
+The kit-scale check covers `apps/*` and `libs/*` alike;
 `scripts/validate-lib-theming.mjs` only checks that a lib's scale class
 arrives through a `*ClassName` prop.
 
-Every font size, weight, line height and letter spacing comes from a kit
-`dial-*-text` class — in JSX, in a lib's `*ClassName` default, and in every
-value an app passes to a lib. Look the name up with
-`getEntityDetails("typography")`; never write one from memory.
-
-| Signal                     | Flags                                                                                                                                         | Fix / exemption                                                                                                                                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `custom-typography-class`  | `text-xs`…`text-9xl`, `text-[13px]`, `font-semibold`/`font-bold`/…, `font-mono`/`font-serif`/`font-sans`, `leading-*`, `tracking-*` in TS/TSX | the matching `dial-*-text` class — `font-mono` → `dial-code-text`, serif formula symbols → `dial-*-italic-text`; a raw utility carries no line height from the scale. Colour/alignment `text-*` pass |
-| `custom-typography-style`  | `fontSize` / `lineHeight` / `fontWeight` / `fontFamily` / `letterSpacing` with a value (a `*Typography` interface field is skipped)           | a class; the only exception is the caller-driven CSS-var channel (`.claude/rules/libs.md`) for surfaces that cannot take a class                                                                     |
-| `custom-typography-css`    | `font-size`, `line-height`, `font-weight`, `font-family`, `letter-spacing`, `font` declared in `.scss`/`.css`                                 | move it to a class (a monospace block → `dial-code-text`); only `em`-relative sizing of a `::before`/`::after` glyph may stay, with a comment saying why                                             |
-| `redefined-kit-typography` | a local `.dial-*-text { … }` rule                                                                                                             | delete it — it shadows the kit and drifts on the next upgrade; a missing step is a gap to raise in the kit                                                                                           |
-| `typography-important`     | `!important` on a typography property                                                                                                         | delete it — it silently beats the class the caller passed                                                                                                                                            |
-| `lead-text-double-case`    | `uppercase`, `tracking-*` or `.toUpperCase()` next to a `*-lead-*` class                                                                      | drop them: `*-lead-*` classes uppercase and track themselves, and a pre-uppercased string is spelled out by screen readers                                                                           |
-| `unknown-typography`       | a `dial-*-text` the installed kit CSS lacks                                                                                                   | see the table above                                                                                                                                                                                  |
-
-`custom-typography-css` skips what `.claude/rules/libs.md` allows: a
-declaration whose whole value is `var(--x)` or `var(--x, inherit)`, plain
-`inherit`, or an `em` size. A var with any other fallback (`var(--x, 14px)`)
-is reported. The CSS-var channel is allowed only when the lib also exposes a
-`*ClassName` prop defaulting to a scale class — check that by hand.
+The rule is in `.claude/rules/all-tsx.md` "Typography: the kit scale only",
+and lint enforces it with `scripts/validate-kit-typography.mjs`. The scanner
+reuses those checks (`custom-typography-*`, `redefined-kit-typography`,
+`typography-important`, `lead-text-double-case`, `unknown-typography`) to
+list them for the diff, ahead of CI. Verify only what the script cannot: that a
+lib's CSS-var typography channel also has a `*ClassName` prop defaulting to a
+scale class, and that a `kit-typography-ignore` names a real kit gap.
 
 Also look, without a scanner signal, for:
 
@@ -131,14 +117,9 @@ Confirm each still holds in the installed version before repeating it.
 
 ## Accepted exceptions — do not report
 
-- `apps/chat/src/pages/NotFound/` — the 404 hero numeral is sized above the
-  kit's biggest step (`dial-display1-text`, 32/48) on purpose. The scanner
-  skips its typography signals (`TYPOGRAPHY_EXEMPT_PATHS`).
-- `apps/chat/src/components/NewConversationComposer/NewConversationComposer.tsx`
-  — the welcome greeting (`welcomeClassName`) is `font-light text-4xl`, light
-  36px/40px by design. Every kit `dial-display*-text` step is semibold, so no
-  scale class matches; `dial-display1-text` made it bold and 32px. Keep the
-  raw classes until the kit ships a light display step.
+The typography exceptions (the 404 numeral, the light welcome greeting,
+`libs/celebrations`) are `TYPOGRAPHY_EXEMPT_PATHS` in
+`scripts/validate-kit-typography.mjs`, with the reasons beside them.
 
 ## Report format
 

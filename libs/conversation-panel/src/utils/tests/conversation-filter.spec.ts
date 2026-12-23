@@ -65,14 +65,12 @@ describe('filterPinnedProjects', () => {
       { id: 'c1', title: 'Weekly summary' },
       { id: 'c2', title: 'Billing reply' },
     ],
-    hasMore: true,
   };
   const shared: PinnedProjectGroup = {
     id: 'p2',
     name: 'Research',
     source: FilterTab.Shared,
     conversations: [{ id: 'c3', title: 'Papers' }],
-    hasMore: false,
   };
   const noFilters = {
     searchQuery: '',
@@ -103,7 +101,6 @@ describe('filterPinnedProjects', () => {
       {
         ...support,
         conversations: [{ id: 'c2', title: 'Billing reply' }],
-        hasMore: false,
       },
     ]);
   });

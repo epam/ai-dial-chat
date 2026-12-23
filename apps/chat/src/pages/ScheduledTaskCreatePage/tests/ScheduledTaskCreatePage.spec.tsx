@@ -39,8 +39,10 @@ import { UnsavedChangesProvider } from '../../../context/UnsavedChangesContext';
 import { renderWithLeaveGuard } from '../../../hooks/unsaved-changes/tests/render-with-leave-guard';
 import ScheduledTaskCreatePage from '../ScheduledTaskCreatePage';
 
-/* Worker threads share the process time zone, so stubbing `TZ` inside a spec
- * does not move it; the viewer's zone is stubbed at its source instead. */
+/*
+ * Worker threads share the process time zone, so stubbing `TZ` inside a spec
+ * does not move it; the viewer's zone is stubbed at its source instead.
+ */
 const timezoneMocks = vi.hoisted(() => ({
   browserTimezone: undefined as string | undefined,
 }));
@@ -426,9 +428,11 @@ const fillValidForm = async () => {
   });
 };
 
-/* Submit validation reads the real clock, so window boundaries are built
-   runtime-relative — a hardcoded date becomes a past date the day after it
-   is written. */
+/*
+ * Submit validation reads the real clock, so window boundaries are built
+ * runtime-relative — a hardcoded date becomes a past date the day after it
+ * is written.
+ */
 const localDateOnly = (offsetDays: number): string => {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
@@ -657,15 +661,19 @@ describe('ScheduledTaskCreatePage', () => {
       colorScheme: 'light',
     });
     useAppConfigMock.mockReturnValue({ status: 'ready', config: {} });
-    /* Matches the real check's non-throwing contract — it never resolves
-       undefined, so an unconfigured mock must not model that impossible
-       state (the handler dereferences the result unguarded). */
+    /*
+     * Matches the real check's non-throwing contract — it never resolves
+     * undefined, so an unconfigured mock must not model that impossible
+     * state (the handler dereferences the result unguarded).
+     */
     checkScheduledTaskAuthSessionErrorMock.mockResolvedValue({
       isAuthSessionError: false,
     });
   });
-  /* Always restores real timers, even when a fake-timer test times out
-   and skips its own cleanup. */
+  /*
+   * Always restores real timers, even when a fake-timer test times out
+   * and skips its own cleanup.
+   */
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -836,9 +844,11 @@ describe('ScheduledTaskCreatePage', () => {
     renderAtRoute('/scheduled-tasks/new');
 
     await fillValidForm();
-    /* Submit validation reads the real clock, so the window is built
-       runtime-relative — a hardcoded date becomes a past date the day after
-       it is written. */
+    /*
+     * Submit validation reads the real clock, so the window is built
+     * runtime-relative — a hardcoded date becomes a past date the day after
+     * it is written.
+     */
     fireEvent.change(screen.getByRole('textbox', { name: 'startDate' }), {
       target: { value: localDateOnly(10) },
     });
@@ -1307,7 +1317,7 @@ describe('ScheduledTaskCreatePage', () => {
       );
 
       expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
-        'budget',
+        'dial',
       );
     });
 
@@ -1326,7 +1336,7 @@ describe('ScheduledTaskCreatePage', () => {
       );
 
       expect(createScheduledTaskMock.mock.calls[0][0]).not.toHaveProperty(
-        'budget',
+        'dial',
       );
     });
 
@@ -1352,7 +1362,9 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBeNull();
+      expect(createScheduledTaskMock.mock.calls[0][0].dial).toEqual({
+        budget: null,
+      });
     });
 
     it('submits the picked budget id', async () => {
@@ -1369,7 +1381,7 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBe(
+      expect(createScheduledTaskMock.mock.calls[0][0].dial?.budget).toBe(
         'ORG/personal',
       );
     });
@@ -1385,7 +1397,9 @@ describe('ScheduledTaskCreatePage', () => {
         screen.getByRole('button', { name: 'buttons.create' }),
       );
 
-      expect(createScheduledTaskMock.mock.calls[0][0].budget).toBeNull();
+      expect(createScheduledTaskMock.mock.calls[0][0].dial).toEqual({
+        budget: null,
+      });
     });
 
     it('shows the localized field error when the BFF refuses the budget', async () => {

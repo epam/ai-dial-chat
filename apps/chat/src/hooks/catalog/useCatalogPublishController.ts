@@ -309,11 +309,7 @@ export const useCatalogPublishController = ({
   );
   const publishLabels = useMemo(
     () => ({
-      searchPlaceholder: t(CatalogI18nKeys.PublishFolderSearchPlaceholder),
       cancelCreatingFolderLabel: t(ButtonsI18nKeys.Cancel),
-      folderEmptyStateLabel: t(CatalogI18nKeys.PublishFolderEmptyState, {
-        query: '{query}',
-      }),
       credentialsLabel: t(CatalogI18nKeys.PublishCredentialsLabel),
       credentialsHint: t(CatalogI18nKeys.PublishCredentialsHint),
       directWriteNote: t(CatalogI18nKeys.PublishDirectCredentialsNote),

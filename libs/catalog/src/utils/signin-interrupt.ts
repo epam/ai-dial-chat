@@ -17,10 +17,10 @@ export const resolveSigninInterruptLabels = (
 ): ResolvedSigninInterruptLabels => ({
   consentTitle: (name) => `${name} wants access to your data`,
   multipleRequestsTitle: (count) => `${count} requests need your answer`,
-  originOwn: 'Your application',
-  originPublished: 'Published application',
-  originAdmin: 'From administrators',
-  originShared: 'Shared application',
+  permissionsDescription:
+    'The application will have access to your data with your permissions, including:',
+  filesAndConversationsPermission: 'Files and conversations',
+  promptsAndApplicationsPermission: 'Prompts and applications',
   allow: 'Allow',
   refuse: 'Decline',
   loadingLabel: (name) => `Loading access details for ${name}`,

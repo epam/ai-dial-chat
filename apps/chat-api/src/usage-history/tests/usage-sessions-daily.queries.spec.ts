@@ -8,6 +8,7 @@ import {
   buildDailySessionPageQuery,
   buildDailySessionTotalsQuery,
   OWN_ROWS_PREDICATE,
+  SESSION_MODEL_CALL_FIELDS,
   SESSIONS_DAILY_MCP_FIELDS,
   SESSIONS_DAILY_TOKEN_FIELDS,
   sessionsDailyFields,
@@ -276,6 +277,24 @@ describe('usage sessions rollup queries', () => {
         }
       }
     });
+  });
+
+  /*
+   * The rollup's `model_calls` already applies the model-call rule, so a
+   * user-scope read needs none of the log columns of that rule and never
+   * narrows it (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D5).
+   */
+  it('requires and names no column of the log model-call rule in user scope', () => {
+    expect(
+      sessionsDailyFields().filter((name) =>
+        (SESSION_MODEL_CALL_FIELDS as readonly string[]).includes(name),
+      ),
+    ).toEqual([]);
+    for (const query of Object.values(documentsOf(MONTH, undefined, true))) {
+      for (const column of SESSION_MODEL_CALL_FIELDS) {
+        expect(fieldsOf(query).has(column)).toBe(false);
+      }
+    }
   });
 
   it('narrows a budget instance with an empty assignment and no NULL test', () => {

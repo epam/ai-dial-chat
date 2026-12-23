@@ -19,8 +19,10 @@ type _SectionsProof = AssertAssignable<
 
 describe('FileManagerController assignability', () => {
   it('UseDialFileManagerResult is structurally assignable to FileManagerController', () => {
-    /* The compile-time assertion above is the real test. This runtime
-       assertion exists only so the test runner counts it. */
+    /*
+     * The compile-time assertion above is the real test. This runtime
+     * assertion exists only so the test runner counts it.
+     */
     const proof: _Proof = {} as UseDialFileManagerResult;
     expect(proof).toBeDefined();
   });

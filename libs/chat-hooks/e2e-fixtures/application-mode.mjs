@@ -675,8 +675,10 @@ export const auditInstalledTarballs = (dir, dependencies) => {
   return hashes;
 };
 
-// Representative source baseline: 1,196,084 B / 348,064 B JS and 6,214 B /
-// 1,134 B CSS. Fixed headroom is independent of subsequent source inflation.
+/*
+ * Representative source baseline: 1,196,084 B / 348,064 B JS and 6,214 B /
+ * 1,134 B CSS. Fixed headroom is independent of subsequent source inflation.
+ */
 export const APPLICATION_BUDGET = {
   initialJs: { raw: 1500000, gzip: 450000 },
   initialCss: { raw: 8000, gzip: 2000 },

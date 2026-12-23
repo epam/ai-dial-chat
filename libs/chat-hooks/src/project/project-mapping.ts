@@ -18,10 +18,12 @@ import {
   type StoredProjectContextFile,
 } from '@epam/ai-dial-projects';
 
-/* Left empty rather than `application/octet-stream` when the name's
+/*
+ * Left empty rather than `application/octet-stream` when the name's
  * extension has no known MIME type (e.g. `.xlsx`): the attachment card derives
  * its extension label from the content type first, so octet-stream would show
- * every such file as `.bin` instead of its own extension. */
+ * every such file as `.bin` instead of its own extension.
+ */
 const UNKNOWN_CONTENT_TYPE = '';
 
 const PROJECT_SOURCES: Record<ProjectSourceDto, ProjectSource> = {

@@ -55,8 +55,10 @@ describe('ScheduledTaskDetailsSection', () => {
   it('drops blank lines around the description but keeps its inner line breaks', () => {
     renderSection({ description: '\n\nFirst line\nSecond line\n\n' });
 
-    /* getByText collapses whitespace for matching; textContent is the
-     * pre-wrap text actually rendered. */
+    /*
+     * getByText collapses whitespace for matching; textContent is the
+     * pre-wrap text actually rendered.
+     */
     expect(screen.getByText('First line Second line').textContent).toBe(
       'First line\nSecond line',
     );

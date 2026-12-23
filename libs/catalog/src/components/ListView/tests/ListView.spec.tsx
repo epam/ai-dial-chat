@@ -339,8 +339,10 @@ describe('ListView — public class names', () => {
       />,
     );
 
-    /* The row's cells come from stubbed renderers; its star control is what
-       this file can reach. */
+    /*
+     * The row's cells come from stubbed renderers; its star control is what
+     * this file can reach.
+     */
     expect(
       closestWithClass(
         screen.getByRole('button', { name: 'star item-1' }),

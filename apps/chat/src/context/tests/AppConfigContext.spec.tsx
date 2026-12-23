@@ -1543,8 +1543,10 @@ describe('AppConfigContext background refresh', () => {
   });
 });
 
-/* Pins `useAppConfig().config` for the response shapes the provider has to
- * absorb: none, nulls and fully populated. Key order is not part of it. */
+/*
+ * Pins `useAppConfig().config` for the response shapes the provider has to
+ * absorb: none, nulls and fully populated. Key order is not part of it.
+ */
 describe('AppConfigContext config mapping', () => {
   beforeEach(() => {
     vi.clearAllMocks();

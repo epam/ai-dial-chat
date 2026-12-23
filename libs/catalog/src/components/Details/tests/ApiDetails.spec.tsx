@@ -285,8 +285,10 @@ describe('ApiDetails', () => {
     });
   });
 
-  /* ApiDetails has no JS width branch and jsdom does no CSS layout, so only the
-   * document direction is varied here; layout parity is a manual check. */
+  /*
+   * ApiDetails has no JS width branch and jsdom does no CSS layout, so only the
+   * document direction is varied here; layout parity is a manual check.
+   */
   it.each(['ltr', 'rtl'])(
     'keeps Messages selection and copy available in %s',
     async (direction) => {
@@ -519,8 +521,10 @@ describe('ApiDetails', () => {
       />,
     );
 
-    // The syntax highlighter sets a data-language attribute with no
-    // accessible role; asserting it requires a direct attribute check.
+    /*
+     * The syntax highlighter sets a data-language attribute with no
+     * accessible role; asserting it requires a direct attribute check.
+     */
     // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
     expect(container.querySelector('[data-language="bash"]')).toBeTruthy();
     expect(screen.getByText('curl example')).toBeTruthy();

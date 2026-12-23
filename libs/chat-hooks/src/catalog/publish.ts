@@ -76,8 +76,10 @@ export const mapPublishHistoryEntryDto = (
 export const mapPublishConversationResultDto = (
   dto: PublishConversationResultDto,
 ): PublishHistoryEntry => ({
-  /* A conversation carries no version, so any entry for a folder already means
-   * "published here" — see `usePublishFlow`. */
+  /*
+   * A conversation carries no version, so any entry for a folder already means
+   * "published here" — see `usePublishFlow`.
+   */
   publishedAt: Date.parse(dto.publishedAt),
   folderPath: dto.folderPath.split('/').filter(Boolean),
 });

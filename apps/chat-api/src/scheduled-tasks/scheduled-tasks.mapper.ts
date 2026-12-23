@@ -369,10 +369,12 @@ const deriveTriggerType = (
  * List items carry no `properties`, so the budget is left out for them rather
  * than reported as a made-up Default.
  */
-const mapStoredBudget = (
+const mapStoredDial = (
   upstream: UpstreamScheduleResponse,
-): Pick<ScheduledTaskDto, 'budget'> =>
-  upstream.properties == null ? {} : { budget: readTaskBudget(upstream) };
+): Pick<ScheduledTaskDto, 'dial'> =>
+  upstream.properties == null
+    ? {}
+    : { dial: { budget: readTaskBudget(upstream) } };
 
 export const fromUpstreamSchedule = (
   upstream: UpstreamScheduleResponse,
@@ -405,7 +407,7 @@ export const fromUpstreamSchedule = (
     upstream.properties?.payload?.messages?.[0]?.custom_content?.skills?.map(
       (skill) => skill.url,
     ) ?? (upstream.properties?.payload ? [] : undefined),
-  ...mapStoredBudget(upstream),
+  ...mapStoredDial(upstream),
 });
 
 export interface UpstreamScheduleRun {

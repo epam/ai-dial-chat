@@ -182,8 +182,10 @@ const findSendButton = (
   const count = Math.min(buttons.length, BUTTON_SCAN_LIMIT);
   let best: CelebrationSnapshotTarget | null = null;
   const endOf = (rect: DOMRect) => (dir > 0 ? rect.right : -rect.left);
-  /* The end-most rendered button is the send button; when it cannot be
-     borrowed, no other button stands in for it. */
+  /*
+   * The end-most rendered button is the send button; when it cannot be
+   * borrowed, no other button stands in for it.
+   */
   for (let i = 0; i < count; i++) {
     const element = buttons[i];
     const rect = element.getBoundingClientRect();

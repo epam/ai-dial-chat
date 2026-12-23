@@ -19,9 +19,11 @@ interface MockDropdownItem {
   onClick?: (info: { key: string; domEvent: MouseEvent }) => void;
 }
 
-// Dropdown uses floating-ui which can't position in jsdom — mock it as a
-// plain listbox so option interaction works in tests (matches the convention
-// used in Filter.spec.tsx: render children + a clickable list of items).
+/*
+ * Dropdown uses floating-ui which can't position in jsdom — mock it as a
+ * plain listbox so option interaction works in tests (matches the convention
+ * used in Filter.spec.tsx: render children + a clickable list of items).
+ */
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
   const real = await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
   return {
@@ -913,8 +915,10 @@ describe('PublishPanel — public class names', () => {
   it('stamps the panel body', () => {
     const { container } = renderPanel();
 
-    /* The body carries no role of its own; it is the rendered root, so the
-       container's first element child is the element under test. */
+    /*
+     * The body carries no role of its own; it is the rendered root, so the
+     * container's first element child is the element under test.
+     */
     // eslint-disable-next-line testing-library/no-node-access -- see above
     expect(container.firstElementChild!.classList).toContain(
       PUBLISH_PANEL_CLASS.panel,

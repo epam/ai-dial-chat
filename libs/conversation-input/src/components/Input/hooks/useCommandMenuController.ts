@@ -214,7 +214,7 @@ export const useCommandMenuController = ({
    * resulting `setMessage` call land in two separate commits, and assigning
    * `.value` on that later commit resets the caret — this effect must run
    * after that assignment, not alongside the prop-change commit that
-   * precedes it. `revisionRef` applies the override once per bump so it
+   * precedes it. `appliedCaretRevisionRef` applies the override once per bump so it
    * doesn't refire on every ordinary keystroke.
    */
   const appliedCaretRevisionRef = useRef<number | undefined>(undefined);

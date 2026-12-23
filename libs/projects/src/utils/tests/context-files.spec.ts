@@ -260,8 +260,10 @@ describe('filterContextFileItems', () => {
   });
 });
 
-/* The same cases as the signature tests in
- * apps/chat-api/src/projects/tests/projects-create.service.spec.ts. */
+/*
+ * The same cases as the signature tests in
+ * apps/chat-api/src/projects/tests/projects-create.service.spec.ts.
+ */
 describe('findInvalidContentFiles', () => {
   const bytesFile = (name: string, bytes: BlobPart) => new File([bytes], name);
   const names = (files: File[]) => files.map((file) => file.name);

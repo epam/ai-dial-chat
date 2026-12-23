@@ -42,8 +42,10 @@ export const fixtureAsset = (manifestPath: string, stem: string) => {
   return { ...asset, path: `${directory}${asset.file}` };
 };
 
-/* Serves an index whose new-year entry points at a rewritten manifest, with
- * the hash and size the index must declare for it. */
+/*
+ * Serves an index whose new-year entry points at a rewritten manifest, with
+ * the hash and size the index must declare for it.
+ */
 export const indexWithManifest = (
   manifestPath: string,
   manifest: unknown,

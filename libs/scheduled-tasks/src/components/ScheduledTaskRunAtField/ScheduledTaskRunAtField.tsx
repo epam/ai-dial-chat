@@ -57,9 +57,11 @@ export const ScheduledTaskRunAtField: FC<ScheduledTaskRunAtFieldProps> = ({
   errorClassName = 'dial-tiny-text',
   timezone,
 }) => {
-  /* Pinned at mount through a ref — `useMemo` is only a performance hint
+  /*
+   * Pinned at mount through a ref — `useMemo` is only a performance hint
    * React may discard, and the earliest selectable moment must stay fixed for
-   * the component's lifetime. */
+   * the component's lifetime.
+   */
   const mountedAt = useRef(new Date()).current;
   const minDate = useMemo(() => {
     if (!timezone) return mountedAt;

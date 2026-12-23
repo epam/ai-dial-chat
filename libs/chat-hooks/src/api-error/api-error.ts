@@ -55,8 +55,10 @@ const isApiErrorBody = (value: unknown): value is ApiErrorBody => {
   );
 };
 
-/* Shared by `getApiErrorMessage` and `getApiErrorDetails` so both resolve a message from a
- * parsed error body in the exact same order: `message[]` joined, then `message`, then `error`. */
+/*
+ * Shared by `getApiErrorMessage` and `getApiErrorDetails` so both resolve a message from a
+ * parsed error body in the exact same order: `message[]` joined, then `message`, then `error`.
+ */
 const resolveMessageFromBody = (body: unknown): string | null => {
   if (!isApiErrorBody(body)) return null;
   if (Array.isArray(body.message)) return body.message.join('\n');

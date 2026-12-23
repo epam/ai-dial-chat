@@ -11,6 +11,7 @@ import type { TFunction } from 'i18next';
 import {
   BasicI18nKeys,
   ButtonsI18nKeys,
+  CatalogI18nKeys,
   PublishAccessRulesI18nKeys,
   PublishI18nKeys,
   ResourceSavePanelI18nKeys,
@@ -116,7 +117,9 @@ export const getPublishPanelCommonLabels = (
   | 'noFolderSelectedLabel'
   | 'changeFolderLabel'
   | 'chooseFolderLabel'
+  | 'searchPlaceholder'
   | 'clearSearchAriaLabel'
+  | 'folderEmptyStateLabel'
   | 'noAccessError'
   | 'targetTakenLabel'
   | 'targetTakenVersionedLabel'
@@ -128,7 +131,12 @@ export const getPublishPanelCommonLabels = (
   noFolderSelectedLabel: t(PublishI18nKeys.NoFolderSelected),
   changeFolderLabel: t(ResourceSavePanelI18nKeys.ChangeFolder),
   chooseFolderLabel: t(PublishI18nKeys.ChooseFolder),
+  searchPlaceholder: t(CatalogI18nKeys.PublishFolderSearchPlaceholder),
   clearSearchAriaLabel: t(BasicI18nKeys.ClearSearch),
+  /* The panel fills `{query}` with the search text, so the placeholder passes through `t()` untouched. */
+  folderEmptyStateLabel: t(CatalogI18nKeys.PublishFolderEmptyState, {
+    query: '{query}',
+  }),
   noAccessError: t(PublishI18nKeys.NoAccessError),
   targetTakenLabel: t(PublishI18nKeys.TargetTakenLabel),
   targetTakenVersionedLabel: t(PublishI18nKeys.TargetTakenVersionedLabel),
@@ -207,6 +215,7 @@ export const getPublishDependenciesLabels = (
   },
   getAnnouncement: (count) =>
     t(PublishI18nKeys.DependenciesAnnouncement, { count }),
+  loadingLabel: t(PublishI18nKeys.DependenciesLoading),
 });
 
 /**

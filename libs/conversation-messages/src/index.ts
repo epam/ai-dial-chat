@@ -21,6 +21,7 @@ export type {
   MessageBubbleColors,
   MessageBubbleTypography,
   MessageBubbleLabels,
+  MessageAttachmentGroupLabels,
   AssistantMessageBubbleLabels,
   UserMessageBubbleLabels,
   MarkdownContentLabels,

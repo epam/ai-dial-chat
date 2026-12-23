@@ -663,8 +663,10 @@ describe('useConversationStream', () => {
         'gen-1',
       );
     });
-    /* The stopped generation's own callbacks, captured before the re-submit
-     * replaces the harness's capturedOptions. */
+    /*
+     * The stopped generation's own callbacks, captured before the re-submit
+     * replaces the harness's capturedOptions.
+     */
     const stoppedOptions = capturedOptions;
 
     await act(async () => {
@@ -858,8 +860,10 @@ describe('useConversationStream', () => {
       expect(result.current.conversation?.messages).toHaveLength(0);
       // The demand acquired for this generation is released, not leaked.
       expect(notifyGenerationSettled).toHaveBeenCalledOnce();
-      // The generation registry entry and per-path streaming state are
-      // closed out too, so the composer isn't left stuck "generating".
+      /*
+       * The generation registry entry and per-path streaming state are
+       * closed out too, so the composer isn't left stuck "generating".
+       */
       expect(completeGenerationSpy).toHaveBeenCalledWith('conv', 'gen-1');
       expect(result.current.stream.isStreaming).toBe(false);
     });

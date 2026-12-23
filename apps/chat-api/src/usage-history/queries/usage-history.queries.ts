@@ -1,5 +1,6 @@
 import type { AnalyticsComponents } from '@epam/ai-dial-typescript-sdk';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import type { UsageInterval } from '../usage-period';
 
@@ -1328,7 +1329,8 @@ export const APPLICATION_DEPLOYMENT_PREFIX = 'applications/';
 /*
  * The columns the user scope's model-call condition reads on the log, beside
  * SESSION_FIELDS. A budget's documents do not name them: `budget_outcome =
- * 'paid'` already selects the budget's model calls.
+ * 'paid'` already selects the budget's model calls. Each is optional: without
+ * one the condition narrows (sessionModelCall).
  */
 export const SESSION_MODEL_CALL_FIELDS = [
   EVENT_KIND_FIELD,
@@ -1336,6 +1338,23 @@ export const SESSION_MODEL_CALL_FIELDS = [
   DEPLOYMENT_FIELD,
   BUDGET_OUTCOME_FIELD,
 ] as const;
+
+/**
+ * The model-call rule a user-scope log read can send, from the columns of
+ * SESSION_MODEL_CALL_FIELDS the caller's schema does not list: the whole rule
+ * when it lists them all, the price or the budget outcome when it lists
+ * `budget_outcome`, the price alone otherwise (`deployment_price` is a
+ * required session column). See
+ * openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md (D1).
+ */
+export const sessionModelCall = (
+  missing: readonly string[],
+): UsageSessionsModelCall => {
+  if (missing.length === 0) return UsageSessionsModelCall.Full;
+  return missing.includes(BUDGET_OUTCOME_FIELD)
+    ? UsageSessionsModelCall.Priced
+    : UsageSessionsModelCall.PricedOrOutcome;
+};
 
 /*
  * The columns the per-session prompt-token sums read; without any of them the
@@ -1452,16 +1471,42 @@ const SESSION_MODEL_CALL: UsageCondition = {
   ],
 };
 
+/* The priced row, the first branch of every model-call rule. */
+const SESSION_PRICED: UsageComparison = isNotNull(DEPLOYMENT_PRICE_FIELD);
+
+/*
+ * The model-call rule without its failed-call branch, for a schema that does
+ * not list a column of that branch: a price or a budget outcome.
+ */
+const SESSION_PRICED_OR_OUTCOME: UsageCondition = {
+  op: 'or',
+  args: [SESSION_PRICED, isNotEmpty(BUDGET_OUTCOME_FIELD)],
+};
+
+/*
+ * The condition of each rule. `Priced` is the bare comparison, the user
+ * scope's condition before failed calls were counted.
+ */
+const SESSION_MODEL_CALL_CONDITIONS: Readonly<
+  Record<UsageSessionsModelCall, UsageCondition>
+> = {
+  [UsageSessionsModelCall.Full]: SESSION_MODEL_CALL,
+  [UsageSessionsModelCall.PricedOrOutcome]: SESSION_PRICED_OR_OUTCOME,
+  [UsageSessionsModelCall.Priced]: SESSION_PRICED,
+};
+
 /*
  * The rows a session counts on the log: the budget's paid rows in budget
- * scope, failed ones included as in the history; otherwise the model calls.
+ * scope, failed ones included as in the history; otherwise the model calls by
+ * the rule the caller's schema allows.
  */
 const sessionScope = (
   budget: UsageBudgetRequest | undefined,
+  modelCall: UsageSessionsModelCall,
 ): UsageCondition[] =>
   budget
     ? budgetPredicates(budget, LOG_SOURCE.noAssignment)
-    : [SESSION_MODEL_CALL];
+    : [SESSION_MODEL_CALL_CONDITIONS[modelCall]];
 
 const SESSION_ID_SELECT: UsageColumn = {
   expr: field(SESSION_ID_FIELD),
@@ -1511,6 +1556,15 @@ export interface SessionPageOptions {
   limit?: number;
   /** On a later page: the last session of the page before, whose followers are read. */
   after?: SessionPageKey;
+}
+
+/**
+ * The log page (S1) also takes the user scope's model-call rule the caller's
+ * schema allows; a budget's page ignores it, and the rollup page (R1) has none
+ * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D2).
+ */
+export interface LogSessionPageOptions extends SessionPageOptions {
+  modelCall: UsageSessionsModelCall;
 }
 
 /** The last listed session of a page: its sort key as ADAS wrote it, and its id. */
@@ -1664,14 +1718,15 @@ export const buildSessionPageQuery = (
   budget: UsageBudgetRequest | undefined,
   {
     tokens,
+    modelCall,
     sort = UsageSessionsSort.LatestDesc,
     limit = SESSION_PAGE_SIZE,
     after,
-  }: SessionPageOptions,
+  }: LogSessionPageOptions,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, sessionScope(budget), HAS_SESSION_ID),
+  filter: windowFilter(window, sessionScope(budget, modelCall), HAS_SESSION_ID),
   select: [
     SESSION_ID_SELECT,
     { expr: fn('max', field(SESSION_SOURCE_FIELD)), as: SESSION_SOURCE_ALIAS },
@@ -1704,11 +1759,12 @@ export const buildSessionPageQuery = (
  */
 export const buildSessionTotalsQuery = (
   window: UsageInterval,
-  budget?: UsageBudgetRequest,
+  budget: UsageBudgetRequest | undefined,
+  modelCall: UsageSessionsModelCall,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, sessionScope(budget)),
+  filter: windowFilter(window, sessionScope(budget, modelCall)),
   select: [
     {
       expr: fn('not_empty', field(SESSION_ID_FIELD)),
@@ -1727,11 +1783,12 @@ export const buildSessionTotalsQuery = (
 /** S3: the distinct sessions with a counted row on each UTC day of the window. */
 export const buildSessionDailyQuery = (
   window: UsageInterval,
-  budget?: UsageBudgetRequest,
+  budget: UsageBudgetRequest | undefined,
+  modelCall: UsageSessionsModelCall,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, sessionScope(budget), HAS_SESSION_ID),
+  filter: windowFilter(window, sessionScope(budget, modelCall), HAS_SESSION_ID),
   select: [
     DAY_SELECT,
     { expr: countDistinct(SESSION_ID_FIELD), as: SESSIONS_ALIAS },
@@ -1751,11 +1808,12 @@ export const buildSessionDailyQuery = (
  */
 export const buildSessionDayBoundsQuery = (
   range: UsageInterval,
-  budget?: UsageBudgetRequest,
+  budget: UsageBudgetRequest | undefined,
+  modelCall: UsageSessionsModelCall,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(range, sessionScope(budget), HAS_SESSION_ID),
+  filter: windowFilter(range, sessionScope(budget, modelCall), HAS_SESSION_ID),
   select: [
     DAY_SELECT,
     SESSION_ID_SELECT,

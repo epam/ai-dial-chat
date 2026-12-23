@@ -389,8 +389,10 @@ describe('Gift wrapping Lottie lifecycle', () => {
     const view = render(<NewYearGiftWrapping />);
     await flush();
     expect(animations[0].play).not.toHaveBeenCalled();
-    /* The engine can set isLoaded before throwing internally in initItems;
-       only the subsequent DOMLoaded event proves that rendering succeeded. */
+    /*
+     * The engine can set isLoaded before throwing internally in initItems;
+     * only the subsequent DOMLoaded event proves that rendering succeeded.
+     */
     animations[0].isLoaded = true;
     act(() => vi.advanceTimersByTime(250));
     expectReleased();

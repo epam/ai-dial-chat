@@ -98,8 +98,10 @@ export const createLottieSceneSession = <P>({
   const fail = () => finish(LottieSceneOutcome.Failed);
   const cancel = () => finish(LottieSceneOutcome.Cancelled);
 
-  /* The first rendered frame ties companions to the composition's clock:
-     both advance from animation-frame timestamps, so they cannot drift. */
+  /*
+   * The first rendered frame ties companions to the composition's clock:
+   * both advance from animation-frame timestamps, so they cannot drift.
+   */
   const started = () => {
     const item = animation;
     const onStarted = playback.onPlaybackStarted;
@@ -119,8 +121,10 @@ export const createLottieSceneSession = <P>({
     }
   };
 
-  /* isLoaded is set before the renderer initializes its items; only DOMLoaded
-     on a loaded renderer proves that rendering succeeded. */
+  /*
+   * isLoaded is set before the renderer initializes its items; only DOMLoaded
+   * on a loaded renderer proves that rendering succeeded.
+   */
   const ready = () => {
     if (state !== LottieSceneSessionState.Initializing || !animation) return;
     if (!animation.isLoaded) {

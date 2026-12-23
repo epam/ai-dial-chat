@@ -222,8 +222,10 @@ const CONFIG_SECTIONS: JsonValue = MANAGED_CONFIG_SECTIONS.map(
   ({ id, title }) => ({ id, title }),
 );
 
-/* Per-key title/description are siblings of the reference; SchemaRenderer
- * merges them over the shared definition. */
+/*
+ * Per-key title/description are siblings of the reference; SchemaRenderer
+ * merges them over the shared definition.
+ */
 const featureProperty = (
   annotations: ManagedKeyAnnotations,
 ): JsonSchemaObject => ({
@@ -236,8 +238,10 @@ interface ManagedEntry<Contract extends ManagedKeyAnnotations> {
   readonly contract: Contract;
 }
 
-/* A managed kind must match the definition's own type, so a config contract
- * never lands in the features section or the other way round. */
+/*
+ * A managed kind must match the definition's own type, so a config contract
+ * never lands in the features section or the other way round.
+ */
 const assertType = (
   definition: ConfigDefinition,
   type: ConfigDefinition['type'],

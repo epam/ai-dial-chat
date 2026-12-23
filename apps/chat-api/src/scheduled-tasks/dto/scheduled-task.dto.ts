@@ -9,6 +9,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ScheduleTriggerDto } from './schedule-trigger.dto';
+import { ScheduledTaskDialDto } from './scheduled-task-dial.dto';
 
 export enum ScheduleTriggerType {
   Cron = 'cron',
@@ -113,15 +114,14 @@ export class ScheduledTaskDto {
   skillUrls?: string[];
 
   @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    example: 'PRJ/team-a',
+    type: ScheduledTaskDialDto,
     description:
-      "The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.",
+      "The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.",
   })
   @IsOptional()
-  @IsString()
-  budget?: string | null;
+  @ValidateNested()
+  @Type(() => ScheduledTaskDialDto)
+  dial?: ScheduledTaskDialDto;
 
   @ApiPropertyOptional({
     example: true,

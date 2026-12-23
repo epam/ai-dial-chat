@@ -14,9 +14,11 @@ import { CelebrationDeliveryDto } from './celebration-delivery.dto';
 import { CustomVisualizerDto } from './custom-visualizer.dto';
 import { OnboardingHintDto } from './onboarding-hint.dto';
 
-/* ApplicationVisualizerDto is reachable only through an additionalProperties
+/*
+ * ApplicationVisualizerDto is reachable only through an additionalProperties
  * $ref, which Swagger does not follow when collecting schemas, so the model
- * has to be registered explicitly or the reference dangles. */
+ * has to be registered explicitly or the reference dangles.
+ */
 @ApiExtraModels(ApplicationVisualizerDto)
 export class ClientConfigDto {
   @ApiPropertyOptional({

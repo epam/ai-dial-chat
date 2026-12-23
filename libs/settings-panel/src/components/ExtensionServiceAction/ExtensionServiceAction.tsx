@@ -26,8 +26,10 @@ export const ExtensionServiceAction: FC<ExtensionServiceActionProps> = ({
 }) => {
   if (kind === ExtensionServiceActionKind.LogOut) {
     return (
-      /* Danger outlined: a destructive action (revoke the stored grant) that
-         should not read as the tab's primary control. */
+      /*
+       * Danger outlined: a destructive action (revoke the stored grant) that
+       * should not read as the tab's primary control.
+       */
       <Button
         label={labels?.logOut ?? DEFAULT_LOG_OUT_LABEL}
         variant={ButtonVariant.Danger}

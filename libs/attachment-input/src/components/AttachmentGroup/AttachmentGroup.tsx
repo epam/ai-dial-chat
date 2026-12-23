@@ -52,6 +52,8 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
     promptLabel,
     pastedLabel,
     imageLabel,
+    genericErrorLabel,
+    errorReasonLabels,
   } = labels ?? {};
   const { typography, colors, className, listClassName } = groupStyles ?? {};
   /* The group announces its images' loading once instead of every tile announcing its own. */
@@ -187,6 +189,8 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
                 imageLabel,
                 openInNewTabLabel,
                 loadingLabel,
+                genericErrorLabel,
+                errorReasonLabels,
               }}
               isSelected={attachment.id === selectedAttachmentId}
               onPreviewSkeletonChange={handlePreviewSkeletonChange}

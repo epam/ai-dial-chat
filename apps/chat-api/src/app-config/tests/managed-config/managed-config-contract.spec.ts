@@ -300,9 +300,11 @@ describe('managed-config 1.1.0 announcements and celebrations', () => {
     expect(config['ui.celebrationDelivery.externalEvents']).toHaveLength(4);
   });
 
-  /* The examples of config/tests/validation.spec.ts. The schema also rejects
+  /*
+   * The examples of config/tests/validation.spec.ts. The schema also rejects
    * an active event ID over 64 characters and repeated list entries, which the
-   * environment has no bound for or de-duplicates. */
+   * environment has no bound for or de-duplicates.
+   */
   it.each([
     [
       'ui.activeEventId',
@@ -451,10 +453,12 @@ describe('managed-config 1.2.0 welcome text, File Manager and usage limits', () 
     expect(roles.every((role) => role.length === 128)).toBe(true);
   });
 
-  /* The examples of config/tests/validation.spec.ts and the environment
+  /*
+   * The examples of config/tests/validation.spec.ts and the environment
    * decorators. The tab ids are those `admitFileManagerTabs` keeps; the
    * environment drops an unknown id and keeps a repeat, the schema rejects
-   * both. */
+   * both.
+   */
   it.each([
     ['usageLimits.warningThresholdPercent', [1, 75, 99], [0, 100, 80.5, '75']],
     [
@@ -583,9 +587,11 @@ describe('managed-config 1.4.0 account menu', () => {
   });
 });
 
-/* That 1.4.1 only adds sections to 1.4.0 is proven in
+/*
+ * That 1.4.1 only adds sections to 1.4.0 is proven in
  * managed-config-artifact.spec.ts; here every earlier publication must stay
- * valid under it. */
+ * valid under it.
+ */
 describe('managed-config 1.4.1 sections', () => {
   const artifact = artifactOf('1.4.1');
   const errorsOf = errorsWith(createStudioAjv().compile(artifact.schema));

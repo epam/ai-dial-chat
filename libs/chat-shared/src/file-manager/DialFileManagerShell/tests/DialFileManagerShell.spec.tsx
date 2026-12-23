@@ -17,8 +17,10 @@ vi.mock('@epam/ai-dial-react-file-manager', async (importOriginal) => {
   return { ...actual, DialFileManager: () => null };
 });
 
-/* Every label the cases do not assert resolves to a stub that works both as a
-   formatter (`getUploadQueueTitle(...)`) and a per-tab map. */
+/*
+ * Every label the cases do not assert resolves to a stub that works both as a
+ * formatter (`getUploadQueueTitle(...)`) and a per-tab map.
+ */
 const stubLabel = new Proxy(() => '', { get: () => '' });
 const labels = new Proxy(
   {

@@ -67,8 +67,10 @@ export class ModelsService {
         }
         const { data: models } =
           result.data as unknown as DialModelListResponseDto;
-        /* Filtered before caching: the tags are fixed at boot, so the cached
-         * entry never needs re-filtering. */
+        /*
+         * Filtered before caching: the tags are fixed at boot, so the cached
+         * entry never needs re-filtering.
+         */
         return {
           data: models.filter(
             (model) =>
@@ -85,10 +87,12 @@ export class ModelsService {
     modelName: string,
   ): Promise<DialModelDto> {
     const model = await this.fetchModel(userSub, accessToken, modelName);
-    /* Checked after the cache rather than inside `fetch`: a thrown `fetch` is
+    /*
+     * Checked after the cache rather than inside `fetch`: a thrown `fetch` is
      * never cached, so every lookup of a hidden model would call Core again.
      * The message matches a Core 404, so a hidden model looks like a missing
-     * one. */
+     * one.
+     */
     if (hasHiddenEntityTag(model.description_keywords, this.hiddenTags)) {
       throw new NotFoundException('Resource not found');
     }

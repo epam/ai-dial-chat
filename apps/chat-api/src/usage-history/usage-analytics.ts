@@ -175,13 +175,16 @@ export const discoverUsageSchema = (
 
 /**
  * What the sessions route needs from the caller's schema of the usage log:
- * the session columns it cannot answer without, the requested budget's, and the
+ * the session columns it cannot answer without, the requested budget's, the
+ * columns of the user scope's model-call rule it narrows without, and the
  * columns of the optional per-session token sums and MCP count. Lists are
  * empty when every column is listed.
  */
 export interface SessionSchemaDiscovery {
   missingSessionColumns: string[];
   missingBudgetColumns: string[];
+  /** Always empty with a budget, whose documents do not read them. */
+  missingModelCallColumns: string[];
   missingTokenColumns: string[];
   missingMcpColumns: string[];
 }
@@ -190,9 +193,10 @@ export interface SessionSchemaDiscovery {
  * Which columns of the sessions route the caller's schema lists. Separate from
  * discoverUsageSchema so the history's discovery stays as it is. See
  * openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md (D3).
- * Without a budget the session columns include those of the model-call
- * condition; a budget's documents do not name them
- * (openspec/changes/archive/2026-12-18-read-sessions-from-daily-rollup/design.md, D4).
+ * Without a budget the columns of the model-call condition are reported apart:
+ * each is optional, and without one the condition narrows (sessionModelCall);
+ * a budget's documents do not name them
+ * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D1).
  */
 export const discoverSessionSchema = (
   schema: QueryEntitySchemaDto,
@@ -200,11 +204,11 @@ export const discoverSessionSchema = (
 ): SessionSchemaDiscovery => {
   const names = schemaFieldNames(schema);
   return {
-    missingSessionColumns: missingFrom(names, [
-      ...SESSION_FIELDS,
-      ...(budget ? [] : SESSION_MODEL_CALL_FIELDS),
-    ]),
+    missingSessionColumns: missingFrom(names, SESSION_FIELDS),
     missingBudgetColumns: missingBudgetFrom(names, budget),
+    missingModelCallColumns: budget
+      ? []
+      : missingFrom(names, SESSION_MODEL_CALL_FIELDS),
     missingTokenColumns: missingFrom(names, SESSION_TOKEN_FIELDS),
     missingMcpColumns: missingFrom(names, SESSION_MCP_FIELDS),
   };

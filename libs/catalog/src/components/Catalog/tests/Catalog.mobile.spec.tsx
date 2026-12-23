@@ -106,8 +106,10 @@ describe('Catalog — mobile', () => {
 });
 
 describe('Catalog — mobile scroll to top', () => {
-  /* jsdom has no layout: give the scroll body one screen of height, then
-     scroll it by that much so the button is offered. */
+  /*
+   * jsdom has no layout: give the scroll body one screen of height, then
+   * scroll it by that much so the button is offered.
+   */
   const scrollDownOneScreen = (scrollBody: Element) => {
     Object.defineProperty(scrollBody, 'clientHeight', {
       configurable: true,

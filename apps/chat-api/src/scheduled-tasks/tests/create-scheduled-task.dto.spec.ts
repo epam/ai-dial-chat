@@ -99,11 +99,23 @@ describe('scheduled-task timezone', () => {
   });
 });
 
-describe('scheduled-task budget', () => {
-  it.each([undefined, null, 'PRJ/team-a', 'ORG/personal', 'A.b-c/d_e:f@1'])(
-    'accepts omitted, null or a valid budget id %j',
+describe('scheduled-task dial budget', () => {
+  it('accepts a body without dial', async () => {
+    expect(await invalidProperties(BASE_BODY)).toEqual([]);
+  });
+
+  it('rejects a dial without budget, so dial alone says whether the budget is set', async () => {
+    expect(await invalidProperties({ ...BASE_BODY, dial: {} })).toEqual([
+      'dial',
+    ]);
+  });
+
+  it.each([null, 'PRJ/team-a', 'ORG/personal', 'A.b-c/d_e:f@1'])(
+    'accepts a null or valid dial budget id %j',
     async (budget) => {
-      expect(await invalidProperties({ ...BASE_BODY, budget })).toEqual([]);
+      expect(
+        await invalidProperties({ ...BASE_BODY, dial: { budget } }),
+      ).toEqual([]);
     },
   );
 
@@ -118,9 +130,16 @@ describe('scheduled-task budget', () => {
     `${'a'.repeat(128)}/${'b'.repeat(128)}`,
     {},
     ['PRJ/team-a'],
-  ])('rejects malformed budget %j', async (budget) => {
-    expect(await invalidProperties({ ...BASE_BODY, budget })).toEqual([
-      'budget',
-    ]);
+  ])('rejects malformed dial budget %j', async (budget) => {
+    expect(await invalidProperties({ ...BASE_BODY, dial: { budget } })).toEqual(
+      ['dial'],
+    );
   });
+
+  it.each([null, 'PRJ/team-a', ['PRJ/team-a']])(
+    'rejects a dial that is not an object (%j)',
+    async (dial) => {
+      expect(await invalidProperties({ ...BASE_BODY, dial })).toEqual(['dial']);
+    },
+  );
 });

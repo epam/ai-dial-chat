@@ -5,8 +5,10 @@ import { ExplicitEnvironment } from '../../../config/explicit-environment';
 import type { AppConfigEvalContext } from '../../app-config.types';
 import { EnvConfigProvider } from '../../config-registry/env-config.provider';
 
-/* Schema 1.1.0 manages the two banner texts and 1.2.0 the welcome text;
- * mcpApps.userAgent is a plain text that no version manages. */
+/*
+ * Schema 1.1.0 manages the two banner texts and 1.2.0 the welcome text;
+ * mcpApps.userAgent is a plain text that no version manages.
+ */
 const ctx: AppConfigEvalContext = { appId: 'ai-dial-chat' };
 
 const providerWith = (values: Partial<EnvironmentVariables>) =>
@@ -57,8 +59,10 @@ describe('EnvConfigProvider with a managed text key', () => {
   });
 
   it('lets typed usage defaults fall through to a published value', async () => {
-    /* The validated environment holds the class defaults, but none of
-     * these variables is explicitly present. */
+    /*
+     * The validated environment holds the class defaults, but none of
+     * these variables is explicitly present.
+     */
     const provider = new EnvConfigProvider(
       {
         get: (key: string) =>

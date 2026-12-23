@@ -78,8 +78,10 @@ const EntityEditorComponent: FC<EntityEditorProps> = ({
   } = useSkeletonTiming(isLoading, { crossfade: true });
   const loadingLabel = labels?.loadingLabel ?? 'Loading';
 
-  /* Always mounted so a message arriving later is announced: a live region
-     rendered together with its text is not read reliably. Empty, it takes no space. */
+  /*
+   * Always mounted so a message arriving later is announced: a live region
+   * rendered together with its text is not read reliably. Empty, it takes no space.
+   */
   const alertRegion = (
     <LiveRegion
       politeness={LiveRegionPoliteness.Assertive}

@@ -233,8 +233,10 @@ describe('FooterMessage', () => {
       mockState.appVersion = '0.45.0';
       renderFooter();
 
-      /* `inset-e-*` is a logical inset resolved against this element's own
-       * direction — a `dir` here would defeat the RTL corner flip. */
+      /*
+       * `inset-e-*` is a logical inset resolved against this element's own
+       * direction — a `dir` here would defeat the RTL corner flip.
+       */
       const label = screen.getByRole('paragraph');
       expect(label?.hasAttribute('dir')).toBe(false);
       expect(label?.className).toContain('desktop:inset-e-8');
@@ -245,8 +247,10 @@ describe('FooterMessage', () => {
       mockState.appVersion = '0.45.0';
       renderFooter();
 
-      /* Pinned to the corner, the label overlapped the last line of a
-       * message that wraps on a phone (#9618). Only desktop positions it. */
+      /*
+       * Pinned to the corner, the label overlapped the last line of a
+       * message that wraps on a phone (#9618). Only desktop positions it.
+       */
       const classes = screen.getByRole('paragraph').className.split(' ');
       expect(classes).toContain('desktop:absolute');
       expect(classes).not.toContain('absolute');
@@ -257,8 +261,10 @@ describe('FooterMessage', () => {
       mockState.appVersion = '0.45.0';
       renderFooter();
 
-      /* Absolute positioning against a section with no in-flow child would
-       * place the label outside its collapsed box. */
+      /*
+       * Absolute positioning against a section with no in-flow child would
+       * place the label outside its collapsed box.
+       */
       const label = screen.getByRole('paragraph');
       expect(label?.className).not.toContain('absolute');
       expect(label?.className).toContain('text-end');

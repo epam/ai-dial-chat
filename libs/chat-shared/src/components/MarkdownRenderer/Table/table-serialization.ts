@@ -15,12 +15,14 @@ export interface MarkdownTableActionLabels {
   openInCanvasLabel?: string;
 }
 
-/* `rehype-katex` runs in MathML mode, so a formula in a cell is a
-   `<span class="katex">` carrying both the rendered glyphs and an
-   `<annotation encoding="application/x-tex">` holding the LaTeX it was built
-   from. `textContent` concatenates the two, which is how `-\tfrac12` left the
-   table as `-12-\tfrac12`. Each formula is therefore swapped for its own
-   source before a cell's text is read. */
+/*
+ * `rehype-katex` runs in MathML mode, so a formula in a cell is a
+ * `<span class="katex">` carrying both the rendered glyphs and an
+ * `<annotation encoding="application/x-tex">` holding the LaTeX it was built
+ * from. `textContent` concatenates the two, which is how `-\tfrac12` left the
+ * table as `-12-\tfrac12`. Each formula is therefore swapped for its own
+ * source before a cell's text is read.
+ */
 const KATEX_SELECTOR = '.katex';
 const TEX_ANNOTATION_SELECTOR = 'annotation[encoding="application/x-tex"]';
 
@@ -28,30 +30,36 @@ const TEX_ANNOTATION_SELECTOR = 'annotation[encoding="application/x-tex"]';
 const readTexSource = (formula: Element): string | null =>
   formula.querySelector(TEX_ANNOTATION_SELECTOR)?.textContent?.trim() || null;
 
-/* A cell's prose is read back as inline Markdown, so both the escape character
-   and the cell delimiter have to be escaped, in that order: GFM returns `\\`
-   as one backslash and `\|` as a literal pipe. Escaping only the pipe would
-   serialize `a \| b` as `a \\| b`, where the pipe arrives unescaped and splits
-   the row. */
+/*
+ * A cell's prose is read back as inline Markdown, so both the escape character
+ * and the cell delimiter have to be escaped, in that order: GFM returns `\\`
+ * as one backslash and `\|` as a literal pipe. Escaping only the pipe would
+ * serialize `a \| b` as `a \\| b`, where the pipe arrives unescaped and splits
+ * the row.
+ */
 const escapeMarkdownText = (value: string): string =>
   value.replace(/\\/g, String.raw`\\`).replace(/\|/g, String.raw`\|`);
 
-/* A pipe inside a formula cannot be escaped the same way. GFM resolves `\|`
-   only in text: inside `$$…$$` the backslash is left in place, so an escaped
-   pipe reaches KaTeX as `\|` — the norm delimiter ‖ rather than the bar that
-   was written — while an unescaped one splits the row. Both pipe forms are
-   therefore rewritten to the LaTeX commands for those glyphs, which renders
-   identically and leaves no pipe in the cell to escape.
-
-   Known limit: a pipe in a column spec (`\begin{array}{c|c}`) is a column rule
-   rather than a glyph, so no form of it survives a table cell — KaTeX rejects
-   `\vert` and `\|` alike there. Rewriting at least keeps the row intact, so
-   the damage stays inside the one formula. */
+/*
+ * A pipe inside a formula cannot be escaped the same way. GFM resolves `\|`
+ * only in text: inside `$$…$$` the backslash is left in place, so an escaped
+ * pipe reaches KaTeX as `\|` — the norm delimiter ‖ rather than the bar that
+ * was written — while an unescaped one splits the row. Both pipe forms are
+ * therefore rewritten to the LaTeX commands for those glyphs, which renders
+ * identically and leaves no pipe in the cell to escape.
+ *
+ * Known limit: a pipe in a column spec (`\begin{array}{c|c}`) is a column rule
+ * rather than a glyph, so no form of it survives a table cell — KaTeX rejects
+ * `\vert` and `\|` alike there. Rewriting at least keeps the row intact, so
+ * the damage stays inside the one formula.
+ */
 const rewriteMathPipes = (source: string): string =>
   source.replace(/\\\||\|/g, (pipe, offset: number) => {
     const command = pipe === '|' ? String.raw`\vert` : String.raw`\Vert`;
-    /* A command name swallows the letters that follow it, so `|x|` has to
-       become `\vert x\vert`, not `\vertx\vert`. */
+    /*
+     * A command name swallows the letters that follow it, so `|x|` has to
+     * become `\vert x\vert`, not `\vertx\vert`.
+     */
     const separator = /^[a-zA-Z]/.test(source.slice(offset + pipe.length))
       ? ' '
       : '';
@@ -59,13 +67,15 @@ const rewriteMathPipes = (source: string): string =>
     return `${command}${separator}`;
   });
 
-/* The two formats differ in both halves of a cell, so each carries its own
-   pair of rules. Markdown escapes its text and wraps a formula as `$$…$$`
-   rather than `$…$`, because the renderer that reads this back configures
-   `remark-math` with `singleDollarTextMath: false`, which leaves single
-   dollars as literal text. A spreadsheet wants neither: its column takes the
-   bare LaTeX, still the source the model wrote rather than the rendered
-   glyphs. */
+/*
+ * The two formats differ in both halves of a cell, so each carries its own
+ * pair of rules. Markdown escapes its text and wraps a formula as `$$…$$`
+ * rather than `$…$`, because the renderer that reads this back configures
+ * `remark-math` with `singleDollarTextMath: false`, which leaves single
+ * dollars as literal text. A spreadsheet wants neither: its column takes the
+ * bare LaTeX, still the source the model wrote rather than the rendered
+ * glyphs.
+ */
 interface CellTextFormat {
   /** Renders a formula's LaTeX as the cell should carry it. */
   formatFormula: (source: string) => string;
@@ -83,10 +93,12 @@ const CSV_CELL_FORMAT: CellTextFormat = {
   escapeText: (value) => value,
 };
 
-/* Escaping the finished cell as one string is not an option: by then a formula
-   is indistinguishable from the prose around it, and its backslashes must stay
-   single. The text is therefore escaped in place, node by node, while the
-   formulas are still standing and can be skipped. */
+/*
+ * Escaping the finished cell as one string is not an option: by then a formula
+ * is indistinguishable from the prose around it, and its backslashes must stay
+ * single. The text is therefore escaped in place, node by node, while the
+ * formulas are still standing and can be skipped.
+ */
 const escapeTextOutsideFormulas = (
   root: HTMLTableCellElement,
   escapeText: (value: string) => string,
@@ -113,9 +125,11 @@ const readCellText = (
     return escapeText(cell.textContent?.trim() ?? '');
   }
 
-  /* Cloned so the table the reader is looking at is never mutated. Document
-     order puts an outer `.katex` before any nested one, so replacing it
-     detaches the inner matches — `contains` then skips them. */
+  /*
+   * Cloned so the table the reader is looking at is never mutated. Document
+   * order puts an outer `.katex` before any nested one, so replacing it
+   * detaches the inner matches — `contains` then skips them.
+   */
   const clone = cell.cloneNode(true) as HTMLTableCellElement;
 
   escapeTextOutsideFormulas(clone, escapeText);

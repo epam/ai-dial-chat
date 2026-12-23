@@ -190,8 +190,10 @@ export interface ParsedSkillManifest {
   instructions: string;
 }
 
-// Matches a leading `---` frontmatter block (LF or CRLF line endings) and
-// captures the YAML body plus everything after the closing `---`.
+/*
+ * Matches a leading `---` frontmatter block (LF or CRLF line endings) and
+ * captures the YAML body plus everything after the closing `---`.
+ */
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
 
 /** A line consisting solely of `---`, opening or closing a frontmatter block. */

@@ -21,9 +21,11 @@ export const useRecipientsCount = ({
   const [recipientsCount, setRecipientsCount] = useState<number | undefined>(
     undefined,
   );
-  /* The item whose lookup has already been started, so hovering and then
+  /*
+   * The item whose lookup has already been started, so hovering and then
    * opening the menu does not issue the same request twice, and a response
-   * that arrives after the panel moved on is discarded. */
+   * that arrives after the panel moved on is discarded.
+   */
   const requestedItemIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -36,8 +38,10 @@ export const useRecipientsCount = ({
     if (!onFetchRecipientsCount || requestedItemIdRef.current === item.id) {
       return;
     }
-    /* Nothing to gate: an item that could never offer the action needs no
-     * count, so no request is made for one. */
+    /*
+     * Nothing to gate: an item that could never offer the action needs no
+     * count, so no request is made for one.
+     */
     if (
       !onRevokeShare ||
       item.isMyApp !== true ||
@@ -60,8 +64,10 @@ export const useRecipientsCount = ({
             : RecipientsCountStatus.Resolved,
         );
       } catch {
-        /* An unresolved count must not remove the only way to revoke, so the
-         * action stays reachable — just without a number. */
+        /*
+         * An unresolved count must not remove the only way to revoke, so the
+         * action stays reachable — just without a number.
+         */
         if (requestedItemIdRef.current !== requestedItemId) return;
         setRecipientsCount(undefined);
         setRecipientsCountStatus(RecipientsCountStatus.Unknown);

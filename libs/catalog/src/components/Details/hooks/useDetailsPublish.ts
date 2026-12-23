@@ -75,8 +75,10 @@ export const useDetailsPublish = ({
   const [publishHistory, setPublishHistory] = useState<PublishHistoryEntry[]>(
     [],
   );
-  /* Distinguishes "resolved, zero folders" from "not looked up yet" — the
-   * Unpublish entry is withheld in the second case and hidden in the first. */
+  /*
+   * Distinguishes "resolved, zero folders" from "not looked up yet" — the
+   * Unpublish entry is withheld in the second case and hidden in the first.
+   */
   const [isPublishHistoryResolved, setIsPublishHistoryResolved] =
     useState(false);
   const publishHistoryRequestedItemIdRef = useRef<string | null>(null);
@@ -110,10 +112,12 @@ export const useDetailsPublish = ({
       } catch {
         if (publishHistoryRequestedItemIdRef.current !== requestedItemId)
           return;
-        /* Cleared so the next Manage-menu or publish open retries the lookup.
+        /*
+         * Cleared so the next Manage-menu or publish open retries the lookup.
          * Settled all the same, with no folder: the header holds its Manage
          * slot back until the lookup settles, so a failure left pending would
-         * hide every other Manage entry along with Unpublish. */
+         * hide every other Manage entry along with Unpublish.
+         */
         publishHistoryRequestedItemIdRef.current = null;
         setIsPublishHistoryResolved(true);
       }
@@ -364,8 +368,10 @@ export const useDetailsPublish = ({
   const hasPublishedFolders =
     isPublishHistoryResolved && publishedFolders.length > 0;
 
-  /* The public root has no path segments, so it borrows the publish panel's
-   * own root label rather than rendering as an empty string. */
+  /*
+   * The public root has no path segments, so it borrows the publish panel's
+   * own root label rather than rendering as an empty string.
+   */
   const formatFolderLabel = useCallback(
     (folderKey: string) =>
       folderKey || (publishLabels?.rootFolderLabel ?? 'Organization'),

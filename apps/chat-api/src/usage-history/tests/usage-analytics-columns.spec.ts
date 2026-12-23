@@ -31,7 +31,11 @@ import {
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { resolveUsageWindow } from '../usage-period';
+
+/* The whole model-call rule, which a schema with every model-call column allows. */
+const FULL = UsageSessionsModelCall.Full;
 
 /*
  * The README's "Columns each feature reads" table is the `columns` allowlist
@@ -254,15 +258,60 @@ const FEATURE_CASES: FeatureCase[] = [
     name: 'sessions',
     rows: [Row.Every, Row.Sessions, Row.SessionsUser],
     documents: [
-      buildSessionPageQuery(MONTH, undefined, { tokens: false }),
-      buildSessionTotalsQuery(MONTH),
-      buildSessionDailyQuery(MONTH),
+      buildSessionPageQuery(MONTH, undefined, {
+        modelCall: FULL,
+        tokens: false,
+      }),
+      buildSessionTotalsQuery(MONTH, undefined, FULL),
+      buildSessionDailyQuery(MONTH, undefined, FULL),
+    ],
+  },
+  /*
+   * A schema without a model-call column narrows the rule; a schema without
+   * `budget_outcome` reads only the session columns
+   * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D1).
+   */
+  {
+    name: 'sessions with the price or the budget outcome',
+    rows: [Row.Every, Row.Sessions, Row.SessionsUser],
+    documents: [
+      buildSessionPageQuery(MONTH, undefined, {
+        tokens: false,
+        modelCall: UsageSessionsModelCall.PricedOrOutcome,
+      }),
+      buildSessionTotalsQuery(
+        MONTH,
+        undefined,
+        UsageSessionsModelCall.PricedOrOutcome,
+      ),
+      buildSessionDailyQuery(
+        MONTH,
+        undefined,
+        UsageSessionsModelCall.PricedOrOutcome,
+      ),
+    ],
+  },
+  {
+    name: 'sessions with the price alone',
+    rows: [Row.Every, Row.Sessions],
+    documents: [
+      buildSessionPageQuery(MONTH, undefined, {
+        tokens: false,
+        modelCall: UsageSessionsModelCall.Priced,
+      }),
+      buildSessionTotalsQuery(MONTH, undefined, UsageSessionsModelCall.Priced),
+      buildSessionDailyQuery(MONTH, undefined, UsageSessionsModelCall.Priced),
     ],
   },
   {
     name: 'sessions token sums',
     rows: [Row.Every, Row.Sessions, Row.SessionsUser, Row.SessionTokens],
-    documents: [buildSessionPageQuery(MONTH, undefined, { tokens: true })],
+    documents: [
+      buildSessionPageQuery(MONTH, undefined, {
+        modelCall: FULL,
+        tokens: true,
+      }),
+    ],
   },
   {
     name: 'sessions mcpCalls',
@@ -273,15 +322,17 @@ const FEATURE_CASES: FeatureCase[] = [
     name: 'sessions with a budget',
     rows: [Row.Every, Row.Sessions, Row.SessionsBudget],
     documents: [
-      buildSessionPageQuery(MONTH, MODEL, { tokens: false }),
-      buildSessionTotalsQuery(MONTH, MODEL),
-      buildSessionDailyQuery(MONTH, MODEL),
+      buildSessionPageQuery(MONTH, MODEL, { modelCall: FULL, tokens: false }),
+      buildSessionTotalsQuery(MONTH, MODEL, FULL),
+      buildSessionDailyQuery(MONTH, MODEL, FULL),
     ],
   },
   {
     name: 'sessions token sums with a budget',
     rows: [Row.Every, Row.Sessions, Row.SessionTokens, Row.SessionsBudget],
-    documents: [buildSessionPageQuery(MONTH, MODEL, { tokens: true })],
+    documents: [
+      buildSessionPageQuery(MONTH, MODEL, { modelCall: FULL, tokens: true }),
+    ],
   },
   {
     name: 'budget history by instance',
@@ -292,9 +343,12 @@ const FEATURE_CASES: FeatureCase[] = [
     name: 'sessions with a budget by instance',
     rows: [Row.Every, Row.Sessions, Row.SessionsBudget, Row.Instance],
     documents: [
-      buildSessionPageQuery(MONTH, INSTANCE, { tokens: false }),
-      buildSessionTotalsQuery(MONTH, INSTANCE),
-      buildSessionDailyQuery(MONTH, INSTANCE),
+      buildSessionPageQuery(MONTH, INSTANCE, {
+        modelCall: FULL,
+        tokens: false,
+      }),
+      buildSessionTotalsQuery(MONTH, INSTANCE, FULL),
+      buildSessionDailyQuery(MONTH, INSTANCE, FULL),
     ],
   },
 ];

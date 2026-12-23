@@ -269,8 +269,10 @@ describe('ConversationPanelView', () => {
       );
     };
 
-    /* The row menu entry and the popup's confirm share the same label, so the
-     * confirm button is addressed through the dialog it lives in. */
+    /*
+     * The row menu entry and the popup's confirm share the same label, so the
+     * confirm button is addressed through the dialog it lives in.
+     */
     const dialog = () => within(screen.getByRole('dialog'));
     const confirmButton = () =>
       dialog().getByRole('button', { name: UNPUBLISH_LABEL });

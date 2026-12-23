@@ -62,6 +62,7 @@ import { useCustomFieldsToolSync } from '../../hooks/conversation/useCustomField
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
+import { useProjectDeploymentEligibility } from '../../hooks/conversation/useProjectDeploymentEligibility';
 import { useSourcesSidebarConversationSync } from '../../hooks/conversation/useSourcesSidebarConversationSync';
 import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVisualizerMessageSendHandler';
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
@@ -251,9 +252,11 @@ export const ConversationPage: FC<Props> = ({
     [conversationId, saveConversation],
   );
 
-  /* A copy would hand the operator-hidden model a fresh conversation, so a chat
-     whose model was hidden via HIDDEN_ENTITY_TAGS can't be duplicated
-     ([#9183](https://github.com/epam/ai-dial-chat/issues/9183)). */
+  /*
+   * A copy would hand the operator-hidden model a fresh conversation, so a chat
+   * whose model was hidden via HIDDEN_ENTITY_TAGS can't be duplicated
+   * ([#9183](https://github.com/epam/ai-dial-chat/issues/9183)).
+   */
   const conversationModelId =
     conversation?.assistantModelId || conversation?.model.id;
   const { viewer: customViewer, isResolving: isCustomViewerResolving } =
@@ -463,6 +466,9 @@ export const ConversationPage: FC<Props> = ({
     () => currentSelectedItemId ?? conversation?.model.id ?? '',
     [currentSelectedItemId, conversation?.model.id],
   );
+  const { isGenerationDisabled } = useProjectDeploymentEligibility({
+    conversationId,
+  });
 
   const handleConversationDeleted = useCallback(() => {
     if (conversationId) removeConversationFromList(conversationId);
@@ -487,6 +493,7 @@ export const ConversationPage: FC<Props> = ({
     pendingStarterContext,
     setPendingStarterContext,
   } = useConversationHandlers({
+    isGenerationDisabled,
     conversation,
     conversationId,
     bucket,
@@ -658,8 +665,10 @@ export const ConversationPage: FC<Props> = ({
           conversationIdsMatch(updatedId, conversationId));
       if (!isOpenConversation) return;
       try {
-        /* Reloaded in place: going through loadConversation would show the
-         * page's loading skeleton and remount the viewer iframe. */
+        /*
+         * Reloaded in place: going through loadConversation would show the
+         * page's loading skeleton and remount the viewer iframe.
+         */
         const reloaded = (await apiGetConversation(
           conversationId,
         )) as Conversation;
@@ -799,6 +808,7 @@ export const ConversationPage: FC<Props> = ({
             }
             confirmLabel={t(ButtonsI18nKeys.Confirm)}
             cancelLabel={t(ButtonsI18nKeys.Cancel)}
+            disableConfirmButton={isGenerationDisabled}
             onConfirm={handleConfirmStarter}
             onClose={() => setPendingStarterContext(null)}
           />

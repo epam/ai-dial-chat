@@ -615,7 +615,7 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
      * connects here. `ensureConnected`/`waitForChannel` are the only paths
      * that create demand, and they run at the start of every completion.
      */
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when eligibility changes, not when `disconnect` does
   }, [isActive, isEnabled]);
 
   /* Unmounting ends the session's use of the channel outright — pin or not. */

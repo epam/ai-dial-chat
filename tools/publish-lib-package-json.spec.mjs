@@ -1,6 +1,8 @@
-// Unit tests for the pure package.json transformation `publish-lib.mjs` uses
-// to build the manifest it writes into dist/ before `npm publish` runs there.
-// Run: node --test tools/publish-lib-package-json.spec.mjs
+/*
+ * Unit tests for the pure package.json transformation `publish-lib.mjs` uses
+ * to build the manifest it writes into dist/ before `npm publish` runs there.
+ * Run: node --test tools/publish-lib-package-json.spec.mjs
+ */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

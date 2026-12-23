@@ -83,8 +83,6 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
       draftLabel,
       showMoreLabel,
       showLessLabel,
-      seeAllLabel,
-      seeAllAriaLabel,
       expandProjectLabel,
       collapseProjectLabel,
       closeAriaLabel,
@@ -101,8 +99,10 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
       setSearchQuery(value ?? '');
     }, []);
 
-    /* Only what the panel's own chrome reads; the list sets the rest from the
-       `colors` forwarded to it. */
+    /*
+     * Only what the panel's own chrome reads; the list sets the rest from the
+     * `colors` forwarded to it.
+     */
     const cssVars = buildCssVars({
       '--cp-text': colors?.text,
       '--cp-new-chat-bg': newChatButtonColors?.background,
@@ -110,8 +110,10 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
       '--cp-new-chat-focus-outline': newChatButtonColors?.focusOutline,
     });
 
-    /* Stable, so `memo(ConversationList)` is not defeated by a fresh object
-       on every panel render. */
+    /*
+     * Stable, so `memo(ConversationList)` is not defeated by a fresh object
+     * on every panel render.
+     */
     const listLabels = useMemo<ConversationListLabels>(
       () => ({
         emptyLabel,
@@ -128,8 +130,6 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
         draftLabel,
         showMoreLabel,
         showLessLabel,
-        seeAllLabel,
-        seeAllAriaLabel,
         expandProjectLabel,
         collapseProjectLabel,
       }),
@@ -148,8 +148,6 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
         draftLabel,
         showMoreLabel,
         showLessLabel,
-        seeAllLabel,
-        seeAllAriaLabel,
         expandProjectLabel,
         collapseProjectLabel,
       ],

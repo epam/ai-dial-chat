@@ -120,9 +120,11 @@ export const partitionAttachmentsForApplicationVisualizer = (
 
   attachments.forEach((attachment) => {
     const hasUrl = attachment.url != null && attachment.url !== '';
-    /* No declared MIME list means "every attachment with a URL"; a declared
+    /*
+     * No declared MIME list means "every attachment with a URL"; a declared
      * list still requires a URL, because the grouped payload addresses each
-     * attachment by absolute URL and has no channel for inline data. */
+     * attachment by absolute URL and has no channel for inline data.
+     */
     const isClaimed =
       hasUrl &&
       (declaredTypes.length === 0 ||

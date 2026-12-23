@@ -19,8 +19,10 @@ export const classifyMarkdownImageUrl = (
 
   let parsed: URL;
   try {
-    /* Resolving against the page normalises `//host`, `/\host`, `..`, case and
-     * whitespace exactly the way the browser will when it fetches. */
+    /*
+     * Resolving against the page normalises `//host`, `/\host`, `..`, case and
+     * whitespace exactly the way the browser will when it fetches.
+     */
     parsed = new URL(url, window.location.href);
   } catch {
     return MarkdownImageUrlVerdict.Unfetchable;

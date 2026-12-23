@@ -783,7 +783,8 @@ when a generation starts; and, because Core resource subscriptions inside a
 project are unavailable, polls the watch stream every five seconds and re-reads
 the conversation up to five times, two seconds apart, for the title its first
 reply produces. The host supplies `stream` (`completionsBasePath`, `getCsrfToken`,
-`setCsrfToken`), `routes` and `notFoundMessageKey`.
+`setCsrfToken`, and optionally `getBudget` and `csrfRecovery` — see
+`createChatStreamApi`), `routes` and `notFoundMessageKey`.
 
 ```ts
 import { createProjectConversationDataSource } from '@epam/ai-dial-chat-hooks/project';
@@ -796,6 +797,7 @@ const source = createProjectConversationDataSource({
     completionsBasePath: `/api/projects/${encodeURIComponent(projectId)}/conversations`,
     getCsrfToken,
     setCsrfToken,
+    csrfRecovery, // replays a completion once after a stale CSRF token
   },
   routes: { getConversationRoute, getExitRoute: () => projectRoute },
   viewedWriter,
@@ -984,75 +986,50 @@ const ProjectPage = () => {
 };
 ```
 
-`usePinnedProjectChats(client, projectIds, { enabled, onProjectDeleted, activeConversationId? })`
-loads the trees a sidebar shows for pinned projects. For each id it reads the
-details (`getProject`) and the listing (`listProjectConversations`) in
-parallel, keeps the first `PINNED_PROJECT_CHATS_LIMIT` (10) chats newest first
-with `hasMore` set when the listing has more, and resolves the kept chats'
-pending titles in one `getProjectConversationTitles` call. It returns
-`{ projects, isLoading, markViewed, refresh }`: `projects` is a
-`PinnedProjectChats[]` (`project`, `chats` of `PinnedProjectChat` — `id`,
-`title`, `isUnread?` — and `hasMore`) in `projectIds` order, without the ids
-whose load failed.
+`usePinnedProjectChats(client, projectIds, { enabled, onProjectDeleted, titlePreviewLimit?, activeConversationId?, expandedProjectIds? })`
+loads each pinned project's details and full chat snapshot in parallel.
+It returns `{ projects, isLoading, markViewed, refresh }`. Each
+`PinnedProjectChats` snapshot contains `project` and every listed `chats`
+item (`id`, `title`, optional `isUnread`), newest first, in `projectIds` order.
+The snapshot settles before pending-title reads. Initially only the first
+`titlePreviewLimit` chats (default 10) and the active chat resolve their titles.
+Add a project to `expandedProjectIds` when its preview expands to resolve the
+rest in sequential batches of at most 100 names. Failed title reads keep
+file-name fallbacks until the next snapshot. Preview limits belong to the host's
+`ConversationGroupLimit`, not the data hook.
 
-When `activeConversationId` names a chat that is not among a project's newest
-chats, it replaces the last of the kept ones and comes last, so the list stays
-at `PINNED_PROJECT_CHATS_LIMIT` and the open chat is listed whenever it is in
-the project's listing.
-
-- A `404` from `getProject` drops the project and calls `onProjectDeleted(id)`
-  once. Any other details failure on the first load keeps it out and retries
-  after 1, 2, 4, 8 and 16 seconds, then gives up; a failed listing keeps it
-  with no chats.
-- Adding an id loads only that id, removing one drops it, and a reorder only
-  re-sorts. Requests abort on unmount, when `enabled` turns `false`, and for an
-  id that leaves.
-- Once the first load of the id set settles, one `watchProjects` stream
-  follows the sorted ids of the loaded projects (at most 1000); an id that
-  failed to load stays out, since the BFF rejects a watch over an unreadable
-  project. A changed project — an event whose
-  `etag` differs from the loaded one, or has none — is re-read silently, one
-  refresh at a time per project plus one trailing run; a `DELETE` drops it and
-  calls `onProjectDeleted`. A reconnect refreshes every project, and a watch
-  that cannot be opened is not retried for the same ids. A changed id set
-  reopens the stream.
-- `markViewed(conversationId)` clears a chat's unread state locally, with no
-  request, until a later listing reports a newer `updatedAt` — the rule
-  `useProjectConversations().markViewed` follows. `refresh(projectId)` re-reads
-  one project through the same per-project gate.
-- `mapProjectSourceToFilterTab(source)` maps a project's source onto the
-  conversation list's Origin tab (`personal` → `FilterTab.MyChats`).
+- `isLoading` covers the current pins' first reads. An unreadable project is
+  absent while it retries; a failed listing keeps its project with no chats.
+  Reads abort on unmount, disable or removal.
+- One `watchProjects` stream follows loaded pins, coalescing silent refreshes
+  per project. A deletion drops its snapshot and calls `onProjectDeleted`;
+  reconnect refreshes loaded projects. A watch unavailable for an id set is
+  not retried until that set changes.
+- `markViewed(conversationId)` clears unread state locally until a newer
+  `updatedAt` is read, without a request. `refresh(projectId)` silently
+  re-reads one project through its refresh gate.
+- Adding a pin loads only it; removal drops it; reorder changes display order
+  without a read. A `404` reports deletion, while other first-load failures
+  retry after 1, 2, 4, 8 and 16 seconds.
 
 ```tsx
 import {
-  PINNED_PROJECT_CHATS_LIMIT,
   mapProjectSourceToFilterTab,
   usePinnedProjectChats,
-  type PinnedProjectChats,
 } from '@epam/ai-dial-chat-hooks/project';
 
-const PinnedProjectsTree = () => {
-  const { projects, isLoading, markViewed } = usePinnedProjectChats(
-    projectsClient,
-    pinnedProjectIds,
-    {
-      enabled: isProjectsEnabled,
-      onProjectDeleted: (id) => unpin(id),
-    },
-  );
-  /* The project pages' viewed writer from above: a chat read there loses its dot here too. */
-  useEffect(() => viewedWriter.subscribe(markViewed), [markViewed]);
-  const groups = projects.map(
-    ({ project, chats, hasMore }: PinnedProjectChats) => ({
-      id: project.id,
-      name: project.name,
-      source: mapProjectSourceToFilterTab(project.source),
-      conversations: chats.slice(0, PINNED_PROJECT_CHATS_LIMIT),
-      hasMore,
-    }),
-  );
-  // …
-};
+const { projects, isLoading, markViewed } = usePinnedProjectChats(
+  projectsClient,
+  pinnedProjectIds,
+  { enabled: isProjectsEnabled, onProjectDeleted: unpin },
+);
+
+const groups = projects.map(({ project, chats }) => ({
+  id: project.id,
+  name: project.name,
+  source: mapProjectSourceToFilterTab(project.source),
+  conversations: chats,
+}));
 ```
 
 `isProjectSharedWithMe(project)` is `true` when the project's `source` is
@@ -4040,6 +4017,8 @@ const config = new Configuration({
 });
 ```
 
+`CreateUnauthorizedMiddlewareDeps` is `CsrfRecoveryCallbacks` (`notifyUnauthorized`, `refreshCsrfToken` returning a `CsrfRefreshOutcome`, `isInvalidCsrfErrorBody`, `createUnauthorizedError` returning an `UnauthorizedErrorLike`) plus `getCsrfToken` and `setCsrfToken`. `ChatStreamCsrfRecovery` is the same `CsrfRecoveryCallbacks`, so one object can serve both transports.
+
 ### createBudgetHeaderMiddleware
 
 Generated-client `Middleware` factory that attaches `X-DIAL-BUDGET` to every request while the host holds a picked DIAL Core budget (package). `getBudget` is read on every request; `null` adds no header. The chat-api BFF validates the header and forwards it only on the routes that reach a deployment.
@@ -4124,6 +4103,8 @@ const { streamCompletion, stopCompletion } = createChatStreamApi({
 ```
 
 `getBudget?: () => string | null` is read when each request starts; a non-null value is sent as the `X-DIAL-BUDGET` request header on `POST .../completions` (the chat-api BFF validates it and forwards it to DIAL Core), and `null` or an absent resolver omits the header. `stopCompletion` never sends it. For project conversations, `createProjectConversationDataSource` accepts `getBudget` in its `stream` option.
+
+`csrfRecovery?: ChatStreamCsrfRecovery` makes `streamCompletion` and `stopCompletion` survive a stale CSRF token (a session recreated by a re-login or another tab). It takes the same four callbacks as `createUnauthorizedMiddleware` — `refreshCsrfToken`, `isInvalidCsrfErrorBody`, `notifyUnauthorized`, `createUnauthorizedError`. They may be methods of a class instance: the transport calls them on the object it receives. A `401` on the first attempt calls `notifyUnauthorized` and reports the error from `createUnauthorizedError` the same way. When the endpoint answers `403` with a body `isInvalidCsrfErrorBody` accepts, the transport refreshes the token (reusing one a concurrent request already rotated) and replays the request once; an `'unauthorized'` refresh, or a replay that is still rejected (invalid-CSRF `403` or `401`), calls `notifyUnauthorized` and reports the error from `createUnauthorizedError` through `onError` (a stop request rejects with it); a `'failed'` refresh leaves the generic transport error. A request the caller aborted (`signal`) reports nothing, whichever way the refresh ended. Without `csrfRecovery` that `403` and `401` are generic transport errors. `createProjectConversationDataSource` accepts it in its `stream` option.
 
 `getLanguage`, like `getTimezone`, is resolved per request; a non-empty value is sent as the `X-Lang` request header on `POST .../completions` (validated by the chat-api BFF and forwarded to DIAL Core for language-sensitive tools), and an absent value omits the header.
 

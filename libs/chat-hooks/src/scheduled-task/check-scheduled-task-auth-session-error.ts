@@ -45,8 +45,10 @@ export const checkScheduledTaskAuthSessionError = async (
       connect: normalizeOfflineCredentialsConnectSettings(response.connect),
     };
   } catch {
-    /* A failed check is not evidence of disconnection — fall back to the
-     * generic error so a broken status call cannot misattribute a 403. */
+    /*
+     * A failed check is not evidence of disconnection — fall back to the
+     * generic error so a broken status call cannot misattribute a 403.
+     */
     return { isAuthSessionError: false };
   }
 };

@@ -110,8 +110,10 @@ describe('ProjectsController watchProjects (integration)', () => {
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/projects/watch')
-      /* The SSE response asks for keep-alive. Without closing the socket, a
-       * suite running in parallel intermittently read stray responses. */
+      /*
+       * The SSE response asks for keep-alive. Without closing the socket, a
+       * suite running in parallel intermittently read stray responses.
+       */
       .set('Connection', 'close')
       .send({ ids: [PROJECT_ID] });
 

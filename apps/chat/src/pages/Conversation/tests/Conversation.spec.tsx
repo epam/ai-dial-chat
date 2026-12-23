@@ -11,6 +11,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConversationViewProps } from '../../../components/ConversationView/ConversationView';
 import {
   BasicI18nKeys,
   ChatI18nKeys,
@@ -83,6 +84,7 @@ vi.mock('react-router', () => ({
 const overlayContentMocks = vi.hoisted(() => ({
   setOverlayInputContent: undefined as undefined | ((content: string) => void),
   mountedRevisions: [] as number[],
+  viewProps: vi.fn(),
 }));
 
 const MockConversationView = ({
@@ -92,6 +94,7 @@ const MockConversationView = ({
   topContent,
   duplicateError,
   onDuplicateConversation,
+  ...generationProps
 }: {
   toolsMenuItems?: ToolMenuItem[];
   onToolToggle?: (id: string) => void;
@@ -99,7 +102,12 @@ const MockConversationView = ({
   topContent?: ReactNode;
   duplicateError?: string;
   onDuplicateConversation?: () => void;
+  onSend?: ConversationViewProps['onSend'];
+  onRegenerateMessage?: ConversationViewProps['onRegenerateMessage'];
+  onEditMessage?: ConversationViewProps['onEditMessage'];
+  onSelectStarter?: ConversationViewProps['onSelectStarter'];
 }) => {
+  overlayContentMocks.viewProps(generationProps);
   useState(() =>
     overlayContentMocks.mountedRevisions.push(inputContentRevision ?? 0),
   );
@@ -401,6 +409,34 @@ describe('Conversation', () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any;
     });
+  });
+
+  it('guards project generation at the app adapter when the global application selection is incompatible', async () => {
+    routerMocks.conversationId = 'projects/bucket/q4/.conversations/chat';
+    vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+      createDeploymentsContextValue({
+        items: [
+          { id: 'custom-app', type: 'application', displayName: 'Custom App' },
+        ],
+        selectedItemId: 'custom-app',
+      }),
+    );
+    mockGetConversation.mockResolvedValueOnce(makeConversation() as never);
+    render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+    await screen.findByText('conversation-view');
+
+    const props = overlayContentMocks.viewProps.mock
+      .lastCall?.[0] as ConversationViewProps;
+    const unguarded = mockUseConversationHandlers.mock.results.at(-1)?.value;
+    await expect(props.onSend('Keep my draft', [])).rejects.toThrow();
+    props.onRegenerateMessage?.(1);
+    props.onEditMessage?.(0, 'Edited question', [], []);
+    props.onSelectStarter?.({} as never);
+
+    expect(unguarded.handleSend).not.toHaveBeenCalled();
+    expect(unguarded.handleRegenerateMessage).not.toHaveBeenCalled();
+    expect(unguarded.handleEditMessage).not.toHaveBeenCalled();
+    expect(unguarded.handleButtonSelect).not.toHaveBeenCalled();
   });
 
   describe('ConversationPage — a name with literal percent escapes', () => {
@@ -1120,8 +1156,10 @@ describe('Conversation', () => {
       render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
       await screen.findByText('conversation-view');
 
-      /* The sync publishes from an effect once the loaded conversation is in
-       * state, which can be a commit after the view first renders. */
+      /*
+       * The sync publishes from an effect once the loaded conversation is in
+       * state, which can be a commit after the view first renders.
+       */
       await waitFor(() =>
         expect(sourcesSidebarMocks.setMessages).toHaveBeenLastCalledWith(
           conversation.messages,
@@ -1211,8 +1249,10 @@ describe('Conversation', () => {
         wrapper: ConversationDataSourceProvider,
       });
       await screen.findByText('conversation-view');
-      /* The watch starts in a passive effect, which can run after the view is
-       * already in the DOM; on a busy CI runner the assertion would beat it. */
+      /*
+       * The watch starts in a passive effect, which can run after the view is
+       * already in the DOM; on a busy CI runner the assertion would beat it.
+       */
       await waitFor(() => expect(watch).toHaveBeenCalledOnce());
 
       const finishLoad = await switchRouteWithPendingLoad(rerender, OTHER_ID);
@@ -1289,8 +1329,10 @@ describe('Conversation', () => {
         wrapper: ConversationDataSourceProvider,
       });
       await screen.findByText('conversation-view');
-      /* The notice fires from an effect once the load settles, which can be a
-       * commit after the view first renders. */
+      /*
+       * The notice fires from an effect once the load settles, which can be a
+       * commit after the view first renders.
+       */
       await waitFor(() =>
         expect(notifyConversationLoaded).toHaveBeenCalledOnce(),
       );
@@ -1693,8 +1735,10 @@ describe('Conversation', () => {
       await waitFor(() =>
         expect(restoreSelectedItemId).toHaveBeenCalledWith('toggle_button_2'),
       );
-      /* The batched selection change lands in the same update as the restore;
-       * the schema is hidden until the fetch resolves. */
+      /*
+       * The batched selection change lands in the same update as the restore;
+       * the schema is hidden until the fetch resolves.
+       */
       rerender(<ConversationPage />);
       /* The app's schema arrives for the now-selected catalog id. */
       vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
@@ -1718,8 +1762,10 @@ describe('Conversation', () => {
         expect(chip().getAttribute('aria-pressed')).toBe('true'),
       );
 
-      /* Chat B on the same deployment, no saved configuration: the page is
-       * not remounted, the load restore must replace, not merge. */
+      /*
+       * Chat B on the same deployment, no saved configuration: the page is
+       * not remounted, the load restore must replace, not merge.
+       */
       routerMocks.conversationId = chatBId;
       loadWith([userTurn(), assistantTurn('plain')]);
       rerender(<ConversationPage />);

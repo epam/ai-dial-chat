@@ -19,8 +19,10 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     icon: ReactNode;
     className?: string;
   }) => (
-    /* The real kit button merges `className` onto the rendered element; the
-       stub has to do the same, or a class assertion on it proves nothing. */
+    /*
+     * The real kit button merges `className` onto the rendered element; the
+     * stub has to do the same, or a class assertion on it proves nothing.
+     */
     <button
       type="button"
       aria-label={ariaLabel}
@@ -162,8 +164,10 @@ describe('NavigationPanel', () => {
       // eslint-disable-next-line testing-library/no-node-access
       .closest('.overflow-y-auto');
 
-    /* `p-2` stays; `px-[7px]` is emitted after it in Tailwind's output, so
-       it wins on the horizontal axis only. */
+    /*
+     * `p-2` stays; `px-[7px]` is emitted after it in Tailwind's output, so
+     * it wins on the horizontal axis only.
+     */
     expect(list?.classList).toContain('p-2');
     expect(list?.classList).toContain('px-[7px]');
   });

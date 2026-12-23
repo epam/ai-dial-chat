@@ -133,6 +133,12 @@ const Outer: FC<OuterProps> = ({
 
 Props with non-trivial defaults that are also needed locally must still be destructured with their defaults; pass them explicitly to the inner component before `{...innerProps}` so that caller-supplied values in the spread override the defaults correctly. Derived or locally-managed props (e.g. state, computed values) go after `{...innerProps}` so they always take precedence.
 
+## Typography: the kit scale only
+
+Every font size, weight, line height and letter spacing comes from a kit `dial-*-text` class, in `apps/*` and `libs/*` alike: in JSX, in a lib's `*ClassName` default, and in every value an app passes to a lib. Look the name up with the `@epam/ai-dial-ui-kit` MCP `getEntityDetails("typography")`; never write one from memory. A raw utility (`text-sm`, `font-semibold`, `leading-*`, `tracking-*`) carries no line height from the scale; `font-mono` → `dial-code-text`. `*-lead-*` classes uppercase and track themselves, so they take no `uppercase`, `tracking-*` or `.toUpperCase()`.
+
+`scripts/validate-kit-typography.mjs` checks this in `apps/chat` lint (`npm run validate:kit-typography`). In a stylesheet it allows only a caller-driven var with no fallback (or an `inherit` one), plain `inherit`, and an `em` size; that var channel is allowed only when the lib also exposes a `*ClassName` prop defaulting to a scale class (`.claude/rules/libs.md`). The 404 numeral, the light welcome greeting in `NewConversationComposer` and `libs/celebrations` are exempt in the script. Any other deliberate exception takes `kit-typography-ignore: <why>` on the line or the line above; one with no reason, or one that hides nothing, fails the check.
+
 ## Tabler icon stroke
 
 Tabler renders every outline icon at `stroke={2}`, and the 2.0 design scale
@@ -187,4 +193,8 @@ The MCP server (`node_modules/@epam/ai-dial-ui-kit/dist/mcp-server.cjs`) reads t
 
 ## User-visible strings go through i18n
 
-Every user-visible string — `aria-label`, `title`, `placeholder`, `alt` and visible text alike — is translated. In apps use `t()` with a key from `translation-keys.ts`; in libs take it from a field of the component's `*Labels` prop with an English default (see `libs.md` "No i18n inside libs"). A text-labelled kit button needs no `aria-label` field at all (`a11y.md`). Audit with the `i18n-strings` skill.
+Every user-visible string — `aria-label`, `title`, `placeholder`, `alt` and visible text alike — is translated. In apps use `t()` with a key from `translation-keys.ts`; in libs take it from a field of the component's `*Labels` prop with an English default (see `libs.md` "No i18n inside libs"). A text-labelled kit button needs no `aria-label` field at all (`a11y.md`).
+
+- A string with values in it is a formatter (`(count: number) => string`) or a template with named placeholders the lib fills (`'Version {version}'`) — never English assembled from fragments, because word order differs by language.
+- `apps/chat` passes **every** `*Labels` field of a lib component it renders, built with `t()` (a `build*Labels(t)` helper or a `useMemo` next to the render); a field it leaves out shows the English default to every user.
+- `npm run validate:i18n` (`scripts/validate-i18n.mjs`; it also runs before `nx lint` of `@epam/chat`, so CI lint fails on it) checks all of this: JSX and attribute literals, raw `t('…')` keys, i18next in a lib, lib label text an app site leaves to the English default (`label-not-filled`: `scripts/validate-i18n-labels.mjs` compares every `*Labels` or `*Texts` object the app builds or passes with the lib type, through the app's TypeScript program, and reports a lib component rendered without its `*labels`/`*texts` prop), and English text repeated under two `en.json` keys. A failure prints how to fix each finding. Add one to `scripts/i18n.allow.json` only with a `reason` it is not a defect; an entry approves one occurrence, so a second site with the same finding needs `"count": 2`. Remove an entry once its finding is fixed: a full run fails on an entry that matches fewer findings than its count. List candidates for a scope with `node scripts/validate-i18n.mjs <lib|chat>`, or only this branch with `--base origin/development`.

@@ -69,8 +69,10 @@ export const useConversationPanelRouteState = ({
     }
   }, [isPanelOpen, openPanel, closePanel, setStoredPreference]);
 
-  /* Always close the panel when switching to mobile so a desktop `true`
-     doesn't bleed through into the drawer. */
+  /*
+   * Always close the panel when switching to mobile so a desktop `true`
+   * doesn't bleed through into the drawer.
+   */
   useEffect(() => {
     if (isMobile) {
       closePanel();
@@ -79,10 +81,12 @@ export const useConversationPanelRouteState = ({
 
   useEffect(() => {
     onCloseCanvas();
-  }, [pathname, isOpenByDefault]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pathname, isOpenByDefault]); // eslint-disable-line react-hooks/exhaustive-deps -- closes the canvas on navigation, not on a new callback
 
-  /* Applies the stored choice, or the default, once the desktop layout is in
-     use, and again if the default itself changes — never on navigation. */
+  /*
+   * Applies the stored choice, or the default, once the desktop layout is in
+   * use, and again if the default itself changes — never on navigation.
+   */
   useEffect(() => {
     if (isMobile) return;
 
@@ -94,15 +98,17 @@ export const useConversationPanelRouteState = ({
     }
   }, [isMobile, isOpenByDefault]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* The canvas and the sources panel share the end edge, so whichever opens
-     replaces the other — including openCanvas call sites that bypass
-     useOpenAttachmentCanvas (e.g. citation preview, collapsed stage
-     attachments). */
+  /*
+   * The canvas and the sources panel share the end edge, so whichever opens
+   * replaces the other — including openCanvas call sites that bypass
+   * useOpenAttachmentCanvas (e.g. citation preview, collapsed stage
+   * attachments).
+   */
   useEffect(() => {
     if (isCanvasOpen) {
       onCloseSourcesPanel();
     }
-  }, [isCanvasOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isCanvasOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- reacts to the canvas opening, not to a new callback
 
   return { isPanelOpen, closePanel, togglePanel };
 };

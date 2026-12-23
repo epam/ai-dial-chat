@@ -5,7 +5,10 @@ import type {
 } from '../overlay-protocol';
 import {
   DEPRECATED_OVERLAY_FEATURE_ALIASES,
+  OVERLAY_APPEARANCE_CAPABILITY_VERSION,
+  OverlayAppearanceTokenFamily,
   OverlayAuthUiMode,
+  OverlayPayloadIssueReason,
   OverlayEventType,
   OverlayFeature,
   OverlayRequestErrorCode,
@@ -161,6 +164,99 @@ describe('isOverlayMessageResponse', () => {
         error: { code: 'UNKNOWN', message: 'No active conversation is open.' },
       }),
     ).toBe(false);
+  });
+
+  it('accepts an INVALID_PAYLOAD rejection that lists its issues', () => {
+    expect(
+      isOverlayMessageResponse({
+        type: `${OverlayRequestType.SetOverlayOptions}/RESPONSE`,
+        requestId: 'r-7',
+        error: {
+          code: OverlayRequestErrorCode.InvalidPayload,
+          message: 'appearance rejected: 1 issue',
+          issues: [
+            {
+              path: 'appearance.tokens.bg-layer-base',
+              reason: OverlayPayloadIssueReason.InvalidColor,
+            },
+          ],
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it('still accepts a rejection whose issues are malformed', () => {
+    expect(
+      isOverlayMessageResponse({
+        type: `${OverlayRequestType.SetOverlayOptions}/RESPONSE`,
+        requestId: 'r-7',
+        error: {
+          code: OverlayRequestErrorCode.InvalidPayload,
+          message: 'appearance rejected',
+          issues: 'not-a-list',
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it('accepts an options response that advertises capabilities', () => {
+    expect(
+      isOverlayMessageResponse({
+        type: `${OverlayRequestType.SetOverlayOptions}/RESPONSE`,
+        requestId: 'r-1',
+        payload: {
+          applied: true,
+          capabilities: { appearance: OVERLAY_APPEARANCE_CAPABILITY_VERSION },
+        },
+      }),
+    ).toBe(true);
+  });
+});
+
+describe('appearance protocol types', () => {
+  it('declares appearance version 1', () => {
+    expect(OVERLAY_APPEARANCE_CAPABILITY_VERSION).toBe(1);
+  });
+
+  it('limits overridable tokens to the bg, text and stroke families', () => {
+    expect(Object.values(OverlayAppearanceTokenFamily)).toEqual([
+      'bg-',
+      'text-',
+      'stroke-',
+    ]);
+  });
+
+  it('defines the seven payload issue reasons', () => {
+    expect(Object.values(OverlayPayloadIssueReason)).toEqual([
+      'NOT_AN_OBJECT',
+      'UNKNOWN_FIELD',
+      'TOO_LARGE',
+      'TOO_MANY_ENTRIES',
+      'TOKEN_NOT_ALLOWED',
+      'INVALID_COLOR',
+      'INVALID_PACK_REF',
+    ]);
+  });
+
+  it('carries appearance next to the legacy theme in options and payloads', () => {
+    const options: ChatOverlayOptions = {
+      domain: 'https://chat.example.com',
+      theme: 'light',
+      appearance: {
+        tokens: { 'bg-layer-base': '#f7f9fc' },
+        celebrationPacks: {
+          'new-year': { packId: 'acme-new-year', version: '1.0.0' },
+        },
+      },
+    };
+    const cleared: SetOverlayOptionsPayload = {
+      hostDomain: 'https://portal.example.com',
+      theme: 'dark',
+      appearance: null,
+    };
+
+    expect(options.appearance?.tokens).toEqual({ 'bg-layer-base': '#f7f9fc' });
+    expect(cleared.appearance).toBeNull();
   });
 });
 

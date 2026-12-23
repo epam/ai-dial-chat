@@ -85,9 +85,7 @@ export const USAGE_MODEL_LIMITS_I18N_KEYS = {
   includesCalledModelsLabel: 'usage.includesCalledModelsLabel',
 } as const;
 
-/**
- * Which `DeploymentLimitsResponseDto` fields back one fixed comparison-period column.
- */
+/** Which `DeploymentLimitsResponseDto` fields back one fixed comparison-period column. */
 interface PeriodFieldMapping {
   cost: keyof DeploymentLimitsResponseDto;
   tokens: keyof DeploymentLimitsResponseDto;

@@ -223,8 +223,10 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
       onLoadStartRef.current = onLoadStart;
     }, [onLoadStart]);
 
-    /* Single source for the name sent in the iframe URL and used as the
-     * postMessage type prefix (`${applicationName}/readyToInteract`, ...). */
+    /*
+     * Single source for the name sent in the iframe URL and used as the
+     * postMessage type prefix (`${applicationName}/readyToInteract`, ...).
+     */
     const applicationName = schema.displayName ?? '';
 
     /*
@@ -282,8 +284,10 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
       }
     }, [schema.editorUrl]);
 
-    /* Each async request replies through its original host. A destroyed host
-     * drops the result instead of sending it into a newly loaded editor. */
+    /*
+     * Each async request replies through its original host. A destroyed host
+     * drops the result instead of sending it into a newly loaded editor.
+     */
     const postToolsetLoginResult = (
       host: EditorHost,
       payload: Omit<ToolsetLoginResultPayload, 'type'>,
@@ -765,10 +769,12 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
       };
     }, [iframeUrl, reloadKey]);
 
-    /* Re-gates readiness-to-save (and the logged-out and dirty flags) whenever the
+    /*
+     * Re-gates readiness-to-save (and the logged-out and dirty flags) whenever the
      * iframe reloads for a different app/schema, so stale values from the
      * previous app don't leak into the newly loaded one — the new iframe
-     * must send its own ReadyToSave/LoggedOut. */
+     * must send its own ReadyToSave/LoggedOut.
+     */
     useEffect(() => {
       if (!iframeUrl) return;
       onLoadStartRef.current?.();

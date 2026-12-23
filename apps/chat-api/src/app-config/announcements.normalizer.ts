@@ -8,9 +8,11 @@ import { toNullableText } from './text.util';
 
 const MAX_ANNOUNCEMENTS = 10;
 
-/* Parsed rather than prefix-matched, so "JaVaScRiPt:" and whitespace-padded
+/*
+ * Parsed rather than prefix-matched, so "JaVaScRiPt:" and whitespace-padded
  * schemes are caught too. Relative URLs are rejected on purpose: operator
- * config must not be able to point at an in-app route. */
+ * config must not be able to point at an in-app route.
+ */
 const isExternalHttpUrl = (href: string): boolean => {
   try {
     const { protocol } = new URL(href);
@@ -52,10 +54,12 @@ const ANNOUNCEMENT_SEVERITIES: ReadonlySet<string> = new Set(
 const isAnnouncementSeverity = (value: string): value is AnnouncementSeverity =>
   ANNOUNCEMENT_SEVERITIES.has(value);
 
-/* Severity is presentation metadata, so an unrecognized value is reported to
+/*
+ * Severity is presentation metadata, so an unrecognized value is reported to
  * the caller rather than rejecting the entry: a typo must never hide an
  * announcement. Case and surrounding whitespace are forgiven because operators
- * hand-write this in Helm values; the result is always the canonical value. */
+ * hand-write this in Helm values; the result is always the canonical value.
+ */
 const parseAnnouncementSeverity = (
   raw: unknown,
 ): AnnouncementSeverity | AnnouncementRejection => {
@@ -116,15 +120,19 @@ export const normalizeAnnouncements = (
 
     const parsedLink = parseAnnouncementLink(link);
     if (parsedLink && 'reason' in parsedLink) {
-      /* Dropping the whole entry, not just the link: a row that still looks
+      /*
+       * Dropping the whole entry, not just the link: a row that still looks
        * right but silently lost its call to action is worse than a missing
-       * row, because nobody notices it. */
+       * row, because nobody notices it.
+       */
       warn(`Ignoring announcement "${parsedTitle}": ${parsedLink.reason}`);
       continue;
     }
 
-    /* Evaluated only once the entry is known to survive, so a dropped entry
-     * never logs a second, severity-specific warning. */
+    /*
+     * Evaluated only once the entry is known to survive, so a dropped entry
+     * never logs a second, severity-specific warning.
+     */
     const parsedSeverity = parseAnnouncementSeverity(severity);
     let resolvedSeverity = AnnouncementSeverity.Info;
     if (typeof parsedSeverity === 'object') {

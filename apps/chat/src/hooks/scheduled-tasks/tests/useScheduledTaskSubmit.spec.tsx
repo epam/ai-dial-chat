@@ -85,8 +85,10 @@ const Harness = () => {
     onFieldErrors: onFieldErrorsMock,
     errorKey: ScheduledTasksI18nKeys.CreateErrorNotification,
     handleExtraError: handleExtraErrorMock,
-    /* The pages render the kit Button; the harness renders a plain one —
-       both land in the toast's action slot with the same accessible name. */
+    /*
+     * The pages render the kit Button; the harness renders a plain one —
+     * both land in the toast's action slot with the same accessible name.
+     */
     renderLoginAndRetryAction: (onAction) => (
       <button type="button" onClick={onAction}>
         scheduledTasks.loginAndRetryAction

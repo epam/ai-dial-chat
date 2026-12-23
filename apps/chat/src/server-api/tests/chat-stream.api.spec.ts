@@ -144,4 +144,37 @@ describe('chat-stream api', () => {
       }),
     );
   });
+
+  it('refreshes a stale CSRF token through the auth endpoint and replays the completion', async () => {
+    setCsrfToken('stale-token');
+    fetchMock.mockImplementation(
+      async (url: string, init?: { headers?: Record<string, string> }) => {
+        if (url === '/api/v1/auth/me') {
+          return new Response('{}', {
+            status: 200,
+            headers: { 'x-csrf-token': 'fresh-token' },
+          });
+        }
+        if (init?.headers?.['X-CSRF-Token'] === 'stale-token') {
+          return new Response(
+            JSON.stringify({ code: 'CSRF_INVALID', statusCode: 403 }),
+            { status: 403 },
+          );
+        }
+        return new Response(emptyStream(), { status: 200 });
+      },
+    );
+
+    await completeStreamRequest();
+
+    const completionCalls = fetchMock.mock.calls.filter(
+      ([url]) => url === '/api/v1/conversations/completions',
+    );
+    expect(completionCalls).toHaveLength(2);
+    expect(completionCalls[1][1].headers['X-CSRF-Token']).toBe('fresh-token');
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/auth/me',
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
 });

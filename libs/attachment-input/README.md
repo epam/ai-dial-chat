@@ -98,6 +98,13 @@ import { AttachmentTray } from '@epam/ai-dial-attachment-input';
 />;
 ```
 
+`labels` names the tray region (`ariaLabel`, default `'Attached files'`); every
+other field is a card text forwarded to each tile as is — the remove, retry,
+expand and click names, `uploadingLabel`, `loadingLabel`, `openInNewTabLabel`,
+the type names (`promptLabel`, `pastedLabel`, `imageLabel`) and the error
+titles a failed tile announces (`genericErrorLabel`, `errorReasonLabels`).
+Pass every one translated; an omitted field shows its English default.
+
 `styles.className` lands on the tray row and `styles.card` carries an
 `AttachmentCardStyles` through to every tile, so a host sizes or restyles the
 tiles through the tray it already renders instead of a descendant selector on
@@ -137,6 +144,12 @@ import {
   labels={{ clickLabel: 'Open in canvas', downloadLabel: 'Download file' }}
 />;
 ```
+
+Besides the tile names, `labels` carries the group's own texts — `ariaLabel`
+(default `'Attachments'`), `downloadAllLabel` (`'Download all'`) and
+`getHeaderLabel(count)` (English `'N attachment(s)'`; pass a plural-aware
+formatter) — and forwards the type names and the error titles
+(`genericErrorLabel`, `errorReasonLabels`) to every tile.
 
 `styles.listClassName` is merged after the list's default layout classes (a wrapping flex row, or the fixed 5-column grid at the threshold), so a host can pick its own columns, e.g. `'grid grid-cols-3'`. Pair it with `styles.className` to lift the group's default `max-w-*` cap.
 

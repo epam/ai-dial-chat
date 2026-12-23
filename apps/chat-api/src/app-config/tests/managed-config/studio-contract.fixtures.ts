@@ -96,8 +96,10 @@ const dialMetaOf = (node: unknown): Record<string, unknown> => {
   return isRecord(meta) ? meta : {};
 };
 
-/* The declared ids in order, with one message per declaration Studio would
- * ignore. Chat is stricter than Studio: a title must be a plain string. */
+/*
+ * The declared ids in order, with one message per declaration Studio would
+ * ignore. Chat is stricter than Studio: a title must be a plain string.
+ */
 const readSectionDeclarations = (
   declarations: unknown,
   violations: string[],

@@ -27,8 +27,10 @@ import {
 /** Multipart field the context file parts are sent under. */
 export const PROJECT_CONTEXT_FILES_FIELD = 'files';
 
-/* `name`, `description`, `instructions`, `fileNames`, with headroom for the
- * ValidationPipe to name an unknown field instead of the parser cutting it off. */
+/*
+ * `name`, `description`, `instructions`, `fileNames`, with headroom for the
+ * ValidationPipe to name an unknown field instead of the parser cutting it off.
+ */
 const MAX_TEXT_FIELDS = 16;
 const DEFAULT_FIELD_MAX_BYTES = 1024 * 1024;
 

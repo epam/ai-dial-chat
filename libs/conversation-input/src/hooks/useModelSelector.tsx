@@ -108,10 +108,12 @@ export const useModelSelector = ({
     contentClassName,
   } = useSkeletonTiming(isLoading);
 
-  /* The kit keeps `contentClassName` set until the next load, but the menu
-     remounts its items on every open and on every search filter, so the fade
-     would replay each time. It is dropped once it has played, after the kit's
-     `SKELETON_REVEAL_DURATION_MS` (see `.claude/rules/loading-skeleton.md`). */
+  /*
+   * The kit keeps `contentClassName` set until the next load, but the menu
+   * remounts its items on every open and on every search filter, so the fade
+   * would replay each time. It is dropped once it has played, after the kit's
+   * `SKELETON_REVEAL_DURATION_MS` (see `.claude/rules/loading-skeleton.md`).
+   */
   const [hasRevealPlayed, setHasRevealPlayed] = useState(false);
   useEffect(() => {
     if (!contentClassName) {
@@ -126,18 +128,22 @@ export const useModelSelector = ({
   }, [contentClassName]);
   const itemRevealClassName = hasRevealPlayed ? '' : contentClassName;
 
-  /* Loading, then the skeleton's minimum display time, defers every resolved
-     state: an unloaded list is unknown, not unavailable or empty. */
+  /*
+   * Loading, then the skeleton's minimum display time, defers every resolved
+   * state: an unloaded list is unknown, not unavailable or empty.
+   */
   const isSelectedDeploymentUnavailable =
     !showPlaceholder && !selectedItem && !!selectedDeploymentId;
 
-  /* Both chip placeholders are bare kit `Skeleton`s; the control wraps the whole
+  /*
+   * Both chip placeholders are bare kit `Skeleton`s; the control wraps the whole
    * chip in one `SkeletonShimmer` while `isChipLoading`, which carries the wave;
    * `active={false}` keeps them static when the hook is used without it.
    *
    * The icon sits inside the trigger button, whose own tooltip owns hover and
    * focus, so a tooltip on the icon would never open. The unavailable notice
-   * travels to the button instead (`unavailableTooltip`). */
+   * travels to the button instead (`unavailableTooltip`).
+   */
   const selectorIcon: ReactNode = useMemo(
     () =>
       showPlaceholder ? (
@@ -161,10 +167,12 @@ export const useModelSelector = ({
     [showPlaceholder, placeholderClassName, selectedItem],
   );
 
-  /* Holds the chip's name slot while the deployments load, so the chip keeps a
-     name-sized width instead of growing from an empty label when the name
-     arrives. The kit bar height equals the line height of the default
-     `dial-small-text` name class. */
+  /*
+   * Holds the chip's name slot while the deployments load, so the chip keeps a
+   * name-sized width instead of growing from an empty label when the name
+   * arrives. The kit bar height equals the line height of the default
+   * `dial-small-text` name class.
+   */
   const selectedLabelPlaceholder: ReactNode = useMemo(
     () =>
       showPlaceholder ? (
@@ -197,10 +205,12 @@ export const useModelSelector = ({
 
   const menuItems: DropdownItem[] = useMemo(() => {
     if (showPlaceholder) {
-      /* One plain-text item holds the whole shimmer block: a regular item is a
+      /*
+       * One plain-text item holds the whole shimmer block: a regular item is a
        * fixed-height, truncating button, and a shimmer per item would run one
        * wave per row. The loading text is announced by the status region
-       * `loadingAnnouncement` feeds, not from inside the menu. */
+       * `loadingAnnouncement` feeds, not from inside the menu.
+       */
       return [
         {
           key: '__loading',
@@ -241,8 +251,10 @@ export const useModelSelector = ({
           item.type,
           item.displayName ?? item.id,
         ),
-        /* The picked deployment is the menu's single choice, so the kit draws
-           the trailing check and announces the row as a radio item. */
+        /*
+         * The picked deployment is the menu's single choice, so the kit draws
+         * the trailing check and announces the row as a radio item.
+         */
         mark: MenuItemMark.Check,
         checked: isSelected,
         className: mergeClasses(

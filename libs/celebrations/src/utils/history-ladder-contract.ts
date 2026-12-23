@@ -24,8 +24,10 @@ export const HISTORY_LADDER_REFERENCE_PREFIX = 'hl-anchor:';
 export const HISTORY_LADDER_FOLLOW_PREFIX = 'hl-follow:';
 const isAnchorName = (name: string) =>
   HISTORY_LADDER_ANCHORS.some((anchor) => anchor === name);
-/* The publication profile permits at most48 recursive layers; checking roots
-   first also bounds every parent-chain walk on malformed external input. */
+/*
+ * The publication profile permits at most48 recursive layers; checking roots
+ * first also bounds every parent-chain walk on malformed external input.
+ */
 const MAX_ROOT_LAYERS = 48;
 
 const METADATA_KEYS = new Set([

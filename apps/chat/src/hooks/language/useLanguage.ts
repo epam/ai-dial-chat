@@ -20,11 +20,15 @@ export const useLanguage = () => {
   };
 
   return {
-    /* The detected language (e.g. the browser's `ru`), even when the UI fell
-     * back to another bundle; it still selects user-authored content locales. */
+    /*
+     * The detected language (e.g. the browser's `ru`), even when the UI fell
+     * back to another bundle; it still selects user-authored content locales.
+     */
     language: i18n.language,
-    /* The language of the text actually rendered — pass it to `Intl`
-     * formatters so dates and weekday names match the surrounding copy. */
+    /*
+     * The language of the text actually rendered — pass it to `Intl`
+     * formatters so dates and weekday names match the surrounding copy.
+     */
     displayLanguage: i18n.resolvedLanguage ?? DEFAULT_LANGUAGE,
     changeLanguage,
   };

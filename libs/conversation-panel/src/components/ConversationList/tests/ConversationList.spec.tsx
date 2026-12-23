@@ -24,6 +24,7 @@ import type {
 } from '../../../models/pinned-projects';
 import { ConversationTypeFilter } from '../../../types/conversation-kind';
 import { ConversationRowVariant } from '../../../types/conversation-row-variant';
+import footerStyles from '../../GroupFooter/GroupFooter.module.scss';
 import { ConversationList } from '../ConversationList';
 
 /* The visible row range the mocked virtual list reports; `null` reports nothing. */
@@ -57,8 +58,10 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         LiveRegion,
         LiveRegionElement,
         LiveRegionPoliteness,
-        /* The real skeleton set and timing hook, so the show delay, the minimum
-           display time and the reveal class are exercised, not restated. */
+        /*
+         * The real skeleton set and timing hook, so the show delay, the minimum
+         * display time and the reveal class are exercised, not restated.
+         */
         Skeleton,
         SkeletonListRows,
         SkeletonShimmer,
@@ -79,17 +82,20 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   LinkButton: ({
     onClick,
     label,
+    className,
     'aria-expanded': ariaExpanded,
     'aria-controls': ariaControls,
   }: {
     onClick: () => void;
     label: string;
+    className?: string;
     'aria-expanded'?: boolean;
     'aria-controls'?: string;
   }) => (
     <button
       type="button"
       onClick={onClick}
+      className={className}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
     >
@@ -560,8 +566,10 @@ describe('ConversationList', () => {
   it('stamps the list root with the public list class', () => {
     render(<ConversationList {...BASE_PROPS} conversations={items} />);
 
-    /* The root has no role; it is found as the parent of its own live region,
-       which is always its first child. */
+    /*
+     * The root has no role; it is found as the parent of its own live region,
+     * which is always its first child.
+     */
     /* eslint-disable testing-library/no-node-access -- see above */
     const root = screen.getByRole('status').parentElement;
     /* eslint-enable testing-library/no-node-access */
@@ -974,8 +982,10 @@ describe('ConversationList', () => {
     fireEvent.dragStart(dragged);
     fireEvent.drop(target);
 
-    /* The insertion point (`afterId`) comes from the cursor position, which
-       jsdom does not provide; `utils/tests/drag.spec.ts` covers it. */
+    /*
+     * The insertion point (`afterId`) comes from the cursor position, which
+     * jsdom does not provide; `utils/tests/drag.spec.ts` covers it.
+     */
     expect(onMoveConversation).toHaveBeenCalledWith(
       expect.objectContaining({
         draggedId: 'c1',
@@ -1238,8 +1248,9 @@ describe('ConversationList — pinned projects', () => {
     conversations: [
       { id: 'n1', title: 'Weekly summary', href: '/projects/p1/n1' },
       { id: 'n2', title: 'Billing reply', href: '/projects/p1/n2' },
+      { id: 'n3', title: 'Older chat', href: '/projects/p1/n3' },
     ],
-    hasMore: true,
+    groupLimit: { limit: 2, isLimited: true, onToggle: vi.fn() },
     ...overrides,
   });
 
@@ -1264,7 +1275,6 @@ describe('ConversationList — pinned projects', () => {
     const callbacks = {
       onSelectProject: vi.fn(),
       onSelectConversation: vi.fn(),
-      onSeeAll: vi.fn(),
     };
     const onSelectConversation = vi.fn();
     const onMoveConversation = vi.fn();
@@ -1294,6 +1304,71 @@ describe('ConversationList — pinned projects', () => {
     return row;
   };
 
+  it('uses the regular group footer and shadow to expand and collapse the full project list without navigation', () => {
+    const onSelectProject = vi.fn();
+    const Host = () => {
+      const [isLimited, setIsLimited] = React.useState(true);
+      return (
+        <ConversationList
+          {...BASE_PROPS}
+          conversations={Array.from({ length: 4 }, (_, index) => ({
+            id: `regular-${index}`,
+            title: `Regular ${index}`,
+            source: FilterTab.MyChats,
+          }))}
+          rowVariant={ConversationRowVariant.Indicator}
+          groupLimits={{
+            [FilterTab.MyChats]: {
+              limit: 2,
+              isLimited: true,
+              onToggle: vi.fn(),
+            },
+          }}
+          pinnedProjects={{
+            projects: [
+              makeProject({
+                conversations: Array.from({ length: 4 }, (_, index) => ({
+                  id: `nested-${index}`,
+                  title: `Nested ${index}`,
+                })),
+                groupLimit: {
+                  limit: 2,
+                  isLimited,
+                  onToggle: () => setIsLimited((current) => !current),
+                },
+              }),
+            ],
+            onSelectConversation: vi.fn(),
+            onSelectProject,
+          }}
+        />
+      );
+    };
+    const { container: listRoot } = render(<Host />);
+    const more = within(getListItem('Show more')).getByRole('button', {
+      name: 'Show more',
+    });
+    expect(more.classList.contains(footerStyles.toggle)).toBe(true);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('Nested 3')).toBeNull();
+    /* Decorative fade layers have no accessible role; their shared CSS class proves both footers use the same shadow. */
+    // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
+    const fades = listRoot.getElementsByClassName(footerStyles.fade);
+    expect(fades).toHaveLength(2);
+
+    fireEvent.click(more, { detail: 0 });
+
+    expect(screen.getByText('Nested 3')).toBeTruthy();
+    const less = screen.getByRole('button', { name: 'Show less' });
+    expect(less.getAttribute('aria-expanded')).toBe('true');
+    expect(less.matches(':focus')).toBe(true);
+    expect(fades).toHaveLength(1);
+    fireEvent.click(less, { detail: 0 });
+    expect(screen.queryByText('Nested 3')).toBeNull();
+    expect(fades).toHaveLength(2);
+    expect(onSelectProject).not.toHaveBeenCalled();
+  });
+
   it('draws nested chats as Indicator rows unless the Avatar variant is set', () => {
     const { rerender } = render(
       <ConversationList
@@ -1303,10 +1378,9 @@ describe('ConversationList — pinned projects', () => {
         onMoveConversation={vi.fn()}
         rowVariant={ConversationRowVariant.Indicator}
         pinnedProjects={{
-          projects: [makeProject({ hasMore: false })],
+          projects: [makeProject({ groupLimit: undefined })],
           onSelectProject: vi.fn(),
           onSelectConversation: vi.fn(),
-          onSeeAll: vi.fn(),
         }}
       />,
     );
@@ -1323,21 +1397,21 @@ describe('ConversationList — pinned projects', () => {
         onMoveConversation={vi.fn()}
         rowVariant={ConversationRowVariant.Indicator}
         pinnedProjects={{
-          projects: [makeProject({ hasMore: false })],
+          projects: [makeProject({ groupLimit: undefined })],
           conversationRowVariant: ConversationRowVariant.Avatar,
           onSelectProject: vi.fn(),
           onSelectConversation: vi.fn(),
-          onSeeAll: vi.fn(),
         }}
       />,
     );
     expect(getNestedButton().className).not.toMatch(/itemIndicator/);
   });
 
-  it('offers project actions only on the project row, not on See all', () => {
+  it('offers project actions only on the project row, not on Show more', () => {
     const onActionMenuOpen = vi.fn();
-    const { onSeeAll } = renderList({
-      projects: [makeProject({ conversations: tenChats, hasMore: true })],
+    const project = makeProject();
+    const { onSelectProject } = renderList({
+      projects: [project],
       getActions: () => [{ key: 'unpin', label: 'Unpin' }],
       onActionMenuOpen,
     });
@@ -1348,24 +1422,32 @@ describe('ConversationList — pinned projects', () => {
       }),
     ).toBeTruthy();
     expect(
-      within(getListItem('See all')).queryByRole('button', {
+      within(getListItem('Show more')).queryByRole('button', {
         name: 'More actions',
       }),
     ).toBeNull();
-    const seeAll = screen.getByRole('link', {
-      name: 'See all chats in Support',
+    const seeAll = screen.getByRole('button', {
+      name: 'Show more',
     });
     fireEvent.mouseOver(seeAll);
     fireEvent.focus(seeAll);
-    expect(within(getListItem('See all')).queryByRole('button')).toBeNull();
+    expect(
+      within(getListItem('Show more')).getAllByRole('button'),
+    ).toHaveLength(1);
     fireEvent.click(seeAll);
-    expect(onSeeAll).toHaveBeenCalledExactlyOnceWith('p1');
+    expect(project.groupLimit?.onToggle).toHaveBeenCalledOnce();
+    expect(onSelectProject).not.toHaveBeenCalled();
     expect(onActionMenuOpen).not.toHaveBeenCalled();
   });
 
-  it('renders ten nested rows and a See all row with their levels and positions', () => {
+  it('renders ten nested rows and a Show more row with their levels and positions', () => {
     renderList({
-      projects: [makeProject({ conversations: tenChats, hasMore: true })],
+      projects: [
+        makeProject({
+          conversations: [...tenChats, { id: 'n11', title: 'Older chat' }],
+          groupLimit: { limit: 10, isLimited: true, onToggle: vi.fn() },
+        }),
+      ],
     });
 
     expect(getListItem('Support').getAttribute('aria-level')).toBe('1');
@@ -1375,13 +1457,11 @@ describe('ConversationList — pinned projects', () => {
       expect(row.getAttribute('aria-posinset')).toBe(String(index + 1));
       expect(row.getAttribute('aria-setsize')).toBe('11');
     });
-    const seeAll = getListItem('See all');
+    const seeAll = getListItem('Show more');
     expect(seeAll.getAttribute('aria-level')).toBe('2');
     expect(seeAll.getAttribute('aria-posinset')).toBe('11');
     expect(seeAll.getAttribute('aria-setsize')).toBe('11');
-    expect(
-      screen.getByRole('link', { name: 'See all chats in Support' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
   });
 
   it('renders the project rows before the pinned conversations', () => {
@@ -1413,7 +1493,6 @@ describe('ConversationList — pinned projects', () => {
         pinnedProjects={{
           onSelectProject: vi.fn(),
           onSelectConversation: vi.fn(),
-          onSeeAll: vi.fn(),
           projects: isLoading ? [] : [makeProject()],
           isLoading,
           loadingCount: 2,
@@ -1455,7 +1534,6 @@ describe('ConversationList — pinned projects', () => {
           pinnedProjects={{
             onSelectProject: vi.fn(),
             onSelectConversation: vi.fn(),
-            onSeeAll: vi.fn(),
             projects: [],
             isLoading: true,
           }}
@@ -1477,7 +1555,7 @@ describe('ConversationList — pinned projects', () => {
       expect(getListItem('Support')).toBeTruthy();
       expect(screen.queryByText('Weekly summary')).toBeNull();
       expect(screen.queryByText('Billing reply')).toBeNull();
-      expect(screen.queryByText('See all')).toBeNull();
+      expect(screen.queryByText('Show more')).toBeNull();
       expect(getListItem('Pinned chat')).toBeTruthy();
     });
 
@@ -1488,7 +1566,7 @@ describe('ConversationList — pinned projects', () => {
       });
 
       expect(screen.getByText('Weekly summary')).toBeTruthy();
-      expect(screen.getByText('See all')).toBeTruthy();
+      expect(screen.getByText('Show more')).toBeTruthy();
     });
 
     it('collapses only the project whose isExpanded is false', () => {
@@ -1499,7 +1577,6 @@ describe('ConversationList — pinned projects', () => {
             id: 'p2',
             name: 'Sales',
             conversations: [{ id: 'm1', title: 'Quarterly numbers' }],
-            hasMore: false,
           }),
         ],
         onToggleProject: vi.fn(),
@@ -1619,7 +1696,6 @@ describe('ConversationList — pinned projects', () => {
         projects: [makeProject({ isExpanded })],
         onSelectProject: vi.fn(),
         onSelectConversation: vi.fn(),
-        onSeeAll: vi.fn(),
       });
       const { rerender } = render(
         <ConversationList {...props} pinnedProjects={makeProjects(true)} />,
@@ -1662,7 +1738,6 @@ describe('ConversationList — pinned projects', () => {
           projects: [makeProject({ isExpanded: false })],
           onSelectProject: vi.fn(),
           onSelectConversation: vi.fn(),
-          onSeeAll: vi.fn(),
           onToggleProject: vi.fn(),
         },
       };
@@ -1677,16 +1752,16 @@ describe('ConversationList — pinned projects', () => {
     });
   });
 
-  it('renders no See all row without more chats', () => {
-    renderList({ projects: [makeProject({ hasMore: false })] });
+  it('renders the full project without a footer when no preview limit is supplied', () => {
+    renderList({ projects: [makeProject({ groupLimit: undefined })] });
 
-    expect(screen.queryByText('See all')).toBeNull();
-    expect(getListItem('Billing reply').getAttribute('aria-setsize')).toBe('2');
+    expect(screen.queryByText('Show more')).toBeNull();
+    expect(getListItem('Billing reply').getAttribute('aria-setsize')).toBe('3');
   });
 
   it('renders only the project row for a project with no chats', () => {
     renderList({
-      projects: [makeProject({ conversations: [], hasMore: false })],
+      projects: [makeProject({ conversations: [], groupLimit: undefined })],
     });
 
     expect(getListItem('Support')).toBeTruthy();
@@ -1700,20 +1775,25 @@ describe('ConversationList — pinned projects', () => {
   it('calls the project callbacks and never the list selection for nested rows', () => {
     const calls: string[] = [];
     const { onSelectConversation } = renderList({
-      projects: [makeProject()],
+      projects: [
+        makeProject({
+          groupLimit: {
+            limit: 2,
+            isLimited: true,
+            onToggle: () => calls.push('toggle:p1'),
+          },
+        }),
+      ],
       onSelectProject: (id) => calls.push(`project:${id}`),
       onSelectConversation: (id, projectId) =>
         calls.push(`chat:${id}:${projectId}`),
-      onSeeAll: (id) => calls.push(`see-all:${id}`),
     });
 
     fireEvent.click(screen.getByRole('link', { name: 'Support' }));
     fireEvent.click(screen.getByRole('link', { name: 'Billing reply' }));
-    fireEvent.click(
-      screen.getByRole('link', { name: 'See all chats in Support' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
 
-    expect(calls).toEqual(['project:p1', 'chat:n2:p1', 'see-all:p1']);
+    expect(calls).toEqual(['project:p1', 'chat:n2:p1', 'toggle:p1']);
     expect(onSelectConversation).not.toHaveBeenCalled();
   });
 
@@ -1735,21 +1815,22 @@ describe('ConversationList — pinned projects', () => {
     ).toBe('page');
   });
 
-  it('keeps only the matching chats and no See all row on a chat search', () => {
+  it('keeps only the matching chats and no Show more row on a chat search', () => {
     renderList({ projects: [makeProject()] }, { searchQuery: 'billing' });
 
     expect(getListItem('Support')).toBeTruthy();
     expect(screen.getByText('Billing reply')).toBeTruthy();
     expect(screen.queryByText('Weekly summary')).toBeNull();
-    expect(screen.queryByText('See all')).toBeNull();
+    expect(screen.queryByText('Show more')).toBeNull();
   });
 
-  it('keeps every listed chat and See all on a project name search', () => {
+  it('keeps every listed chat and hides the preview footer on a project name search', () => {
     renderList({ projects: [makeProject()] }, { searchQuery: 'supp' });
 
     expect(screen.getByText('Weekly summary')).toBeTruthy();
     expect(screen.getByText('Billing reply')).toBeTruthy();
-    expect(screen.getByText('See all')).toBeTruthy();
+    expect(screen.getByText('Older chat')).toBeTruthy();
+    expect(screen.queryByText('Show more')).toBeNull();
   });
 
   it('hides every project under the Task type filter', () => {
@@ -1785,7 +1866,7 @@ describe('ConversationList — pinned projects', () => {
   it('makes no project row draggable and starts no move from one', () => {
     const { onMoveConversation } = renderList({ projects: [makeProject()] });
 
-    for (const text of ['Support', 'Billing reply', 'See all']) {
+    for (const text of ['Support', 'Billing reply', 'Show more']) {
       expect(getListItem(text).getAttribute('draggable')).toBeNull();
     }
     fireEvent.dragStart(getListItem('Billing reply'));
@@ -1799,7 +1880,7 @@ describe('ConversationList — pinned projects', () => {
     renderList({ projects: [makeProject()] });
 
     const first = getListItem('Weekly summary');
-    const seeAll = getListItem('See all');
+    const seeAll = getListItem('Show more');
     expect(first.className).toContain('ps-7');
     expect(first.className).toMatch(/guideLine/);
     expect(first.className).toMatch(/guideLineFirst/);
@@ -1823,7 +1904,7 @@ describe('ConversationList — pinned projects', () => {
         .getAllByRole('listitem')
         .filter((item) => item.hasAttribute('aria-level')),
     ).toHaveLength(0);
-    expect(screen.queryByText('See all')).toBeNull();
+    expect(screen.queryByText('Show more')).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(10);
   });
 });
@@ -2263,7 +2344,6 @@ describe('ConversationList — group limits', () => {
           {
             id: 'proj',
             name: 'Support',
-            hasMore: false,
             conversations: [
               { id: 'n1', title: 'Nested 1' },
               { id: 'n2', title: 'Nested 2' },
@@ -2273,7 +2353,6 @@ describe('ConversationList — group limits', () => {
         ],
         onSelectProject: vi.fn(),
         onSelectConversation: vi.fn(),
-        onSeeAll: vi.fn(),
       },
     });
 

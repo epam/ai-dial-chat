@@ -25,8 +25,12 @@ import {
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { resolveUsageWindow } from '../usage-period';
 import { evaluateUsageQuery, type UsageRow } from './usage-query-evaluator';
+
+/* The whole model-call rule, which a schema with every model-call column allows. */
+const FULL = UsageSessionsModelCall.Full;
 
 /*
  * The documents of a request that names one budget instance
@@ -67,11 +71,17 @@ const historyDocuments = (
 
 /* Every sessions document that has a budget; the MCP count has none. */
 const sessionDocuments = (budget: UsageBudget): Record<string, UsageQuery> => ({
-  sessionPage: buildSessionPageQuery(MONTH, budget, { tokens: false }),
-  sessionPageWithTokens: buildSessionPageQuery(MONTH, budget, { tokens: true }),
-  sessionTotals: buildSessionTotalsQuery(MONTH, budget),
-  sessionDaily: buildSessionDailyQuery(MONTH, budget),
-  sessionDayBounds: buildSessionDayBoundsQuery(MONTH, budget),
+  sessionPage: buildSessionPageQuery(MONTH, budget, {
+    modelCall: FULL,
+    tokens: false,
+  }),
+  sessionPageWithTokens: buildSessionPageQuery(MONTH, budget, {
+    modelCall: FULL,
+    tokens: true,
+  }),
+  sessionTotals: buildSessionTotalsQuery(MONTH, budget, FULL),
+  sessionDaily: buildSessionDailyQuery(MONTH, budget, FULL),
+  sessionDayBounds: buildSessionDayBoundsQuery(MONTH, budget, FULL),
 });
 
 /* All the documents of one instance, by the source and breakdown of the golden file. */
@@ -291,7 +301,7 @@ describe('rows of a budget instance', () => {
 
     expect(
       evaluateUsageQuery(
-        buildSessionDailyQuery(MONTH, { budget: INSTANCE }),
+        buildSessionDailyQuery(MONTH, { budget: INSTANCE }, FULL),
         rows,
         CALLER,
       ),

@@ -1,16 +1,18 @@
 #!/usr/bin/env node
-// Prints a short orientation block when a Claude Code session starts (the
-// SessionStart hook in .claude/settings.json adds stdout to the context): the
-// current branch, how many paths are uncommitted, and the open OpenSpec
-// changes with their task progress. The main checkout is shared between
-// sessions, so the branch is not always the one the last session left.
-//
-// Read-only, and it never fails: a git call that fails (no git, or output past
-// the buffer) leaves its line out rather than guessing, and a missing openspec
-// folder just shortens the output, so a session always starts. Paths resolve
-// from the repository root, so the hook works from any current directory.
-//
-// Usage: node "$CLAUDE_PROJECT_DIR/scripts/session-context.mjs"
+/*
+ * Prints a short orientation block when a Claude Code session starts (the
+ * SessionStart hook in .claude/settings.json adds stdout to the context): the
+ * current branch, how many paths are uncommitted, and the open OpenSpec
+ * changes with their task progress. The main checkout is shared between
+ * sessions, so the branch is not always the one the last session left.
+ *
+ * Read-only, and it never fails: a git call that fails (no git, or output past
+ * the buffer) leaves its line out rather than guessing, and a missing openspec
+ * folder just shortens the output, so a session always starts. Paths resolve
+ * from the repository root, so the hook works from any current directory.
+ *
+ * Usage: node "$CLAUDE_PROJECT_DIR/scripts/session-context.mjs"
+ */
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';

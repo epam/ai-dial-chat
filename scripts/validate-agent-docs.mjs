@@ -1,53 +1,55 @@
 #!/usr/bin/env node
-// Guards AI-assistant configuration against changes that would make a file
-// stop being readable by an agent, or inconsistently formatted. The goal is
-// narrow and deliberate: every rule, skill, command, settings, and MCP file
-// must keep PARSING and LOADING. This is a structural gate, NOT a content or
-// quality audit.
-//
-// IN SCOPE — a file must never silently break or become unloadable:
-//   - prettier formatting (also catches files prettier can no longer parse)
-//   - JSON / YAML / frontmatter parse correctness
-//   - unterminated frontmatter blocks
-//   - required frontmatter keys (skills/commands need `name` + `description`)
-//   - cross-agent frontmatter field shapes (paths/applyTo), and no Cursor keys
-//   - a rule's `paths` (Claude) and `applyTo` (Copilot) name the same globs,
-//     so neither agent loads it everywhere while the other scopes it
-//   - every `.claude/skills/<name>/` has its `.agents/skills/<name>` link,
-//     without which Codex and opencode cannot load the skill, and every rule
-//     with `applyTo` its `.github/instructions` link, without which Copilot
-//     never reads it; every link in both folders names its target exactly and
-//     the target exists. Git-ignored (local, private) skills, rules and links
-//     are skipped: they never reach a clean checkout or CI
-//   - duplicate Claude skill names (one would silently shadow the other)
-//   - broken `@file` references in docs
-//   - hidden/invisible characters — bidi controls, zero-width chars, BOM, and
-//     U+FFFD from invalid UTF-8 — that corrupt parsing or silently alter text
-//   - floating MCP package versions (`@latest`) that break reproducibility
-//   - `npx nx` instead of `npm exec nx` in project-owned instructions
-//   - Tailwind breakpoints in source match tools/tailwind/theme.css (full scan only)
-//   - committed secrets (known token shapes) in any config file, and
-//     approval-gate-disabling permissions in .claude/settings.json. These are
-//     OBJECTIVE security facts (a leaked key, a `*` grant), not quality opinions.
-//
-// OUT OF SCOPE — by design; do NOT add these here. They are subjective quality
-// judgements that belong to the separate agent-config audit skill, not to this
-// load-bearing gate:
-//   - skill/command length, dedup, or "unique value" verdicts
-//   - whether referenced MCP/tool names exist or are worth keeping
-//   - command/skill content drift (vendor-generated files own their own sync)
-//   - freshness / ownership / staleness opinions
-//
-// Shared by three callers: the CI gate and the .githooks/pre-commit gate both
-// run it with no args (full scan), and the Claude PostToolUse hook runs it with
-// the single edited file as an argument. Behaviour is covered by
-// scripts/validate-agent-docs.spec.mjs (`npm run validate:agent-docs:test`).
-//
-// Usage: node scripts/validate-agent-docs.mjs <file...>
-//        node scripts/validate-agent-docs.mjs
-// Exit 0 = clean. Exit 1 = problems listed on stderr.
-//
-// With no file arguments, every tracked agent-config location is validated.
+/*
+ * Guards AI-assistant configuration against changes that would make a file
+ * stop being readable by an agent, or inconsistently formatted. The goal is
+ * narrow and deliberate: every rule, skill, command, settings, and MCP file
+ * must keep PARSING and LOADING. This is a structural gate, NOT a content or
+ * quality audit.
+ *
+ * IN SCOPE — a file must never silently break or become unloadable:
+ *   - prettier formatting (also catches files prettier can no longer parse)
+ *   - JSON / YAML / frontmatter parse correctness
+ *   - unterminated frontmatter blocks
+ *   - required frontmatter keys (skills/commands need `name` + `description`)
+ *   - cross-agent frontmatter field shapes (paths/applyTo), and no Cursor keys
+ *   - a rule's `paths` (Claude) and `applyTo` (Copilot) name the same globs,
+ *     so neither agent loads it everywhere while the other scopes it
+ *   - every `.claude/skills/<name>/` has its `.agents/skills/<name>` link,
+ *     without which Codex and opencode cannot load the skill, and every rule
+ *     with `applyTo` its `.github/instructions` link, without which Copilot
+ *     never reads it; every link in both folders names its target exactly and
+ *     the target exists. Git-ignored (local, private) skills, rules and links
+ *     are skipped: they never reach a clean checkout or CI
+ *   - duplicate Claude skill names (one would silently shadow the other)
+ *   - broken `@file` references in docs
+ *   - hidden/invisible characters — bidi controls, zero-width chars, BOM, and
+ *     U+FFFD from invalid UTF-8 — that corrupt parsing or silently alter text
+ *   - floating MCP package versions (`@latest`) that break reproducibility
+ *   - `npx nx` instead of `npm exec nx` in project-owned instructions
+ *   - Tailwind breakpoints in source match tools/tailwind/theme.css (full scan only)
+ *   - committed secrets (known token shapes) in any config file, and
+ *     approval-gate-disabling permissions in .claude/settings.json. These are
+ *     OBJECTIVE security facts (a leaked key, a `*` grant), not quality opinions.
+ *
+ * OUT OF SCOPE — by design; do NOT add these here. They are subjective quality
+ * judgements that belong to the separate agent-config audit skill, not to this
+ * load-bearing gate:
+ *   - skill/command length, dedup, or "unique value" verdicts
+ *   - whether referenced MCP/tool names exist or are worth keeping
+ *   - command/skill content drift (vendor-generated files own their own sync)
+ *   - freshness / ownership / staleness opinions
+ *
+ * Shared by three callers: the CI gate and the .githooks/pre-commit gate both
+ * run it with no args (full scan), and the Claude PostToolUse hook runs it with
+ * the single edited file as an argument. Behaviour is covered by
+ * scripts/validate-agent-docs.spec.mjs (`npm run validate:agent-docs:test`).
+ *
+ * Usage: node scripts/validate-agent-docs.mjs <file...>
+ *        node scripts/validate-agent-docs.mjs
+ * Exit 0 = clean. Exit 1 = problems listed on stderr.
+ *
+ * With no file arguments, every tracked agent-config location is validated.
+ */
 
 import {
   existsSync,
@@ -123,8 +125,10 @@ const classify = (f) =>
             ? 'rule'
             : 'doc'; // AGENTS.md / CLAUDE.md
 
-// Returns the parsed frontmatter object, null when there is none (valid for
-// rules/docs), or undefined when the block is malformed (error already recorded).
+/*
+ * Returns the parsed frontmatter object, null when there is none (valid for
+ * rules/docs), or undefined when the block is malformed (error already recorded).
+ */
 const frontmatter = (src, file) => {
   const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(src);
   if (!match) {
@@ -159,11 +163,13 @@ const checkFormatting = async (src, file) => {
   if (!formatted) fail(file, 'prettier --check failed (run `npm run format`)');
 };
 
-// Invisible characters that would not survive a careful human review: bidi
-// controls (used to hide or reorder text), zero-width characters, the BOM, and
-// U+FFFD (which only appears when a file was decoded from invalid UTF-8). Any of
-// these can corrupt frontmatter parsing or silently change what an instruction
-// says, so they must never reach an agent-config file.
+/*
+ * Invisible characters that would not survive a careful human review: bidi
+ * controls (used to hide or reorder text), zero-width characters, the BOM, and
+ * U+FFFD (which only appears when a file was decoded from invalid UTF-8). Any of
+ * these can corrupt frontmatter parsing or silently change what an instruction
+ * says, so they must never reach an agent-config file.
+ */
 const HIDDEN_CHARACTERS = new Map(
   [
     [0x200b, 'ZERO WIDTH SPACE'],
@@ -216,9 +222,11 @@ const checkFileReferences = (src, file) => {
 };
 
 const checkNxCommands = (src, file) => {
-  // `.agents/skills` is managed by the Nx plugin and intentionally keeps its
-  // package-manager-neutral examples. Enforce the repository convention only
-  // in project-owned instructions.
+  /*
+   * `.agents/skills` is managed by the Nx plugin and intentionally keeps its
+   * package-manager-neutral examples. Enforce the repository convention only
+   * in project-owned instructions.
+   */
   if (file.includes('.agents/skills/')) return;
 
   for (const match of src.matchAll(/\bnpx nx\b/g)) {
@@ -242,12 +250,14 @@ const checkMcpVersions = (config, file) => {
   }
 };
 
-// A committed credential must never reach an agent-config file. Match only
-// well-known token shapes — deterministic, near-zero false positives. Generic
-// high-entropy detection is intentionally omitted: in a docs-heavy repo it
-// floods on hashes, ids, and base64 examples. Obvious placeholders (xxxx,
-// <...>, your-, example, redacted, sample) are allowed so a doc can show a fake
-// key without tripping the gate.
+/*
+ * A committed credential must never reach an agent-config file. Match only
+ * well-known token shapes — deterministic, near-zero false positives. Generic
+ * high-entropy detection is intentionally omitted: in a docs-heavy repo it
+ * floods on hashes, ids, and base64 examples. Obvious placeholders (xxxx,
+ * <...>, your-, example, redacted, sample) are allowed so a doc can show a fake
+ * key without tripping the gate.
+ */
 const SECRET_PATTERNS = [
   ['Anthropic API key', /\bsk-ant-[A-Za-z0-9_-]{16,}/g],
   ['OpenAI API key', /\bsk-[A-Za-z0-9]{20,}/g],
@@ -273,10 +283,12 @@ const checkSecrets = (src, file) => {
   }
 };
 
-// Permission grants that effectively disable the approval gate. Only
-// `.claude/settings.json` carries these; `.mcp.json` secrets are caught by
-// checkSecrets. A healthy entry is scoped, e.g. `Bash(npm run test:*)`; the
-// danger is a bare sensitive tool or a pure-wildcard argument.
+/*
+ * Permission grants that effectively disable the approval gate. Only
+ * `.claude/settings.json` carries these; `.mcp.json` secrets are caught by
+ * checkSecrets. A healthy entry is scoped, e.g. `Bash(npm run test:*)`; the
+ * danger is a bare sensitive tool or a pure-wildcard argument.
+ */
 const SENSITIVE_BARE_TOOL = /^(?:Bash|Write|Edit|MultiEdit)$/;
 const WILDCARD_GRANT = /^[A-Za-z]+\(\s*:?\*\s*\)$/;
 
@@ -353,10 +365,12 @@ const checkSourceBreakpoints = () => {
   return sourceFiles.length;
 };
 
-// Claude reads `paths`, Copilot reads `applyTo`. A rule with only one of them
-// is global for the other agent — `applyTo` alone makes Claude load the rule in
-// every session — and two lists that differ scope one rule two ways. A rule
-// with neither key is deliberately global for both.
+/*
+ * Claude reads `paths`, Copilot reads `applyTo`. A rule with only one of them
+ * is global for the other agent — `applyTo` alone makes Claude load the rule in
+ * every session — and two lists that differ scope one rule two ways. A rule
+ * with neither key is deliberately global for both.
+ */
 const splitApplyTo = (applyTo) =>
   applyTo
     .split(',')
@@ -400,9 +414,11 @@ const checkRuleScope = (fm, file) => {
   }
 };
 
-// A link's target text. Git checks a symlink out as a plain file holding that
-// text when `core.symlinks` is false (the Windows default), so read either form.
-// Returns null when nothing is there and undefined for a real directory.
+/*
+ * A link's target text. Git checks a symlink out as a plain file holding that
+ * text when `core.symlinks` is false (the Windows default), so read either form.
+ * Returns null when nothing is there and undefined for a real directory.
+ */
 const linkTarget = (path) => {
   let stat;
   try {
@@ -415,10 +431,12 @@ const linkTarget = (path) => {
   return undefined;
 };
 
-// The target must match byte for byte: a trailing newline still opens as text
-// on Windows but makes a symlink that resolves nowhere on Linux and macOS. An
-// exact target must also exist: a link to a local, git-excluded skill resolves
-// nowhere on a clean checkout.
+/*
+ * The target must match byte for byte: a trailing newline still opens as text
+ * on Windows but makes a symlink that resolves nowhere on Linux and macOS. An
+ * exact target must also exist: a link to a local, git-excluded skill resolves
+ * nowhere on a clean checkout.
+ */
 const checkLinkTarget = (file, link, expected) => {
   const target = linkTarget(link);
   if (target === undefined || target === null) return;
@@ -437,11 +455,13 @@ const checkLinkTarget = (file, link, expected) => {
   }
 };
 
-// Paths git ignores: a contributor's private skill or rule, or a generated
-// link such as `.github/instructions/nx.instructions.md`. They never reach a
-// clean checkout or CI, so the link checks skip them instead of blocking a
-// commit. One `git check-ignore` call answers every candidate; without git,
-// nothing counts as ignored.
+/*
+ * Paths git ignores: a contributor's private skill or rule, or a generated
+ * link such as `.github/instructions/nx.instructions.md`. They never reach a
+ * clean checkout or CI, so the link checks skip them instead of blocking a
+ * commit. One `git check-ignore` call answers every candidate; without git,
+ * nothing counts as ignored.
+ */
 const gitIgnoredPaths = (paths) => {
   if (paths.length === 0) return new Set();
   const result = spawnSync('git', ['check-ignore', '--stdin'], {
@@ -459,10 +479,12 @@ const gitIgnoredPaths = (paths) => {
 let ignoredPaths = new Set();
 const isGitIgnored = (path) => ignoredPaths.has(path);
 
-// `.claude/skills` is canonical; `.agents/skills/<name>` is a link to it, so
-// Codex and opencode load the same skill. Without the link the skill is
-// invisible to them. Nx-plugin skills live only under `.agents/skills`, so only
-// this direction is checked.
+/*
+ * `.claude/skills` is canonical; `.agents/skills/<name>` is a link to it, so
+ * Codex and opencode load the same skill. Without the link the skill is
+ * invisible to them. Nx-plugin skills live only under `.agents/skills`, so only
+ * this direction is checked.
+ */
 const CLAUDE_SKILL_FILE = /^(.*?)\.claude\/skills\/([^/]+)\/SKILL\.md$/;
 
 const checkAgentsSkillLink = (file) => {
@@ -491,8 +513,10 @@ const checkCopilotInstructionLink = (file) => {
   checkLinkTarget(file, file, `../../.claude/rules/${rule}.md`);
 };
 
-// A rule with `applyTo` reaches Copilot only through its
-// `.github/instructions/<rule>.instructions.md` link.
+/*
+ * A rule with `applyTo` reaches Copilot only through its
+ * `.github/instructions/<rule>.instructions.md` link.
+ */
 const CLAUDE_RULE_FILE = /^(.*?)\.claude\/rules\/([^/]+)\.md$/;
 const copilotLinkOf = ([, root, rule]) =>
   `${root}.github/instructions/${rule}.instructions.md`;
@@ -508,9 +532,11 @@ const checkCopilotLinkForRule = (fm, file) => {
   );
 };
 
-// `.agents/skills/<name>` is a link to `../../.claude/skills/<name>`, or a
-// real directory for an Nx-plugin skill. Dot-files (`.openspec-target`) are
-// tool markers, not links.
+/*
+ * `.agents/skills/<name>` is a link to `../../.claude/skills/<name>`, or a
+ * real directory for an Nx-plugin skill. Dot-files (`.openspec-target`) are
+ * tool markers, not links.
+ */
 const AGENTS_SKILL_LINK = /^(?:.*\/)?\.agents\/skills\/([^/.][^/]*)$/;
 
 const checkAgentsSkillsLink = (link) => {
@@ -540,9 +566,11 @@ const checkUniqueClaudeSkillNames = (skillNames) => {
   }
 };
 
-// Explicit files (hook, tests) validate only those files. The repo-wide
-// Tailwind breakpoint scan is a full-scan concern (CI), so it is skipped here:
-// editing a config file cannot introduce a source breakpoint regression.
+/*
+ * Explicit files (hook, tests) validate only those files. The repo-wide
+ * Tailwind breakpoint scan is a full-scan concern (CI), so it is skipped here:
+ * editing a config file cannot introduce a source breakpoint regression.
+ */
 const explicitFiles = process.argv.length > 2;
 // Windows passes `\` separators; every check below matches `/` paths.
 const files = (
@@ -631,9 +659,11 @@ for (const file of files) {
       fail(file, 'command frontmatter missing `description`');
   }
 
-  // Claude (`paths`) and Copilot (`applyTo`) read their scoping keys from one
-  // shared frontmatter block; we enforce each shape so the two stay in sync.
-  // Cursor is not supported, so its keys are rejected rather than left to drift.
+  /*
+   * Claude (`paths`) and Copilot (`applyTo`) read their scoping keys from one
+   * shared frontmatter block; we enforce each shape so the two stay in sync.
+   * Cursor is not supported, so its keys are rejected rather than left to drift.
+   */
   if (fm.paths !== undefined && !Array.isArray(fm.paths)) {
     fail(file, '`paths` (Claude) must be a list'); // YAML list of globs
   }

@@ -93,8 +93,10 @@ export class SkillsUploadService {
           {
             headers: {
               ...getBearerAuthHeaders(accessToken),
-              // Undeclared in the pinned SDK's operation type — a verified
-              // schema gap, not a speculative header (`openspec/changes/archive/2026-08-13-fix-skill-editor-core-contract/design.md` D2).
+              /*
+               * Undeclared in the pinned SDK's operation type — a verified
+               * schema gap, not a speculative header (`openspec/changes/archive/2026-08-13-fix-skill-editor-core-contract/design.md` D2).
+               */
               'If-None-Match': '*',
             } as Record<string, string>,
             body: formData as unknown as { file: string },

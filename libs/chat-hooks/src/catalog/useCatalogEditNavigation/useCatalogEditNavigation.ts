@@ -109,8 +109,10 @@ export interface UseCatalogEditNavigationParams {
   onNotify: (notification: CatalogEditNavigationNotification) => void;
   /** Called when the Create menu's Skill → Upload option is picked. */
   onSkillUploadClick: () => void;
-  /* The creation decisions below gate only the Create menu, on top of the
-   * feature flags above; edit, delete and edit-schema routing ignore them. */
+  /*
+   * The creation decisions below gate only the Create menu, on top of the
+   * feature flags above; edit, delete and edit-schema routing ignore them.
+   */
   /** Whether the host lets the user create a custom app. Defaults to `true`. */
   canCreateCustomApp?: boolean;
   /** Whether the host lets the user create a toolset. Defaults to `true`. */

@@ -124,8 +124,10 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
   Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
     <span role="status">{ariaLabel}</span>
   ),
-  /* Rendered by the real EntityHeader (via ItemHeader/DeploymentIcon) that
-   * CredentialsManagementPanel pulls in from @epam/ai-dial-chat-shared. */
+  /*
+   * Rendered by the real EntityHeader (via ItemHeader/DeploymentIcon) that
+   * CredentialsManagementPanel pulls in from @epam/ai-dial-chat-shared.
+   */
   EllipsisTooltip: ({ text }: { text?: ReactNode }) => <span>{text}</span>,
   Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
   Highlight: ({ text }: { text?: ReactNode }) => <span>{text}</span>,
@@ -235,9 +237,11 @@ describe('CredentialsManagementPanel', () => {
     expect(logoutButton.dataset.appearance).toBe('ghost');
   });
 
-  /* A minimum rather than a fixed width: the two rows' buttons line up at the
-     same size, and a longer translation is still allowed to grow instead of
-     being clipped by a hard 112px box. */
+  /*
+   * A minimum rather than a fixed width: the two rows' buttons line up at the
+   * same size, and a longer translation is still allowed to grow instead of
+   * being clipped by a hard 112px box.
+   */
   it('gives Log in and Log out the same minimum width so the two rows stay column-aligned', () => {
     const signedOutItem = makeItem();
     const { unmount } = render(

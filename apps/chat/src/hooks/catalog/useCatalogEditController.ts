@@ -267,8 +267,10 @@ export const useCatalogEditController = ({
     [deployments, favoriteIds, notifyOperationSuccess, schemas, toggleFavorite],
   );
 
-  /* Creation decisions narrow only the Create menu; the feature flags above
-   * still govern listing and editing on their own. */
+  /*
+   * Creation decisions narrow only the Create menu; the feature flags above
+   * still govern listing and editing on their own.
+   */
   const { canCreateType, canCreateSchema } = useCatalogCreationPermissions();
 
   const {

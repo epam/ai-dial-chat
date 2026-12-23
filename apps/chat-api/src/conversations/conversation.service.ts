@@ -118,9 +118,11 @@ export class ConversationService {
   stopForegroundGeneration =
     this.streamingService.stopForegroundGeneration.bind(this.streamingService);
 
-  // Thin pass-throughs to already-independent services — each needs one
-  // line of glue (path qualification / URL building), so it stays a method
-  // rather than a bound property.
+  /*
+   * Thin pass-throughs to already-independent services — each needs one
+   * line of glue (path qualification / URL building), so it stays a method
+   * rather than a bound property.
+   */
 
   generateTitle(
     conversationPath: string,

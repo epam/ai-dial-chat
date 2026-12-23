@@ -1,0 +1,1684 @@
+{
+  "entries": [
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"… and {{count}} more\": dialFileManager.deleteConfirmMoreItems, dialFileManager.unshareConfirmMoreItems",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{count}} item\": dialFileManager.deleteConfirmItemCount, skillEditor.folderPreview.itemCount",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{count}} items\": dialFileManager.deleteConfirmItemCount, skillEditor.folderPreview.itemCount",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{label}}: {{used}} of {{total}} used\": catalog.details.limits.progressAriaLabel, conversationInput.usageLimits.progressAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{name}} (unavailable)\": skillSelector.unavailableSkillName, scheduledTasks.unavailableModelName",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"{{used}} / {{total}}\": catalog.details.limits.value, conversationInput.usageLimits.value",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"\\\"{{name}}\\\" was removed from your list.\": catalog.details.unshare.success, conversationPanel.unshare.unshareSuccess",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"A folder cannot have the same name as its parent folder.\": conversationPublish.sameAsParentFolderNameError, projects.publish.sameAsParentFolderNameError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"A folder with this name already exists.\": conversationPublish.duplicateFolderNameError, projects.publish.duplicateFolderNameError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"A skill with this name already exists.\": skillEditor.error.nameConflict, skillArchiveImport.error.collision",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Access revoked\": catalog.details.revokeShare.successTitle, conversationPanel.revoke.revokeSuccessTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Active\": scheduledTasks.detail.activeWindowLabel, scheduledTasks.detail.activeStatusLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Add locale\": editor.locales.popupTitle, editor.locales.addLocaleLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"All\": conversationPanel.filter.all, dialFileManager.tab.all",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Allowed tools\": catalog.details.skill.allowedTools, toolsetEditor.settings.allowedToolsLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"API key\": api.apiKey, toolsetSignin.apiKeyLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"application\": publish.dependenciesEntityApplication, appsEditor.pendingTypeName",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Are you sure you want to delete <bold>{{name}}</bold>? This action is permanent and cannot be undone.\": catalog.details.delete.confirmMessage, conversationPanel.delete.confirmMessage, dialFileManager.deleteConfirmMessageSingle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Are you sure you want to log out?\": auth.logOutConfirmDescription, scheduledTasks.disconnect.confirmDescription",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Back\": buttons.back, onboardingTour.back",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Catalog\": navigation.catalog, deploymentSelector.browseCatalogLabel, promptSelector.browseLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Chat name\": conversationPanel.rename.renameInputPlaceholder, projects.chats.renameInputLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Choose which folder to unpublish \\\"{{name}}\\\" from. The request is submitted for admin approval.\": conversationUnpublish.selectFolderMessage, projects.unpublish.selectFolderMessage",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Clear all\": catalog.filter.clearAll, publishAccessRules.clearAllLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Click here to upload\": skillEditor.uploadDropZoneMobileLabel, skillArchiveImport.dialog.dropZoneMobileLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Completed\": conversationExport.succeededLabel, scheduledTasks.card.completedBadgeLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Configuration\": catalog.entityDetails.configurationTitle, scheduledTasks.create.configurationSectionTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Context\": projects.create.context.label, projects.view.context",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Created by\": catalog.details.prompt.author, catalog.details.skill.author",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Description\": extensions.descriptionColumnLabel, projects.view.description, scheduledTasks.create.descriptionLabel, editor.descriptionLabel, promptEditor.descriptionLabel, skillEditor.descriptionLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Details\": catalog.details.tabContent, promptSelector.detailsLabel, projects.view.details, scheduledTasks.create.detailsSectionTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Drag and drop it or click here to upload\": skillEditor.uploadDropZoneLabel, skillArchiveImport.dialog.dropZoneLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Enter API key\": toolsetEditor.auth.apiKeyPlaceholder, toolsetSignin.apiKeyPlaceholder",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Enter name\": editor.locales.namePlaceholder, toolsetEditor.general.namePlaceholder",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Failed to load the scheduled task\": scheduledTasks.detail.errorLabel, scheduledTasks.edit.loadErrorLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Failed to remove \\\"{{name}}\\\". Please try again.\": catalog.details.unshare.error, conversationPanel.unshare.unshareError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Failed to revoke access to \\\"{{name}}\\\". Please try again.\": catalog.details.revokeShare.error, conversationPanel.revoke.revokeError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Failed\": conversation.stages.failed, scheduledTasks.detail.statusError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Files\": catalog.details.skill.fileCount, dialFileManager.upload, skillEditor.filesHeading",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Folder name cannot be empty.\": conversationPublish.emptyFolderNameError, projects.publish.emptyFolderNameError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Folder name contains invalid characters.\": conversationPublish.invalidFolderNameError, projects.publish.invalidFolderNameError",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Folder path\": catalog.folders.breadcrumbLabel, skillEditor.folderPreview.breadcrumbAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Folders\": catalog.folders.button, catalog.folders.treeLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Follows cost limit\": catalog.details.limits.followsCostLimit, usage.followsCostLimitLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Hide API key\": toolsetEditor.auth.hideApiKeyLabel, toolsetSignin.hideApiKey",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Instructions\": projects.create.instructions.label, projects.view.instructions, scheduledTasks.create.instructionsLabel, promptEditor.contentLabel, skillEditor.instructionsLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Language\": settings.language, editor.locales.languageLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Last updated\": catalog.details.prompt.updated, catalog.details.skill.updated",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Limited access.\": extensions.service.limitedAccessTooltipTitle, scheduledTasks.limitedAccessBanner.title",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Name A-Z\": catalog.sorts.nameAZ, scheduledTasks.toolbar.sortNameAZ",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Name\": extensions.nameColumnLabel, projects.create.name.label, dialFileManager.sort.name, editor.nameLabel, editor.locales.nameLabel, promptEditor.nameLabel, skillEditor.nameLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"New project\": projects.page.newProject, projects.create.title",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"New task\": scheduledTasks.toolbar.createButtonLabel, scheduledTasks.create.pageTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Newest\": catalog.sorts.newest, projects.toolbar.sortNewest, scheduledTasks.toolbar.sortNewest",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"OAuth\": toolsetEditor.auth.typeOAuth, toolsetSignin.oauthBadgeGeneric",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Organization\": basic.organization, catalog.folder.public, projects.source.organization",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Parameters\": catalog.entityDetails.parameters, promptSelector.parametersLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Personal\": catalog.folder.personal, conversationPanel.filter.personal, projects.source.personal",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Pinned\": conversationPanel.filter.pinnedSection, projects.card.pinned",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Preview {{name}}\": projects.create.context.open, projects.view.openFile",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Preview is not supported for this file\": catalog.details.contentFileUnsupported, attachmentCanvas.unsupportedLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Projects\": navigation.projects, projects.page.title",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Prompts\": catalog.tab.prompts, promptSelector.addMenuLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Published folders\": catalog.details.unpublish.folderGroupAriaLabel, conversationUnpublish.folderGroupAriaLabel, projects.unpublish.folderGroupAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Removed from My List\": catalog.details.unshare.successTitle, conversationPanel.unshare.unshareSuccessTitle, dialFileManager.unshareSuccessTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Requesting unpublish…\": catalog.details.unpublish.requestingStatus, conversationUnpublish.requestingStatus, projects.unpublish.requestingStatus",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Resource\": catalog.details.api.resourceSection, toolsetEditor.auth.resourceLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Revoke access?\": catalog.details.revokeShare.confirmTitle, conversationPanel.revoke.revokeConfirmTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Running\": conversation.stages.running, scheduledTasks.detail.statusInProgress",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Saving in progress…\": appsEditor.savingOverlay, customApp.savingOverlay",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Shared access to \\\"{{name}}\\\" was revoked.\": catalog.details.revokeShare.success, conversationPanel.revoke.revokeSuccess",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Shared\": conversationPanel.filter.shared, projects.source.shared, dialFileManager.tab.shared, dialFileManager.shared.rootFolder",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Show API key\": toolsetEditor.auth.showApiKeyLabel, toolsetSignin.showApiKey",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Show hidden path segments\": catalog.folders.showHiddenSegments, skillEditor.folderPreview.overflowAriaLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Skills\": catalog.tab.skills, skillSelector.addMenuLabel, scheduledTasks.create.skillLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Status\": scheduledTasks.detail.completedFieldLabel, usage.statusColumnLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"The login popup was blocked by your browser. Please allow popups for this site and try again.\": toolsetEditor.error.popupBlocked, toolsetSignin.errorPopupBlocked",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"The name is too long. Shorten it and try again.\": dialFileManager.folderNameTooLong, dialFileManager.renameNameTooLong",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"The name is too long\": projects.create.errors.nameTooLong, promptEditor.error.nameTooLong",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"The service is temporarily unavailable. Please try again.\": skillEditor.error.serviceUnavailable, skillArchiveImport.error.serviceUnavailable",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This field is required.\": publishAccessRules.requiredFieldError, promptEditor.error.required, skillEditor.error.required",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This folder is empty\": dialFileManager.empty, skillEditor.folderPreview.emptyTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This month\": conversationInput.usageLimits.periodMonth, usage.thisMonthTitle, usage.thisMonthPeriodDescription",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This task's schedule can't be edited here yet.\": scheduledTasks.edit.invalidScheduleLabel, scheduledTasks.edit.unsupportedTriggerMessage",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"This week\": conversationInput.usageLimits.periodWeek, usage.thisWeekTitle, usage.thisWeekPeriodDescription",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Today\": conversationInput.usageLimits.periodDay, usage.todayTitle, usage.todayPeriodDescription",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Token limits\": catalog.details.limits.tokenGroup, conversationInput.usageLimits.tokenGroup",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Tools\": catalog.details.tabTools, tools.menuTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Unavailable\": deploymentSelector.unavailableLabel, usage.unavailableBadgeLabel",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Unpublish \\\"{{name}}\\\" from \\\"{{folder}}\\\"? The request is submitted for admin approval.\": conversationUnpublish.confirmMessage, projects.unpublish.confirmMessage",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Upload files\": projects.create.context.dropOverlayTitle, skillEditor.uploadDropZoneAriaLabel, skillEditor.dropOverlayTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Usage\": basic.usage, usage.pageTitle",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Version may only contain letters, digits, dots, underscores, plus signs and hyphens, up to 64 characters; it cannot end with a dot, contain two underscores in a row, or start with an underscore\": toolsetEditor.general.versionInvalid, resourceSavePanel.versionInvalid",
+      "reason": "Untriaged when the gate was added. Reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "literal-text-field",
+      "file": "apps/chat/src/hooks/conversation/useConversationListBridge.ts",
+      "detail": "message: 'Conversation name must not be blank.'",
+      "reason": "Machine-facing overlay protocol error (code INVALID_ARGUMENT) read by the integrator, never rendered."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
+      "detail": "PublishPanelLabels.credentialsLabel",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
+      "detail": "PublishPanelLabels.credentialsHint",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx",
+      "detail": "PublishPanelLabels.directWriteNote",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SharePopoverContainer/SharePopoverContainer.tsx",
+      "detail": "<SharePopover labels>.nestedItemsNote",
+      "reason": "Opt-in note with no default: this host has no nested items to warn about."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.startersAriaLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.thinkingLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.deploymentIconFallbackLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.assistantMessageAriaLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentRetryLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusTitleText",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusBodyText",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockCopyLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockCopiedLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockDownloadLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableCopyLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableCopiedLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadCsvLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableOpenInCanvasLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadFilename",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableScrollRegionAriaLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/message/MessageEditMode.tsx",
+      "detail": "AssistantMessageBubbleLabels.mathScrollRegionAriaLabel",
+      "reason": "Edit mode renders a user message: assistant-only texts never show, and attachment retry needs an onAttachmentRetry the host does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentRetryLabel",
+      "reason": "Attachment retry renders only with onAttachmentRetry, which history messages do not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusTitleText",
+      "reason": "Set through statusProps for a status message only; no other role renders it."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusBodyText",
+      "reason": "Set through statusProps for a status message only; no other role renders it."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationView/ConversationMessageItem.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadFilename",
+      "reason": "A download file name (table.csv), not text read on screen."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/hooks/projects/useProjectCreateFormLabels.ts",
+      "detail": "ProjectCreateFormLabels.nameReadOnlyHint",
+      "reason": "Shown only with isNameReadOnly: the create page never sets it and the edit page fills the hint."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.startersAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.thinkingLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.showMoreLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.showLessLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.showMoreAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.showLessAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.userMessageAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentClickLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentDownloadLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentRetryLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentOpenInNewTabLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusTitleText",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.statusBodyText",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockCopyLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockCopiedLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.codeBlockDownloadLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableCopyLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableCopiedLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadCsvLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableOpenInCanvasLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableDownloadFilename",
+      "reason": "A download file name (table.csv), not text read on screen."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.tableScrollRegionAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.mathScrollRegionAriaLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx",
+      "detail": "ToolsetEditorLabels.settings.auth.clientSecretHintPlaceholder",
+      "reason": "The default is the masked hint '******<hint>', which has no words to translate."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx",
+      "detail": "PublishPanelLabels.credentialsLabel",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx",
+      "detail": "PublishPanelLabels.credentialsHint",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx",
+      "detail": "PublishPanelLabels.directWriteNote",
+      "reason": "Shown only for a credentials-eligible catalog item or a direct write; conversation and project publishing offer neither."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ShareConversationPopoverContainer/ShareConversationPopoverContainer.tsx",
+      "detail": "<SharePopover labels>.visibilityNoteEdit",
+      "reason": "Conversation links are view-only (canEditAccess is false), so the Edit note never shows."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ShareConversationPopoverContainer/ShareConversationPopoverContainer.tsx",
+      "detail": "<SharePopover labels>.nestedItemsNote",
+      "reason": "Opt-in note with no default: this host has no nested items to warn about."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.sharedEmptyDescription",
+      "reason": "Falls back to noResultsLabel / noResultsDescription, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.tabEmptyLabels.all",
+      "reason": "Falls back to noResultsLabel / noResultsDescription, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx",
+      "detail": "<ConversationListSection labels>.tabEmptyLabels.pinned",
+      "reason": "Falls back to noResultsLabel / noResultsDescription, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/DeploymentSelector/DeploymentSelectorFieldTrigger.tsx",
+      "detail": "DeploymentSelectorFieldLabels.browseLabel",
+      "reason": "Rendered only with onBrowse, which this trigger does not pass."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ProjectsPage/ProjectsPage.tsx",
+      "detail": "ProjectsLabels.subtitle",
+      "reason": "Optional subtitle with no default: the projects page shows none."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ScheduledTaskConversationBanner/ScheduledTaskConversationBanner.tsx",
+      "detail": "ScheduledTaskConversationBannerLabels.taskDeletedLabel",
+      "reason": "Rendered only with isTaskDeleted, which the app never passes."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ScheduledTaskCreatePage/ScheduledTaskCreatePage.tsx",
+      "detail": "<ScheduledTaskCreateForm labels>.instructionsPlaceholder",
+      "reason": "Optional placeholder with no default: the scheduled task form shows none."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ScheduledTaskDetailPage/ScheduledTaskDetailPage.tsx",
+      "detail": "<ScheduledTaskDetailView labels>.historyLoadMoreErrorLabel",
+      "reason": "Falls back to historyErrorLabel, which the app fills."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ScheduledTaskEditPage/ScheduledTaskEditPage.tsx",
+      "detail": "<ScheduledTaskCreateForm labels>.instructionsPlaceholder",
+      "reason": "Optional placeholder with no default: the scheduled task form shows none."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderRootOption",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderEmptyState",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderCreateLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderRenameLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderDeleteLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderNameLabel",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderDeleteConfirmTitle",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.folderDeleteConfirmMessage",
+      "reason": "PromptEditor does not render PromptFolderField."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.discardTitle",
+      "reason": "The editor's own leave guard is off when the host passes onDirtyChange, as the app does; the app's unsaved-changes dialog shows instead."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.discardMessage",
+      "reason": "The editor's own leave guard is off when the host passes onDirtyChange, as the app does; the app's unsaved-changes dialog shows instead."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.discardConfirmLabel",
+      "reason": "The editor's own leave guard is off when the host passes onDirtyChange, as the app does; the app's unsaved-changes dialog shows instead."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/PromptEditor/PromptEditor.tsx",
+      "detail": "PromptEditorLabels.discardCancelLabel",
+      "reason": "The editor's own leave guard is off when the host passes onDirtyChange, as the app does; the app's unsaved-changes dialog shows instead."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/SkillEditor/SkillEditor.tsx",
+      "detail": "SkillEditorLabels.selectedFileHeading",
+      "reason": "Falls back to the file name itself, which needs no translation."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.shareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.copyLinkLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.linkCopiedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.copyLinkFailedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabConnectLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.manageActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabAboutLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabContentLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabOverviewLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabPricingLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabLimitsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.emptyTabLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.ariaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.closeAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.addToFavoritesAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.removeFromFavoritesAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.overviewYesLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.overviewNoLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tabToolsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileSelectorAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileCountLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileLoadingLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileErrorLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.contentFileUnsupportedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.toolsSearchPlaceholder",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.toolsSearchClearLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.toolsCountLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.toolsNoResultsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.featuredLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.entityTypeLabels",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.limitRunningLowLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.limitReachedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.primaryActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.publishLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.publishTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.publishChangeFolderTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.backToDetailsAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.editActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.downloadActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiResourceSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiSnippetSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiModelIdLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiEndpointLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiEndpointSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiRequestExampleLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiResponseSchemaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.copyCodeAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.copiedCodeStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.downloadCodeAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.tableScrollRegionAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.mathScrollRegionAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.pricingPricesSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.pricingCharacterPricesSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.pricingLimitsSectionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.detailsLoadingAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.manageCredentialsActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiKeyHeaderHint",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.credentialsBadgeLoggedOutLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiKeyActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.changeApiKeyActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalApiKeyPanelTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalApiKeyAddedMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.apiKeyAddedLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.orgFallbackBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.orgFallbackBannerDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.orgCredentialsActiveBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalCredentialsActiveBannerTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.credentialsManagementTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.credentialsManagementDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalCredentialsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.personalCredentialsDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.organizationCredentialsLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.organizationCredentialsDescription",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.deletingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.deleteConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unshareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unshareConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unsharingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.revokeShareLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.revokeShareLabelWithCount",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.revokeShareConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.revokingShareStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishConfirmTitle",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishingDirectStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishFolderGroupAriaLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.unpublishingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.loggingOutStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.repairActionLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.repairConfirmMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.repairForAllUsersConfirmMessage",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.repairingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/ApplicationCredentials/ApplicationCredentials.tsx",
+      "detail": "ApplicationCredentialsTexts.downloadingStatusLabel",
+      "reason": "Untriaged, found when the gate learned *Texts: ApplicationCredentialsTexts inherits every ItemDetailsTexts field; the credential rows render some, the tab, overview and API fields never render here. Fill the field if it renders, or narrow the type."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/AgentDescription/AgentDescription.tsx",
+      "detail": "<MarkdownRenderer tableActionLabels> not passed",
+      "reason": "Real gap: an agent description that contains a table shows its table actions in English. Pass tableActionLabels filled with t()."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/components/SettingsModal/SettingsModal.tsx",
+      "detail": "<SettingsDialog labels> not passed",
+      "reason": "Real gap: SettingsDialog renders without labels, so every label shows its English default. Pass labels filled with t()."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"No chats yet\": conversationPanel.empty, projects.chats.empty",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Budgets\": settings.budgets.title, settings.budgets.listLabel, usage.budgets.heading",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Chats\": settings.budgets.chats, projects.chats.title",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Scheduled tasks\": settings.budgets.scheduledTasks, scheduledTasks.page.navLabel, scheduledTasks.page.title",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Loading scheduled tasks\": settings.budgets.tasksLoading, scheduledTasks.list.loadingLabel",
+      "reason": "Untriaged, arrived from development: reuse one key, or replace this reason with why the contexts translate differently."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Model\": catalog.details.entityType.model, scheduledTasks.conversationPanel.modelLabel, usage.modelTypeLabel",
+      "reason": "catalog.details.entityType.* is the entity-type badge of the catalog details panel; the other keys are a create-menu item, a usage column or a publish dependency type, where the word can take a different form."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Prompt\": catalog.details.entityType.prompt, catalog.create.prompt, publish.dependenciesTypePrompt, attachments.type.prompt",
+      "reason": "catalog.details.entityType.* is the entity-type badge of the catalog details panel; the other keys are a create-menu item, a usage column or a publish dependency type, where the word can take a different form."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Skill\": catalog.details.entityType.skill, catalog.create.skill, publish.dependenciesTypeSkill, skillEditor.folderPreview.rootLabel",
+      "reason": "catalog.details.entityType.* is the entity-type badge of the catalog details panel; the other keys are a create-menu item, a usage column or a publish dependency type, where the word can take a different form."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Toolset\": catalog.details.entityType.toolset, catalog.create.toolset, publish.dependenciesTypeToolset",
+      "reason": "catalog.details.entityType.* is the entity-type badge of the catalog details panel; the other keys are a create-menu item, a usage column or a publish dependency type, where the word can take a different form."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"Agent\": catalog.details.entityType.agent, usage.applicationTypeLabel",
+      "reason": "catalog.details.entityType.* is the entity-type badge of the catalog details panel; the other keys are a create-menu item, a usage column or a publish dependency type, where the word can take a different form."
+    },
+    {
+      "signal": "duplicate-translation-value",
+      "file": "apps/chat/src/i18n/locales/en.json",
+      "detail": "\"About\": catalog.details.tabAbout, editor.locales.descriptionLabel",
+      "reason": "A details-panel tab title versus the description field label of the locale editor; a translator may phrase a tab and a form field differently."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentImageLoadingLabel",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    },
+    {
+      "signal": "label-not-filled",
+      "file": "apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx",
+      "detail": "AssistantMessageBubbleLabels.attachmentLabels",
+      "reason": "The preview greeting is plain text with no starters, attachments, tables, code, math, show-more or status, so none of these texts render."
+    }
+  ]
+}
