@@ -265,6 +265,18 @@ jobs:
       - name: Module boundary rule tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run lint:boundaries:test
+      # The i18n and kit-typography validators gate apps/chat lint, and the
+      # Knip preprocessor shapes the dependency report; their own unit tests
+      # need no build.
+      - name: i18n validator unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run validate:i18n:test
+      - name: Kit typography validator unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run validate:kit-typography:test
+      - name: Knip preprocessor unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run knip:test
       # The four libraries the coherent-release test installs together;
       # chat-hooks is one of them, so its checks below reuse this build.
       - name: Build the packed libraries and their workspace dependencies
