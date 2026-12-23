@@ -459,6 +459,24 @@ await overlay.setOverlayOptions({ theme: 'light' });
 The id must exist in the deployment's configuration file. See the
 [Chat Overlay Migration Guide](chat-overlay-migration-guide.md).
 
+A host can also send `appearance` overrides next to the theme id:
+
+```ts
+await overlay.setOverlayOptions({
+  theme: 'light',
+  appearance: { tokens: { 'bg-layer-base': '#f7f9fc' } },
+});
+```
+
+Overrides cover colour tokens in the `bg-`, `text-` and `stroke-` families and
+celebration pack references, and are painted over the selected theme. They are
+not stored as the user's preference: they last as long as the embedded page,
+and `null` clears them. Only an app that advertises the `appearance` capability
+in its `SET_OVERLAY_OPTIONS` response applies them. An app that does not
+advertises nothing and applies `theme` alone. The library's
+[Appearance overrides](../libs/chat-overlay/README.md#appearance-overrides)
+section lists the limits and the rejection format.
+
 ### Fonts are not themeable
 
 `--theme-font` exists, but `apps/chat/src/styles/base.css` declares it on `html`,

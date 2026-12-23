@@ -1086,6 +1086,8 @@ Overlay mode is enabled per deployment with `OVERLAY_ENABLED` plus an `ALLOWED_I
 
 Libraries know nothing about the overlay. The protocol lives in `libs/chat-overlay` as pure types plus a DOM host client; everything that touches app state is wired through `OverlayContext` bridges registered by the page components.
 
+A host restyles the embedded chat through the optional `appearance` option, next to the legacy `theme` id. It carries colour-token overrides limited to the `bg-`, `text-` and `stroke-` families, plus celebration pack references. `libs/chat-overlay` owns the wire shape, the limits and the shape validator `validateOverlayAppearance`, which the host library runs before sending. The app decides whether each value is a colour (`validateThemeColors`) and applies or rejects the whole update. An app that supports the channel says so in the `SET_OVERLAY_OPTIONS` response (`capabilities: { appearance: 1 }`). An older app ignores the field and applies `theme`. Rejections use `INVALID_PAYLOAD` with value-free `issues`. The app side ships separately; today's app does not yet advertise the capability. See the [Chat Overlay Migration Guide](chat-overlay-migration-guide.md#appearance-overrides).
+
 ## Custom Viewers — an application's own conversation UI
 
 The reverse direction: an application configured with a viewer URL (DIAL Core `viewer_url`, or `dial:applicationTypeViewerUrl` on its application type schema) has its message list and input replaced by its own page in an iframe.

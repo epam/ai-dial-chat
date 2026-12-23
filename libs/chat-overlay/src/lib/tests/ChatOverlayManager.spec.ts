@@ -269,4 +269,39 @@ describe('ChatOverlayManager', () => {
 
     setOverlayOptionsSpy.mockRestore();
   });
+
+  it('forwards a null appearance through setOverlayOptions unchanged', () => {
+    manager = new ChatOverlayManager();
+    manager.createOverlay({ overlayId: 'test', domain: DOMAIN });
+
+    const setOverlayOptionsSpy = vi
+      .spyOn(ChatOverlay.prototype, 'setOverlayOptions')
+      .mockResolvedValue({ applied: true });
+
+    void manager.setOverlayOptions('test', { appearance: null });
+
+    expect(setOverlayOptionsSpy).toHaveBeenCalledWith({ appearance: null });
+
+    setOverlayOptionsSpy.mockRestore();
+  });
+
+  it('forwards getCapabilities to the requested overlay', () => {
+    manager = new ChatOverlayManager();
+    manager.createOverlay({ overlayId: 'test', domain: DOMAIN });
+
+    const getCapabilitiesSpy = vi
+      .spyOn(ChatOverlay.prototype, 'getCapabilities')
+      .mockReturnValue({ appearance: 1 });
+
+    expect(manager.getCapabilities('test')).toEqual({ appearance: 1 });
+    expect(getCapabilitiesSpy).toHaveBeenCalledOnce();
+
+    getCapabilitiesSpy.mockRestore();
+  });
+
+  it('throws the unknown-id error from getCapabilities', () => {
+    manager = new ChatOverlayManager();
+
+    expect(() => manager?.getCapabilities('missing-id')).toThrow(/missing-id/);
+  });
 });
