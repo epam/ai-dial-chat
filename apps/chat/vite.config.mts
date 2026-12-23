@@ -316,6 +316,15 @@ export default defineConfig(() => ({
         import.meta.dirname,
         '../../libs/usage-dashboard/src/index.ts',
       ),
+      // Source components import their CSS Modules; do not prefix-match the public CSS subpath.
+      '@epam/ai-dial-schema-form/styles.css': path.resolve(
+        import.meta.dirname,
+        '../../libs/schema-form/src/styles.css',
+      ),
+      '@epam/ai-dial-schema-form': path.resolve(
+        import.meta.dirname,
+        '../../libs/schema-form/src/index.ts',
+      ),
       '@epam/ai-dial-react-pdf-highlighter/styles.css': path.resolve(
         import.meta.dirname,
         '../../node_modules/@epam/ai-dial-react-pdf-highlighter/dist/index.css',

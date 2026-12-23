@@ -110,6 +110,9 @@
     },
     {
       "path": "./libs/onboarding-tour"
+    },
+    {
+      "path": "./libs/schema-form"
     }
   ],
   "compilerOptions": {

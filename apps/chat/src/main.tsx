@@ -3,6 +3,7 @@
 import '@fontsource-variable/inter/wght.css';
 import '@epam/ai-dial-ui-kit/styles.css';
 import '@epam/ai-dial-react-file-manager/styles.css';
+import '@epam/ai-dial-schema-form/styles.css';
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';

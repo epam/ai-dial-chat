@@ -12,6 +12,7 @@ import {
   type DisplayAttachment,
   generateUUID,
   type MessageCustomContent,
+  type MessageFormValue,
   MessageRating,
   MessageRole,
   type RequestSkill,
@@ -71,6 +72,8 @@ export interface UseConversationHandlersParams {
   onConversationDeleted?: () => void;
   /** Called with batched filenames after a burst of network-error upload failures. */
   showNetworkError?: (filenames: string[]) => void;
+  /** Localized text for a submitted form without a title. */
+  formSubmittedFallbackText?: string;
   /** Tool toggle configuration values merged into every outgoing completion request. */
   toolConfigurationValue?: Record<string, boolean>;
 }
@@ -99,6 +102,8 @@ export interface UseConversationHandlersResult {
     description?: string,
   ) => void;
   handleConfirmStarter: () => void;
+  /** Sends a completed message form and the current tool choices. */
+  submitForm: (values: MessageFormValue, title?: string) => void;
   handleStartEdit: (messageIndex: number) => void;
   handleCancelEdit: (messageIndex: number) => void;
   handleEditMessage: (
@@ -145,6 +150,7 @@ export const useConversationHandlers = ({
   resolveModelId,
   onConversationDeleted,
   showNetworkError,
+  formSubmittedFallbackText,
   toolConfigurationValue,
 }: UseConversationHandlersParams): UseConversationHandlersResult => {
   const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(
@@ -431,22 +437,16 @@ export const useConversationHandlers = ({
     ],
   );
 
-  const submitStarter = useCallback(
-    (starter: StarterOption, propertyKey?: string, description?: string) => {
+  const appendFormReply = useCallback(
+    (displayText: string, submitText: string, formValue?: MessageFormValue) => {
       const latest = conversationRef.current;
       if (!conversationId || !latest) return;
-
-      const displayText = getStarterDisplayText(starter, description);
-      const submitText = getStarterSubmitText(starter, description);
-      const configurationValue = propertyKey
-        ? { [propertyKey]: starter.const }
-        : undefined;
       const hasToolConfig = hasActiveToolConfig(toolConfigurationValue);
 
       const customContent: MessageCustomContent | undefined =
-        configurationValue || hasToolConfig
+        formValue || hasToolConfig
           ? {
-              ...(configurationValue ? { form_value: configurationValue } : {}),
+              ...(formValue ? { form_value: formValue } : {}),
               ...(hasToolConfig
                 ? { configuration_value: toolConfigurationValue }
                 : {}),
@@ -469,10 +469,6 @@ export const useConversationHandlers = ({
         return next;
       });
 
-      /* `configuration_value` is sent even when `configurationValue` (the
-       * form-based starter value) is absent but a tool toggle is active.
-       * Active tool config must always be forwarded so the completion
-       * endpoint can apply it regardless of how the starter was triggered. */
       startStream(
         conversationId,
         submitText,
@@ -491,6 +487,26 @@ export const useConversationHandlers = ({
       startStream,
       toolConfigurationValue,
     ],
+  );
+
+  const submitStarter = useCallback(
+    (starter: StarterOption, propertyKey?: string, description?: string) => {
+      appendFormReply(
+        getStarterDisplayText(starter, description),
+        getStarterSubmitText(starter, description),
+        propertyKey ? { [propertyKey]: starter.const } : undefined,
+      );
+    },
+    [appendFormReply],
+  );
+
+  const submitForm = useCallback(
+    (values: MessageFormValue, title?: string) => {
+      if (isStreaming) return;
+      const text = title?.trim() || formSubmittedFallbackText || '';
+      appendFormReply(text, text, values);
+    },
+    [appendFormReply, formSubmittedFallbackText, isStreaming],
   );
 
   const handleButtonSelect = useCallback(
@@ -668,6 +684,7 @@ export const useConversationHandlers = ({
     handleRateMessage,
     handleButtonSelect,
     handleConfirmStarter,
+    submitForm,
     handleStartEdit,
     handleCancelEdit,
     handleEditMessage,

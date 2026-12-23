@@ -19,6 +19,7 @@ import {
   isStatusMessage,
   mergeClasses,
   type Message as MessageType,
+  type MessageFormValue,
   type MessageRating,
   MessageRole,
   type RequestSkill,
@@ -51,6 +52,7 @@ import {
   CitationCardProvider,
   type AnnotationGroup,
 } from '@epam/ai-dial-quotations';
+import { parseFormSchema, SchemaForm } from '@epam/ai-dial-schema-form';
 import {
   FC,
   memo,
@@ -116,6 +118,8 @@ export interface ConversationMessageItemProps {
   /** Shows the message's relative send time at the start of its action row. */
   hasTimestamp?: boolean;
   editingMessageIndexes?: Set<number>;
+  submittedFormValues?: MessageFormValue;
+  onSubmitForm?: (values: MessageFormValue, title?: string) => void;
   onSelectStarter?: (
     starter: StarterOption,
     propertyKey?: string,
@@ -295,6 +299,8 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   isAssistantTyping,
   hasTimestamp = false,
   editingMessageIndexes,
+  submittedFormValues,
+  onSubmitForm,
   onSelectStarter,
   isStarterSelectionDisabled = false,
   isInlineHtmlWidgetsEnabled = false,
@@ -409,6 +415,11 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     totalCount,
     isAssistantTyping,
   );
+  const formSchema =
+    msg.role === MessageRole.Assistant && !isStreaming && onSubmitForm
+      ? msg.custom_content?.form_schema
+      : undefined;
+  const form = useMemo(() => parseFormSchema(formSchema), [formSchema]);
   const isEditing =
     msg.role === MessageRole.User && !!editingMessageIndexes?.has(index);
 
@@ -607,6 +618,8 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     isAssistantTyping,
     onSelectStarter,
   );
+  /* Both Submit and a suggestion answer a mixed widget via form_value. */
+  const hasWidgetAnswer = form != null && submittedFormValues != null;
   const deploymentEntry =
     effectiveDeploymentId != null
       ? deploymentLookup[effectiveDeploymentId]
@@ -715,6 +728,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
           hasStages ||
           mcpAppMatch != null ||
           groupedVisualizer != null ||
+          form != null ||
           inlineHtmlWidgets.length > 0 ||
           msg.streamErrorMessage != null ? (
             <>
@@ -769,6 +783,23 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
                   onUnavailable={handleWidgetUnavailable}
                 />
               ))}
+              {form && onSubmitForm && (
+                <SchemaForm
+                  key={`${msg.responseId ?? msg.timestamp}:${index === totalCount - 1 ? 'current' : 'history'}`}
+                  parsed={form}
+                  submittedValues={submittedFormValues}
+                  onSubmit={(values) => onSubmitForm(values, form.title)}
+                  disabled={
+                    index !== totalCount - 1 || isStarterSelectionDisabled
+                  }
+                  labels={{
+                    submitLabel: t(ChatI18nKeys.FormSubmitLabel),
+                    requiredLabel: t(ChatI18nKeys.FormRequiredError),
+                    minLengthLabel: t(ChatI18nKeys.FormMinLengthError),
+                    minimumLabel: t(ChatI18nKeys.FormMinimumError),
+                  }}
+                />
+              )}
               {msg.streamErrorMessage != null && (
                 <MessageStreamError
                   msg={msg}
@@ -785,7 +816,9 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
         }
         starters={activeStarters}
         onSelectStarter={handleSelectStarter}
-        isStarterSelectionDisabled={isStarterSelectionDisabled}
+        isStarterSelectionDisabled={
+          isStarterSelectionDisabled || hasWidgetAnswer
+        }
         labels={{
           showMoreLabel,
           showLessLabel,

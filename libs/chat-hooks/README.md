@@ -2608,7 +2608,9 @@ const ChatPage = ({
 | `showNetworkError`       | `(filenames: string[]) => void`                                      | Optional. Called with batched filenames after a burst of network-error upload failures.      |
 | `toolConfigurationValue` | `Record<string, boolean>`                                            | Optional. Tool toggle configuration values merged into every outgoing completion request.    |
 
-**Returns** (`UseConversationHandlersResult`): `{ handleSend, handleUploadAttachment, handleRegenerateMessage, handleDeleteMessage, handleConfirmDelete, handleRateMessage, handleButtonSelect, handleConfirmStarter, handleStartEdit, handleCancelEdit, handleEditMessage, editingMessageIndexes, pendingDeleteIndex, setPendingDeleteIndex, pendingStarterContext, setPendingStarterContext }`.
+`submitForm(values, title)` sends the form values independently of suggestions, preserving active tool choices. Supply the optional `formSubmittedFallbackText` string for untitled forms. Submissions are ignored during streaming.
+
+**Returns** (`UseConversationHandlersResult`): `{ handleSend, handleUploadAttachment, handleRegenerateMessage, handleDeleteMessage, handleConfirmDelete, handleRateMessage, handleButtonSelect, handleConfirmStarter, submitForm, handleStartEdit, handleCancelEdit, handleEditMessage, editingMessageIndexes, pendingDeleteIndex, setPendingDeleteIndex, pendingStarterContext, setPendingStarterContext }`.
 
 `handleRegenerateMessage`, `handleRateMessage`, `handleButtonSelect`, `handleConfirmStarter` and `handleEditMessage` read the conversation from `state.conversationRef` when called, so they keep their identity while `conversation` changes (for example on every stream chunk). Pass them straight to memoized message rows — a row re-renders only when its own props change — and keep `state.conversationRef` assigned on every conversation write, as `useConversationStream` and these handlers already do.
 

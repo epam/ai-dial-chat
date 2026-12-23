@@ -31,6 +31,8 @@ import {
   DisplayAttachment,
   mergeClasses,
   type Message as MessageType,
+  type MessageFormValue,
+  MessageRole,
   type MessageRating,
   type RequestSkill,
   type StarterOption,
@@ -122,6 +124,7 @@ interface Props {
   onRateMessage?: (messageIndex: number, rating: MessageRating | null) => void;
   onDislikeMessage?: (messageIndex: number) => void;
   onAttachmentsChange?: (attachments: Attachment[]) => void;
+  onSubmitForm?: (values: MessageFormValue, title?: string) => void;
   onSelectStarter?: (
     starter: StarterOption,
     propertyKey?: string,
@@ -231,6 +234,7 @@ const ConversationView: FC<Props> = ({
   onRateMessage,
   onDislikeMessage,
   onAttachmentsChange,
+  onSubmitForm,
   onSelectStarter,
   onVisualizerSendMessage,
   onStartEdit,
@@ -766,6 +770,7 @@ const ConversationView: FC<Props> = ({
           <div ref={contentRef} className={CONVERSATION_MESSAGE_COLUMN_CLASS}>
             {topContent}
             {messages.map((msg, index) => {
+              const nextMessage = messages[index + 1];
               const isThisMessageEditing = editingMessageIndexes?.has(index);
               return (
                 <div
@@ -774,6 +779,13 @@ const ConversationView: FC<Props> = ({
                 >
                   <ConversationMessageItem
                     msg={msg}
+                    onSubmitForm={onSubmitForm}
+                    submittedFormValues={
+                      msg.custom_content?.form_schema &&
+                      nextMessage?.role === MessageRole.User
+                        ? nextMessage.custom_content?.form_value
+                        : undefined
+                    }
                     hasTimestamp={hasMessageTimestamps}
                     contentRef={reply.contentRef}
                     index={index}

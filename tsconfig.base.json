@@ -54,7 +54,9 @@
       "@epam/ai-dial-builder-form/*": ["./libs/builder-form/*"],
       "@epam/ai-dial-skill-editor/*": ["./libs/skill-editor/*"],
       "@epam/ai-dial-toolset-editor/*": ["./libs/toolset-editor/*"],
-      "@epam/ai-dial-settings-panel/*": ["./libs/settings-panel/*"]
+      "@epam/ai-dial-settings-panel/*": ["./libs/settings-panel/*"],
+      "@epam/ai-dial-schema-form": ["./libs/schema-form/src/index.ts"],
+      "@epam/ai-dial-schema-form/*": ["./libs/schema-form/*"]
     },
     "noUncheckedSideEffectImports": false,
     "types": ["*"],

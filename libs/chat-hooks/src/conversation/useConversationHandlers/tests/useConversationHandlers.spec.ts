@@ -609,6 +609,50 @@ describe('useConversationHandlers', () => {
     });
   });
 
+  describe('form submission', () => {
+    it('sends form values as form_value and forwards tool configuration', () => {
+      const { result } = renderHook(() =>
+        useHarness({ toolConfigurationValue: { deep_research: true } }),
+      );
+
+      act(() =>
+        result.current.handlers.submitForm(
+          { plan: 'pro', seats: 2 },
+          'Pick a plan',
+        ),
+      );
+
+      expect(result.current.startStream).toHaveBeenCalledOnce();
+      const customContent = result.current.startStream.mock.calls[0][4];
+      expect(customContent).toEqual({
+        form_value: { plan: 'pro', seats: 2 },
+        configuration_value: { deep_research: true },
+      });
+      expect(result.current.startStream.mock.calls[0][1]).toBe('Pick a plan');
+      expect(result.current.conversation?.messages[0].custom_content).toEqual(
+        customContent,
+      );
+    });
+
+    it('ignores submissions during generation', () => {
+      const { result } = renderHook(() => useHarness({ isStreaming: true }));
+      act(() => result.current.handlers.submitForm({ seats: 1 }));
+      expect(result.current.startStream).not.toHaveBeenCalled();
+    });
+
+    it('uses the fallback text when the schema has no title', () => {
+      const { result } = renderHook(() =>
+        useHarness({ formSubmittedFallbackText: 'Form submitted' }),
+      );
+
+      act(() => result.current.handlers.submitForm({ a: 1 }));
+
+      expect(result.current.startStream.mock.calls[0][1]).toBe(
+        'Form submitted',
+      );
+    });
+  });
+
   describe('handleUploadAttachment', () => {
     it('delegates to the injected filesApi', async () => {
       const { result } = renderHook(() => useHarness());

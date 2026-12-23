@@ -482,6 +482,7 @@ export const ConversationPage: FC<Props> = ({
     handleRateMessage,
     handleButtonSelect,
     handleConfirmStarter,
+    submitForm,
     handleStartEdit,
     handleCancelEdit,
     handleEditMessage,
@@ -502,6 +503,7 @@ export const ConversationPage: FC<Props> = ({
     resolveModelId,
     onConversationDeleted: handleConversationDeleted,
     showNetworkError: handleNetworkUploadError,
+    formSubmittedFallbackText: t(ChatI18nKeys.FormSubmittedFallback),
     toolConfigurationValue,
   });
 
@@ -740,6 +742,7 @@ export const ConversationPage: FC<Props> = ({
                 canStopAssistant={canStopStreaming}
                 placeholder={t(ChatI18nKeys.Placeholder)}
                 onSelectStarter={handleButtonSelect}
+                onSubmitForm={submitForm}
                 onVisualizerSendMessage={handleVisualizerSendMessage}
                 stoppedGeneratingText={t(ChatI18nKeys.StoppedGenerating)}
                 isReadOnly={isReadOnly}
