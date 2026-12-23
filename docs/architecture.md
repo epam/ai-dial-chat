@@ -884,13 +884,13 @@ payload. See the [API contract](../apps/chat-api/README.md#scheduled-task-skill-
 The budget behaviour below is behind the deployment flag `features.scheduledTaskBudgetsEnabled`
 (`SCHEDULED_TASK_BUDGETS_ENABLED`, off by default, turned on only with a DIAL Scheduler that resolves task budgets).
 While it is off, create and update store the request's `X-DIAL-BUDGET` header in `extra_headers` as before (no
-`properties.dial`, body `budget` ignored), the two per-task budget routes answer `403`, and the app shows no task
+`properties.dial`, body `dial.budget` ignored), the two per-task budget routes answer `403`, and the app shows no task
 Budget field, detail row, Scheduled tasks row or per-task view; the Chats row, `chat.budget` and re-pause are unaffected.
 
 A scheduled task's budget is stored in its schedule as `properties.dial.budget` (a budget id, or `null` for
 Default, which DIAL Scheduler resolves per run); an explicit budget is also written as
 `properties.extra_headers["X-DIAL-BUDGET"]` so the current Scheduler charges it. Create and update take it from the
-body field `budget` and ignore the global `X-DIAL-BUDGET` header; every `PUT` the BFF sends carries the stored
+body field `dial.budget` and ignore the global `X-DIAL-BUDGET` header; every `PUT` the BFF sends carries the stored
 `metadata` over unchanged and pauses a task that was paused again. `GET /api/v1/scheduled-tasks/budgets/tasks` and
 `PUT .../budgets` serve the per-task budget list and save of the Settings dialog; the BFF never rewrites a schedule
 because a default changed. Contract:
