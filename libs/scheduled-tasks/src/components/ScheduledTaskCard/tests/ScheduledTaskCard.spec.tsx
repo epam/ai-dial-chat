@@ -344,8 +344,10 @@ describe('ScheduledTaskCard — completed state', () => {
     );
 
     expect(screen.getByText('Completed')).toBeTruthy();
-    // the badge shape, not the rounded-lg schedule pill — catches a status
-    // that resolves to undefined and silently falls into the pill branch
+    /*
+     * the badge shape, not the rounded-lg schedule pill — catches a status
+     * that resolves to undefined and silently falls into the pill branch
+     */
     expect(screen.getByText('Completed').className).toContain('rounded-full');
     expect(screen.queryByText('Paused')).toBeNull();
     expect(screen.queryByText('Every Monday 12:00')).toBeNull();

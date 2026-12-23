@@ -662,8 +662,10 @@ describe('CookieSessionStrategy', () => {
 
       expect(resA.cookie).toHaveBeenCalled();
 
-      // Pod B: same stale payload/cookie, but the IdP has already consumed
-      // this refresh token via Pod A — it rejects with invalid_grant.
+      /*
+       * Pod B: same stale payload/cookie, but the IdP has already consumed
+       * this refresh token via Pod A — it rejects with invalid_grant.
+       */
       const podBClient = {
         refresh: vi.fn().mockRejectedValue({ error: 'invalid_grant' }),
       };

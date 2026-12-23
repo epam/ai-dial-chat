@@ -48,8 +48,10 @@ export const restrainedSyntaxTheme: PrismStyleMap = {
   important: { ...BLUE, fontWeight: 'bold' },
   url: BLUE,
 
-  // Violet — string/char literals (the closest general-language analog to
-  // "inline code").
+  /*
+   * Violet — string/char literals (the closest general-language analog to
+   * "inline code").
+   */
   string: VIOLET,
   char: VIOLET,
   regex: VIOLET,

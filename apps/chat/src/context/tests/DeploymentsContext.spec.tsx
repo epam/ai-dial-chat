@@ -356,8 +356,10 @@ describe('DeploymentsContext', () => {
   });
 
   it('does not refetch deployments/schemas/toolsets when the user selects a new deployment', async () => {
-    // Mirrors UserConfigContext.setSelectedDeployment, which optimistically
-    // updates its own selectedDeploymentId before the persist call resolves.
+    /*
+     * Mirrors UserConfigContext.setSelectedDeployment, which optimistically
+     * updates its own selectedDeploymentId before the persist call resolves.
+     */
     contextMocks.setSelectedDeployment.mockImplementation(
       async (id: string | null) => {
         contextMocks.selectedDeploymentId = id;
@@ -873,8 +875,10 @@ describe('DeploymentsContext', () => {
     await waitFor(() =>
       expect(result.current.selectedItemId).toBe(mockItem2.id),
     );
-    // refetchDeployments accounts for the second getDeployments call — the
-    // fix must not additionally re-trigger the full loadDeployments sequence.
+    /*
+     * refetchDeployments accounts for the second getDeployments call — the
+     * fix must not additionally re-trigger the full loadDeployments sequence.
+     */
     expect(mockGetDeployments).toHaveBeenCalledTimes(2);
     expect(mockListToolsets).toHaveBeenCalledOnce();
     expect(mockGetApplicationSchemas).toHaveBeenCalledOnce();
@@ -1168,8 +1172,10 @@ describe('DeploymentsContext', () => {
         created.id,
       ]);
 
-      // The slower initial-load response arrives afterwards and must not
-      // clobber the fresher refetch result.
+      /*
+       * The slower initial-load response arrives afterwards and must not
+       * clobber the fresher refetch result.
+       */
       await act(async () => {
         resolveInitialLoad({ data: [] });
         await initialLoadPromise;
@@ -1253,8 +1259,10 @@ describe('DeploymentsContext', () => {
         mockItem1.id,
       ]);
 
-      // The slower initial-load response arrives afterwards and must not
-      // clobber the fresher refetch result.
+      /*
+       * The slower initial-load response arrives afterwards and must not
+       * clobber the fresher refetch result.
+       */
       await act(async () => {
         resolveInitialLoad(mockResponse);
         await initialLoadPromise;
@@ -1406,8 +1414,10 @@ describe('DeploymentsContext', () => {
         result.current.setSelectedItemId(mockItem2.id);
       });
 
-      // Same commit: the exposed schema must already be null (render-time
-      // mismatch guard), not the previous deployment's schema.
+      /*
+       * Same commit: the exposed schema must already be null (render-time
+       * mismatch guard), not the previous deployment's schema.
+       */
       expect(result.current.selectedDeploymentConfiguration).toBeNull();
 
       // When the new fetch resolves, the new schema is exposed.
@@ -1571,8 +1581,10 @@ describe('DeploymentsContext', () => {
         await refetch;
       });
 
-      // The in-flight refetch still applies its own (later) result, per the
-      // existing requestId sequencing — unaffected by the merge in between.
+      /*
+       * The in-flight refetch still applies its own (later) result, per the
+       * existing requestId sequencing — unaffected by the merge in between.
+       */
       expect(result.current.items.map((item) => item.id)).toEqual([
         mockItem1.id,
         mockItem2.id,

@@ -27,8 +27,10 @@ import {
 import { SkillFileNodeKind } from '../../../types/skill-file-node-kind';
 import { SkillEditor } from '../SkillEditor';
 
-// Dropdown/context-menu mocks below only need a stand-in event object — its
-// fields are never read by the code under test.
+/*
+ * Dropdown/context-menu mocks below only need a stand-in event object — its
+ * fields are never read by the code under test.
+ */
 const fakeMouseEvent = new MouseEvent('click') as unknown as ReactMouseEvent;
 
 /*

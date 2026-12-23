@@ -207,8 +207,10 @@ describe('CollapsedGroup — collapsed states', () => {
         isStreaming
       />,
     );
-    // role="status" implies aria-live="polite"; the Spinner mock also
-    // renders one, so confirm the summary text is inside a status region.
+    /*
+     * role="status" implies aria-live="polite"; the Spinner mock also
+     * renders one, so confirm the summary text is inside a status region.
+     */
     const summaryText = within(screen.getByRole('button')).getByText('Step 2');
     const isAnnounced = screen
       .getAllByRole('status')

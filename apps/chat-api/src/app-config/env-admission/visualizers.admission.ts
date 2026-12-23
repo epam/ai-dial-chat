@@ -71,9 +71,11 @@ export const admitCustomVisualizers = (
       return;
     }
 
-    // `title` needs no check beyond @IsNotEmpty() above: it is an opaque
-    // postMessage namespace, and a whitespace-only value is a legitimate
-    // `appName` for some deployed visualizers, so it is never trimmed.
+    /*
+     * `title` needs no check beyond @IsNotEmpty() above: it is an opaque
+     * postMessage namespace, and a whitespace-only value is a legitimate
+     * `appName` for some deployed visualizers, so it is never trimmed.
+     */
     const knownFields = new Set([
       'title',
       'description',
@@ -191,9 +193,11 @@ export const admitApplicationVisualizers = (
         return;
       }
 
-      // `title` needs no check beyond @IsNotEmpty() above: it is an opaque
-      // postMessage namespace, and a whitespace-only value is a legitimate
-      // `appName` for some deployed visualizers, so it is never trimmed.
+      /*
+       * `title` needs no check beyond @IsNotEmpty() above: it is an opaque
+       * postMessage namespace, and a whitespace-only value is a legitimate
+       * `appName` for some deployed visualizers, so it is never trimmed.
+       */
       const knownFields = new Set([
         'title',
         'description',

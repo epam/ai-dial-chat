@@ -1721,8 +1721,10 @@ describe('ScheduledTaskDetailView', () => {
       expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
       expect(screen.queryByRole('switch')).toBeNull();
-      // Both title copies (header + standalone mobile/tablet row) carry the
-      // chip — see the "renders the back control and title" test.
+      /*
+       * Both title copies (header + standalone mobile/tablet row) carry the
+       * chip — see the "renders the back control and title" test.
+       */
       expect(screen.getAllByText('Deleted')).toHaveLength(2);
     });
 
@@ -1886,8 +1888,10 @@ describe('ScheduledTaskDetailView', () => {
 
       const showMore = screen.getByRole('button', { name: 'Show more' });
       expect(showMore).toBeTruthy();
-      // The flow variant must not pin the footer inside a self-scrolling
-      // card — a CSS-level check, so direct node access is appropriate here.
+      /*
+       * The flow variant must not pin the footer inside a self-scrolling
+       * card — a CSS-level check, so direct node access is appropriate here.
+       */
       // eslint-disable-next-line testing-library/no-node-access
       expect(showMore.closest('li')?.className).not.toContain('sticky');
     });

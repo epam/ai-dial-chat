@@ -190,9 +190,11 @@ describe('ConversationInput', () => {
     const { container } = render(
       <ConversationInput inputClassName="border-2 border-info" />,
     );
-    // Pure CSS-level check: the target wrapper has no semantic role/text of
-    // its own, so a class-name query is the only way to identify it (see
-    // .claude/rules/spec.md "Selector priority" container exception).
+    /*
+     * Pure CSS-level check: the target wrapper has no semantic role/text of
+     * its own, so a class-name query is the only way to identify it (see
+     * .claude/rules/spec.md "Selector priority" container exception).
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const innerWrapper = container.querySelector('.border-2');
     expect(innerWrapper).toBeTruthy();

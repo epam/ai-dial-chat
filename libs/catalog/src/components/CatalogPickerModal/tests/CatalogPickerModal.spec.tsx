@@ -370,8 +370,10 @@ describe('CatalogPickerModal', () => {
       renderListPicker();
       scrollRows(LIST_HEIGHT);
 
-      // Frames are stubbed here, so the field is typed into directly rather
-      // than after the dialog's deferred focus.
+      /*
+       * Frames are stubbed here, so the field is typed into directly rather
+       * than after the dialog's deferred focus.
+       */
       const search = screen.getByRole('textbox', { name: 'Search' });
       await userEvent.type(search, 'zz');
       expect(screen.getByText('No results found')).toBeTruthy();

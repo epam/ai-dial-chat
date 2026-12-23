@@ -532,13 +532,17 @@ describe('POST /conversations/completions (integration)', () => {
     ) {
       (args[0] as StreamCompletionRequest).onReadyToStream();
       yield Buffer.from('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n');
-      // Holds the generator open past the first chunk so the client can
-      // disconnect before the stream would otherwise finish on its own.
+      /*
+       * Holds the generator open past the first chunk so the client can
+       * disconnect before the stream would otherwise finish on its own.
+       */
       await secondChunkGate;
       yield Buffer.from('data: [DONE]\n\n');
-      // Only reached if the controller keeps calling `.next()` after the
-      // response closed — i.e. it did not `break`/`return` its consuming
-      // loop early because of the disconnect.
+      /*
+       * Only reached if the controller keeps calling `.next()` after the
+       * response closed — i.e. it did not `break`/`return` its consuming
+       * loop early because of the disconnect.
+       */
       reachedNaturalEnd = true;
     });
 
@@ -572,11 +576,13 @@ describe('POST /conversations/completions (integration)', () => {
 
     await vi.waitFor(() => expect(reachedNaturalEnd).toBe(true));
 
-    // The controller never calls back into the generation registry as part
-    // of handling `streamCompletion`'s own disconnect — that is the whole
-    // point of this regression test. `abort`/`error`/`complete` remain the
-    // exclusive province of an explicit Stop or the upstream relay's own
-    // terminal outcome, neither of which happened here.
+    /*
+     * The controller never calls back into the generation registry as part
+     * of handling `streamCompletion`'s own disconnect — that is the whole
+     * point of this regression test. `abort`/`error`/`complete` remain the
+     * exclusive province of an explicit Stop or the upstream relay's own
+     * terminal outcome, neither of which happened here.
+     */
     expect(mockGenerationService.abort).not.toHaveBeenCalled();
     expect(mockGenerationService.error).not.toHaveBeenCalled();
     expect(mockGenerationService.complete).not.toHaveBeenCalled();
@@ -602,8 +608,10 @@ describe('POST /conversations/completions (integration)', () => {
     mockService.streamCompletion.mockImplementation(async function* (
       ...args: unknown[]
     ) {
-      // Simulates the browser closing before setup finishes — no headers
-      // have been sent yet.
+      /*
+       * Simulates the browser closing before setup finishes — no headers
+       * have been sent yet.
+       */
       (res as unknown as EventEmitter).emit('close');
       (args[0] as StreamCompletionRequest).onReadyToStream();
       yield Buffer.from('data: [DONE]\n\n');
@@ -645,9 +653,11 @@ describe('POST /conversations/completions — backpressure-driven detachment (di
     const res = new Writable({
       highWaterMark: 1024,
       write(_chunk, _encoding, callback) {
-        // Never calls back — simulates a browser that stopped reading, so
-        // writes pile up in the internal buffer and `writableLength` grows
-        // past the threshold instead of ever draining.
+        /*
+         * Never calls back — simulates a browser that stopped reading, so
+         * writes pile up in the internal buffer and `writableLength` grows
+         * past the threshold instead of ever draining.
+         */
         pendingCallbacks.push(callback);
       },
     }) as unknown as HttpResponse;
@@ -709,9 +719,11 @@ describe('POST /conversations/completions — backpressure-driven detachment (di
     await handled;
 
     expect(reachedNaturalEnd).toBe(true);
-    // Fewer writes actually reached the underlying stream than were yielded
-    // (plus the init comment) — proof that the response was detached instead
-    // of continuing to buffer every chunk without bound.
+    /*
+     * Fewer writes actually reached the underlying stream than were yielded
+     * (plus the init comment) — proof that the response was detached instead
+     * of continuing to buffer every chunk without bound.
+     */
     expect(pendingCallbacks.length).toBeLessThan(totalChunks + 1);
 
     /*

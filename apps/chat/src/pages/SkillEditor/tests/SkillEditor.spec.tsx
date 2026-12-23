@@ -235,8 +235,10 @@ vi.mock('@epam/ai-dial-ui-kit/editors', () => ({
     }),
 }));
 
-// jsdom has no layout engine, so floating-ui's positioning (used by the file
-// row's hover-reveal Dropdown) needs this browser-only API stubbed.
+/*
+ * jsdom has no layout engine, so floating-ui's positioning (used by the file
+ * row's hover-reveal Dropdown) needs this browser-only API stubbed.
+ */
 if (!document.elementFromPoint) {
   document.elementFromPoint = () => null;
 }

@@ -165,9 +165,11 @@ describe('AttachmentGroup', () => {
       const rootClassName = container.firstElementChild?.className ?? '';
       expect(rootClassName).toContain('w-full');
       expect(rootClassName).toContain('max-w-[532px]');
-      // Without min-w-0, a shrink-to-fit ancestor (the message bubble's own
-      // `w-fit` wrapper) treats this group's grid content as its floor and
-      // never actually narrows on a real mobile viewport.
+      /*
+       * Without min-w-0, a shrink-to-fit ancestor (the message bubble's own
+       * `w-fit` wrapper) treats this group's grid content as its floor and
+       * never actually narrows on a real mobile viewport.
+       */
       expect(rootClassName).toContain('min-w-0');
     });
   });

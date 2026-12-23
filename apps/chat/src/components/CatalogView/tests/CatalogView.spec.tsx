@@ -1488,9 +1488,11 @@ describe('CatalogView', () => {
       const { unmount } = render(<CatalogView />);
       expect(capturedPublishProps.current?.activeTab).toBe('PROMPT');
 
-      // Simulate the editor's `navigate(returnUrl)` back to the bare
-      // `ROUTES.Catalog`, which remounts `CatalogView`. The hook still
-      // resolves the same persisted value from `localStorage`.
+      /*
+       * Simulate the editor's `navigate(returnUrl)` back to the bare
+       * `ROUTES.Catalog`, which remounts `CatalogView`. The hook still
+       * resolves the same persisted value from `localStorage`.
+       */
       unmount();
       render(<CatalogView />);
 

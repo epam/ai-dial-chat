@@ -192,8 +192,10 @@ describe('LimitsTab', () => {
                 {
                   label: 'Last 7 days',
                   used: 0.119012,
-                  // Backend reports unlimited rows with a large sentinel total
-                  // (see map-deployment-limits-to-catalog.ts), not zero.
+                  /*
+                   * Backend reports unlimited rows with a large sentinel total
+                   * (see map-deployment-limits-to-catalog.ts), not zero.
+                   */
                   total: Number.MAX_SAFE_INTEGER,
                   isUnlimited: true,
                   valueLabel: 'Unlimited',
