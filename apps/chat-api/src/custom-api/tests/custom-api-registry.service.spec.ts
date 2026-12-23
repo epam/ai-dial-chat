@@ -148,8 +148,10 @@ describe('CustomApiRegistryService', () => {
     );
 
     it('rejects an oversized UTF-8 value, including multibyte input', async () => {
-      // Each '€' is 3 UTF-8 bytes but 1 UTF-16 code unit, so a naive
-      // `.length` check would under-count this value's real byte size.
+      /*
+       * Each '€' is 3 UTF-8 bytes but 1 UTF-16 code unit, so a naive
+       * `.length` check would under-count this value's real byte size.
+       */
       const padding = '€'.repeat(CUSTOM_API_CONFIG_MAX_BYTES);
       const value = buildConfig([
         { ...VALID_OPERATION, id: `data-products-${padding}` },
@@ -318,8 +320,10 @@ describe('CustomApiRegistryService', () => {
 
 describe('parseCustomApiRegistry', () => {
   it('performs no filesystem or network reads — it only parses the provided string', () => {
-    // A pure-function contract check: calling it twice with the same input
-    // yields equivalent, independent results with no shared external state.
+    /*
+     * A pure-function contract check: calling it twice with the same input
+     * yields equivalent, independent results with no shared external state.
+     */
     const a = parseCustomApiRegistry(buildConfig());
     const b = parseCustomApiRegistry(buildConfig());
     expect(a.get('data-products')).toEqual(b.get('data-products'));

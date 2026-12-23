@@ -276,9 +276,11 @@ const ConversationPanelOverlays: FC<ConversationPanelOverlaysProps> = ({
 
       {isConversationsPublishingEnabled &&
         pendingPublishConversation !== null && (
-          /* No fallback: a stand-in dialog flashed before the side panel on
+          /*
+           * No fallback: a stand-in dialog flashed before the side panel on
            * the first publish after a page load (#9742, TC-41). The row menu
-           * preloads the chunk, so the panel is usually ready by the click. */
+           * preloads the chunk, so the panel is usually ready by the click.
+           */
           <Suspense fallback={null}>
             <PublishConversationPanelContainer
               isOpen

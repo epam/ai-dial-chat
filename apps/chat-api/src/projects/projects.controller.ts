@@ -238,8 +238,10 @@ export class ProjectsController {
           );
         }
       } finally {
-        /* Leaving the loop early runs the generator's cleanup, which
-         * cancels the DIAL Core subscription. */
+        /*
+         * Leaving the loop early runs the generator's cleanup, which
+         * cancels the DIAL Core subscription.
+         */
         abortController.abort();
         sink.finish(false);
       }
@@ -680,8 +682,10 @@ export class ProjectsController {
     for (const [key, value] of Object.entries(headers)) {
       setResponseHeader(res, key, value);
     }
-    /* An HTML context file or output renders in the attachment-preview
-     * iframe, sandboxed by its own CSP, rather than downloading. */
+    /*
+     * An HTML context file or output renders in the attachment-preview
+     * iframe, sandboxed by its own CSP, rather than downloading.
+     */
     if (isHtmlContentType(headers['content-type'])) {
       applyHtmlPreviewHeaders(
         res,

@@ -218,8 +218,10 @@ describe('completion-response-lifecycle', () => {
       // (b) Persistence settled before the response was released.
       expect(events.indexOf('persisted')).toBeLessThan(events.indexOf('end'));
 
-      // Graceful end alone cannot complete — `write` never calls back, so
-      // `'finish'` never fires and the bounded fallback must take over.
+      /*
+       * Graceful end alone cannot complete — `write` never calls back, so
+       * `'finish'` never fires and the bounded fallback must take over.
+       */
       expect(termination.destroy).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(SSE_RELEASE_TIMEOUT_MS);
       await handled;
@@ -253,8 +255,10 @@ describe('completion-response-lifecycle', () => {
       );
 
       await waitUntil(() => events.includes('end'), 'the response to be ended');
-      // The peer starts reading again after `end()`, so the queue drains and
-      // `'finish'` arrives well inside `SSE_RELEASE_TIMEOUT_MS`.
+      /*
+       * The peer starts reading again after `end()`, so the queue drains and
+       * `'finish'` arrives well inside `SSE_RELEASE_TIMEOUT_MS`.
+       */
       resume();
       await handled;
 
@@ -908,10 +912,12 @@ describe('completion-response-lifecycle', () => {
         await handled;
 
         expect(serverResponse?.destroyed).toBe(true);
-        // The bytes still queued for the aborted in-flight write are released
-        // as part of destroying the socket, the same as a real stalled
-        // connection — not left buffered on an object nothing references
-        // anymore.
+        /*
+         * The bytes still queued for the aborted in-flight write are released
+         * as part of destroying the socket, the same as a real stalled
+         * connection — not left buffered on an object nothing references
+         * anymore.
+         */
         expect(serverResponse?.writableLength).toBe(0);
         expect(generationService.abort).not.toHaveBeenCalled();
         expect(events).toContain('persisted');

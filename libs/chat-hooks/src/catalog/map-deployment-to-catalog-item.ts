@@ -358,8 +358,10 @@ export const mapToolsetToCatalogItem = (
     isAdmin,
   );
   const authSettings = toolset.authSettings;
-  /* Read off the raw auth type: `credentials` reports `None` for a public
-   * toolset that org-wide credentials already cover for a non-admin. */
+  /*
+   * Read off the raw auth type: `credentials` reports `None` for a public
+   * toolset that org-wide credentials already cover for a non-admin.
+   */
   const isRepairable =
     credentials != null &&
     authSettings != null &&

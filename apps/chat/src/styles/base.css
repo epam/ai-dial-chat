@@ -7,6 +7,7 @@ html,
 body,
 #root {
   @apply size-full overflow-hidden bg-layer-base text-primary;
+  /* kit-typography-ignore: the document font the kit dial-*-text classes inherit */
   font-family: 'Inter Variable', 'Inter', sans-serif;
   --theme-font: 'Inter Variable', 'Inter', sans-serif;
 }

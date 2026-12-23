@@ -128,7 +128,7 @@ export const TopicsLine: FC<TopicsLineProps> = ({
     tagWidthCacheRef.current = [];
     maxVisibleRef.current = Number.POSITIVE_INFINITY;
     setVisibleCount(topics.length);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `topicsKey` stands in for `topics`, a new array on every render
   }, [topicsKey]);
 
   useLayoutEffect(() => {

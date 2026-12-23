@@ -12,9 +12,11 @@ import { createNotificationContextValue } from '../../../context/tests/notificat
 import { useUiFeature } from '../../../hooks/useUiFeature';
 import { mockUseIsMobile } from './conversation-panel-view-mocks';
 
-/* Shared constants, spies, context values and setup for the
+/*
+ * Shared constants, spies, context values and setup for the
  * `ConversationPanelView.*.spec.tsx` files. Imported after the specs' hoisted
- * `vi.mock` calls, so the app modules it reads are the mocked ones. */
+ * `vi.mock` calls, so the app modules it reads are the mocked ones.
+ */
 
 export const PANEL_ACTIONS_LABEL = 'conversationPanel.panelActionsLabel';
 export const DELETE_ALL_LABEL =
@@ -65,15 +67,19 @@ export const EXPORT_LABEL = 'conversationExport.exportLabel';
 export const EXPORT_ALL_LABEL = 'conversationExport.exportAllLabel';
 export const IMPORT_LABEL = 'conversationImport.importLabel';
 
-/* The import file input is `aria-hidden` and `sr-only` by design (it is only
-   ever triggered programmatically via the Import button), so it has no
-   accessible role, label, or text a Testing Library query could target. */
+/*
+ * The import file input is `aria-hidden` and `sr-only` by design (it is only
+ * ever triggered programmatically via the Import button), so it has no
+ * accessible role, label, or text a Testing Library query could target.
+ */
 export const getImportFileInput = () =>
   document.querySelector('input[type="file"]') as HTMLInputElement;
 
-/* A transfer queue panel is a polite live region; the kit Spinner on each
-   in-progress row carries its own bare `role="status"`, so the queues have to
-   be told apart by `aria-live`. */
+/*
+ * A transfer queue panel is a polite live region; the kit Spinner on each
+ * in-progress row carries its own bare `role="status"`, so the queues have to
+ * be told apart by `aria-live`.
+ */
 export const getQueuePanels = () =>
   screen
     .getAllByRole('status')

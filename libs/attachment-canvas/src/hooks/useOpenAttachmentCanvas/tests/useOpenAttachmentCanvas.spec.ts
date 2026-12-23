@@ -229,8 +229,10 @@ describe('useOpenAttachmentCanvas routing', () => {
       makeAttachment('report.docx', 'application/octet-stream'),
     );
 
-    /* Still `true`: the format was recognized, so the canvas owns the
-     * outcome — the caller must not fall back to a bare browser download. */
+    /*
+     * Still `true`: the format was recognized, so the canvas owns the
+     * outcome — the caller must not fall back to a bare browser download.
+     */
     expect(opened).toBe(true);
     expect(mockOpenCanvas).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'unsupported' }),
@@ -844,10 +846,12 @@ describe('annotationsToPdfHighlights', () => {
 
     const highlights = annotationsToPdfHighlights(annotations);
 
-    /* Without an `index`, the id comes from the annotation's own identity
-       rather than its array position, so two citations of one page stay
-       distinguishable ([#8907](https://github.com/epam/ai-dial-chat/issues/8907)). Ids must also survive being interpolated
-       into the viewer's `[data-term-id="<id>"]` selectors. */
+    /*
+     * Without an `index`, the id comes from the annotation's own identity
+     * rather than its array position, so two citations of one page stay
+     * distinguishable ([#8907](https://github.com/epam/ai-dial-chat/issues/8907)). Ids must also survive being interpolated
+     * into the viewer's `[data-term-id="<id>"]` selectors.
+     */
     expect(highlights).toHaveLength(2);
     expect(highlights[0].id).not.toBe(highlights[1].id);
     expect(highlights[0].id).toMatch(/^[A-Za-z0-9_-]+$/);
@@ -1001,10 +1005,12 @@ describe('useOpenAttachmentCanvas — visualizer routing', () => {
   });
 
   it('falls through to Unsupported canvas when visualizer payload fetch returns an error (e.g. 403)', async () => {
-    /* resolveVisualizerContent maps ErrorCanvasContent (403/load
+    /*
+     * resolveVisualizerContent maps ErrorCanvasContent (403/load
      * failure) to null — same fallthrough as a missing payload. For a
      * custom MIME that is not PDF/Markdown/JSON and not text-previewable,
-     * the hook must open Unsupported rather than leave the canvas empty. */
+     * the hook must open Unsupported rather than leave the canvas empty.
+     */
     mockResolveVisualizer.mockResolvedValue(null);
 
     const { result } = renderOpenAttachmentCanvas([visualizerEntry]);

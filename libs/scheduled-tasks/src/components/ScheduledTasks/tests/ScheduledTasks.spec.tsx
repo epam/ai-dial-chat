@@ -89,8 +89,10 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
   Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
     <div role="progressbar" aria-label={ariaLabel} />
   ),
-  /* ButtonDropdown is deliberately NOT mocked: the sort menu's checked-state
-     semantics are the thing under test, and a stub would assert nothing. */
+  /*
+   * ButtonDropdown is deliberately NOT mocked: the sort menu's checked-state
+   * semantics are the thing under test, and a stub would assert nothing.
+   */
   IconButton: ({
     icon,
     ...rest
@@ -458,8 +460,10 @@ describe('ScheduledTasks', () => {
   it('renders exactly one header action button — the create action, with no disconnect/logout affordance', () => {
     renderScheduledTasks();
 
-    /* The disconnect/logout surface moved to the Settings Extensions section;
-       the header carries only the create action. */
+    /*
+     * The disconnect/logout surface moved to the Settings Extensions section;
+     * the header carries only the create action.
+     */
     expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     const headerButtons = screen
@@ -775,8 +779,10 @@ describe('ScheduledTasks', () => {
       expect(screen.getByRole('button', { name: 'Sort' })).toBeTruthy();
     });
 
-    /* jsdom lays nothing out, so `offsetParent` is always null: the same
-       signal the phone layout gives once `.sortControlHidden` hides it. */
+    /*
+     * jsdom lays nothing out, so `offsetParent` is always null: the same
+     * signal the phone layout gives once `.sortControlHidden` hides it.
+     */
     it('closes the open sort menu when a phone search focus hides the trigger', async () => {
       renderScheduledTasks();
       await openSortMenu();
@@ -827,8 +833,10 @@ describe('ScheduledTasks', () => {
       (banner) => {
         renderScheduledTasks({ items: [buildItem()], banner });
 
-        /* A visually empty flex child still adds a gap; inspect the sibling
-         * before the status/content region because a text query cannot detect it. */
+        /*
+         * A visually empty flex child still adds a gap; inspect the sibling
+         * before the status/content region because a text query cannot detect it.
+         */
         // eslint-disable-next-line testing-library/no-node-access -- Verifies the absence of an empty layout wrapper.
         const beforeStatus = screen.getByRole('status').previousElementSibling;
         expect(

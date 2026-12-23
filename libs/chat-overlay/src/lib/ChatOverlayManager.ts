@@ -6,6 +6,7 @@ import type {
   GetConversationsResponse,
   GetMessagesResponse,
   GetSelectedConversationsResponse,
+  OverlayCapabilities,
   OverlayEventType,
   RenameConversationResponse,
   SelectConversationResponse,
@@ -373,21 +374,17 @@ export class ChatOverlayManager {
     return this.getEntry(overlayId).overlay.renameConversation(id, newName);
   }
 
-  /** Updates theme/model/conversation/feature/auth options for `overlayId`. */
+  /** Updates theme/model/conversation/feature/auth/appearance options for `overlayId`. */
   setOverlayOptions(
     overlayId: string,
-    options: Partial<
-      Pick<
-        ChatOverlayOptions,
-        | 'theme'
-        | 'modelId'
-        | 'overlayConversationId'
-        | 'enabledFeatures'
-        | 'auth'
-      >
-    >,
+    options: Parameters<ChatOverlay['setOverlayOptions']>[0],
   ): Promise<SetOverlayOptionsResponse> {
     return this.getEntry(overlayId).overlay.setOverlayOptions(options);
+  }
+
+  /** Returns the capabilities `overlayId`'s embedded app last advertised, or `undefined` before its first options response. */
+  getCapabilities(overlayId: string): OverlayCapabilities | undefined {
+    return this.getEntry(overlayId).overlay.getCapabilities();
   }
 
   /** Subscribes to an event from `overlayId`'s embedded app. */

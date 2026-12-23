@@ -17,6 +17,7 @@ import {
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import { UsageSessionsSource } from '../types/usage-sessions-source';
 import { resolveUsageWindow } from '../usage-period';
@@ -287,6 +288,7 @@ describe('UserUsageSessionsController request timing (integration)', () => {
       source: UsageSessionsSource.Log,
       tokens: false,
       mcp,
+      modelCall: UsageSessionsModelCall.Full,
       key: '2026-12-21 23:59:59.999',
       id: 'previous-session',
     });

@@ -51,8 +51,10 @@ const createTestApp = (): Express => {
     );
     res.type('application/json').send(body);
   });
-  /* The shape of GET /api/v1/files/download: DIAL Core's headers copied,
-     then the web body piped through `pipeResponseBody`. */
+  /*
+   * The shape of GET /api/v1/files/download: DIAL Core's headers copied,
+   * then the web body piped through `pipeResponseBody`.
+   */
   app.get('/proxied-json-file', async (_req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Length', String(PROXIED_JSON_FILE.length));
@@ -74,8 +76,10 @@ interface RawResponse {
   body: Buffer;
 }
 
-/* A plain `http.get`, because supertest decodes gzip and Brotli before the
-   test could see the bytes on the wire. */
+/*
+ * A plain `http.get`, because supertest decodes gzip and Brotli before the
+ * test could see the bytes on the wire.
+ */
 const rawGet = async (
   app: Express,
   path: string,

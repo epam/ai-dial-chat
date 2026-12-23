@@ -447,8 +447,10 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
               try {
                 await onDelete?.(item);
               } catch {
-                // Swallowed here the same way the real details panel's
-                // confirmation step catches a rejected onDelete.
+                /*
+                 * Swallowed here the same way the real details panel's
+                 * confirmation step catches a rejected onDelete.
+                 */
               }
             }}
           >
@@ -465,8 +467,10 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
                 try {
                   await onUnshare?.(item);
                 } catch {
-                  // Swallowed here the same way the real DetailsPanel's
-                  // confirmation popup catches a rejected onUnshare.
+                  /*
+                   * Swallowed here the same way the real DetailsPanel's
+                   * confirmation popup catches a rejected onUnshare.
+                   */
                 }
               }}
             >
@@ -483,8 +487,10 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
                 try {
                   await onRevokeShare?.(item);
                 } catch {
-                  // Swallowed here the same way the real DetailsPanel's
-                  // confirmation step catches a rejected onRevokeShare.
+                  /*
+                   * Swallowed here the same way the real DetailsPanel's
+                   * confirmation step catches a rejected onRevokeShare.
+                   */
                 }
               }}
             >
@@ -1488,9 +1494,11 @@ describe('CatalogView', () => {
       const { unmount } = render(<CatalogView />);
       expect(capturedPublishProps.current?.activeTab).toBe('PROMPT');
 
-      // Simulate the editor's `navigate(returnUrl)` back to the bare
-      // `ROUTES.Catalog`, which remounts `CatalogView`. The hook still
-      // resolves the same persisted value from `localStorage`.
+      /*
+       * Simulate the editor's `navigate(returnUrl)` back to the bare
+       * `ROUTES.Catalog`, which remounts `CatalogView`. The hook still
+       * resolves the same persisted value from `localStorage`.
+       */
       unmount();
       render(<CatalogView />);
 

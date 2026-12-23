@@ -258,9 +258,11 @@ const App: FC = () => {
     onCloseSourcesPanel: closeSourcesPanel,
   });
 
-  /* The canvas opens beside the sidebar in whatever state the user left it, so
-     its width is bounded by the room the sidebar leaves; on mobile the sidebar
-     is a drawer and takes none. */
+  /*
+   * The canvas opens beside the sidebar in whatever state the user left it, so
+   * its width is bounded by the room the sidebar leaves; on mobile the sidebar
+   * is a drawer and takes none.
+   */
   const navigationSidebarWidth = isMobile
     ? 0
     : getNavigationSidebarWidth(isPanelOpen);
@@ -274,9 +276,11 @@ const App: FC = () => {
       viewportWidth,
       maxWidth: canvasMaxWidth,
     });
-  /* A canvas that replaces the open sources panel takes the width the user
-     gave the panel, so the right-hand column does not jump (#10361). On a
-     phone both fill the viewport, so there is nothing to keep. */
+  /*
+   * A canvas that replaces the open sources panel takes the width the user
+   * gave the panel, so the right-hand column does not jump (#10361). On a
+   * phone both fill the viewport, so there is nothing to keep.
+   */
   const effectiveCanvasMinWidth =
     canvasMinWidth ?? CONVERSATION_CANVAS_MIN_WIDTH;
   const sourcesPanelMaxWidth = useSourcesPanelMaxWidth();
@@ -301,16 +305,20 @@ const App: FC = () => {
   const matchRoot = useMatch(ROUTES.Root);
   /* A top-level or a project chat; the sidebar highlight below stays `/conversations/` only. */
   const isConversationRoute = !!matchRoot || isConversationPagePath(pathname);
-  /* An overlay host can turn the attachments manager off at runtime, which
-     unmounts the canvas on a conversation route. */
+  /*
+   * An overlay host can turn the attachments manager off at runtime, which
+   * unmounts the canvas on a conversation route.
+   */
   const isCanvasRendered =
     isCanvasMounted &&
     (isFileManagerRoute ||
       isProjectPageRoute ||
       (isConversationRoute && isAttachmentsManagerEnabled));
-  /* Full width is a desktop mode: below it the canvas falls back to its phone
-     or tablet layout, so the page beside it must show again. Without a
-     rendered canvas there is no Exit button, so the page must show too. */
+  /*
+   * Full width is a desktop mode: below it the canvas falls back to its phone
+   * or tablet layout, so the page beside it must show again. Without a
+   * rendered canvas there is no Exit button, so the page must show too.
+   */
   const isCanvasFullWidth =
     isCanvasRendered && isCanvasOpen && isCanvasFullWidthRequested && !isMobile;
   /* Encoded like the list ids `conversationIdsMatch` compares it with. */
@@ -353,8 +361,10 @@ const App: FC = () => {
     if (!isMobile) closeNav();
   }, [isMobile, closeNav]);
 
-  /* A drawer opened on a mobile viewport closes behind any chat the user picks,
-     including the one already open, which changes no route. */
+  /*
+   * A drawer opened on a mobile viewport closes behind any chat the user picks,
+   * including the one already open, which changes no route.
+   */
   const handleSelectConversation = useCallback(
     (id: string) => {
       if (isMobile) {
@@ -428,9 +438,11 @@ const App: FC = () => {
             id="main-content"
             role="main"
             inert={isMobile && isNavOpen}
-            /* A full-width canvas covers the page. `hidden` takes it out of the
-               layout, the tab order and the accessibility tree while keeping it
-               mounted; Tailwind's preflight makes it win over `flex`. */
+            /*
+             * A full-width canvas covers the page. `hidden` takes it out of the
+             * layout, the tab order and the accessibility tree while keeping it
+             * mounted; Tailwind's preflight makes it win over `flex`.
+             */
             hidden={isCanvasFullWidth}
             className="relative flex min-h-0 min-w-0 flex-1 flex-col"
           >

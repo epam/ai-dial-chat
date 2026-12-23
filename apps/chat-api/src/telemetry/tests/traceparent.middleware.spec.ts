@@ -16,10 +16,12 @@ const createResponse = (): Response =>
 
 describe('traceparentMiddleware', () => {
   beforeAll(() => {
-    /* Mirrors what otel-sdk.ts's NodeSDK registers globally in production; a fresh test process
+    /*
+     * Mirrors what otel-sdk.ts's NodeSDK registers globally in production; a fresh test process
      * has neither a real context manager nor a propagator registered by default, so
      * `context.with(...)` wouldn't actually switch the active context and `propagation.inject`
-     * would be a no-op. */
+     * would be a no-op.
+     */
     context.setGlobalContextManager(
       new AsyncLocalStorageContextManager().enable(),
     );

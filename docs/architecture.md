@@ -884,13 +884,13 @@ payload. See the [API contract](../apps/chat-api/README.md#scheduled-task-skill-
 The budget behaviour below is behind the deployment flag `features.scheduledTaskBudgetsEnabled`
 (`SCHEDULED_TASK_BUDGETS_ENABLED`, off by default, turned on only with a DIAL Scheduler that resolves task budgets).
 While it is off, create and update store the request's `X-DIAL-BUDGET` header in `extra_headers` as before (no
-`properties.dial`, body `budget` ignored), the two per-task budget routes answer `403`, and the app shows no task
+`properties.dial`, body `dial.budget` ignored), the two per-task budget routes answer `403`, and the app shows no task
 Budget field, detail row, Scheduled tasks row or per-task view; the Chats row, `chat.budget` and re-pause are unaffected.
 
 A scheduled task's budget is stored in its schedule as `properties.dial.budget` (a budget id, or `null` for
 Default, which DIAL Scheduler resolves per run); an explicit budget is also written as
 `properties.extra_headers["X-DIAL-BUDGET"]` so the current Scheduler charges it. Create and update take it from the
-body field `budget` and ignore the global `X-DIAL-BUDGET` header; every `PUT` the BFF sends carries the stored
+body field `dial.budget` and ignore the global `X-DIAL-BUDGET` header; every `PUT` the BFF sends carries the stored
 `metadata` over unchanged and pauses a task that was paused again. `GET /api/v1/scheduled-tasks/budgets/tasks` and
 `PUT .../budgets` serve the per-task budget list and save of the Settings dialog; the BFF never rewrites a schedule
 because a default changed. Contract:
@@ -1086,6 +1086,8 @@ Overlay mode is enabled per deployment with `OVERLAY_ENABLED` plus an `ALLOWED_I
 
 Libraries know nothing about the overlay. The protocol lives in `libs/chat-overlay` as pure types plus a DOM host client; everything that touches app state is wired through `OverlayContext` bridges registered by the page components.
 
+A host restyles the embedded chat through the optional `appearance` option, next to the legacy `theme` id. It carries colour-token overrides limited to the `bg-`, `text-` and `stroke-` families, plus celebration pack references. `libs/chat-overlay` owns the wire shape, the limits and the shape validator `validateOverlayAppearance`, which the host library runs before sending. The app decides whether each value is a colour (`validateThemeColors`) and applies or rejects the whole update. An app that supports the channel says so in the `SET_OVERLAY_OPTIONS` response (`capabilities: { appearance: 1 }`). An older app ignores the field and applies `theme`. Rejections use `INVALID_PAYLOAD` with value-free `issues`. The app side ships separately; today's app does not yet advertise the capability. See the [Chat Overlay Migration Guide](chat-overlay-migration-guide.md#appearance-overrides).
+
 ## Custom Viewers — an application's own conversation UI
 
 The reverse direction: an application configured with a viewer URL (DIAL Core `viewer_url`, or `dial:applicationTypeViewerUrl` on its application type schema) has its message list and input replaced by its own page in an iframe.
@@ -1217,6 +1219,8 @@ authoritative for direct API calls. Configuration:
 - Validates `X-CSRF-Token` header matches `req.user.csrf`
 
 Frontend bootstraps the CSRF token from the `x-csrf-token` response header on `GET /api/v1/auth/me` and stores it in memory. The typed `post`/`put`/`del` helpers inject it automatically.
+
+A token goes stale when the session is recreated (a re-login, or a login in another tab); the `403 CSRF_INVALID` answer carries no new token. These transports refresh through `GET /api/v1/auth/me` and replay the request once: the `base.ts` helpers, the generated-client `createUnauthorizedMiddleware`, and the completion/stop transport `createChatStreamApi` through its `csrfRecovery` dependency (ordinary and project conversations). The middleware and the completion transport share `replayWithFreshCsrfToken` (`libs/chat-hooks/src/api-transport/csrf-replay.ts`) and `base.ts` `refreshCsrfTokenOutcome` (the transport's wiring is `chatStreamCsrfRecovery`); a replay that is still rejected signs the user out in both, and with `csrfRecovery` supplied the completion transport also signs the user out on a `401` of the first attempt. Two raw mutating transports have no recovery yet and still fail on a stale token: file upload (`createUploadFileWithProgress`, which signs out on a `401` but does not refresh or replay on an invalid-CSRF `403`) and the client channel subscription (`subscribeClientChannel` in `apps/chat/src/server-api/client-channel.ts`, which sends the token and never refreshes). A failed subscribe leaves the completion without a `clientChannelId`, so a recovered completion cannot show tool sign-in prompts.
 
 That first `GET /api/v1/auth/me`, together with `GET /api/v1/client-config` and `GET /api/v1/user-config`, leaves from the `index.html` head, not from the bundle: `apps/chat/public/boot-prefetch.js` (inlined and allowed by its CSP hash like `theme-init.js`) starts them while the bundle downloads. The generated client's `fetchApi` (`apps/chat/src/server-api/boot-prefetch.ts`) answers the first GET of each URL with that response, so the CSRF and 401 middleware see it as usual.
 

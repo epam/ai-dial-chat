@@ -387,10 +387,12 @@ describe('SkillsArchiveExtractionService', () => {
 
   it('rejects an encrypted entry', async () => {
     const service = makeService();
-    // Deflate (not `store`) compression, since yauzl's stored-file
-    // size-consistency check (`compressedSize === uncompressedSize`) would
-    // otherwise reject this synthetically-flagged entry for the wrong
-    // reason before the encryption check is ever reached.
+    /*
+     * Deflate (not `store`) compression, since yauzl's stored-file
+     * size-consistency check (`compressedSize === uncompressedSize`) would
+     * otherwise reject this synthetically-flagged entry for the wrong
+     * reason before the encryption check is ever reached.
+     */
     const buffer = await buildDeflatedArchive([
       { name: 'SKILL.md', content: VALID_MANIFEST },
     ]);

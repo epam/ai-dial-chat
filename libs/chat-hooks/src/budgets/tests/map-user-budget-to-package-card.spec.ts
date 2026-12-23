@@ -22,8 +22,10 @@ const month = (used: number, total: number, resetsAt?: string) => ({
   month: { used, total, resetsAt },
 });
 
-/* The viewer's time zone decides the reset date; the project's Vitest
- * globalSetup pins it to UTC. */
+/*
+ * The viewer's time zone decides the reset date; the project's Vitest
+ * globalSetup pins it to UTC.
+ */
 describe('mapUserBudgetToPackageCard', () => {
   it('maps a finite month window', () => {
     const card = map({

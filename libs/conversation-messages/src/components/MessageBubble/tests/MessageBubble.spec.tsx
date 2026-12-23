@@ -863,8 +863,10 @@ describe('MessageBubble', () => {
     });
 
     it('forwards tableOnOpenInCanvas to the table, calling it with the serialized Markdown', async () => {
-      /* The action button's Tooltip mounts via floating-ui, which requires
-       * IntersectionObserver — absent by default in jsdom. */
+      /*
+       * The action button's Tooltip mounts via floating-ui, which requires
+       * IntersectionObserver — absent by default in jsdom.
+       */
       vi.stubGlobal(
         'IntersectionObserver',
         class {

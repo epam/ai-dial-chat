@@ -76,8 +76,10 @@ export interface NormalizedCelebrationManifest {
 
 type Labels = CelebrationPackDto['labels'];
 
-/* Every check throws this, so one manifest rule reads as one line; the
- * exported normalizer turns it back into `{ error }`. */
+/*
+ * Every check throws this, so one manifest rule reads as one line; the
+ * exported normalizer turns it back into `{ error }`.
+ */
 class ManifestRejection extends Error {}
 
 const reject = (message: string): never => {
@@ -252,8 +254,10 @@ const readPlacement = (raw: unknown, path: string): CelebrationPlacementDto => {
   requireThat(isCelebrationId(template), `${path}.template is invalid`);
   if (template === COMPOSER_ANCHOR_TEMPLATE)
     return readComposerAnchor(raw as Record<string, unknown>, path);
-  /* Other templates are passed as the ID alone; the scene requires their
-   * capability, so a client without it skips it. */
+  /*
+   * Other templates are passed as the ID alone; the scene requires their
+   * capability, so a client without it skips it.
+   */
   if (template !== VIEWPORT_STAGE_TEMPLATE) return { template: template };
   requireThat(isEnumValue(CelebrationStageFit, fit), `${path}.fit is invalid`);
   requireThat(
@@ -298,8 +302,10 @@ const readConditions = (
 ): CelebrationVariantConditionsDto => {
   requireThat(isRecord(raw), `${path}.when is not an object`);
   const conditions: CelebrationVariantConditionsDto = {};
-  /* An unknown condition is a rejection, not a stripped field: dropping it
-   * would let the variant match hosts it was not authored for. */
+  /*
+   * An unknown condition is a rejection, not a stripped field: dropping it
+   * would let the variant match hosts it was not authored for.
+   */
   for (const [key, value] of Object.entries(raw as object)) {
     if (key === 'layout' && isEnumValue(CelebrationVariantLayout, value)) {
       conditions.layout = value;
@@ -380,8 +386,10 @@ const readScene = (
         animationAssetId: animationAssetId,
       };
       if (variantPlacement === undefined) return result;
-      /* A variant may change the frame it is authored in, never the template,
-       * so the scene's required capabilities keep describing every variant. */
+      /*
+       * A variant may change the frame it is authored in, never the template,
+       * so the scene's required capabilities keep describing every variant.
+       */
       const override = readPlacement(
         variantPlacement,
         `${variantPath}.placement`,

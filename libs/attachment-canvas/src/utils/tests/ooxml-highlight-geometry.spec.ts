@@ -204,8 +204,10 @@ describe('resolveDocxScrollTarget', () => {
       layout: { gap: 16 },
     });
 
-    /* Same fraction of a page twice the size lands roughly twice as far down,
-     * modulo the constant gap and lead margin which do not scale. */
+    /*
+     * Same fraction of a page twice the size lands roughly twice as far down,
+     * modulo the constant gap and lead margin which do not scale.
+     */
     expect(targetAt2.top).toBeGreaterThan(targetAt1.top * 1.5);
   });
 
@@ -402,8 +404,10 @@ describe('resolveDocxRects', () => {
       measure,
     });
 
-    /* The header run neither draws nor shifts the offsets: `Hello` still starts
-     * at character 0. */
+    /*
+     * The header run neither draws nor shifts the offsets: `Hello` still starts
+     * at character 0.
+     */
     expect(rects).toEqual([
       {
         pageIndex: 0,
@@ -446,8 +450,10 @@ describe('resolveDocxRects', () => {
     });
 
     const [{ rects: pageRects }] = rects;
-    /* Measured: three `i` glyphs are 3px. Interpolated on character count it
-     * would be three tenths of the run's 73px box, i.e. 21.9px. */
+    /*
+     * Measured: three `i` glyphs are 3px. Interpolated on character count it
+     * would be three tenths of the run's 73px box, i.e. 21.9px.
+     */
     expect(pageRects[0].width).toBeCloseTo(3 / PAGE_BOX.width, 6);
     expect(pageRects[0].width).not.toBeCloseTo(21.9 / PAGE_BOX.width, 6);
   });
@@ -618,9 +624,11 @@ describe('resolveDocxRects', () => {
         height: 12 / PAGE_BOX.height,
       },
     ]);
-    /* Same box in a different reference width would produce a different
+    /*
+     * Same box in a different reference width would produce a different
      * pixel rectangle but an identical fraction — see the linearity test
-     * below. */
+     * below.
+     */
     expect(rects[0].rects[0].left).toBeGreaterThan(0);
     expect(rects[0].rects[0].left).toBeLessThan(1);
   });

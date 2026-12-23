@@ -54,8 +54,10 @@ const B = REINDEER_BEATS;
 const FPS = 60;
 const END = REINDEER_TAKEOFF_MS / 1000;
 const CALF = 0.68;
-/* Subpixel precision is ample at scene scale and avoids encoding floating
-   point noise in hundreds of authored keys. Probes retain full precision. */
+/*
+ * Subpixel precision is ample at scene scale and avoids encoding floating
+ * point noise in hundreds of authored keys. Probes retain full precision.
+ */
 const rounded = (value: number) => Math.round(value * 100) / 100;
 
 interface Layer {
@@ -106,8 +108,10 @@ const property = (track: Track): ReindeerProperty => {
   return {
     a: 1,
     k: track.keys.map((key, i) => {
-      /* Tenths of a degree stay well below a pixel at this scale; positions
-         retain hundredths. Avoid spending payload on invisible angle digits. */
+      /*
+       * Tenths of a degree stay well below a pixel at this scale; positions
+       * retain hundredths. Avoid spending payload on invisible angle digits.
+       */
       const values = key.v.map((value) =>
         key.v.length === 1 ? Math.round(value * 10) / 10 : rounded(value),
       );
@@ -152,8 +156,10 @@ export const buildReindeerComposition = (
     (targets.catchPoint[0] - origin[0]) / (dir * s),
     (targets.catchPoint[1] - origin[1]) / s,
   ];
-  /* Enter from the measured leading edge. The wide desktop stage must not
-     compress the walk to the same hundred pixels as a phone. */
+  /*
+   * Enter from the measured leading edge. The wide desktop stage must not
+   * compress the walk to the same hundred pixels as a phone.
+   */
   const entryEdge = dir === 1 ? targets.rim.left : targets.rim.right;
   const exitEdge = dir === 1 ? targets.bounds.right : targets.bounds.left;
   const entryX = (entryEdge - origin[0]) / (dir * s) - 90;
@@ -183,8 +189,10 @@ export const buildReindeerComposition = (
     .hold(END);
   const wordRadius = targets.word ? (targets.word.rect.height / 2 - 2) / s : 0;
   const fullTilt = (32 * 0.4 * Math.PI) / 180;
-  /* The second pull lifts the caught word to the calf's nose while its hooves
-     remain on the input rim. Rotation and translation share the same grip. */
+  /*
+   * The second pull lifts the caught word to the calf's nose while its hooves
+   * remain on the input rim. Rotation and translation share the same grip.
+   */
   const neutralNose = nosePoint(true, 0, 0);
   const wordLift = targets.word
     ? CALF * (neutralNose[1] + 3) -
@@ -239,8 +247,10 @@ export const buildReindeerComposition = (
     .hold(B.strongPull + 0.12)
     .set(B.strongEnd + 0.12, [-96, 0])
     .hold(16.55);
-  /* Shared tangents carry momentum through the climb and into the exit.
-     Followers take up tension later, then smoothly recover their spacing. */
+  /*
+   * Shared tangents carry momentum through the climb and into the exit.
+   * Followers take up tension later, then smoothly recover their spacing.
+   */
   const flight: FlightKnot[] = [
     { time: B.launch, point: [124, 0], velocity: [0, 0] },
     {
@@ -546,8 +556,10 @@ export const buildReindeerComposition = (
       iceTransform,
     );
 
-  /* A small fixed set of points is morphed, never DOM geometry. Coupled shapes
-     share all root keys so the reins cannot detach at a phase boundary. */
+  /*
+   * A small fixed set of points is morphed, never DOM geometry. Coupled shapes
+   * share all root keys so the reins cannot detach at a phase boundary.
+   */
   const times = [
     ...new Set([
       0,
@@ -878,8 +890,10 @@ export const buildReindeerComposition = (
   };
   drawDeer(false, adultLean, adultHead);
   drawDeer(true, calfLean, calfHead);
-  /* Deposit snow at past sleigh positions. It drifts downward instead of
-     following the cast, so the airborne route remains readable behind it. */
+  /*
+   * Deposit snow at past sleigh positions. It drifts downward instead of
+   * following the cast, so the airborne route remains readable behind it.
+   */
   const particleCount = isMobile ? 16 : 24;
   const wake: ReindeerShape[] = [];
   for (let i = 0; i < particleCount; i++) {

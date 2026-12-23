@@ -100,8 +100,10 @@ export const useVoiceRecorder = ({
     setErrorMessage(null);
     setState(VoiceRecorderState.Recording);
     const { signal } = session.controller;
-    /* Freeze the provider for the session; transcript delivery uses the latest
-     * callback so external draft updates are respected while recognition runs. */
+    /*
+     * Freeze the provider for the session; transcript delivery uses the latest
+     * callback so external draft updates are respected while recognition runs.
+     */
     const transcribe =
       mode === VoiceRecordingMode.Dictation
         ? callbacksRef.current.onTranscribeAudio
@@ -186,8 +188,10 @@ export const useVoiceRecorder = ({
         processed = true;
         captureEnded = true;
         try {
-          /* Include every blob, including the final event and container header.
-           * Individual dataavailable events are never sent to recognition. */
+          /*
+           * Include every blob, including the final event and container header.
+           * Individual dataavailable events are never sent to recognition.
+           */
           const mimeType = currentRecorder.mimeType || mime || 'audio/webm';
           const blob = new Blob(chunks, { type: mimeType });
           chunks.length = 0;
@@ -216,10 +220,12 @@ export const useVoiceRecorder = ({
               callbacksRef.current.onAttachAudio(file);
             }
           } else if (transcribe) {
-            /* Capture ended with no usable speech (too short or silent).
+            /*
+             * Capture ended with no usable speech (too short or silent).
              * Notify with an empty transcript anyway so hosts driving focus
              * off onTranscript (e.g. returning it to the textarea) still see
-             * the session end. */
+             * the session end.
+             */
             callbacksRef.current.onTranscript?.('');
           }
           finish();
@@ -238,8 +244,10 @@ export const useVoiceRecorder = ({
       };
       currentRecorder.start();
       if (transcribe) {
-        /* Sampling only skips entirely silent recordings; pauses never split
-         * or stop capture. The same recorder stays active until Stop. */
+        /*
+         * Sampling only skips entirely silent recordings; pauses never split
+         * or stop capture. The same recorder stays active until Stop.
+         */
         timer = setInterval(() => {
           const analyser = analyserRef.current;
           if (!analyser) return;
@@ -260,8 +268,10 @@ export const useVoiceRecorder = ({
       captureEnded = true;
       clearTimer();
       setState(VoiceRecorderState.Processing);
-      /* The final recorder events own the complete file. Permission may still
-       * be pending, in which case run releases the acquired stream below. */
+      /*
+       * The final recorder events own the complete file. Permission may still
+       * be pending, in which case run releases the acquired stream below.
+       */
       if (recorder?.state === 'recording') recorder.stop();
     };
 

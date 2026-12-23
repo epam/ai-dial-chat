@@ -128,8 +128,10 @@ describe('ProjectView', () => {
   });
 
   it('collapses instructions taller than five lines behind a Show more toggle', async () => {
-    /* jsdom lays nothing out, so the measured instructions container (the
-     * one wrapping the markdown root) reports a tall height. */
+    /*
+     * jsdom lays nothing out, so the measured instructions container (the
+     * one wrapping the markdown root) reports a tall height.
+     */
     const scrollHeight = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
       .mockImplementation(function getScrollHeight(this: HTMLElement) {
@@ -143,8 +145,10 @@ describe('ProjectView', () => {
 
     const toggle = await screen.findByRole('button', { name: 'More' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    /* The clipped wrapper has no role; it is reached through `aria-controls`
-     * to check its module class — a CSS-level check. */
+    /*
+     * The clipped wrapper has no role; it is reached through `aria-controls`
+     * to check its module class — a CSS-level check.
+     */
     // eslint-disable-next-line testing-library/no-node-access -- see above
     const controlled = document.getElementById(
       toggle.getAttribute('aria-controls') ?? '',

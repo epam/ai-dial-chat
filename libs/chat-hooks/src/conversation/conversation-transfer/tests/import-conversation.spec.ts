@@ -383,8 +383,10 @@ describe('rebaseConversationId', () => {
         id: 'old-bucket/gpt-4o__hello',
         name: 'Q1: revenue/cost {draft}',
         expectedSubPath: /^gpt-4o__Q1 revenuecost draft__[0-9a-f-]{36}$/,
-        /* The stored name must equal the filename title, so the list renders
-         * the same string whether or not it read the body back. */
+        /*
+         * The stored name must equal the filename title, so the list renders
+         * the same string whether or not it read the body back.
+         */
         expectedName: 'Q1 revenuecost draft',
       },
     ],
@@ -874,8 +876,10 @@ describe('planAttachmentUploads', () => {
   });
 
   it('skips a file id with no path segment without consuming an allocator index', () => {
-    /* Starts with `files/` (passes isDialFileId) but has no `/` after the
-     * bucket, so resolveDialFileBucketAndPath returns undefined. */
+    /*
+     * Starts with `files/` (passes isDialFileId) but has no `/` after the
+     * bucket, so resolveDialFileBucketAndPath returns undefined.
+     */
     const conversation = makeConversation({
       messages: [
         makeAttachmentMessage('files/only-bucket-no-path', 'missing'),

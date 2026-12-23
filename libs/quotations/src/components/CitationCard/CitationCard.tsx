@@ -185,9 +185,11 @@ export const CitationCard: FC<CitationCardProps> = ({
     setIsQuoteExpanded(false);
   }, [activeIndex, quote]);
 
-  /* The toggle only appears when the collapsed quote actually overflows its
+  /*
+   * The toggle only appears when the collapsed quote actually overflows its
    * line clamp. Measuring is skipped while expanded so "Show less" stays
-   * available; re-measuring on resize covers font loading and width changes. */
+   * available; re-measuring on resize covers font loading and width changes.
+   */
   useLayoutEffect(() => {
     const element = quoteRef.current;
     if (!element || isQuoteExpanded) return;
@@ -277,8 +279,10 @@ export const CitationCard: FC<CitationCardProps> = ({
               <div
                 ref={quoteRef}
                 id={quoteId}
-                /* An expanded quote scrolls, and a scrollable region must be
-                 * reachable from the keyboard. */
+                /*
+                 * An expanded quote scrolls, and a scrollable region must be
+                 * reachable from the keyboard.
+                 */
                 tabIndex={isQuoteExpanded ? 0 : undefined}
                 className={mergeClasses(
                   quoteClassName,

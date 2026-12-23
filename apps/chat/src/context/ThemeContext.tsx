@@ -141,8 +141,10 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
           setSelectedThemeId(resolveStoredSelection(data));
           setOsScheme(getOsPreferredTheme());
           setConfig(data);
-          /* The cache records how this catalog resolves every theme, so the
-             next load's first paint matches what this load paints. */
+          /*
+           * The cache records how this catalog resolves every theme, so the
+           * next load's first paint matches what this load paints.
+           */
           cacheThemePreload(data);
         } catch (err) {
           console.error('Failed to fetch theme configuration:', err);
@@ -160,7 +162,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       };
     }
     return undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads the catalog once on mount; this load is what sets `config`
   }, []);
 
   /*

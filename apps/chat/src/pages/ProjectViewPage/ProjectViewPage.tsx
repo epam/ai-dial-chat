@@ -267,9 +267,11 @@ const ProjectViewPage: FC = () => {
     void confirmRemove();
   }, [confirmRemove]);
   const { togglePin, downloadArchive, requestDelete, confirmDelete } = actions;
-  /* The chat count changes only on load or a watch event, and the watch may be
-     unavailable, so the confirmation re-reads the project to name the chats
-     the delete removes now. */
+  /*
+   * The chat count changes only on load or a watch event, and the watch may be
+   * unavailable, so the confirmation re-reads the project to name the chats
+   * the delete removes now.
+   */
   const handleRequestDelete = useCallback(() => {
     requestDelete();
     void refresh().then(leaveOnRefreshOutcome);

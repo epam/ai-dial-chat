@@ -57,8 +57,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-/* The dialog shell and field group have their own specs in the lib; these
- * stand-ins keep the roles the modal's behaviour is asserted through. */
+/*
+ * The dialog shell and field group have their own specs in the lib; these
+ * stand-ins keep the roles the modal's behaviour is asserted through.
+ */
 vi.mock('@epam/ai-dial-settings-panel', () => ({
   SettingsDialog: ({
     title,

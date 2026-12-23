@@ -114,8 +114,10 @@ describe('isPublicCatalogEntityId', () => {
       'treats an id in the caller’s own bucket as not public',
       { id: 'applications/my-bucket/Revenue bot' },
     ],
-    /* The bucket is the second segment, so a personal folder named `public`
-     * must not read as the shared public area. */
+    /*
+     * The bucket is the second segment, so a personal folder named `public`
+     * must not read as the shared public area.
+     */
     [
       'does not match a personal folder that happens to be named public',
       { id: 'applications/my-bucket/public/Revenue bot' },

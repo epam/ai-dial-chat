@@ -67,10 +67,12 @@ export class FeatureFlagsEnv {
 
   @IsOptional()
   @Transform(({ obj, key }) => {
-    /* Reads the raw source value (not `value`, which class-transformer's
+    /*
+     * Reads the raw source value (not `value`, which class-transformer's
      * enableImplicitConversion may have already coerced to `true` for any
      * non-empty string, including the literal string "false") so an env var
-     * explicitly set to "false"/"0"/"no" parses to `false` as intended. */
+     * explicitly set to "false"/"0"/"no" parses to `false` as intended.
+     */
     const raw = (obj as Record<string, unknown>)[key];
     if (raw == null) return undefined;
     if (typeof raw === 'boolean') return raw;
@@ -81,8 +83,10 @@ export class FeatureFlagsEnv {
 
   @IsOptional()
   @Transform(({ obj, key }) => {
-    /* Same raw-value coercion as RESPONSES_API_ENABLED, so the literal
-     * string "false" parses to `false`. */
+    /*
+     * Same raw-value coercion as RESPONSES_API_ENABLED, so the literal
+     * string "false" parses to `false`.
+     */
     const raw = (obj as Record<string, unknown>)[key];
     if (raw == null) return undefined;
     if (typeof raw === 'boolean') return raw;

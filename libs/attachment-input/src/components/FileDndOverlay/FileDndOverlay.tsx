@@ -23,8 +23,10 @@ export const FileDndOverlay: FC<FileDndOverlayProps> = ({
       ? 'Drop files here to attach them to message'
       : "Attachments can't be added to message");
 
-  /* The status region stays mounted while the overlay is hidden, so its text
-     change is announced reliably when a drag starts. */
+  /*
+   * The status region stays mounted while the overlay is hidden, so its text
+   * change is announced reliably when a drag starts.
+   */
   const statusRegion = (
     <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
       {isVisible ? `${resolvedTitle}. ${resolvedSubtitle}` : ''}

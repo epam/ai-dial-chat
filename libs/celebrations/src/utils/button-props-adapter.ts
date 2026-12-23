@@ -341,9 +341,11 @@ export const prepareButtonPropsScene = (
         fitsViewport(delta)
       );
     });
-  /* Every accepted slot translation and zero fit the same rectangle. Contact
-     weights are nonnegative and total at most one, so their linear blend also
-     fits throughout playback, without measuring or clamping individual frames. */
+  /*
+   * Every accepted slot translation and zero fit the same rectangle. Contact
+   * weights are nonnegative and total at most one, so their linear blend also
+   * fits throughout playback, without measuring or clamping individual frames.
+   */
   const candidates = mapping.source
     ? findBorrowTargets(
         anchors,

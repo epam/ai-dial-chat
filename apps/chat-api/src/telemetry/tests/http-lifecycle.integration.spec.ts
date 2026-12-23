@@ -68,8 +68,10 @@ const recordedCount = (dataPoints: MetricData['dataPoints'][number][]) =>
     0,
   );
 
-/* Always rejects — stands in for auth/CSRF/feature-flag/rate-limit guards (Requirement 1's
- * "guard rejection" scenario), all of which run before a Nest interceptor ever sees the request. */
+/*
+ * Always rejects — stands in for auth/CSRF/feature-flag/rate-limit guards (Requirement 1's
+ * "guard rejection" scenario), all of which run before a Nest interceptor ever sees the request.
+ */
 @Injectable()
 class RejectingGuard implements CanActivate {
   canActivate(_context: ExecutionContext): boolean {
@@ -118,9 +120,11 @@ class TestController {
     throw new NotFoundException('not found');
   }
 
-  /* Writes headers and one chunk, then deliberately never calls `res.end()` — the reference
+  /*
+   * Writes headers and one chunk, then deliberately never calls `res.end()` — the reference
    * shape of a long-lived SSE route (`openspec/changes/archive/2026-09-16-complete-bff-http-observability/design.md`'s `POST /api/v1/conversations/watch`), used here
-   * to simulate a mid-stream client disconnect without depending on any real business route. */
+   * to simulate a mid-stream client disconnect without depending on any real business route.
+   */
   @Get('sse')
   sse(@Res() res: ExpressResponse): void {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -432,10 +436,12 @@ describe('http-lifecycle', () => {
         (candidate) =>
           candidate.attributes['http.route'] === '/api/v1/test/echo',
       );
-      /* One aggregated data point per unique attribute combination (cumulative temporality) —
+      /*
+       * One aggregated data point per unique attribute combination (cumulative temporality) —
        * its own `count` (not asserted here directly, but implied by the single combined data
        * point never splitting into two) is what would reveal double-counting; the mechanism-level
-       * `http-lifecycle-listener.spec.ts` asserts the `count` field directly for this exact race. */
+       * `http-lifecycle-listener.spec.ts` asserts the `count` field directly for this exact race.
+       */
       expect(matches.length).toBeGreaterThan(0);
     });
   });

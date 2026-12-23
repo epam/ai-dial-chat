@@ -73,8 +73,10 @@ describe('OnboardingTour', () => {
 
   it('dims the page around a cut-out padded around the target', async () => {
     render(<Host initialSteps={stepsFixture()} onFinish={vi.fn()} />);
-    /* jsdom gives Floating UI no layout, so only the padding around the
-       40×20 target is asserted, not its position. */
+    /*
+     * jsdom gives Floating UI no layout, so only the padding around the
+     * 40×20 target is asserted, not its position.
+     */
     await waitFor(() => expect(findCutout()?.style.width).toBe('52px'));
     const cutout = findCutout();
     expect(cutout?.style.height).toBe('32px');
@@ -96,9 +98,11 @@ describe('OnboardingTour', () => {
     );
   });
 
-  /* jsdom has no layout or hit-testing, so a click on a page button behind
-     the layer cannot be shown to miss it; the classes that make the layer
-     cover the viewport and take presses are the assertion. */
+  /*
+   * jsdom has no layout or hit-testing, so a click on a page button behind
+   * the layer cannot be shown to miss it; the classes that make the layer
+   * cover the viewport and take presses are the assertion.
+   */
   it.each([
     ['next to its target', false],
     ['as a sheet', true],
@@ -327,8 +331,10 @@ describe('OnboardingTour', () => {
       await waitFor(() => expect(focused()).toBe(next));
     });
 
-    /* Focus going back after Escape is covered by `returns focus to the
-       element focused before each tour`. */
+    /*
+     * Focus going back after Escape is covered by `returns focus to the
+     * element focused before each tour`.
+     */
     it('reports only the steps shown when closed with Escape', async () => {
       const user = userEvent.setup();
       const onFinish = vi.fn();

@@ -239,10 +239,12 @@ export const StageItem: FC<StageItemProps> = ({
     );
   }
 
-  /* The kit spacer above the content is 12px; `-mt-1` brings it to the 8px
-     the stage content has always sat below its row. Own output keeps its
-     `ps-8` inset; the child list is a sibling of it, so only the child list's
-     own (capped) indentation accumulates with depth. */
+  /*
+   * The kit spacer above the content is 12px; `-mt-1` brings it to the 8px
+   * the stage content has always sat below its row. Own output keeps its
+   * `ps-8` inset; the child list is a sibling of it, so only the child list's
+   * own (capped) indentation accumulates with depth.
+   */
   return (
     <Accordion
       expanded={isOpen}

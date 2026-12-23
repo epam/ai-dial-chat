@@ -231,8 +231,10 @@ export const acceptSnapshot = (
     }
   }
 
-  /* A structured copy, so the caller's parsed body can never alias the
-   * frozen snapshot. */
+  /*
+   * A structured copy, so the caller's parsed body can never alias the
+   * frozen snapshot.
+   */
   const frozenPayload = deepFreeze(structuredClone(payload));
   return {
     accepted: true,

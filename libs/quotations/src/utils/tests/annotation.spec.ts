@@ -753,8 +753,10 @@ describe('annotationHighlightId', () => {
     ['a pdf citation', bbox({ page: 4, y1: 20, y2: 30 })],
     ['an office citation', docxRange()],
   ])('produces a CSS-attribute-selector-safe id for %s', (_label, selector) => {
-    /* `@epam/pdf-highlighter-kit` interpolates the id into
-         `[data-term-id="<id>"]`, so a quote or bracket would break styling. */
+    /*
+     * `@epam/pdf-highlighter-kit` interpolates the id into
+     *   `[data-term-id="<id>"]`, so a quote or bracket would break styling.
+     */
     expect(annotationHighlightId(citAnnotation('c1', selector), 0)).toMatch(
       /^[A-Za-z0-9_-]+$/,
     );

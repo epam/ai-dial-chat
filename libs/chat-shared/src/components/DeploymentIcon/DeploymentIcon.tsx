@@ -85,8 +85,10 @@ export const DeploymentIcon: FC<DeploymentIconProps> = ({
     };
   }, [src, displayedSrc]);
 
-  // Safety net for the rare case where the preload above succeeded (e.g. a
-  // stale browser cache entry) but the actually-rendered <img> still fails.
+  /*
+   * Safety net for the rare case where the preload above succeeded (e.g. a
+   * stale browser cache entry) but the actually-rendered <img> still fails.
+   */
   useEffect(() => {
     const el = imgRef.current;
     if (!el) return;

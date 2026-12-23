@@ -80,8 +80,10 @@ export const ChatSkill: FC<ChatSkillProps> = ({
     };
     measure();
 
-    /* A label that inherits its font (the composer's) changes size with no
-     * `labelClassName` change, e.g. when the input switches breakpoint. */
+    /*
+     * A label that inherits its font (the composer's) changes size with no
+     * `labelClassName` change, e.g. when the input switches breakpoint.
+     */
     if (typeof ResizeObserver === 'undefined') return;
     const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(slash);

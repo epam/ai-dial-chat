@@ -31,8 +31,10 @@ const isZero = (value: unknown) =>
   value === undefined ||
   (Array.isArray(value) && value.every((item) => item === 0));
 
-/* Stations and reference nulls share the unparented coordinate space; the
-   facing null may hang below the station null, since it only flips a sign. */
+/*
+ * Stations and reference nulls share the unparented coordinate space; the
+ * facing null may hang below the station null, since it only flips a sign.
+ */
 const findLayer = (
   layers: readonly LottieLayer[],
   name: string,
@@ -191,8 +193,10 @@ export const bindTrackLayers = (
       );
     return references.get(anchorName) as Point;
   };
-  /* Returns how a bind range moves, or `undefined` when its anchor is not
-     measured because the chosen story never plays that range. */
+  /*
+   * Returns how a bind range moves, or `undefined` when its anchor is not
+   * measured because the chosen story never plays that range.
+   */
   const bindMove = (range: LottieNamespacedMarker): RangeMove | undefined => {
     const anchorName = range.argument ?? malformed('a bind has no anchor');
     const anchor = anchors[anchorName];
@@ -232,10 +236,12 @@ export const bindTrackLayers = (
   };
   const isStretch = (range: LottieNamespacedMarker) =>
     stretches.includes(range);
-  /* A track's own progress across a stretch range: 0 at its value where the
-     range starts, 1 at its last value up to the next bind. A track that moves
-     less than a quarter of the anchors' authored distance is not travelling
-     between them, and stays with the bind before it. */
+  /*
+   * A track's own progress across a stretch range: 0 at its value where the
+   * range starts, 1 at its last value up to the next bind. A track that moves
+   * less than a quarter of the anchors' authored distance is not travelling
+   * between them, and stays with the bind before it.
+   */
   const progressOf = (
     range: LottieNamespacedMarker,
     keyframes: readonly VectorKeyframe[] | undefined,

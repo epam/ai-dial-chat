@@ -153,8 +153,10 @@ export const FoldersButton: FC<FoldersButtonProps> = ({
       className="shrink-0"
       renderOverlay={() => (
         <div
-          /* Capped at the design's 700px and at the live available height, so
-           * the tree scrolls inside the popover. */
+          /*
+           * Capped at the design's 700px and at the live available height, so
+           * the tree scrolls inside the popover.
+           */
           style={{
             ...cssVars,
             maxHeight:

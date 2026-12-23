@@ -27,9 +27,11 @@ vi.mock('@epam/ai-dial-sidebar', () => ({
     labels?: { ariaLabel?: string };
     styles?: { className?: string };
   }) => (
-    /* The real panel puts `styles.className` on the wrapper that owns its
-       width and transition, and `dial-sb-aside` on the `aside` inside it. The
-       stub keeps that split, or the assertion below proves nothing. */
+    /*
+     * The real panel puts `styles.className` on the wrapper that owns its
+     * width and transition, and `dial-sb-aside` on the `aside` inside it. The
+     * stub keeps that split, or the assertion below proves nothing.
+     */
     <div className={styles?.className}>
       <aside aria-label={labels?.ariaLabel} className="dial-sb-aside">
         {children}

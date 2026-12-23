@@ -47,8 +47,10 @@ export const parseProjectContextExtensions = (value: unknown): string[] => {
 /** Default maximum ZIP bytes buffered by one project snapshot read. */
 export const DEFAULT_PROJECT_ARCHIVE_READ_MAX_BYTES = 64 * 1_048_576;
 
-/* `PROJECT.md` larger than this is treated as absent rather than inflated;
- * even 100,000 four-byte code points leave room for the frontmatter. */
+/*
+ * `PROJECT.md` larger than this is treated as absent rather than inflated;
+ * even 100,000 four-byte code points leave room for the frontmatter.
+ */
 export const PROJECT_MANIFEST_MAX_BYTES = 1_048_576;
 
 /*

@@ -45,11 +45,14 @@ export const restrainedSyntaxTheme: PrismStyleMap = {
   // Blue — keywords and links.
   keyword: BLUE,
   atrule: BLUE,
+  // kit-typography-ignore: a highlighted token inside the dial-code-text block
   important: { ...BLUE, fontWeight: 'bold' },
   url: BLUE,
 
-  // Violet — string/char literals (the closest general-language analog to
-  // "inline code").
+  /*
+   * Violet — string/char literals (the closest general-language analog to
+   * "inline code").
+   */
   string: VIOLET,
   char: VIOLET,
   regex: VIOLET,
@@ -59,6 +62,7 @@ export const restrainedSyntaxTheme: PrismStyleMap = {
   // Ink — bold text and structural identifiers.
   'class-name': INK,
   function: INK,
+  // kit-typography-ignore: a highlighted token inside the dial-code-text block
   bold: { ...INK, fontWeight: 'bold' },
   italic: { ...INK, fontStyle: 'italic' },
 

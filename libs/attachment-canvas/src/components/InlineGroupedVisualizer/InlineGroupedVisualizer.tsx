@@ -66,9 +66,11 @@ const InlineGroupedVisualizerBase: FC<InlineGroupedVisualizerProps> = ({
   colors,
   onVisualizerSendMessage,
 }) => {
-  /* `visualizerName` is an opaque postMessage namespace, so it can legitimately
+  /*
+   * `visualizerName` is an opaque postMessage namespace, so it can legitimately
    * be whitespace; the frame drops a blank title instead of drawing an empty
-   * heading, and the renderer names the iframe from the trimmed value. */
+   * heading, and the renderer names the iframe from the trimmed value.
+   */
   const title = isTitleHidden ? undefined : content.visualizerName;
   const cssVars = buildCssVars({
     '--igv-bg': colors?.background,

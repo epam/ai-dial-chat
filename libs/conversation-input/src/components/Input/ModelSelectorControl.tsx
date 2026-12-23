@@ -105,9 +105,11 @@ export const ModelSelectorControl: FC<Props> = ({
     return null;
   }
 
-  /* Streaming blocks the selector exactly like `isDisabled`, in every
+  /*
+   * Streaming blocks the selector exactly like `isDisabled`, in every
    * presentation: the class only stops pointer input, so each path also
-   * guards its keyboard activation and exposes `aria-disabled`. */
+   * guards its keyboard activation and exposes `aria-disabled`.
+   */
   const isBlocked = isStreaming || isDisabled;
   const disabledIconClassName = isBlocked
     ? 'pointer-events-none opacity-50 cursor-not-allowed'
@@ -141,9 +143,11 @@ export const ModelSelectorControl: FC<Props> = ({
     </span>
   );
 
-  /* Mounted with the trigger, so the loading text lands in a region that
-     already exists. While the picker is open its panel announces its own
-     loading, so this one stays quiet rather than repeating it. */
+  /*
+   * Mounted with the trigger, so the loading text lands in a region that
+   * already exists. While the picker is open its panel announces its own
+   * loading, so this one stays quiet rather than repeating it.
+   */
   const triggerLiveRegion = (
     <LiveRegion visuallyHidden>
       {isModelSheetOpen ? '' : loadingAnnouncement}
@@ -244,8 +248,10 @@ export const ModelSelectorControl: FC<Props> = ({
             onOpenChange={setIsModelSheetOpen}
             trigger={[]}
             outsideClosable
-            /* The host panel holds a search field, its own menu of rows and a
-             footer button, so the overlay is a dialog rather than a menu. */
+            /*
+             * The host panel holds a search field, its own menu of rows and a
+             * footer button, so the overlay is a dialog rather than a menu.
+             */
             overlayRole={DropdownOverlayRole.Dialog}
             overlayAriaLabel={modelSelectorLabels?.ariaLabel ?? 'Select model'}
             renderOverlay={() =>
@@ -330,10 +336,12 @@ export const ModelSelectorControl: FC<Props> = ({
           menuHeader={menuHeader}
           placement="bottom-end"
           matchReferenceWidth={false}
-          /* The design's maximum list length. `Dropdown` caps the whole panel
-           rather than the options alone, so the sticky search row eats into
-           it — unlike the kit's own `Select`, which scrolls the options
-           inside a header that stays put. */
+          /*
+           * The design's maximum list length. `Dropdown` caps the whole panel
+           * rather than the options alone, so the sticky search row eats into
+           * it — unlike the kit's own `Select`, which scrolls the options
+           * inside a header that stays put.
+           */
           maxDropdownHeight={SELECT_LIST_MAX_HEIGHT_PX}
           listClassName={mergeClasses(
             'w-[240px]!',

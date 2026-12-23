@@ -149,8 +149,10 @@ const instrument = () => {
       bottom: box.bottom,
     };
   };
-  /* Sampled in a task after the frame, once every rAF callback (lottie's
-     render included) has run, so paw and copy come from the same frame. */
+  /*
+   * Sampled in a task after the frame, once every rAF callback (lottie's
+   * render included) has run, so paw and copy come from the same frame.
+   */
   /* The top-level layer group holding the paw: the cat-rig precomposition. */
   const catGroup = (paw) => {
     let node = paw;

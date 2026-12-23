@@ -82,10 +82,12 @@ describe('UiFeaturesContext', () => {
       mockAppConfig();
       const { result } = renderHook(() => useUiFeatures(), { wrapper });
 
-      /* Compared against the constant rather than a hardcoded count: the
-         baseline grows every time a feature ships default-on, and a literal
-         here only ever records how many there were the last time someone
-         edited this line. */
+      /*
+       * Compared against the constant rather than a hardcoded count: the
+       * baseline grows every time a feature ships default-on, and a literal
+       * here only ever records how many there were the last time someone
+       * edited this line.
+       */
       expect([...result.current.enabledFeatures].sort()).toEqual(
         [...DEFAULT_ENABLED_UI_FEATURES].sort(),
       );

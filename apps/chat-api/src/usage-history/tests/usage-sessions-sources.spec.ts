@@ -377,6 +377,47 @@ describe('usage sessions sources', () => {
       });
     });
 
+    /*
+     * An allowlist without a column of the model-call rule narrows the rule:
+     * ADAS answers 400 to a query that names a hidden column, so the session
+     * figures come only from documents that name none
+     * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D1).
+     */
+    it.each<[string, number]>([
+      ['event_kind', 2],
+      ['success', 2],
+      ['deployment', 2],
+      ['budget_outcome', 1],
+    ])(
+      'counts no failed call without a price when the schema hides %s, %i requests in all',
+      async (hidden, requests) => {
+        analytics.setHandler(
+          sessionsAdasWithCalls(
+            'log',
+            [
+              call('09:00:00'),
+              call('09:05:00', { price: undefined, failed: true }),
+              call('09:10:00', {
+                price: undefined,
+                failed: true,
+                budget: { costObject: 'engineering', policy: 'policies/pro' },
+                outcome: 'exhausted',
+              }),
+            ],
+            [hidden],
+          ),
+        );
+
+        const result = await service().getUsageSessions(TOKEN, MONTH_SPAN);
+
+        expect(result).toMatchObject({
+          available: true,
+          totals: { sessions: 1, requests, spend: 0.25 },
+          sessions: [{ id: 's1', turns: requests, requests, spend: 0.25 }],
+        });
+      },
+    );
+
     it('counts no row that is not a model call, and lists no session made only of them', async () => {
       const result = await sessionsOf('log', [
         call('09:00:00'),
@@ -556,8 +597,11 @@ describe('usage sessions sources', () => {
       sort: UsageSessionsSort,
       limits: readonly number[],
       between?: (pageIndex: number) => void,
+      hiddenLogColumns: readonly string[] = [],
     ): Promise<string[][]> => {
-      analytics.setHandler(sessionsAdasWithCalls(source, WALK_CALLS));
+      analytics.setHandler(
+        sessionsAdasWithCalls(source, WALK_CALLS, hiddenLogColumns),
+      );
       const pages: string[][] = [];
       let cursor: UsageSessionsCursor | undefined;
       do {
@@ -577,6 +621,28 @@ describe('usage sessions sources', () => {
     };
 
     const SORTS = Object.values(UsageSessionsSort);
+
+    /*
+     * A log schema without `success` narrows the rule on every page: ADAS
+     * answers 400 to any page that names it, and the sessions of failed calls
+     * only are not listed
+     * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D3).
+     */
+    it.each(SORTS)(
+      'walks the log without success, listing every session with a priced call once and in order, for %s',
+      async (sort) => {
+        const failedOnly = new Set(
+          WALK_CALLS.filter((call) => call.failed).map((call) => call.session),
+        );
+
+        const pages = await walk('log', sort, [100], undefined, ['success']);
+
+        expect(pages.length).toBeGreaterThan(1);
+        expect(pages.flat()).toEqual(
+          expectedIds(sort).filter((id) => !failedOnly.has(id)),
+        );
+      },
+    );
 
     it('has keys that tie across page boundaries and a session of failed calls only', () => {
       const order = expectedIds(UsageSessionsSort.RequestsDesc);

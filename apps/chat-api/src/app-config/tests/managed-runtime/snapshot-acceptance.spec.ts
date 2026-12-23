@@ -99,8 +99,10 @@ describe('acceptSnapshot', () => {
     );
   });
 
-  /* The legacy identifier is an alias for requests and the environment only:
-   * an instance created with appId chat-ui publishes another contract line. */
+  /*
+   * The legacy identifier is an alias for requests and the environment only:
+   * an instance created with appId chat-ui publishes another contract line.
+   */
   it('rejects a snapshot published under the legacy chat-ui identifier', () => {
     expect(rejectionOf(snapshotBody({ appId: 'chat-ui' }))).toBe(
       ManagedRejectionReason.IdentityMismatch,

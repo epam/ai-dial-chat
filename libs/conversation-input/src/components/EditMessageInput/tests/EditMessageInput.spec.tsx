@@ -162,9 +162,11 @@ describe('EditMessageInput — skill mentions', () => {
       />,
     );
 
-    /* The textarea is aria-hidden while a mention is active — the mirror's
-       un-hidden ChatSkill chip carries the accessible name instead — so the
-       role query must opt into hidden elements here. */
+    /*
+     * The textarea is aria-hidden while a mention is active — the mirror's
+     * un-hidden ChatSkill chip carries the accessible name instead — so the
+     * role query must opt into hidden elements here.
+     */
     const textarea = screen.getByRole('textbox', {
       hidden: true,
     }) as HTMLTextAreaElement;

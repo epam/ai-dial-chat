@@ -12,17 +12,13 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import {
-  BUDGET_MAX_LENGTH,
-  BUDGET_PATTERN,
-} from '../../common/utils/budget-header';
-import { IsBudgetId } from '../../common/validators/budget-id.validator';
 import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import {
   ENTITY_INSTRUCTIONS_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
 } from '../../common/validators/entity-field-limits';
 import { ScheduleTriggerDto } from './schedule-trigger.dto';
+import { ScheduledTaskDialDto } from './scheduled-task-dial.dto';
 import { ScheduledTaskDto } from './scheduled-task.dto';
 import { IsValidSkillPathLength } from './skill-path-length.validator';
 import {
@@ -108,17 +104,15 @@ export class CreateScheduledTaskBodyDto {
   description?: string;
 
   @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    example: 'PRJ/team-a',
-    maxLength: BUDGET_MAX_LENGTH,
-    pattern: BUDGET_PATTERN.source,
+    type: ScheduledTaskDialDto,
     description:
-      'Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.',
+      'DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.',
   })
-  @ValidateIf((_object, value) => value != null)
-  @IsBudgetId()
-  budget?: string | null;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ScheduledTaskDialDto)
+  dial?: ScheduledTaskDialDto;
 }
 
 export class CreatedScheduledTaskDto extends ScheduledTaskDto {}

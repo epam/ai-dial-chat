@@ -252,9 +252,11 @@ export const ConversationPage: FC<Props> = ({
     [conversationId, saveConversation],
   );
 
-  /* A copy would hand the operator-hidden model a fresh conversation, so a chat
-     whose model was hidden via HIDDEN_ENTITY_TAGS can't be duplicated
-     ([#9183](https://github.com/epam/ai-dial-chat/issues/9183)). */
+  /*
+   * A copy would hand the operator-hidden model a fresh conversation, so a chat
+   * whose model was hidden via HIDDEN_ENTITY_TAGS can't be duplicated
+   * ([#9183](https://github.com/epam/ai-dial-chat/issues/9183)).
+   */
   const conversationModelId =
     conversation?.assistantModelId || conversation?.model.id;
   const { viewer: customViewer, isResolving: isCustomViewerResolving } =
@@ -663,8 +665,10 @@ export const ConversationPage: FC<Props> = ({
           conversationIdsMatch(updatedId, conversationId));
       if (!isOpenConversation) return;
       try {
-        /* Reloaded in place: going through loadConversation would show the
-         * page's loading skeleton and remount the viewer iframe. */
+        /*
+         * Reloaded in place: going through loadConversation would show the
+         * page's loading skeleton and remount the viewer iframe.
+         */
         const reloaded = (await apiGetConversation(
           conversationId,
         )) as Conversation;

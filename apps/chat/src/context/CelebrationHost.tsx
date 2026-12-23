@@ -28,9 +28,11 @@ import { useAppConfig } from './AppConfigContext';
 import { useNotification } from './NotificationContext';
 import { useTheme } from './ThemeContext';
 
-/* Only compiled modules can load; configuration never becomes an import path.
-   A pack only replaces scenes of these events or, for an admitted external-only
-   event, goes through the fixed `packs` import inside `useCelebrationPacks`. */
+/*
+ * Only compiled modules can load; configuration never becomes an import path.
+ * A pack only replaces scenes of these events or, for an admitted external-only
+ * event, goes through the fixed `packs` import inside `useCelebrationPacks`.
+ */
 const EVENTS: Readonly<Record<string, CelebrationEventLoader>> = {
   halloween: () => import('@epam/ai-dial-celebrations/halloween'),
   'new-year': () => import('@epam/ai-dial-celebrations/new-year'),
@@ -50,9 +52,11 @@ const ANCHORS: CelebrationAnchors = {
 /* The host passes no `selection`, so every scene stays enabled. */
 const SELECTION_REVISION = 'none';
 
-/* Label ids are the key suffixes, so every existing key maps onto one label.
-   `{{phrase}}` is passed through untouched: i18next would otherwise blank the
-   missing variable before the library fills in the event's secret hint. */
+/*
+ * Label ids are the key suffixes, so every existing key maps onto one label.
+ * `{{phrase}}` is passed through untouched: i18next would otherwise blank the
+ * missing variable before the library fills in the event's secret hint.
+ */
 const PHRASE_PLACEHOLDER = { phrase: '{{phrase}}' };
 
 const toLabels = <Key extends string>(
@@ -82,9 +86,11 @@ export const CelebrationHost: FC<Props> = ({ children }) => {
   const { showSuccessNotification } = useNotification();
   const isMobile = useIsMobile();
   const { isEnabled } = useCelebrationPreference();
-  /* The operator picks the event; the user still has to opt in to see it.
-     The event also waits for the theme catalog, whose binding may pick a
-     different pack: resolving before it would fetch the default for nothing. */
+  /*
+   * The operator picks the event; the user still has to opt in to see it.
+   * The event also waits for the theme catalog, whose binding may pick a
+   * different pack: resolving before it would fetch the default for nothing.
+   */
   const activeEventId =
     !isThemeLoading &&
     isEnabled &&
@@ -95,11 +101,15 @@ export const CelebrationHost: FC<Props> = ({ children }) => {
   const delivery = config.celebrationDelivery;
   const language = i18n.resolvedLanguage ?? DEFAULT_LANGUAGE;
   const direction = i18n.dir(language);
-  /* The scheme comes from the theme model, so a custom dark theme picks dark
-     variants; variant choice does not depend on activation. */
+  /*
+   * The scheme comes from the theme model, so a custom dark theme picks dark
+   * variants; variant choice does not depend on activation.
+   */
   const colorScheme = toCelebrationColorScheme(themeColorScheme);
-  /* A theme binding is read only for an event that passed the gates; it can
-     choose a pack, never enable an event. */
+  /*
+   * A theme binding is read only for an event that passed the gates; it can
+   * choose a pack, never enable an event.
+   */
   const themePackRef = activeEventId
     ? themes?.find(({ id }) => id === currentTheme)?.celebrationPacks?.[
         activeEventId
@@ -132,9 +142,11 @@ export const CelebrationHost: FC<Props> = ({ children }) => {
     () => mergeCelebrationLabels(packs.labels, hostLabels),
     [packs.labels, hostLabels],
   );
-  /* Any change here cancels a playing scene and reloads the event, so the
-     next activation uses the current policy, pack, theme, direction and
-     layout. The language alone does not: it only re-translates the labels. */
+  /*
+   * Any change here cancels a playing scene and reloads the event, so the
+   * next activation uses the current policy, pack, theme, direction and
+   * layout. The language alone does not: it only re-translates the labels.
+   */
   const resetKey = [
     location.key,
     activeEventId ?? 'none',

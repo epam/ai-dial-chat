@@ -47,9 +47,11 @@ describe('UsageLimitBannerView', () => {
       const icon = banner.querySelector('svg');
       expect(icon?.classList.contains(iconClass)).toBe(true);
 
-      /* The kit variant tints the root, which the glyph inherits; the fill
-         stays on the neutral sunken layer through the banner class, whose
-         doubled selector outranks the kit's variant background utility. */
+      /*
+       * The kit variant tints the root, which the glyph inherits; the fill
+       * stays on the neutral sunken layer through the banner class, whose
+       * doubled selector outranks the kit's variant background utility.
+       */
       expect(banner.classList.contains(colorClass)).toBe(true);
       expect(banner.classList.contains(styles.banner)).toBe(true);
     },

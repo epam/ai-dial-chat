@@ -14,12 +14,14 @@ import type {
 } from '../../models/extensions-props';
 import styles from './ExtensionsSection.module.scss';
 
-/* Grid template shared by the table's header row and every service row so the
+/*
+ * Grid template shared by the table's header row and every service row so the
  * three columns stay aligned on desktop (the MODEL_LIMITS_GRID_COLUMNS
  * pattern). The action track is bounded rather than `auto` so it resolves to
  * the same width in the header (visually empty) as in the action rows —
  * otherwise the `fr` columns ahead of it get different free space per row and
- * the header text drifts off the cells it labels. */
+ * the header text drifts off the cells it labels.
+ */
 export const EXTENSIONS_GRID_COLUMNS =
   'desktop:grid-cols-[minmax(12rem,1.25fr)_minmax(0,1fr)_minmax(8rem,10rem)]';
 
@@ -80,10 +82,12 @@ export const ExtensionServiceRow: FC<ExtensionServiceRowProps> = ({
             textClassName={avatarInitialsClassName}
           />
           {isWarningVisible && (
-            /* The glyph is informational decoration: the connected state is
+            /*
+             * The glyph is informational decoration: the connected state is
              * carried by the row's action (the Log in button) or the
              * limited-access badge's own label text, never by color alone,
-             * so the glyph itself stays hidden from assistive tech. */
+             * so the glyph itself stays hidden from assistive tech.
+             */
             <span
               className={mergeClasses(
                 'absolute inset-e-[-10px] bottom-[-3px] flex',

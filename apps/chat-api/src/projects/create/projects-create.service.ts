@@ -42,12 +42,14 @@ export interface ProjectCreatePackage {
 
 const CSV_SNIFF_BYTES = 8192;
 
-/* Content signatures for the built-in types. Any other operator-configured
+/*
+ * Content signatures for the built-in types. Any other operator-configured
  * extension is checked by extension only. CSV has no magic number, so its
  * check only rejects binary content (a NUL byte in the first 8 KiB); any
  * text-like buffer passes. The project form applies the same rules when a
  * file is added (`findInvalidContentFiles` in
- * `libs/projects/src/utils/context-files.ts`); change both together. */
+ * `libs/projects/src/utils/context-files.ts`); change both together.
+ */
 const SIGNATURE_CHECKS: Record<string, (buffer: Buffer) => boolean> = {
   pdf: (buffer) => buffer.subarray(0, 5).toString('latin1') === '%PDF-',
   xlsx: (buffer) =>
@@ -171,8 +173,10 @@ export class ProjectsCreateService {
     formData.append(
       'file',
       new Blob([buffer], {
-        /* The part's own Content-Type is client-controlled, so an
-         * operator-added extension is stored as opaque bytes. */
+        /*
+         * The part's own Content-Type is client-controlled, so an
+         * operator-added extension is stored as opaque bytes.
+         */
         type: getContextFileContentType(fileName),
       }),
       `${PROJECT_CONTEXT_FOLDER}/${fileName}`,
