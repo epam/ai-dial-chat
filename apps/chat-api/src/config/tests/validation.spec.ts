@@ -650,6 +650,30 @@ describe('validate', () => {
     expect(config.CSP_ALLOW_STYLE_ATTRIBUTES).toBe(expected);
   });
 
+  it.each([
+    [undefined, true],
+    ['', true],
+    ['true', true],
+    [' TRUE ', true],
+    ['false', false],
+    ['False\r', false],
+  ])('parses CSP_IMG_SRC_ALLOW_HTTPS=%j as %s', (rawValue, expected) => {
+    const config = validate({
+      ...baseConfig,
+      ...(rawValue === undefined ? {} : { CSP_IMG_SRC_ALLOW_HTTPS: rawValue }),
+    });
+    expect(config.CSP_IMG_SRC_ALLOW_HTTPS).toBe(expected);
+  });
+
+  it.each(['0', 'no', 'off'])(
+    'rejects CSP_IMG_SRC_ALLOW_HTTPS=%j at boot',
+    (rawValue) => {
+      expect(() =>
+        validate({ ...baseConfig, CSP_IMG_SRC_ALLOW_HTTPS: rawValue }),
+      ).toThrow('Environment validation failed');
+    },
+  );
+
   it('defaults OVERLAY_SANDBOX_ENABLED to false when unset', () => {
     const config = validate({ ...baseConfig });
     expect(config.OVERLAY_SANDBOX_ENABLED).toBe(false);
