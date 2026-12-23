@@ -122,7 +122,7 @@ jobs:
     steps:
       - name: Calculate version
         id: semantic_versioning
-        uses: epam/ai-dial-ci/actions/semantic_versioning@6.0.1
+        uses: epam/ai-dial-ci/actions/semantic_versioning@6.1.0
         with:
           promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
 
