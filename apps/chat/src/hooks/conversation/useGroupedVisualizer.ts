@@ -52,9 +52,11 @@ export const useGroupedVisualizer = ({
    * `content` object on every parent render would still churn its props.
    */
   const groupedVisualizer = useMemo(() => {
-    /* Before the theme catalog arrives a custom theme's scheme is only
+    /*
+     * Before the theme catalog arrives a custom theme's scheme is only
      * guessed from its ID, and the frame reads its payload once, after the
-     * handshake, so it would keep the guess (as `CustomViewerFrame` avoids). */
+     * handshake, so it would keep the guess (as `CustomViewerFrame` avoids).
+     */
     if (isThemeLoading) return null;
 
     const entry = findVisualizerForApplication(
@@ -78,9 +80,11 @@ export const useGroupedVisualizer = ({
     );
     if (content == null) return null;
 
-    /* Derived from the full list rather than the partition's `unclaimed`, so a
+    /*
+     * Derived from the full list rather than the partition's `unclaimed`, so a
      * claimed attachment the host could not resolve a URL for falls back to an
-     * ordinary tile instead of disappearing from the message entirely. */
+     * ordinary tile instead of disappearing from the message entirely.
+     */
     const resolvedSet = new Set(resolved);
 
     return {
@@ -88,10 +92,12 @@ export const useGroupedVisualizer = ({
       unclaimed: nonReferenceDisplayAttachments.filter(
         (attachment) => !resolvedSet.has(attachment),
       ),
-      /* The registry carries both heights; picking between them is the host's
+      /*
+       * The registry carries both heights; picking between them is the host's
        * job, so the lib never reads a breakpoint. A mobile viewport prefers
        * `mobileHeight` but falls back to `height` when the entry declares
-       * only the desktop one. */
+       * only the desktop one.
+       */
       height:
         (isMobile ? (entry.mobileHeight ?? entry.height) : entry.height) ??
         DEFAULT_VISUALIZER_HEIGHT,
@@ -109,13 +115,17 @@ export const useGroupedVisualizer = ({
     isImageAllowed,
   ]);
 
-  /* Claimed attachments are rendered by the visualizer, so they must not also
-   * appear as tray tiles. */
+  /*
+   * Claimed attachments are rendered by the visualizer, so they must not also
+   * appear as tray tiles.
+   */
   const bubbleAttachments =
     groupedVisualizer?.unclaimed ?? nonReferenceDisplayAttachments;
 
-  /* Opens the canvas with the very object the inline frame was given, so
-   * expanding never rebuilds the grouped payload. */
+  /*
+   * Opens the canvas with the very object the inline frame was given, so
+   * expanding never rebuilds the grouped payload.
+   */
   const handleExpandGroupedVisualizer = useCallback(() => {
     if (groupedVisualizer == null) return;
     const panelTitle = groupedVisualizer.content.visualizerName.trim();

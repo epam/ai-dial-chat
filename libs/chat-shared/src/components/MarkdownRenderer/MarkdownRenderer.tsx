@@ -300,11 +300,15 @@ const sanitizeRehypePlugin: NonNullable<Options['rehypePlugins']>[number] = [
        * DOM clobbering — `data-*` attributes are exempt.
        */
       cit: ['dataId'],
-      /* No `srcSet`: react-markdown's URL transform never visits it, so a
-         raw-HTML `<picture><source srcset>` would bypass the image policy. */
+      /*
+       * No `srcSet`: react-markdown's URL transform never visits it, so a
+       * raw-HTML `<picture><source srcset>` would bypass the image policy.
+       */
       source: [],
-      /* Only KaTeX's own wrapper classes — a class from raw model HTML is
-           still dropped. `katex` is what marks a formula for MarkdownMathBlock. */
+      /*
+       * Only KaTeX's own wrapper classes — a class from raw model HTML is
+       *   still dropped. `katex` is what marks a formula for MarkdownMathBlock.
+       */
       span: [
         ...(defaultSchema.attributes?.span ?? []),
         ['className', 'katex', 'katex-error'],
@@ -500,17 +504,21 @@ const buildMarkdownComponents = (
   h6: ({ children }) => (
     <h6 className={mergeClasses(styles.h6, cn.h6)}>{children}</h6>
   ),
-  /* `break-words` is structural rather than typographic: an unbreakable token
+  /*
+   * `break-words` is structural rather than typographic: an unbreakable token
    * (typically a long URL) would otherwise overflow its container and get
-   * clipped by any ancestor that hides overflow, e.g. a line-clamped quote. */
+   * clipped by any ancestor that hides overflow, e.g. a line-clamped quote.
+   */
   p: ({ children }) => (
     <p className={mergeClasses('wrap-break-word', cn.p)}>{children}</p>
   ),
-  /* An `outside` marker is painted in the list's start padding, so that padding
-     has to be wide enough for the widest marker or the marker overflows and is
-     cut off by whichever ancestor scrolls or hides overflow — at 14px a
-     two-digit `17.` already did. `2em` tracks the element's own font size and
-     holds a three-digit marker; `ul` matches it so mixed lists stay aligned. */
+  /*
+   * An `outside` marker is painted in the list's start padding, so that padding
+   * has to be wide enough for the widest marker or the marker overflows and is
+   * cut off by whichever ancestor scrolls or hides overflow — at 14px a
+   * two-digit `17.` already did. `2em` tracks the element's own font size and
+   * holds a three-digit marker; `ul` matches it so mixed lists stay aligned.
+   */
   ul: ({ children }) => (
     <ul className={mergeClasses('list-disc ps-[2em]', cn.ul)}>{children}</ul>
   ),
@@ -571,9 +579,11 @@ const buildMarkdownComponents = (
       {children}
     </blockquote>
   ),
-  /* `composeUrlTransform` has already blanked a blocked `src`. An empty `src`
-     the policy did not blank (`![x]()`, a `data:` URL) renders as a plain
-     `img` without `src`, which shows its alt text and fetches nothing. */
+  /*
+   * `composeUrlTransform` has already blanked a blocked `src`. An empty `src`
+   * the policy did not blank (`![x]()`, a `data:` URL) renders as a plain
+   * `img` without `src`, which shows its alt text and fetches nothing.
+   */
   img: ({ node, src, alt, ...props }) => {
     if (src) return <img src={src} alt={alt} {...props} />;
     if (node != null && policyBlockedImageNodes.has(node)) {
@@ -832,8 +842,10 @@ export const MarkdownRenderer: FC<MarkdownRendererProps> = memo(
       return <ThinkingShimmer label={thinkingLabel} colors={colors} />;
     }
 
-    /* Inherited by every element, so long unbreakable tokens (e.g. URLs) wrap
-     * instead of widening the message and causing a horizontal scrollbar. */
+    /*
+     * Inherited by every element, so long unbreakable tokens (e.g. URLs) wrap
+     * instead of widening the message and causing a horizontal scrollbar.
+     */
     return (
       <div
         style={cssVars}

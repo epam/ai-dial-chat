@@ -228,7 +228,7 @@ export const ConversationsProvider = ({
 
   useEffect(() => {
     overlay?.notifyConversationsUpdated();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- notifies when the list changes, not when the overlay object does
   }, [conversations]);
 
   useLayoutEffect(() => {
@@ -299,8 +299,10 @@ export const ConversationsProvider = ({
         conversationIdsMatch(item.id, id),
       );
       if (target) rememberTitle(target.id, title);
-      /* Returning `prev` on a no-op lets React bail out — every conversation
-       load calls this, usually with the title the list already has. */
+      /*
+       * Returning `prev` on a no-op lets React bail out — every conversation
+       * load calls this, usually with the title the list already has.
+       */
       setConversations((prev) => {
         const index = prev.findIndex((item) =>
           conversationIdsMatch(item.id, id),
@@ -319,8 +321,10 @@ export const ConversationsProvider = ({
   );
 
   const bumpConversationActivity = useCallback((id: string) => {
-    /* Read the clock outside the updater so it stays a pure reducer — React
-       may invoke it more than once for a single call. */
+    /*
+     * Read the clock outside the updater so it stays a pure reducer — React
+     * may invoke it more than once for a single call.
+     */
     const bumpedAt = Date.now();
 
     setConversations((prev) => {
@@ -412,9 +416,11 @@ export const ConversationsProvider = ({
 
               if (event?.action !== 'UPDATE') continue;
 
-              /* Only events for the watched resource qualify. The bucket is not
+              /*
+               * Only events for the watched resource qualify. The bucket is not
                * compared: a shared conversation resolves to its owner's bucket
-               * server-side, so the path after the bucket is what identifies it. */
+               * server-side, so the path after the bucket is what identifies it.
+               */
               const eventPath = event.url
                 ? safeDecodeURIComponent(event.url)
                 : undefined;
@@ -423,10 +429,12 @@ export const ConversationsProvider = ({
               }
 
               try {
-                /* `getConversation` needs the full bucket-qualified path;
+                /*
+                 * `getConversation` needs the full bucket-qualified path;
                  * `conversationPath` (stripped for `watchConversation`,
                  * which re-qualifies server-side) would break any deployment
-                 * id containing a slash, e.g. `applications/{bucket}/{app}`. */
+                 * id containing a slash, e.g. `applications/{bucket}/{app}`.
+                 */
                 const conversation = (await getConversation(
                   fullConversationId,
                 )) as ConversationResponseDto;
@@ -465,8 +473,10 @@ export const ConversationsProvider = ({
                     }
                     onUpdated(nextName);
                   }
-                  /* Closes the SSE connection; releasing the reader alone
-                   * would leave the request open until the timeout. */
+                  /*
+                   * Closes the SSE connection; releasing the reader alone
+                   * would leave the request open until the timeout.
+                   */
                   controller.abort();
                   return;
                 }
@@ -563,9 +573,11 @@ export const ConversationsProvider = ({
     const currentViewedIds = viewedIdsRef.current;
     const key = toPanelConversationId(target.id);
     if (!currentViewedIds) return;
-    /* Viewed state is monotonic only for scheduled runs. A regular chat turns
-       unread again after its next answer, so a local view must not be
-       remembered across list snapshots. */
+    /*
+     * Viewed state is monotonic only for scheduled runs. A regular chat turns
+     * unread again after its next answer, so a local view must not be
+     * remembered across list snapshots.
+     */
     if (isScheduled) {
       if (currentViewedIds.has(key)) return;
       currentViewedIds.add(key);
@@ -578,8 +590,10 @@ export const ConversationsProvider = ({
     const previousWrite = viewedWriteQueueRef.current;
     const unreadEpoch = unreadEpochRef.current;
     const epochAtCall = unreadEpoch.get(key) ?? 0;
-    /* The backend updates one viewed-ids file. Serialize rapid navigation
-       within this provider so two read/modify/write requests cannot lose ids. */
+    /*
+     * The backend updates one viewed-ids file. Serialize rapid navigation
+     * within this provider so two read/modify/write requests cannot lose ids.
+     */
     const persist = async () => {
       if (previousWrite) await previousWrite;
       if (viewedIdsRef.current !== currentViewedIds) return;
@@ -592,8 +606,10 @@ export const ConversationsProvider = ({
         await apiMarkConversationViewed(conversationPath);
       } catch {
         if (viewedIdsRef.current !== currentViewedIds) return;
-        /* A regular chat stays read locally: the server still lists it as
-           unread, so the next list refresh retries once, with no retry loop. */
+        /*
+         * A regular chat stays read locally: the server still lists it as
+         * unread, so the next list refresh retries once, with no retry loop.
+         */
         if (!isScheduled) return;
         currentViewedIds.delete(key);
         setConversations((prev) =>
@@ -649,8 +665,10 @@ export const ConversationsProvider = ({
           if (scope === viewedIdsRef.current) {
             deletedItems.forEach((item) => restoreTitle(item.id, item.title));
             setConversations((current) => {
-              /* Restore only the removed rows. Other rows may have been
-                 renamed, pinned or enriched while the request was pending. */
+              /*
+               * Restore only the removed rows. Other rows may have been
+               * renamed, pinned or enriched while the request was pending.
+               */
               const restored = [...current];
               for (const item of deletedItems) {
                 if (restored.some(({ id: currentId }) => currentId === item.id))

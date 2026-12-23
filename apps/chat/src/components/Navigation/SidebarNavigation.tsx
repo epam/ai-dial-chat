@@ -102,9 +102,11 @@ const SidebarNavigation: FC<Props> = ({
     onOpenSettings: handleOpenSettings,
   });
 
-  /* While a builder is dirty, Log out asks about the unsaved edits instead of
-     the "Log out?" confirmation, and Discard changes signs out directly: one
-     dialog for one click. */
+  /*
+   * While a builder is dirty, Log out asks about the unsaved edits instead of
+   * the "Log out?" confirmation, and Discard changes signs out directly: one
+   * dialog for one click.
+   */
   const handleLogout = useCallback(() => {
     if (hasUnsavedChanges) {
       requestDiscard(performLogout);
@@ -121,8 +123,10 @@ const SidebarNavigation: FC<Props> = ({
     if (isMobile && isOpen) onClose?.();
   }, [pathname, isMobile, isOpen, onClose]);
 
-  /* A link to the page already on screen changes no route, so the effect
-     above never fires: the click itself ends the drawer. */
+  /*
+   * A link to the page already on screen changes no route, so the effect
+   * above never fires: the click itself ends the drawer.
+   */
   const handleLinkClick = useCallback(() => {
     if (isMobile && isOpen) onClose?.();
   }, [isMobile, isOpen, onClose]);

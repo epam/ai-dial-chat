@@ -99,8 +99,10 @@ export const sendCelebrationResponse = async (
     request.headers['accept-encoding'],
     mediaType,
   );
-  /* Compressed before any header is set, so a failure leaves the error
-   * response free of this body's headers. */
+  /*
+   * Compressed before any header is set, so a failure leaves the error
+   * response free of this body's headers.
+   */
   const payload = encoding ? await encode(encoding) : body;
   setResponseHeader(response, 'Content-Type', contentType(mediaType));
   setResponseHeader(response, 'Cache-Control', cacheControl);

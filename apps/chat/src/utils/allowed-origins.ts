@@ -26,8 +26,10 @@ export const normalizeAllowedOrigins = (origins: readonly string[]): string[] =>
     }
   });
 
-/* One HTTP(S) origin, optionally with a single leading wildcard label and a
- * port; no credentials, path, query or fragment. */
+/*
+ * One HTTP(S) origin, optionally with a single leading wildcard label and a
+ * port; no credentials, path, query or fragment.
+ */
 const STRICT_ORIGIN_PATTERN =
   /^https?:\/\/(?:\*\.)?[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*(?::\d+)?$/;
 
@@ -36,8 +38,10 @@ const isStrictOriginEntry = (entry: unknown): entry is string => {
     return false;
   }
   try {
-    /* Port bounds are the URL parser's job; a path never reaches it because
-     * the pattern already rejected it, so nothing is discarded silently. */
+    /*
+     * Port bounds are the URL parser's job; a path never reaches it because
+     * the pattern already rejected it, so nothing is discarded silently.
+     */
     new URL(entry.replace('://*.', '://'));
     return true;
   } catch {

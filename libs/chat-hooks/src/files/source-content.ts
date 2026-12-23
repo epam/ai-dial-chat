@@ -1,8 +1,12 @@
-/** Pure source classification. Keep MIME values aligned with attachment-canvas
- * without importing its renderer dependency graph into this entry point. */
+/**
+ * Pure source classification. Keep MIME values aligned with attachment-canvas
+ * without importing its renderer dependency graph into this entry point.
+ */
 
-/* This entry point stays free of peer dependencies. Match the image
- * extensions supported by chat-shared's inferMimeTypeFromPath. */
+/*
+ * This entry point stays free of peer dependencies. Match the image
+ * extensions supported by chat-shared's inferMimeTypeFromPath.
+ */
 const IMAGE_MIME_TYPE_BY_EXTENSION = new Map([
   ['jpg', 'image/jpeg'],
   ['jpeg', 'image/jpeg'],
@@ -102,16 +106,20 @@ export const getUrlFileName = (url: string): string => {
   try {
     path = new URL(url).pathname;
   } catch {
-    /* A relative DIAL resource path has no base to resolve against, so the
-     * query and hash are stripped by hand instead. */
+    /*
+     * A relative DIAL resource path has no base to resolve against, so the
+     * query and hash are stripped by hand instead.
+     */
     path = stripUrlQueryAndFragment(url);
   }
   const segment = path.split('/').filter(Boolean).pop() ?? '';
   try {
     return decodeURIComponent(segment);
   } catch {
-    /* Malformed percent escape — the raw segment still works for extension
-     * matching. */
+    /*
+     * Malformed percent escape — the raw segment still works for extension
+     * matching.
+     */
     return segment;
   }
 };

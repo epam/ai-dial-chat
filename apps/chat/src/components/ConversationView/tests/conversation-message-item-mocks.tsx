@@ -76,9 +76,11 @@ export const resetCapturedMessageItemProps = (): void => {
   Object.assign(mockThemeState, DEFAULT_THEME_STATE);
 };
 
-/* The real connector mounts an iframe and subscribes to window messages; the
+/*
+ * The real connector mounts an iframe and subscribes to window messages; the
  * handshake never settles in jsdom, so the inline frame would sit in its
- * loading state. Only the surface around it is under test here. */
+ * loading state. Only the surface around it is under test here.
+ */
 export const visualizerSubscriptions = new Map<
   string,
   (payload: unknown) => void
@@ -174,9 +176,11 @@ export const mockVisualizerConnector = async (
   }),
 });
 
-/* `AttachmentType` and `RequestStatus` are read through a dynamic import
+/*
+ * `AttachmentType` and `RequestStatus` are read through a dynamic import
  * inside the factory: a static import of `@epam/ai-dial-chat-shared` here
- * would load a module the specs mock while this module is being built. */
+ * would load a module the specs mock while this module is being built.
+ */
 export const mockConversationStages = async () => {
   const { AttachmentType, RequestStatus } =
     await import('@epam/ai-dial-chat-shared');

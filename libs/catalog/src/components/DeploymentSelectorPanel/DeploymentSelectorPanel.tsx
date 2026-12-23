@@ -127,8 +127,10 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
             pinnedItem,
             ...favorites.filter((item) => item.id !== pinnedItem.id),
           ];
-    /* Entities tagged with an operator HIDDEN_ENTITY_TAGS tag stay out of the
-       picker the same way the Catalog drops them. */
+    /*
+     * Entities tagged with an operator HIDDEN_ENTITY_TAGS tag stay out of the
+     * picker the same way the Catalog drops them.
+     */
     return items.filter((item) => !item.isHidden && isSelectableItem(item));
   }, [favorites, pinnedItem, isSelectableItem]);
 
@@ -202,10 +204,12 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
   const listScrollRef = useRef<HTMLDivElement>(null);
   const hasScrolledToSelectionRef = useRef(false);
 
-  /* Scoped to the list: `scrollIntoView` would also scroll the mobile bottom
-     sheet's backdrop while the sheet is still sliding up, so the sheet jumps
-     past its resting place and snaps back. Runs once, when the rows first
-     render: a panel opened while loading has no selected row until then. */
+  /*
+   * Scoped to the list: `scrollIntoView` would also scroll the mobile bottom
+   * sheet's backdrop while the sheet is still sliding up, so the sheet jumps
+   * past its resting place and snaps back. Runs once, when the rows first
+   * render: a panel opened while loading has no selected row until then.
+   */
   useEffect(() => {
     if (hasScrolledToSelectionRef.current || !loading.showContent) return;
     hasScrolledToSelectionRef.current = true;
@@ -308,9 +312,11 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
   ): ReactNode => {
     const isSelected = item.id === selectedId;
     const isFavoriteRow = favoriteIds.has(item.id);
-    /* An existing chat can still point at a deployment the operator has since
-       hidden via HIDDEN_ENTITY_TAGS. It stays visible as the current choice but
-       can't be re-picked or starred. */
+    /*
+     * An existing chat can still point at a deployment the operator has since
+     * hidden via HIDDEN_ENTITY_TAGS. It stays visible as the current choice but
+     * can't be re-picked or starred.
+     */
     const isUnavailable = !!item.isHidden;
     const hasStar =
       !isUnavailable && (canFavoritePinnedItem || item.id !== pinnedItem?.id);

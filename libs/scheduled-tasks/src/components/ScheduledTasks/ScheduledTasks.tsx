@@ -60,9 +60,11 @@ const getStatusMessage = (
   return hasSearchQuery ? labels.noResultsLabel : labels.emptyStateLabel;
 };
 
-/* IntersectionObserver against a non-document scroll root is unreliable, so
+/*
+ * IntersectionObserver against a non-document scroll root is unreliable, so
  * a plain scroll listener on the nearest scrollable ancestor is used instead
- * (same approach as libs/catalog/src/components/ListView/ListView.tsx). */
+ * (same approach as libs/catalog/src/components/ListView/ListView.tsx).
+ */
 const findScrollParent = (el: Element | null): Element | null => {
   if (!el || el === document.body) return null;
   const { overflow, overflowY } = getComputedStyle(el);
@@ -331,12 +333,14 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
 
           {onCreateClick != null && (
             <PrimaryButton
-              /* The kit wraps `label` in its own span (carrying `textClassName`)
+              /*
+               * The kit wraps `label` in its own span (carrying `textClassName`)
                * that stays a flex item even when its content is hidden — the gap
                * then pushes the icon off-center. Hiding the wrapper span itself
                * below the desktop breakpoint removes the flex item entirely, so
                * the plus icon alone carries the action, centered. `aria-label`
-               * keeps the accessible name stable at every width. */
+               * keeps the accessible name stable at every width.
+               */
               label={labels.createButtonLabel}
               textClassName={styles.createButtonLabel}
               aria-label={labels.createButtonLabel}
@@ -367,10 +371,12 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
             />
           </div>
           {labels.sortOptions.length > 0 && (
-            /* While the search is focused at phone widths (<768px, see
+            /*
+             * While the search is focused at phone widths (<768px, see
              * `.sortControlHidden`) the sort control is hidden and the search
              * (flex-1) expands to the full row; from 768px up both controls
-             * stay visible regardless of focus. */
+             * stay visible regardless of focus.
+             */
             <div
               ref={sortControlRef}
               className={mergeClasses(
@@ -392,10 +398,12 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
         </div>
 
         {banner != null && typeof banner !== 'boolean' && (
-          /* The banner shares the card grid's width cap and centering so the
+          /*
+           * The banner shares the card grid's width cap and centering so the
            * two align horizontally — without this cap the banner renders wider
            * than the cards below it. Nullish or boolean banners add no empty
-           * flex child (and no gap row) between toolbar and content. */
+           * flex child (and no gap row) between toolbar and content.
+           */
           <div
             className="mx-auto w-full min-w-0"
             style={{

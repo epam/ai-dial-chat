@@ -183,14 +183,18 @@ describe('static assets serving', () => {
     },
   );
 
-  it.each([CspMode.Enforce, CspMode.ReportOnly])(
-    'limits images to self, data, blob and the configured origins in every HTML policy in %s mode',
-    async (mode) => {
+  it.each(
+    [CspMode.Enforce, CspMode.ReportOnly].flatMap((mode) => [
+      { mode, origins: [] },
+      {
+        mode,
+        origins: ['https://img.example.com', 'https://avatars.example.com'],
+      },
+    ]),
+  )(
+    'limits img-src in every HTML policy in $mode mode with origins $origins',
+    async ({ mode, origins }) => {
       await app.close();
-      const origins = [
-        'https://img.example.com',
-        'https://avatars.example.com',
-      ];
       app = await createStaticTestApp(
         staticRoot,
         overlaySandboxRoot,
@@ -214,7 +218,7 @@ describe('static assets serving', () => {
         for (const policy of policies) {
           const directives = policy.split(';');
           expect(directives).toContain(
-            `img-src 'self' data: blob: ${origins.join(' ')}`,
+            ["img-src 'self' data: blob:", ...origins].join(' '),
           );
           expect(policy).not.toContain('https:;');
           expect(directives).toContain("connect-src 'self' blob:");
@@ -223,14 +227,6 @@ describe('static assets serving', () => {
       }
     },
   );
-
-  it('sends no blanket HTTPS image source when no origins are configured', async () => {
-    const response = await request(app.getHttpServer()).get('/').expect(200);
-
-    expect(response.headers['content-security-policy'].split(';')).toContain(
-      "img-src 'self' data: blob:",
-    );
-  });
 
   it('keeps external connections blocked when no origins are configured', async () => {
     const response = await request(app.getHttpServer()).get('/').expect(200);
@@ -395,6 +391,37 @@ describe('static assets serving', () => {
       .expect(404);
 
     expect(response.text).not.toBe(CHAT_INDEX_HTML);
+  });
+
+  it.each(['/crossdomain.xml', '/robots.txt', '/sitemap.xml', '/a/b/file.pdf'])(
+    'returns 404 instead of index.html for the missing file %s without an HTML Accept',
+    async (path) => {
+      const response = await request(app.getHttpServer())
+        .get(path)
+        .set('Accept', '*/*')
+        .expect(404);
+
+      expect(response.text).not.toBe(CHAT_INDEX_HTML);
+    },
+  );
+
+  it('keeps the SPA fallback for a browser navigation to a path with a dot', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/conversations/report.v2')
+      .set(
+        'Accept',
+        'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      )
+      .expect(200);
+
+    expect(response.text).toContain('<html');
+  });
+
+  it('keeps the SPA fallback for a client-side route without an extension', async () => {
+    await request(app.getHttpServer())
+      .get('/conversations/thread-1')
+      .set('Accept', '*/*')
+      .expect(200);
   });
 
   it('returns 404 instead of the sandbox index.html for a missing overlay sandbox asset', async () => {

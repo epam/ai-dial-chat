@@ -88,8 +88,10 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
   isLoading = false,
 }) => {
   const headingId = useId();
-  /* Without an empty-state label the section disappears for an empty list, so
-     whether it exists is unknown until the budgets load. */
+  /*
+   * Without an empty-state label the section disappears for an empty list, so
+   * whether it exists is unknown until the budgets load.
+   */
   const isSectionCertain = labels.emptyStateLabel != null;
   const {
     showPlaceholder,
@@ -109,10 +111,12 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
     coverageClassName = 'dial-small-text',
   } = typography ?? {};
 
-  /* Until then the heading, description and notice would announce budgets the
-     user may not have, so they keep their space but are neither drawn nor
-     exposed to assistive technology, and fade in with the budgets; nothing
-     below them moves when they appear. */
+  /*
+   * Until then the heading, description and notice would announce budgets the
+   * user may not have, so they keep their space but are neither drawn nor
+   * exposed to assistive technology, and fade in with the budgets; nothing
+   * below them moves when they appear.
+   */
   const isIntroHeld = !isSectionCertain && !showContent;
 
   if (showContent && budgets.length === 0 && !isSectionCertain) {
@@ -174,9 +178,11 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
           fades out over them; it is `relative` and has no padding of its own. */}
       <div className="relative">
         {showPlaceholder && (
-          /* One placeholder budget, laid out like `BudgetGroup`. The equal
-           negative margin and padding leave room for the cards' shadow inside
-           the clipping shimmer without changing the layout. */
+          /*
+           * One placeholder budget, laid out like `BudgetGroup`. The equal
+           * negative margin and padding leave room for the cards' shadow inside
+           * the clipping shimmer without changing the layout.
+           */
           <SkeletonShimmer
             label={
               showSkeleton

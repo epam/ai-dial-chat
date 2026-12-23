@@ -84,8 +84,10 @@ export const AuthSection: FC<AuthSectionProps> = ({
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const isControlsDisabled = auth.isLoggedIn || isSaving || isAuthBusy;
-  /* The saved secret's hint stands in for the secret only while editing a
-   * saved toolset and before the user types a replacement. */
+  /*
+   * The saved secret's hint stands in for the secret only while editing a
+   * saved toolset and before the user types a replacement.
+   */
   const savedClientSecretHint =
     isEditMode && auth.clientSecretHint && !auth.clientSecret
       ? auth.clientSecretHint

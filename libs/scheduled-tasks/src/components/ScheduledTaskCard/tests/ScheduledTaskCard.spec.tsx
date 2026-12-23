@@ -174,8 +174,10 @@ describe('ScheduledTaskCard', () => {
     expect(screen.getByText('a'.repeat(600)).className).toContain(
       'line-clamp-3',
     );
-    /* A flex-grown box is taller than its clamped lines, and the lines past
-     * the ellipsis would show through — the clamp needs the auto height. */
+    /*
+     * A flex-grown box is taller than its clamped lines, and the lines past
+     * the ellipsis would show through — the clamp needs the auto height.
+     */
     expect(screen.getByText('a'.repeat(600)).className).not.toContain('flex-1');
   });
 
@@ -215,11 +217,13 @@ describe('ScheduledTaskCard', () => {
       />,
     );
 
-    /* The preview is the raw textarea description — preserved blank lines
+    /*
+     * The preview is the raw textarea description — preserved blank lines
      * would spend the clamp budget before any text (unlike the detail
      * view, which pre-wraps the full description). getByText matches
      * against the whitespace-collapsed text — the same collapse the card
-     * applies without pre-wrap. */
+     * applies without pre-wrap.
+     */
     const description = screen.getByText('Summarize the daily inbox by sender');
     expect(description.className).not.toContain('whitespace-pre-wrap');
   });
@@ -344,8 +348,10 @@ describe('ScheduledTaskCard — completed state', () => {
     );
 
     expect(screen.getByText('Completed')).toBeTruthy();
-    // the badge shape, not the rounded-lg schedule pill — catches a status
-    // that resolves to undefined and silently falls into the pill branch
+    /*
+     * the badge shape, not the rounded-lg schedule pill — catches a status
+     * that resolves to undefined and silently falls into the pill branch
+     */
     expect(screen.getByText('Completed').className).toContain('rounded-full');
     expect(screen.queryByText('Paused')).toBeNull();
     expect(screen.queryByText('Every Monday 12:00')).toBeNull();

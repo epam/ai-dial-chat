@@ -209,8 +209,10 @@ export class ManagedRuntimeService
     try {
       applied = this.applyToStore(store, result);
     } catch (error) {
-      /* A candidate that breaks acceptance itself is rejected like any other
-       * malformed body; the previous snapshot stays. */
+      /*
+       * A candidate that breaks acceptance itself is rejected like any other
+       * malformed body; the previous snapshot stays.
+       */
       store.recordFailure();
       applied = this.rejected(ManagedRejectionReason.Malformed);
       this.logger.error(

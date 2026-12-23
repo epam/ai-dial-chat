@@ -59,8 +59,10 @@ export const useConversationDeploymentState = ({
    */
   const isSelectedModelHidden = !!selectedDeployment?.isHidden;
 
-  /* Exactly one usage surface is composed: the dial when the flag is on,
-   otherwise the banner above the input. */
+  /*
+   * Exactly one usage surface is composed: the dial when the flag is on,
+   * otherwise the banner above the input.
+   */
   const usageDeploymentId =
     selectedDeployment?.id ?? activeDeploymentId ?? undefined;
 

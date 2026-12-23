@@ -87,8 +87,10 @@ export interface ClientConfigMapping {
   ) => void;
 }
 
-/* Ties each entry to one field so the compiler checks the converter's return
- * type against that field's DTO type without a cast. */
+/*
+ * Ties each entry to one field so the compiler checks the converter's return
+ * type against that field's DTO type without a cast.
+ */
 const defineMapping = <K extends keyof MappedClientConfig>(
   field: K,
   convert: (input: ClientConfigMappingInput) => MappedClientConfig[K],
@@ -99,8 +101,10 @@ const defineMapping = <K extends keyof MappedClientConfig>(
   },
 });
 
-/* The four ui.celebrationDelivery.* keys build one response object; each
- * entry replaces only its own part, so key order does not matter. */
+/*
+ * The four ui.celebrationDelivery.* keys build one response object; each
+ * entry replaces only its own part, so key order does not matter.
+ */
 const defineCelebrationDeliveryMapping = <
   K extends keyof CelebrationDeliveryDto,
 >(
@@ -132,9 +136,11 @@ const toExternalScenes = (value: unknown): CelebrationExternalSceneDto[] =>
 const toNullableString = (value: unknown): string | null =>
   typeof value === 'string' ? value : null;
 
-/* The provider already validated every entry, so this only has to reject the
+/*
+ * The provider already validated every entry, so this only has to reject the
  * shapes that are not a registry at all — an array included, since
- * `typeof [] === 'object'`. */
+ * `typeof [] === 'object'`.
+ */
 const isApplicationVisualizerRegistry = (
   value: unknown,
 ): value is Record<string, ApplicationVisualizerDto> =>
@@ -146,18 +152,22 @@ const isPositiveNumber = (value: unknown): value is number =>
 const isCustomVariables = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/* The `launchpad` object version that carries `accountMenu` (the frontend
- * parser accepts nothing else). */
+/*
+ * The `launchpad` object version that carries `accountMenu` (the frontend
+ * parser accepts nothing else).
+ */
 const ACCOUNT_MENU_CONTRACT_VERSION = 1;
 
 type AccountMenuPart = 'applications' | 'resources';
 
-/* The managed accountMenu.* lists build `customVariables.launchpad.accountMenu`,
+/*
+ * The managed accountMenu.* lists build `customVariables.launchpad.accountMenu`,
  * the object the frontend reads. Each entry owns one list and never replaces a
  * list the environment already supplies, and never touches any other key. The
  * entries must follow the `customVariables` entry in the table. Nothing is
  * validated here: Config Studio checks the payload and the frontend parser
- * drops an invalid entry. */
+ * drops an invalid entry.
+ */
 const defineAccountMenuMapping = (
   part: AccountMenuPart,
   key: string,
@@ -218,8 +228,10 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
   new Map<string, ClientConfigMapping>([
     [
       'ui.activeEventId',
-      /* `none` means off from every source. The provider returns an explicit
-       * UI_EVENT=none unchanged, so it still wins over a published event. */
+      /*
+       * `none` means off from every source. The provider returns an explicit
+       * UI_EVENT=none unchanged, so it still wins over a published event.
+       */
       defineMapping('activeEventId', ({ resolved }) => {
         const eventId = toNullableString(resolved);
         return eventId === CELEBRATION_EVENT_NONE ? null : eventId;
@@ -310,8 +322,10 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
     ],
     [
       'announcement.title',
-      /* Plain text by contract: never sanitized, never parsed as markup, so
-       * an operator writing "<b>" sees those characters in the banner. */
+      /*
+       * Plain text by contract: never sanitized, never parsed as markup, so
+       * an operator writing "<b>" sees those characters in the banner.
+       */
       defineMapping('announcementTitle', ({ resolved }) =>
         toNullableText(resolved),
       ),

@@ -60,8 +60,10 @@ export const ConversationInput: FC<ConversationInputProps> = ({
         </div>
       )}
       {belowWelcomeSlot != null && (
-        /* `empty:hidden` drops the flex gap when the slot renders nothing,
-           e.g. a starters component with no starters. */
+        /*
+         * `empty:hidden` drops the flex gap when the slot renders nothing,
+         * e.g. a starters component with no starters.
+         */
         <div className="flex w-full max-w-[700px] flex-col items-center empty:hidden">
           {belowWelcomeSlot}
         </div>
@@ -69,8 +71,10 @@ export const ConversationInput: FC<ConversationInputProps> = ({
       <div
         className={mergeClasses(
           'relative w-full',
-          /* Narrower composer on the welcome screen only; the active-chat
-           * input keeps the 748px width shared with `Input`/`VoiceBar`. */
+          /*
+           * Narrower composer on the welcome screen only; the active-chat
+           * input keeps the 748px width shared with `Input`/`VoiceBar`.
+           */
           welcomeText ? 'max-w-[700px]' : 'max-w-[748px]',
         )}
       >

@@ -1,10 +1,12 @@
-// Tests the agent-config validator against fixtures that are intentionally
-// broken in exactly one way each, proving the gate actually rejects them (and
-// accepts a clean file). Fixtures are written to a throwaway temp dir under
-// scripts/ at runtime (not committed); that dir is matched by .prettierignore
-// so the validator only exercises the specific structural check under test —
-// prettier formatting never fires on a deliberately-malformed fixture.
-// Run: npm run validate:agent-docs:test
+/*
+ * Tests the agent-config validator against fixtures that are intentionally
+ * broken in exactly one way each, proving the gate actually rejects them (and
+ * accepts a clean file). Fixtures are written to a throwaway temp dir under
+ * scripts/ at runtime (not committed); that dir is matched by .prettierignore
+ * so the validator only exercises the specific structural check under test —
+ * prettier formatting never fires on a deliberately-malformed fixture.
+ * Run: npm run validate:agent-docs:test
+ */
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,9 +19,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = dirname(here);
 const script = join(here, 'validate-agent-docs.mjs');
 
-// Each fixture is one intentionally-broken (or clean) config file, keyed by the
-// relative path the validator keys its checks off (`.claude/skills/.../SKILL.md`,
-// `.mcp.json`, etc.). U+200B is the zero-width space the hidden-char check flags.
+/*
+ * Each fixture is one intentionally-broken (or clean) config file, keyed by the
+ * relative path the validator keys its checks off (`.claude/skills/.../SKILL.md`,
+ * `.mcp.json`, etc.). U+200B is the zero-width space the hidden-char check flags.
+ */
 const FIXTURES = {
   'broken/.claude/skills/bad-yaml/SKILL.md':
     '---\nname: bad-yaml\ndescription: "open quote\nbroken: [unclosed\n---\n\nBody.\n',
@@ -47,9 +51,11 @@ const FIXTURES = {
     "---\npaths:\n  - 'apps/**/*.ts'\napplyTo: '**'\n---\n\n# Rule\n",
   'broken/.claude/rules/brace-paths.md':
     "---\npaths:\n  - 'apps/**/*.{ts,tsx}'\napplyTo: 'apps/**/*.ts,apps/**/*.tsx'\n---\n\n# Rule\n",
-  // A Claude skill with no `.agents/skills/<name>` link is invisible to Codex.
-  // A link target with a trailing newline opens on Windows and resolves
-  // nowhere on Linux; git stored several links that way.
+  /*
+   * A Claude skill with no `.agents/skills/<name>` link is invisible to Codex.
+   * A link target with a trailing newline opens on Windows and resolves
+   * nowhere on Linux; git stored several links that way.
+   */
   'broken-target/.claude/skills/newline/SKILL.md':
     '---\nname: sample-newline-link-skill\ndescription: Skill fixture whose .agents link ends in a newline.\n---\n\nBody.\n',
   'broken-target/.agents/skills/newline': '../../.claude/skills/newline\n',
@@ -58,17 +64,21 @@ const FIXTURES = {
   'valid/.github/instructions/sample.instructions.md':
     '../../.claude/rules/sample.md',
   'valid/.claude/rules/sample.md': '# Rule\n',
-  // An exact target that is not there: a link to a local, git-excluded skill
-  // or rule resolves nowhere on a clean checkout.
+  /*
+   * An exact target that is not there: a link to a local, git-excluded skill
+   * or rule resolves nowhere on a clean checkout.
+   */
   'broken-missing/.agents/skills/ghost': '../../.claude/skills/ghost',
   'broken-missing/.github/instructions/ghost.instructions.md':
     '../../.claude/rules/ghost.md',
   // A rule with `applyTo` and no `.github/instructions` link never reaches Copilot.
   'broken-copilot/.claude/rules/unlinked.md':
     "---\npaths:\n  - '**/*.ts'\napplyTo: '**/*.ts'\n---\n\n# Rule\n",
-  // Git-ignored paths never reach a clean checkout, so no link check applies:
-  // a private skill without its link, a private scoped rule without its link,
-  // and links whose targets are missing.
+  /*
+   * Git-ignored paths never reach a clean checkout, so no link check applies:
+   * a private skill without its link, a private scoped rule without its link,
+   * and links whose targets are missing.
+   */
   'ignored/.gitignore':
     '/.claude/skills/local/\n/.claude/rules/local.md\n/.agents/skills/local\n/.github/instructions/local.instructions.md\n',
   'ignored/.claude/skills/local/SKILL.md':
@@ -84,15 +94,19 @@ const FIXTURES = {
     '---\nname: duplicate-name\ndescription: first skill with this name\n---\n\nBody.\n',
   'broken/.claude/skills/dup-b/SKILL.md':
     '---\nname: duplicate-name\ndescription: second skill with this name\n---\n\nBody.\n',
-  // AWS keys and private-key headers never appear as examples, so they are
-  // unambiguous. `AKIA` + 16 uppercase/digits is the access-key-id shape.
+  /*
+   * AWS keys and private-key headers never appear as examples, so they are
+   * unambiguous. `AKIA` + 16 uppercase/digits is the access-key-id shape.
+   */
   'broken/.claude/rules/aws-key.md':
     '# Rule\n\nUse the key `AKIA1234567890ABCDEF` for the upload.\n',
   'broken/.claude/rules/private-key.md':
     '# Rule\n\n```\n-----BEGIN RSA PRIVATE KEY-----\n-----END RSA PRIVATE KEY-----\n```\n',
-  // settings.json security: a wildcard Bash grant and the skip-permissions flag
-  // each disable the approval gate. Kept on distinct paths so they don't collide
-  // with the invalid-JSON fixture's `broken/.claude/settings.json` slot.
+  /*
+   * settings.json security: a wildcard Bash grant and the skip-permissions flag
+   * each disable the approval gate. Kept on distinct paths so they don't collide
+   * with the invalid-JSON fixture's `broken/.claude/settings.json` slot.
+   */
   'broken-perms/.claude/settings.json':
     '{ "permissions": { "allow": ["Bash(*)"] } }\n',
   'broken-skip/.claude/settings.json':
@@ -105,8 +119,10 @@ const FIXTURES = {
     "---\npaths:\n  - '**/*.tsx'\n  - '**/*.ts'\napplyTo: '**/*.ts,**/*.tsx'\n---\n\n# Rule\n",
   'valid/.github/instructions/scoped.instructions.md':
     '../../.claude/rules/scoped.md',
-  // The link's content stands in for the symlink target (git on Windows
-  // checks a symlink out as a text file like this one).
+  /*
+   * The link's content stands in for the symlink target (git on Windows
+   * checks a symlink out as a text file like this one).
+   */
   'valid/.agents/skills/good': '../../.claude/skills/good',
   'valid/.claude/skills/good/SKILL.md':
     '---\nname: sample-good-skill\ndescription: Minimal valid skill fixture for the validator test suite.\n---\n\nValid body.\n',
@@ -127,8 +143,10 @@ before(() => {
 
 after(() => rmSync(fixturesRoot, { recursive: true, force: true }));
 
-// Always run from the repo root so prettier config / .prettierignore resolve as
-// they do in CI. Explicit file args skip the repo-wide breakpoint scan.
+/*
+ * Always run from the repo root so prettier config / .prettierignore resolve as
+ * they do in CI. Explicit file args skip the repo-wide breakpoint scan.
+ */
 const run = (...files) =>
   spawnSync('node', [script, ...files], { cwd: repoRoot, encoding: 'utf8' });
 

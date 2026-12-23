@@ -24,7 +24,11 @@ import {
   describeErrorForLog,
   redactStackForLog,
 } from './common/utils/log-safe';
-import { buildCorsOptionsDelegate } from './config/cors';
+import {
+  buildCorsOptionsDelegate,
+  CORS_DISABLED_OPTIONS,
+  resolveCorsOrigin,
+} from './config/cors';
 import {
   buildPermissionsPolicyHeader,
   createHelmetOptions,
@@ -87,8 +91,10 @@ async function bootstrap() {
   const configService = app.get(ConfigService<EnvironmentVariables, true>);
 
   app.use(createRequestTimingMiddleware(runtimeEnvironment));
-  /* JSON API bodies only: SSE streams, proxied files and the frontend's
-     static assets pass through as they are (`response-compression.ts`). */
+  /*
+   * JSON API bodies only: SSE streams, proxied files and the frontend's
+   * static assets pass through as they are (`response-compression.ts`).
+   */
   app.use(createResponseCompressionMiddleware());
   app.use(cookieParser());
   app.use(createLegacyCookieMiddleware(configService));
@@ -113,8 +119,10 @@ async function bootstrap() {
   const allowedConnectOrigins = configService.get('ALLOWED_CONNECT_ORIGINS', {
     infer: true,
   });
-  /* The shell may load images from content and UI hosts alike; only the
-   * client config and HTML previews are limited to the content list. */
+  /*
+   * The shell may load images from content and UI hosts alike; only the
+   * client config and HTML previews are limited to the content list.
+   */
   const allowedImageOrigins = mergeImageOrigins(
     configService.get('CONTENT_IMAGE_ALLOWED_ORIGINS', { infer: true }),
     configService.get('UI_IMAGE_ALLOWED_ORIGINS', { infer: true }),
@@ -142,16 +150,28 @@ async function bootstrap() {
   const globalPrefix = configService.get('API_PREFIX', { infer: true });
 
   app.setGlobalPrefix(globalPrefix);
-  app.enableCors(
-    buildCorsOptionsDelegate({
-      origin: configService.get('CORS_ORIGIN', { infer: true }),
-      credentials: true,
-      exposedHeaders: [
-        'X-CSRF-Token',
-        'X-DIAL-CLIENT-CHANNEL-ID',
-        'traceparent',
-      ],
+  const corsOrigin = resolveCorsOrigin({
+    corsOrigin: configService.get('CORS_ORIGIN', { infer: true }),
+    callbackBaseUrl: configService.get('AUTH_CALLBACK_BASE_URL', {
+      infer: true,
     }),
+    signInDisabled:
+      configService.get('AUTH_SIGN_IN_DISABLED', { infer: true }) === true,
+  });
+  app.enableCors(
+    buildCorsOptionsDelegate(
+      corsOrigin === false
+        ? CORS_DISABLED_OPTIONS
+        : {
+            origin: corsOrigin,
+            credentials: true,
+            exposedHeaders: [
+              'X-CSRF-Token',
+              'X-DIAL-CLIENT-CHANNEL-ID',
+              'traceparent',
+            ],
+          },
+    ),
   );
 
   app.use(

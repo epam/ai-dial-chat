@@ -45,8 +45,10 @@ describe('SkillsManifestImportService', () => {
 
     expect(result.name).toBe('docs-helper');
     expect(result.skillManifest).toBe(VALID_MANIFEST);
-    /* SKILL.md travels as skillManifest, not as a filePaths/files entry —
-     * SkillsPackageService rejects a SKILL.md entry in filePaths. */
+    /*
+     * SKILL.md travels as skillManifest, not as a filePaths/files entry —
+     * SkillsPackageService rejects a SKILL.md entry in filePaths.
+     */
     expect(result.filePaths).toEqual([]);
     expect(result.files).toEqual([]);
   });

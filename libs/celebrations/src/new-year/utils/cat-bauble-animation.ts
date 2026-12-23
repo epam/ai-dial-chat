@@ -31,8 +31,10 @@ export const toToyKeyframes = (frames: CatToyFrame[]): Keyframe[] =>
     easing,
   }));
 
-/* One scene-owned layer beneath the renderer's SVG holds the copy, so the
-   fir's branches and the cat's head draw over it. */
+/*
+ * One scene-owned layer beneath the renderer's SVG holds the copy, so the
+ * fir's branches and the cat's head draw over it.
+ */
 const createToyLayer = (host: HTMLElement): HTMLElement => {
   const layer = document.createElement('div');
   layer.setAttribute(TOY_LAYER_ATTRIBUTE, '');

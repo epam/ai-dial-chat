@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  Equals,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -41,12 +42,31 @@ export class ServerEnv {
     const raw = (obj as Record<string, unknown>)[key];
     if (raw == null) return undefined;
     if (typeof raw === 'boolean') return raw;
-    /* Fail closed: this flag relaxes the CSP, so only an explicit truthy value
-     * turns it on. */
+    /*
+     * Fail closed: this flag relaxes the CSP, so only an explicit truthy value
+     * turns it on.
+     */
     return ['true', '1', 'yes'].includes(String(raw).trim().toLowerCase());
   })
   @IsBoolean()
   CSP_ALLOW_STYLE_ATTRIBUTES?: boolean = false;
+
+  /** @deprecated Validation only. No setting can restore the blanket HTTPS source. */
+  @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = (obj as Record<string, unknown>)[key];
+    if (
+      raw === '' ||
+      (typeof raw === 'string' && raw.trim().toLowerCase() === 'false')
+    )
+      return false;
+    return raw;
+  })
+  @Equals(false, {
+    message:
+      'Remove CSP_IMG_SRC_ALLOW_HTTPS and list trusted image origins in CONTENT_IMAGE_ALLOWED_ORIGINS or UI_IMAGE_ALLOWED_ORIGINS.',
+  })
+  CSP_IMG_SRC_ALLOW_HTTPS?: boolean;
 
   @IsOptional()
   @IsUrl({

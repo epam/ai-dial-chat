@@ -52,12 +52,16 @@ const {
   mockCollectPageRuns: vi.fn(),
   mockFromDocument: vi.fn(),
   mockScrollToPage: vi.fn(),
-  /* Resolves immediately by default so existing tests are unaffected; a test
+  /*
+   * Resolves immediately by default so existing tests are unaffected; a test
    * can `.mockReturnValue`/`.mockImplementation` a controllable promise to
-   * exercise the late-layout-completion path. */
+   * exercise the late-layout-completion path.
+   */
   mockWaitUntilLayoutComplete: vi.fn(),
-  /* Records every `scrollTo` call on the mock scroll host so a test can
-   * assert the exact target navigation computed. */
+  /*
+   * Records every `scrollTo` call on the mock scroll host so a test can
+   * assert the exact target navigation computed.
+   */
   mockDocxScrollTo: vi.fn(),
   mockPresentationLoad: vi.fn(),
   mockCollectSlideRuns: vi.fn(),
@@ -68,16 +72,22 @@ const {
   mockScrollToCell: vi.fn(),
   /* Mutable so a test can move the "active sheet" before rendering. */
   xlsxViewerState: { sheetNames: ['Sheet1'], sheetIndex: 0 },
-  /* Mutable so a test can drive the mock DOCX viewer's scale before firing
-   * its captured `onScaleChange` callback. */
+  /*
+   * Mutable so a test can drive the mock DOCX viewer's scale before firing
+   * its captured `onScaleChange` callback.
+   */
   docxViewerState: { scale: 1 },
-  /* Mutable so a test can simulate progressive layout: `pageCount` starts
+  /*
+   * Mutable so a test can simulate progressive layout: `pageCount` starts
    * partial and grows once `waitUntilLayoutComplete` resolves, mirroring the
-   * real vendor build this fixes navigation against. */
+   * real vendor build this fixes navigation against.
+   */
   docxDocumentState: { pageCount: 1 },
-  /* Mutable geometry for the mock scroll host, read by `resolveDocxScrollTarget`.
+  /*
+   * Mutable geometry for the mock scroll host, read by `resolveDocxScrollTarget`.
    * Sized generously by default so a navigation test's target is not clamped
-   * to 0 by happenstance. */
+   * to 0 by happenstance.
+   */
   docxScrollHostState: {
     clientWidth: 816,
     clientHeight: 600,
@@ -86,11 +96,15 @@ const {
     scrollLeft: 0,
     scrollTop: 0,
   },
-  /* Records `destroy()` calls in order so the viewer-then-engine contract of a
-   * borrowed engine can be asserted, not just the call counts. */
+  /*
+   * Records `destroy()` calls in order so the viewer-then-engine contract of a
+   * borrowed engine can be asserted, not just the call counts.
+   */
   teardownOrder: [] as string[],
-  /* Lets one test simulate a failed chunk load: reading the export throws
-   * while the module specifier itself still resolves. */
+  /*
+   * Lets one test simulate a failed chunk load: reading the export throws
+   * while the module specifier itself still resolves.
+   */
   importState: { shouldFailDocx: false },
 }));
 
@@ -105,11 +119,13 @@ vi.mock('@silurus/ooxml/docx', () => {
     fromDocument: (container: HTMLElement, ...rest: unknown[]) => unknown;
   };
 
-  /* Mirrors the real viewer's DOM: a relative wrapper holding a scrolling host
+  /*
+   * Mirrors the real viewer's DOM: a relative wrapper holding a scrolling host
    * marked with an inline `overflow:auto`, which is how the overlay finds it.
    * The host's box geometry is controllable through `docxScrollHostState`,
    * and its `scrollTo` is a plain spy so a test can assert the exact target
-   * a navigation computed. */
+   * a navigation computed.
+   */
   DocxScrollViewer.fromDocument = (container, ...rest) => {
     mockFromDocument(container, ...rest);
     const wrapper = document.createElement('div');
@@ -199,8 +215,10 @@ vi.mock('@silurus/ooxml/pptx', () => {
     fromPresentation: (container: HTMLElement, ...rest: unknown[]) => unknown;
   };
 
-  /* Mirrors the real viewer's DOM: a relative wrapper holding a scrolling host
-   * marked with an inline `overflow:auto`, which is how the overlay finds it. */
+  /*
+   * Mirrors the real viewer's DOM: a relative wrapper holding a scrolling host
+   * marked with an inline `overflow:auto`, which is how the overlay finds it.
+   */
   PptxScrollViewer.fromPresentation = (container, ...rest) => {
     mockFromPresentation(container, ...rest);
     const wrapper = document.createElement('div');
@@ -532,8 +550,10 @@ describe('OoxmlContent', () => {
   });
 
   it('destroys a viewer that resolves after unmount without loading it', async () => {
-    /* Unmounting synchronously disposes the effect before the awaited dynamic
-     * import resolves — the viewer must still be torn down. */
+    /*
+     * Unmounting synchronously disposes the effect before the awaited dynamic
+     * import resolves — the viewer must still be torn down.
+     */
     const view = renderContent(OoxmlFileType.Docx);
     view.unmount();
 
@@ -621,8 +641,10 @@ describe('OoxmlContent', () => {
   });
 });
 
-/* jsdom does not implement `Element.scrollIntoView`; give every element a
- * no-op stub once so `vi.spyOn` below has a real property to wrap. */
+/*
+ * jsdom does not implement `Element.scrollIntoView`; give every element a
+ * no-op stub once so `vi.spyOn` below has a real property to wrap.
+ */
 if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => undefined;
 }
@@ -642,13 +664,15 @@ describe('OoxmlContent highlights', () => {
     ],
   });
 
-  /* The docx page in these tests is 612pt wide, so its scale-1 CSS width —
+  /*
+   * The docx page in these tests is 612pt wide, so its scale-1 CSS width —
    * `612 * 4/3` — is the width `collectPageRuns` is called with today (at
    * `getScale() === 1`) and, after the fix, the fixed reference width it is
    * called with regardless of scale. Runs are width-dependent because
    * `CollectPageRunsOptions.width` places every returned coordinate in that
    * width's pixel space (`node_modules/@silurus/ooxml/dist/types/docx.d.ts`);
-   * defaulting to this reference width reproduces today's fixed numbers. */
+   * defaulting to this reference width reproduces today's fixed numbers.
+   */
   const REFERENCE_DOCX_WIDTH = (612 * 4) / 3;
 
   const run = (path: number[], width: number = REFERENCE_DOCX_WIDTH) => {
@@ -746,9 +770,11 @@ describe('OoxmlContent highlights', () => {
       resolve = res;
       reject = rej;
     });
-    /* Vitest fails a test on an unhandled rejection even when the caller
+    /*
+     * Vitest fails a test on an unhandled rejection even when the caller
      * later awaits it; a no-op catch keeps a rejected-but-not-yet-awaited
-     * deferred quiet between the reject() call and navigate()'s own catch. */
+     * deferred quiet between the reject() call and navigate()'s own catch.
+     */
     promise.catch(() => undefined);
     mockWaitUntilLayoutComplete.mockReturnValue(promise);
     return { resolve, reject };
@@ -776,19 +802,23 @@ describe('OoxmlContent highlights', () => {
     });
   };
 
-  /* Fails any test in this block outright if a DOCX navigation ever calls
+  /*
+   * Fails any test in this block outright if a DOCX navigation ever calls
    * `Element.scrollIntoView` — it would scroll every scrollable ancestor and
    * drag the surrounding chat page along with the preview, which navigation
-   * must never do (see the scroll-containment requirement). */
+   * must never do (see the scroll-containment requirement).
+   */
   let scrollIntoViewSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockLoad.mockResolvedValue(undefined);
-    /* Defaults to the reference-width numbers regardless of the `width` the
+    /*
+     * Defaults to the reference-width numbers regardless of the `width` the
      * caller passes, mirroring the fixed-reference-width collection this
      * change moves DOCX to; a test can still assert on the `width` actually
-     * requested via `mockCollectPageRuns.mock.calls`. */
+     * requested via `mockCollectPageRuns.mock.calls`.
+     */
     mockCollectPageRuns.mockImplementation(
       (_pageIndex: number, options: { width: number }) =>
         Promise.resolve([run([3, 1], options.width)]),
@@ -1013,9 +1043,11 @@ describe('OoxmlContent highlights', () => {
     renderHighlighted([highlight('a', [3, 1])], 'a');
 
     await waitFor(() => expect(mockDocxScrollTo).toHaveBeenCalledOnce());
-    /* Passage-level navigation, not `scrollToPage`: a rectangle resolved, so
+    /*
+     * Passage-level navigation, not `scrollToPage`: a rectangle resolved, so
      * the surface computes an absolute scroll target instead of stopping at
-     * the page's top edge. */
+     * the page's top edge.
+     */
     expect(mockScrollToPage).not.toHaveBeenCalled();
     expect((await screen.findByRole('status')).textContent).toBe(
       'Scrolled to the cited location',
@@ -1023,8 +1055,10 @@ describe('OoxmlContent highlights', () => {
   });
 
   it('brings an offscreen passage low on its page into the visible area', async () => {
-    /* Near the bottom of an 1056px-tall (scale-1) page, well past the
-     * default 600px-tall client viewport. */
+    /*
+     * Near the bottom of an 1056px-tall (scale-1) page, well past the
+     * default 600px-tall client viewport.
+     */
     mockCollectPageRuns.mockResolvedValue([{ ...run([3, 1]), y: 900 }]);
 
     renderHighlighted([highlight('a', [3, 1])], 'a');
@@ -1043,14 +1077,18 @@ describe('OoxmlContent highlights', () => {
     await changeDocxScale(2);
     await waitFor(() => expect(getRects()).toHaveLength(1));
 
-    /* Navigation is one-shot per selection: a scale change re-measures
-     * placement but must not scroll again. */
+    /*
+     * Navigation is one-shot per selection: a scale change re-measures
+     * placement but must not scroll again.
+     */
     expect(mockDocxScrollTo).toHaveBeenCalledOnce();
   });
 
   it('still navigates to the page when the range resolves to no rectangle', async () => {
-    /* Same path (so a page is found) but different text, so the resolved
-     * text fails the location's own validation and no rectangle is produced. */
+    /*
+     * Same path (so a page is found) but different text, so the resolved
+     * text fails the location's own validation and no rectangle is produced.
+     */
     mockCollectPageRuns.mockResolvedValue([{ ...run([3, 1]), text: 'Nope!' }]);
 
     renderHighlighted([highlight('a', [3, 1])], 'a');
@@ -1067,8 +1105,10 @@ describe('OoxmlContent highlights', () => {
   });
 
   it('does not scroll at all when the location cannot be resolved to any page', async () => {
-    /* A different path on the only page, past the target in document order —
-     * `findPages` never finds a matching page for `[3, 1]`. */
+    /*
+     * A different path on the only page, past the target in document order —
+     * `findPages` never finds a matching page for `[3, 1]`.
+     */
     mockCollectPageRuns.mockResolvedValue([run([9, 9])]);
 
     renderHighlighted([highlight('a', [3, 1])], 'a');
@@ -1086,9 +1126,11 @@ describe('OoxmlContent highlights', () => {
   });
 
   it('switches to a citation on a later page, then to one on an earlier page', async () => {
-    /* Both pages' content is fixed up front — `collectPage` caches a page's
+    /*
+     * Both pages' content is fixed up front — `collectPage` caches a page's
      * runs for the life of the document, so reassigning the mock mid-test
-     * would leave a later selection reading the earlier page's stale cache. */
+     * would leave a later selection reading the earlier page's stale cache.
+     */
     docxDocumentState.pageCount = 2;
     mockCollectPageRuns.mockImplementation(
       (pageIndex: number, options: { width: number }) =>
@@ -1128,8 +1170,10 @@ describe('OoxmlContent highlights', () => {
     const firstTarget = mockDocxScrollTo.mock.calls[0][0] as { top: number };
     expect(firstTarget.top).toBeGreaterThan(0);
 
-    /* Switch back to a citation on page 0 — the preview must scroll
-     * backwards, not stay parked on the later page. */
+    /*
+     * Switch back to a citation on page 0 — the preview must scroll
+     * backwards, not stay parked on the later page.
+     */
     view.rerender(
       <OoxmlContent
         content={{
@@ -1160,16 +1204,20 @@ describe('OoxmlContent highlights', () => {
 
     await waitFor(() => expect(mockDocxScrollTo).toHaveBeenCalledOnce());
     const [{ top }] = mockDocxScrollTo.mock.calls[0];
-    /* offset.top (16px, scale-independent) + y(100) * scale(2), minus the
-     * 25%-of-clientHeight lead (clamped to the offset itself here). */
+    /*
+     * offset.top (16px, scale-independent) + y(100) * scale(2), minus the
+     * 25%-of-clientHeight lead (clamped to the offset itself here).
+     */
     const rectTop = 16 + 100 * 2;
     const lead = Math.min(600 * 0.25, rectTop);
     expect(top).toBeCloseTo(rectTop - lead, 5);
   });
 
   it('brings the cited passage into view against a resized container', async () => {
-    /* Near the bottom of the page, so the lead margin — which scales with
-     * `clientHeight` — actually changes the computed target. */
+    /*
+     * Near the bottom of the page, so the lead margin — which scales with
+     * `clientHeight` — actually changes the computed target.
+     */
     mockCollectPageRuns.mockResolvedValue([{ ...run([3, 1]), y: 900 }]);
     /* No selection yet, so mounting only measures — it does not navigate. */
     const view = renderHighlighted([highlight('a', [3, 1])], undefined);
@@ -1178,8 +1226,10 @@ describe('OoxmlContent highlights', () => {
     setDocxScrollHostBox({ clientHeight: 300, scrollHeight: 2000 });
     await resizeViewerContainer();
 
-    /* Selecting the citation now triggers the first navigation, after the
-     * resize — the target must reflect the new host box, not the one at mount. */
+    /*
+     * Selecting the citation now triggers the first navigation, after the
+     * resize — the target must reflect the new host box, not the one at mount.
+     */
     view.rerender(
       <OoxmlContent
         content={{
@@ -1201,8 +1251,10 @@ describe('OoxmlContent highlights', () => {
 
     await waitFor(() => expect(mockDocxScrollTo).toHaveBeenCalledOnce());
     const [{ top }] = mockDocxScrollTo.mock.calls[0];
-    /* offset.top (16px) + y(900), minus a lead margin of 25% of the *resized*
-     * 300px client height — not the 600px default at mount. */
+    /*
+     * offset.top (16px) + y(900), minus a lead margin of 25% of the *resized*
+     * 300px client height — not the 600px default at mount.
+     */
     const rectTop = 16 + 900;
     const lead = Math.min(300 * 0.25, rectTop);
     expect(top).toBeCloseTo(rectTop - lead, 5);
@@ -1220,8 +1272,10 @@ describe('OoxmlContent highlights', () => {
     await waitFor(() => expect(mockFromDocument).toHaveBeenCalledOnce());
     await flushPendingFrame();
 
-    /* Layout still in progress: no page carries the citation yet, so no
-     * scroll of any kind has happened — least of all a fallback to page one. */
+    /*
+     * Layout still in progress: no page carries the citation yet, so no
+     * scroll of any kind has happened — least of all a fallback to page one.
+     */
     expect(mockScrollToPage).not.toHaveBeenCalled();
     expect(mockDocxScrollTo).not.toHaveBeenCalled();
 
@@ -1241,9 +1295,11 @@ describe('OoxmlContent highlights', () => {
     renderHighlighted([highlight('a', [3, 1])], 'a');
     await waitFor(() => expect(mockFromDocument).toHaveBeenCalledOnce());
 
-    /* Measurement (unlike navigation) does not await layout completion, so a
+    /*
+     * Measurement (unlike navigation) does not await layout completion, so a
      * scale change still produces a recomputed rectangle while the layout
-     * wait is still pending. */
+     * wait is still pending.
+     */
     await changeDocxScale(2);
     await waitFor(() => expect(getRects()).toHaveLength(1));
     expect(mockDocxScrollTo).not.toHaveBeenCalled();
@@ -1269,11 +1325,13 @@ describe('OoxmlContent highlights', () => {
   });
 
   it('settles on the later of two rapidly selected citations', async () => {
-    /* Both citations resolve on page 0, so the only thing that can hold `a`'s
+    /*
+     * Both citations resolve on page 0, so the only thing that can hold `a`'s
      * navigation open long enough for `b` to overtake it is the layout-
      * completion await every `navigate` call starts with: `a`'s call gets a
      * still-pending promise, and every later call (`b`'s) gets one already
-     * resolved. */
+     * resolved.
+     */
     let resolveLayoutForA: () => void = () => undefined;
     const pendingLayoutForA = new Promise<void>((resolve) => {
       resolveLayoutForA = resolve;
@@ -1315,8 +1373,10 @@ describe('OoxmlContent highlights', () => {
       resolveLayoutForA();
     });
 
-    /* Still exactly one scroll — the superseded, later-resolving `a`
-     * performed none. */
+    /*
+     * Still exactly one scroll — the superseded, later-resolving `a`
+     * performed none.
+     */
     expect(mockDocxScrollTo).toHaveBeenCalledOnce();
     expect(mockScrollToPage).not.toHaveBeenCalled();
   });
@@ -1344,8 +1404,10 @@ describe('OoxmlContent highlights', () => {
     const view = renderHighlighted([highlight('a', [3, 1])], undefined);
     await waitFor(() => expect(getRects()).toHaveLength(1));
 
-    /* Remove the inline `overflow:auto` marker `findScrollHost` looks for,
-     * then select the citation. */
+    /*
+     * Remove the inline `overflow:auto` marker `findScrollHost` looks for,
+     * then select the citation.
+     */
     const scrollHost = getScrollHost();
     if (scrollHost != null) scrollHost.style.overflow = '';
 
@@ -1375,10 +1437,12 @@ describe('OoxmlContent highlights', () => {
   });
 
   it('announces a second citation navigated to in an already-open preview', async () => {
-    /* Both citations resolve from the same, single-page run collection —
+    /*
+     * Both citations resolve from the same, single-page run collection —
      * `collectPage` caches a page's runs for the document's lifetime, so a
      * later `mockResolvedValue` swap would never be seen for an
-     * already-collected page. */
+     * already-collected page.
+     */
     mockCollectPageRuns.mockResolvedValue([run([3, 1]), run([4, 1])]);
 
     const view = renderHighlighted([highlight('a', [3, 1])], 'a');
@@ -1448,8 +1512,10 @@ describe('OoxmlContent highlights', () => {
   });
 
   it('re-measures rectangles instead of reloading the document when highlights is a new array for the same url', async () => {
-    /* Both runs are already resolvable on page 0, so the assertion below is
-     * not confounded by `collectPage`'s own per-page cache having to refetch. */
+    /*
+     * Both runs are already resolvable on page 0, so the assertion below is
+     * not confounded by `collectPage`'s own per-page cache having to refetch.
+     */
     mockCollectPageRuns.mockResolvedValue([run([3, 1]), run([4, 1])]);
 
     const view = renderHighlighted([highlight('a', [3, 1])], 'a');
@@ -1479,8 +1545,10 @@ describe('OoxmlContent highlights', () => {
     await waitFor(() =>
       expect(getRects()[0].getAttribute('data-selected')).toBe('true'),
     );
-    /* Same url/format: the surface must not be torn down and reloaded just
-     * because a new citation was clicked. */
+    /*
+     * Same url/format: the surface must not be torn down and reloaded just
+     * because a new citation was clicked.
+     */
     expect(mockFromDocument).toHaveBeenCalledOnce();
     expect(mockDocumentLoad).toHaveBeenCalledOnce();
   });
@@ -1538,8 +1606,10 @@ describe('OoxmlContent highlights', () => {
     renderHighlighted([highlight('a', [3, 1])], 'a');
     await waitFor(() => expect(getRects()).toHaveLength(1));
 
-    /* This is the clamped-refit/unchanged-fit-width case: the container's box
-     * changes but the vendor never calls `onScaleChange`. */
+    /*
+     * This is the clamped-refit/unchanged-fit-width case: the container's box
+     * changes but the vendor never calls `onScaleChange`.
+     */
     expect(isElementObservedByResizeObserver(getViewerContainer())).toBe(true);
 
     const initialLeft = parseFloat((getRects()[0] as HTMLElement).style.left);
@@ -1550,8 +1620,10 @@ describe('OoxmlContent highlights', () => {
       const left = parseFloat((getRects()[0] as HTMLElement).style.left);
       expect(left).not.toBeCloseTo(initialLeft, 5);
     });
-    /* Placement is pure arithmetic over already-resolved fractions: a resize
-     * must not trigger another parse of the page's runs. */
+    /*
+     * Placement is pure arithmetic over already-resolved fractions: a resize
+     * must not trigger another parse of the page's runs.
+     */
     expect(mockCollectPageRuns).toHaveBeenCalledOnce();
   });
 
@@ -1562,11 +1634,13 @@ describe('OoxmlContent highlights', () => {
     setScrollHostClientWidth(1000);
     await resizeViewerContainer();
 
-    /* `resolveSurfaceOffset`'s `left = max(paddingLeft, (hostClientWidth -
+    /*
+     * `resolveSurfaceOffset`'s `left = max(paddingLeft, (hostClientWidth -
      * pageWidth) / 2)`: at the default 16px padding, an 816px-wide page, and
      * a 1000px host, that is `max(16, (1000 - 816) / 2) = 92`. The cited run
      * starts at the page's own left edge, so the rendered `left` is exactly
-     * that offset. */
+     * that offset.
+     */
     await waitFor(() => {
       const left = parseFloat((getRects()[0] as HTMLElement).style.left);
       expect(left).toBeCloseTo(92, 5);
@@ -1785,8 +1859,10 @@ describe('OoxmlContent PPTX highlights', () => {
     expect(
       screen.queryByRole('region', { name: 'Cited locations' }),
     ).toBeNull();
-    /* An out-of-range slide is not navigated to — the deck stays wherever it
-     * already is rather than jumping to slide 0. */
+    /*
+     * An out-of-range slide is not navigated to — the deck stays wherever it
+     * already is rather than jumping to slide 0.
+     */
     expect(mockScrollToSlide).not.toHaveBeenCalled();
   });
 
@@ -1874,11 +1950,13 @@ describe('OoxmlContent XLSX highlights', () => {
     xlsxViewerState.sheetNames = ['Sheet1', 'Sheet2'];
     xlsxViewerState.sheetIndex = 0;
     teardownOrder.length = 0;
-    /* Runs the coalesced recompute on a microtask instead of a real animation
+    /*
+     * Runs the coalesced recompute on a microtask instead of a real animation
      * frame, so an invalidation callback's effect can be awaited with
      * `waitFor` instead of a real frame delay. Deferred (not synchronous) so
      * `pendingFrame`'s own assignment — `pendingFrame = requestAnimationFrame(cb)`
-     * — completes before `cb` runs and clears it, matching real ordering. */
+     * — completes before `cb` runs and clears it, matching real ordering.
+     */
     let frameId = 0;
     vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(
       (callback: FrameRequestCallback) => {

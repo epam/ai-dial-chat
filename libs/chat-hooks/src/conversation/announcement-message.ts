@@ -58,8 +58,10 @@ export interface AnnouncementListItem {
   severity?: AnnouncementSeverity;
 }
 
-/* Exhaustive on purpose: a level the backend adds becomes a compile error
- * here until this enum gains it. */
+/*
+ * Exhaustive on purpose: a level the backend adds becomes a compile error
+ * here until this enum gains it.
+ */
 const ANNOUNCEMENT_SEVERITIES: Record<
   AnnouncementSeverityDto,
   AnnouncementSeverity

@@ -295,8 +295,10 @@ describe('ScheduledTaskBudgetsService: task list', () => {
         .mockImplementation(() => undefined);
       const { service, scheduler } = setup({
         schedules: [],
-        /* Unique deleted items keep all 50 pages full without triggering
-         * 5,000 unrelated detail requests after the pagination check. */
+        /*
+         * Unique deleted items keep all 50 pages full without triggering
+         * 5,000 unrelated detail requests after the pagination check.
+         */
         listResponse: (offset) => ({
           results: Array.from({ length: 100 }, (_, index) =>
             listItemOf(dflt(`p${offset}-${index}`, { isDeleted: true })),

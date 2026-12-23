@@ -86,8 +86,10 @@ export const useSendKeyboard = ({
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (isVoiceActive) return;
-    /* Serves the undo owed by an insertion the browser could not put on its own
-     undo stack; a no-op whenever the browser can undo the edit itself. */
+    /*
+     * Serves the undo owed by an insertion the browser could not put on its own
+     * undo stack; a no-op whenever the browser can undo the edit itself.
+     */
     if (handleUndoKeyDown(e)) return;
     if (handleCommandMenuKeyDown(e)) return;
     if (!e.nativeEvent.isComposing && !isInputDisabled && !isStreaming) {

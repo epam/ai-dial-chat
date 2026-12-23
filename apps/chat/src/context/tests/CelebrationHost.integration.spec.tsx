@@ -65,8 +65,10 @@ vi.mock('@epam/ai-dial-celebrations/packs', async (importOriginal) => {
   };
 });
 
-/* This suite checks host event and notification wiring. The celebrations suite
-   and browser checks cover playback; avoid Lottie's canvas helpers in JSDOM. */
+/*
+ * This suite checks host event and notification wiring. The celebrations suite
+ * and browser checks cover playback; avoid Lottie's canvas helpers in JSDOM.
+ */
 vi.mock('lottie-web/build/player/lottie_light', () => ({
   default: {
     loadAnimation: () => {
@@ -75,8 +77,10 @@ vi.mock('lottie-web/build/player/lottie_light', () => ({
   },
 }));
 
-/* Key-as-output, but a toast message keeps the interpolated `phrase`, as real
-   i18next does, so the library's secret-hint substitution stays visible. */
+/*
+ * Key-as-output, but a toast message keeps the interpolated `phrase`, as real
+ * i18next does, so the library's secret-hint substitution stays visible.
+ */
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, string>) =>
@@ -180,8 +184,10 @@ const newYearTree = () => (
   </MemoryRouter>
 );
 
-/* Waits until the pack has resolved and the provider has reloaded New Year
-   with the external snowman, then returns the gift trigger. */
+/*
+ * Waits until the pack has resolved and the provider has reloaded New Year
+ * with the external snowman, then returns the gift trigger.
+ */
 const renderPilotNewYear = async (delivery = PILOT_DELIVERY) => {
   setActiveEvent('new-year', delivery);
   const view = render(newYearTree());
@@ -308,8 +314,10 @@ describe('CelebrationHost with the celebrations library', () => {
           </CelebrationHost>
         </MemoryRouter>,
       );
-      /* The New Year scene is a lazy chunk; its cold import can outlast the
-       default 1s findBy window when the whole suite runs in parallel. */
+      /*
+       * The New Year scene is a lazy chunk; its cold import can outlast the
+       * default 1s findBy window when the whole suite runs in parallel.
+       */
       const gift = await screen.findByRole(
         'button',
         { name: 'newYear.giftLabel' },

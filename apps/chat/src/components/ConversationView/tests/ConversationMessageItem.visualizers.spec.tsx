@@ -263,8 +263,10 @@ describe('ConversationMessageItem', () => {
 
       renderItem();
 
-      /* The tile splits the name — `DialFileName` renders the base name as the
-       * element's text and title, with the extension alongside it. */
+      /*
+       * The tile splits the name — `DialFileName` renders the base name as the
+       * element's text and title, with the extension alongside it.
+       */
       expect(screen.getByTitle('notes')).toBeTruthy();
       expect(screen.queryByTitle('figure')).toBeNull();
     });
@@ -275,8 +277,10 @@ describe('ConversationMessageItem', () => {
 
       renderItem();
 
-      /* Before the catalog a custom theme's scheme is only a guess, and the
-       * frame reads its payload once, after the handshake. */
+      /*
+       * Before the catalog a custom theme's scheme is only a guess, and the
+       * frame reads its payload once, after the handshake.
+       */
       expect(screen.queryByTitle('my-viz')).toBeNull();
     });
 
@@ -306,9 +310,11 @@ describe('ConversationMessageItem', () => {
       });
       expect(content.attachments).toHaveLength(1);
       expect(content.attachments[0].mimeType).toBe('application/x-my-viz');
-      /* Absolute, not the host-relative path the same resolver hands same-origin
+      /*
+       * Absolute, not the host-relative path the same resolver hands same-origin
        * callers: a relative URL posted into the iframe would resolve against the
-       * visualizer's own origin. */
+       * visualizer's own origin.
+       */
       expect(content.attachments[0].url).toBe(
         'http://localhost:3000/api/v1/files/download?bucket=bucket&path=figure.viz',
       );
@@ -438,9 +444,11 @@ describe('ConversationMessageItem', () => {
         },
       ]);
 
-      /* The inline surface still renders for the attachment that did resolve,
+      /*
+       * The inline surface still renders for the attachment that did resolve,
        * and the one that did not falls back to an ordinary tile rather than
-       * disappearing from the message. */
+       * disappearing from the message.
+       */
       expect(screen.getByTitle('my-viz')).toBeTruthy();
       expect(screen.getByTitle('unresolvable')).toBeTruthy();
       expect(screen.queryByTitle('resolvable')).toBeNull();

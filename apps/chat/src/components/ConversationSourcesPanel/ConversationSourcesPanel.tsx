@@ -212,9 +212,11 @@ const ConversationSourcesPanelContainer: FC = () => {
         window.open(url, '_blank', 'noopener,noreferrer');
         return;
       }
-      /* A `…pdf#page=N` source goes through the canvas's reference-PDF
+      /*
+       * A `…pdf#page=N` source goes through the canvas's reference-PDF
        * resolver (it only runs for `referenceUrl` with no `url`), which keeps the
-       * page; the generic PDF path strips the fragment and opens page 1. */
+       * page; the generic PDF path strips the fragment and opens page 1.
+       */
       const shouldCommit = startCanvasRequest();
       const pageReference = isImage ? null : parsePdfPageReference(url);
       if (pageReference?.page != null) {

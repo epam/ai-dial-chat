@@ -50,8 +50,10 @@ export const SkillFilePreview: FC<Props> = ({ state, onRetry }) => {
   const canvasLabels = useMemo(() => getAttachmentCanvasBodyLabels(t), [t]);
 
   return (
-    /* Outside the error state this wrapper has no box of its own, so the
-     * canvas group lays out as a direct child of the host. */
+    /*
+     * Outside the error state this wrapper has no box of its own, so the
+     * canvas group lays out as a direct child of the host.
+     */
     <div
       className={mergeClasses(
         isError

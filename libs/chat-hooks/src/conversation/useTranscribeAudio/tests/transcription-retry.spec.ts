@@ -6,8 +6,10 @@ import {
 } from '../audio-transcription-error';
 import { withTranscriptionRetry } from '../transcription-retry';
 
-/* A minimal stand-in for a raw (non-generated-client) request error, matching
- * the `{ response: Response }` shape every recognition path can throw. */
+/*
+ * A minimal stand-in for a raw (non-generated-client) request error, matching
+ * the `{ response: Response }` shape every recognition path can throw.
+ */
 class RawRequestError extends Error {
   constructor(readonly response: Response) {
     super('Request failed');

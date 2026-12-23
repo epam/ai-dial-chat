@@ -102,10 +102,12 @@ export const StarterButtons: FC<StarterButtonsProps> = ({
     return () => observer.disconnect();
   }, [computeVisibleCount, isCollapsible, starters.length]);
 
-  /* Re-measure once the newly rendered pill set is mounted: the width cache is
+  /*
+   * Re-measure once the newly rendered pill set is mounted: the width cache is
    * only refreshed when every pill up to the cap has a live ref, which is not
    * the case on the render that collapsed them. Converges because a repeated
-   * count does not re-render. */
+   * count does not re-render.
+   */
   useEffect(() => {
     computeVisibleCount(starters.length);
   }, [computeVisibleCount, starters.length, visibleCount]);

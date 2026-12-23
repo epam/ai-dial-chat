@@ -156,8 +156,10 @@ const isDefaultAgentSentinel = (value: string): boolean =>
   value === DefaultAgentMode.DefaultAgent ||
   value === DefaultAgentMode.LastUsedAgent;
 
-/* A deployment the operator hid via HIDDEN_ENTITY_TAGS must not become a new
-   chat's model through a stored or configured preference ([#9150](https://github.com/epam/ai-dial-chat/issues/9150)). */
+/*
+ * A deployment the operator hid via HIDDEN_ENTITY_TAGS must not become a new
+ * chat's model through a stored or configured preference ([#9150](https://github.com/epam/ai-dial-chat/issues/9150)).
+ */
 const isDeploymentSelectable = (
   deployments: DeploymentItemDto[],
   id: string | null,

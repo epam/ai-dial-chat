@@ -24,9 +24,11 @@ import {
 import { getUserUsage } from '../../../server-api/user-limits';
 import UsageLimitBanner from '../UsageLimitBanner';
 
-/* Resolves keys against the real en.json, so the assertions read the English
-   copy a user sees rather than raw keys. `t` stays referentially stable, as
-   the real hook's does. */
+/*
+ * Resolves keys against the real en.json, so the assertions read the English
+ * copy a user sees rather than raw keys. `t` stays referentially stable, as
+ * the real hook's does.
+ */
 vi.mock('react-i18next', async () => {
   const { default: en } = await import('../../../i18n/locales/en.json');
   const lookup = (key: string): unknown =>
@@ -86,8 +88,10 @@ const mockGetDeploymentLimits = vi.mocked(getDeploymentLimits);
 const mockGetDeploymentUsage = vi.mocked(getDeploymentUsage);
 const mockGetUserUsage = vi.mocked(getUserUsage);
 
-/* Places the test in UTC by stubbing only the zero-argument zone resolution;
-   the real formatter does the formatting (see usage-reset-time.spec.ts). */
+/*
+ * Places the test in UTC by stubbing only the zero-argument zone resolution;
+ * the real formatter does the formatting (see usage-reset-time.spec.ts).
+ */
 const OriginalDateTimeFormat = Intl.DateTimeFormat;
 const mockUtcZone = (): void => {
   vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (
@@ -102,24 +106,30 @@ const mockUtcZone = (): void => {
 };
 
 const DEPLOYMENT_ID = 'gpt-4o';
-/* `memo` skips a rerender with equal props, so a data change remounts under a
-   new key to force a fresh fetch — harmless here, as the dismissal store is
-   module-scoped. */
+/*
+ * `memo` skips a rerender with equal props, so a data change remounts under a
+ * new key to force a fresh fetch — harmless here, as the dismissal store is
+ * module-scoped.
+ */
 let renderKey = 0;
 const nextKey = (): number => ++renderKey;
 
 const DAY_RESET = '2026-10-14T00:00:00Z';
 const MONTH_RESET = '2026-11-01T00:00:00Z';
 
-/* Pass `null` for a stat without `resetsAt`; a default parameter would
-   swallow an explicit `undefined`. */
+/*
+ * Pass `null` for a stat without `resetsAt`; a default parameter would
+ * swallow an explicit `undefined`.
+ */
 const dayAt = (used: number, resetsAt: string | null = DAY_RESET) => ({
   dayTokenStats: { used, total: 100, resetsAt: resetsAt ?? undefined },
 });
 
-/* Splits a combined fixture the way the two endpoints return it: day, week,
-   and month cost stats on the account usage, the rest on the deployment's
-   own usage. */
+/*
+ * Splits a combined fixture the way the two endpoints return it: day, week,
+ * and month cost stats on the account usage, the rest on the deployment's
+ * own usage.
+ */
 const setLimits = (dto: DeploymentLimitsResponseDto): void => {
   const deployment: DeploymentLimitsResponseDto = { ...dto };
   const account: AccountUsage = {};

@@ -370,8 +370,10 @@ export const useCatalogItems = ({
     [visibleCatalogItems, persistedFilterTopics],
   );
 
-  /* A stale stored folder falls back to All entities; while loading the items
-     are incomplete, so the stored folder is kept as it is. */
+  /*
+   * A stale stored folder falls back to All entities; while loading the items
+   * are incomplete, so the stored folder is kept as it is.
+   */
   const reconciledFolderSelection = useMemo<CatalogFolderSelection>(() => {
     if (isLoading) return persistedFolderSelection;
     const tree = buildCatalogFolderTree(visibleCatalogItems, folderRoots);

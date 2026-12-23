@@ -114,8 +114,10 @@ export const Card: FC<CardProps> = ({
 
   const isFeaturedVisible = !isReadonly && item.isFeatured === true;
   const isStarVisible = !isReadonly && isFavoriteVisible?.(item) !== false;
-  /* Read-only cards drop the whole footer row once the folder path — the only
-   * thing left in it without the star — has nothing to render. */
+  /*
+   * Read-only cards drop the whole footer row once the folder path — the only
+   * thing left in it without the star — has nothing to render.
+   */
   const isFooterVisible = !isReadonly || item.folder.length > 0;
 
   const handleClick = onClick
@@ -135,11 +137,13 @@ export const Card: FC<CardProps> = ({
   );
 
   return (
-    /* `CardShell` renders an `<article>`, which may not take `role="button"`
+    /*
+     * `CardShell` renders an `<article>`, which may not take `role="button"`
      * (axe `aria-allowed-role`), and the star and description links inside
      * would be nested in it (`nested-interactive`). The pointer clicks the
      * card itself; keyboard and screen-reader users get the visually hidden
-     * native button below, whose click bubbles to the same handler. */
+     * native button below, whose click bubbles to the same handler.
+     */
     <CardShell
       onClick={handleClick}
       aria-label={item.name}

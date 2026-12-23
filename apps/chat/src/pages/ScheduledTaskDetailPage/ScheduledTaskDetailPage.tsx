@@ -166,8 +166,10 @@ const ScheduledTaskDetailPage: FC = () => {
     startFeedbackPending.current = false;
   }, [scheduleId, isEnabled]);
 
-  /* Set from the manually started run below; the history hook is created
-     first because the start hook consumes its loaded runs. */
+  /*
+   * Set from the manually started run below; the history hook is created
+   * first because the start hook consumes its loaded runs.
+   */
   const [hasAcceptedInProgressRun, setHasAcceptedInProgressRun] =
     useState(false);
 
@@ -229,8 +231,10 @@ const ScheduledTaskDetailPage: FC = () => {
     () => mergeScheduledTaskRuns(acceptedRuns, runDtos),
     [acceptedRuns, runDtos],
   );
-  /* Fast status polling must also discover newly created chats, without
-     refetching the full list on every unchanged InProgress response. */
+  /*
+   * Fast status polling must also discover newly created chats, without
+   * refetching the full list on every unchanged InProgress response.
+   */
   const acceptedConversationRuns = JSON.stringify(
     acceptedRuns
       .filter((run) => run.conversationId)
@@ -477,10 +481,12 @@ const ScheduledTaskDetailPage: FC = () => {
     : undefined;
   const isActiveDisabled =
     activationBlock != null ||
-    /* Turning the task on runs the consent-checked resume; while the consent
+    /*
+     * Turning the task on runs the consent-checked resume; while the consent
      * is missing the switch renders disabled with no reason label — just the
      * disabled control (product decision). Pausing still works, so an active
-     * task keeps an enabled switch. */
+     * task keeps an enabled switch.
+     */
     (isLimitedAccess && task?.isActive !== true);
 
   /*

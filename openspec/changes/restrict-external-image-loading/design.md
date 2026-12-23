@@ -66,8 +66,9 @@ Use an isolated HTTPS destination and a fresh browser context with unique synthe
 ## Migration Plan
 
 1. Inventory OIDC pictures, catalog and deployment icons, theme assets, favicons and report dependencies on the target installation. Confirm which are already served by the BFF. Test in staging using controlled hosts.
-2. Remove old ENV references and deploy the backend and client together. An older client can still attempt unguarded attachment loads, especially to UI-only hosts. Reload old tabs before relying on the new policy. Configure only audited hosts, restart the BFF and reload documents. Check final headers through the reverse proxy in both modes. Review reports and verify permitted assets.
-3. Prefer correcting the relevant origin list or moving assets locally. If rollback is essential, restore the previous paired builds and record the reopened F-01 exposure.
+2. Remove `CSP_IMG_SRC_ALLOW_HTTPS` and move trusted hosts into the content or UI list. The flag introduced for public deployments could override both lists. Only startup validation remembers it. Empty and false values remain compatible, while true and invalid values stop startup with migration instructions.
+3. Remove old ENV references and deploy the backend and client together. An older client can still attempt unguarded attachment loads, especially to UI-only hosts. Reload old tabs before relying on the new policy. Configure only audited hosts, restart the BFF and reload documents. Check final headers through the reverse proxy in both modes. Review reports and verify permitted assets.
+4. Prefer correcting the relevant origin list or moving assets locally. If rollback is essential, restore the previous paired builds and record the reopened F-01 exposure.
 
 ## Open Questions
 

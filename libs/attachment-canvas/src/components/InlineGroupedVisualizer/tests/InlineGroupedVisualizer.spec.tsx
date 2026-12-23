@@ -18,8 +18,10 @@ vi.mock('@epam/ai-dial-visualizer-connector', async (importOriginal) => ({
     typeof import('@epam/ai-dial-visualizer-connector')
   >()),
   VisualizerConnector: vi.fn().mockImplementation(function (root: HTMLElement) {
-    /* The real connector creates the iframe itself; the renderer titles that
-     * node, so the fake has to create one too for the name to be assertable. */
+    /*
+     * The real connector creates the iframe itself; the renderer titles that
+     * node, so the fake has to create one too for the name to be assertable.
+     */
     const iframe = document.createElement('iframe');
     root.appendChild(iframe);
     return {

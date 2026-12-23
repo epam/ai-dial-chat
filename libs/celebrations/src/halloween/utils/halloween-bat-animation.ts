@@ -86,8 +86,10 @@ export const animateBats = (
       stop();
       return;
     }
-    /* Fixed toast portals also enter/leave body. Only actual anchor movement
-       makes an ancestor child-list change unsafe; measure once for that batch. */
+    /*
+     * Fixed toast portals also enter/leave body. Only actual anchor movement
+     * makes an ancestor child-list change unsafe; measure once for that batch.
+     */
     const mayShiftLayout = liveRecords.some(
       (record) =>
         record.type === 'childList' &&

@@ -230,8 +230,10 @@ export const useApplicationSavePanel = ({
 
   /* Every outcome reaching here saved the application; the panel notifies once this returns. */
   const handleSavePanelSaved = useCallback(() => {
-    /* Best-effort and not awaited: a full uncached listing can take seconds,
-     * and the catalog picks the saved application up when it lands. */
+    /*
+     * Best-effort and not awaited: a full uncached listing can take seconds,
+     * and the catalog picks the saved application up when it lands.
+     */
     void refetchDeployments().catch(() => undefined);
     setIsSavePanelOpen(false);
     allowNextNavigation();

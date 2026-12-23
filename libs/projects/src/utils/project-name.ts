@@ -8,8 +8,10 @@ const PROHIBITED_CHAR_RE = new RegExp(
   PROHIBITED_CONVERSATION_NAME_CHARS_RE.source,
   'u',
 );
-/* Control characters, plus the NUL and bidi codepoints the BFF also rejects
- * but `PROHIBITED_CONVERSATION_NAME_CHARS_RE` does not carry. */
+/*
+ * Control characters, plus the NUL and bidi codepoints the BFF also rejects
+ * but `PROHIBITED_CONVERSATION_NAME_CHARS_RE` does not carry.
+ */
 const CONTROL_OR_BIDI_RE = /[\p{Cc}‎‏‪-‮⁦-⁩]/u;
 const RESERVED_NAMES = new Set([
   '.',

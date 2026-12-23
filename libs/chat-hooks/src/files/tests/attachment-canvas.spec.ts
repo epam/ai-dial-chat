@@ -103,9 +103,11 @@ vi.mock('@epam/ai-dial-attachment-canvas', () => ({
   },
 }));
 
-/* Stand-in for the host's DIAL-URL resolvers, mirroring the app's real
+/*
+ * Stand-in for the host's DIAL-URL resolvers, mirroring the app's real
  * `resolveDialFileDownloadUrl`/`resolveDialUrl`/`resolveDialFileMetadataUrl`
- * shape without depending on its endpoint constants. */
+ * shape without depending on its endpoint constants.
+ */
 const resolveDialFileDownloadUrl = (url: string): string | undefined =>
   url.startsWith('files/bucket/')
     ? `/download?path=${url.slice('files/bucket/'.length)}`
@@ -1874,9 +1876,11 @@ describe('attachment cache freshness (ETag revalidation)', () => {
     const att = makeRemoteAttachment('doc.md', 'files/bucket/path/doc.md');
     const call1 = resolveMarkdownCanvasContent(att, resolvers);
 
-    /* Flush a macrotask so call1's metadata resolution and cache write (for
+    /*
+     * Flush a macrotask so call1's metadata resolution and cache write (for
      * etag-1) complete while its content fetch stays pending on
-     * `oldContentGate`. */
+     * `oldContentGate`.
+     */
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     etag = 'etag-2';
@@ -2106,8 +2110,10 @@ describe('resolveOoxmlCanvasContent', () => {
   });
 
   it('returns null when the attachment has no resolvable source', async () => {
-    /* No local file, no DIAL url, no previewUrl, and no inline data — there is
-     * nothing for the blob resolver to work from. */
+    /*
+     * No local file, no DIAL url, no previewUrl, and no inline data — there is
+     * nothing for the blob resolver to work from.
+     */
     const result = await resolveOoxmlCanvasContent(
       {
         id: 'report.docx',

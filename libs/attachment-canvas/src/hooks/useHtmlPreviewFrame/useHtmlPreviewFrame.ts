@@ -57,8 +57,10 @@ export const useHtmlPreviewFrame = ({
   html,
   sizeLimits,
 }: UseHtmlPreviewFrameOptions): UseHtmlPreviewFrameResult => {
-  /* Keyed on the window, not the content: a remounted iframe is posted to
-   * again, while the `load` the bootstrap fires after replacing itself is not. */
+  /*
+   * Keyed on the window, not the content: a remounted iframe is posted to
+   * again, while the `load` the bootstrap fires after replacing itself is not.
+   */
   const postedFrameWindowRef = useRef<Window | null>(null);
   const isSizeReportingOn = sizeLimits != null;
   const minHeight = sizeLimits?.minHeight;
@@ -66,9 +68,11 @@ export const useHtmlPreviewFrame = ({
   const [reportedHeight, setReportedHeight] = useState<number | undefined>(
     undefined,
   );
-  /* New HTML starts from `minHeight`. The reset happens in the render that
+  /*
+   * New HTML starts from `minHeight`. The reset happens in the render that
    * sees the new HTML, not in an effect: a deferred effect could run after
-   * the new document's first size message and wipe it. */
+   * the new document's first size message and wipe it.
+   */
   const [sizedHtml, setSizedHtml] = useState(html);
   if (sizedHtml !== html) {
     setSizedHtml(html);
@@ -85,8 +89,10 @@ export const useHtmlPreviewFrame = ({
       return;
     }
     postedFrameWindowRef.current = frameWindow;
-    /* The bootstrap's origin is opaque (sandboxed), so `'*'` is the only
-     * matching target. */
+    /*
+     * The bootstrap's origin is opaque (sandboxed), so `'*'` is the only
+     * matching target.
+     */
     frameWindow.postMessage(
       {
         type: HTML_PREVIEW_FRAME_RENDER_MESSAGE,

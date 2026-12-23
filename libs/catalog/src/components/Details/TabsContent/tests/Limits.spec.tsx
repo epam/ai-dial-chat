@@ -192,8 +192,10 @@ describe('LimitsTab', () => {
                 {
                   label: 'Last 7 days',
                   used: 0.119012,
-                  // Backend reports unlimited rows with a large sentinel total
-                  // (see map-deployment-limits-to-catalog.ts), not zero.
+                  /*
+                   * Backend reports unlimited rows with a large sentinel total
+                   * (see map-deployment-limits-to-catalog.ts), not zero.
+                   */
                   total: Number.MAX_SAFE_INTEGER,
                   isUnlimited: true,
                   valueLabel: 'Unlimited',
@@ -443,8 +445,10 @@ describe('LimitsTab', () => {
       const time = screen.getByText('Resets Sep 16, 2026, 2:00 AM GMT+2');
       expect(time.tagName).toBe('TIME');
       expect(time.getAttribute('dateTime')).toBe('2026-09-16T00:00:00Z');
-      /* The visible line is hidden from the accessibility tree so the spoken
-         sibling, which names the timezone in full, is what is announced. */
+      /*
+       * The visible line is hidden from the accessibility tree so the spoken
+       * sibling, which names the timezone in full, is what is announced.
+       */
       expect(time.getAttribute('aria-hidden')).toBe('true');
       expect(time.getAttribute('aria-label')).toBeNull();
       expect(

@@ -1,56 +1,57 @@
 #!/usr/bin/env node
-//
-// Validates the hand-written documentation that nothing else checks:
-// the root README, the app READMEs, every lib README, and docs/**.
-//
-// These files go stale silently — no build breaks when a README documents a
-// component that was renamed two releases ago, or links to a doc that was
-// deleted. Every check here corresponds to a drift class that actually reached
-// the main line:
-//
-//   1. README coverage/identity — a lib without a README, or whose H1 names a
-//      package it no longer is (`@epam/chat-api-client` after the rename).
-//   2. Package metadata — the `description` / `license` fields `.claude/rules/libs-manifest.md`
-//      requires but nothing enforced.
-//   3. Unresolvable stylesheet exports — nine libs shipped
-//      `"./styles.css": "./dist/style.css"` while Vite emits `index.css`, and
-//      no in-repo consumer noticed because they all alias to `src/index.ts`.
-//   4. A package declared a dependency by one lib and a required peer by
-//      another — `@epam/ai-dial-ui-kit` was, and hosts needed a `resolutions`
-//      pin to collapse the two copies npm installed.
-//   5. A shipped version spec with no upper bound — it accepts the next
-//      breaking major, so `@epam/ai-dial-ui-kit: "*"` in 11 libs and
-//      `@epam/pdf-highlighter-kit: ">=0.0.14"` constrained nothing at all.
-//   6. One external package declared at two different ranges — the host
-//      installs one copy either way, so `@epam/ai-dial-ui-kit` sat at
-//      `^0.14.0-dev.15`, `-dev.30` and `-dev.37` at once, each lib pinning
-//      whatever the kit was when it was scaffolded.
-//   7. Test tooling on a host's install list — `chat-shared` published
-//      `vitest: "~4.1.0"` as a required peer, so embedding a chat column
-//      asked the host to install a test runner.
-//   8. A `peerDependenciesMeta` key with no matching peer — npm ignores it, so
-//      `@mcp-ui/client` read as a deliberate optional peer of `chat-hooks`
-//      while being declared nowhere and imported regardless.
-//   9. A README citing a range its manifest no longer declares — that number is
-//      what a host copies, and `chat-hooks` advertised
-//      `@epam/pdf-highlighter-kit ^0.0.18` and `react-file-manager ^0.2.0-dev.10`
-//      after both manifests had moved on.
-//  10. Broken relative links — every link to a file that no longer exists
-//      (`docs/environment-variables-migration-guide.md` after its removal).
-//  11. Phantom exports — a name a lib README imports from its own package that
-//      the package does not export (`EntityBadge`, `StageType`, `QrPlaceholder`,
-//      `ConversationGroupProps`).
-//  12. A document copied into itself — an unescaped "$`" in a replacement
-//      string repeated the start of `apps/chat-api/README.md` three times
-//      (#9548), and the copies then diverged under later edits.
-//  13. A doc missing from the `docs/README.md` index — an unindexed doc is
-//      one nobody finds, and the index (then a skill) fell behind unnoticed.
-//
-// Usage:
-//   node scripts/validate-docs.mjs          # validate everything
-//   node scripts/validate-docs.mjs <file>…  # validate specific markdown files
-//
-// Exit 0 = clean. Exit 1 = problems listed on stderr.
+/*
+ * Validates the hand-written documentation that nothing else checks:
+ * the root README, the app READMEs, every lib README, and docs/**.
+ *
+ * These files go stale silently — no build breaks when a README documents a
+ * component that was renamed two releases ago, or links to a doc that was
+ * deleted. Every check here corresponds to a drift class that actually reached
+ * the main line:
+ *
+ *   1. README coverage/identity — a lib without a README, or whose H1 names a
+ *      package it no longer is (`@epam/chat-api-client` after the rename).
+ *   2. Package metadata — the `description` / `license` fields `.claude/rules/libs-manifest.md`
+ *      requires but nothing enforced.
+ *   3. Unresolvable stylesheet exports — nine libs shipped
+ *      `"./styles.css": "./dist/style.css"` while Vite emits `index.css`, and
+ *      no in-repo consumer noticed because they all alias to `src/index.ts`.
+ *   4. A package declared a dependency by one lib and a required peer by
+ *      another — `@epam/ai-dial-ui-kit` was, and hosts needed a `resolutions`
+ *      pin to collapse the two copies npm installed.
+ *   5. A shipped version spec with no upper bound — it accepts the next
+ *      breaking major, so `@epam/ai-dial-ui-kit: "*"` in 11 libs and
+ *      `@epam/pdf-highlighter-kit: ">=0.0.14"` constrained nothing at all.
+ *   6. One external package declared at two different ranges — the host
+ *      installs one copy either way, so `@epam/ai-dial-ui-kit` sat at
+ *      `^0.14.0-dev.15`, `-dev.30` and `-dev.37` at once, each lib pinning
+ *      whatever the kit was when it was scaffolded.
+ *   7. Test tooling on a host's install list — `chat-shared` published
+ *      `vitest: "~4.1.0"` as a required peer, so embedding a chat column
+ *      asked the host to install a test runner.
+ *   8. A `peerDependenciesMeta` key with no matching peer — npm ignores it, so
+ *      `@mcp-ui/client` read as a deliberate optional peer of `chat-hooks`
+ *      while being declared nowhere and imported regardless.
+ *   9. A README citing a range its manifest no longer declares — that number is
+ *      what a host copies, and `chat-hooks` advertised
+ *      `@epam/pdf-highlighter-kit ^0.0.18` and `react-file-manager ^0.2.0-dev.10`
+ *      after both manifests had moved on.
+ *  10. Broken relative links — every link to a file that no longer exists
+ *      (`docs/environment-variables-migration-guide.md` after its removal).
+ *  11. Phantom exports — a name a lib README imports from its own package that
+ *      the package does not export (`EntityBadge`, `StageType`, `QrPlaceholder`,
+ *      `ConversationGroupProps`).
+ *  12. A document copied into itself — an unescaped "$`" in a replacement
+ *      string repeated the start of `apps/chat-api/README.md` three times
+ *      (#9548), and the copies then diverged under later edits.
+ *  13. A doc missing from the `docs/README.md` index — an unindexed doc is
+ *      one nobody finds, and the index (then a skill) fell behind unnoticed.
+ *
+ * Usage:
+ *   node scripts/validate-docs.mjs          # validate everything
+ *   node scripts/validate-docs.mjs <file>…  # validate specific markdown files
+ *
+ * Exit 0 = clean. Exit 1 = problems listed on stderr.
+ */
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';

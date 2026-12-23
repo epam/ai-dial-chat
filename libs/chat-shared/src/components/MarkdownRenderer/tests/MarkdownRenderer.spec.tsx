@@ -60,8 +60,10 @@ const TWO_PARAGRAPHS_MARKDOWN = 'Paragraph one.\n\nParagraph two.';
 
 const LIST_MARKDOWN = '- Item one\n- Item two\n- Item three';
 
-/* Runs past nine so the markers that overflowed a too-narrow start padding
-   ([#8655](https://github.com/epam/ai-dial-chat/issues/8655)) are the ones under test. */
+/*
+ * Runs past nine so the markers that overflowed a too-narrow start padding
+ * ([#8655](https://github.com/epam/ai-dial-chat/issues/8655)) are the ones under test.
+ */
 const ORDERED_LIST_MARKDOWN = Array.from(
   { length: 17 },
   (_, index) => `${index + 1}. Item ${index + 1}`,
@@ -124,8 +126,10 @@ describe('MarkdownRenderer', () => {
   });
 
   it('forwards tableOnOpenInCanvas to the table, calling it with the serialized Markdown', async () => {
-    /* The action button's Tooltip mounts via floating-ui, which requires
-     * IntersectionObserver — absent by default in jsdom. */
+    /*
+     * The action button's Tooltip mounts via floating-ui, which requires
+     * IntersectionObserver — absent by default in jsdom.
+     */
     vi.stubGlobal(
       'IntersectionObserver',
       class {
@@ -194,8 +198,10 @@ describe('MarkdownRenderer', () => {
   it('detects a section row (single non-empty cell) without misdetecting normal rows', () => {
     render(<MarkdownRenderer content={SECTION_ROW_MARKDOWN} />);
 
-    // Rows carry the implicit "row" role, so each row under test is found
-    // by its text content rather than by traversing up from a cell.
+    /*
+     * Rows carry the implicit "row" role, so each row under test is found
+     * by its text content rather than by traversing up from a cell.
+     */
     const findRow = (text: string) =>
       screen.getAllByRole('row').find((row) => row.textContent?.includes(text));
 
@@ -229,8 +235,10 @@ describe('MarkdownRenderer', () => {
       expect(bodyCell.className).toContain(expected);
     });
 
-    /* An explicit alignment replaces the header default rather than stacking
-       on it, and an unaligned column keeps the inherited start alignment. */
+    /*
+     * An explicit alignment replaces the header default rather than stacking
+     * on it, and an unaligned column keeps the inherited start alignment.
+     */
     expect(
       screen.getByRole('columnheader', { name: 'Center' }).className,
     ).not.toContain('text-start');
@@ -294,8 +302,10 @@ describe('MarkdownRenderer', () => {
 
     const codeEl = screen.getByText('const');
     expect(codeEl.tagName).toBe('CODE');
-    // No sticky-positioned header ancestor exists for inline code, and there
-    // is no semantic role to assert that absence with.
+    /*
+     * No sticky-positioned header ancestor exists for inline code, and there
+     * is no semantic role to assert that absence with.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     expect(codeEl.closest('[class*="sticky"]')).toBeNull();
   });
@@ -450,9 +460,11 @@ describe('MarkdownRenderer', () => {
   it('gives lists start padding wide enough for a multi-digit marker', () => {
     const { rerender } = render(<MarkdownRenderer content={LIST_MARKDOWN} />);
 
-    /* An `outside` marker is painted in this padding — too little and a
-       two-digit `17.` is clipped by whichever ancestor scrolls. The value is
-       in `em` so it tracks the font size the host sets. */
+    /*
+     * An `outside` marker is painted in this padding — too little and a
+     * two-digit `17.` is clipped by whichever ancestor scrolls. The value is
+     * in `em` so it tracks the font size the host sets.
+     */
     expect(screen.getByRole('list').className).toContain('ps-[2em]');
 
     rerender(<MarkdownRenderer content={ORDERED_LIST_MARKDOWN} />);
@@ -576,12 +588,14 @@ describe('MarkdownRenderer', () => {
     expect(scrollContainer?.className).toContain('min-w-0');
   });
 
-  /* [#8951](https://github.com/epam/ai-dial-chat/issues/8951): a one-line `$$…$$` owning its whole line was rejected as a math
-     block (its closing fence lands in the meta field, which may not hold a `$`)
-     and fell back to inline math. Inline math has no `display="block"`, so it
-     never reached the scroll container, and a formula with no internal break
-     opportunity — one long subscript list — overflowed the message column and
-     collided with the rest of the line. */
+  /*
+   * [#8951](https://github.com/epam/ai-dial-chat/issues/8951): a one-line `$$…$$` owning its whole line was rejected as a math
+   * block (its closing fence lands in the meta field, which may not hold a `$`)
+   * and fell back to inline math. Inline math has no `display="block"`, so it
+   * never reached the scroll container, and a formula with no internal break
+   * opportunity — one long subscript list — overflowed the message column and
+   * collided with the rest of the line.
+   */
   it('wraps a single-line block formula standing on its own line in the scroll container', async () => {
     render(
       <MarkdownRenderer
@@ -703,9 +717,11 @@ describe('MarkdownRenderer', () => {
     expect(screen.getByText('Price is $50 and $100')).toBeTruthy();
   });
 
-  /* [#8753](https://github.com/epam/ai-dial-chat/issues/8753): `$$\begin{aligned}` … `\end{aligned}$$` used to open a fenced math
+  /*
+   * [#8753](https://github.com/epam/ai-dial-chat/issues/8753): `$$\begin{aligned}` … `\end{aligned}$$` used to open a fenced math
    * block that never closed, so every heading and paragraph after it was consumed as
-   * raw LaTeX — roughly the last tenth of a long answer. */
+   * raw LaTeX — roughly the last tenth of a long answer.
+   */
   it('keeps a display block from swallowing the headings and prose after it', async () => {
     render(
       <MarkdownRenderer
@@ -726,9 +742,11 @@ describe('MarkdownRenderer', () => {
     expect(screen.getByText('The derivation ends here.')).toBeTruthy();
   });
 
-  /* [#8753](https://github.com/epam/ai-dial-chat/issues/8753): escaping the currency-shaped `$0` on its own left its partner free to
+  /*
+   * [#8753](https://github.com/epam/ai-dial-chat/issues/8753): escaping the currency-shaped `$0` on its own left its partner free to
    * open the next span, so the English words were typeset and both formulas printed as
-   * source. Every formula on the line must typeset, whichever character it opens on. */
+   * source. Every formula on the line must typeset, whichever character it opens on.
+   */
   it('typesets a formula that opens on a digit without shifting the rest of the line', async () => {
     render(<MarkdownRenderer content="B: $0 < x$ and then $y \\in H$ done." />);
 
@@ -740,9 +758,11 @@ describe('MarkdownRenderer', () => {
     expect(screen.getByText(/and then/)).toBeTruthy();
   });
 
-  /* [#8753](https://github.com/epam/ai-dial-chat/issues/8753), retest: `$1 - \frac{3}{p} …$` reads as a price for exactly one character,
+  /*
+   * [#8753](https://github.com/epam/ai-dial-chat/issues/8753), retest: `$1 - \frac{3}{p} …$` reads as a price for exactly one character,
    * so its opening delimiter was escaped, its partner was stranded, and the whole formula
-   * reached the reader as source. */
+   * reached the reader as source.
+   */
   it('typesets a digit-first formula that continues into LaTeX markup', async () => {
     render(
       <MarkdownRenderer
@@ -757,19 +777,23 @@ describe('MarkdownRenderer', () => {
       expect(document.querySelector('math')).toBeTruthy();
     });
 
-    /* No delimiter survives into the rendered text: an unpaired `$` is what printed the
-       formula as source. KaTeX's own hidden `<annotation>` still holds the TeX, so the
-       assertion is on the delimiters rather than on `\frac`. */
+    /*
+     * No delimiter survives into the rendered text: an unpaired `$` is what printed the
+     * formula as source. KaTeX's own hidden `<annotation>` still holds the TeX, so the
+     * assertion is on the delimiters rather than on `\frac`.
+     */
     expect(screen.queryByText(/\$/)).toBeNull();
   });
 
-  /* `\(...\)`/`\[...\]` (the LLM-style delimiters preprocessLaTeX deliberately leaves untouched,
+  /*
+   * `\(...\)`/`\[...\]` (the LLM-style delimiters preprocessLaTeX deliberately leaves untouched,
    * see latex.spec.ts) only render as math once micromark-extension-math is aliased to
    * micromark-extension-llm-math in the consuming app's bundler config. Vitest's SSR module
    * resolution does not apply bundler-level resolve.alias to imports made from *inside* an
    * npm package (remark-math's own import of micromark-extension-math), so this can't be
    * asserted through this component test even though a real `vite build` picks up the alias
-   * correctly (verified manually: the built dist bundle contains the aliased extension). */
+   * correctly (verified manually: the built dist bundle contains the aliased extension).
+   */
 
   describe('deferred heavy dependencies', () => {
     it('renders plain text immediately with no math element and no highlighted-code marker (fast path)', () => {

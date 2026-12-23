@@ -13,8 +13,10 @@ export default defineConfig({
     watch: false,
     globals: true,
     environment: 'node',
-    /* The full API suite can terminate the Windows worker-thread host with
-     * an access violation. Isolate those workers in child processes. */
+    /*
+     * The full API suite can terminate the Windows worker-thread host with
+     * an access violation. Isolate those workers in child processes.
+     */
     pool: process.platform === 'win32' ? 'forks' : 'threads',
     setupFiles: ['./src/test-setup.ts'],
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],

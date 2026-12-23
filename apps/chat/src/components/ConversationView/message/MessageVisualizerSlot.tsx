@@ -33,8 +33,10 @@ const MessageVisualizerSlot: FC<MessageVisualizerSlotProps> = ({
   isGroupedVisualizerOpenedInCanvas,
 }) => {
   const { t } = useTranslation();
-  /* A grouped frame receives its payload once. Replace it on withdrawal,
-   * but keep the same frame throughout ordinary streaming appends. */
+  /*
+   * A grouped frame receives its payload once. Replace it on withdrawal,
+   * but keep the same frame throughout ordinary streaming appends.
+   */
   const items = groupedVisualizer?.content.attachments;
   const [frame, setFrame] = useState({ items, revision: 0 });
   if (frame.items !== items) {

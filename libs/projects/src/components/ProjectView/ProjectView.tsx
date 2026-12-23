@@ -152,8 +152,10 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
   );
   const trimmedQuery = contextSearchQuery.trim();
   const detailsHeadingId = useId();
-  /* Headings inside the instructions stay on the panel's scale, so a `#`
-   * line never outsizes the project title. */
+  /*
+   * Headings inside the instructions stay on the panel's scale, so a `#`
+   * line never outsizes the project title.
+   */
   const markdownClassNames = useMemo<MarkdownRendererClassNames>(() => {
     const heading = mergeClasses(
       'mb-1 mt-3 first:mt-0',
@@ -175,16 +177,20 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
   /* Unpublish takes Publish's slot: the two are never offered together. */
   const unpublishLabel = labels.unpublishLabel ?? 'Unpublish';
 
-  /* `aria-disabled` rather than `disabled`: a natively disabled button drops
-   * keyboard focus to <body> while the pin change is saved. */
+  /*
+   * `aria-disabled` rather than `disabled`: a natively disabled button drops
+   * keyboard focus to <body> while the pin change is saved.
+   */
   const handleTogglePin = () => {
     if (!isPinPending) onTogglePin();
   };
 
-  /* Desktop shows Pin, Share and Edit as header buttons. The mobile menu
+  /*
+   * Desktop shows Pin, Share and Edit as header buttons. The mobile menu
    * starts with Pin, Publish/Unpublish, Edit and Share; Publish/Unpublish stays
    * in the menu at every width. CSS keeps the hidden placement out of the
-   * accessibility tree. */
+   * accessibility tree.
+   */
   const renderMenuIcon = (Icon: TablerIcon) => (
     <Icon size={DIAL_ICON_SIZE.SM} aria-hidden stroke={DIAL_KIT_ICON_STROKE} />
   );
@@ -423,8 +429,10 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
     );
   };
 
-  /* Beside each other on desktop the header stays put and each column
-   * scrolls on its own; stacked, the columns scroll together under it. */
+  /*
+   * Beside each other on desktop the header stays put and each column
+   * scrolls on its own; stacked, the columns scroll together under it.
+   */
   const isSideBySide = !isDetailsStacked;
 
   return (

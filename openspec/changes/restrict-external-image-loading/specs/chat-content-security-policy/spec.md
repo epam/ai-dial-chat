@@ -6,6 +6,17 @@
 
 `UI_IMAGE_ALLOWED_ORIGINS` SHALL be a startup-only server setting with the same comma-separated HTTP(S) origin validation, optional leading wildcard label, trimming, empty-entry handling and empty default as `CONTENT_IMAGE_ALLOWED_ORIGINS`. It SHALL NOT enter client config, the managed schema or the preview policy.
 
+The BFF SHALL retire `CSP_IMG_SRC_ALLOW_HTTPS` as a policy switch in all authentication modes. For migration it SHALL accept an absent, empty or false value and reject true or invalid values at startup with a message naming both replacement lists.
+
+#### Scenario: Bare https: removed
+- **WHEN** a deployment keeps `CSP_IMG_SRC_ALLOW_HTTPS=false` or leaves it empty
+- **THEN** the enforced and any report-only policies use the same restricted image sources as when the setting is absent
+- **AND** configured content and UI origins remain available to the shell
+
+#### Scenario: Legacy deployment explicitly allows arbitrary HTTPS images
+- **WHEN** a deployment sets `CSP_IMG_SRC_ALLOW_HTTPS=true`
+- **THEN** validation stops startup and directs the operator to `CONTENT_IMAGE_ALLOWED_ORIGINS` and `UI_IMAGE_ALLOWED_ORIGINS`
+
 #### Scenario: No image origins configured
 - **WHEN** both lists are empty or unset
 - **THEN** the shell image directive is exactly `img-src 'self' data: blob:`

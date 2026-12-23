@@ -16,9 +16,11 @@ const createRow = (...cells: string[]) => {
   return row;
 };
 
-/* The markup `rehype-katex` emits in MathML mode: the rendered glyphs and the
-   LaTeX they came from sit side by side, so the cell's `textContent` is the
-   two concatenated — `−12` followed by `-\tfrac12`. */
+/*
+ * The markup `rehype-katex` emits in MathML mode: the rendered glyphs and the
+ * LaTeX they came from sit side by side, so the cell's `textContent` is the
+ * two concatenated — `−12` followed by `-\tfrac12`.
+ */
 const createMathRow = (...cells: string[]) => {
   const row = document.createElement('tr');
 
@@ -68,9 +70,11 @@ describe('serializeMarkdownTableRows', () => {
   });
 });
 
-/* Reading `textContent` off a rendered formula returns the glyphs and the
-   LaTeX run together, which is what corrupted a table reopened in Canvas
-   ([#8807](https://github.com/epam/ai-dial-chat/issues/8807)). */
+/*
+ * Reading `textContent` off a rendered formula returns the glyphs and the
+ * LaTeX run together, which is what corrupted a table reopened in Canvas
+ * ([#8807](https://github.com/epam/ai-dial-chat/issues/8807)).
+ */
 describe('serializeMarkdownTableRows — formula cells', () => {
   it('writes a formula back as the LaTeX it was rendered from', () => {
     const rows = [createRow('Bound'), createMathRow('-\\tfrac12')];
@@ -88,8 +92,10 @@ describe('serializeMarkdownTableRows — formula cells', () => {
         expected: '| $$\\alpha \\wedge \\beta$$ |\n| :-- |',
       },
     ],
-    /* An escaped pipe is not an option inside `$$…$$`: GFM leaves the backslash
-       in place there, so `\|` would reach KaTeX as the norm delimiter ‖. */
+    /*
+     * An escaped pipe is not an option inside `$$…$$`: GFM leaves the backslash
+     * in place there, so `\|` would reach KaTeX as the norm delimiter ‖.
+     */
     [
       'rewrites a pipe in the source to the LaTeX that renders it',
       {
@@ -131,8 +137,10 @@ describe('serializeMarkdownTableRows — formula cells', () => {
       'escapes a pipe in ordinary cell text as well',
       { text: 'a | b', expected: '| a \\| b |\n| :-- |' },
     ],
-    /* Escaping the pipe alone would serialize this as `a \\| b`, where GFM reads
-       `\\` as one backslash and then splits the row on the bare pipe. */
+    /*
+     * Escaping the pipe alone would serialize this as `a \\| b`, where GFM reads
+     * `\\` as one backslash and then splits the row on the bare pipe.
+     */
     [
       'escapes a backslash in cell text before the pipe it precedes',
       { text: 'a \\| b', expected: '| a \\\\\\| b |\n| :-- |' },

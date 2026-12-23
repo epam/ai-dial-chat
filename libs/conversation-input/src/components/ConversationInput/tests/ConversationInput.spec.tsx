@@ -190,9 +190,11 @@ describe('ConversationInput', () => {
     const { container } = render(
       <ConversationInput inputClassName="border-2 border-info" />,
     );
-    // Pure CSS-level check: the target wrapper has no semantic role/text of
-    // its own, so a class-name query is the only way to identify it (see
-    // .claude/rules/spec.md "Selector priority" container exception).
+    /*
+     * Pure CSS-level check: the target wrapper has no semantic role/text of
+     * its own, so a class-name query is the only way to identify it (see
+     * .claude/rules/spec.md "Selector priority" container exception).
+     */
     // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
     const innerWrapper = container.querySelector('.border-2');
     expect(innerWrapper).toBeTruthy();
@@ -354,8 +356,10 @@ describe('ConversationInput — model menu styles', () => {
 
     await user.click(screen.getByRole('button', { name: /Select model/ }));
 
-    /* The panel carries no role of its own, so the row is found by role and
-       walked up to it. */
+    /*
+     * The panel carries no role of its own, so the row is found by role and
+     * walked up to it.
+     */
     expect(
       screen
         .getByRole('menuitemradio', { name: 'GPT-4o' })

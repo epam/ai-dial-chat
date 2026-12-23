@@ -73,9 +73,11 @@ export const isOriginAllowedForIframe = (
     if (trimmed === '') {
       return false;
     }
-    /* A wildcard entry only ever carries the single leading label form the
+    /*
+     * A wildcard entry only ever carries the single leading label form the
      * env validator enforces, so stripping `*.` yields a parseable origin
-     * whose host is the suffix the pattern accepts. */
+     * whose host is the suffix the pattern accepts.
+     */
     const isWildcard = trimmed.includes('*.');
     const candidate = extractOrigin(trimmed.replace('*.', ''));
     if (candidate == null) {
@@ -85,9 +87,11 @@ export const isOriginAllowedForIframe = (
       return candidate === origin;
     }
     const pattern = new URL(candidate);
-    /* A strict subdomain only: CSP's `*.example.com` does not cover the bare
+    /*
+     * A strict subdomain only: CSP's `*.example.com` does not cover the bare
      * apex, so treating it as covered would suppress the warning in a case the
-     * browser blocks. */
+     * browser blocks.
+     */
     return (
       target.protocol === pattern.protocol &&
       target.port === pattern.port &&
@@ -182,25 +186,33 @@ export const createHelmetOptions = (
         ...(allowInlineStyles ? ["'unsafe-inline'"] : []),
         ...(!allowInlineStyles && nonce ? [`'nonce-${nonce}'`] : []),
       ],
-      /* Inline `style="..."` attributes cannot carry a nonce. Embedded editors such as
+      /*
+       * Inline `style="..."` attributes cannot carry a nonce. Embedded editors such as
        * Monaco (the Quick Apps JSON editor) position every line with one, so they
        * render broken under `'none'`. `<style>` elements stay nonce-only, and the
-       * flag is opt-in (`CSP_ALLOW_STYLE_ATTRIBUTES`). */
+       * flag is opt-in (`CSP_ALLOW_STYLE_ATTRIBUTES`).
+       */
       styleSrcAttr: [
         allowInlineStyles || allowStyleAttributes
           ? "'unsafe-inline'"
           : "'none'",
       ],
-      /* Inter is self-hosted from `/assets`; `data:` covers fonts the
-       * bundler inlines as base64 data URIs. */
+      /*
+       * Inter is self-hosted from `/assets`; `data:` covers fonts the
+       * bundler inlines as base64 data URIs.
+       */
       fontSrc: ["'self'", 'data:'],
       scriptSrc: [
         "'self'",
-        /* Only the exact inline scripts of the built `index.html` (the theme
-         * paint in its head), never inline scripts in general. */
+        /*
+         * Only the exact inline scripts of the built `index.html` (the theme
+         * paint in its head), never inline scripts in general.
+         */
         ...scriptHashes.map((hash) => `'${hash}'`),
-        /* This permission belongs to the executing document/worker, never
-         * to the API response returning document bytes or a WASM binary. */
+        /*
+         * This permission belongs to the executing document/worker, never
+         * to the API response returning document bytes or a WASM binary.
+         */
         ...(allowWasm ? ["'wasm-unsafe-eval'"] : []),
       ],
       scriptSrcAttr: ["'none'"],

@@ -58,8 +58,10 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         LiveRegion,
         LiveRegionElement,
         LiveRegionPoliteness,
-        /* The real skeleton set and timing hook, so the show delay, the minimum
-           display time and the reveal class are exercised, not restated. */
+        /*
+         * The real skeleton set and timing hook, so the show delay, the minimum
+         * display time and the reveal class are exercised, not restated.
+         */
         Skeleton,
         SkeletonListRows,
         SkeletonShimmer,
@@ -564,8 +566,10 @@ describe('ConversationList', () => {
   it('stamps the list root with the public list class', () => {
     render(<ConversationList {...BASE_PROPS} conversations={items} />);
 
-    /* The root has no role; it is found as the parent of its own live region,
-       which is always its first child. */
+    /*
+     * The root has no role; it is found as the parent of its own live region,
+     * which is always its first child.
+     */
     /* eslint-disable testing-library/no-node-access -- see above */
     const root = screen.getByRole('status').parentElement;
     /* eslint-enable testing-library/no-node-access */
@@ -978,8 +982,10 @@ describe('ConversationList', () => {
     fireEvent.dragStart(dragged);
     fireEvent.drop(target);
 
-    /* The insertion point (`afterId`) comes from the cursor position, which
-       jsdom does not provide; `utils/tests/drag.spec.ts` covers it. */
+    /*
+     * The insertion point (`afterId`) comes from the cursor position, which
+     * jsdom does not provide; `utils/tests/drag.spec.ts` covers it.
+     */
     expect(onMoveConversation).toHaveBeenCalledWith(
       expect.objectContaining({
         draggedId: 'c1',

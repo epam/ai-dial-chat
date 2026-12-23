@@ -342,8 +342,10 @@ const ApplicationFormEditor: FC<Props> = ({
 
   const metadataFieldState = definition.getMetadataFieldState?.(isEditMode);
   const savingLabel = t(definition.messageKeys.savingOverlay);
-  /* Until the schema list names the kind, the provisional definition would
-     title the page after the wrong kind (a schema form as "quick app"). */
+  /*
+   * Until the schema list names the kind, the provisional definition would
+   * title the page after the wrong kind (a schema form as "quick app").
+   */
   const pendingTitle = isKindPending
     ? t(
         isEditMode

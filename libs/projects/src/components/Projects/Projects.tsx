@@ -68,9 +68,11 @@ export const Projects: FC<ProjectsProps> = ({
 
   const isMobile = useIsMobile();
 
-  /* The relative times are a snapshot, taken again whenever the projects
+  /*
+   * The relative times are a snapshot, taken again whenever the projects
    * change, so a project the host updates while the page is open reads
-   * "now" rather than a time relative to when the page was mounted. */
+   * "now" rather than a time relative to when the page was mounted.
+   */
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `projects` is the snapshot trigger
   const now = useMemo(() => Date.now(), [projects]);
   const trimmedQuery = searchQuery.trim();
@@ -184,8 +186,10 @@ export const Projects: FC<ProjectsProps> = ({
   };
 
   const isCentered = isLoading || hasError || isFailedEmpty;
-  /* On mobile the cards start right under the toolbar while an empty state
-   * keeps the design's 24px gap. */
+  /*
+   * On mobile the cards start right under the toolbar while an empty state
+   * keeps the design's 24px gap.
+   */
   const emptyStateContainerClassName = 'mt-6 p-3 desktop:mt-0';
 
   return (

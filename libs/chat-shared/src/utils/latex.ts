@@ -177,25 +177,29 @@ const normalizeDisplayMathFences = (content: string): string => {
 
     if (isInCodeBlock(start, codeRegions)) continue;
 
-    /* Only a fence that starts its own line is parsed as a block; one that starts
-       mid-line is inline math text and needs no fence of its own. */
+    /*
+     * Only a fence that starts its own line is parsed as a block; one that starts
+     * mid-line is inline math text and needs no fence of its own.
+     */
     const lineStart = content.lastIndexOf('\n', start - 1) + 1;
     if (content.slice(lineStart, start).trim() !== '') continue;
 
     const lineEnd = content.indexOf('\n', end);
     const tail = content.slice(end, lineEnd === -1 ? content.length : lineEnd);
 
-    /* A `$$ ... $$` span written entirely on one line is display math by intent,
-       but the flow tokenizer rejects it: everything after the opening fence on
-       that line is read as *meta*, and meta may not contain a `$`, so the closing
-       fence disqualifies the construct and the span falls back to inline math
-       text. Inline math carries no `display="block"`, which is the only mark
-       routing a formula into the scrollable `MarkdownMathBlock` wrapper — so a
-       long, internally unbreakable formula overflowed the message column with no
-       way to scroll it. Splitting the fences onto their own lines makes it parse
-       as the block it already was. A span with prose still on its line is left
-       alone: there it reads as inline math, and blocking it would break the
-       sentence apart. */
+    /*
+     * A `$$ ... $$` span written entirely on one line is display math by intent,
+     * but the flow tokenizer rejects it: everything after the opening fence on
+     * that line is read as *meta*, and meta may not contain a `$`, so the closing
+     * fence disqualifies the construct and the span falls back to inline math
+     * text. Inline math carries no `display="block"`, which is the only mark
+     * routing a formula into the scrollable `MarkdownMathBlock` wrapper — so a
+     * long, internally unbreakable formula overflowed the message column with no
+     * way to scroll it. Splitting the fences onto their own lines makes it parse
+     * as the block it already was. A span with prose still on its line is left
+     * alone: there it reads as inline math, and blocking it would break the
+     * sentence apart.
+     */
     if (!body.includes('\n') && (tail.trim() !== '' || body.trim() === ''))
       continue;
 
@@ -395,10 +399,12 @@ export const preprocessLaTeX = (content: string): string => {
   for (let i = 0; i < positions.length; i++) {
     const position = positions[i];
     const amountEnd = measureAmount(processed, position);
-    /* The span-wide look is asked only of a `$` that would open one: while a span is
-       already open this `$` is a candidate closer, and its own body is the prose
-       before it — `\frac{$1,200 - $1,000}{$1,000}` holds a control sequence between
-       every pair of prices without any of them being a formula. */
+    /*
+     * The span-wide look is asked only of a `$` that would open one: while a span is
+     * already open this `$` is a candidate closer, and its own body is the prose
+     * before it — `\frac{$1,200 - $1,000}{$1,000}` holds a control sequence between
+     * every pair of prices without any of them being a formula.
+     */
     const isMoney =
       amountEnd !== -1 &&
       isMoneyLike(processed, amountEnd) &&
@@ -408,9 +414,11 @@ export const preprocessLaTeX = (content: string): string => {
     if (isMoney) {
       replacements.set(position, '\\$');
 
-      /* A bare `$2$` declines both of its delimiters, so refusing to open a formula
-         never re-pairs the ones further along the line. When a span is already open
-         the trailing `$` is its closer (`$A = ... = $1,100$`) and is left alone. */
+      /*
+       * A bare `$2$` declines both of its delimiters, so refusing to open a formula
+       * never re-pairs the ones further along the line. When a span is already open
+       * the trailing `$` is its closer (`$A = ... = $1,100$`) and is left alone.
+       */
       if (open === -1 && positions[i + 1] === amountEnd) {
         replacements.set(amountEnd, '\\$');
         i++;

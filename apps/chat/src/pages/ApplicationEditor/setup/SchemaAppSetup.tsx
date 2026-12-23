@@ -50,8 +50,10 @@ const SchemaAppSetup: FC<Props> = ({
   const [searchParams] = useSearchParams();
   const propertiesErrorId = useId();
   const schemaId = searchParams.get(AppsEditorQuery.Schema) ?? '';
-  /* An edited app's `loadSetup` already requested the schema the deployment
-     names; it is used when the route asks for that same schema. */
+  /*
+   * An edited app's `loadSetup` already requested the schema the deployment
+   * names; it is used when the route asks for that same schema.
+   */
   const loadedSchema =
     isEditMode && value.loadedSchema?.schemaId === schemaId
       ? value.loadedSchema
@@ -86,9 +88,11 @@ const SchemaAppSetup: FC<Props> = ({
     ? loadedSchema.schema === undefined
     : hasRequestError;
 
-  /* Loading an edited app replaces the whole setup, so the schema's required
-     list is re-applied whenever it differs from the one in the setup. It is a
-     set, so only membership is compared. */
+  /*
+   * Loading an edited app replaces the whole setup, so the schema's required
+   * list is re-applied whenever it differs from the one in the setup. It is a
+   * set, so only membership is compared.
+   */
   const schemaRequired = schema?.required;
   const isRequiredSynced =
     schemaRequired !== undefined &&
@@ -101,8 +105,10 @@ const SchemaAppSetup: FC<Props> = ({
     }
   }, [schemaRequired, isRequiredSynced, handleInitialize]);
 
-  /* The renderer reads `defaultValue` once on mount, so an edited app waits
-     for its loaded properties before the form appears. */
+  /*
+   * The renderer reads `defaultValue` once on mount, so an edited app waits
+   * for its loaded properties before the form appears.
+   */
   const isFormReady =
     schema !== undefined && !(isEditMode && value.properties === undefined);
 
@@ -115,9 +121,11 @@ const SchemaAppSetup: FC<Props> = ({
     contentClassName,
   } = useSkeletonTiming(!hasLoadError && !isFormReady, { crossfade: true });
 
-  /* Until the schema's required list is in the setup, validation would let a
-     save through with required fields empty, so the page's Create/Save waits —
-     and it waits for the form to replace the skeleton, too. */
+  /*
+   * Until the schema's required list is in the setup, validation would let a
+   * save through with required fields empty, so the page's Create/Save waits —
+   * and it waits for the form to replace the skeleton, too.
+   */
   const isReady =
     isFormReady && showContent && (!schema?.required || isRequiredSynced);
   /* Reported before paint: the Setup mounts only once the page has loaded, and Save must not show enabled in between. */
@@ -125,9 +133,11 @@ const SchemaAppSetup: FC<Props> = ({
     onReadyChange(isReady);
   }, [isReady, onReadyChange]);
 
-  /* Applied once, when the form mounts: the renderer fills in schema defaults
-     only without a `defaultValue`, so an edited app gets the defaults of
-     properties added to the schema after it was saved merged in here. */
+  /*
+   * Applied once, when the form mounts: the renderer fills in schema defaults
+   * only without a `defaultValue`, so an edited app gets the defaults of
+   * properties added to the schema after it was saved merged in here.
+   */
   const defaultValue = useMemo(
     () =>
       schema && value.properties
@@ -142,8 +152,10 @@ const SchemaAppSetup: FC<Props> = ({
     [onChange],
   );
 
-  /* The renderer reports the defaults it filled in once on mount; that is
-     initialisation, not an edit. */
+  /*
+   * The renderer reports the defaults it filled in once on mount; that is
+   * initialisation, not an edit.
+   */
   const handleDefaultValues = useCallback(
     (properties: Record<string, unknown>) => handleInitialize({ properties }),
     [handleInitialize],

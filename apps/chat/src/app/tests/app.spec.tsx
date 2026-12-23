@@ -458,9 +458,11 @@ describe('app', () => {
       </CanvasRevisionContext.Provider>
     );
 
-    /* Renders a conversation with the canvas open; `update` applies a canvas
-       or feature state change (Expand, Exit, Close) and re-renders the same
-       tree, as the context update would. */
+    /*
+     * Renders a conversation with the canvas open; `update` applies a canvas
+     * or feature state change (Expand, Exit, Close) and re-renders the same
+     * tree, as the context update would.
+     */
     const renderConversation = async () => {
       let revision = 0;
       const { rerender } = render(conversationPage(revision));

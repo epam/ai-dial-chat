@@ -75,10 +75,12 @@ describe('AppConfigService', () => {
     });
 
     describe('aiTextRefinementAvailable', () => {
-      /* ConfigService resolves process.env before its constructor config, so
+      /*
+       * ConfigService resolves process.env before its constructor config, so
        * a shell (or local env file) carrying UTILITY_MODEL — set to run the
        * dev chat-api — leaks in and flips the false cases. Each case stubs
-       * the env to its value so the test is hermetic. */
+       * the env to its value so the test is hermetic.
+       */
       afterEach(() => {
         vi.unstubAllEnvs();
       });
@@ -123,8 +125,10 @@ describe('AppConfigService', () => {
     });
 
     describe('themesBaseUrl', () => {
-      /* ConfigService resolves process.env first, so stub the keys to each
-       * case's value to keep the test hermetic. */
+      /*
+       * ConfigService resolves process.env first, so stub the keys to each
+       * case's value to keep the test hermetic.
+       */
       afterEach(() => {
         vi.unstubAllEnvs();
       });
@@ -165,8 +169,10 @@ describe('AppConfigService', () => {
     });
 
     describe('modelCatalogAvailable', () => {
-      /* ConfigService resolves process.env first, so stub the key to each
-       * case's value to keep the test hermetic. */
+      /*
+       * ConfigService resolves process.env first, so stub the key to each
+       * case's value to keep the test hermetic.
+       */
       afterEach(() => {
         vi.unstubAllEnvs();
       });

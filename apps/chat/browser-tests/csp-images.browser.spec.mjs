@@ -254,8 +254,10 @@ test(
       await buildFixture(fixture, output, [
         {
           name: 'test-message-contexts',
-          /* Expose the private contexts to the fixture only. No mocks of the
-           * message, policy, resolvers or component tree. */
+          /*
+           * Expose the private contexts to the fixture only. No mocks of the
+           * message, policy, resolvers or component tree.
+           */
           transform(code, id) {
             const context =
               /\/context\/(AppConfigContext|UiFeaturesContext|ThemeContext)\.tsx$/.exec(
@@ -428,8 +430,10 @@ test(
       assert.deepEqual(denied.requests, []);
       assert.deepEqual(collector.requests, []);
 
-      /* Exercise the app without a policy header. A browser block must not
-       * hide a regression in the message components. */
+      /*
+       * Exercise the app without a policy header. A browser block must not
+       * hide a regression in the message components.
+       */
       reset();
       const page = await browser.newPage({ ignoreHTTPSErrors: true });
       page.on('pageerror', (err) => console.error(err.message));

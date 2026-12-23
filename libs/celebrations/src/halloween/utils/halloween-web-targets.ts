@@ -165,8 +165,10 @@ export const getHalloweenWebTargets = (
     add(pumpkins[index].querySelector('button') ?? pumpkins[index]);
     if (result.length > previousCount) {
       const rect = result[previousCount];
-      /* The pumpkin body occupies the lower middle of its 160 × 160 artwork.
-         Place silk on the skin, away from the empty corners and stem. */
+      /*
+       * The pumpkin body occupies the lower middle of its 160 × 160 artwork.
+       * Place silk on the skin, away from the empty corners and stem.
+       */
       result[previousCount] = {
         left: rect.left + rect.width * 0.16,
         top: rect.top + rect.height * 0.28,

@@ -180,7 +180,9 @@ into `ProjectConversationListItem.lastUsedText`, removing the raw timestamp
 before passing the row into the UI library.
 DIAL Chat uses its display locale and `Intl` formatters: now, minutes or hours
 for updates today, calendar yesterday, and a short-month/day/year date for older
-updates. `apps/chat/src/utils/project-chat-last-used.ts` owns that formatting;
+updates. Labels start with a locale-aware uppercase character (for example,
+"Now" and "Yesterday"); numeric prefixes and the rest of the label stay unchanged.
+`apps/chat/src/utils/project-chat-last-used.ts` owns that formatting;
 `apps/chat/src/hooks/projects/useProjectChatLastUsedItems.ts` refreshes it once
 a minute. The library owns the timestamp/actions swap on desktop hover, focus
 or open menu, but no locale or clock. Below the desktop breakpoint the timestamp

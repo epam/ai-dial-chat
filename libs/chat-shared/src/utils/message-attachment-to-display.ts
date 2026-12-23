@@ -72,8 +72,10 @@ export const messageAttachmentToDisplayAttachment = (
     }
   }
 
-  /* References can be dispatched by a stage or a link card even when the
-   * attachment itself has no thumbnail. Keep unrelated citation links intact. */
+  /*
+   * References can be dispatched by a stage or a link card even when the
+   * attachment itself has no thumbnail. Keep unrelated citation links intact.
+   */
   const referenceType =
     dto.reference_type ??
     (dto.reference_url && inferMimeTypeFromPath(dto.reference_url)) ??

@@ -267,9 +267,11 @@ const ConversationView: FC<Props> = ({
   const isModelFixed = !!fixedModel;
   const { t } = useTranslation();
   const { composerLabels: attachmentLabels } = useAttachmentLabels();
-  /* The view's first commit is the first screen: deferred overlays and
+  /*
+   * The view's first commit is the first screen: deferred overlays and
    * preloads wait for it (`scheduleAfterLoadIdle`), so they stay out of the
-   * render that paints the greeting or the messages. */
+   * render that paints the greeting or the messages.
+   */
   useEffect(() => {
     markFirstScreenRendered();
   }, []);
@@ -473,9 +475,11 @@ const ConversationView: FC<Props> = ({
   const { resolvers, options } = useAttachmentCanvasResolvers();
   const { openAttachmentCanvas } = useOpenAttachmentCanvas(resolvers, options);
   const startCanvasRequest = useLatestCanvasRequest();
-  /* Applies to existing messages as well as new ones, which is what the
-     chat-settings hint promises — the format is a property of the
-     conversation, not of the message it was chosen before. */
+  /*
+   * Applies to existing messages as well as new ones, which is what the
+   * chat-settings hint promises — the format is a property of the
+   * conversation, not of the message it was chosen before.
+   */
   const responseFormat = normalizeResponseFormat(conversation.responseFormat);
   const fallbackCitationGroups = useConversationAnnotationPool(conversation);
   const { mcpAppCache, openMcpAppCanvas, mcpAppTools } = useConversationMcpApps(
@@ -786,8 +790,10 @@ const ConversationView: FC<Props> = ({
                     onSelectStarter={
                       isProjectGenerationDisabled ? undefined : onSelectStarter
                     }
-                    /* A read-only conversation is not the viewer's to continue,
-                       so its starter buttons stay visible but inert (#6878). */
+                    /*
+                     * A read-only conversation is not the viewer's to continue,
+                     * so its starter buttons stay visible but inert (#6878).
+                     */
                     isStarterSelectionDisabled={
                       isReadOnly || isProjectGenerationDisabled
                     }

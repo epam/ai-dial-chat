@@ -12,12 +12,16 @@ import { DeploymentCustomRouteMethod } from '../entity-details';
 
 const baseUrl = 'https://dial.example.com';
 
-/* Runs the snippet in a POSIX shell with `curl` stubbed to print its arguments NUL-separated,
- * so the shell itself, not a test-side inverse of the quoting, decides what each argument is. */
+/*
+ * Runs the snippet in a POSIX shell with `curl` stubbed to print its arguments NUL-separated,
+ * so the shell itself, not a test-side inverse of the quoting, decides what each argument is.
+ */
 const readCurlArguments = (code: string): string[] => {
   const stub = 'curl() { printf "%s\\0" "$@"; }';
-  /* Use the POSIX shell on PATH on Windows (Git for Windows). Sending the
-   * script on stdin preserves JSON quoting across the Windows command line. */
+  /*
+   * Use the POSIX shell on PATH on Windows (Git for Windows). Sending the
+   * script on stdin preserves JSON quoting across the Windows command line.
+   */
   const shell = process.platform === 'win32' ? 'sh.exe' : '/bin/sh';
   const { status, stdout, error } = spawnSync(shell, ['-s'], {
     input: `${stub}\n${code}\n`,

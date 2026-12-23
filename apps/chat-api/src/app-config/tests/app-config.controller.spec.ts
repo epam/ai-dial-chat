@@ -75,8 +75,10 @@ const EXTERNAL_URL_RESPONSE = {
 
 const SESSION_USER_HEADER = 'x-test-session-user';
 
-/* Providers known to the stub registry; `dial_roles` is the claim a real
- * provider configures by default. */
+/*
+ * Providers known to the stub registry; `dial_roles` is the claim a real
+ * provider configures by default.
+ */
 const PROVIDER_CONFIGS: Record<string, { rolesClaim?: string }> = {
   keycloak: { rolesClaim: 'dial_roles' },
   nested: { rolesClaim: 'realm_access.roles' },
@@ -205,8 +207,10 @@ describe('AppConfigController (integration)', () => {
       expect(result.body.config.transcribeSizeLimitBytes).toBe(5_242_880);
     });
 
-    /* A cached response keeps serving the previous deployment's announcements
-       and feature flags after a redeploy ([#8827](https://github.com/epam/ai-dial-chat/issues/8827)). */
+    /*
+     * A cached response keeps serving the previous deployment's announcements
+     * and feature flags after a redeploy ([#8827](https://github.com/epam/ai-dial-chat/issues/8827)).
+     */
     it('forbids caching the response', async () => {
       mockService.getClientConfig.mockResolvedValue(DEFAULT_RESPONSE);
 
@@ -237,8 +241,10 @@ describe('AppConfigController (integration)', () => {
       await request(app.getHttpServer()).get('/v1/client-config').expect(400);
     });
 
-    /* A well-formed identifier passes the DTO; the service decides whether
-     * this deployment serves it. */
+    /*
+     * A well-formed identifier passes the DTO; the service decides whether
+     * this deployment serves it.
+     */
     it('returns 400 when appId is unknown', async () => {
       mockService.getClientConfig.mockRejectedValue(
         new BadRequestException('Unknown appId'),
@@ -711,8 +717,10 @@ describe('AppConfigController managed configuration (integration)', () => {
     MANAGED_CONFIG_API_KEY: 'reader-key',
     MANAGED_CONFIG_MAX_STALENESS_SECONDS: '900',
   };
-  /* Published order is the tour order: it is neither sorted nor grouped by
-   * target. The repeated id is valid under the schema; Chat keeps the first. */
+  /*
+   * Published order is the tour order: it is neither sorted nor grouped by
+   * target. The repeated id is valid under the schema; Chat keeps the first.
+   */
   const TOUR = [
     {
       id: 'tour.composer',
@@ -945,9 +953,11 @@ describe('AppConfigController managed configuration (integration)', () => {
         .expect(200);
       expect(chat.body.config.customVariables).toEqual(expected);
 
-      /* Like every managed key, the published value feeds only the
+      /*
+       * Like every managed key, the published value feeds only the
        * ai-dial-chat application; another served identifier sees the
-       * environment and the defaults. */
+       * environment and the defaults.
+       */
       const other = await request(server)
         .get('/v1/client-config?appId=launchpad')
         .expect(200);

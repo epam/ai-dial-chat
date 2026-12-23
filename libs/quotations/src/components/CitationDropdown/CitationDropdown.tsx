@@ -95,9 +95,11 @@ export const CitationDropdown: FC<CitationDropdownProps> = ({
   );
 
   const handleMarkerOpen = useCallback(() => {
-    /* A multi-citation group keeps the card, even while the preview is open:
-       its switcher is the only way to reach the other citations, which may
-       point at different files. */
+    /*
+     * A multi-citation group keeps the card, even while the preview is open:
+     * its switcher is the only way to reach the other citations, which may
+     * point at different files.
+     */
     const isSingleCitation = group.annotations.length === 1;
     const isSingleFileCitation =
       isSingleCitation && !isWebLinkAnnotation(annotation);

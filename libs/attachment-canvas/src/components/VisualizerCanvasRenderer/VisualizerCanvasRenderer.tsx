@@ -89,8 +89,10 @@ export const VisualizerCanvasRenderer: FC<VisualizerCanvasRendererProps> = ({
   const onSendMessageRef = useRef(onSendMessage);
   onSendMessageRef.current = onSendMessage;
 
-  /* Invalidate the handshake during the same commit that removes the frame.
-   * A pending ready() must never send a withdrawn payload after unmount. */
+  /*
+   * Invalidate the handshake during the same commit that removes the frame.
+   * A pending ready() must never send a withdrawn payload after unmount.
+   */
   useLayoutEffect(() => {
     const hostElement = hostRef.current;
     if (!hostElement) {
@@ -107,8 +109,10 @@ export const VisualizerCanvasRenderer: FC<VisualizerCanvasRendererProps> = ({
 
     let isActive = true;
 
-    /* Always subscribed, so the host turning the callback on or off never
-     * remounts the iframe; without a callback the message is dropped. */
+    /*
+     * Always subscribed, so the host turning the callback on or off never
+     * remounts the iframe; without a callback the message is dropped.
+     */
     const unsubscribeSendMessage = connector.subscribe(
       `${visualizerName}/${VisualizerConnectorEvents.SendMessage}`,
       (payload) => {

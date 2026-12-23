@@ -13,9 +13,11 @@ export const transcribeAudio = async ({
   deployment,
   signal,
 }: TranscribeAudioParams): Promise<string> => {
-  /* The generated MessageDto exposes customContent, but this endpoint accepts
+  /*
+   * The generated MessageDto exposes customContent, but this endpoint accepts
    * custom_content and its generated runtime performs no name conversion.
-   * Keep this existing raw wrapper until that OpenAPI schema collision is fixed. */
+   * Keep this existing raw wrapper until that OpenAPI schema collision is fixed.
+   */
   const response = await post<{
     choices?: Array<{ message: { content?: string } }>;
     error?: string;

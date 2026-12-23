@@ -149,8 +149,10 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
       {label}
     </button>
   ),
-  /* Mirrors the real button: `aria-busy` and `iconBefore` are independent of
-     `disabled`, which is what lets a test tell "submitting" from "not ready". */
+  /*
+   * Mirrors the real button: `aria-busy` and `iconBefore` are independent of
+   * `disabled`, which is what lets a test tell "submitting" from "not ready".
+   */
   PrimaryButton: ({
     label,
     onClick,
@@ -204,9 +206,11 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     minDate?: Date;
     mode?: string;
   }) => (
-    /* The timezone hint renders outside the label, mirroring the kit's
-       trailing-edge adornment, so it does not pollute the input's
-       accessible name. */
+    /*
+     * The timezone hint renders outside the label, mirroring the kit's
+     * trailing-edge adornment, so it does not pollute the input's
+     * accessible name.
+     */
     <>
       <label htmlFor={id}>
         {labelProps?.label}
@@ -374,8 +378,10 @@ const baseValues: ScheduledTaskCreateFormValues = {
   prompt: '',
 };
 
-/* Full default props, overridable per test — also used directly by tests
-   that drive repeat switches through `rerender`. */
+/*
+ * Full default props, overridable per test — also used directly by tests
+ * that drive repeat switches through `rerender`.
+ */
 const buildFormProps = (
   overrides?: Partial<ScheduledTaskCreateFormProps>,
 ): ScheduledTaskCreateFormProps => ({
@@ -444,9 +450,11 @@ const renderForm = async (
   return view;
 };
 
-/* The action pair renders twice — in the header (desktop breakpoint) and in
-   the mobile sticky footer — with identical props. jsdom ignores the CSS that
-   hides one copy per breakpoint, so queries must address both. */
+/*
+ * The action pair renders twice — in the header (desktop breakpoint) and in
+ * the mobile sticky footer — with identical props. jsdom ignores the CSS that
+ * hides one copy per breakpoint, so queries must address both.
+ */
 const getSaveButtons = () =>
   screen.getAllByRole('button', { name: 'Save' }) as HTMLButtonElement[];
 const getCancelButtons = () =>
@@ -544,10 +552,12 @@ describe('ScheduledTaskCreateForm', () => {
   it('shows the blur error under the time field for an incomplete draft', async () => {
     await renderForm();
 
-    /* The real kit input keeps an internal draft that diverges from the
-       controlled value (it only reports complete `HH:mm` through onChange).
-       Set the draft directly — a fireEvent.change would be reverted by the
-       controlled re-render before blur reads it. */
+    /*
+     * The real kit input keeps an internal draft that diverges from the
+     * controlled value (it only reports complete `HH:mm` through onChange).
+     * Set the draft directly — a fireEvent.change would be reverted by the
+     * controlled re-render before blur reads it.
+     */
     const timeInput = screen.getByLabelText('Time *') as HTMLInputElement;
     timeInput.value = '9:5';
     fireEvent.blur(timeInput);
@@ -597,13 +607,17 @@ describe('ScheduledTaskCreateForm', () => {
     timeInput.value = '09:30';
     fireEvent.blur(timeInput);
 
-    /* The re-report is what lets a host clear its own errors.time on a
-       blur that changed nothing. */
+    /*
+     * The re-report is what lets a host clear its own errors.time on a
+     * blur that changed nothing.
+     */
     expect(onFieldChange).toHaveBeenCalledWith('time', '09:30');
     expect(screen.queryByText('Enter a valid time')).toBeNull();
 
-    /* Every blur reports the visible draft, complete or not — the host's
-       error-clearing path runs either way. */
+    /*
+     * Every blur reports the visible draft, complete or not — the host's
+     * error-clearing path runs either way.
+     */
     onFieldChange.mockClear();
     timeInput.value = '9:5';
     fireEvent.blur(timeInput);
@@ -625,8 +639,10 @@ describe('ScheduledTaskCreateForm', () => {
     fireEvent.blur(timeInput);
     expect(getSaveButtons().every((button) => button.disabled)).toBe(true);
 
-    /* A repeat switch hides the field (the host updates values); switching
-       back re-shows it — the stale error must not survive the round trip. */
+    /*
+     * A repeat switch hides the field (the host updates values); switching
+     * back re-shows it — the stale error must not survive the round trip.
+     */
     view.rerender(
       <ScheduledTaskCreateForm
         {...buildFormProps({
@@ -1201,8 +1217,10 @@ describe('ScheduledTaskCreateForm', () => {
       },
     });
 
-    /* Click every copy — header and footer — so the test also proves both
-       surfaces are wired to the same handlers. */
+    /*
+     * Click every copy — header and footer — so the test also proves both
+     * surfaces are wired to the same handlers.
+     */
     for (const cancel of getCancelButtons()) {
       await userEvent.click(cancel);
     }
@@ -1476,8 +1494,10 @@ describe('ScheduledTaskCreateForm', () => {
   it('passes a minimum selectable date to both date pickers', async () => {
     await renderForm();
 
-    /* Only the start/end date pickers forward a minDate in a recurring form
-       (the time and day-of-week calendars do not), so exactly two markers. */
+    /*
+     * Only the start/end date pickers forward a minDate in a recurring form
+     * (the time and day-of-week calendars do not), so exactly two markers.
+     */
     expect(screen.getAllByText('hasMinDate').length).toBe(2);
   });
 

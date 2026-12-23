@@ -60,13 +60,15 @@ const boundedText = (
     : { 'dial:meta': { 'dial:propertyOrder': annotations.order } }),
 });
 
-/* Mirrors `normalizeOnboardingHints`: at most 50 hints of
+/*
+ * Mirrors `normalizeOnboardingHints`: at most 50 hints of
  * { id, target, title, description? }. The target enum is every
  * OnboardingHintTarget value, so a new anchor changes the generated schema and
  * needs a new schema version. Unique ids cannot be expressed in JSON Schema;
  * Chat keeps the first hint with an id and drops the rest with a warning.
  *
- * Schema 1.3.0 added the project view and scheduled task form targets. */
+ * Schema 1.3.0 added the project view and scheduled task form targets.
+ */
 const ONBOARDING_HINTS_SCHEMA: ManagedValueSchema = {
   type: ManagedSchemaType.Array,
   maxItems: 50,
@@ -107,17 +109,23 @@ const ONBOARDING_HINTS_SCHEMA: ManagedValueSchema = {
 
 /* Schema 1.4.0: the account menu links. */
 
-/* A link target: https only, no whitespace. Stricter than the frontend parser,
- * which also takes loopback http for local development. */
+/*
+ * A link target: https only, no whitespace. Stricter than the frontend parser,
+ * which also takes loopback http for local development.
+ */
 const ACCOUNT_MENU_HREF_PATTERN = '^https://\\S+$';
-/* An icon key, an absolute URL or a themes-service file name; the frontend
+/*
+ * An icon key, an absolute URL or a themes-service file name; the frontend
  * decides which. The key list is not enumerated so a new key needs no schema
- * version. */
+ * version.
+ */
 const ACCOUNT_MENU_ICON_PATTERN = '^\\S+$';
 const ACCOUNT_MENU_MAX_ENTRIES = 20;
 
-/* One link row. Sized so that both lists at their maximum (20 entries of about
- * 1.2 KB) fit the 57,344-byte payload limit together. */
+/*
+ * One link row. Sized so that both lists at their maximum (20 entries of about
+ * 1.2 KB) fit the 57,344-byte payload limit together.
+ */
 const accountMenuEntrySchema = (
   isApplication: boolean,
 ): ManagedValueSchema => ({
@@ -162,8 +170,10 @@ const accountMenuEntrySchema = (
   },
 });
 
-/* The frontend parser (`toAccountMenuSections`) keeps validating each entry,
- * so a value Studio accepts can still be dropped there, as with the tour. */
+/*
+ * The frontend parser (`toAccountMenuSections`) keeps validating each entry,
+ * so a value Studio accepts can still be dropped there, as with the tour.
+ */
 const ACCOUNT_MENU_APPLICATIONS_SCHEMA: ManagedValueSchema = {
   type: ManagedSchemaType.Array,
   maxItems: ACCOUNT_MENU_MAX_ENTRIES,
@@ -178,17 +188,23 @@ const ACCOUNT_MENU_RESOURCES_SCHEMA: ManagedValueSchema = {
 
 /* Schema 1.1.0: the announcement banner, its list and the celebrations. */
 
-/* Both sanitizers (`sanitizeAnnouncementHtml` on the server, DOMPurify in the
- * banner) keep exactly these tags. */
+/*
+ * Both sanitizers (`sanitizeAnnouncementHtml` on the server, DOMPurify in the
+ * banner) keep exactly these tags.
+ */
 const ANNOUNCEMENT_HTML_HELP =
   'HTML: bold (<b>, <strong>), italic (<em>), line break (<br>), <span> and links (<a href>). Everything else is removed, and a link keeps only its address, target and rel; links to other pages open in a new tab.';
-/* Mirrors `isExternalHttpUrl` in `announcements.normalizer.ts`, stricter: a
+/*
+ * Mirrors `isExternalHttpUrl` in `announcements.normalizer.ts`, stricter: a
  * lowercase scheme and no whitespace. A value the pattern accepts but `URL`
- * cannot parse is dropped by the normalizer with a warning, as from ENV. */
+ * cannot parse is dropped by the normalizer with a warning, as from ENV.
+ */
 const ANNOUNCEMENT_LINK_HREF_PATTERN = '^https?://\\S+$';
 
-/* Mirrors `normalizeAnnouncements`: at most 10 entries of
- * { title, description?, link?: { label, href }, severity? }. */
+/*
+ * Mirrors `normalizeAnnouncements`: at most 10 entries of
+ * { title, description?, link?: { label, href }, severity? }.
+ */
 const ANNOUNCEMENT_ITEMS_SCHEMA: ManagedValueSchema = {
   type: ManagedSchemaType.Array,
   maxItems: 10,
@@ -240,12 +256,16 @@ const ANNOUNCEMENT_ITEMS_SCHEMA: ManagedValueSchema = {
   },
 };
 
-/* Schema 1.2.0: the welcome text, the File Manager tabs, the usage limits and
- * the usage-limits control, the first managed feature. */
+/*
+ * Schema 1.2.0: the welcome text, the File Manager tabs, the usage limits and
+ * the usage-limits control, the first managed feature.
+ */
 
-/* Mirrors `admitFileManagerTabs`, stricter: known ids only, no repeats. The
+/*
+ * Mirrors `admitFileManagerTabs`, stricter: known ids only, no repeats. The
  * value is a set: `normalizeFileManagerTabs` emits the fixed tab order and
- * falls back to every tab when no source tab is listed. */
+ * falls back to every tab when no source tab is listed.
+ */
 const FILE_MANAGER_TABS_SCHEMA: ManagedValueSchema = {
   type: ManagedSchemaType.Array,
   minItems: 1,
@@ -260,8 +280,10 @@ const CELEBRATION_EVENT_ID_SCHEMA: ManagedValueSchema = {
   pattern: CELEBRATION_EVENT_ID_PATTERN,
 };
 
-/* The shape ENV produces after admission: "eventId/sceneId" strings, which
- * `toExternalScenes` splits without re-validating. */
+/*
+ * The shape ENV produces after admission: "eventId/sceneId" strings, which
+ * `toExternalScenes` splits without re-validating.
+ */
 const CELEBRATION_EXTERNAL_SCENES_SCHEMA: ManagedValueSchema = {
   type: ManagedSchemaType.Array,
   maxItems: CELEBRATION_POLICY_MAX_ENTRIES,

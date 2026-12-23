@@ -134,8 +134,10 @@ describe('PublishService', () => {
             {
               action: 'ADD',
               sourceUrl: 'skills/bucket-123/team-a/docs-helper',
-              /* Leaf name only — the "team-a/" grouping-folder subpath is
-                 not preserved in targetUrl (documented collision risk). */
+              /*
+               * Leaf name only — the "team-a/" grouping-folder subpath is
+               * not preserved in targetUrl (documented collision risk).
+               */
               targetUrl:
                 'skills/public/Organization/Data%20Science/docs-helper',
             },

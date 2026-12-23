@@ -22,7 +22,14 @@ Run `npm exec -- nx run @epam/chat:test-csp-browser` with OpenSSL on PATH. The r
 - The Vite fixture renders the actual `ConversationMessageItem`, policy host and edit input without CSP. It supplies controlled context values. The shared and published read-only presentations use the same component and props. Only the approved Markdown and attachment URLs reach the content server. The UI-only origin receives no message requests. The tests also exercise DIAL and project paths, a theme asset, inline data, a translated placeholder, live revocation and an actual DIAL download after revocation. A separate enforced fixture renders PDF, DOCX and XLSX.
 - Component tests check delayed frame readiness, unmount and withdrawal after delivery, filtering mixed groups, stage references, image citations, download actions and pending bulk downloads. The editor preserves the ability to remove a refused image. The inline HTML widget remains opt-in.
 
-## Repository checks
+## Integration with development
+
+The merge of `7252eb76b` into `97218558c` reproduced every request count above in Chrome 159 with the Nx browser cache disabled. Both browser tests passed. The focused run passed 420 BFF tests across five suites and 254 chat tests across eleven suites.
+
+- Configuration tests cover the retired `CSP_IMG_SRC_ALLOW_HTTPS` setting and the migration error for an explicit opt-out. Static serving tests check the exact image directive with both lists empty and with configured hosts on the root, a deep link and the overlay in both CSP modes.
+- The same BFF run covers CORS for public deployments, 404 responses for missing files and the SPA fallback for browser navigation. Regenerating the OpenAPI client produced no additional tracked changes.
+
+## Repository checks before integration
 
 - The full type check passed. The first `verify:full` invocation stopped at the browser fixture lint step. The imports and callback were corrected, then lint passed across the workspace. The remaining checks were run separately.
 - The full Nx test run passed 88 of 90 targets on its first attempt. The two failed targets passed after corrections. The chat suite passed 6,457 tests, chat-hooks passed 4,900 with 15 skipped, Canvas passed 614 and the BFF passed 14,722. The final Canvas entry measured 69,333 bytes raw and 20,982 bytes gzipped within the existing limits. The browser suite passed again after moving frame replacement to the message slot.

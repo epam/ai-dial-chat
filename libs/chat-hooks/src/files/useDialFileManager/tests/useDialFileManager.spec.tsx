@@ -813,8 +813,10 @@ describe('useDialFileManager', () => {
     );
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    // The outer grid is browsing "/My files/reports/" — a different folder
-    // than the one the destination-folder popup will create the new folder in.
+    /*
+     * The outer grid is browsing "/My files/reports/" — a different folder
+     * than the one the destination-folder popup will create the new folder in.
+     */
     act(() => result.current.onPathChange('/My files/reports/'));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 

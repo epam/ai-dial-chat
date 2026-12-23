@@ -188,9 +188,11 @@ export const ListView: FC<ListViewProps> = ({
               if (isFavoriteColumn(event) || !event.data) return;
               // The kit's checkbox toggles its own row; a cell click would toggle it back.
               if (event.colDef.colId === GRID_SELECTION_COLUMN_ID) return;
-              /* ag-grid hears the native click, so the star's React
-                 `stopPropagation` cannot keep the row from toggling; the
-                 toggle is made here, where the star column is skipped. */
+              /*
+               * ag-grid hears the native click, so the star's React
+               * `stopPropagation` cannot keep the row from toggling; the
+               * toggle is made here, where the star column is skipped.
+               */
               if (isMultiSelect) {
                 event.node.setSelected(
                   !event.node.isSelected(),
@@ -250,8 +252,10 @@ export const ListView: FC<ListViewProps> = ({
         rowData={items}
         getRowId={getRowId}
         withoutHeaderBorders
-        /* Nothing here opens a row context menu, so the wrapper the kit would
-           put around every custom cell renderer is pure weight. */
+        /*
+         * Nothing here opens a row context menu, so the wrapper the kit would
+         * put around every custom cell renderer is pure weight.
+         */
         wrapCustomCellRenderers={false}
         onGridApiChange={handleGridApiChange}
         emptyStateTitle={emptyStateTitle}

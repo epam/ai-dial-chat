@@ -58,8 +58,10 @@ describe('renderSettingsRoutes', () => {
       expect(await screen.findByText(SETTINGS_MARKER)).toBeTruthy();
     });
 
-    /* Two registrations cover every tab: the bare path and one dynamic
-       pattern. A per-tab route would make adding a tab a routing change. */
+    /*
+     * Two registrations cover every tab: the bare path and one dynamic
+     * pattern. A per-tab route would make adding a tab a routing change.
+     */
     it('covers every tab with a single dynamic pattern', () => {
       expect(
         renderSettingsRoutes(false).map((route) => route.props.path),

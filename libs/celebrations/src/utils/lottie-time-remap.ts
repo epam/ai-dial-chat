@@ -10,8 +10,10 @@ import type {
 /** Slowest and fastest playback an elastic window may use. */
 export const ELASTIC_SPEED_RANGE = { min: 0.8, max: 1.25 } as const;
 
-/* A step happens this many frames before the next piece, so the hold shows the
-   previous piece's last pose and no extra frame is inserted. */
+/*
+ * A step happens this many frames before the next piece, so the hold shows the
+ * previous piece's last pose and no extra frame is inserted.
+ */
 const STEP_FRAMES = 0.001;
 const LINEAR_OUT = { x: [0], y: [0] };
 const LINEAR_IN = { x: [1], y: [1] };

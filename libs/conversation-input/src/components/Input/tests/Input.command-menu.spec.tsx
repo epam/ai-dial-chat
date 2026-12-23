@@ -39,8 +39,10 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
         {open &&
           renderOverlay &&
           createPortal(
-            /* Mirrors the kit: the overlay takes `overlayRole`, and `none`
-               leaves it without one. */
+            /*
+             * Mirrors the kit: the overlay takes `overlayRole`, and `none`
+             * leaves it without one.
+             */
             <div
               role={
                 overlayRole === actual.DropdownOverlayRole.None

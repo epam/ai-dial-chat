@@ -30,8 +30,10 @@ const common = {
 };
 const image = (url) => ({ title: 'chart.png', type: 'image/png', url });
 
-/* Streaming and restored messages, including the read-only view used by
- * shared and published conversations, all reach this same message item. */
+/*
+ * Streaming and restored messages, including the read-only view used by
+ * shared and published conversations, all reach this same message item.
+ */
 window.renderMessage = ({
   allowed,
   ui,

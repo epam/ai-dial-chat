@@ -37,9 +37,11 @@ export interface UseAttachmentActionResult {
   handleAttachmentClick: (attachment: DisplayAttachment) => void;
 }
 
-/* DIAL Core serves no download for a folder id (`files/{bucket}/{path}/`).
+/*
+ * DIAL Core serves no download for a folder id (`files/{bucket}/{path}/`).
  * A project file id (`projects/…/files/…`) is downloadable too; the host's
- * `resolveDownloadUrl` decides whether it has a route for it. */
+ * `resolveDownloadUrl` decides whether it has a route for it.
+ */
 const isDownloadableDialFileId = (url: string | undefined): url is string =>
   url != null &&
   ((isDialFileId(url) && !isDialFolderId(url)) || isDialProjectFileId(url));
@@ -78,9 +80,11 @@ export const downloadAttachment = (
     return true;
   }
 
-  /* Generated attachments (e.g. a produced .md report) can arrive inline in
+  /*
+   * Generated attachments (e.g. a produced .md report) can arrive inline in
    * `data` rather than as a DIAL file, in which case there is no download URL
-   * to resolve — build the blob locally instead. */
+   * to resolve — build the blob locally instead.
+   */
   if (data != null) {
     triggerBlobDownload(
       base64ToBlob(data, contentType || MIMEType.Plain),

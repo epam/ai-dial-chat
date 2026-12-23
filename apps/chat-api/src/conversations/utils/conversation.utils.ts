@@ -497,7 +497,8 @@ export const resolveListDisplayTitle = (
     return storedName;
   }
 
-  /* `llmNamingDone` marks `name` as authoritative — set by LLM naming and by
+  /*
+   * `llmNamingDone` marks `name` as authoritative — set by LLM naming and by
    * manual rename, both of which update `name` at the same storage path, so
    * the filename-derived title may legitimately diverge from it.
    */

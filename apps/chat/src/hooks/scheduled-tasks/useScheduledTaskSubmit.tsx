@@ -230,14 +230,18 @@ export const useScheduledTaskSubmit = <B, R = unknown>({
         }
 
         showErrorNotification({
-          /* DIAL Scheduler's own reason when it sent one; never the BFF's
-           * generic English-only `message`. */
+          /*
+           * DIAL Scheduler's own reason when it sent one; never the BFF's
+           * generic English-only `message`.
+           */
           message: resolveScheduledTaskErrorMessage(details, errorKey, t),
           requestId: traceId,
         });
       } catch {
-        /* The error handler itself must never surface as an unhandled
-           rejection on top of a failed save. */
+        /*
+         * The error handler itself must never surface as an unhandled
+         * rejection on top of a failed save.
+         */
         showErrorNotification({
           message: t(errorKey),
         });
@@ -283,8 +287,10 @@ export const useScheduledTaskSubmit = <B, R = unknown>({
     [prepare, save, onSuccess, handleSubmitError],
   );
 
-  /* The ref only re-targets between renders — the toast's action is
-   * clickable strictly after commit, so an effect is always early enough. */
+  /*
+   * The ref only re-targets between renders — the toast's action is
+   * clickable strictly after commit, so an effect is always early enough.
+   */
   useEffect(() => {
     submitRef.current = handleSubmit;
   }, [handleSubmit]);

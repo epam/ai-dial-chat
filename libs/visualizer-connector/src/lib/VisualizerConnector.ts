@@ -133,10 +133,12 @@ export class VisualizerConnector {
     this.isDestroyed = true;
 
     window.removeEventListener('message', this.process);
-    /* Mark the connector's own handshake promise as handled so failing it
+    /*
+     * Mark the connector's own handshake promise as handled so failing it
      * never surfaces as an unhandled rejection when nothing awaited
      * `ready()` (e.g. React Strict Mode's mount/unmount). Callers that did
-     * await it still observe the rejection. */
+     * await it still observe the rejection.
+     */
     void this.iframeInteraction.ready().catch(() => undefined);
     this.iframeInteraction.fail(DESTROYED_REASON);
     this.iframe.remove();
@@ -147,8 +149,10 @@ export class VisualizerConnector {
   protected initIframe(): HTMLIFrameElement {
     const iframe = document.createElement('iframe');
     iframe.src = this.options.domain;
-    /* Set as an attribute: equivalent to `sandbox.add` in browsers, and also
-     * works where `HTMLIFrameElement.sandbox` is not implemented (jsdom). */
+    /*
+     * Set as an attribute: equivalent to `sandbox.add` in browsers, and also
+     * works where `HTMLIFrameElement.sandbox` is not implemented (jsdom).
+     */
     iframe.setAttribute('sandbox', SANDBOX_TOKENS.join(' '));
     iframe.setAttribute('allow', IFRAME_ALLOW);
     iframe.style.height = '100%';
@@ -172,8 +176,10 @@ export class VisualizerConnector {
     if (styles.display) {
       this.loaderDisplayCss = styles.display;
     }
-    /* Only the built-in spinner is painted by the loader color: a host's own
-     * `loaderInnerHTML` keeps the color its `loaderClass` gives it. */
+    /*
+     * Only the built-in spinner is painted by the loader color: a host's own
+     * `loaderInnerHTML` keeps the color its `loaderClass` gives it.
+     */
     const defaultLoaderColor: VisualizerConnectorLoaderStyles =
       loaderInnerHTML === undefined
         ? { color: 'var(--dial-visualizer-loader-color, #7f8792)' }

@@ -262,10 +262,12 @@ export const useDialFileListing = ({
     setRetryCounter((c) => c + 1);
   }, [sessionId]);
 
-  /* Fires on mount for every variant (including Standalone) because
+  /*
+   * Fires on mount for every variant (including Standalone) because
    * `folderPath` initializes to `''` above — no separate mount-effect is
    * needed to satisfy the standalone page's "load root listing on open"
-   * requirement; it falls out of this effect's existing dependency array. */
+   * requirement; it falls out of this effect's existing dependency array.
+   */
   useEffect(() => {
     if (!isActive) {
       setIsLoading(false);
@@ -316,10 +318,12 @@ export const useDialFileListing = ({
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        /* The folder just browsed into can vanish (e.g. its last file was
+        /*
+         * The folder just browsed into can vanish (e.g. its last file was
          * deleted, dropping the now-empty folder from DIAL Core) — DIAL Core
          * then 404s the listing. Fall back to the parent folder instead of
-         * surfacing a dead-end error. */
+         * surfacing a dead-end error.
+         */
         if (folderPath !== '' && getApiErrorStatus(err) === 404) {
           setFolderPath(getParentFolderPath(folderPath));
           return;
@@ -343,8 +347,10 @@ export const useDialFileListing = ({
     rootLabel,
   ]);
 
-  /* sharedByMePaths is bucket-scoped (not folder-scoped) — fetched once per
-   * my_files tab activation/retry, independent of the folder-listing effect above. */
+  /*
+   * sharedByMePaths is bucket-scoped (not folder-scoped) — fetched once per
+   * my_files tab activation/retry, independent of the folder-listing effect above.
+   */
   useEffect(() => {
     if (!isActive || activeTab !== DialFileManagerTabs.MyFiles) {
       setSharedByMePaths(new Set());

@@ -149,8 +149,10 @@ export const createManagedProvider = (
   runtime: ManagedRuntimeService = createInertManagedRuntime(),
 ): ManagedConfigProvider => new ManagedConfigProvider(runtime);
 
-/** A runtime-read 200 body for `ai-dial-chat` → `chat-dev`, with overrides.
- * It carries the current schema version and its pin unless overridden. */
+/**
+ * A runtime-read 200 body for `ai-dial-chat` → `chat-dev`, with overrides.
+ * It carries the current schema version and its pin unless overridden.
+ */
 export const snapshotBody = (
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> => {

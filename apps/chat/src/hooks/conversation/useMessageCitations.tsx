@@ -48,8 +48,10 @@ const MESSAGE_TEXT_STYLES = {
   typography: { fontClassName: 'dial-body-text' },
 };
 
-/* One type-scale step down for narrow viewports: the full-size body copy costs
-   too much vertical space on a phone. Desktop keeps the wider scale. */
+/*
+ * One type-scale step down for narrow viewports: the full-size body copy costs
+ * too much vertical space on a phone. Desktop keeps the wider scale.
+ */
 const COMPACT_MESSAGE_TEXT_STYLES = {
   typography: { fontClassName: 'dial-small-paragraph-text' },
 };
@@ -79,8 +81,10 @@ interface UseMessageCitationsParams extends Pick<
   >['handleAttachmentClick'];
 }
 
-/* Declared rather than inferred: the inferred type reaches `Components` in
-   `react-markdown/lib`, which declaration emit cannot name (TS2883). */
+/*
+ * Declared rather than inferred: the inferred type reaches `Components` in
+ * `react-markdown/lib`, which declaration emit cannot name (TS2883).
+ */
 export interface UseMessageCitationsResult {
   citationCard: ReturnType<typeof useCitationCard>;
   messageTextStyles: typeof MESSAGE_TEXT_STYLES;
@@ -264,8 +268,10 @@ export const useMessageCitations = ({
       isCompactTypography,
       fallbackCitationGroups,
     );
-  /* Stage markers resolve against the same message-level annotations as the
-   body: producers send annotations on the message, never on a stage. */
+  /*
+   * Stage markers resolve against the same message-level annotations as the
+   * body: producers send annotations on the message, never on a stage.
+   */
   const renderStageCitation = useCitationTagRenderer(
     citationGroups,
     citationCallbacks,
@@ -275,9 +281,11 @@ export const useMessageCitations = ({
     () => prepareStageCitations(stages, isStreaming),
     [stages, isStreaming],
   );
-  /* The Copy actions serialize markdown outside the renderer, so a `<cit>`
-   element has to be swapped for the label its marker shows — a
-   references-table title cell is otherwise copied empty (issue #9245). */
+  /*
+   * The Copy actions serialize markdown outside the renderer, so a `<cit>`
+   * element has to be swapped for the label its marker shows — a
+   * references-table title cell is otherwise copied empty (issue #9245).
+   */
   const copyContent = useMemo(
     () =>
       replaceCitTagsWithSourceNames(

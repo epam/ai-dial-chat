@@ -134,8 +134,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     selectedItemId,
   } = useDeployments();
 
-  /* Menu lookups run for every visible row after recipient/history updates.
-     Normalize the deployment list once instead of scanning it per candidate. */
+  /*
+   * Menu lookups run for every visible row after recipient/history updates.
+   * Normalize the deployment list once instead of scanning it per candidate.
+   */
   const findDeployment = useMemo(
     () => createDeploymentLookup(deployments),
     [deployments],
@@ -247,8 +249,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
     () => groupScheduledTaskConversations(items, { conversationIdsMatch }),
     [items],
   );
-  /* Keeps the grouping's own array unless an older run is open, so most
-     navigations leave the panel list — and every row — untouched. */
+  /*
+   * Keeps the grouping's own array unless an older run is open, so most
+   * navigations leave the panel list — and every row — untouched.
+   */
   const panelItems = useMemo(
     () =>
       applyActiveScheduledTaskRun(scheduledTaskGrouping, activeConversationId),
@@ -446,8 +450,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   const sidebarBlock = (
     <ConversationListSection
       conversations={displayedConversations}
-      /* Only the conversations hold the list; the pinned project trees hold
-         just the Pinned section, through `pinnedProjects.isLoading`. */
+      /*
+       * Only the conversations hold the list; the pinned project trees hold
+       * just the Pinned section, through `pinnedProjects.isLoading`.
+       */
       isLoading={isLoading}
       isUpdatingTitles={isUpdatingTitles}
       preserveActiveSearchResult
