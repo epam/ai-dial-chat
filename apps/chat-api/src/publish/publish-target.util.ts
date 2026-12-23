@@ -27,16 +27,9 @@ import type { DialClientService } from '../dial/dial-client.service';
  *     - sourceUrl: conversations/{bucket}/my/folder/conversation
  *       targetUrl: conversations/public/folder/conversation
  *
- * `targetFolder` is `public/{folderPath}/` and REQUIRES the trailing slash:
- * without it Core answers 400 `must start with: public and ends with: /`.
- * `targetUrl` is a full destination file path,
- * `{resourceTypePrefix}/{targetFolder}{resourceName}`, not a folder. There is
- * no per-org bucket-id hash: the shared Organization area is addressed by the
- * literal segment `public`.
- *
- * Shared by `publish.service.ts` (catalog entities) and
- * `conversation-publish.service.ts` (conversations) — both proxy the same
- * DIAL Core Publication API and address the same `public/` bucket.
+ * `targetFolder` needs the trailing slash, or Core answers 400 `must start
+ * with: public and ends with: /`. `targetUrl` is a file path, not a folder.
+ * `public` is a literal segment, not a bucket id.
  */
 export const PUBLIC_URL_PREFIX = 'public';
 

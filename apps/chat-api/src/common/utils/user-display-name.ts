@@ -10,8 +10,7 @@ const extractNameFromEmail = (value: string): string => {
  * Best-effort human-readable name from a session's allowlisted OIDC claims,
  * for display purposes only (e.g. publication request titles) — never for
  * authorization decisions. Prefers `name`, then `preferred_username`, then
- * the local part of `email`, falling back to `'Unknown Author'`, the name
- * the pre-BFF frontend gave publication requests from an unknown author.
+ * the local part of `email`, then `'Unknown Author'`.
  */
 export const getUserDisplayName = (claims: Record<string, unknown>): string => {
   const name = claims['name'];
