@@ -52,6 +52,7 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
     promptLabel,
     pastedLabel,
     imageLabel,
+    blockedImageLabel,
     genericErrorLabel,
     errorReasonLabels,
   } = labels ?? {};
@@ -79,6 +80,7 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
   const headerLabel = getHeaderLabel(attachments.length);
 
   const isDownloadable = (attachment: DisplayAttachment): boolean =>
+    attachment.isPreviewBlocked !== true &&
     isAttachmentDownloadable?.(attachment) !== false;
   /*
    * Skip attachments that individual tiles themselves wouldn't allow
@@ -187,6 +189,7 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
                 promptLabel,
                 pastedLabel,
                 imageLabel,
+                blockedImageLabel,
                 openInNewTabLabel,
                 loadingLabel,
                 genericErrorLabel,

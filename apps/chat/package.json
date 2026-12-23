@@ -16,7 +16,7 @@
         "executor": "nx:run-commands",
         "options": {
           "cwd": "apps/chat",
-          "command": "node --test browser-tests/csp.browser.spec.mjs"
+          "command": "node --test browser-tests/csp.browser.spec.mjs browser-tests/csp-images.browser.spec.mjs"
         }
       },
       "build": {

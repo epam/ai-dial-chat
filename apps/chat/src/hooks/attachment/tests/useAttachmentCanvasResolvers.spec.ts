@@ -1,6 +1,13 @@
 import { AttachmentContentType } from '@epam/ai-dial-attachment-canvas';
-import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
+import {
+  AttachmentType,
+  type DisplayAttachment,
+  type MarkdownImagePolicy,
+  MarkdownImagePolicyProvider,
+  RequestStatus,
+} from '@epam/ai-dial-chat-shared';
 import { act, renderHook } from '@testing-library/react';
+import { type ComponentProps, createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAttachmentCanvasResolvers } from '../useAttachmentCanvasResolvers';
 
@@ -177,5 +184,90 @@ describe('useAttachmentCanvasResolvers', () => {
       expect.objectContaining({ themeId: 'acme-night', colorScheme: 'dark' }),
     );
     vi.unstubAllGlobals();
+  });
+
+  describe('image content', () => {
+    const imageAttachment = (
+      overrides: Partial<DisplayAttachment>,
+    ): DisplayAttachment => ({
+      id: 'image-1',
+      name: 'a.png',
+      contentType: 'image/png',
+      type: AttachmentType.Image,
+      status: RequestStatus.Idle,
+      ...overrides,
+    });
+
+    const renderWithPolicy = (
+      isImageAllowed: MarkdownImagePolicy['isImageAllowed'],
+    ) =>
+      renderHook(() => useAttachmentCanvasResolvers(), {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(
+            MarkdownImagePolicyProvider,
+            { policy: { isImageAllowed } } as ComponentProps<
+              typeof MarkdownImagePolicyProvider
+            >,
+            children,
+          ),
+      });
+
+    it('refuses an attachment the mapper marked as blocked', () => {
+      const { result } = renderWithPolicy(() => true);
+
+      const content = result.current.resolvers.resolveImageContent(
+        imageAttachment({
+          url: 'files/bucket/a.png',
+          previewUrl: 'files/bucket/a.png',
+          isPreviewBlocked: true,
+        }),
+      );
+
+      expect(content).toBeNull();
+    });
+
+    it('refuses a stale external preview URL the policy rejects even when it is not marked blocked', () => {
+      const { result } = renderHook(() => useAttachmentCanvasResolvers());
+
+      const content = result.current.resolvers.resolveImageContent(
+        imageAttachment({
+          url: 'https://evil.example/a.png',
+          previewUrl: 'https://evil.example/a.png',
+        }),
+      );
+
+      expect(content).toBeNull();
+    });
+
+    it('shows a DIAL file image through its same-origin download URL', () => {
+      const { result } = renderHook(() => useAttachmentCanvasResolvers());
+
+      const content = result.current.resolvers.resolveImageContent(
+        imageAttachment({ url: 'files/bucket/a.png' }),
+      );
+
+      expect(content).toEqual({
+        type: AttachmentContentType.Image,
+        url: expect.stringContaining('/api/v1/files/'),
+      });
+    });
+
+    it('shows an external image the policy allows', () => {
+      const { result } = renderWithPolicy(
+        (url) => url.origin === 'https://images.example',
+      );
+
+      const content = result.current.resolvers.resolveImageContent(
+        imageAttachment({
+          url: 'https://images.example/a.png',
+          previewUrl: 'https://images.example/a.png',
+        }),
+      );
+
+      expect(content).toEqual({
+        type: AttachmentContentType.Image,
+        url: 'https://images.example/a.png',
+      });
+    });
   });
 });

@@ -183,6 +183,55 @@ describe('static assets serving', () => {
     },
   );
 
+  it.each([CspMode.Enforce, CspMode.ReportOnly])(
+    'limits images to self, data, blob and the configured origins in every HTML policy in %s mode',
+    async (mode) => {
+      await app.close();
+      const origins = [
+        'https://img.example.com',
+        'https://avatars.example.com',
+      ];
+      app = await createStaticTestApp(
+        staticRoot,
+        overlaySandboxRoot,
+        true,
+        mode,
+        undefined,
+        [],
+        origins,
+      );
+
+      for (const path of ['/', '/conversation/123', '/overlay-sandbox/']) {
+        const response = await request(app.getHttpServer())
+          .get(path)
+          .expect(200);
+        const policies = [response.headers['content-security-policy']];
+        if (mode === CspMode.ReportOnly) {
+          policies.push(
+            response.headers['content-security-policy-report-only'],
+          );
+        }
+        for (const policy of policies) {
+          const directives = policy.split(';');
+          expect(directives).toContain(
+            `img-src 'self' data: blob: ${origins.join(' ')}`,
+          );
+          expect(policy).not.toContain('https:;');
+          expect(directives).toContain("connect-src 'self' blob:");
+          expect(directives).toContain("frame-src 'self'");
+        }
+      }
+    },
+  );
+
+  it('sends no blanket HTTPS image source when no origins are configured', async () => {
+    const response = await request(app.getHttpServer()).get('/').expect(200);
+
+    expect(response.headers['content-security-policy'].split(';')).toContain(
+      "img-src 'self' data: blob:",
+    );
+  });
+
   it('keeps external connections blocked when no origins are configured', async () => {
     const response = await request(app.getHttpServer()).get('/').expect(200);
     expect(response.headers['content-security-policy'].split(';')).toContain(

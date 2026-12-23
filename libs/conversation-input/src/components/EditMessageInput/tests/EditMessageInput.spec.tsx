@@ -431,3 +431,65 @@ describe('EditMessageInput — attachmentLabels', () => {
     ).toBeTruthy();
   });
 });
+
+describe('EditMessageInput — refreshed initialAttachments', () => {
+  const remote = {
+    id: 'files/b/pic.png',
+    name: 'pic.png',
+    contentType: 'image/png',
+    type: AttachmentType.Image,
+    status: RequestStatus.Idle,
+    url: 'files/b/pic.png',
+  };
+  const other = { ...remote, id: 'files/b/other.png', name: 'other.png' };
+
+  it('swaps a kept preview for a blocked tile without resetting removals or draft', () => {
+    const onSave = vi.fn();
+    const { rerender } = render(
+      <EditMessageInput
+        message="draft"
+        onCancel={vi.fn()}
+        onSave={onSave}
+        initialAttachments={[remote, other]}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: /remove/i })[1]);
+
+    rerender(
+      <EditMessageInput
+        message="draft"
+        onCancel={vi.fn()}
+        onSave={onSave}
+        initialAttachments={[
+          { ...remote, previewUrl: undefined, isPreviewBlocked: true },
+          other,
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('External image blocked')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    expect(onSave).toHaveBeenCalledWith(
+      'draft',
+      [expect.objectContaining({ id: remote.id, isPreviewBlocked: true })],
+      [],
+    );
+  });
+
+  it('removes a blocked tile through its own remove button', () => {
+    const onSave = vi.fn();
+    render(
+      <EditMessageInput
+        message="keep"
+        onCancel={vi.fn()}
+        onSave={onSave}
+        initialAttachments={[{ ...remote, isPreviewBlocked: true }]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /remove/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+
+    expect(onSave).toHaveBeenCalledWith('keep', [], []);
+  });
+});

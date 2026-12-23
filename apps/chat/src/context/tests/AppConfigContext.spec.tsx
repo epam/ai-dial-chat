@@ -79,7 +79,7 @@ describe('AppConfigContext', () => {
     expect(result.current.config.overlayEnabled).toBe(false);
     expect(result.current.config.overlayAllowedOrigins).toEqual([]);
     expect(result.current.config.allowedConnectOrigins).toEqual([]);
-    expect(result.current.config.markdownImageAllowedOrigins).toEqual([]);
+    expect(result.current.config.contentImageAllowedOrigins).toEqual([]);
     expect(result.current.config.enabledUiFeatures).toBeNull();
     expect(result.current.config.announcementHtml).toBeNull();
     expect(result.current.config.customVisualizers).toEqual([]);
@@ -211,7 +211,7 @@ describe('AppConfigContext', () => {
     expect(result.current.config.overlayAllowedOrigins).toEqual([
       'https://partner.example.com',
     ]);
-    expect(result.current.config.markdownImageAllowedOrigins).toEqual([
+    expect(result.current.config.contentImageAllowedOrigins).toEqual([
       'https://img.example.com',
     ]);
   });
@@ -981,6 +981,124 @@ describe('AppConfigContext', () => {
     });
   });
 
+  describe('contentImageAllowedOrigins', () => {
+    const responseWith = (origins: unknown) =>
+      ({
+        ...READY_RESPONSE,
+        config: {
+          ...(READY_RESPONSE as unknown as { config: object }).config,
+          markdownImageAllowedOrigins: origins,
+        },
+      }) as unknown as ClientConfigResponseDto;
+
+    const loadWith = async (origins: unknown) => {
+      mockGetClientConfig.mockResolvedValue(responseWith(origins));
+      const view = renderHook(() => useAppConfig(), { wrapper });
+      await waitFor(() =>
+        expect(view.result.current.status).toBe(UserConfigStatus.Ready),
+      );
+      return view.result;
+    };
+
+    it('maps the v1 markdownImageAllowedOrigins field', async () => {
+      const result = await loadWith([
+        'https://img.example.com',
+        'https://*.cdn.example.com:8443',
+      ]);
+
+      expect(result.current.config.contentImageAllowedOrigins).toEqual([
+        'https://img.example.com',
+        'https://*.cdn.example.com:8443',
+      ]);
+      expect('markdownImageAllowedOrigins' in result.current.config).toBe(
+        false,
+      );
+    });
+
+    it('is empty while the first load is pending and after it fails', async () => {
+      mockGetClientConfig.mockRejectedValue(new Error('network error'));
+      const { result } = renderHook(() => useAppConfig(), { wrapper });
+      expect(result.current.config.contentImageAllowedOrigins).toEqual([]);
+
+      await waitFor(() =>
+        expect(result.current.status).toBe(UserConfigStatus.Error),
+      );
+
+      expect(result.current.config.contentImageAllowedOrigins).toEqual([]);
+    });
+
+    it.each([
+      ['a missing field', undefined],
+      ['a null field', null],
+      ['a non-array value', 'https://img.example.com'],
+      ['a non-string entry', ['https://img.example.com', 3]],
+      [
+        'an entry with a path',
+        ['https://img.example.com', 'https://a.example.com/x'],
+      ],
+      ['an entry with credentials', ['https://user:pw@img.example.com']],
+      ['an entry with a bad port', ['https://img.example.com:65536']],
+      ['a bare wildcard', ['*']],
+    ])('rejects the whole list for %s', async (_name, origins) => {
+      const result = await loadWith(origins);
+
+      expect(result.current.config.contentImageAllowedOrigins).toEqual([]);
+    });
+
+    it('keeps the last accepted list when a refetch fails', async () => {
+      mockSession.current = { user: null, status: AuthStatus.Unauthenticated };
+      mockGetClientConfig.mockResolvedValueOnce(
+        responseWith(['https://img.example.com']),
+      );
+      mockGetClientConfig.mockRejectedValueOnce(new Error('network error'));
+      const { result, rerender } = renderHook(() => useAppConfig(), {
+        wrapper,
+      });
+      await waitFor(() =>
+        expect(result.current.status).toBe(UserConfigStatus.Ready),
+      );
+
+      mockSession.current = {
+        user: { sub: 'user-1', providerId: 'keycloak', claims: {} },
+        status: AuthStatus.Authenticated,
+      } as typeof mockSession.current;
+      rerender();
+
+      await waitFor(() =>
+        expect(result.current.status).toBe(UserConfigStatus.Error),
+      );
+      expect(result.current.config.contentImageAllowedOrigins).toEqual([
+        'https://img.example.com',
+      ]);
+    });
+
+    it('drops a removed origin after a successful refetch', async () => {
+      mockSession.current = { user: null, status: AuthStatus.Unauthenticated };
+      mockGetClientConfig.mockResolvedValueOnce(
+        responseWith(['https://img.example.com']),
+      );
+      mockGetClientConfig.mockResolvedValueOnce(responseWith([]));
+      const { result, rerender } = renderHook(() => useAppConfig(), {
+        wrapper,
+      });
+      await waitFor(() =>
+        expect(result.current.config.contentImageAllowedOrigins).toEqual([
+          'https://img.example.com',
+        ]),
+      );
+
+      mockSession.current = {
+        user: { sub: 'user-1', providerId: 'keycloak', claims: {} },
+        status: AuthStatus.Authenticated,
+      } as typeof mockSession.current;
+      rerender();
+
+      await waitFor(() =>
+        expect(result.current.config.contentImageAllowedOrigins).toEqual([]),
+      );
+    });
+  });
+
   describe('spendingLimitsMode', () => {
     const loadConfigWithMode = async (spendingLimitsMode: unknown) => {
       mockGetClientConfig.mockResolvedValue({
@@ -1590,6 +1708,7 @@ describe('AppConfigContext config mapping', () => {
           "revision": "0",
         },
         "celebrationsEnabledByDefault": true,
+        "contentImageAllowedOrigins": [],
         "customVisualizers": [],
         "defaultDeploymentId": null,
         "dialCoreExternalUrl": null,
@@ -1602,7 +1721,6 @@ describe('AppConfigContext config mapping', () => {
         ],
         "footerHtmlMessage": "",
         "iconGenerationAvailable": false,
-        "markdownImageAllowedOrigins": [],
         "maxAttachmentFileSizeBytes": 536870912,
         "mcpAppHostName": null,
         "mcpAppSandboxUrl": null,
@@ -1654,6 +1772,7 @@ describe('AppConfigContext config mapping', () => {
           "revision": "0",
         },
         "celebrationsEnabledByDefault": true,
+        "contentImageAllowedOrigins": [],
         "customVisualizers": [],
         "defaultDeploymentId": null,
         "dialCoreExternalUrl": null,
@@ -1666,7 +1785,6 @@ describe('AppConfigContext config mapping', () => {
         ],
         "footerHtmlMessage": "",
         "iconGenerationAvailable": false,
-        "markdownImageAllowedOrigins": [],
         "maxAttachmentFileSizeBytes": 536870912,
         "mcpAppHostName": null,
         "mcpAppSandboxUrl": null,
@@ -1773,6 +1891,7 @@ describe('AppConfigContext config mapping', () => {
           "revision": "0",
         },
         "celebrationsEnabledByDefault": true,
+        "contentImageAllowedOrigins": [],
         "customVisualizers": [],
         "defaultDeploymentId": null,
         "dialCoreExternalUrl": null,
@@ -1785,7 +1904,6 @@ describe('AppConfigContext config mapping', () => {
         ],
         "footerHtmlMessage": "",
         "iconGenerationAvailable": false,
-        "markdownImageAllowedOrigins": [],
         "maxAttachmentFileSizeBytes": 536870912,
         "mcpAppHostName": null,
         "mcpAppSandboxUrl": null,
@@ -1923,6 +2041,9 @@ describe('AppConfigContext config mapping', () => {
           "revision": "3",
         },
         "celebrationsEnabledByDefault": false,
+        "contentImageAllowedOrigins": [
+          "https://images.example.com",
+        ],
         "customVisualizers": [
           {
             "title": "Viz",
@@ -1937,9 +2058,6 @@ describe('AppConfigContext config mapping', () => {
         ],
         "footerHtmlMessage": "Footer",
         "iconGenerationAvailable": true,
-        "markdownImageAllowedOrigins": [
-          "https://images.example.com",
-        ],
         "maxAttachmentFileSizeBytes": 1024,
         "mcpAppHostName": "host",
         "mcpAppSandboxUrl": "https://sandbox.example.com",

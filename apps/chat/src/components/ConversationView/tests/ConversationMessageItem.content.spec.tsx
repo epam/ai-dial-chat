@@ -1,6 +1,7 @@
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   CodeBlockTheme,
+  MarkdownImagePolicyProvider,
   MessageRole,
   type ApplicationVisualizerRegistry,
   type Message,
@@ -265,6 +266,34 @@ describe('ConversationMessageItem', () => {
       ).toBeTruthy();
       expect(onPreviewReference).not.toHaveBeenCalled();
       expect(mockOpenCanvas).not.toHaveBeenCalled();
+    });
+
+    it('drops only the withdrawn image chip and keeps the independent article', () => {
+      const msg = {
+        ...ASSISTANT_WITH_REFERENCE,
+        custom_content: {
+          attachments: [
+            ...(ASSISTANT_WITH_REFERENCE.custom_content?.attachments ?? []),
+            {
+              title: 'Image',
+              reference_url: 'https://cdn.example/picture.png',
+            },
+          ],
+        },
+      };
+      const view = (allowed: boolean) => (
+        <MarkdownImagePolicyProvider policy={{ isImageAllowed: () => allowed }}>
+          <ConversationMessageItem {...defaultProps} msg={msg} index={1} />
+        </MarkdownImagePolicyProvider>
+      );
+      const { rerender } = render(view(true));
+      const markers = () =>
+        screen.getAllByRole('button', {
+          name: CitationsI18nKeys.MarkerAriaLabel,
+        });
+      expect(markers()).toHaveLength(2);
+      rerender(view(false));
+      expect(markers()).toHaveLength(1);
     });
 
     it('renders a chip for the reference group', () => {

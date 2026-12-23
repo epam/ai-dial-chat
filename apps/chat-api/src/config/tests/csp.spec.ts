@@ -12,6 +12,7 @@ import {
   createHtmlPreviewCspHeader,
   extractOrigin,
   isOriginAllowedForIframe,
+  mergeImageOrigins,
 } from '../csp';
 
 @Controller('ping')
@@ -115,18 +116,33 @@ describe('Helmet security headers', () => {
     );
   });
 
-  it('keeps img-src unchanged when no markdown image origins are configured', async () => {
+  it('limits img-src to self, data and blob when no image origins are configured', async () => {
     app = await createTestApp([]);
     const response = await request(app.getHttpServer())
       .get('/ping')
       .expect(200);
 
     expect(response.headers['content-security-policy'].split(';')).toContain(
-      "img-src 'self' data: blob: https:",
+      "img-src 'self' data: blob:",
     );
+    expect(response.headers['content-security-policy']).not.toContain('https:');
   });
 
-  it('appends markdown image origins to img-src only', async () => {
+  it('carries the same restricted img-src in the report-only candidate', async () => {
+    app = await createTestApp([], true, {
+      reportOnly: true,
+      allowedImageOrigins: ['https://img.example.com'],
+    });
+    const response = await request(app.getHttpServer())
+      .get('/ping')
+      .expect(200);
+
+    expect(
+      response.headers['content-security-policy-report-only'].split(';'),
+    ).toContain("img-src 'self' data: blob: https://img.example.com");
+  });
+
+  it('appends image origins to img-src only', async () => {
     const origins = ['https://img.example.com', 'https://*.cdn.example.org'];
     app = await createTestApp([], true, { allowedImageOrigins: origins });
     const response = await request(app.getHttpServer())
@@ -136,7 +152,7 @@ describe('Helmet security headers', () => {
       response.headers['content-security-policy'].split(';');
 
     expect(directives).toContain(
-      `img-src 'self' data: blob: https: ${origins.join(' ')}`,
+      `img-src 'self' data: blob: ${origins.join(' ')}`,
     );
     for (const name of [
       'connect-src',
@@ -266,12 +282,32 @@ describe('Helmet security headers', () => {
   });
 });
 
+describe('mergeImageOrigins', () => {
+  it('returns the deduplicated union of content and UI origins', () => {
+    expect(
+      mergeImageOrigins(
+        ['https://img.example.com', 'https://*.cdn.example.com'],
+        ['https://avatars.example.com', 'https://img.example.com'],
+      ),
+    ).toEqual([
+      'https://img.example.com',
+      'https://*.cdn.example.com',
+      'https://avatars.example.com',
+    ]);
+  });
+
+  it('returns an empty list when both lists are empty', () => {
+    expect(mergeImageOrigins([], [])).toEqual([]);
+    expect(mergeImageOrigins()).toEqual([]);
+  });
+});
+
 describe('createHtmlPreviewCspHeader', () => {
   it('allows inline scripts and styles without a nonce requirement, and does not widen script-src beyond inline', () => {
     const directives = createHtmlPreviewCspHeader().split('; ');
 
     expect(directives).toContain("script-src 'unsafe-inline'");
-    expect(directives).toContain("style-src 'unsafe-inline' https:");
+    expect(directives).toContain("style-src 'unsafe-inline'");
     expect(directives).toContain("style-src-attr 'unsafe-inline'");
   });
 
@@ -292,10 +328,32 @@ describe('createHtmlPreviewCspHeader', () => {
     );
   });
 
-  it('narrows default-src to self/data/blob, without a bare https: fallback', () => {
+  it("denies every fetch type by default and never trusts the app's own origin", () => {
     const directives = createHtmlPreviewCspHeader().split('; ');
 
-    expect(directives).toContain("default-src 'self' data: blob:");
+    expect(directives).toContain("default-src 'none'");
+    expect(directives).toContain('img-src data: blob:');
+    expect(directives).toContain('font-src data:');
+    expect(directives).toContain('media-src data: blob:');
+    expect(directives.join(' ')).not.toMatch(/'self'.*(img|font|media)-src/);
+    expect(directives.join(';')).not.toContain('https:');
+  });
+
+  it('adds only the content image origins to img-src', () => {
+    const directives = createHtmlPreviewCspHeader([], {
+      contentImageOrigins: [
+        'https://img.example.com',
+        'https://*.cdn.example.com',
+      ],
+    }).split('; ');
+
+    expect(directives).toContain(
+      'img-src data: blob: https://img.example.com https://*.cdn.example.com',
+    );
+    expect(directives).toContain('font-src data:');
+    expect(directives).toContain('media-src data: blob:');
+    expect(directives).toContain("style-src 'unsafe-inline'");
+    expect(directives).toContain("script-src 'unsafe-inline'");
   });
 
   it('does not permit eval or outbound network access from the previewed document', () => {
@@ -325,6 +383,18 @@ describe('createHtmlPreviewCspHeader', () => {
 
     expect(directives).toContain("frame-src 'none'");
     expect(directives).toContain("child-src 'none'");
+  });
+
+  it('adds reporting directives only when a report URI is configured', () => {
+    const withReporting = createHtmlPreviewCspHeader([], {
+      reportUri: 'https://collector.example.com/csp',
+    }).split('; ');
+
+    expect(withReporting).toContain(
+      'report-uri https://collector.example.com/csp',
+    );
+    expect(withReporting).not.toContain('report-to csp');
+    expect(createHtmlPreviewCspHeader()).not.toMatch(/report-(uri|to)/);
   });
 
   it('returns the same header value on every call', () => {

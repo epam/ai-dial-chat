@@ -139,6 +139,22 @@ describe('ConversationMessageItem', () => {
         />,
       );
 
+    it('gives the stage group the policy-aware resolvers, so an external stage image is refused by default', () => {
+      renderWithStageAttachment({
+        title: 'leak.png',
+        url: 'https://evil.example/leak.png',
+      });
+
+      const resolvers = capturedStageGroupProps?.attachmentDisplayResolvers;
+      expect(
+        resolvers?.resolvePreviewUrl?.({
+          type: 'image/png',
+          title: 'leak.png',
+          url: 'https://evil.example/leak.png',
+        }),
+      ).toBeNull();
+    });
+
     it('opens a stage attachment with inline data as markdown in the attachment canvas', () => {
       renderWithStageAttachment({
         title: 'result.csv',
@@ -154,6 +170,21 @@ describe('ConversationMessageItem', () => {
         },
         'result.csv',
       );
+    });
+
+    it('rejects a stage reference with an inferred image type before browser fallback', () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      try {
+        renderWithStageAttachment({
+          title: 'Chart',
+          reference_url: 'https://external.example/chart%2EPNG?v=1',
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
+        expect(open).not.toHaveBeenCalled();
+        expect(mockOpenCanvas).not.toHaveBeenCalled();
+      } finally {
+        open.mockRestore();
+      }
     });
 
     it('opens a reference-only stage attachment (no inline data) in a new tab via the resolved download URL', () => {

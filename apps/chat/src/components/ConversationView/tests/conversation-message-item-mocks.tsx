@@ -55,7 +55,18 @@ export let capturedCodeBlockTheme: ComponentProps<
   typeof MessageBubble
 >['codeBlockTheme'];
 export let capturedStageGroupProps:
-  { stages: unknown[]; labels?: Record<string, unknown> } | undefined;
+  | {
+      stages: unknown[];
+      labels?: Record<string, unknown>;
+      attachmentDisplayResolvers?: {
+        resolvePreviewUrl?: (dto: {
+          type?: string;
+          title: string;
+          url?: string;
+        }) => string | null | undefined;
+      };
+    }
+  | undefined;
 
 export const resetCapturedMessageItemProps = (): void => {
   capturedActions = undefined;
@@ -177,6 +188,7 @@ export const mockConversationStages = async () => {
       onAttachmentClick,
       onAttachmentDownload,
       isAttachmentDownloadable,
+      attachmentDisplayResolvers,
       renderCitation,
     }: {
       labels?: Record<string, unknown>;
@@ -197,8 +209,15 @@ export const mockConversationStages = async () => {
       onAttachmentClick?: (attachment: DisplayAttachment) => void;
       onAttachmentDownload?: (attachment: DisplayAttachment) => void;
       isAttachmentDownloadable?: (attachment: DisplayAttachment) => boolean;
+      attachmentDisplayResolvers?: NonNullable<
+        typeof capturedStageGroupProps
+      >['attachmentDisplayResolvers'];
     }) => {
-      capturedStageGroupProps = { stages, labels };
+      capturedStageGroupProps = {
+        stages,
+        labels,
+        attachmentDisplayResolvers,
+      };
       return (
         <>
           {/* Stands in for the stage markdown: each supported cit element goes

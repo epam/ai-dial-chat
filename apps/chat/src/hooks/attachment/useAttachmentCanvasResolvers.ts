@@ -16,10 +16,14 @@ import {
   resolveVisualizerCanvasContent,
 } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import type { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
+import { useMarkdownImagePolicy } from '@epam/ai-dial-chat-shared';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSourcesSidebar } from '../../context/SourcesSidebarContext';
 import { useTheme } from '../../context/ThemeContext';
-import { attachmentCanvasUrlResolvers } from '../../utils/attachment-display-resolvers';
+import {
+  attachmentCanvasUrlResolvers,
+  isCanvasImageUrlAllowed,
+} from '../../utils/attachment-display-resolvers';
 import { toVisualizerColorScheme } from '../../utils/color-scheme';
 import { resolveDialUrl } from '../../utils/dial-file';
 import { useCustomVisualizers } from './useCustomVisualizers';
@@ -32,10 +36,8 @@ import { useCustomVisualizers } from './useCustomVisualizers';
  */
 const baseResolvers: Omit<
   UseOpenAttachmentCanvasResolvers,
-  'resolveVisualizerContent'
+  'resolveVisualizerContent' | 'resolveImageContent'
 > = {
-  resolveImageContent: (attachment) =>
-    resolveImageCanvasContent(attachment, attachmentCanvasUrlResolvers),
   resolveTextContent: (attachment) =>
     resolveTextCanvasContent(attachment, attachmentCanvasUrlResolvers),
   resolveMarkdownContent: (attachment) =>
@@ -120,12 +122,25 @@ export const useAttachmentCanvasResolvers = (): {
     isLoading: isThemeLoading,
   } = useTheme();
   const waitForThemeCatalog = useThemeCatalogWaiter();
+  const { isImageAllowed } = useMarkdownImagePolicy();
 
   /* Rebuilt only when the scheme changes or the catalog settles: a new
      resolvers identity makes the canvas reload its content. */
   const resolvers = useMemo<UseOpenAttachmentCanvasResolvers>(
     () => ({
       ...baseResolvers,
+      /* The final image URL is checked again here, so a stale or alternate field never reaches the canvas. */
+      resolveImageContent: (attachment) => {
+        if (attachment.isPreviewBlocked === true) return null;
+        const content = resolveImageCanvasContent(
+          attachment,
+          attachmentCanvasUrlResolvers,
+        );
+        if (content == null) return null;
+        return isCanvasImageUrlAllowed(content.url, isImageAllowed)
+          ? content
+          : null;
+      },
       /* The app resolver's `themeId` is required; the lib's contract allows
        * it to be omitted, so a missing theme falls back to an empty string.
        * The scheme is the app's own, so a visualizer that does not know a
@@ -145,7 +160,7 @@ export const useAttachmentCanvasResolvers = (): {
           ),
         ),
     }),
-    [colorScheme, isThemeLoading, waitForThemeCatalog],
+    [colorScheme, isThemeLoading, waitForThemeCatalog, isImageAllowed],
   );
 
   return useMemo(

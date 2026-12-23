@@ -27,14 +27,15 @@ import {
   ResourceFoldersResponseDto,
 } from '../common/dto/resource-folder.dto';
 import {
+  applyHtmlPreviewCsp,
   applyHtmlPreviewHeaders,
+  getHtmlPreviewCspOptions,
   isHtmlContentType,
 } from '../common/utils/html-preview-headers';
 import {
   applyXmlSandboxHeaders,
   isActiveXmlContentType,
 } from '../common/utils/svg-content-security-policy';
-import { createHtmlPreviewCspHeader } from '../config/csp';
 import type { EnvironmentVariables } from '../config/environment.config';
 import {
   closeConnectionAfterResponse,
@@ -43,7 +44,6 @@ import {
   isResponseEnded,
   onResponseClose,
   pipeResponseBody,
-  removeResponseHeader,
   sendResponseBody,
   setResponseHeader,
   watchIncompleteRequestBody,
@@ -724,12 +724,11 @@ export class FilesController {
      */
     const allowedIframeOrigins =
       this.configService.get('ALLOWED_IFRAME_ORIGINS', { infer: true }) ?? [];
-    setResponseHeader(
+    applyHtmlPreviewCsp(
       res,
-      'Content-Security-Policy',
-      createHtmlPreviewCspHeader(allowedIframeOrigins),
+      allowedIframeOrigins,
+      getHtmlPreviewCspOptions(this.configService),
     );
-    removeResponseHeader(res, 'Content-Security-Policy-Report-Only');
     setResponseHeader(res, 'Cache-Control', 'no-cache');
     setResponseHeader(res, 'Content-Type', 'text/html; charset=utf-8');
     sendResponseBody(res, HTML_PREVIEW_FRAME_DOCUMENT);
@@ -783,6 +782,7 @@ export class FilesController {
       applyHtmlPreviewHeaders(
         res,
         this.configService.get('ALLOWED_IFRAME_ORIGINS', { infer: true }) ?? [],
+        getHtmlPreviewCspOptions(this.configService),
       );
     }
 

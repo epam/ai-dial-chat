@@ -259,7 +259,7 @@ describe('AppConfigService', () => {
       ['content.additionalLocales', 'additionalContentLocales', 'de', []],
       ['overlay.allowedOrigins', 'overlayAllowedOrigins', {}, []],
       ['documents.allowedConnectOrigins', 'allowedConnectOrigins', {}, []],
-      ['markdown.allowedImageOrigins', 'markdownImageAllowedOrigins', {}, []],
+      ['content.allowedImageOrigins', 'markdownImageAllowedOrigins', {}, []],
       ['customVisualizers', 'customVisualizers', {}, []],
       ['overlay.enabled', 'overlayEnabled', 'true', false],
       ['overlay.enabled', 'overlayEnabled', 1, false],

@@ -45,6 +45,17 @@ describe('getUrlFileName', () => {
 
 describe('resolveExternalSourceContentType', () => {
   it.each([
+    [undefined, 'https://example.com/Chart%2EPNG?v=1#graph', 'image/png'],
+    ['text/markdown', 'files/bucket/a.webp', 'image/webp'],
+    ['Image/JPEG; charset=UTF-8', 'https://example.com/id', 'image/jpeg'],
+    ['application/pdf', 'https://example.com/a.png', 'application/pdf'],
+    ['', 'https://example.com/page?q=a.png', ''],
+  ])('classifies %s at %s without fetching', (type, url, expected) => {
+    expect(resolveExternalSourceContentType(type, url)).toBe(expected);
+    expect(isExternalSourcePreviewable(type, url)).toBe(Boolean(expected));
+  });
+
+  it.each([
     [
       'returns an image/* content type unchanged regardless of url',
       {

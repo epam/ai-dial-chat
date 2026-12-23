@@ -5,13 +5,13 @@ import {
   useAttachmentCanvas,
 } from '@epam/ai-dial-attachment-canvas';
 import { resolveGroupedVisualizerCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
-import { useIsMobile } from '@epam/ai-dial-chat-shared';
+import { useIsMobile, useMarkdownImagePolicy } from '@epam/ai-dial-chat-shared';
 import { useCallback, useMemo } from 'react';
 import type { ConversationMessageItemProps } from '../../components/ConversationView/ConversationMessageItem';
 import { useTheme } from '../../context/ThemeContext';
 import { useApplicationVisualizers } from '../../hooks/attachment/useApplicationVisualizers';
+import { resolveGroupedVisualizerUrl } from '../../utils/attachment-display-resolvers';
 import { toVisualizerColorScheme } from '../../utils/color-scheme';
-import { resolveAbsoluteDialUrl } from '../../utils/dial-file';
 import type { useMessageAttachments } from './useMessageAttachments';
 
 const DEFAULT_VISUALIZER_HEIGHT = 400;
@@ -41,6 +41,7 @@ export const useGroupedVisualizer = ({
   const applicationVisualizers = useApplicationVisualizers();
   const isMobile = useIsMobile();
   const { openCanvas } = useAttachmentCanvas();
+  const { isImageAllowed } = useMarkdownImagePolicy();
 
   /*
    * An application visualizer claims some or all of this message's
@@ -70,7 +71,7 @@ export const useGroupedVisualizer = ({
 
     const { content, resolved } = resolveGroupedVisualizerCanvasContent(
       claimed,
-      resolveAbsoluteDialUrl,
+      (attachment) => resolveGroupedVisualizerUrl(attachment, isImageAllowed),
       entry,
       currentTheme,
       toVisualizerColorScheme(colorScheme),
@@ -105,6 +106,7 @@ export const useGroupedVisualizer = ({
     colorScheme,
     isThemeLoading,
     isMobile,
+    isImageAllowed,
   ]);
 
   /* Claimed attachments are rendered by the visualizer, so they must not also

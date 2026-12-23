@@ -391,6 +391,12 @@ export interface DisplayAttachment {
   errorReason?: AttachmentErrorReason;
   /** Object URL for image preview; only set when `type === AttachmentType.Image`. */
   previewUrl?: string;
+  /**
+   * Set when the host refused to show this image. No source is offered in
+   * `previewUrl`, and consumers must not fall back to `url`, `referenceUrl` or
+   * `data`. Absent for permitted and legacy (no-policy) images.
+   */
+  isPreviewBlocked?: boolean;
   /** Resolved playback URL for audio; only set when `type === AttachmentType.Audio`. */
   playUrl?: string;
   /** Remote URL for an attachment that has already been uploaded. */

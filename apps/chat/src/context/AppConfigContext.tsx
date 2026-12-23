@@ -47,6 +47,7 @@ import {
   toAccountMenuSections,
   type AccountMenuLinkSection,
 } from '../utils/account-menu';
+import { parseAllowedOrigins } from '../utils/allowed-origins';
 import {
   getCatalogCreationIdentity,
   parseCatalogCreationPermissions,
@@ -72,12 +73,22 @@ interface AppConfigOverrides {
   spendingLimitsMode: SpendingLimitsMode;
   /** Product and help links of the account menu, from `customVariables.launchpad.accountMenu`. */
   accountMenuSections: AccountMenuLinkSection[];
+  /**
+   * Origins whose images message content may load: Markdown, attachments and
+   * HTML previews. Read from the v1 response field `markdownImageAllowedOrigins`,
+   * whose name is kept for compatibility. Empty until a valid list arrives.
+   */
+  contentImageAllowedOrigins: string[];
 }
 
 /* Response fields the context does not expose: the provider state holds the
- * permissions apart, and no caller reads the other two. */
+ * permissions apart, no caller reads the next two, and the v1 image origin
+ * field is read through `contentImageAllowedOrigins`. */
 type HiddenConfigFields =
-  'catalogCreationPermissions' | 'customVariables' | 'modelCatalogAvailable';
+  | 'catalogCreationPermissions'
+  | 'customVariables'
+  | 'modelCatalogAvailable'
+  | 'markdownImageAllowedOrigins';
 
 /** The `config` part of the context value. */
 export type AppConfigValues = Required<
@@ -105,7 +116,7 @@ const DEFAULT_APP_CONFIG: AppConfigValues = {
   overlayEnabled: false,
   overlayAllowedOrigins: [],
   allowedConnectOrigins: [],
-  markdownImageAllowedOrigins: [],
+  contentImageAllowedOrigins: [],
   enabledUiFeatures: null,
   announcementHtml: null,
   announcementTitle: null,
@@ -139,6 +150,7 @@ const DEFAULT_APP_CONFIG: AppConfigValues = {
  * derives them itself instead of passing them through `withDefaults`. */
 type DerivedConfigField =
   | 'announcements'
+  | 'contentImageAllowedOrigins'
   | 'spendingLimitsMode'
   | 'projectContextFileMaxBytes'
   | 'projectContextTotalMaxBytes'
@@ -245,6 +257,9 @@ const toProviderState = (
       onboardingHints: Array.isArray(response.config?.onboardingHints)
         ? response.config.onboardingHints
         : [],
+      contentImageAllowedOrigins: parseAllowedOrigins(
+        response.config?.markdownImageAllowedOrigins,
+      ),
       spendingLimitsMode: parseSpendingLimitsMode(
         response.config?.spendingLimitsMode,
       ),

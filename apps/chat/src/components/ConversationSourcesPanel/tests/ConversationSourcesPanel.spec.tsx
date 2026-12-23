@@ -9,11 +9,12 @@ import type {
 import type { DisplayAttachment, Message } from '@epam/ai-dial-chat-shared';
 import {
   AttachmentType,
+  MarkdownImagePolicyProvider,
   MIMEType,
   RequestStatus,
 } from '@epam/ai-dial-chat-shared';
 import type { QuotationSource } from '@epam/ai-dial-source-panel';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1210,5 +1211,119 @@ describe('ConversationSourcesPanelContainer — sidebar reset on subject change'
     });
 
     expect(mockHandleClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConversationSourcesPanelContainer — image policy', () => {
+  const renderWithPolicy = (isImageAllowed: () => boolean) =>
+    render(<ConversationSourcesPanelContainer />, {
+      wrapper: ({ children }) => (
+        <MarkdownImagePolicyProvider policy={{ isImageAllowed }}>
+          <CanvasTestWrapper>{children}</CanvasTestWrapper>
+        </MarkdownImagePolicyProvider>
+      ),
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUploaded = [];
+    mockGenerated = [];
+    mockSources = [];
+    mockConversations = [];
+    mockSidebarConversationModelId = undefined;
+    resetActiveScheduledTaskMock();
+    mockOpenAttachmentCanvas.mockResolvedValue(false);
+    vi.spyOn(window, 'open').mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(['image/png', '', 'text/markdown'])(
+    'stops a refused image source (%s) before any canvas, download or new tab',
+    async (contentType) => {
+      mockSources = [
+        {
+          url: 'https://evil.example/leak.png',
+          title: 'Report',
+          contentType,
+        },
+      ];
+      renderWithPolicy(() => false);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Report' }));
+
+      expect(mockOpenAttachmentCanvas).not.toHaveBeenCalled();
+      expect(mockHandleAttachmentClick).not.toHaveBeenCalled();
+      expect(window.open).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still opens an allowed external image source in the canvas', async () => {
+    mockSources = [
+      {
+        url: 'https://CDN.example/ok.png',
+        title: 'Report',
+        contentType: 'text/markdown',
+      },
+    ];
+    renderWithPolicy(() => true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Report' }));
+
+    expect(mockOpenAttachmentCanvas).toHaveBeenCalledOnce();
+    expect(mockOpenAttachmentCanvas.mock.calls[0][0]).toMatchObject({
+      type: AttachmentType.Image,
+      contentType: 'image/png',
+      previewUrl: 'https://cdn.example/ok.png',
+    });
+  });
+
+  it('skips a revoked image in a pending bulk download and keeps the remaining file', async () => {
+    mockUploaded = [
+      makeAttachment('first.pdf', { url: 'files/b/first.pdf' }),
+      makeAttachment('image.png', {
+        url: 'files/b/image.png',
+        contentType: 'image/png',
+        type: AttachmentType.Link,
+      }),
+      makeAttachment('last.pdf', { url: 'files/b/last.pdf' }),
+    ];
+    const view = (allowed: boolean) => (
+      <MarkdownImagePolicyProvider policy={{ isImageAllowed: () => allowed }}>
+        <CanvasTestWrapper>
+          <ConversationSourcesPanelContainer />
+        </CanvasTestWrapper>
+      </MarkdownImagePolicyProvider>
+    );
+    const { rerender } = render(view(true));
+    await userEvent.click(screen.getByRole('button', { name: 'Download all' }));
+    rerender(view(false));
+    await waitFor(() =>
+      expect(mockDownloadAttachment).toHaveBeenCalledWith(mockUploaded[2]),
+    );
+    expect(
+      mockDownloadAttachment.mock.calls.map(([attachment]) => attachment.name),
+    ).toEqual(['first.pdf', 'last.pdf']);
+  });
+
+  it('ignores a click on a blocked attachment and starts no canvas or download', async () => {
+    mockUploaded = [
+      makeAttachment('blocked.png', {
+        type: AttachmentType.Image,
+        contentType: 'image/png',
+        url: 'https://evil.example/blocked.png',
+        isPreviewBlocked: true,
+      }),
+    ];
+    renderWithPolicy(() => false);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open blocked.png' }),
+    );
+
+    expect(mockOpenAttachmentCanvas).not.toHaveBeenCalled();
+    expect(mockHandleAttachmentClick).not.toHaveBeenCalled();
   });
 });

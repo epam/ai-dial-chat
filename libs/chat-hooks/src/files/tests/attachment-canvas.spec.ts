@@ -1377,6 +1377,24 @@ describe('resolveImageCanvasContent', () => {
     URL.createObjectURL = vi.fn().mockReturnValue('blob:mock-image-url');
   });
 
+  it('returns null for a blocked image even when url and previewUrl are present', () => {
+    expect(
+      resolveImageCanvasContent(
+        {
+          id: 'photo.jpg',
+          name: 'photo.jpg',
+          contentType: 'image/jpeg',
+          type: AttachmentType.Image,
+          status: RequestStatus.Idle,
+          url: 'files/bucket/path/photo.jpg',
+          previewUrl: 'https://evil.example/photo.jpg',
+          isPreviewBlocked: true,
+        } as DisplayAttachment,
+        resolvers,
+      ),
+    ).toBeNull();
+  });
+
   it('returns ImageCanvasContent with the BFF URL for a DIAL attachment (no fetch)', () => {
     const mockFetch = vi.fn();
     vi.stubGlobal('fetch', mockFetch);

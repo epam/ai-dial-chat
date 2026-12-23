@@ -2048,7 +2048,7 @@ export interface ClientConfigDto {
    */
   allowedConnectOrigins?: Array<string>;
   /**
-   * Cross-origin image origins from MARKDOWN_IMAGE_ALLOWED_ORIGINS, including leading *. subdomain patterns, that Markdown messages may fetch. Empty by default: every external Markdown image is blocked and shown as a placeholder.
+   * Cross-origin image origins from CONTENT_IMAGE_ALLOWED_ORIGINS, including leading *. subdomain patterns, that Markdown messages and message attachment previews may fetch. The v1 property name is kept for compatibility; the app exposes it as contentImageAllowedOrigins. Empty by default: every external content image is blocked and shown as a placeholder. Server-only UI image hosts are never included.
    * @type {Array<string>}
    * @memberof ClientConfigDto
    */

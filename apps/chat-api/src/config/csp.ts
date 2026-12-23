@@ -9,7 +9,7 @@ export const CSP_NONCE_PLACEHOLDER = '__DIAL_CSP_NONCE__';
 
 interface CspOptions {
   allowedConnectOrigins?: string[];
-  /** Markdown image origins (`MARKDOWN_IMAGE_ALLOWED_ORIGINS`) appended to `img-src`. */
+  /** Deduplicated union of `CONTENT_IMAGE_ALLOWED_ORIGINS` and `UI_IMAGE_ALLOWED_ORIGINS` appended to `img-src`. */
   allowedImageOrigins?: string[];
   nonce?: string;
   /** Hash sources (`sha256-<base64>`) of the inline scripts the served HTML carries. */
@@ -18,6 +18,23 @@ interface CspOptions {
   allowInlineStyles?: boolean;
   allowStyleAttributes?: boolean;
   reportOnly?: boolean;
+  reportUri?: string;
+}
+
+/**
+ * Returns the deduplicated union of the content and UI image origin lists, in
+ * first-seen order, for the shell `img-src`. The preview policy never uses
+ * this union: HTML previews take the content list alone.
+ */
+export const mergeImageOrigins = (
+  contentOrigins: string[] = [],
+  uiOrigins: string[] = [],
+): string[] => [...new Set([...contentOrigins, ...uiOrigins])];
+
+export interface HtmlPreviewCspOptions {
+  /** `CONTENT_IMAGE_ALLOWED_ORIGINS`: the only external image hosts a preview may use. */
+  contentImageOrigins?: string[];
+  /** Validated `CSP_REPORT_URI`; adds the reporting directives when set. */
   reportUri?: string;
 }
 
@@ -188,7 +205,7 @@ export const createHelmetOptions = (
       ],
       scriptSrcAttr: ["'none'"],
       workerSrc: ["'self'", 'blob:'],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https:', ...allowedImageOrigins],
+      imgSrc: ["'self'", 'data:', 'blob:', ...allowedImageOrigins],
       mediaSrc: ["'self'", 'blob:'],
       connectSrc: ["'self'", 'blob:', ...allowedConnectOrigins],
       frameSrc: buildFrameSrcDirective(allowedIframeOrigins),
@@ -208,47 +225,42 @@ export const createHelmetOptions = (
 });
 
 /**
- * Builds the CSP for an HTML file's `/download` response so it can render
+ * Builds the CSP for an HTML preview response (file and project downloads,
+ * artifacts served as HTML and the inline-widget bootstrap) so it can render
  * live in the attachment-preview iframe (`src=`, not `srcdoc`) with its
- * inline scripts/styles intact. Deliberately far more permissive than
- * `createHelmetOptions`'s app-shell policy for rendering directives
- * (style/img/font/media), but the `sandbox` directive below is what actually
- * neutralizes that permissiveness: it forces the response itself to render
- * at an opaque origin with no `allow-same-origin`, so the guarantee holds
- * even if the resource is opened directly (new tab, bookmarked, linked from
- * elsewhere) instead of through the app's own sandboxed preview iframe. The
- * iframe's own `sandbox="allow-scripts"` attribute is redundant
- * defense-in-depth on top of this, not the primary control.
- * `frame-ancestors` combines `'self'` (this app's own preview iframe) with
- * `allowedIframeOrigins` (`ALLOWED_IFRAME_ORIGINS`) because the directive
- * validates the *entire* ancestor chain: when this app is itself embedded in
- * an overlay host, the host's origin is also part of that chain and must be
- * allowed, or the whole embed fails the check.
- * `script-src` omits `'unsafe-eval'`, remote/data/blob script sources, and
- * `connect-src`/`base-uri`/`form-action`/`worker-src`/`frame-src`/`child-src`
- * are all `'none'`: a previewed HTML file needs inline scripts/styles to
- * render, but not `eval`/`Function`/string-timers, outbound
- * `fetch`/`XHR`/WebSocket, loading further script resources, rewriting its
- * base URL, submitting forms, spawning workers, or framing further content —
- * so none of that is granted, narrowing what a malicious attachment's script
- * could do inside its already-sandboxed, cookie-less iframe. Each of these is
- * given its own explicit `'none'` rather than left to `default-src`'s
- * fallback, so a future accidental removal of one directive cannot silently
- * reopen it through `default-src`. `default-src` itself is `'self' data:
- * blob:` — no bare `https:` — since every fetch type that legitimately needs
- * HTTPS (style/img/font/media) already has its own explicit directive above.
+ * inline scripts and styles intact. Self-contained reports need inline code,
+ * so `script-src` and `style-src` allow `'unsafe-inline'`; the `sandbox`
+ * directive is what neutralizes that: it forces the response to render at an
+ * opaque origin with no `allow-same-origin`, even when opened directly (new
+ * tab, bookmark, link). The iframe's own `sandbox="allow-scripts"` is
+ * redundant defense-in-depth.
+ *
+ * `default-src` is `'none'`, so every fetch type is denied unless listed:
+ * images may come from `data:`, `blob:` and `contentImageOrigins` only
+ * (`CONTENT_IMAGE_ALLOWED_ORIGINS`; UI hosts never authorize them), fonts
+ * from `data:`, media from `data:` and `blob:`. Network stylesheets, fonts,
+ * media and scripts are blocked, and the app's own origin is not implicitly
+ * permitted. `connect-src`, `object-src`, `base-uri`, `form-action`,
+ * `worker-src`, `frame-src` and `child-src` each stay an explicit `'none'`
+ * so removing one later cannot reopen it through `default-src`.
+ * `frame-ancestors` combines `'self'` with `allowedIframeOrigins` because the
+ * directive validates the whole ancestor chain, including an overlay host.
+ * Use report-uri alone for the sandbox's opaque origin. Chromium suppresses
+ * report-uri when report-to is present but does not deliver Reporting API
+ * reports from this sandbox. The shell still supports both transports.
  */
 export const createHtmlPreviewCspHeader = (
   allowedIframeOrigins: string[] = [],
+  { contentImageOrigins = [], reportUri }: HtmlPreviewCspOptions = {},
 ): string => {
   const directives: [string, string][] = [
-    ['default-src', "'self' data: blob:"],
+    ['default-src', "'none'"],
     ['script-src', "'unsafe-inline'"],
-    ['style-src', "'unsafe-inline' https:"],
+    ['style-src', "'unsafe-inline'"],
     ['style-src-attr', "'unsafe-inline'"],
-    ['img-src', "'self' data: blob: https:"],
-    ['font-src', "'self' data: https:"],
-    ['media-src', "'self' data: blob: https:"],
+    ['img-src', ['data:', 'blob:', ...contentImageOrigins].join(' ')],
+    ['font-src', 'data:'],
+    ['media-src', 'data: blob:'],
     ['connect-src', "'none'"],
     ['object-src', "'none'"],
     ['base-uri', "'none'"],
@@ -261,6 +273,7 @@ export const createHtmlPreviewCspHeader = (
       buildDownloadFrameAncestorsDirective(allowedIframeOrigins).join(' '),
     ],
     ['sandbox', 'allow-scripts'],
+    ...(reportUri ? [['report-uri', reportUri] as [string, string]] : []),
   ];
   return directives.map(([key, value]) => `${key} ${value}`).join('; ');
 };

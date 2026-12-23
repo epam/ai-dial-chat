@@ -376,3 +376,33 @@ describe('useAttachmentAction', () => {
     });
   });
 });
+
+describe('useAttachmentAction — refused images', () => {
+  const blocked = makeAttachment({
+    type: AttachmentType.Image,
+    contentType: 'image/png',
+    url: 'files/bucket/leak.png',
+    data: 'AAAA',
+    referenceUrl: 'https://evil.example/ref.png',
+    isPreviewBlocked: true,
+  });
+
+  it('does not download, open a canvas or open a tab for a blocked attachment', () => {
+    const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { result } = renderHook(() =>
+      useAttachmentAction({ resolveDownloadUrl }),
+    );
+
+    result.current.handleAttachmentClick(blocked);
+
+    expect(getDownloadAnchor()).toBeNull();
+    expect(mockOpenCanvas).not.toHaveBeenCalled();
+    expect(windowOpen).not.toHaveBeenCalled();
+    windowOpen.mockRestore();
+  });
+
+  it('reports a blocked attachment as not downloadable and downloadAttachment declines it', () => {
+    expect(isDownloadableAttachment(blocked)).toBe(false);
+    expect(downloadAttachment(blocked, resolveDownloadUrl)).toBe(false);
+  });
+});

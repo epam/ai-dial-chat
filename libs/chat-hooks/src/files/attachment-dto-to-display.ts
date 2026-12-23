@@ -28,8 +28,8 @@ export const annotationToDisplayAttachment = (
   return {
     id: att.url,
     name: getUrlFileName(att.url),
-    contentType: att.type,
-    type: att.type.startsWith('image/')
+    contentType: att.type ?? '',
+    type: att.type?.startsWith('image/')
       ? AttachmentType.Image
       : AttachmentType.File,
     status: RequestStatus.Idle,

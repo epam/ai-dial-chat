@@ -38,7 +38,7 @@ describe('AppConfigService', () => {
     it('exposes the configured markdown image origins', async () => {
       const origins = ['https://img.example.com', 'https://*.cdn.example.org'];
       const { service } = makeService(async (key) =>
-        key === 'markdown.allowedImageOrigins' ? origins : undefined,
+        key === 'content.allowedImageOrigins' ? origins : undefined,
       );
       expect(
         (await service.getClientConfig(ctx)).config.markdownImageAllowedOrigins,

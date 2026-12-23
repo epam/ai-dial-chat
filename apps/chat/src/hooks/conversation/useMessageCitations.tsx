@@ -7,10 +7,15 @@ import {
   openAnnotationAttachment,
 } from '@epam/ai-dial-chat-hooks/file-manager';
 import { resolveAnnotationCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
-import { isExternalSourcePreviewable } from '@epam/ai-dial-chat-hooks/source-content';
+import {
+  isExternalSourcePreviewable,
+  resolveExternalSourceContentType,
+} from '@epam/ai-dial-chat-hooks/source-content';
 import {
   type Annotation,
+  AttachmentType,
   COMPACT_MARKDOWN_CLASS_NAMES,
+  useMarkdownImagePolicy,
 } from '@epam/ai-dial-chat-shared';
 import {
   groupAnnotations,
@@ -31,7 +36,11 @@ import {
   ChatI18nKeys,
   CitationsI18nKeys,
 } from '../../constants/translation-keys';
-import { attachmentCanvasUrlResolvers } from '../../utils/attachment-display-resolvers';
+import {
+  attachmentCanvasUrlResolvers,
+  isBlockedImageSource,
+  resolveAllowedImageUrl,
+} from '../../utils/attachment-display-resolvers';
 import { resolveAttachmentDownloadUrl } from '../../utils/dial-file';
 import type { useMessageAttachments } from './useMessageAttachments';
 
@@ -105,6 +114,21 @@ export const useMessageCitations = ({
 }: UseMessageCitationsParams): UseMessageCitationsResult => {
   const { t } = useTranslation();
   const { openCanvas, isOpen: isCanvasOpen } = useAttachmentCanvas();
+  const { isImageAllowed } = useMarkdownImagePolicy();
+  const isCitationBlocked = useCallback(
+    (annotation: Annotation): boolean => {
+      const attachment = annotation.body?.source?.attachment;
+      return (
+        attachment != null && isBlockedImageSource(attachment, isImageAllowed)
+      );
+    },
+    [isImageAllowed],
+  );
+  const isPreviewable = useCallback(
+    (annotation: Annotation): boolean =>
+      !isCitationBlocked(annotation) && isCitationPreviewable(annotation),
+    [isCitationBlocked],
+  );
 
   const annotations = useAnnotations(msg, isStreaming);
   const citationGroups = useMemo(
@@ -137,6 +161,26 @@ export const useMessageCitations = ({
     : undefined;
   const handleCitationPreview = useCallback(
     (annotation: Annotation) => {
+      if (isCitationBlocked(annotation)) return;
+      const source = annotation.body?.source?.attachment;
+      if (!source) return;
+      const contentType = resolveExternalSourceContentType(
+        source.type ?? '',
+        source.url,
+      );
+      if (contentType.startsWith('image/')) {
+        const display = annotationToDisplayAttachment(annotation);
+        const previewUrl = resolveAllowedImageUrl(source.url, isImageAllowed);
+        if (display && previewUrl) {
+          handleAttachmentClick({
+            ...display,
+            type: AttachmentType.Image,
+            contentType,
+            previewUrl,
+          });
+        }
+        return;
+      }
       const canvas = resolveAnnotationCanvasContent(
         annotation,
         citationGroupsWithFallback,
@@ -155,13 +199,19 @@ export const useMessageCitations = ({
       annotationsWithFallback,
       openCanvas,
       handleAttachmentClick,
+      isImageAllowed,
+      isCitationBlocked,
     ],
   );
-  const handleCitationOpenInBrowser = useCallback((annotation: Annotation) => {
-    const attachment = annotation.body?.source?.attachment;
-    if (attachment)
-      openAnnotationAttachment(attachment, resolveAttachmentDownloadUrl);
-  }, []);
+  const handleCitationOpenInBrowser = useCallback(
+    (annotation: Annotation) => {
+      if (isCitationBlocked(annotation)) return;
+      const attachment = annotation.body?.source?.attachment;
+      if (attachment)
+        openAnnotationAttachment(attachment, resolveAttachmentDownloadUrl);
+    },
+    [isCitationBlocked],
+  );
   const buildCitationLabels = useCallback(
     (group: AnnotationGroup) => {
       const markerLabels = buildCitationMarkerLabels(t, group);
@@ -189,7 +239,7 @@ export const useMessageCitations = ({
   const citationCallbacks = useMemo(
     () => ({
       onPreview: handleCitationPreview,
-      isPreviewable: isCitationPreviewable,
+      isPreviewable,
       onOpenInBrowser: handleCitationOpenInBrowser,
       isPreviewOpen: isCanvasOpen,
       previewFilesOnMarkerClick: true,
@@ -199,6 +249,7 @@ export const useMessageCitations = ({
     [
       handleCitationPreview,
       handleCitationOpenInBrowser,
+      isPreviewable,
       isCanvasOpen,
       isCitationCardAlwaysShown,
       buildCitationLabels,

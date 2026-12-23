@@ -12,8 +12,14 @@ import { getAttachmentTypeFromMime, inferMimeTypeFromPath } from './mime-type';
  * synthesized `data:` URL when only inline base64 `data` is present).
  */
 export interface AttachmentDisplayResolvers {
-  /** Resolves the image preview URL for an attachment that has a remote `url`. */
-  resolvePreviewUrl?(dto: MessageAttachment): string | undefined;
+  /**
+   * Resolves an image candidate. For image references the candidate URL is
+   * supplied as `url` solely to check refusal, never to create a thumbnail.
+   * Returns a string to use it, `null` to refuse the image (the mapper then sets
+   * `isPreviewBlocked` and offers no source, not even the raw `url`), or
+   * `undefined` for the legacy unresolved case, which falls back to `dto.url`.
+   */
+  resolvePreviewUrl?(dto: MessageAttachment): string | null | undefined;
   /** Resolves the audio playback URL for an attachment that has a remote `url`. */
   resolvePlayUrl?(dto: MessageAttachment): string | undefined;
 }
@@ -52,12 +58,38 @@ export const messageAttachmentToDisplayAttachment = (
     '';
 
   let previewUrl: string | undefined;
+  let isPreviewBlocked = false;
   if (isImage) {
     if (dto.url) {
-      previewUrl = resolvers.resolvePreviewUrl?.(dto) ?? dto.url;
+      const resolved = resolvers.resolvePreviewUrl?.(dto);
+      if (resolved === null) {
+        isPreviewBlocked = true;
+      } else {
+        previewUrl = resolved ?? dto.url;
+      }
     } else if (dto.data) {
       previewUrl = getInlineDataUrl(dto.type, dto.data, 'image/');
     }
+  }
+
+  /* References can be dispatched by a stage or a link card even when the
+   * attachment itself has no thumbnail. Keep unrelated citation links intact. */
+  const referenceType =
+    dto.reference_type ??
+    (dto.reference_url && inferMimeTypeFromPath(dto.reference_url)) ??
+    (dto.url == null ? dto.type : undefined);
+  if (
+    !isPreviewBlocked &&
+    dto.reference_url &&
+    getAttachmentTypeFromMime(referenceType) === AttachmentType.Image &&
+    resolvers.resolvePreviewUrl?.({
+      ...dto,
+      type: referenceType,
+      url: dto.reference_url,
+    }) === null
+  ) {
+    isPreviewBlocked = true;
+    previewUrl = undefined;
   }
 
   let playUrl: string | undefined;
@@ -78,6 +110,7 @@ export const messageAttachmentToDisplayAttachment = (
     ...(dto.url ? { url: dto.url } : {}),
     ...(dto.reference_url ? { referenceUrl: dto.reference_url } : {}),
     ...(isImage && previewUrl ? { previewUrl } : {}),
+    ...(isPreviewBlocked ? { isPreviewBlocked: true } : {}),
     ...(isAudio && playUrl ? { playUrl } : {}),
     ...(!isImage && !isAudio && dto.data ? { data: dto.data } : {}),
   };

@@ -13,6 +13,15 @@ import {
 } from 'class-validator';
 import { CspMode } from '../csp';
 import { API_PREFIX_PATTERN, IFRAME_ORIGIN_PATTERN } from './env-patterns';
+import { IsImageOriginList } from './image-origin.validator';
+
+const parseOriginList = (value: unknown): string[] => {
+  if (value == null || value === '') return [];
+  return String(value)
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+};
 
 export enum ApplicationLogLevel {
   Debug = 'debug',
@@ -67,23 +76,24 @@ export class ServerEnv {
   ALLOWED_CONNECT_ORIGINS?: string[] = [];
 
   /*
-   * Cross-origin Markdown images the chat may fetch, also appended to CSP
-   * img-src. Empty by default: every external Markdown image is blocked.
+   * Cross-origin images that message content (Markdown, attachments) and HTML
+   * previews may fetch. Also appended to the shell and preview `img-src`.
+   * Empty by default: every external content image is blocked.
    */
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value == null || value === '') return [];
-    return String(value)
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter((origin) => origin.length > 0);
-  })
-  @Matches(IFRAME_ORIGIN_PATTERN, {
-    each: true,
-    message:
-      'Each MARKDOWN_IMAGE_ALLOWED_ORIGINS entry must be an HTTP(S) origin (scheme://host[:port]) or a single leading-wildcard-label origin, without paths, queries, or fragments',
-  })
-  MARKDOWN_IMAGE_ALLOWED_ORIGINS?: string[] = [];
+  @Transform(({ value }) => parseOriginList(value))
+  @IsImageOriginList('CONTENT_IMAGE_ALLOWED_ORIGINS')
+  CONTENT_IMAGE_ALLOWED_ORIGINS?: string[] = [];
+
+  /*
+   * Hosts the chat UI itself may load images from (avatars, icons, branding).
+   * Server-only: extends the shell `img-src`, is never sent to the client and
+   * never authorizes message or HTML preview images.
+   */
+  @IsOptional()
+  @Transform(({ value }) => parseOriginList(value))
+  @IsImageOriginList('UI_IMAGE_ALLOWED_ORIGINS')
+  UI_IMAGE_ALLOWED_ORIGINS?: string[] = [];
 
   @IsOptional()
   @IsEnum(ApplicationLogLevel)

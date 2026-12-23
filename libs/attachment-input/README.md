@@ -101,7 +101,7 @@ import { AttachmentTray } from '@epam/ai-dial-attachment-input';
 `labels` names the tray region (`ariaLabel`, default `'Attached files'`); every
 other field is a card text forwarded to each tile as is — the remove, retry,
 expand and click names, `uploadingLabel`, `loadingLabel`, `openInNewTabLabel`,
-the type names (`promptLabel`, `pastedLabel`, `imageLabel`) and the error
+the type names (`promptLabel`, `pastedLabel`, `imageLabel`), `blockedImageLabel` (default `'External image blocked'`, shown on a refused image) and the error
 titles a failed tile announces (`genericErrorLabel`, `errorReasonLabels`).
 Pass every one translated; an omitted field shows its English default.
 
@@ -158,6 +158,8 @@ formatter) — and forwards the type names and the error titles
 Replaces the card that every `AttachmentCard` below it renders. `AttachmentTray`, `AttachmentGroup` and the sibling libs that show attachments (`projects`, `source-panel`, `conversation-stages`) all render `AttachmentCard`, so one provider restyles all of them without those libs knowing. The host's `component` receives the same props as `AttachmentCard` and owns every state, action and accessible name of the card. Without a provider, or below one with no `component`, the built-in square tile renders.
 
 Every package that renders an `AttachmentCard` must resolve this package to the same installed copy as the host, or the provider does not reach them.
+
+A refusal applies to every tile type, including an image presented as a link. When the host sets `attachment.isPreviewBlocked` (the chat app does, through the policy-aware preview resolver), the built-in tile renders a read-only placeholder with `labels.blockedImageLabel`, no image element, no click, download or retry action, and only the separate remove button when `onRemove` is given. A custom `component` receives the same `isPreviewBlocked` flag and must not fall back to `url`, `referenceUrl` or `data` for it. `AttachmentGroup` also leaves a blocked attachment out of "Download all".
 
 ```tsx
 import {

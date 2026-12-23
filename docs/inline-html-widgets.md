@@ -93,9 +93,9 @@ The HTML is rendered as given: the chat does not sanitize it. It runs in an ifra
 **Allowed**
 
 - Inline `<script>` and `<style>`, and `style` attributes.
-- Images, fonts and audio or video from `https:` URLs and from `data:` URLs (also `blob:` for images and media).
-- Stylesheets (`<link rel="stylesheet">`) from `https:` URLs only — a `data:` stylesheet is blocked, so put generated CSS in a `<style>` element instead.
-- Requesting any of these from a host tells that host the widget was opened.
+- Images from `data:` and `blob:` URLs, and from `https:` origins listed in `CONTENT_IMAGE_ALLOWED_ORIGINS` (empty by default, so no external image loads). Audio and video from `data:` and `blob:` URLs only; fonts from `data:` URLs only.
+- Stylesheets from `<style>` elements only: network stylesheets (`<link rel="stylesheet">`), network fonts and network media are blocked, so inline the CSS and embed assets as `data:` URLs.
+- Requesting an image from an allowed host tells that host the widget was opened.
 
 **Not possible**
 

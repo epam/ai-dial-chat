@@ -42,12 +42,12 @@ describe('EnvConfigProvider', () => {
       await provider.resolve('documents.allowedConnectOrigins', ctx),
     ).toEqual(origins);
   });
-  it('resolves markdown image origins from MARKDOWN_IMAGE_ALLOWED_ORIGINS', async () => {
+  it('resolves content image origins from CONTENT_IMAGE_ALLOWED_ORIGINS', async () => {
     const origins = ['https://img.example.com', 'https://*.cdn.example.org'];
     const { provider } = makeProvider({
-      MARKDOWN_IMAGE_ALLOWED_ORIGINS: origins,
+      CONTENT_IMAGE_ALLOWED_ORIGINS: origins,
     });
-    expect(await provider.resolve('markdown.allowedImageOrigins', ctx)).toEqual(
+    expect(await provider.resolve('content.allowedImageOrigins', ctx)).toEqual(
       origins,
     );
   });

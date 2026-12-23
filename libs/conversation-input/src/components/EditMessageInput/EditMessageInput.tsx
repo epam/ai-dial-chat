@@ -21,6 +21,9 @@ import type { InputHandle } from '../../models/Input';
 import { AddAttachmentButton } from '../AddAttachmentButton/AddAttachmentButton';
 import { Input } from '../Input/Input';
 
+/* Stable default, so an omitted `initialAttachments` does not re-derive the kept list each render. */
+const EMPTY_ATTACHMENTS: DisplayAttachment[] = [];
+
 /** Inline edit-message form: pre-populated textarea, existing attachment tray, and Save/Cancel actions. */
 export const EditMessageInput: FC<EditMessageInputProps> = ({
   message,
@@ -32,7 +35,7 @@ export const EditMessageInput: FC<EditMessageInputProps> = ({
   commandMenu,
   menuOverlays,
   sendOnEnter,
-  initialAttachments = [],
+  initialAttachments = EMPTY_ATTACHMENTS,
   onCancel,
   onSave,
   onUploadAttachment,
@@ -82,8 +85,14 @@ export const EditMessageInput: FC<EditMessageInputProps> = ({
   const [currentNewAttachments, setCurrentNewAttachments] = useState<
     Attachment[]
   >([]);
-  const [keptAttachments, setKeptAttachments] =
-    useState<DisplayAttachment[]>(initialAttachments);
+  /* Removals are tracked by id and the kept list is derived, so a host that refreshes `initialAttachments` (a policy change) updates the previews without resetting removals, text or uploads. */
+  const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const keptAttachments = useMemo(
+    () => initialAttachments.filter((a) => !removedIds.has(a.id)),
+    [initialAttachments, removedIds],
+  );
 
   const hasBlockedNewAttachments = currentNewAttachments.some(
     (attachment) =>
@@ -97,7 +106,7 @@ export const EditMessageInput: FC<EditMessageInputProps> = ({
     !hasBlockedNewAttachments;
 
   const handleRemovePreExisting = (id: string) => {
-    setKeptAttachments((prev) => prev.filter((a) => a.id !== id));
+    setRemovedIds((prev) => new Set(prev).add(id));
   };
 
   // Called by Input's Enter-key path and by the external Save button.

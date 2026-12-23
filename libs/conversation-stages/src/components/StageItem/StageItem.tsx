@@ -70,6 +70,8 @@ interface StageAttachmentRowProps {
   isAttachmentDownloadable?: StageItemProps['isAttachmentDownloadable'];
   /** Announced once for the row while any image tile's preview skeleton is drawn. */
   imageLoadingLabel: string;
+  /** Text for a refused image tile. */
+  blockedImageLabel?: string;
 }
 
 /** Renders a stage's attachments as a wrapping row of attachment tiles. */
@@ -81,6 +83,7 @@ const StageAttachmentRow: FC<StageAttachmentRowProps> = ({
   onAttachmentDownload,
   isAttachmentDownloadable,
   imageLoadingLabel,
+  blockedImageLabel,
 }) => {
   /* The row announces its images' loading once, not one announcement per tile. */
   const { hasDrawnPreviewSkeleton, handlePreviewSkeletonChange } =
@@ -117,7 +120,7 @@ const StageAttachmentRow: FC<StageAttachmentRowProps> = ({
                   ? handleDownload
                   : undefined
               }
-              labels={{ clickLabel, downloadLabel }}
+              labels={{ clickLabel, downloadLabel, blockedImageLabel }}
               onPreviewSkeletonChange={handlePreviewSkeletonChange}
             />
           </div>
@@ -162,6 +165,7 @@ export const StageItem: FC<StageItemProps> = ({
     attachmentClickLabel = 'Preview search result',
     attachmentDownloadLabel = 'Download attachment',
     attachmentImageLoadingLabel = 'Loading image',
+    blockedImageLabel,
   } = labels ?? {};
   const displayAttachments = useMemo(
     () =>
@@ -283,6 +287,7 @@ export const StageItem: FC<StageItemProps> = ({
               onAttachmentDownload={onAttachmentDownload}
               isAttachmentDownloadable={isAttachmentDownloadable}
               imageLoadingLabel={attachmentImageLoadingLabel}
+              blockedImageLabel={blockedImageLabel}
             />
           )}
         </div>

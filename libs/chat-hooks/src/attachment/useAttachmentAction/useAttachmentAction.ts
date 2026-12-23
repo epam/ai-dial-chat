@@ -48,7 +48,8 @@ const isDownloadableDialFileId = (url: string | undefined): url is string =>
 export const isDownloadableAttachment = (
   attachment: DisplayAttachment,
 ): boolean =>
-  isDownloadableDialFileId(attachment.url) || attachment.data != null;
+  attachment.isPreviewBlocked !== true &&
+  (isDownloadableDialFileId(attachment.url) || attachment.data != null);
 
 /**
  * Downloads an attachment that carries its own content: a DIAL-hosted file
@@ -61,6 +62,9 @@ export const downloadAttachment = (
   attachment: DisplayAttachment,
   resolveDownloadUrl: ResolveDownloadUrl,
 ): boolean => {
+  /* An explicit refusal is terminal, even for a direct or delayed call. */
+  if (attachment.isPreviewBlocked === true) return false;
+
   const { url, name, contentType, data } = attachment;
 
   if (isDownloadableDialFileId(url)) {
@@ -133,6 +137,8 @@ export const useAttachmentAction = ({
 
   const handleAttachmentClick = useCallback(
     (attachment: DisplayAttachment): void => {
+      if (attachment.isPreviewBlocked === true) return;
+
       const { url, referenceUrl, data, name } = attachment;
 
       if (url != null || data != null) {

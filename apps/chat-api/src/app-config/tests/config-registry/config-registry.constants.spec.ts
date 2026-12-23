@@ -511,7 +511,7 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     ['overlay.enabled', LocalOnlyReason.SecurityPolicy],
     ['overlay.allowedOrigins', LocalOnlyReason.SecurityPolicy],
     ['documents.allowedConnectOrigins', LocalOnlyReason.SecurityPolicy],
-    ['markdown.allowedImageOrigins', LocalOnlyReason.SecurityPolicy],
+    ['content.allowedImageOrigins', LocalOnlyReason.SecurityPolicy],
     ['customVisualizers', LocalOnlyReason.SecurityPolicy],
     ['applicationVisualizers', LocalOnlyReason.SecurityPolicy],
     ['features.visualizerSendMessages', LocalOnlyReason.SecurityPolicy],

@@ -26,6 +26,7 @@ import {
   type StarterOption,
   type TextSegment,
   type UploadedAttachmentResult,
+  useMarkdownImagePolicy,
 } from '@epam/ai-dial-chat-shared';
 import type {
   CommandMenuConfig,
@@ -67,6 +68,7 @@ import {
   ConversationI18nKeys,
 } from '../../constants/translation-keys';
 import { useTheme } from '../../context/ThemeContext';
+import { useAttachmentDisplayResolvers } from '../../hooks/attachment/useAttachmentDisplayResolvers';
 import { useAttachmentLabels } from '../../hooks/attachment/useAttachmentLabels';
 import { useMcpAppHostAdapter } from '../../hooks/attachment/useMcpAppHostAdapter';
 import { useGroupedVisualizer } from '../../hooks/conversation/useGroupedVisualizer';
@@ -75,7 +77,7 @@ import { useMessageAttachments } from '../../hooks/conversation/useMessageAttach
 import { useMessageCitations } from '../../hooks/conversation/useMessageCitations';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { attachmentDisplayResolvers } from '../../utils/attachment-display-resolvers';
+import { isRefusedAttachment } from '../../utils/attachment-display-resolvers';
 import { toCodeBlockTheme } from '../../utils/color-scheme';
 import { loadConversationInput } from '../../utils/conversation-input-loader';
 import {
@@ -380,6 +382,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     OverlayFeature.AlwaysShowCitationCard,
   );
   const codeBlockTheme = toCodeBlockTheme(colorScheme);
+  const attachmentDisplayResolvers = useAttachmentDisplayResolvers();
   const handleTableOpenInCanvas = useCallback(
     (text: string) =>
       openCanvas(
@@ -433,6 +436,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
       attachmentClickLabel: t(ConversationI18nKeys.StagesPreviewAttachment),
       attachmentDownloadLabel: t(AttachmentsI18nKeys.Download),
       attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
+      blockedImageLabel: t(ChatI18nKeys.BlockedExternalImage),
     }),
     [executedLabel, stepsLabel, t],
   );
@@ -483,8 +487,10 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     onRegenerateMessage?.(index);
   }, [onRegenerateMessage, index]);
 
+  const { isImageAllowed } = useMarkdownImagePolicy();
   const handleStageAttachmentClick = useCallback(
     (attachment: DisplayAttachment) => {
+      if (isRefusedAttachment(attachment, isImageAllowed)) return;
       /* A stage file opens like a message file: in the canvas when the host
          wires it, otherwise through the default download action. */
       if (attachment.url != null) {
@@ -506,13 +512,14 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
         );
       }
     },
-    [handleAttachmentClick, openCanvas],
+    [handleAttachmentClick, openCanvas, isImageAllowed],
   );
   const handleStageAttachmentDownload = useCallback(
     (attachment: DisplayAttachment) => {
+      if (isRefusedAttachment(attachment, isImageAllowed)) return;
       downloadAttachment(attachment, resolveAttachmentDownloadUrl);
     },
-    [],
+    [isImageAllowed],
   );
 
   const handleOpenReferenceInBrowser = useCallback((annotation: Annotation) => {
