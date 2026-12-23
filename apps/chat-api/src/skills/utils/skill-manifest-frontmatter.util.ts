@@ -15,9 +15,9 @@ export interface SkillManifestFrontmatter {
 /**
  * Thrown by `parseSkillManifestFrontmatter` for any structurally invalid
  * manifest. Callers map this to `400 BadRequestException` — unlike the
- * frontend's lenient `apps/chat/src/utils/skill-manifest.ts` (which never
- * throws, since it only renders whatever is there), an archive import must
- * reject a Skill whose manifest cannot be trusted.
+ * frontend's lenient `parseSkillManifest` (`libs/chat-hooks/src/skill/skill.ts`,
+ * which never throws, since it only renders whatever is there), an archive
+ * import must reject a Skill whose manifest cannot be trusted.
  */
 export class InvalidSkillManifestError extends Error {}
 

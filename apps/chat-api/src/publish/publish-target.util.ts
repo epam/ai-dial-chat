@@ -27,16 +27,12 @@ import type { DialClientService } from '../dial/dial-client.service';
  *     - sourceUrl: conversations/{bucket}/my/folder/conversation
  *       targetUrl: conversations/public/folder/conversation
  *
- * `targetFolder` is `public/{folderPath}/` — REQUIRES a trailing slash (a
- * prior fix omitted it, which is what Core's `must start with: public and
- * ends with: /` 400 was actually complaining about). `targetUrl` IS a full
- * destination file path — `{resourceTypePrefix}/{targetFolder}{resourceName}`
- * — contrary to an earlier (incorrect) live-debugging conclusion that it
- * had to be folder-shaped; that conclusion was based on misreading which
- * field the error referred to. There is no opaque per-org bucket-id hash —
- * the shared Organization/public area is addressed by the literal segment
- * `public` (also matches the legacy pre-BFF frontend's `PUBLIC_URL_PREFIX`
- * in `apps/chat/src/constants/publication.ts` on `origin/development`).
+ * `targetFolder` is `public/{folderPath}/` and REQUIRES the trailing slash:
+ * without it Core answers 400 `must start with: public and ends with: /`.
+ * `targetUrl` is a full destination file path,
+ * `{resourceTypePrefix}/{targetFolder}{resourceName}`, not a folder. There is
+ * no per-org bucket-id hash: the shared Organization area is addressed by the
+ * literal segment `public`.
  *
  * Shared by `publish.service.ts` (catalog entities) and
  * `conversation-publish.service.ts` (conversations) — both proxy the same
