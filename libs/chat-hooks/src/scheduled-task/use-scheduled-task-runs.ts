@@ -28,7 +28,9 @@ export interface UseScheduledTaskRunsOptions {
  * the ~10-15s range considered acceptable for per-panel polling against an
  * uncached, unthrottled proxy endpoint; 48 consecutive no-change polls
  * (12 minutes — past the 10-minute backend run timeout) bounds how long a stuck upstream run keeps a background tab
- * polling. See `openspec/changes/archive/2026-09-28-refresh-scheduled-task-run-history/design.md` - Risks for the DIAL Scheduler capacity assumption.
+ * polling. DIAL Scheduler's capacity for one request per open panel every
+ * 15s is assumed, not verified; if it becomes a problem, de-duplicate polls
+ * per `scheduleId` across mounted consumers before lengthening the interval.
  */
 const RUNS_POLL_INTERVAL_MS = 15_000;
 const RUNS_POLL_STOP_AFTER_NO_CHANGE = 48;

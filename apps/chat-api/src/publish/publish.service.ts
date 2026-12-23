@@ -149,8 +149,9 @@ interface UnpublishTarget {
  * (`createPublication`) — this service holds no persistence of its own. Their
  * publish history and the bucket's publications are read by
  * `PublicationReaderService`. `apps/chat-api` has no database, and Core
- * is the sole source of truth (see `openspec/changes/archive/2026-07-14-add-catalog-publish-to-folder/design.md` D3 for why chat-api-side
- * `PublishHistoryEntry` storage was rejected).
+ * is the sole source of truth: publish history must survive restarts, and
+ * the only local storage (`@nestjs/cache-manager`) is in-memory, so
+ * chat-api-side `PublishHistoryEntry` storage was rejected.
  *
  * Core's `Publication`/`PublicationResource` schema has no version field.
  * `Publication.name` is a free-text request title, not a place to encode

@@ -43,8 +43,7 @@ export class IntegrationsEnv {
 
   /*
    * Server-only registry of GitHub/GitLab content sources served through
-   * GET /api/v1/content-sources/:sourceId (see
-   * openspec/changes/archive/2026-11-24-add-content-sources-proxy/design.md). JSON object,
+   * GET /api/v1/content-sources/:sourceId. JSON object,
    * `{"version":1,"sources":[...]}`. Unset, empty or whitespace-only values
    * mean no sources are configured. Parsed by ContentSourcesRegistryService,
    * not by this schema, so an invalid value fails startup there with a
