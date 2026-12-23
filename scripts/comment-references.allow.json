@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "reference": "docs/1.2.0.md",
+      "file": "apps/chat-api/src/content-sources/content-sources-markdown.ts",
+      "reason": "an example path inside a GitHub or GitLab content source, not a file in this repository"
+    },
+    {
+      "reference": "docs/.dial_folder",
+      "file": "libs/chat-hooks/src/skill/skill.ts",
+      "reason": "an example DIAL folder-marker path inside a skill, not a file in this repository"
+    },
+    {
+      "reference": "scripts/.agent-docs-fixtures*",
+      "file": "scripts/validate-agent-docs.spec.mjs",
+      "reason": "temporary fixture folders the test creates and removes; git ignores them"
+    },
+    {
+      "reference": "scripts/lib-duplicates.allow.json",
+      "file": "scripts/validate-lib-duplicates.mjs",
+      "reason": "an optional allowlist the script reads only when someone creates it"
+    },
+    {
+      "reference": "apps/chat/src/types/foo.ts",
+      "file": "scripts/validate-lib-duplicates.mjs",
+      "reason": "an example entry in the allowlist format the script documents"
+    }
+  ]
+}
