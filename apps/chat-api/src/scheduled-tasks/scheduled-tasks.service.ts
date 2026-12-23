@@ -52,6 +52,9 @@ export interface TaskBudgetRequest {
 /** The request shape that stores the budget in `properties.dial`; the controller always passes its own. */
 const BUDGETS_ENABLED_REQUEST: TaskBudgetRequest = { isBudgetsEnabled: true };
 
+/** Body field a `budgetNotHeld` refusal of create or update names. */
+const TASK_BUDGET_FIELD = 'dial.budget';
+
 /**
  * Scheduled-tasks operations proxied to DIAL Scheduler. Owns the order of
  * each operation (consent, configuration check, upstream call, list cache
@@ -140,7 +143,7 @@ export class ScheduledTasksService {
     await this.preconditions.validateConfiguration(body, accessToken, bucket);
     const { isBudgetsEnabled, budgetHeader } = budgetRequest;
     const budget = isBudgetsEnabled
-      ? (body.budget ?? null)
+      ? (body.dial?.budget ?? null)
       : (budgetHeader ?? null);
     if (isBudgetsEnabled) await this.assertBudgetHeld(accessToken, budget);
     const payload = toUpstreamSchedulePayload(
@@ -237,7 +240,7 @@ export class ScheduledTasksService {
     const { isBudgetsEnabled } = budgetRequest;
     const budget = this.resolveUpdateBudget(body, savedUpstream, budgetRequest);
     if (isBudgetsEnabled) {
-      await this.assertBudgetHeld(accessToken, body.budget ?? null);
+      await this.assertBudgetHeld(accessToken, body.dial?.budget ?? null);
     }
     const wasPaused = await this.completion.resolveIsPaused(saved, accessToken);
     const payload = toUpstreamSchedulePayload(
@@ -266,7 +269,7 @@ export class ScheduledTasksService {
   }
 
   /**
-   * Picks the budget an update writes. With the flag on, a body without `budget` keeps the budget the
+   * Picks the budget an update writes. With the flag on, a body without `dial` keeps the budget the
    * task holds (no DIAL Core read, so a Core outage does not block an edit). With it off, the request
    * header wins and an update without it keeps the stored header, because the client sends none while
    * its budget list is not loaded.
@@ -286,7 +289,7 @@ export class ScheduledTasksService {
         null
       );
     }
-    return body.budget === undefined ? readTaskBudget(saved) : body.budget;
+    return body.dial === undefined ? readTaskBudget(saved) : body.dial.budget;
   }
 
   /**
@@ -301,6 +304,7 @@ export class ScheduledTasksService {
     return this.userBudgets.assertBudgetsHeld(
       accessToken,
       budget === null ? [] : [budget],
+      TASK_BUDGET_FIELD,
     );
   }
 
