@@ -11,9 +11,13 @@ import {
   type OverlayMessageEvent,
   type OverlayMessageRequest,
   type OverlayMessageResponse,
+  type OverlayCapabilities,
+  type OverlayPayloadIssue,
   type OverlayRequestError,
   OverlayEventType,
   OverlayFeature,
+  OverlayPayloadIssueReason,
+  OverlayRequestErrorCode,
   OverlayRequestType,
   type RenameConversationPayload,
   type RenameConversationResponse,
@@ -30,6 +34,7 @@ import {
   type SetTemperatureResponse,
   isOverlayMessageEvent,
   isOverlayMessageResponse,
+  validateOverlayAppearance,
 } from '../protocol';
 import { DEFAULT_LOADER_INNER_HTML } from './internal/default-loader';
 import { DeferredRequest } from './internal/deferred-request';
@@ -42,6 +47,39 @@ import { Task } from './internal/task';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
 const LOADER_ATTRIBUTE = 'data-dial-overlay-loader';
+const APPEARANCE_ISSUE_PATH = /^appearance(?:$|[.[])/;
+
+/* The options `setOverlayOptions` can change after construction; the rejection restore snapshots exactly these. */
+const MUTABLE_OPTION_KEYS = [
+  'theme',
+  'modelId',
+  'overlayConversationId',
+  'enabledFeatures',
+  'auth',
+  'appearance',
+] as const;
+
+type MutableOverlayOptions = Pick<
+  ChatOverlayOptions,
+  (typeof MUTABLE_OPTION_KEYS)[number]
+>;
+
+const ISSUE_REASONS = new Set<string>(Object.values(OverlayPayloadIssueReason));
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/* Keeps only well-formed issues, so a malformed list never hides the rejection itself. */
+const toIssues = (value: unknown): OverlayPayloadIssue[] =>
+  Array.isArray(value)
+    ? value.filter(
+        (issue): issue is OverlayPayloadIssue =>
+          isRecord(issue) &&
+          typeof issue.path === 'string' &&
+          typeof issue.reason === 'string' &&
+          ISSUE_REASONS.has(issue.reason),
+      )
+    : [];
 
 /** Error returned by the embedded chat for a well-formed overlay request. */
 export class ChatOverlayRequestError extends Error {
@@ -49,6 +87,8 @@ export class ChatOverlayRequestError extends Error {
   readonly code: OverlayRequestError['code'];
   /** Request type that failed. */
   readonly requestType: string;
+  /** What failed, for an `INVALID_PAYLOAD` rejection; `[]` otherwise. */
+  readonly issues: readonly OverlayPayloadIssue[];
 
   constructor(requestType: string, error: OverlayRequestError) {
     super(
@@ -57,8 +97,51 @@ export class ChatOverlayRequestError extends Error {
     this.name = 'ChatOverlayRequestError';
     this.code = error.code;
     this.requestType = requestType;
+    this.issues = toIssues(error.issues);
   }
 }
+
+const createAppearanceError = (
+  issues: OverlayPayloadIssue[],
+): ChatOverlayRequestError =>
+  new ChatOverlayRequestError(OverlayRequestType.SetOverlayOptions, {
+    code: OverlayRequestErrorCode.InvalidPayload,
+    message: `appearance rejected: ${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`,
+    issues,
+  });
+
+const isInvalidPayloadError = (
+  error: unknown,
+): error is ChatOverlayRequestError =>
+  error instanceof ChatOverlayRequestError &&
+  error.code === OverlayRequestErrorCode.InvalidPayload;
+
+/* True when the app refused only the appearance, so the rest of the options can be resent without it. */
+const isAppearanceRejection = (
+  error: unknown,
+): error is ChatOverlayRequestError =>
+  isInvalidPayloadError(error) &&
+  error.issues.length > 0 &&
+  error.issues.every((issue) => APPEARANCE_ISSUE_PATH.test(issue.path));
+
+const parseCapabilities = (payload: unknown): OverlayCapabilities => {
+  const capabilities = isRecord(payload) ? payload.capabilities : undefined;
+  if (!isRecord(capabilities)) {
+    return {};
+  }
+  const { appearance } = capabilities;
+  return typeof appearance === 'number' &&
+    Number.isInteger(appearance) &&
+    appearance > 0
+    ? { appearance }
+    : {};
+};
+
+/* A deep copy, so a host mutating its object later cannot change what was validated. */
+const cloneAppearance = (
+  appearance: ChatOverlayOptions['appearance'],
+): ChatOverlayOptions['appearance'] =>
+  appearance == null ? appearance : structuredClone(appearance);
 
 const resolveRoot = (root: HTMLElement | string): HTMLElement => {
   if (typeof root !== 'string') {
@@ -126,10 +209,22 @@ export class ChatOverlay {
     this.handleMessage(event);
   };
   private isDestroyed = false;
+  private capabilities: OverlayCapabilities | undefined;
+  /* Bumped on every options change, so a late rejection restores only the newest snapshot. */
+  private optionsGeneration = 0;
 
   constructor(root: HTMLElement | string, options: ChatOverlayOptions) {
+    if (options.appearance !== undefined) {
+      const issues = validateOverlayAppearance(options.appearance);
+      if (issues.length > 0) {
+        throw createAppearanceError(issues);
+      }
+    }
     this.root = resolveRoot(root);
-    this.options = { ...options };
+    this.options = {
+      ...options,
+      appearance: cloneAppearance(options.appearance),
+    };
     this.targetOrigin = new URL(options.domain).origin;
     ensureOverlayStylesInjected();
     this.iframe = createIframe(this.options);
@@ -261,22 +356,29 @@ export class ChatOverlay {
   }
 
   /**
-   * Updates theme/model/conversation options and re-sends them to the
-   * embedded app. Bypasses the readiness gate — it is also how the initial
-   * handshake options exchange happens, before `ready()` resolves.
+   * Updates theme/model/conversation/feature/auth/appearance options and
+   * re-sends them to the embedded app. Bypasses the readiness gate — it is
+   * also how the initial handshake options exchange happens, before `ready()`
+   * resolves. An invalid `appearance` rejects before anything is stored or
+   * sent; an `INVALID_PAYLOAD` rejection from the app restores the options
+   * this call changed.
    */
   setOverlayOptions(
-    options: Partial<
-      Pick<
-        ChatOverlayOptions,
-        | 'theme'
-        | 'modelId'
-        | 'overlayConversationId'
-        | 'enabledFeatures'
-        | 'auth'
-      >
-    >,
+    options: Partial<MutableOverlayOptions>,
   ): Promise<SetOverlayOptionsResponse> {
+    const hasAppearance =
+      Object.hasOwn(options, 'appearance') && options.appearance !== undefined;
+    if (hasAppearance) {
+      const issues = validateOverlayAppearance(options.appearance);
+      if (issues.length > 0) {
+        return Promise.reject(createAppearanceError(issues));
+      }
+    }
+
+    const snapshot = this.snapshotOptions();
+    this.optionsGeneration += 1;
+    const generation = this.optionsGeneration;
+
     this.options.theme = options.theme ?? this.options.theme;
     this.options.modelId = options.modelId ?? this.options.modelId;
     this.options.overlayConversationId =
@@ -286,7 +388,28 @@ export class ChatOverlay {
     if (Object.hasOwn(options, 'auth')) {
       this.options.auth = options.auth;
     }
-    return this.sendCurrentOverlayOptions();
+    if (hasAppearance) {
+      this.options.appearance = cloneAppearance(options.appearance);
+    }
+
+    return this.sendCurrentOverlayOptions().catch((error: unknown) => {
+      if (
+        isInvalidPayloadError(error) &&
+        generation === this.optionsGeneration
+      ) {
+        Object.assign(this.options, snapshot);
+      }
+      throw error;
+    });
+  }
+
+  /**
+   * Returns the capabilities from the embedded app's latest
+   * `SET_OVERLAY_OPTIONS` response: `undefined` before any response, `{}`
+   * from an app that advertises none.
+   */
+  getCapabilities(): OverlayCapabilities | undefined {
+    return this.capabilities ? { ...this.capabilities } : undefined;
   }
 
   /** Registers `callback` to be invoked with each `eventType` event's payload. */
@@ -343,12 +466,61 @@ export class ChatOverlay {
     this.loader.remove();
   }
 
+  private snapshotOptions(): MutableOverlayOptions {
+    return Object.fromEntries(
+      MUTABLE_OPTION_KEYS.map((key) => [key, this.options[key]]),
+    ) as MutableOverlayOptions;
+  }
+
+  /*
+   * The READY-triggered send. When the app refuses only the appearance, it
+   * drops the appearance, tells the host, and resends once, so the handshake
+   * can still reach READY_TO_INTERACT. If `setOverlayOptions` changed the
+   * options while the handshake was in flight, that newer call carries the
+   * current options and settles on its own, so the handshake leaves them alone.
+   */
+  private async sendHandshakeOptions(): Promise<void> {
+    const generation = this.optionsGeneration;
+    try {
+      await this.sendCurrentOverlayOptions();
+    } catch (error) {
+      if (
+        !isAppearanceRejection(error) ||
+        generation !== this.optionsGeneration
+      ) {
+        return;
+      }
+      this.options.appearance = undefined;
+      this.optionsGeneration += 1;
+      this.notifyAppearanceRejected(error);
+      await this.sendCurrentOverlayOptions().catch(() => undefined);
+    }
+  }
+
+  private notifyAppearanceRejected(error: ChatOverlayRequestError): void {
+    try {
+      this.options.onAppearanceRejected?.({
+        code: error.code,
+        message: error.message,
+        issues: [...error.issues],
+      });
+    } catch (callbackError) {
+      console.warn(
+        'ChatOverlay: onAppearanceRejected threw an error',
+        callbackError,
+      );
+    }
+  }
+
   private sendCurrentOverlayOptions(): Promise<SetOverlayOptionsResponse> {
     const payload: SetOverlayOptionsPayload = {
       hostDomain: window.location.origin,
     };
     if (this.options.theme !== undefined) {
       payload.theme = this.options.theme;
+    }
+    if (this.options.appearance !== undefined) {
+      payload.appearance = this.options.appearance;
     }
     if (this.options.modelId !== undefined) {
       payload.modelId = this.options.modelId;
@@ -453,6 +625,9 @@ export class ChatOverlay {
       );
       return;
     }
+    if (pending.requestType === OverlayRequestType.SetOverlayOptions) {
+      this.capabilities = parseCapabilities(message.payload);
+    }
     pending.resolve(message.payload);
   }
 
@@ -460,7 +635,7 @@ export class ChatOverlay {
     const eventType = message.type as OverlayEventType;
 
     if (eventType === OverlayEventType.Ready) {
-      this.sendCurrentOverlayOptions().catch(() => undefined);
+      void this.sendHandshakeOptions();
     }
 
     const hideEvent = this.options.loaderHideEvent ?? OverlayEventType.Ready;
