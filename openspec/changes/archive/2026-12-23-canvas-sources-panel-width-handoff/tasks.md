@@ -8,4 +8,4 @@
 ## 2. Docs and close
 
 - [x] 2.1 `docs/architecture.md`: describe the hand-off in the responsive layout section (tablet and desktop, phone excluded), not under the Desktop navigation bullet. Run `npm run validate:docs`.
-- [ ] 2.2 On archive, sync this requirement into `openspec/specs/canvas/spec.md` and reword its "Width defaults" bullet: the canvas persists no width of its own, but opens at the sources panel's resized width when it replaces the panel.
+- [x] 2.2 On archive, sync this requirement into `openspec/specs/canvas/spec.md` and reword its "Width defaults" bullet: the canvas persists no width of its own, but opens at the sources panel's resized width when it replaces the panel.

@@ -48,7 +48,7 @@ The canvas closes when the URL `pathname` changes (conversation switch, catalog 
 - **Download button**: shown only when `onDownload` is provided **and** `isDownloadable(content)` is `true`. `isDownloadable` returns `false` for `content.type === Unsupported` when `url` is `null`, `true` when `url` is present; and always `false` for `content.type === Error` with `errorType === Forbidden` (see "Error rendering" below).
 - **Close button**: calls `onClose` (`closeCanvas`).
 - **Resizability**: enabled on desktop, disabled on mobile (`isMobile` prop from `useIsMobile()`).
-- **Width defaults**: ~50% of the room the navigation sidebar leaves on desktop (the maximum panel width plus the minimum content area), full viewport on mobile. 600 px min. Width is not persisted between sessions. On the file manager page (`/files`) the app passes `minWidth` 400 px and opens the panel at about 33% of the viewport, kept between 400 and 640 px and under the maximum panel width (`resolveCanvasWidth` in `apps/chat/src/utils/canvas-width.ts`; the bounds are in `apps/chat/src/constants/layout.ts`). `AttachmentCanvasContainer` forwards an optional `minWidth` to `AttachmentCanvas` for this.
+- **Width defaults**: ~50% of the room the navigation sidebar leaves on desktop (the maximum panel width plus the minimum content area), full viewport on mobile. 600 px min. The canvas persists no width of its own between sessions, but when it replaces the open sources panel on tablet or desktop it opens at the width the user resized that panel to (see "A canvas that replaces the sources panel keeps the width the user gave the panel"). On the file manager page (`/files`) the app passes `minWidth` 400 px and opens the panel at about 33% of the viewport, kept between 400 and 640 px and under the maximum panel width (`resolveCanvasWidth` in `apps/chat/src/utils/canvas-width.ts`; the bounds are in `apps/chat/src/constants/layout.ts`). `AttachmentCanvasContainer` forwards an optional `minWidth` to `AttachmentCanvas` for this.
 - **Resize constraint shared with sidebar**: both `AttachmentCanvas` and `ConversationSourcesPanel` derive their `maxWidth` from the shared `usePanelMaxWidth(minContentAreaWidth)` hook exported from `@epam/ai-dial-chat-hooks`, reactive to window resize. The app passes `MIN_CONTENT_AREA_WIDTH` (400 px, from `apps/chat/src/constants/layout.ts`) so the chat area always retains that much space; for the canvas, `app.tsx` adds the desktop navigation sidebar's current width (`getNavigationSidebarWidth` in `apps/chat/src/utils/canvas-width.ts`: 336 px expanded, 72 px collapsed, none on mobile), so the canvas re-targets its width when the user toggles the sidebar. The reserved width is a host decision and is therefore a parameter, not a constant baked into the hook. The sidebar has its own `minWidth` of 312 px; the canvas has a separate `minWidth` of 600 px, which the `/files` route lowers to 400 px.
 - **Both panels**: `ConversationSourcesPanel` and `AttachmentCanvas` are mutually exclusive — opening either one closes the other. The primary path is synchronous: `useOpenAttachmentCanvas` calls the host-supplied `onBeforeOpen?.()` option before `openCanvasLoading`/`openCanvas` for `Image`, `File`, `Pasted` and `Prompt` attachments (never for `Audio`), before any async content resolution, so panels disappear on click rather than after the file fetch completes. The app's `onBeforeOpen` (from `useAttachmentCanvasResolvers`) is `closeSourcesPanel()`. `SourcesSidebarToggle` calls `closeCanvas()` synchronously before `handleOpen()` for the reverse direction. A `useEffect` in `useConversationPanelRouteState` that watches `isCanvasOpen` closes the sources panel for the few call sites that call `openCanvas` directly (citation preview, collapsed stage attachments).
 - **Navigation sidebar**: The canvas SHALL NOT collapse the navigation sidebar (`isPanelOpen`, managed by `ConversationPanelContext`), and expanding the sidebar SHALL NOT close the canvas — only the user's toggle changes the sidebar (see `navigation-sidebar`). Both stay open side by side; the canvas's width bound leaves the sidebar its room.
@@ -1407,3 +1407,41 @@ At 768px inclusive through less than 1280px, `AttachmentCanvasContainer` in `lib
 #### Scenario: Desktop restoration
 - **WHEN** an open canvas returns from tablet to 1280px
 - **THEN** existing desktop sizing and layout behavior resume within desktop bounds
+
+### Requirement: A canvas that replaces the sources panel keeps the width the user gave the panel
+
+On a tablet or desktop conversation route, when the attachment canvas opens while the conversation sources panel is open (opened from the panel, or from a message while the panel is open), the canvas SHALL open at the width the user last resized the sources panel to, clamped first to the panel's own bounds (`312 px` to `useSourcesPanelMaxWidth()`) and then to the canvas's minimum (the route's `minWidth`, `CONVERSATION_CANVAS_MIN_WIDTH` = 600 px on a conversation) and `usePanelMaxWidth()`. The width SHALL be read once, when the canvas opens, and kept until it opens again (`useSourcesPanelHandOffWidth`, `resolveCanvasHandOffWidth` in `apps/chat/src/utils/canvas-width.ts`).
+
+The canvas SHALL open at the route default from "Width defaults" when:
+
+- the user never resized the sources panel (no width is stored under `StorageKey.ConversationSourcesWidth`; the panel writes the key only on resize, never its default);
+- the sources panel was closed when the canvas opened;
+- the viewport is a phone, where both the panel and the canvas fill the viewport.
+
+This narrows "Width defaults" only: the canvas still persists no width of its own between sessions.
+
+The sources panel and the hand-off SHALL read the panel width from one source, `useSourcesPanelWidth` (`apps/chat/src/hooks/sources-sidebar/useSourcesPanelWidth.ts`): a stored finite number or numeric string is the width, anything else counts as not resized, and a width that storage rejects is kept in memory for the session.
+
+#### Scenario: A resized panel hands its width to the canvas
+
+- **GIVEN** the user resized the sources panel to 814 px on a desktop conversation
+- **WHEN** they open an attachment from the panel
+- **THEN** the panel closes and the canvas opens at 814 px
+
+#### Scenario: An untouched panel leaves the canvas at its default
+
+- **GIVEN** the user never resized the sources panel
+- **WHEN** they open an attachment from the open panel
+- **THEN** the canvas opens at the route default width
+
+#### Scenario: A closed panel leaves the canvas at its default
+
+- **GIVEN** the sources panel is closed
+- **WHEN** the user opens an attachment from a message
+- **THEN** the canvas opens at the route default width
+
+#### Scenario: The hand-off survives a storage failure
+
+- **GIVEN** storage rejects writes
+- **WHEN** the user resizes the sources panel and then opens an attachment from it
+- **THEN** the canvas opens at the width the user resized the panel to
