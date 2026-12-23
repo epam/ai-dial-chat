@@ -226,6 +226,20 @@ describe('messageAttachmentToDisplayAttachment', () => {
     const attachment = messageAttachmentToDisplayAttachment(dto);
 
     expect(attachment.contentType).toBe('text/markdown');
+    expect(attachment.referenceContentType).toBe('application/pdf');
+  });
+
+  it('keeps an explicit reference MIME type separate from the primary image', () => {
+    const attachment = messageAttachmentToDisplayAttachment({
+      title: 'chart.png',
+      type: 'image/png',
+      url: 'files/demo/chart.png',
+      reference_url: 'https://sources.example/report',
+      reference_type: 'text/html',
+    });
+
+    expect(attachment.contentType).toBe('image/png');
+    expect(attachment.referenceContentType).toBe('text/html');
   });
 
   describe('refused image previews', () => {

@@ -121,8 +121,7 @@ As a result, script in the widget:
 - cannot make `fetch`, XHR, WebSocket or EventSource requests, submit forms,
   open popups or modal dialogs, create nested frames or workers, or navigate the
   chat page;
-- can load images, fonts, styles and media from `https:` URLs, as a canvas
-  preview can.
+- can load embedded images and external images from `CONTENT_IMAGE_ALLOWED_ORIGINS` only. External stylesheets, fonts and media SHALL be blocked by the HTML preview CSP.
 
 #### Scenario: Script runs but cannot reach the chat
 
@@ -139,6 +138,11 @@ As a result, script in the widget:
 
 - **WHEN** a widget's HTML sets `window.top.location` or calls `window.open`
 - **THEN** the chat page does not navigate and no window opens
+
+#### Scenario: Automatically rendered widget uses the content image list
+- **WHEN** widgets are enabled and a completed message contains images from a content host, a UI-only host and an unknown host
+- **THEN** only the content host receives an image request, including after reopening history or opening Canvas
+- **AND** external stylesheet, font and media requests are blocked even on the approved image host
 
 ### Requirement: Widget height follows its content within fixed limits
 
@@ -288,8 +292,7 @@ components SHALL be memoized.
 
 The repository SHALL document, for agent authors, how to return an inline HTML
 widget: the attachment `type` `text/html;profile=dial-inline`, `url` (a DIAL
-file) or `data` (base-64 encoded text), the 1 MiB limit (1,048,576 characters after decoding), the isolation rules (no network,
-inline scripts and styles only, `https:` images, styles and fonts allowed), the
+file) or `data` (base-64 encoded text), the 1 MiB limit (1,048,576 characters after decoding), the isolation rules (inline scripts and styles only, external images limited to `CONTENT_IMAGE_ALLOWED_ORIGINS`, no external stylesheets, fonts or media), the
 height limits (including that viewport units such as `100vh`, and `height: 100%`
 on the root, make the widget follow the frame instead of its content, so authors
 should avoid them), and that the operator must set `INLINE_HTML_WIDGETS_ENABLED=true`.

@@ -112,6 +112,16 @@ describe('isAttachmentDownloadable', () => {
   });
 });
 
+describe('incomplete DIAL file IDs', () => {
+  it.each(['files//chart.png', 'files/bucket/'])(
+    'does not build a download or metadata URL for %s',
+    (id) => {
+      expect(resolveDialFileDownloadUrl(id)).toBeUndefined();
+      expect(resolveDialFileMetadataUrl(id)).toBeUndefined();
+    },
+  );
+});
+
 describe('resolveDialFileDownloadUrl', () => {
   it('builds a /api/v1/files/download URL from a files/{bucket}/{path} id', () => {
     expect(

@@ -613,6 +613,8 @@ A failed fetch SHALL resolve to `ErrorCanvasContent` carrying `errorType: Forbid
 
 Every attachment-canvas content resolver in `@epam/ai-dial-chat-hooks` that can resolve content from either a local `attachment.file` or a DIAL file id — `resolveImageCanvasContent`, `resolveAttachmentBlobUrl` (and the resolvers built on it, including `resolvePdfCanvasContent` and `resolveOoxmlCanvasContent`), `resolveAttachmentText` (and the resolvers built on it, including text/Markdown/code/JSON and `resolveVisualizerCanvasContent`), and `hasAttachmentTextSource` — SHALL apply this source precedence: a local `attachment.file` **with bytes** resolves first; when the local `File` is 0-byte or absent, the host-injected DIAL download URL (`resolvers.resolveDialUrl(attachment)`, i.e. a `files/{bucket}/{path}` id in `attachment.url` or `attachment.referenceUrl`) resolves before the 0-byte local `File`. The remaining fallback order (`attachment.previewUrl`, then inline base64 `attachment.data`, then any type-specific external-URL tail) SHALL be unchanged.
 
+`resolveImageCanvasContent` SHALL check `attachment.isPreviewBlocked` before this precedence: when it is `true` the resolver returns `null` without reading `attachment.file`, the DIAL URL, `attachment.previewUrl` or `attachment.data`. The host's image resolver (`useAttachmentCanvasResolvers` in `apps/chat`) SHALL also return `null` when the URL the precedence produced fails the message image policy, so a stale or alternate field never reaches the canvas.
+
 Rationale: a file-manager-selected attachment carries a 0-byte placeholder `File` (synthesized by `dialFileToAttachment` to satisfy the required `Attachment.file` field) while its real content sits behind the DIAL url; local-`File`-first precedence hands the renderer an object URL over that empty placeholder (issue #8761). Conversely, the composer's eager-upload flow assigns the DIAL url before send while keeping the real local `File`, so a `File` with bytes must keep winning to preserve the instant, offline-capable in-memory preview.
 
 #### Scenario: File-manager image previews from its DIAL content
@@ -644,6 +646,19 @@ Rationale: a file-manager-selected attachment carries a 0-byte placeholder `File
 - **GIVEN** an attachment whose `attachment.url` is a `files/{bucket}/{path}` id (with or without a placeholder `File`)
 - **WHEN** `hasAttachmentTextSource` is called
 - **THEN** it returns `true`, so a fetched-and-rejected HTML payload is classified as "fetched and rejected" rather than "nothing to fetch"
+
+
+#### Scenario: A blocked image attachment resolves to nothing
+
+- **GIVEN** an image attachment with `isPreviewBlocked: true`, a `files/{bucket}/{path}` id in `attachment.url` and a stale `previewUrl`
+- **WHEN** `resolveImageCanvasContent` is called
+- **THEN** it returns `null` and no source in the precedence is read
+
+#### Scenario: The host refuses an image URL the policy rejects
+
+- **GIVEN** an image attachment not marked blocked whose only source is an external `previewUrl` the message image policy refuses
+- **WHEN** the app's `resolveImageContent` is called
+- **THEN** it returns `null`, so the canvas opens no image
 
 ### Requirement: `AttachmentContentType.Visualizer` variant
 

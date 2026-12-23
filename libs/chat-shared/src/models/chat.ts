@@ -403,6 +403,8 @@ export interface DisplayAttachment {
   url?: string;
   /** Alternate reference URL (e.g. from the DIAL API `reference_url` field); used when `url` is absent. */
   referenceUrl?: string;
+  /** MIME type of the referenced resource, independent of the attachment's own content type. */
+  referenceContentType?: string;
   /** Inline base-64 encoded content; present when the attachment carries data directly rather than via a URL. */
   data?: string;
 }

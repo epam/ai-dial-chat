@@ -1,4 +1,10 @@
-## ADDED Requirements
+# message-image-policy Specification
+
+## Purpose
+
+Restrict which external image sources chat messages and attachments may load, with refusal applied consistently across chat surfaces.
+
+## Requirements
 
 ### Requirement: Chat checks every message image before use
 
@@ -62,6 +68,15 @@ The app SHALL apply this decision in user and assistant messages, the editor, ne
 - **THEN** the app checks each actual image candidate before handing it to a renderer, frame or action regardless of the visible tile type
 - **AND** an explicit rejection is terminal even when another field names a permitted origin
 - **AND** unrelated links and non-image attachments keep their existing behavior
+
+#### Scenario: A file and its source have different types
+- **WHEN** a permitted DIAL image cites an HTML article, PDF or untyped article URL
+- **THEN** stage and Sources actions still open and download the image
+- **AND** a separate image reference that loses permission stops the action, including a queued download, even if its URL has no extension
+
+#### Scenario: Incomplete DIAL file ID
+- **WHEN** an image attachment has an empty bucket or path such as `files//chart.png` or `files/demo/`
+- **THEN** the app refuses the preview before building a download or metadata URL and never falls back to the raw address or inline bytes
 
 #### Scenario: Dispatch after revocation
 - **WHEN** an approved image loses permission while Canvas is open or a bulk action is pending

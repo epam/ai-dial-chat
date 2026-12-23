@@ -50,12 +50,17 @@ export const messageAttachmentToDisplayAttachment = (
   const isLink = dto.url && dto.reference_url && !dto.reference_type;
   const id = dto.url ?? dto.data ?? dto.title;
 
-  const contentType =
-    (dto.url == null && dto.reference_url != null
-      ? (dto.reference_type ?? inferMimeTypeFromPath(dto.reference_url))
+  /* Only a reference without its own file can inherit the attachment MIME type. */
+  const referenceType =
+    dto.reference_type ??
+    (dto.reference_url
+      ? inferMimeTypeFromPath(dto.reference_url)
       : undefined) ??
-    dto.type ??
-    '';
+    (dto.url == null ? dto.type : undefined);
+  const contentType =
+    dto.url == null && dto.reference_url != null
+      ? (referenceType ?? '')
+      : (dto.type ?? '');
 
   let previewUrl: string | undefined;
   let isPreviewBlocked = false;
@@ -76,10 +81,6 @@ export const messageAttachmentToDisplayAttachment = (
    * References can be dispatched by a stage or a link card even when the
    * attachment itself has no thumbnail. Keep unrelated citation links intact.
    */
-  const referenceType =
-    dto.reference_type ??
-    (dto.reference_url && inferMimeTypeFromPath(dto.reference_url)) ??
-    (dto.url == null ? dto.type : undefined);
   if (
     !isPreviewBlocked &&
     dto.reference_url &&
@@ -111,6 +112,9 @@ export const messageAttachmentToDisplayAttachment = (
     status: RequestStatus.Idle,
     ...(dto.url ? { url: dto.url } : {}),
     ...(dto.reference_url ? { referenceUrl: dto.reference_url } : {}),
+    ...(dto.reference_url && referenceType
+      ? { referenceContentType: referenceType }
+      : {}),
     ...(isImage && previewUrl ? { previewUrl } : {}),
     ...(isPreviewBlocked ? { isPreviewBlocked: true } : {}),
     ...(isAudio && playUrl ? { playUrl } : {}),

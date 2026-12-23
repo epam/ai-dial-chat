@@ -4,7 +4,7 @@
 
 `libs/chat-shared/src/models/chat.ts` SHALL define:
 - `MessageAttachment` interface with `title: string` and optional `index?: number`, `type?: string` (absent in some streamed runtime payloads), `data?: string`, `url?: string`, `reference_type?: string`, `reference_url?: string`
-- `DisplayAttachment` interface with `id: string`, `name: string`, `contentType: string`, `type: AttachmentType`, `status: RequestStatus`, and optional `errorReason?: AttachmentErrorReason`, `previewUrl?: string`, `isPreviewBlocked?: boolean`, `playUrl?: string`, `url?: string`, `referenceUrl?: string`, `data?: string`
+- `DisplayAttachment` interface with `id: string`, `name: string`, `contentType: string`, `type: AttachmentType`, `status: RequestStatus`, and optional `errorReason?: AttachmentErrorReason`, `previewUrl?: string`, `isPreviewBlocked?: boolean`, `playUrl?: string`, `url?: string`, `referenceUrl?: string`, `referenceContentType?: string`, `data?: string`
 - `Attachment` interface extending `DisplayAttachment` with `file: File` for browser-selected files that can be encoded and sent
 - `Message` interface with optional `custom_content?: MessageCustomContent`, where `MessageCustomContent` carries optional `attachments?: MessageAttachment[]`
 
@@ -30,6 +30,7 @@
 - Sets `type` via `getAttachmentTypeFromMime(dto.type)`: `AttachmentType.Image` when `dto.type` starts with `image/`, `AttachmentType.Audio` when it starts with `audio/`, otherwise `AttachmentType.File` — except that a DTO carrying both `url` and `reference_url` with no `reference_type` maps to `AttachmentType.Link`
 - Sets `status` to `RequestStatus.Idle`
 - Preserves `dto.url` as `url` and `dto.reference_url` as `referenceUrl` when present, and keeps inline `dto.data` as `data` for non-image, non-audio attachments
+- Keeps the reference MIME type in `referenceContentType` as described in the `attachment-display-mapping` capability
 - Sets `previewUrl` for image attachments from the injected `resolvers.resolvePreviewUrl` when `dto.url` is present, honoring a refusal with `isPreviewBlocked: true` and no preview, retaining raw fallback only for legacy absent or undefined results, or to a `data:${type};base64,${data}` URL when only inline image `data` is present
 - Sets `playUrl` for audio attachments from the injected `resolvers.resolvePlayUrl` when `dto.url` is present, falling back to `dto.url` itself, or to a `data:` URL built from inline audio `data`
 

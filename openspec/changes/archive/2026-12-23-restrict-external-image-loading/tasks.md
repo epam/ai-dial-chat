@@ -111,3 +111,8 @@ Depends on 1–4.
 - `npm run validate:docs` and `npm run validate:specs`
 - `openspec validate restrict-external-image-loading --strict`
 - Run `npm run verify:full` exactly once at completion.
+
+## 6. Pre-merge review
+
+- [x] 6.1 Preserve the reference MIME type independently of the primary file. Verify stage and Sources actions, including delayed downloads and revoked image references.
+- [x] 6.2 Refuse file IDs with an empty bucket before building a BFF URL. Verify image refusal without a raw fallback.

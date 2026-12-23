@@ -37,6 +37,12 @@ The merge of `7252eb76b` into `97218558c` reproduced every request count above i
 - OpenSpec strict validation, docs, i18n, OpenAPI and 84 boundary checks passed. Reference validation reported 210 warnings and zero errors. The review applied the spec impact matcher to working-tree paths as well as running the commit-based command. The new reference chip behavior has its own delta.
 - Prettier passed on all changed application, library and documentation files. The workspace formatting command flagged 18 unchanged Git symlinks under `.github/instructions` checked out as regular text on Windows. The review left these links untouched.
 
+## Pre-merge regression checks
+
+- The stage and Sources tests cover opening and downloading an approved file with a separate article or PDF reference. A queued download drops a revoked image reference even when its URL has no extension.
+- Chrome 159 downloaded the approved DIAL image with an HTML source after the external image allowlist was cleared. The local BFF fixture received no request for the image with an empty bucket. Both browser tests passed with the Nx cache disabled.
+- The app passed 6,472 tests on a sequential rerun after an unrelated celebration test timed out during concurrent checks. The timeout stayed unchanged. The shared library passed 1,055 tests, stages passed 124 and the source panel passed 41.
+
 ## Deployment checks
 
 The fixture does not exercise a live DIAL Core, sharing permissions, publication APIs, a real identity provider, an ingress or an operational collector. Before rollout, inventory UI image origins including OIDC pictures and theme icons, exercise seeded shared and published conversations through the deployed routes, check both CSP headers through the proxy, and confirm the trusted collector accepts both reporting formats. Audit approved content hosts and keep the list empty when possible. QuickApps tool restrictions and Core interceptors are separate controls.

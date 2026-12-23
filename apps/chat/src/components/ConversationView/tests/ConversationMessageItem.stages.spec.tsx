@@ -6,6 +6,7 @@ import {
   type Annotation,
   type ApplicationVisualizerRegistry,
   type Message,
+  type MessageAttachment,
 } from '@epam/ai-dial-chat-shared';
 import type { AnnotationGroup } from '@epam/ai-dial-quotations';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -108,12 +109,7 @@ describe('ConversationMessageItem', () => {
 
   describe('ConversationMessageItem — stage attachment click handling', () => {
     const renderWithStageAttachment = (
-      attachment: {
-        title: string;
-        data?: string;
-        url?: string;
-        reference_url?: string;
-      },
+      attachment: MessageAttachment,
       props?: Partial<ComponentProps<typeof ConversationMessageItem>>,
     ) =>
       render(
@@ -225,6 +221,48 @@ describe('ConversationMessageItem', () => {
       expect(openSpy).not.toHaveBeenCalled();
       openSpy.mockRestore();
     });
+
+    it.each([
+      {
+        reference_url: 'https://article.example/story',
+        reference_type: 'text/html',
+      },
+      {
+        reference_url: 'https://article.example/report.pdf',
+        reference_type: 'application/pdf',
+      },
+      { reference_url: 'https://article.example/story' },
+    ])(
+      'opens and downloads a DIAL image with a separate source %o',
+      (reference) => {
+        const onAttachmentClick = vi.fn();
+        const click = vi
+          .spyOn(HTMLAnchorElement.prototype, 'click')
+          .mockImplementation(() => undefined);
+        try {
+          renderWithStageAttachment(
+            {
+              title: 'chart.png',
+              type: 'image/png',
+              url: 'files/demo/chart.png',
+              ...reference,
+            },
+            { onAttachmentClick },
+          );
+          fireEvent.click(screen.getByRole('button', { name: 'chart.png' }));
+          fireEvent.click(
+            screen.getByRole('button', { name: 'Download chart.png' }),
+          );
+          expect(onAttachmentClick).toHaveBeenCalledWith(
+            expect.objectContaining({ url: 'files/demo/chart.png' }),
+            1,
+          );
+          expect(click).toHaveBeenCalledOnce();
+        } finally {
+          click.mockRestore();
+        }
+      },
+    );
 
     it('offers a download for a stage file attachment', async () => {
       const user = userEvent.setup();

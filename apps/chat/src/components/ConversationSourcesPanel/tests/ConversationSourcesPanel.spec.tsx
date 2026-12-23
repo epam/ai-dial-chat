@@ -10,14 +10,16 @@ import type { DisplayAttachment, Message } from '@epam/ai-dial-chat-shared';
 import {
   AttachmentType,
   MarkdownImagePolicyProvider,
+  messageAttachmentToDisplayAttachment,
   MIMEType,
   RequestStatus,
 } from '@epam/ai-dial-chat-shared';
 import type { QuotationSource } from '@epam/ai-dial-source-panel';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAttachmentDisplayResolvers } from '../../../utils/attachment-display-resolvers';
 import ConversationSourcesPanelContainer from '../ConversationSourcesPanel';
 
 let startCanvasRequest: () => () => boolean;
@@ -1310,6 +1312,53 @@ describe('ConversationSourcesPanelContainer — image policy', () => {
     expect(
       mockDownloadAttachment.mock.calls.map(([attachment]) => attachment.name),
     ).toEqual(['first.pdf', 'last.pdf']);
+  });
+
+  it('keeps a DIAL image with an article source and skips a revoked image reference in a bulk download', async () => {
+    const mapped = (title: string, referenceType: string) =>
+      messageAttachmentToDisplayAttachment(
+        {
+          title,
+          type: 'image/png',
+          url: 'files/demo/' + title,
+          reference_type: referenceType,
+          reference_url: 'https://sources.example/item',
+        },
+        createAttachmentDisplayResolvers(() => true),
+      );
+    const article = mapped('chart.png', 'text/html');
+    const image = mapped('map.png', 'image/png');
+    const last = makeAttachment('last.pdf', { url: 'files/demo/last.pdf' });
+    mockUploaded = [article, image, last];
+    mockOpenAttachmentCanvas.mockResolvedValue(true);
+    const view = (allowed: boolean) => (
+      <MarkdownImagePolicyProvider
+        policy={{
+          isImageAllowed: (_url, { isSameOrigin }) => isSameOrigin || allowed,
+        }}
+      >
+        <CanvasTestWrapper>
+          <ConversationSourcesPanelContainer />
+        </CanvasTestWrapper>
+      </MarkdownImagePolicyProvider>
+    );
+    const { rerender } = render(view(true));
+    /* Revoke before even the first queued download can run. */
+    fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
+    rerender(view(false));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open chart.png' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Open map.png' }));
+    expect(mockOpenAttachmentCanvas).toHaveBeenCalledOnce();
+    expect(mockOpenAttachmentCanvas.mock.calls[0][0]).toBe(article);
+    await waitFor(() =>
+      expect(mockDownloadAttachment).toHaveBeenCalledWith(last),
+    );
+    expect(mockDownloadAttachment.mock.calls.map(([item]) => item)).toEqual([
+      article,
+      last,
+    ]);
   });
 
   it('ignores a click on a blocked attachment and starts no canvas or download', async () => {

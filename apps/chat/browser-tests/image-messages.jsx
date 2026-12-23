@@ -57,7 +57,12 @@ window.renderMessage = ({
           ...image(`${denied}/link-${id}.png`),
           reference_url: denied + '/ref.png',
         },
-        image('files/bucket/local.png'),
+        {
+          ...image('files/bucket/local.png'),
+          reference_type: 'text/html',
+          reference_url: denied + '/article',
+        },
+        image('files//missing-bucket.png'),
         { ...image(undefined), title: 'local.png', data: inline },
         image(getThemeAssetUrl('logo.png')),
         image('projects/bucket/project/files/artifacts/plot.png'),

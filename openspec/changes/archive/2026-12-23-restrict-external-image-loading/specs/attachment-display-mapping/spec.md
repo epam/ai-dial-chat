@@ -10,6 +10,7 @@ The optional image callback SHALL accept a DTO and return a resolved string, `nu
 The mapper SHALL also derive:
 
 - `id` as `dto.url ?? dto.data ?? dto.title` — the first identifying value the DTO carries.
+- `referenceContentType` for a reference with a known MIME type. Prefer `dto.reference_type`, then the reference path extension. Only a reference without a primary URL may fall back to `dto.type`.
 - `type` as the attachment type inferred from the MIME type, except that a DTO carrying **both** `url` and `reference_url` with no `reference_type` SHALL map to `AttachmentType.Link` — a file that is also a citation target is presented as a link rather than as a plain file tile.
 - `previewUrl` only for image attachments and `playUrl` only for audio ones, from the matching resolver when `dto.url` is present, or from a synthesized `data:` URL when only inline `data` is present and its MIME type matches the expected `image/` or `audio/` prefix.
 - `data` only for attachments that are neither image nor audio, so inline bytes already folded into a `data:` URL are not duplicated.

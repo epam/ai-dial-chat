@@ -144,10 +144,10 @@ The close button, when present, SHALL always be appended after `rightActions` in
 
 The panel SHALL render either a global empty state or the source/task sections described below, split between an app container and a host-agnostic lib component:
 
-- **App container** — `apps/chat/src/components/ConversationSourcesPanel/ConversationSourcesPanel.tsx` default-exports `memo(ConversationSourcesPanelContainer)`, which accepts no props. It obtains `messages` and `conversationModelId` from `useSourcesSidebarData()` and `isOpen`/`handleClose` from `useSourcesSidebar()`, derives `uploaded`, `generated`, and `sources` through `useConversationSources(isOpen ? messages : lastOpenMessages, attachmentDisplayResolvers)`: a closed panel derives from the messages it last showed open (an empty list, the module-level `EMPTY_MESSAGES`, before the first open), so it slides out with its content instead of flashing the empty state, and its input stays stable while it is closed, so the sources are not recomputed until it opens again. It reads `useActiveScheduledTask()` for scheduled-task state, builds the scheduled-task History/Details accordions, resolves every label with `t()`, and renders the lib's `ConversationSourcesPanel`.
+- **App container** — `apps/chat/src/components/ConversationSourcesPanel/ConversationSourcesPanel.tsx` default-exports `memo(ConversationSourcesPanelContainer)`, which accepts no props. It obtains `messages` and `conversationModelId` from `useSourcesSidebarData()` and `isOpen`/`handleClose` from `useSourcesSidebar()`, derives `uploaded`, `generated`, and `sources` through `useConversationSources(isOpen ? messages : lastOpenMessages, attachmentDisplayResolvers)`: a closed panel derives from the messages it last showed open (an empty list, the module-level `EMPTY_MESSAGES`, before the first open), so it slides out with its content instead of flashing the empty state, and its input stays stable while it is closed, so the sources are not recomputed until it opens again unless the image policy changes. It reads `useActiveScheduledTask()` for scheduled-task state, builds the scheduled-task History/Details accordions, resolves every label with `t()`, and renders the lib's `ConversationSourcesPanel`.
 - **Lib component** — `libs/source-panel/src/components/ConversationSourcesPanel/ConversationSourcesPanel.tsx` (exported as `ConversationSourcesPanel` from `@epam/ai-dial-source-panel`) receives `isOpen`, `onClose`, `uploaded`, `generated`, `sources`, `onAttachmentClick`, `onSourceClick`, `onDownloadAll`, `isMobile`, `defaultWidth`/`minWidth`/`maxWidth`/`onResizeStop`, `labels`, `styles`, `title`, and `additionalSections`, and renders `<SidebarPanel orientation={SidebarOrientation.Right}>`. It owns the search query (reset to `''` when `isOpen` becomes `false`), filtering, the empty/no-results states, and the sections. It has no i18n, routing, or scheduler knowledge.
 
-The container SHALL pass an `onAttachmentClick` that calls `openAttachmentCanvas(attachment)` (from `useOpenAttachmentCanvas`) and, when the canvas opens, closes the sidebar via `handleClose()`; when it does not open, it downloads the attachment through `useAttachmentAction({ resolveDownloadUrl: resolveDialFileDownloadUrl })`. The lib passes this handler to both `FilesSection` instances.
+For blocked images the container SHALL stop before Canvas or download dispatch and exclude the image from download-all. For all other attachments the container SHALL pass an `onAttachmentClick` that calls `openAttachmentCanvas(attachment)` (from `useOpenAttachmentCanvas`) and, when the canvas opens, closes the sidebar via `handleClose()`; when it does not open, it downloads the attachment through `useAttachmentAction({ resolveDownloadUrl: resolveAttachmentDownloadUrl })`. The lib passes this handler to both `FilesSection` instances.
 
 The container SHALL pass the scheduled-task History and Details accordions as `additionalSections` only when the active conversation is a scheduled-task conversation. The lib SHALL treat the panel as globally empty when `uploaded`, `generated`, and `sources` are all empty AND `additionalSections` is not provided, so a scheduled-task conversation is never globally empty.
 
@@ -159,8 +159,8 @@ When the panel is globally empty:
 When at least one of `uploaded`, `generated`, or `sources` is non-empty:
 
 - A ui-kit `Search` SHALL render above the body inside a `role="search"` wrapper, with `placeholder` and `aria-label` set to `labels.searchPlaceholder` (`basic.searchPlaceholder`) and `clearLabel` set to `labels.searchClearLabel` (`basic.clearSearch`). When only `additionalSections` is present, the search input is not rendered.
-- `rightActions` SHALL contain a `GhostIconButton` with `IconDownload` and `aria-label`/tooltip `labels.downloadAllLabel` (`sidebar.sources.downloadAll`) only when `onDownloadAll` is provided. The container passes `onDownloadAll` only when at least one attachment in `uploaded`/`generated` passes `isDownloadableAttachment`; otherwise the button is not rendered (never shown disabled).
-- Activating download-all SHALL call `downloadAttachment(attachment, resolveDialFileDownloadUrl)` (from `@epam/ai-dial-chat-hooks/attachments`) for every downloadable attachment in `uploaded` and `generated`, staggered `150 ms` apart; non-downloadable attachments are skipped. It is unaffected by scheduled-task section content.
+- `rightActions` SHALL contain a `GhostIconButton` with `IconDownload` and `aria-label`/tooltip `labels.downloadAllLabel` (`sidebar.sources.downloadAll`) only when `onDownloadAll` is provided. The container passes `onDownloadAll` only when at least one attachment in `uploaded`/`generated` passes `isDownloadableAttachment` and the host download policy; otherwise the button is not rendered (never shown disabled).
+- Activating download-all SHALL call `downloadAttachment(attachment, resolveAttachmentDownloadUrl)` (from `@epam/ai-dial-chat-hooks/attachments`) for every downloadable attachment in `uploaded` and `generated`, staggered `150 ms` apart. Recheck eligibility at execution time and skip any revoked or non-downloadable attachment. It is unaffected by scheduled-task section content.
 
 The body SHALL render, in order: `additionalSections` (History, then Details, when present), then the Uploaded Files `FilesSection`, the Generated Files `FilesSection`, and `SourcesSection`. Each of the three file/source sections renders `null` when its own (filtered) list is empty.
 
@@ -195,7 +195,7 @@ For both states the container SHALL pass:
 
 #### Scenario: Download-all button is shown when a downloadable attachment is present
 
-- **WHEN** at least one attachment in `uploaded` or `generated` passes `isDownloadableAttachment`
+- **WHEN** at least one attachment in `uploaded` or `generated` passes `isDownloadableAttachment` and the host download policy
 - **THEN** the download-all button in `rightActions` is rendered and enabled
 
 #### Scenario: Download-all button is hidden when nothing is downloadable
@@ -254,7 +254,7 @@ For both states the container SHALL pass:
 
 #### Scenario: Clicking an attachment card opens it in the canvas or downloads it
 
-- **WHEN** a user clicks an attachment card in the panel
+- **WHEN** a user clicks an actionable attachment card in the panel
 - **THEN** `openAttachmentCanvas` is called with that `DisplayAttachment`
 - **AND** if the canvas opens, the sources sidebar closes
 - **AND** if it does not open, the attachment is downloaded
@@ -271,11 +271,13 @@ For both states the container SHALL pass:
 - **WHEN** the user opens the sidebar
 - **THEN** the panel renders sections derived from the current messages on that render
 
----
+#### Scenario: Blocked attachment does not start a fallback
+- **WHEN** a refused image appears in Generated or Uploaded files
+- **THEN** no Canvas, direct download or bulk download action is dispatched for it
 
 ### Requirement: Source link clicks are routed by URL and content type
 
-`ConversationSourcesPanelContainer` SHALL pass `handleSourceClick` as `onSourceClick` to the lib `ConversationSourcesPanel`, which forwards it to `SourcesSection`. `handleSourceClick` SHALL route each click as follows:
+`ConversationSourcesPanelContainer` SHALL pass `handleSourceClick` as `onSourceClick` to the lib `ConversationSourcesPanel`, which forwards it to `SourcesSection`. `handleSourceClick` SHALL apply the content image policy before dispatching an image source. Denial SHALL end handling without opening Canvas, downloading or opening a new tab. For permitted images and other sources it SHALL route each click as follows:
 
 1. **External non-previewable URL** — if the URL is not a DIAL file ID and does not pass the previewability test (see below), open `window.open(url, '_blank', 'noopener,noreferrer')` immediately and return.
 2. **PDF page reference** — if `parsePdfPageReference(url)` (from `@epam/ai-dial-quotations`) returns a non-`null` `page`, build a `DisplayAttachment` with `referenceUrl` set to the full source URL (including the `#page=N` fragment), `url` left undefined, and `contentType` `MIMEType.PDF`, then call `openAttachmentCanvas(attachment)`. `useOpenAttachmentCanvas` routes such an attachment through `resolveReferencePdfContent` (→ `referenceAttachmentToPdfCanvasContent`), so the PDF canvas receives `page` and a `selectedHighlightId` for that page, exactly as an inline reference-link preview does. If the canvas opens (`true`), close the sources sidebar. If it does not open (`false`): for a DIAL file ID, trigger a download of the fragment-free base file (`parsed.baseUrl`); otherwise open `window.open(url, '_blank', 'noopener,noreferrer')` with the original, fragment-bearing URL.
@@ -287,7 +289,9 @@ Both helpers below are defined in `libs/chat-hooks/src/files/source-content.ts` 
 
 **Content type resolution** — `resolveExternalSourceContentType(contentType, url)`:
 
-- Returns `contentType` unchanged if it already trustworthily identifies the source: it starts with `'image/'`, starts with `'audio/'`, equals `'application/pdf'`, or (ignoring parameters and case) equals one of the canonical DOCX/XLSX/PPTX/CSV MIME types in `OOXML_MIME_TYPE_BY_EXTENSION`.
+- Normalizes image MIME types by lowercasing and stripping parameters. Approved images receive a policy-resolved `previewUrl` for Canvas.
+- Returns `contentType` unchanged if it starts with `'audio/'`, equals `'application/pdf'`, or (ignoring parameters and case) equals one of the canonical DOCX/XLSX/PPTX/CSV MIME types in `OOXML_MIME_TYPE_BY_EXTENSION`.
+- Otherwise checks the decoded filename for JPG, JPEG, PNG, GIF, WebP, BMP or SVG and returns the canonical image type when matched, ignoring the query string and fragment.
 - Otherwise, extracts the last path segment of `url` (ignoring query string and fragment): if its lowercased extension after the last `.` is `'pdf'`, returns `'application/pdf'`; otherwise, if the extension is `docx`/`xlsx`/`pptx`/`csv`, returns that format's canonical MIME type from `OOXML_MIME_TYPE_BY_EXTENSION`. Either case **overrides** the reported `contentType`.
 - Otherwise returns `contentType` unchanged.
 
@@ -364,7 +368,7 @@ Image and audio content types, and an already-correct PDF or OOXML content type,
 
 #### Scenario: Image source opens in the canvas regardless of URL extension
 
-- **GIVEN** a `QuotationSource` with `contentType = 'image/png'` (or any `image/*` value)
+- **GIVEN** a permitted `QuotationSource` with `contentType = 'image/png'` (or any `image/*` value)
 - **WHEN** the user clicks the source link
 - **THEN** `openAttachmentCanvas` is called
 
@@ -380,7 +384,9 @@ Image and audio content types, and an already-correct PDF or OOXML content type,
 - **WHEN** the user clicks the source link
 - **THEN** the attachment download handler is invoked (not `window.open`)
 
----
+#### Scenario: Denied image source
+- **WHEN** an image source URL fails the app policy
+- **THEN** no preview, download or new tab opens even if the image has a document-like filename
 
 ### Requirement: `useConversationSources` derives Uploaded, Generated, and Sources lists from messages
 

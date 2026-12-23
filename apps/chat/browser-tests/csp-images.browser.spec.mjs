@@ -483,12 +483,12 @@ test(
         assert.ok(allowed.requests.includes('/chart-' + id + '.png'));
         assert.equal(
           await page.getByText('Bild blockiert', { exact: true }).count(),
-          3,
+          4,
         );
         assert.deepEqual(denied.requests, []);
         assert.deepEqual(ui.requests, []);
       }
-      assert.ok(localImages.some((url) => url.includes('files/download')));
+      assert.ok(localImages.some((url) => url.includes('path=local.png')));
       assert.ok(
         localImages.some((url) => url.includes('themes/assets/logo.png')),
       );
@@ -525,8 +525,9 @@ test(
       await page.getByLabel('Edit message').first().waitFor({ timeout: 5000 });
       assert.equal(
         await page.getByText('Bild blockiert', { exact: true }).count(),
-        3,
+        4,
       );
+      assert.ok(!localImages.some((url) => url.includes('missing-bucket.png')));
       assert.deepEqual(denied.requests, []);
       assert.deepEqual(ui.requests, []);
       await page.close();

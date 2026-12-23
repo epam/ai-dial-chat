@@ -18,10 +18,12 @@ Retain the v1 JSON property `ClientConfigDto.markdownImageAllowedOrigins`. Remov
 
 Keep `AppConfigContext` and `MarkdownImagePolicyHost` as the sole owners of client configuration and image policy. Add an app hook that consumes `useMarkdownImagePolicy` and memoizes the display resolvers from `apps/chat/src/utils/attachment-display-resolvers.ts`. Use the same result for message mapping, all stage levels and Sources. Refresh mapped attachments when the policy changes. This covers historical data and avoids changing the streaming protocol.
 
-1. Resolve a supported DIAL file or project ID through `resolveAttachmentDownloadUrl`. Reject unsupported folders or malformed IDs. Do not send arbitrary attachment strings through the theme icon resolver.
+1. Resolve a supported DIAL file or project ID through `resolveAttachmentDownloadUrl`. Reject unsupported folders or malformed IDs. The app checks for a non-empty bucket and path before building download and metadata URLs. Do not send arbitrary attachment strings through the theme icon resolver.
 2. Parse the final URL against the document location using browser URL semantics and the existing Markdown checks. Only allow HTTP(S) with a permitted first-party path or matching message origin. Treat invalid input as denied. Use the validated absolute URL for external images. Preserve the existing root-relative BFF paths generated for DIAL and project thumbnails after verifying their resolved URL. Serialize them as absolute URLs for grouped frames. Never trust a same-origin passthrough merely because CSP allows self.
 3. Accept local File previews and inline image bytes synthesized by the mapper on their own provenance. A remote DTO cannot supply a trusted blob or data URL by string. A denied URL takes precedence over any alternate field.
 4. Constrain the app callback to `string | null` so it cannot return `undefined`. Use an explicit `null` result for denied previews in the optional host resolver. Treat an unresolved result from the chat adapter as a denial too. Carry `isPreviewBlocked` on the display model without copying a source into `previewUrl`. The app always supplies this adapter. Preserve legacy behavior for library consumers without a policy. Keep raw metadata solely for identity and existing data contracts.
+
+Keep the reference MIME type in `DisplayAttachment.referenceContentType` so stage and Sources actions can recheck both URLs independently. A chart may cite an article. Only a reference with no primary URL may inherit the attachment type.
 
 ### Make denial terminal
 

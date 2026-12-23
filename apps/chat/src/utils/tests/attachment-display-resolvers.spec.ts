@@ -1,5 +1,6 @@
 import {
   AttachmentType,
+  messageAttachmentToDisplayAttachment,
   RequestStatus,
   type DisplayAttachment,
   type MessageAttachment,
@@ -110,6 +111,18 @@ describe('attachmentDisplayResolvers', () => {
       expect(resolve('files/a1b2c3/folder/', () => true)).toBeNull();
       expect(resolve('files/a1b2c3', () => true)).toBeNull();
     });
+
+    it('blocks an empty DIAL bucket without a raw or inline fallback', () => {
+      const attachment = messageAttachmentToDisplayAttachment(
+        { ...image('files//chart.png'), data: 'AAAA' },
+        createAttachmentDisplayResolvers(() => true),
+      );
+      expect(attachment.isPreviewBlocked).toBe(true);
+      expect(attachment.previewUrl).toBeUndefined();
+      expect(
+        resolveGroupedVisualizerUrl(attachment, () => true),
+      ).toBeUndefined();
+    });
   });
 });
 
@@ -127,6 +140,7 @@ describe('isBlockedImageSource and isCanvasImageUrlAllowed', () => {
   });
 
   it.each([
+    { type: 'image/png', reference_url: 'https://evil.example/id' },
     { reference_url: 'https://evil.example/chart%2EPNG?v=1' },
     {
       type: 'text/markdown',

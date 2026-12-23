@@ -102,7 +102,9 @@ export const isBlockedImageSource = (
     { url: candidate.url, type: candidate.type },
     {
       url: candidate.reference_url,
-      type: candidate.reference_type ?? candidate.type,
+      type:
+        candidate.reference_type ??
+        (candidate.url == null ? candidate.type : undefined),
     },
   ].some(
     ({ url, type }) =>
@@ -125,6 +127,7 @@ export const isRefusedAttachment = (
           : attachment.contentType,
       url: attachment.url,
       reference_url: attachment.referenceUrl,
+      reference_type: attachment.referenceContentType,
     },
     isImageAllowed,
   );
