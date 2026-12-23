@@ -19,6 +19,7 @@ import {
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { UsageSessionsSort } from '../types/usage-sessions-sort';
 import { UsageSessionsSource } from '../types/usage-sessions-source';
 import {
@@ -173,6 +174,16 @@ const adas = (recorded: RecordedRequest): FakeResponse => {
 
 const WEEK_NOW = new Date('2026-12-02T10:00:00.000Z');
 
+/* A cursor text with more JSON keys, as a client could forge one. */
+const withJson = (cursor: string, extra: Record<string, unknown>): string =>
+  Buffer.from(
+    JSON.stringify({
+      ...JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')),
+      ...extra,
+    }),
+    'utf8',
+  ).toString('base64url');
+
 /* A cursor of a `period=week` page in the default sort, read at WEEK_NOW. */
 const weekCursor = (overrides: Partial<UsageSessionsCursor> = {}): string =>
   encodeSessionsCursor({
@@ -185,6 +196,7 @@ const weekCursor = (overrides: Partial<UsageSessionsCursor> = {}): string =>
     source: UsageSessionsSource.Log,
     tokens: false,
     mcp: false,
+    modelCall: UsageSessionsModelCall.Full,
     key: '2026-12-01 09:00:00.000',
     id: 'previous-session',
     ...overrides,
@@ -369,6 +381,12 @@ describe('UserUsageSessionsController (integration)', () => {
       ['a cursor with other characters', 'abc.def'],
       ['a cursor that does not decode', 'abcdef'],
       ['a cursor over 8192 characters', 'a'.repeat(8193)],
+      [
+        'a rollup cursor that names a model-call rule',
+        withJson(weekCursor({ source: UsageSessionsSource.Rollup }), {
+          mc: 'priced',
+        }),
+      ],
     ])(
       'rejects %s with the malformed-cursor message and calls no upstream',
       async (_label, cursor) => {
@@ -472,6 +490,35 @@ describe('UserUsageSessionsController (integration)', () => {
         QUERY_PATH,
       ]);
     });
+  });
+
+  /*
+   * A first page whose schema hid `budget_outcome` names the narrowed rule in
+   * its cursor, and the later page sends the same rule
+   * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D3).
+   */
+  it('sends the narrowed model-call rule of the cursor in a later page, in one call', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(WEEK_NOW);
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    await request(app.getHttpServer())
+      .get(
+        `${SESSIONS_PATH}?period=week&cursor=${weekCursor({ modelCall: UsageSessionsModelCall.Priced })}`,
+      )
+      .expect(200);
+
+    expect(analytics.requests).toHaveLength(1);
+    const [page] = analytics.requests;
+    const filter = JSON.stringify((page.body as { filter: unknown }).filter);
+    expect(filter).toContain(
+      '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]},' +
+        '{"op":"ne","args":[{"type":"field","name":"deployment_price"},{"type":"value","value_type":"null","value":null}]},',
+    );
+    for (const column of ['success', 'event_kind', 'budget_outcome']) {
+      expect(filter).not.toContain(`"name":"${column}"`);
+    }
   });
 
   it('rejects a request without a session with 401 and calls no upstream', async () => {
@@ -670,6 +717,45 @@ describe('UserUsageSessionsController (integration)', () => {
     });
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(analytics.requests).toEqual([]);
+  });
+
+  /*
+   * An allowlist written before the model-call rule hides `success`: the
+   * sessions are still listed, counted by a narrower rule
+   * (openspec/changes/archive/2026-12-22-degrade-sessions-without-model-call-columns/design.md, D1).
+   */
+  it('returns the week sessions when the schema hides success, sending no query that names it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(WEEK_NOW);
+    analytics.setHandler((recorded) =>
+      recorded.path === SCHEMA_PATH
+        ? ok({
+            fields: (
+              SCHEMA.body as { fields: { name: string }[] }
+            ).fields.filter(({ name }) => name !== 'success'),
+          })
+        : adas(recorded),
+    );
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week`)
+      .expect(200);
+
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.body).toMatchObject({
+      available: true,
+      totals: { sessions: 1, turns: 5, requests: 7, spend: 0.071201 },
+      sessions: [{ id: '019ad3c1-7e2f-7b40-9a61-3c5d8e9f0a1b' }],
+    });
+    const queries = analytics.requests.filter(
+      (recorded) => recorded.path === QUERY_PATH,
+    );
+    expect(queries).toHaveLength(4);
+    for (const recorded of queries) {
+      expect(JSON.stringify(recorded.body)).not.toContain('"name":"success"');
+    }
   });
 
   it('answers sessions_unsupported with no-store when ADAS has no session columns', async () => {

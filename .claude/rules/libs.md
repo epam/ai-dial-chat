@@ -40,7 +40,7 @@ Every lib under `libs/` must have a `README.md` at its root. Its shape (H1 = pac
 
 ## No i18n inside libs
 
-**Never** use `useTranslation` or `t()` from `react-i18next` in `libs/`. Every user-visible string — visible text, `aria-label`, `title`, `placeholder` and `alt` — comes from a field of the component's `*Labels` prop (`{ComponentName}Labels`), each field with an English default; never a loose string prop such as `ariaLabel`. i18n is the responsibility of the consuming app, which fills each field with `t()` (the `i18n-strings` skill audits both sides).
+**Never** use `useTranslation` or `t()` from `react-i18next` in `libs/`. Every user-visible string — visible text, `aria-label`, `title`, `placeholder` and `alt` — comes from a field of the component's `*Labels` prop (`{ComponentName}Labels`), each field with an English default; never a loose string prop such as `ariaLabel`. i18n is the responsibility of the consuming app, which fills each field with `t()` (`npm run validate:i18n` checks both sides).
 
 ## Component syntax
 

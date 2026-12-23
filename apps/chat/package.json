@@ -28,6 +28,8 @@
       "lint": {
         "dependsOn": [
           "typecheck",
+          "validate-i18n-test",
+          "validate-i18n",
           "validate-kit-typography-test",
           "validate-kit-typography"
         ]
@@ -37,6 +39,46 @@
         "options": {
           "cwd": "apps/chat",
           "command": "node --test browser-tests/toolset-oauth-popup.browser.spec.mjs"
+        }
+      },
+      "validate-i18n": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-i18n.mjs",
+          "{workspaceRoot}/scripts/validate-i18n-labels.mjs",
+          "{workspaceRoot}/scripts/i18n.allow.json",
+          "{workspaceRoot}/apps/chat/src/**/*",
+          "{workspaceRoot}/apps/chat/tsconfig*.json",
+          "{workspaceRoot}/libs/*/src/**/*",
+          "{workspaceRoot}/tsconfig.base.json",
+          {
+            "externalDependencies": [
+              "typescript"
+            ]
+          }
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node scripts/validate-i18n.mjs --check"
+        }
+      },
+      "validate-i18n-test": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-i18n.mjs",
+          "{workspaceRoot}/scripts/validate-i18n-labels.mjs",
+          "{workspaceRoot}/scripts/validate-i18n.spec.mjs",
+          {
+            "externalDependencies": [
+              "typescript"
+            ]
+          }
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node --test scripts/validate-i18n.spec.mjs"
         }
       },
       "validate-kit-typography": {

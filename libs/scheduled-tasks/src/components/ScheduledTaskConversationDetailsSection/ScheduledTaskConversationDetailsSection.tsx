@@ -129,8 +129,10 @@ export const ScheduledTaskConversationDetailsSection: FC<
   const canRetry =
     state === ScheduledTaskConversationDetailsState.Error && onRetry != null;
 
-  /* The status region stays mounted in every state, so a fetch that fails
-     while the section is open is announced; only its text changes. */
+  /*
+   * The status region stays mounted in every state, so a fetch that fails
+   * while the section is open is announced; only its text changes.
+   */
   const content = (
     <>
       <LiveRegion

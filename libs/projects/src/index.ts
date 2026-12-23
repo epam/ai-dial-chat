@@ -1,5 +1,7 @@
-/* The New project form is a composed surface: the published stylesheet
- * includes the structural styles of its builder-form dependency. */
+/*
+ * The New project form is a composed surface: the published stylesheet
+ * includes the structural styles of its builder-form dependency.
+ */
 import '@epam/ai-dial-builder-form/styles.css';
 
 export { Projects } from './components/Projects/Projects';

@@ -152,7 +152,7 @@ export const UserConfigProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       guard.isCancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads per user; a new `t` or notifier must not refetch
   }, [userSub]);
 
   const setPinnedConversation = useCallback(

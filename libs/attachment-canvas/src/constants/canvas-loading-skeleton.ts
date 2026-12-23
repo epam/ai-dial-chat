@@ -1,7 +1,9 @@
-/* Plain values, not kit re-exports: this module is evaluated on import of the
+/*
+ * Plain values, not kit re-exports: this module is evaluated on import of the
  * lib barrel, where hosts and specs may replace `@epam/ai-dial-ui-kit` with a
  * partial mock. Bar widths come from the kit's `SKELETON_BAR_WIDTHS` at render
- * time. */
+ * time.
+ */
 
 /** Number of paragraphs the PDF skeleton draws under its title. */
 export const PDF_SKELETON_PARAGRAPH_COUNT = 2;

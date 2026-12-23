@@ -406,10 +406,12 @@ describe('CookieSessionStrategy', () => {
   it.each(['session', 'refresh token'])(
     'renews before the %s deadline even when the access token is still fresh',
     async (deadline) => {
-      /* Fake timers pin the clock: the cookie maxAge is computed from
-         `session_exp - now`, and on the real clock a tick into the next
-         epoch second between this test's `now` and the strategy's own
-         clock read shortens maxAge by a full 1000ms (2591999000). */
+      /*
+       * Fake timers pin the clock: the cookie maxAge is computed from
+       * `session_exp - now`, and on the real clock a tick into the next
+       * epoch second between this test's `now` and the strategy's own
+       * clock read shortens maxAge by a full 1000ms (2591999000).
+       */
       vi.useFakeTimers();
       const now = Math.floor(Date.now() / 1000);
       const payload = makePayload({
@@ -662,8 +664,10 @@ describe('CookieSessionStrategy', () => {
 
       expect(resA.cookie).toHaveBeenCalled();
 
-      // Pod B: same stale payload/cookie, but the IdP has already consumed
-      // this refresh token via Pod A — it rejects with invalid_grant.
+      /*
+       * Pod B: same stale payload/cookie, but the IdP has already consumed
+       * this refresh token via Pod A — it rejects with invalid_grant.
+       */
       const podBClient = {
         refresh: vi.fn().mockRejectedValue({ error: 'invalid_grant' }),
       };

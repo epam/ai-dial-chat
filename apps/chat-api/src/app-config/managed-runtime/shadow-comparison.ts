@@ -73,9 +73,11 @@ const normalizedClientValue = (
   return canonicalJson(config);
 };
 
-/* The account menu lists are merged into the environment's customVariables, so
+/*
+ * The account menu lists are merged into the environment's customVariables, so
  * they are compared on top of it: a list the environment already holds wins,
- * and the snapshot then changes nothing. */
+ * and the snapshot then changes nothing.
+ */
 const compareAccountMenuKey = (
   key: string,
   defaultValue: unknown,

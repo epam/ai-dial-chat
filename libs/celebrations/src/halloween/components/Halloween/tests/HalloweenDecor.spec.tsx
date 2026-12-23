@@ -34,8 +34,10 @@ const queryDrawings = () =>
   // eslint-disable-next-line testing-library/no-node-access
   document.body.querySelectorAll('svg');
 
-/* The spider carries its displacement as an inline transform, so the
-   element that has one is exactly the corner spider. */
+/*
+ * The spider carries its displacement as an inline transform, so the
+ * element that has one is exactly the corner spider.
+ */
 const queryCornerSpiders = () =>
   // eslint-disable-next-line testing-library/no-node-access
   document.body.querySelectorAll<HTMLElement>('span[style*="translate3d"]');
@@ -59,9 +61,11 @@ const perch = (spider: HTMLElement, x: number, y: number) => {
   });
 };
 
-/* Built by hand rather than with `fireEvent.pointerMove`: jsdom has no
-   `PointerEvent`, and the fallback it substitutes drops `clientX`/`clientY`,
-   which is the whole payload here. */
+/*
+ * Built by hand rather than with `fireEvent.pointerMove`: jsdom has no
+ * `PointerEvent`, and the fallback it substitutes drops `clientX`/`clientY`,
+ * which is the whole payload here.
+ */
 /** The horizontal displacement out of the spider's inline transform. */
 const readOffsetX = (spider: HTMLElement) =>
   Number.parseFloat(
@@ -125,10 +129,12 @@ describe('HalloweenDecor', () => {
   it('never flips the spider, so it flees in screen coordinates', () => {
     render(<HalloweenDecor onActivate={onActivate} />);
 
-    /* The webs are mirrored to face their corner. A mirror on the corner
-       itself would take the spider with it and invert its inline transform —
-       it would then run towards the pointer and jam against its leash, which
-       is exactly the bug this pins down. */
+    /*
+     * The webs are mirrored to face their corner. A mirror on the corner
+     * itself would take the spider with it and invert its inline transform —
+     * it would then run towards the pointer and jam against its leash, which
+     * is exactly the bug this pins down.
+     */
     queryCornerSpiders().forEach((spider) =>
       // eslint-disable-next-line testing-library/no-node-access
       expect(spider.closest('[class*="scale-x-"]')).toBeNull(),
@@ -141,8 +147,10 @@ describe('HalloweenDecor', () => {
     perch(spider, 900, 100);
     fireEvent(window, new Event('resize'));
 
-    /* A pointer to its left must push it right, even though its web is
-       mirrored to face the corner. */
+    /*
+     * A pointer to its left must push it right, even though its web is
+     * mirrored to face the corner.
+     */
     movePointer(860, 100);
     await waitFor(() => expect(readOffsetX(spider)).toBeGreaterThan(0));
   });
@@ -312,8 +320,10 @@ describe('HalloweenDecor', () => {
 
       stayQuiet(HALLOWEEN_SPIDER_WRAP_IDLE_MS + 5000);
 
-      /* Spider, thread, every strand, the cocoon, the silk and the pumpkin
-         all share the story's clock. */
+      /*
+       * Spider, thread, every strand, the cocoon, the silk and the pumpkin
+       * all share the story's clock.
+       */
       expect(storyAnimations()).toHaveLength(
         HALLOWEEN_PUMPKIN_SILK.strands.length + 5,
       );

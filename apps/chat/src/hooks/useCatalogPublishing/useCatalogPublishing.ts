@@ -320,11 +320,15 @@ export const useCatalogPublishing = ({
       const trimmedAuthor = author.trim();
       await publishCatalogEntity(entityType, item.id, {
         ...body,
-        /* Omitted rather than sent empty, so the backend's own session-derived
-           fallback applies instead of an empty "Hosted by". */
+        /*
+         * Omitted rather than sent empty, so the backend's own session-derived
+         * fallback applies instead of an empty "Hosted by".
+         */
         ...(trimmedAuthor ? { author: trimmedAuthor } : {}),
-        /* Omitted rather than sent as `false`, so a publish without shared
-           access sends exactly the request it sent before this field. */
+        /*
+         * Omitted rather than sent as `false`, so a publish without shared
+         * access sends exactly the request it sent before this field.
+         */
         ...(publishCredentials ? { publishCredentials: true } : {}),
         /* Omitted when undefined, so the folder keeps the rules DIAL Core already stores. */
         ...(rules ? { rules: rules.map(toPublishRuleDto) } : {}),
@@ -381,8 +385,10 @@ export const useCatalogPublishing = ({
       try {
         ({ outcome } = await unpublishCatalogEntity(entityType, item.id, body));
       } catch (error) {
-        /* Notified here, then rethrown so the panel's own rejection path runs
-         * — matching `handlePublish`, which lets the error reach the lib. */
+        /*
+         * Notified here, then rethrown so the panel's own rejection path runs
+         * — matching `handlePublish`, which lets the error reach the lib.
+         */
         showPublishError(error, EntityOperation.UnpublishRequested);
         throw error;
       }

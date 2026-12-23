@@ -443,13 +443,11 @@ describe('ConversationPanelView draft markers', () => {
               href: '/projects/chat',
             },
           ],
-          hasMore: true,
           isExpanded: true,
         },
       ],
       onSelectProject: vi.fn(),
       onSelectConversation: vi.fn(),
-      onSeeAll: vi.fn(),
     };
     const { result: writer } = renderHook(() => useConversationDraftStore());
     render(
@@ -476,13 +474,11 @@ describe('ConversationPanelView draft markers', () => {
           id: 'projects/bucket/project',
           name: 'Project',
           conversations: [projectChat],
-          hasMore: false,
           isExpanded: true,
         },
       ],
       onSelectProject: vi.fn(),
       onSelectConversation: vi.fn(),
-      onSeeAll: vi.fn(),
     };
     const { result: writer } = renderHook(() => useConversationDraftStore());
     writer.current?.write(projectChat.id, draft);

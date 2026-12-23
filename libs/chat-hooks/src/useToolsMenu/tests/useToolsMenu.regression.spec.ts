@@ -123,9 +123,11 @@ describe('regression: every review-round bug must stay fixed', () => {
         selectedDeploymentConfiguration: schemaY(false),
       }),
     );
-    /* With the context contract (null on switch) this is unreachable; with a
+    /*
+     * With the context contract (null on switch) this is unreachable; with a
      * bad host the derived hook still reseeds because defaults come from the
-     * current schema object. */
+     * current schema object.
+     */
     expect(result.current.toolConfigurationValue).toEqual({
       deep_research: false,
     });

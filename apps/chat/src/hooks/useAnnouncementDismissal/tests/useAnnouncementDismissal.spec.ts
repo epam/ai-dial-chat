@@ -229,8 +229,10 @@ describe('useAnnouncementDismissal', () => {
   });
 
   it('honours a dismissal recorded before the popover list joined the signature', () => {
-    /* What a pre-upgrade build wrote for a deployment with no popover entries:
-       the title/description pair, no `items` key. */
+    /*
+     * What a pre-upgrade build wrote for a deployment with no popover entries:
+     * the title/description pair, no `items` key.
+     */
     localStorage.setItem(
       StorageKey.TextOfClosedAnnouncement,
       JSON.stringify(JSON.stringify({ title: 'Welcome', description: '' })),
@@ -244,8 +246,10 @@ describe('useAnnouncementDismissal', () => {
   });
 
   it('ignores the popover list for a legacy-only announcement', () => {
-    /* The legacy layout renders no pill, so its entries are not content the
-       user saw and must not disturb a pre-structured dismissal. */
+    /*
+     * The legacy layout renders no pill, so its entries are not content the
+     * user saw and must not disturb a pre-structured dismissal.
+     */
     localStorage.setItem(
       StorageKey.TextOfClosedAnnouncement,
       JSON.stringify(LEGACY_MESSAGE),

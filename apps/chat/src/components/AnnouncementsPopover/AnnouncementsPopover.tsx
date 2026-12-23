@@ -28,12 +28,14 @@ const AnnouncementsPopover: FC<Props> = ({ announcements }) => {
   }
 
   const renderOverlay = () => (
-    /* tabIndex makes the region focusable so a keyboard-only user can reach the
+    /*
+     * tabIndex makes the region focusable so a keyboard-only user can reach the
      * scroll container and page through rows with the arrow keys. Rows are not
      * guaranteed to contain a link, so tabbing between links is not a
      * sufficient way to scroll the list. Being the first tabbable element in
      * the overlay, it is also where the Dropdown's click-open focus lands, so
-     * the whole list sits one step ahead in the reading order. */
+     * the whole list sits one step ahead in the reading order.
+     */
     <section
       aria-label={t(AnnouncementsPopoverI18nKeys.ListAriaLabel)}
       className="max-w-[420px]"
@@ -96,17 +98,21 @@ const AnnouncementsPopover: FC<Props> = ({ announcements }) => {
         placement="bottom-end"
         matchReferenceWidth={false}
         maxDropdownHeight={MAX_POPOVER_HEIGHT}
-        /* `maxDropdownHeight` only caps the floating panel — the ui-kit's 2.0
+        /*
+         * `maxDropdownHeight` only caps the floating panel — the ui-kit's 2.0
          * Dropdown leaves that panel's overflow at the default, so without this
          * every row past the cap renders outside the panel, on top of the page.
          * The class has to land on the floating overlay itself, because that is
          * the element carrying the max height, and `listClassName` is the prop
-         * that targets it. */
+         * that targets it.
+         */
         listClassName="overflow-y-auto"
-        /* The panel is a named region of announcements, not a menu of actions:
+        /*
+         * The panel is a named region of announcements, not a menu of actions:
          * a role-less overlay keeps the section's own region semantics and lets
          * Tab move between row links. The Dropdown still sets aria-expanded and
-         * aria-controls on the pill, and returns focus to it on Escape. */
+         * aria-controls on the pill, and returns focus to it on Escape.
+         */
         overlayRole={DropdownOverlayRole.None}
         renderOverlay={renderOverlay}
       >

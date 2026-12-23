@@ -51,8 +51,10 @@ export const matchSkillMentions = (
         return;
       }
 
-      /* `token` matched as a prefix of a longer word — keep searching forward
-       * for a real, word-boundary-terminated occurrence. */
+      /*
+       * `token` matched as a prefix of a longer word — keep searching forward
+       * for a real, word-boundary-terminated occurrence.
+       */
       searchFrom = foundAt + 1;
     }
   });

@@ -392,8 +392,10 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
   NotificationVariant: { Success: 'success', Error: 'error' },
   NotificationType: { Toast: 'toast', SectionMessage: 'section-message' },
-  /* The real error-variant Notification is an assertive live region; the
-   * mock keeps the same role so banner-presence queries work unchanged. */
+  /*
+   * The real error-variant Notification is an assertive live region; the
+   * mock keeps the same role so banner-presence queries work unchanged.
+   */
   Notification: ({ message }: { message?: ReactNode }) => (
     <div role="alert">{message}</div>
   ),
@@ -841,8 +843,10 @@ describe('ScheduledTaskDetailPage', () => {
       });
       renderLoadedTask();
 
-      /* Awaiting the Delete action proves the task loaded — only then is
-       * the Edit absence meaningful (an unloaded task renders neither). */
+      /*
+       * Awaiting the Delete action proves the task loaded — only then is
+       * the Edit absence meaningful (an unloaded task renders neither).
+       */
       expect(
         await screen.findByRole('button', { name: 'buttons.delete' }),
       ).toBeTruthy();
@@ -888,8 +892,10 @@ describe('ScheduledTaskDetailPage', () => {
       });
       renderDetailPage();
 
-      /* The limited-access banner is a list-page surface only: the detail
-       * route's banner behaviour is unchanged by the consent state. */
+      /*
+       * The limited-access banner is a list-page surface only: the detail
+       * route's banner behaviour is unchanged by the consent state.
+       */
       expect(
         screen.queryByText('scheduledTasks.limitedAccessBanner.title'),
       ).toBeNull();
@@ -945,8 +951,10 @@ describe('ScheduledTaskDetailPage', () => {
         name: 'scheduledTasks.detail.activeStatusLabel',
       });
       expect(activeSwitch).toHaveProperty('disabled', true);
-      /* Limited access disables the switch on its own — no reason label
-       * renders beside the disabled control. */
+      /*
+       * Limited access disables the switch on its own — no reason label
+       * renders beside the disabled control.
+       */
       expect(screen.queryByText(/^disabledReason:/)).toBeNull();
       expect(
         screen.queryByRole('button', {
@@ -2637,7 +2645,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('renders no Budget row while the scheduled-task budgets feature is off', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ budget: 'ORG/personal' });
+      loadTask({ dial: { budget: 'ORG/personal' } });
       useFeatureFlagMock.mockImplementation(
         (key?: string) => key !== 'scheduledTaskBudgetsEnabled',
       );
@@ -2652,7 +2660,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
           tasksDefaultBudget: 'PRJ/team-a',
         }),
       );
-      loadTask({ budget: null });
+      loadTask({ dial: { budget: null } });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toMatchObject({
@@ -2666,7 +2674,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('reads Default alone when the task follows Default', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ budget: null });
+      loadTask({ dial: { budget: null } });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toEqual({
@@ -2677,7 +2685,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('shows an explicit held budget with a tinted icon and its cost object', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ budget: 'ORG/personal' });
+      loadTask({ dial: { budget: 'ORG/personal' } });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toMatchObject({
@@ -2689,14 +2697,14 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('shows an explicit budget the user no longer holds as its raw id only', async () => {
       holdBudgets([personal, teamA]);
-      loadTask({ budget: 'PRJ/old' });
+      loadTask({ dial: { budget: 'PRJ/old' } });
       await screen.findByText('displayName:Daily summary');
 
       expect(readBudget()).toEqual({ title: 'PRJ/old' });
     });
 
     it('passes no budget when the user holds none', async () => {
-      loadTask({ budget: 'ORG/personal' });
+      loadTask({ dial: { budget: 'ORG/personal' } });
       await screen.findByText('displayName:Daily summary');
 
       expect(screen.getByText('budget:null')).toBeTruthy();
@@ -2712,7 +2720,7 @@ describe('ScheduledTaskDetailPage — completed state', () => {
 
     it('passes the translated field label to the view', async () => {
       holdBudgets([personal]);
-      loadTask({ budget: 'ORG/personal' });
+      loadTask({ dial: { budget: 'ORG/personal' } });
 
       expect(
         await screen.findByText(

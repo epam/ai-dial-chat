@@ -126,8 +126,10 @@ const renderForm = (overrides: Partial<FormProps> = {}) => {
   return { ...utils, props };
 };
 
-/* The header and the mobile footer both render the action pair; CSS shows
- * one at a time, so tests act on the first. */
+/*
+ * The header and the mobile footer both render the action pair; CSS shows
+ * one at a time, so tests act on the first.
+ */
 const getCreateButton = () =>
   screen.getAllByRole('button', { name: 'Create' })[0];
 

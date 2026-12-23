@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import {
   BasicI18nKeys,
+  CatalogI18nKeys,
   PublishAccessRulesI18nKeys,
   PublishI18nKeys,
 } from '../../constants/translation-keys';
@@ -17,6 +18,7 @@ import {
   getPublishDependenciesEntityKey,
   getPublishDependenciesLabels,
   getPublishFolderLabel,
+  getPublishPanelCommonLabels,
   getUnpublishedNotification,
 } from '../publish';
 
@@ -83,6 +85,19 @@ describe('getPublishFolderLabel', () => {
   });
 });
 
+describe('getPublishPanelCommonLabels', () => {
+  it('translates the folder search and its empty state', () => {
+    const labels = getPublishPanelCommonLabels(t);
+
+    expect(labels.searchPlaceholder).toBe(
+      CatalogI18nKeys.PublishFolderSearchPlaceholder,
+    );
+    expect(labels.folderEmptyStateLabel).toBe(
+      CatalogI18nKeys.PublishFolderEmptyState,
+    );
+  });
+});
+
 describe('getPublishDependenciesLabels', () => {
   const ENTITY_NOUNS: Record<string, string> = {
     [PublishI18nKeys.DependenciesEntityConversation]: 'conversation',
@@ -113,6 +128,15 @@ describe('getPublishDependenciesLabels', () => {
     expect(labels.description).toBe(
       `${PublishI18nKeys.DependenciesDescription}:conversation`,
     );
+  });
+
+  it('translates the loading announcement', () => {
+    const labels = getPublishDependenciesLabels(
+      echoT,
+      PublishI18nKeys.DependenciesEntityConversation,
+    );
+
+    expect(labels.loadingLabel).toBe(PublishI18nKeys.DependenciesLoading);
   });
 
   it('translates a label for every kind of dependency', () => {

@@ -96,8 +96,10 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
     ariaLabel,
   } = resolvedTitles;
 
-  /* A search or a topic filter narrowed the tab to nothing, so the empty
-   * state explains how to widen it; otherwise the tab itself is empty. */
+  /*
+   * A search or a topic filter narrowed the tab to nothing, so the empty
+   * state explains how to widen it; otherwise the tab itself is empty.
+   */
   const isNarrowed = query !== '' || filters.size > 0;
   const emptyTitle = isNarrowed
     ? noResultsTitle(query, activeTab)
@@ -105,8 +107,10 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
   const emptyDescription = isNarrowed
     ? noResultsDescription
     : resolveEmptyDescription(activeTab);
-  /* Keyed on the strings, not `detailsTexts`, which hosts often pass inline;
-   * a fresh object here would invalidate every virtual grid row. */
+  /*
+   * Keyed on the strings, not `detailsTexts`, which hosts often pass inline;
+   * a fresh object here would invalidate every virtual grid row.
+   */
   const {
     copyCodeAriaLabel,
     copiedCodeStatusLabel,
@@ -168,8 +172,10 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
         folderSelection,
       })
     : undefined;
-  /* A tab missing from `createMenuByTab` has no personal entities at all
-     (models), so it keeps the default empty state. */
+  /*
+   * A tab missing from `createMenuByTab` has no personal entities at all
+   * (models), so it keeps the default empty state.
+   */
   const isPersonalEmptyStateVisible =
     isResultSetEmpty &&
     folderSelection.root === CatalogFolderRootKind.Personal &&
@@ -178,8 +184,10 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
     (createMenuByTab == null ||
       createMenuByTab[activeTab as CatalogEntityType] != null);
 
-  /* The empty state creates only the active tab's type; without a per-tab
-     menu it falls back to the header's full menu. */
+  /*
+   * The empty state creates only the active tab's type; without a per-tab
+   * menu it falls back to the header's full menu.
+   */
   const tabCreateButton = createMenuByTab
     ? getTabCreateButtonConfig(createMenuByTab[activeTab as CatalogEntityType])
     : createButtonProps;
@@ -188,13 +196,17 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
       ? { ...createButtonProps, ...tabCreateButton }
       : undefined;
 
-  /* Until the results are known the slot keeps the grid's width cap, so the
-     skeleton and the results it crossfades into share one box. */
+  /*
+   * Until the results are known the slot keeps the grid's width cap, so the
+   * skeleton and the results it crossfades into share one box.
+   */
   const isResultsSlotCapped = items.length > 0 || !browseLoading.showContent;
 
-  /* The results slot holds the skeleton and the results. It is
-     `relative` and unpadded, so the leaving skeleton is laid exactly
-     over the results it crossfades into; each carries the padding. */
+  /*
+   * The results slot holds the skeleton and the results. It is
+   * `relative` and unpadded, so the leaving skeleton is laid exactly
+   * over the results it crossfades into; each carries the padding.
+   */
   return (
     <div
       className={mergeClasses(
@@ -259,11 +271,13 @@ export const CatalogResults: FC<CatalogResultsProps> = ({
               </div>
 
               {listMountState !== ListMountState.Unmounted && (
-                /* The first preparation needs real width for ag-grid's
-                   layout, but must not add height to the card view. Shown,
-                   the box takes the height left in the scroll body, since
-                   the grid scrolls its own rows; the floor keeps a short
-                   viewport usable, the scroll body scrolling first. */
+                /*
+                 * The first preparation needs real width for ag-grid's
+                 * layout, but must not add height to the card view. Shown,
+                 * the box takes the height left in the scroll body, since
+                 * the grid scrolls its own rows; the floor keeps a short
+                 * viewport usable, the scroll body scrolling first.
+                 */
                 <div
                   inert={viewMode !== CatalogViewMode.Cards}
                   className={mergeClasses(

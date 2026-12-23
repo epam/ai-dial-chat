@@ -45,14 +45,18 @@ interface ProjectConversationRow extends NestedRowPosition {
   projectId: string;
 }
 
-/** The See all row closing a pinned project's nested rows. */
-interface ProjectSeeAllRow extends NestedRowPosition {
+/** The Show more / Show less footer closing a pinned project's nested rows. */
+interface ProjectFooterRow extends NestedRowPosition {
   /** Row discriminant. */
-  kind: VirtualRowKind.ProjectSeeAll;
-  /** The project whose chats the row opens. */
-  project: PinnedProjectGroup;
-  /** Id of the project, the same as `project.id`. */
+  kind: VirtualRowKind.ProjectFooter;
+  /** Id of the project whose preview the footer controls. */
   projectId: string;
+  /** Whether the preview limit applies now. */
+  isLimited: boolean;
+  /** Whether the last shown chat fades into the panel background. */
+  isFaded: boolean;
+  /** Toggles the host-owned preview limit. */
+  onToggle: () => void;
 }
 
 /** The placeholder rows holding the pinned projects' place while their trees first load. */
@@ -85,7 +89,7 @@ export type VirtualRow =
   | ConversationItemRow
   | ProjectRow
   | ProjectConversationRow
-  | ProjectSeeAllRow
+  | ProjectFooterRow
   | ProjectPlaceholderRow
   | GroupFooterRow;
 
@@ -138,8 +142,6 @@ export interface RowRendererData {
   onSelectProject: (projectId: string) => void;
   /** Called with the conversation `id` when a row nested under a project is activated. */
   onSelectProjectConversation: (id: string) => void;
-  /** Called with the project `id` when a See all row is activated. */
-  onSeeAll: (projectId: string) => void;
   /** Called with the project `id` and the state the chevron asks for when a project row's chevron is activated. */
   onToggleProject?: (projectId: string, isExpanded: boolean) => void;
   /** Builds the ⋮ actions of a project row. */
@@ -153,10 +155,6 @@ export interface RowRendererData {
   showMoreLabel?: string;
   /** Text of the group footer button while the group shows every chat. */
   showLessLabel?: string;
-  /** Visible text of a See all row. */
-  seeAllLabel?: string;
-  /** Builds the accessible name of a See all row from the project name. */
-  seeAllAriaLabel?: (name: string) => string;
   /** Accessible name of the chevron of a collapsed project. */
   expandProjectLabel?: string;
   /** Accessible name of the chevron of an expanded project. */

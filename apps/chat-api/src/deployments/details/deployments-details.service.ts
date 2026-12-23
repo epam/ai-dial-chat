@@ -442,9 +442,11 @@ export class DeploymentsDetailsService {
     );
     const rawRecord = raw as unknown as Record<string, unknown>;
 
-    /* For applications with an `applications/{bucket}/{path}` ID, fetch the
+    /*
+     * For applications with an `applications/{bucket}/{path}` ID, fetch the
      * full config via getCustomApplication for endpoint and stored properties.
-     * getApplication is list-shaped and may omit or return empty properties. */
+     * getApplication is list-shaped and may omit or return empty properties.
+     */
     let customAppRaw: Record<string, unknown> | undefined;
     const appResource = parseDialApplicationResource(deployment);
     if (appResource != null) {
@@ -467,13 +469,15 @@ export class DeploymentsDetailsService {
           customAppRaw?.application_properties,
           raw.application_properties,
         ),
-        /* The Custom App editor's Features textarea reads/writes the
+        /*
+         * The Custom App editor's Features textarea reads/writes the
          * top-level DIAL Core `features` JSON (via updateApplication's
          * `features` field) — distinct from application_properties.features,
          * a schema-specific key some applications (e.g. Quick Apps) store as
          * part of their own config. DIAL Core expands stored features with
          * all defaults, so the user may see more keys than they originally
-         * entered — this is the most accurate representation available. */
+         * entered — this is the most accurate representation available.
+         */
         customAppFeatures: isRecord(customAppRaw?.features)
           ? customAppRaw.features
           : undefined,
@@ -713,9 +717,11 @@ export class DeploymentsDetailsService {
       );
       return result.data as unknown as UserLimitStatsResponseDto;
     } catch (err) {
-      /* mapDialHttpStatus above throws on a non-2xx DIAL Core response, so it
+      /*
+       * mapDialHttpStatus above throws on a non-2xx DIAL Core response, so it
        * lands here too — only a non-HttpException means no response was
-       * actually received (network error, timeout, unexpected throw). */
+       * actually received (network error, timeout, unexpected throw).
+       */
       if (err instanceof HttpException) {
         this.logger.debug(
           `get user limits: re-throwing mapped DIAL Core error: ${describeErrorForLog(err)}`,

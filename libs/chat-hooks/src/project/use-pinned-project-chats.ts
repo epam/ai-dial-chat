@@ -9,11 +9,11 @@ import { applyViewedMark, type ViewedMarks } from './project-viewed-marks';
 import { runProjectWatch } from './project-watch-stream';
 import type { ProjectsApiClient } from './projects-api-client';
 
-/** Most chats listed under one pinned project. */
-export const PINNED_PROJECT_CHATS_LIMIT = 10;
-
 /* Most project ids one watch subscribes to; the same bound the BFF enforces. */
 const PROJECTS_WATCH_MAX_IDS = 1000;
+/* The same request batch used by the project's full Chats list. */
+const TITLES_BATCH_SIZE = 100;
+const DEFAULT_TITLE_PREVIEW_LIMIT = 10;
 
 /* Delays before each retry of a first load that failed with anything but a `404`. */
 const LOAD_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
@@ -27,8 +27,12 @@ export interface PinnedProjectChatsOptions {
   enabled: boolean;
   /** The project no longer exists (a watch `DELETE`, or `404` on a read). Called at most once per id. */
   onProjectDeleted: (projectId: string) => void;
-  /** Id of the chat the host has open. When it is not among the newest chats of its project, it takes the last slot of that project's list, so the list never exceeds `PINNED_PROJECT_CHATS_LIMIT`. */
+  /** Number of initial chats whose pending titles are resolved. Defaults to 10. */
+  titlePreviewLimit?: number;
+  /** The open chat also has its pending title resolved, wherever it sits. */
   activeConversationId?: string;
+  /** Projects whose full titles the host requests after expanding their previews. Defaults to `[]`. */
+  expandedProjectIds?: readonly string[];
 }
 
 /** A chat listed under a pinned project. */
@@ -41,14 +45,12 @@ export interface PinnedProjectChat {
   isUnread?: boolean;
 }
 
-/** A loaded pinned project and its newest chats. */
+/** A loaded pinned project and its full chat snapshot. */
 export interface PinnedProjectChats {
   /** The project's details as last read; `canEdit`, `canManage`, `contentVersion` and `conversationCount` feed the host's actions. */
   project: ProjectDetailsDto;
-  /** At most `PINNED_PROJECT_CHATS_LIMIT` chats, newest first; an open chat past the newest ones replaces the last of them and comes last. */
+  /** Every listed chat, newest first, with its resolved title or file-name fallback. */
   chats: PinnedProjectChat[];
-  /** The project has more chats than `chats` holds. */
-  hasMore: boolean;
 }
 
 /** What `usePinnedProjectChats` returns. */
@@ -75,16 +77,21 @@ interface PinnedProjectsState {
 /* A project as read, before the viewed marks apply. */
 interface FetchedProject {
   project: ProjectDetailsDto;
-  /** The kept listing items, titles resolved where possible. */
+  /** Every listing item, with its title resolved where possible. */
   items: ProjectConversationItemDto[];
-  /** The listing items past the kept ones, so an open chat among them can be listed. */
-  overflow: ProjectConversationItemDto[];
-  hasMore: boolean;
 }
 
-/* A loaded project with the chats past its limit, which only the open chat can surface. */
 interface StoredProjectChats extends PinnedProjectChats {
-  overflow: ProjectConversationItemDto[];
+  items: ProjectConversationItemDto[];
+}
+
+/* One title queue per snapshot; changing another pin never cancels its reads. */
+interface TitleReadGate {
+  items: ProjectConversationItemDto[];
+  requestedNames: Set<string>;
+  pendingNames: string[];
+  controller: AbortController;
+  isResolving: boolean;
 }
 
 /* One silent refresh in flight per project; events during it collapse into one trailing run. */
@@ -101,31 +108,7 @@ const EMPTY_STATE: PinnedProjectsState = {
 };
 
 const NO_PROJECTS: PinnedProjectChats[] = [];
-
-/*
- * The chats a project lists: its newest chats, and the open chat in the last
- * slot when it is none of them.
- */
-const withActiveChat = (
-  { overflow, chats, ...rest }: StoredProjectChats,
-  activeConversationId: string | undefined,
-): PinnedProjectChats => {
-  if (
-    activeConversationId == null ||
-    chats.some((chat) => chat.id === activeConversationId)
-  ) {
-    return { ...rest, chats };
-  }
-  const active = overflow.find((item) => item.id === activeConversationId);
-  if (active == null) return { ...rest, chats };
-  return {
-    ...rest,
-    chats: [
-      ...chats.slice(0, PINNED_PROJECT_CHATS_LIMIT - 1),
-      { id: active.id, title: active.title },
-    ],
-  };
-};
+const NO_PROJECT_IDS: readonly string[] = [];
 
 /*
  * The watch key of the loaded ids of `tracked` once every id of it settled, or
@@ -159,23 +142,8 @@ const withoutProject = (
   return { ...state, snapshots, settled };
 };
 
-/* Replaces the kept items whose titles were resolved, keeping every other item. */
-const mergeTitles = (
-  items: ProjectConversationItemDto[],
-  resolved: ProjectConversationItemDto[],
-): ProjectConversationItemDto[] => {
-  if (resolved.length === 0) return items;
-  const byId = new Map(resolved.map((item) => [item.id, item]));
-  return items.map((item) => {
-    const match = byId.get(item.id);
-    return match
-      ? { ...item, title: match.title, isTitlePending: false }
-      : item;
-  });
-};
-
 /**
- * Loads each pinned project's details and newest chats through the injected
+ * Loads each pinned project's details and chats through the injected
  * client, and keeps them current with one watch stream over every pinned
  * project. A changed project is refreshed silently, one refresh at a time per
  * project plus one trailing run; a deleted one is dropped and reported. A
@@ -185,6 +153,8 @@ const mergeTitles = (
  * project; a watch that cannot be opened is not retried for the same projects.
  * Requests are aborted on unmount, when `enabled` turns false, and for an id
  * that leaves `projectIds`.
+ * Snapshots render before pending titles resolve. Only the preview and open chat
+ * are resolved initially; expanded projects resolve the remaining titles on demand.
  *
  * @param client - Configured project requests, from `createProjectsApiClient`; it must be referentially stable, because a new object reloads.
  * @param projectIds - The pinned project ids, in display order.
@@ -202,7 +172,9 @@ export const usePinnedProjectChats = (
   {
     enabled,
     onProjectDeleted,
+    titlePreviewLimit = DEFAULT_TITLE_PREVIEW_LIMIT,
     activeConversationId,
+    expandedProjectIds = NO_PROJECT_IDS,
   }: PinnedProjectChatsOptions,
 ): PinnedProjectChatsResult => {
   const [state, setState] = useState<PinnedProjectsState>(EMPTY_STATE);
@@ -219,6 +191,7 @@ export const usePinnedProjectChats = (
   const trackedRef = useRef(new Set<string>());
   const loadControllersRef = useRef(new Map<string, AbortController>());
   const gatesRef = useRef(new Map<string, RefreshGate>());
+  const titleGatesRef = useRef(new Map<string, TitleReadGate>());
   const deletedRef = useRef(new Set<string>());
   const viewedRef = useRef<ViewedMarks>(new Map());
   /* Conversation id → its `updatedAt` in the last listing, for a viewed mark. */
@@ -231,7 +204,7 @@ export const usePinnedProjectChats = (
     [projectIds],
   );
 
-  /* Reads the project, its newest chats and their pending titles; rejects with the details' error. */
+  /* Reads metadata without holding the tree behind title body reads. */
   const fetchSnapshot = useCallback(
     async (id: string, signal: AbortSignal): Promise<FetchedProject> => {
       const [details, listing] = await Promise.allSettled([
@@ -240,27 +213,9 @@ export const usePinnedProjectChats = (
       ]);
       if (details.status === 'rejected') throw details.reason;
       const items = listing.status === 'fulfilled' ? listing.value.items : [];
-      let kept = items.slice(0, PINNED_PROJECT_CHATS_LIMIT);
-      const pendingNames = kept
-        .filter((item) => item.isTitlePending)
-        .map((item) => item.name);
-      if (pendingNames.length > 0) {
-        try {
-          const { items: resolved } = await client.getProjectConversationTitles(
-            id,
-            pendingNames,
-            signal,
-          );
-          kept = mergeTitles(kept, resolved);
-        } catch {
-          /* The file-name titles stay; the next refresh tries again. */
-        }
-      }
       return {
         project: details.value,
-        items: kept,
-        overflow: items.slice(PINNED_PROJECT_CHATS_LIMIT),
-        hasMore: items.length > PINNED_PROJECT_CHATS_LIMIT,
+        items,
       };
     },
     [client],
@@ -268,19 +223,13 @@ export const usePinnedProjectChats = (
 
   /* Applies the viewed marks at settle time, so a mark set while the read was in flight wins. */
   const toSettledSnapshot = useCallback(
-    ({
-      project,
-      items,
-      overflow,
-      hasMore,
-    }: FetchedProject): StoredProjectChats => {
-      for (const { id, updatedAt } of [...items, ...overflow]) {
+    ({ project, items }: FetchedProject): StoredProjectChats => {
+      for (const { id, updatedAt } of items) {
         updatedAtRef.current.set(id, updatedAt);
       }
       return {
         project,
-        hasMore,
-        overflow,
+        items,
         chats: items.map((item) => ({
           id: item.id,
           title: item.title,
@@ -303,6 +252,8 @@ export const usePinnedProjectChats = (
     const gate = gatesRef.current.get(id);
     gate?.controller?.abort();
     gatesRef.current.delete(id);
+    titleGatesRef.current.get(id)?.controller.abort();
+    titleGatesRef.current.delete(id);
   }, []);
 
   const dropProject = useCallback(
@@ -455,6 +406,9 @@ export const usePinnedProjectChats = (
       loadControllersRef.current.clear();
       for (const gate of gatesRef.current.values()) gate.controller?.abort();
       gatesRef.current.clear();
+      for (const gate of titleGatesRef.current.values())
+        gate.controller.abort();
+      titleGatesRef.current.clear();
       trackedRef.current.clear();
       deletedRef.current.clear();
       viewedRef.current.clear();
@@ -570,6 +524,94 @@ export const usePinnedProjectChats = (
     });
   }, []);
 
+  useEffect(() => {
+    if (!enabled) return;
+    const expanded = new Set(expandedProjectIds);
+    const wanted = new Set(
+      idsKey === '' ? [] : idsKey.split(IDS_KEY_SEPARATOR),
+    );
+    for (const [id, gate] of titleGatesRef.current) {
+      if (state.snapshots.has(id) && wanted.has(id)) continue;
+      gate.controller.abort();
+      titleGatesRef.current.delete(id);
+    }
+    for (const [id, snapshot] of state.snapshots) {
+      if (!wanted.has(id) || loadControllersRef.current.has(id)) continue;
+      let gate = titleGatesRef.current.get(id);
+      if (gate?.items !== snapshot.items) {
+        gate?.controller.abort();
+        gate = {
+          items: snapshot.items,
+          requestedNames: new Set(),
+          pendingNames: [],
+          controller: new AbortController(),
+          isResolving: false,
+        };
+        titleGatesRef.current.set(id, gate);
+      }
+      const currentGate = gate;
+      snapshot.items.forEach((item, index) => {
+        if (
+          item.isTitlePending &&
+          (expanded.has(id) ||
+            index < titlePreviewLimit ||
+            item.id === activeConversationId) &&
+          !currentGate.requestedNames.has(item.name)
+        ) {
+          currentGate.requestedNames.add(item.name);
+          currentGate.pendingNames.push(item.name);
+        }
+      });
+      if (currentGate.isResolving || currentGate.pendingNames.length === 0)
+        continue;
+      currentGate.isResolving = true;
+      const resolveTitles = async () => {
+        try {
+          while (currentGate.pendingNames.length > 0) {
+            const { items: resolved } =
+              await client.getProjectConversationTitles(
+                id,
+                currentGate.pendingNames.splice(0, TITLES_BATCH_SIZE),
+                currentGate.controller.signal,
+              );
+            if (currentGate.controller.signal.aborted) return;
+            const titles = new Map(
+              resolved.map((item) => [item.id, item.title]),
+            );
+            setState((previous) => {
+              const current = previous.snapshots.get(id);
+              if (current?.items !== currentGate.items || titles.size === 0)
+                return previous;
+              const snapshots = new Map(previous.snapshots);
+              snapshots.set(id, {
+                ...current,
+                chats: current.chats.map((chat) => {
+                  const title = titles.get(chat.id);
+                  return title == null ? chat : { ...chat, title };
+                }),
+              });
+              return { ...previous, snapshots };
+            });
+          }
+        } catch {
+          /* File-name fallbacks stay; a new snapshot permits another attempt. */
+          currentGate.pendingNames.length = 0;
+        } finally {
+          currentGate.isResolving = false;
+        }
+      };
+      void resolveTitles();
+    }
+  }, [
+    client,
+    enabled,
+    idsKey,
+    state.snapshots,
+    titlePreviewLimit,
+    activeConversationId,
+    expandedProjectIds,
+  ]);
+
   const projects = useMemo(() => {
     if (!enabled) return NO_PROJECTS;
     const seen = new Set<string>();
@@ -579,53 +621,10 @@ export const usePinnedProjectChats = (
       seen.add(id);
       const snapshot = state.snapshots.get(id);
       if (snapshot)
-        ordered.push(withActiveChat(snapshot, activeConversationId));
+        ordered.push({ project: snapshot.project, chats: snapshot.chats });
     }
     return ordered;
-  }, [enabled, projectIds, state.snapshots, activeConversationId]);
-
-  const pendingTitle = useMemo(() => {
-    if (!enabled || activeConversationId == null) return undefined;
-    for (const [projectId, snapshot] of state.snapshots) {
-      const pending = snapshot.overflow.find(
-        (item) => item.id === activeConversationId && item.isTitlePending,
-      );
-      if (pending != null) return { projectId, name: pending.name };
-    }
-    return undefined;
-  }, [enabled, activeConversationId, state.snapshots]);
-  const pendingProjectId = pendingTitle?.projectId;
-  const pendingName = pendingTitle?.name;
-
-  /* An open chat past the kept ones may list with its file name; its title is read once it opens. */
-  useEffect(() => {
-    if (pendingProjectId == null || pendingName == null) return;
-    const controller = new AbortController();
-    const run = async () => {
-      try {
-        const { items: resolved } = await client.getProjectConversationTitles(
-          pendingProjectId,
-          [pendingName],
-          controller.signal,
-        );
-        if (controller.signal.aborted) return;
-        setState((prev) => {
-          const current = prev.snapshots.get(pendingProjectId);
-          if (current == null) return prev;
-          const snapshots = new Map(prev.snapshots);
-          snapshots.set(pendingProjectId, {
-            ...current,
-            overflow: mergeTitles(current.overflow, resolved),
-          });
-          return { ...prev, snapshots };
-        });
-      } catch {
-        /* The file-name title stays. */
-      }
-    };
-    void run();
-    return () => controller.abort();
-  }, [client, pendingProjectId, pendingName]);
+  }, [enabled, projectIds, state.snapshots]);
 
   return { projects, isLoading, markViewed, refresh: requestRefresh };
 };

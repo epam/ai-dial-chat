@@ -295,9 +295,11 @@ class FakeCookieStrategy implements AuthStrategy {
     ) as FakeCookiePayload;
 
     if (refreshed) {
-      /* Simulates CookieSessionStrategy writing a renewed session cookie
+      /*
+       * Simulates CookieSessionStrategy writing a renewed session cookie
        * during transparent refresh — a BFF-owned header the custom API
-       * surface must never strip or overwrite. */
+       * surface must never strip or overwrite.
+       */
       setResponseHeader(
         res,
         'Set-Cookie',
@@ -448,8 +450,10 @@ describe('CustomApiController (real guards, integration)', () => {
       .set('x-test-cookie-user', headerUser(user))
       .expect(200);
 
-    // POST: mutating method, no CSRF — real CsrfGuard rejects before the
-    // controller's own method-rejection logic ever runs.
+    /*
+     * POST: mutating method, no CSRF — real CsrfGuard rejects before the
+     * controller's own method-rejection logic ever runs.
+     */
     await request(app.getHttpServer())
       .post(PATH)
       .set('x-test-cookie-user', headerUser(user))

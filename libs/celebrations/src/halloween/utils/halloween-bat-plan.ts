@@ -100,8 +100,10 @@ const smooth = (from: number, to: number, time: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/* Continuous tangents carry momentum through flight knots. Dwells and turns
-   settle to zero velocity instead of restarting easing at every orbit sample. */
+/*
+ * Continuous tangents carry momentum through flight knots. Dwells and turns
+ * settle to zero velocity instead of restarting easing at every orbit sample.
+ */
 const smoothFlight = (poses: BatPose[]): Keyframe[] => {
   const knots = poses.map(({ offset, point, rotation, opacity }) => ({
     time: offset,

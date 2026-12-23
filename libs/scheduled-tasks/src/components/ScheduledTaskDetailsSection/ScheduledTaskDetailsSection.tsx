@@ -38,9 +38,11 @@ export const ScheduledTaskDetailsSection: FC<
     showContent: showModelContent,
     contentClassName: modelContentClassName,
   } = useSkeletonTiming(isModelLoading, { crossfade: Boolean(modelLabel) });
-  /* Trimmed so pre-wrap keeps only the author's inner line breaks: blank
+  /*
+   * Trimmed so pre-wrap keeps only the author's inner line breaks: blank
    * lines around the raw textarea value would otherwise render as empty rows
-   * under the label, and a whitespace-only value would render an empty field. */
+   * under the label, and a whitespace-only value would render an empty field.
+   */
   const trimmedDescription = description?.trim();
 
   return (

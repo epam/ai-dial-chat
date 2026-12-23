@@ -63,9 +63,11 @@ const RequireCatalogCreation: FC<Props> = ({
 
   if (decision === CatalogCreationDecision.Pending) {
     const loadingLabel = t(CatalogI18nKeys.CreationLoading);
-    /* The kit Spinner is the polite status region and carries the message as
+    /*
+     * The kit Spinner is the polite status region and carries the message as
      * its name; the visible copy is hidden from assistive tech so it is not
-     * announced twice. */
+     * announced twice.
+     */
     return (
       <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
         <Spinner ariaLabel={loadingLabel} />
@@ -78,9 +80,11 @@ const RequireCatalogCreation: FC<Props> = ({
 
   const messageKey = getCatalogCreationBlockedMessageKey(decision);
 
-  /* The denied/unavailable state replaces the whole route and is static page
+  /*
+   * The denied/unavailable state replaces the whole route and is static page
    * content, so it is a `StateScreen` (a section named by its h1) rather than
-   * a live region. */
+   * a live region.
+   */
   return (
     <StateScreen
       icon={

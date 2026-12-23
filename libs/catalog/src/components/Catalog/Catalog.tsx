@@ -201,8 +201,10 @@ export const Catalog: FC<CatalogProps> = ({
     onActiveTabChange,
   });
 
-  /* The tab row scrolls sideways on narrow screens, so a selected tab past
-     its end (restored on load, or picked from the host) is brought into view. */
+  /*
+   * The tab row scrolls sideways on narrow screens, so a selected tab past
+   * its end (restored on load, or picked from the host) is brought into view.
+   */
   const tabsRowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (tabsRowRef.current != null) {
@@ -268,8 +270,10 @@ export const Catalog: FC<CatalogProps> = ({
   });
 
   const isCreateButtonVisible = !hideCreateButton && !isReadonly;
-  /* On phones the header's Create button becomes a round
-   * "+" pinned to the bottom of the catalog, as on other mobile screens. */
+  /*
+   * On phones the header's Create button becomes a round
+   * "+" pinned to the bottom of the catalog, as on other mobile screens.
+   */
   const isFloatingCreateVisible = isCreateButtonVisible && isPhone;
 
   /* State lets the scroll-to-top hook subscribe once the scroll body element exists. */
@@ -302,9 +306,11 @@ export const Catalog: FC<CatalogProps> = ({
     sectionHeaderClassName: typography?.createMenuSectionHeaderClassName,
   };
 
-  /* Nothing is settled until the results are shown: a partial first response
-     would show partial counts, and the tab row would be inserted on reveal.
-     The counts arrive with the results, not after the skeleton has faded. */
+  /*
+   * Nothing is settled until the results are shown: a partial first response
+   * would show partial counts, and the tab row would be inserted on reveal.
+   * The counts arrive with the results, not after the skeleton has faded.
+   */
   const isInitialBrowseLoad = !browseLoading.showContent;
 
   const toolbarProps: ToolbarProps = {
@@ -397,8 +403,10 @@ export const Catalog: FC<CatalogProps> = ({
       )}
 
       {isScrollToTopVisible && (
-        /* Stacked above the floating Create button (16px inset + 48px FAB +
-           16px gap) so neither covers the other. */
+        /*
+         * Stacked above the floating Create button (16px inset + 48px FAB +
+         * 16px gap) so neither covers the other.
+         */
         <div
           className={mergeClasses(
             'absolute inset-e-4 z-10',
@@ -447,9 +455,11 @@ export const Catalog: FC<CatalogProps> = ({
                         onToggleFavorite={onToggleFavorite}
                         isFavoriteVisible={isFavoriteVisible}
                         onItemClick={onCardClick ?? handleOpenDetails}
-                        /* The placeholder already holds the strip's height, so a strip
-                         that takes over from it, during the crossfade included,
-                         skips its zero-height entrance. */
+                        /*
+                         * The placeholder already holds the strip's height, so a strip
+                         * that takes over from it, during the crossfade included,
+                         * skips its zero-height entrance.
+                         */
                         isEnterAnimationEnabled={
                           !isFavoritesSkeletonHandoff &&
                           !favoritesLoading.showPlaceholder
@@ -487,13 +497,15 @@ export const Catalog: FC<CatalogProps> = ({
             dropped rather than rendered as a single inert tab. `activeTab`
             still resolves to that one type, so the grid is unaffected. */}
           {tabs.length > 1 && (
-            /* The tabs keep their natural width and the row scrolls sideways
-             when they outgrow a narrow screen, rather than each tab shrinking
-             until its label and count clip. The scrollbar is hidden, as in
-             the design; touch and trackpad swipes still scroll the row. The
-             gutter is a margin on the scroll box rather than padding, so the
-             row clips 16px in from the edge, in line with the search field,
-             whether or not it is scrolled. */
+            /*
+             * The tabs keep their natural width and the row scrolls sideways
+             * when they outgrow a narrow screen, rather than each tab shrinking
+             * until its label and count clip. The scrollbar is hidden, as in
+             * the design; touch and trackpad swipes still scroll the row. The
+             * gutter is a margin on the scroll box rather than padding, so the
+             * row clips 16px in from the edge, in line with the search field,
+             * whether or not it is scrolled.
+             */
             <div
               ref={tabsRowRef}
               className="mx-4 min-w-0 shrink-0 scrollbar-none overflow-x-auto desktop:mx-8"

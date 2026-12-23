@@ -2,9 +2,31 @@ import { toConversationListId } from '@epam/ai-dial-chat-hooks/conversation';
 import { describe, expect, it } from 'vitest';
 import {
   conversationIdsMatch,
+  isProjectConversationId,
   matchesPanelConversationId,
   toPanelConversationId,
 } from '../conversation-id-match';
+
+describe('isProjectConversationId', () => {
+  it.each([
+    'projects/bucket/q4/.conversations/chat',
+    'projects/bucket/team/q4/.conversations/model__50%2525%20done__1',
+    'conversations/projects/bucket/q4/.conversations/chat',
+    '/conversations/projects/bucket/q4/.conversations/chat',
+  ])('recognizes project chat %s', (id) => {
+    expect(isProjectConversationId(id)).toBe(true);
+  });
+
+  it.each([
+    'conversations/bucket/model__chat__1',
+    'bucket/model__chat__1',
+    'projects/bucket/q4',
+    'projects/bucket/q4/files/context/file.txt',
+    'projects/bucket/q4/conversations/chat',
+  ])('does not classify %s as a project chat', (id) => {
+    expect(isProjectConversationId(id)).toBe(false);
+  });
+});
 
 describe('conversationIdsMatch with toConversationListId', () => {
   it('matches the list id of a conversation with its route form', () => {

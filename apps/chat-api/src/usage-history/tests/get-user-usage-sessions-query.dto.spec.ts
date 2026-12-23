@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GetUserUsageSessionsQueryDto } from '../dto/get-user-usage-sessions-query.dto';
+import { UsageSessionsModelCall } from '../types/usage-sessions-model-call';
 import { UsageSessionsSource } from '../types/usage-sessions-source';
 import { encodeSessionsCursor } from '../usage-sessions-cursor';
 
@@ -139,6 +140,7 @@ describe('GetUserUsageSessionsQueryDto', () => {
       source: UsageSessionsSource.Log,
       tokens: false,
       mcp: false,
+      modelCall: UsageSessionsModelCall.Full,
       key: '7',
       id: 'session-a',
     });

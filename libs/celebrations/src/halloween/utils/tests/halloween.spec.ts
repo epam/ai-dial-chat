@@ -89,8 +89,10 @@ describe('buildHalloweenGhostFlight', () => {
 
       expect(from < 0 || from > 100).toBe(true);
       expect(to < 0 || to > 100).toBe(true);
-      /* Entry and exit on opposite sides — otherwise the ghost turns around
-         instead of crossing. */
+      /*
+       * Entry and exit on opposite sides — otherwise the ghost turns around
+       * instead of crossing.
+       */
       expect(Math.sign(from) === Math.sign(to) && from > 0 && to > 0).toBe(
         false,
       );
@@ -121,8 +123,10 @@ describe('nextHalloweenSpiderOffset', () => {
   });
 
   it('bolts directly away from an approaching pointer', () => {
-    /* Pointer to the spider's left, so it must move right and not at all
-       vertically. */
+    /*
+     * Pointer to the spider's left, so it must move right and not at all
+     * vertically.
+     */
     const next = nextHalloweenSpiderOffset({
       ...base,
       pointer: { x: 150, y: 200 },
@@ -147,8 +151,10 @@ describe('nextHalloweenSpiderOffset', () => {
   });
 
   it('measures the pointer against where the spider actually is, not its perch', () => {
-    /* Within the radius of the perch, but the spider has already bolted well
-       clear of it. */
+    /*
+     * Within the radius of the perch, but the spider has already bolted well
+     * clear of it.
+     */
     expect(
       nextHalloweenSpiderOffset({
         ...base,

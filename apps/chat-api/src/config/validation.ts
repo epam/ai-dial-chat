@@ -186,8 +186,10 @@ export const validate = (rawConfig: Record<string, unknown>) => {
     validatedConfig.DIAL_CORE_URL,
   );
 
-  /* Presence comes from the raw input, before class initializers and the
-   * callback-URL fallbacks above, so a typed default is never explicit. */
+  /*
+   * Presence comes from the raw input, before class initializers and the
+   * callback-URL fallbacks above, so a typed default is never explicit.
+   */
   return attachExplicitEnvironment(
     validatedConfig,
     collectExplicitEnvironment(rawConfig),

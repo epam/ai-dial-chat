@@ -381,8 +381,10 @@ describe('snowman-delivery', () => {
         .find((shape) => shape.ty === 'sh')?.ks as {
         k: { v: Point[]; i: Point[]; o: Point[] };
       };
-      /* Cubic control points bound the entire curve, including the intervals
-         between vertices where foliage used to cover the eyes. */
+      /*
+       * Cubic control points bound the entire curve, including the intervals
+       * between vertices where foliage used to cover the eyes.
+       */
       const upperEdge = Math.min(
         ...outline.k.v.flatMap(([, y], index) => [
           y,

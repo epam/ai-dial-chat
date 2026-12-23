@@ -201,14 +201,22 @@ An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` (defau
 
 The overlays that map favorites for the panel (`useDeploymentSelectorOverlay.tsx`, `useDeploymentSelectorFieldOverlay.tsx`) SHALL pass the same `isToolsetTabEnabled` value the catalog uses, so an MCP-only application is excluded exactly when the catalog lists it only under Toolsets.
 
+The host MAY additionally restrict deployments for a particular chat context before mapping favorites, pinned/current items and full catalog results. In a project view or an open project chat (including one selected from the chat panel), `useDeploymentSelectorOverlay` (`apps/chat/src/components/DeploymentSelector/useDeploymentSelectorOverlay.tsx`) SHALL receive the project deployment filter: models remain available and the Models tab is unchanged, while only Quick Apps are offered as agents. The same filter SHALL reach `CatalogPicker` and `CatalogView` so browsing the full catalog cannot offer an incompatible application. This project-specific classification stays in the app, not `libs/catalog`; regular chats and fixed-model application previews remain unchanged.
+
 The currently selected item is not dropped when it is `isHidden` — an existing conversation can still point at a model the operator hid afterwards (Issue #9183). Its row SHALL instead render disabled (it cannot be re-picked), carry the `deploymentSelector.unavailableLabel` translation key as its description, and offer no favorite toggle.
 
 This filter SHALL be memoised on the favorites list and `pinnedItem`, and the search query SHALL be applied on top of the already-filtered list rather than over the raw favorites.
 
-#### Scenario: Favorited application appears in the selector
+#### Scenario: Favorited application appears in an unrestricted selector
 
-- **WHEN** the user has favorited an item mapped to `CatalogEntityType.Agent` whose membership includes Agent
+- **WHEN** the user has favorited an item mapped to `CatalogEntityType.Agent` whose membership includes Agent and the host applies no additional context filter
 - **THEN** it appears as a selectable entry alongside favorited models
+
+#### Scenario: Project selector filters agents without hiding models
+
+- **WHEN** a user opens the selector or full catalog from a project view or an open project chat
+- **THEN** models and Quick Apps remain available, including among favorites and pinned/current selections
+- **AND** Custom Apps, Code Apps and other non-Quick Apps are not offered as agents
 
 #### Scenario: Favorited model appears in the selector
 

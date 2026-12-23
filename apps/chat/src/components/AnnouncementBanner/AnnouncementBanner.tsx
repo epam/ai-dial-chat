@@ -37,9 +37,11 @@ const AnnouncementBanner: FC<Props> = ({ className }) => {
     },
   } = useAppConfig();
 
-  /* `items` is part of the content, not decoration: the popover lives inside
-     the banner and is hidden along with it, so a new entry in the list has to
-     bring a dismissed banner back the same way a new title does. */
+  /*
+   * `items` is part of the content, not decoration: the popover lives inside
+   * the banner and is hidden along with it, so a new entry in the list has to
+   * bring a dismissed banner back the same way a new title does.
+   */
   const content = useMemo<AnnouncementContent>(
     () => ({
       title: announcementTitle,
@@ -70,8 +72,10 @@ const AnnouncementBanner: FC<Props> = ({ className }) => {
     hasAnnouncementContent(content) &&
     !isDismissed;
 
-  /* Sanitized in the app layer even though the backend already sanitizes, so
-   * the component stays safe against an older backend that does not. */
+  /*
+   * Sanitized in the app layer even though the backend already sanitizes, so
+   * the component stays safe against an older backend that does not.
+   */
   const sanitizedDescription = useMemo(
     () =>
       shouldRender && isStructured && announcementDescription
@@ -88,9 +92,11 @@ const AnnouncementBanner: FC<Props> = ({ className }) => {
     [shouldRender, isStructured, announcementHtml],
   );
 
-  /* Title and description clip independently — each is a flex item with its
-     own ellipsis — so each has to be asked separately whether it is hiding
-     anything. */
+  /*
+   * Title and description clip independently — each is a flex item with its
+   * own ellipsis — so each has to be asked separately whether it is hiding
+   * anything.
+   */
   const { ref: titleRef, isClipped: isTitleClipped } =
     useIsTextClipped<HTMLSpanElement>(!isExpanded, announcementTitle ?? '');
   const { ref: descriptionRef, isClipped: isDescriptionClipped } =
@@ -154,9 +160,10 @@ const AnnouncementBanner: FC<Props> = ({ className }) => {
             </span>
           )}
           {sanitizedDescription && (
-            /* Links must read as links: both sanitizers strip `style` and
-               `class`, so nothing an operator writes in ANNOUNCEMENT_DESCRIPTION
-               can colour them — the wrapper has to.
+            /*
+             * Links must read as links: both sanitizers strip `style` and
+             * `class`, so nothing an operator writes in ANNOUNCEMENT_DESCRIPTION
+             * can colour them — the wrapper has to.
              */
             <span
               ref={descriptionRef}
@@ -200,12 +207,14 @@ const AnnouncementBanner: FC<Props> = ({ className }) => {
     return null;
   }
 
-  /* Legacy layout: a deployment that configures only ANNOUNCEMENT_HTML_MESSAGE
+  /*
+   * Legacy layout: a deployment that configures only ANNOUNCEMENT_HTML_MESSAGE
    * keeps the centered single line and its dismissal behaviour — no
    * title/description split, no announcements pill. It wraps rather than
    * clips, so it needs no disclosure control. The surface tokens follow the
    * redesign rather than preserving the old gradient and megaphone icon, so
-   * the app does not ship two visual languages at once. */
+   * the app does not ship two visual languages at once.
+   */
   return (
     <div
       role="region"

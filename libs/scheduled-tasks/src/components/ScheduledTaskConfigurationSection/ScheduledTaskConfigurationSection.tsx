@@ -26,9 +26,11 @@ const INSTRUCTIONS_CLASS_NAMES: MarkdownRendererClassNames = {
   ol: 'dial-small-paragraph-text mb-3 space-y-1',
 };
 
-/* Reads the `--stdv-subtitle-text` var the parent ScheduledTaskDetailView
+/*
+ * Reads the `--stdv-subtitle-text` var the parent ScheduledTaskDetailView
  * sets on its root, so the label color stays overridable through the view's
- * `styles.colors.subtitleText` without this section taking a color prop. */
+ * `styles.colors.subtitleText` without this section taking a color prop.
+ */
 /** Optional skill and instructions fields; the rendering context owns the section title. */
 export const ScheduledTaskConfigurationSection: FC<
   ScheduledTaskConfigurationSectionProps
@@ -76,9 +78,11 @@ export const ScheduledTaskConfigurationSection: FC<
               />
             )}
             {showSkillsContent && hasSkills && (
-              /* overflow-wrap:anywhere breaks a skill name only when it cannot
+              /*
+               * overflow-wrap:anywhere breaks a skill name only when it cannot
                * fit a line by itself; break-all would chop ordinary names at
-               * the column edge. */
+               * the column edge.
+               */
               <p
                 className={mergeClasses(
                   'wrap-anywhere whitespace-normal',

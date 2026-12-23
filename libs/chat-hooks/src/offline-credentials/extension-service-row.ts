@@ -42,8 +42,10 @@ const resolveAction = (
   isRowVisible: boolean,
   isLimitedAccess: boolean,
 ): ExtensionServiceActionKind => {
-  /* Consent is evaluated before the login state: neither logging in nor
-   * logging out can restore a missing administrator consent. */
+  /*
+   * Consent is evaluated before the login state: neither logging in nor
+   * logging out can restore a missing administrator consent.
+   */
   if (!isRowVisible || isLimitedAccess) return ExtensionServiceActionKind.None;
   if (connected) return ExtensionServiceActionKind.LogOut;
   if (canConnect) return ExtensionServiceActionKind.LogIn;

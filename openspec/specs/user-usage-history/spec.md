@@ -1047,7 +1047,8 @@ Fixed usage queries.
 
 Of the `dial_usage_log` documents, only the token totals SHALL carry the priced-row condition, `deployment_price` `ne`
 a null literal, as a conjunct of their own; the user-scope sessions documents other than the MCP count carry it as the
-first branch of their model-call condition (Rows a session counts). The whole history's other documents SHALL
+first branch of their model-call condition (Rows a session counts), or alone when the schema does not list
+`budget_outcome` (Sessions without the model-call columns). The whole history's other documents SHALL
 instead test `deployment` `ne` `''`. A budget's other documents and the spend totals SHALL carry neither. The rollup
 documents follow Fixed rollup documents.
 
@@ -1078,6 +1079,13 @@ documents follow Fixed rollup documents.
   whose first branch is the priced-row condition on `deployment_price`, and in budget scope the three budget predicates
   with no price conjunct; none holds a root-span predicate; the MCP count holds `event_kind = 'mcp'`,
   `mcp_method = 'tools/call'` and the `in` list of session ids instead
+
+#### Scenario: The reduced sessions documents still price on deployment_price
+
+- **GIVEN** a user-scope sessions request on the log whose schema lists neither `success` nor `budget_outcome`
+- **WHEN** its page, totals, daily and day-bounds documents are inspected
+- **THEN** each holds, after the window bounds and the own-rows predicate, the priced-row condition on
+  `deployment_price` as a conjunct of its own, in place of the model-call `or`
 
 ### Requirement: Bounded upstream work
 
@@ -2781,7 +2789,8 @@ places, half away from zero; every count and every `durationMs` a non-negative i
 
 The route SHALL count the caller's own rows of the window, at any depth of the call chain, with a non-empty session id
 that are model calls: on the log a row with a `deployment_price`, or a `budget_outcome`, or a failed `llm_call` or
-`embedding` call outside `applications/`; on the rollup the rows with `model_calls` above zero. With a budget it SHALL
+`embedding` call outside `applications/`, narrowed as Sessions without the model-call columns states when the caller's
+schema lacks a column of that rule; on the rollup the rows with `model_calls` above zero. With a budget it SHALL
 also require `budget_outcome = 'paid'` and that budget's `budget_cost_object` and `budget_policy` or, for `budget`, the
 rows of that instance (Rows of one budget instance). A Messages or Responses call SHALL count whatever its `event_kind`
 when it is priced or paid by a budget.
@@ -2804,7 +2813,8 @@ when it is priced or paid by a budget.
 #### Scenario: Failed and refused model calls are counted
 
 - **GIVEN** a session with a failed `gpt-4o` call (`success = false`, no price) and, in user scope, a call its budget
-  refused (`budget_outcome` `exhausted`)
+  refused (`budget_outcome` `exhausted`), and a caller's schema that lists `event_kind`, `success`, `deployment` and
+  `budget_outcome`
 - **WHEN** the user-scope sessions are returned from either source
 - **THEN** both add `1` to `requests` and their traces count in `turns`, and neither adds spend
 
@@ -2982,10 +2992,12 @@ nothing else.
 
 #### Scenario: event_kind hidden
 
-- **GIVEN** a budget's sessions read from the log, and a caller's schema that does not list `event_kind`
+- **GIVEN** sessions read from the log, with or without a budget, and a caller's schema that does not list
+  `event_kind`
 - **WHEN** the sessions are returned
 - **THEN** no MCP query is sent, no session has `mcpCalls` or the token fields, and one `warn` line names
-  `event_kind` once; without a budget the answer is `sessions_unsupported` (Usage sessions need the session columns)
+  `event_kind` once; without a budget the sessions are also counted by the reduced rule (Sessions without the
+  model-call columns), and that same line says so
 
 #### Scenario: mcp_method hidden
 
@@ -3098,9 +3110,9 @@ keys SHALL be ordered by `id` ascending in every sort. A session without a price
 ### Requirement: Usage sessions cursor
 
 `nextCursor` SHALL be an opaque base64url string that names the last listed session, the first page's source,
-optional fields and window end, and the scope it belongs to: the span, the window start, the budget as named, and the
-sort. A cursor sent with another span, window start, budget or sort, or one whose key does not fit the sort, SHALL be
-a `400`.
+optional fields, window end and, when it was reduced, its model-call rule on the log, and the scope it belongs to: the
+span, the window start, the budget as named, and the sort. A cursor sent with another span, window start, budget or
+sort, or one whose key does not fit the sort, SHALL be a `400`.
 
 #### Scenario: Another sort
 
@@ -3145,6 +3157,20 @@ a `400`.
 
 - **WHEN** any request with `cursor` completes
 - **THEN** no log line contains the cursor or the session id it names
+
+#### Scenario: A full first page's cursor is unchanged
+
+- **GIVEN** a log first page whose schema lists every model-call column, and a rollup first page
+- **WHEN** their `nextCursor` values are decoded
+- **THEN** each holds exactly the keys a cursor held before the model-call rule could be reduced, and the route
+  accepts a cursor of that shape
+
+#### Scenario: A reduced rule on a rollup cursor is refused
+
+- **GIVEN** a cursor whose source is the rollup and which names a model-call rule
+- **WHEN** the client sends it
+- **THEN** the response status is `400` with the message `cursor must be a value of nextCursor from this route`, and
+  no call to ADAS is made
 
 ### Requirement: Walking the window
 
@@ -3278,6 +3304,13 @@ daily or day-bounds read. Its body SHALL leave out `totals`, `withoutSession` an
 - **GIVEN** a first page whose schema listed the token columns
 - **WHEN** the client requests the next page
 - **THEN** its page document has the token sums and every session has `promptTokens` and `cachedPromptTokens`
+
+#### Scenario: The model-call rule follows the first page
+
+- **GIVEN** a log first page without a budget whose schema did not list `success`
+- **WHEN** the client requests the next page
+- **THEN** its page document filters on the reduced rule of the first page and names none of `event_kind`, `success`
+  and `deployment`, and no `warn` line about the rule is logged again
 
 #### Scenario: A failed MCP count on a later page
 
@@ -3453,9 +3486,9 @@ range comes back full.
 On the log path, before any usage query a first page (a request without `cursor`) SHALL read the caller's schema of
 `dial_usage_log`; a later page SHALL read no schema and keep the first page's fields (Later session pages). Unless it lists
 `usage_client_identity.client_session_id`, `usage_client_identity.client_session_source`,
-`usage_client_identity.client_type`, `trace_id` and `deployment_price`, and in user scope also `event_kind`, `success`,
-`deployment` and `budget_outcome`, the route SHALL answer `sessions_unsupported`, run no query, and log one `warn` naming
-the missing columns.
+`usage_client_identity.client_type`, `trace_id` and `deployment_price`, the route SHALL answer `sessions_unsupported`,
+run no query, and log one `warn` naming the missing columns. `event_kind`, `success`, `deployment` and
+`budget_outcome` are not among them in either scope (Sessions without the model-call columns).
 
 #### Scenario: No recommended catalog
 
@@ -3482,15 +3515,22 @@ the missing columns.
 
 - **GIVEN** the request reads the log, and the caller's schema lists every other session column but not `success`
 - **WHEN** the client requests `period=week`
-- **THEN** the body is `{ "available": false, "reason": "sessions_unsupported" }`, no query is sent, and the `warn`
-  line names `success`
+- **THEN** the body is available, the sessions are counted by the reduced rule, and no `sessions_unsupported` is
+  answered
 
 #### Scenario: event_kind hidden
 
 - **GIVEN** the request reads the log, and the caller's schema does not list `event_kind`
 - **WHEN** the client requests `period=week`
-- **THEN** the body is `{ "available": false, "reason": "sessions_unsupported" }`, and the `warn` line names
-  `event_kind` once
+- **THEN** the body is available, counted by the reduced rule, without the token fields and `mcpCalls`, and the one
+  `warn` line names `event_kind` once
+
+#### Scenario: A missing session column wins over a missing model-call column
+
+- **GIVEN** the request reads the log, and the caller's schema lists neither `trace_id` nor `success`
+- **WHEN** the client requests `period=week`
+- **THEN** the body is `{ "available": false, "reason": "sessions_unsupported" }`, no query is sent, and the `warn`
+  line names `trace_id` and not `success`
 
 #### Scenario: Budget without budget columns
 
@@ -3517,6 +3557,105 @@ the missing columns.
 - **WHEN** the client requests the next page
 - **THEN** ADAS receives no schema read of `dial_usage_log` or `user_sessions_daily`, only the page query and, when the
   first page read it, the MCP count
+
+### Requirement: Sessions without the model-call columns
+
+On the log, a user-scope sessions read SHALL NOT need `event_kind`, `success`, `deployment` or `budget_outcome`. When
+the caller's schema lacks any of them, the route SHALL count a row with a `deployment_price`, or with a non-empty
+`budget_outcome` when the schema lists it, and leave out the failed-call branch. A first page SHALL then log one
+`warn`. Budget reads and the rollup SHALL NOT change.
+
+#### Scenario: success hidden
+
+- **GIVEN** a user-scope request on the log, a caller's schema that lists every session column and `event_kind`,
+  `deployment` and `budget_outcome` but not `success`, and one session with a priced call, a call its budget refused
+  (`budget_outcome` `exhausted`, no price) and a failed call (`success = false`, no price, no budget outcome)
+- **WHEN** the client requests `period=week`
+- **THEN** the body is available, the session's `requests` counts the priced and the refused call and not the failed
+  one, the body has no field it would not have with the full schema, and one `warn` line says that failed calls
+  without a price are not counted and names `success`
+
+#### Scenario: budget_outcome hidden
+
+- **GIVEN** the calls of "success hidden", and a caller's schema that lists every session column but not
+  `budget_outcome`
+- **WHEN** the client requests `period=week`
+- **THEN** the session's `requests` counts the priced call only, and the `warn` line names `budget_outcome`
+
+#### Scenario: Each model-call column alone
+
+- **GIVEN** a caller's schema that lists every session column and every model-call column but one, for each of
+  `event_kind`, `success` and `deployment`
+- **WHEN** the client requests `period=week`
+- **THEN** each body is available, the failed call without a price is not counted, and each `warn` line names the one
+  missing column
+
+#### Scenario: Every model-call column listed
+
+- **GIVEN** a caller's schema that lists every session column and every model-call column
+- **WHEN** the client requests `period=week`
+- **THEN** the documents, the body and the log lines are those of the full rule, with no `warn` about the rule
+
+#### Scenario: One warn line for every optional column
+
+- **GIVEN** a user-scope request on the log whose schema lists neither `event_kind` nor `mcp_method`
+- **WHEN** the client requests `period=week`
+- **THEN** exactly one `warn` line is logged for the optional columns: it says that failed calls without a price are
+  not counted and that `promptTokens`, `cachedPromptTokens` and `mcpCalls` are omitted, and it names `event_kind` once
+  and `mcp_method`
+
+#### Scenario: A budget read is unaffected
+
+- **GIVEN** a budget request on the log whose schema lists the session and budget columns but not `success`
+- **WHEN** the client requests the budget's sessions
+- **THEN** its documents are those of a schema that lists `success`, and no `warn` line about the model-call rule is
+  logged
+
+#### Scenario: The rollup path is unaffected
+
+- **GIVEN** a request that reads `user_sessions_daily`
+- **WHEN** the sessions are returned
+- **THEN** no schema of `dial_usage_log` is read, and the rollup documents name none of `event_kind`, `success`,
+  `deployment` and `budget_outcome` beyond the budget columns of a budget request
+
+### Requirement: Reduced model-call documents
+
+A reduced user-scope page, totals, daily or day-bounds document on the log SHALL be the full one with its model-call
+`or` replaced: by an `or` of the priced-row condition and `budget_outcome` `ne` `''` when the schema lists
+`budget_outcome`, otherwise by the priced-row condition alone. Nothing else in the document SHALL change, and the MCP
+count SHALL NOT change.
+
+#### Scenario: With budget_outcome
+
+- **GIVEN** a user-scope request on the log whose schema lists `budget_outcome` but not `success`
+- **WHEN** its session page document is sent
+- **THEN** the conjunct after the own-rows predicate is:
+
+```json
+{
+  "op": "or",
+  "args": [
+    { "op": "ne", "args": [{ "type": "field", "name": "deployment_price" }, { "type": "value", "value_type": "null", "value": null }] },
+    { "op": "ne", "args": [{ "type": "field", "name": "budget_outcome" }, { "type": "value", "value_type": "string", "value": "" }] }
+  ]
+}
+```
+
+  and the document is otherwise the full one
+
+#### Scenario: Without budget_outcome
+
+- **GIVEN** a user-scope request on the log whose schema does not list `budget_outcome`
+- **WHEN** its session page, totals, daily and day-bounds documents are sent
+- **THEN** each has
+  `{ "op": "ne", "args": [{ "type": "field", "name": "deployment_price" }, { "type": "value", "value_type": "null", "value": null }] }`
+  as that conjunct, which is the user-scope condition the log documents had before failed calls were counted
+
+#### Scenario: No hidden column is named
+
+- **GIVEN** a reduced schema that lacks a set of the four model-call columns
+- **WHEN** the documents of the first page and of a later page are inspected
+- **THEN** none of them names a column of that set
 
 ### Requirement: Usage sessions unavailable states
 
@@ -4154,16 +4293,25 @@ sessions is read in ranges of whole days".
 
 The same calls SHALL give the same sessions, pages, totals, `withoutSession`, daily series and MCP counts on both
 sources, except
-the session times (Sessions rollup figures), a session's `client`, and priced calls the rollup does not count (Priced
-calls outside the rollup's model calls).
+the session times (Sessions rollup figures), a session's `client`, priced calls the rollup does not count (Priced
+calls outside the rollup's model calls), and, on a log read with a reduced model-call rule, the failed and refused
+calls that rule leaves out (Sessions without the model-call columns).
 
 #### Scenario: Equal bodies on both sources
 
 - **GIVEN** one set of calls with sessions over two days and two budgets, failed and refused calls, MCP calls, calls
   without a session, a budget without an assignment and a budget whose policy changed, all ingested on ADAS 0.24.0 or
-  later, and model calls at the first and last instant of each row
+  later, and model calls at the first and last instant of each row, and a caller's schema of the log that lists every
+  model-call column
 - **WHEN** the sessions of the month are read from the log and from the rollup, in user scope and for each budget
 - **THEN** the two bodies are equal, field by field, apart from `client`
+
+#### Scenario: A reduced log read counts fewer failed calls
+
+- **GIVEN** the calls of "Equal bodies on both sources", and a caller's schema of the log that does not list `success`
+- **WHEN** the user-scope sessions of the month are read from the log and from the rollup
+- **THEN** the log body counts no failed call without a price or a budget outcome, and differs from the rollup's only
+  in the figures of those calls and in `client`
 
 #### Scenario: A session with only MCP calls
 

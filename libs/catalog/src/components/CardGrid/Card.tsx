@@ -114,8 +114,10 @@ export const Card: FC<CardProps> = ({
 
   const isFeaturedVisible = !isReadonly && item.isFeatured === true;
   const isStarVisible = !isReadonly && isFavoriteVisible?.(item) !== false;
-  /* Read-only cards drop the whole footer row once the folder path — the only
-   * thing left in it without the star — has nothing to render. */
+  /*
+   * Read-only cards drop the whole footer row once the folder path — the only
+   * thing left in it without the star — has nothing to render.
+   */
   const isFooterVisible = !isReadonly || item.folder.length > 0;
 
   const handleClick = onClick
@@ -135,11 +137,13 @@ export const Card: FC<CardProps> = ({
   );
 
   return (
-    /* `CardShell` renders an `<article>`, which may not take `role="button"`
+    /*
+     * `CardShell` renders an `<article>`, which may not take `role="button"`
      * (axe `aria-allowed-role`), and the star and description links inside
      * would be nested in it (`nested-interactive`). The pointer clicks the
      * card itself; keyboard and screen-reader users get the visually hidden
-     * native button below, whose click bubbles to the same handler. */
+     * native button below, whose click bubbles to the same handler.
+     */
     <CardShell
       onClick={handleClick}
       aria-label={item.name}
@@ -198,8 +202,13 @@ export const Card: FC<CardProps> = ({
            * lines. `2lh` tracks whichever typography class is applied. Two
            * lines (not three) keep a two-line title plus description, topics
            * and footer inside the fixed `CARD_HEIGHT`.
+           *
+           * `overflow-clip` replaces the clamp's `overflow: hidden`: a hidden
+           * box is still a scroll container, so Tab focus on a link in a
+           * clamped-away line scrolled it and the visible lines overlapped
+           * until reload (#10434). A clipped box can't be scrolled at all.
            */
-          'line-clamp-2 min-h-[2lh]',
+          'line-clamp-2 min-h-[2lh] overflow-clip',
           'wrap-break-word',
           styles.description,
         )}

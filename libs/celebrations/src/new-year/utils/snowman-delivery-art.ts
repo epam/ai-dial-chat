@@ -131,8 +131,10 @@ export const path = (
 const { snow, shadow, ink } = SNOWMAN_PALETTE;
 const P = SNOWMAN_PALETTE;
 
-/* A broad lower-right crescent follows the snow ball instead of reading as
-   a separate coloured disc. The same light direction carries across the rig. */
+/*
+ * A broad lower-right crescent follows the snow ball instead of reading as
+ * a separate coloured disc. The same light direction carries across the rig.
+ */
 const snowShade = ([x, y]: Point, radius: number): SnowmanShape =>
   path(
     [

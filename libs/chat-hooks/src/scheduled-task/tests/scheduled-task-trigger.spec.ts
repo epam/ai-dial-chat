@@ -636,42 +636,52 @@ describe('scheduled-task budget mapping', () => {
   });
 
   it('hydrates Default for a task that follows Default', () => {
-    expect(mapValues(oneTimeDto({ budget: null })).budget).toBeNull();
+    expect(mapValues(oneTimeDto({ dial: { budget: null } })).budget).toBeNull();
   });
 
   it('hydrates the budget id of an explicit task', () => {
-    expect(mapValues(oneTimeDto({ budget: 'ORG/personal' })).budget).toBe(
-      'ORG/personal',
-    );
+    expect(
+      mapValues(oneTimeDto({ dial: { budget: 'ORG/personal' } })).budget,
+    ).toBe('ORG/personal');
   });
 
-  it('leaves the budget unset for a DTO without budget fields', () => {
+  it('leaves the budget unset for a DTO without dial', () => {
     expect(mapValues(oneTimeDto({}))).not.toHaveProperty('budget');
   });
 
-  it('sends a null budget (Default) and a budget id in the create body', () => {
+  it('sends a null budget (Default) and a budget id under dial in the create body', () => {
     expect(
       mapFormValuesToCreateBody({
         ...baseValues,
         runAt: '2027-01-01T09:00',
         budget: null,
-      }).budget,
-    ).toBeNull();
+      }).dial,
+    ).toEqual({ budget: null });
     expect(
       mapFormValuesToCreateBody({
         ...baseValues,
         runAt: '2027-01-01T09:00',
         budget: 'ORG/personal',
-      }).budget,
-    ).toBe('ORG/personal');
+      }).dial,
+    ).toEqual({ budget: 'ORG/personal' });
   });
 
-  it('omits budget from the body while the form value is unset', () => {
+  it('sends no top-level budget field', () => {
+    expect(
+      mapFormValuesToCreateBody({
+        ...baseValues,
+        runAt: '2027-01-01T09:00',
+        budget: 'ORG/personal',
+      }),
+    ).not.toHaveProperty('budget');
+  });
+
+  it('omits dial from the body while the form value is unset', () => {
     expect(
       mapFormValuesToCreateBody({ ...baseValues, runAt: '2027-01-01T09:00' }),
-    ).not.toHaveProperty('budget');
+    ).not.toHaveProperty('dial');
     expect(
       mapFormValuesToUpdateBody({ ...baseValues, runAt: '2027-01-01T09:00' }),
-    ).not.toHaveProperty('budget');
+    ).not.toHaveProperty('dial');
   });
 });

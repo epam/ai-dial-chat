@@ -88,8 +88,10 @@ export const ScheduledTaskConversationBanner: FC<ScheduledTaskConversationBanner
             >
               {displayName}
               {timestampLabel && (
-                /* Own line on mobile so the run time stays readable beside the
-                 * details link; inline after the name on desktop. */
+                /*
+                 * Own line on mobile so the run time stays readable beside the
+                 * details link; inline after the name on desktop.
+                 */
                 <span
                   className={mergeClasses(
                     textClassName,

@@ -28,6 +28,27 @@ const makeFile = (
 });
 
 describe('AttachmentGroup', () => {
+  it('forwards the host error title to a failed file tile', () => {
+    render(
+      <AttachmentGroup
+        attachments={[makeFile('bad', { status: RequestStatus.Error })]}
+        onRetry={vi.fn()}
+        labels={{
+          retryLabel: 'Retry',
+          genericErrorLabel: 'Échec du téléversement',
+        }}
+      />,
+    );
+
+    const descriptionId = screen
+      .getByRole('button', { name: 'Retry' })
+      .getAttribute('aria-describedby');
+    expect(
+      screen.queryByText((_, element) => element?.id === descriptionId)
+        ?.textContent,
+    ).toBe('Échec du téléversement');
+  });
+
   it('renders nothing for an empty attachment list', () => {
     render(<AttachmentGroup attachments={[]} />);
     expect(document.body.textContent).toBe('');
@@ -144,9 +165,11 @@ describe('AttachmentGroup', () => {
       const rootClassName = container.firstElementChild?.className ?? '';
       expect(rootClassName).toContain('w-full');
       expect(rootClassName).toContain('max-w-[532px]');
-      // Without min-w-0, a shrink-to-fit ancestor (the message bubble's own
-      // `w-fit` wrapper) treats this group's grid content as its floor and
-      // never actually narrows on a real mobile viewport.
+      /*
+       * Without min-w-0, a shrink-to-fit ancestor (the message bubble's own
+       * `w-fit` wrapper) treats this group's grid content as its floor and
+       * never actually narrows on a real mobile viewport.
+       */
       expect(rootClassName).toContain('min-w-0');
     });
   });

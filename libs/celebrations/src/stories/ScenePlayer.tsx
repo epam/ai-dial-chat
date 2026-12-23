@@ -14,8 +14,10 @@ import { STORY_ANCHORS, StoryHostPage } from './StoryHostPage';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-/* Scenes read the media query while mounting, so the override has to be in
-   place before the subtree renders; the key below remounts it on change. */
+/*
+ * Scenes read the media query while mounting, so the override has to be in
+ * place before the subtree renders; the key below remounts it on change.
+ */
 const useReducedMotionOverride = (isReduced: boolean) => {
   useMemo(() => {
     if (typeof window === 'undefined') return;

@@ -36,21 +36,25 @@ import { pathToFileURL } from 'node:url';
 
 const KIT_CSS = 'node_modules/@epam/ai-dial-ui-kit/dist/index.css';
 
-/* Accepted exceptions: the 404 hero numeral is larger than the kit's biggest
-   step (`dial-display1-text`, 32/48); the welcome greeting is light 36px
-   (`font-light text-4xl`) while every kit display step is semibold; the
-   celebration scenes copy the computed type of real page text onto their
-   decorative artwork. */
+/*
+ * Accepted exceptions: the 404 hero numeral is larger than the kit's biggest
+ * step (`dial-display1-text`, 32/48); the welcome greeting is light 36px
+ * (`font-light text-4xl`) while every kit display step is semibold; the
+ * celebration scenes copy the computed type of real page text onto their
+ * decorative artwork.
+ */
 export const TYPOGRAPHY_EXEMPT_PATHS = [
   /^apps\/chat\/src\/pages\/NotFound\//,
   /^apps\/chat\/src\/components\/NewConversationComposer\/NewConversationComposer\.tsx$/,
   /^libs\/celebrations\//,
 ];
 
-/* A stylesheet may declare what `.claude/rules/libs.md` allows: a
-   caller-driven var with no fallback or an `inherit` fallback, plain
-   `inherit`, and `em`-relative sizing (the pseudo-element glyph case, which
-   needs its own comment). A var with any other fallback is reported. */
+/*
+ * A stylesheet may declare what `.claude/rules/libs.md` allows: a
+ * caller-driven var with no fallback or an `inherit` fallback, plain
+ * `inherit`, and `em`-relative sizing (the pseudo-element glyph case, which
+ * needs its own comment). A var with any other fallback is reported.
+ */
 const isAllowedTypographyValue = (value) =>
   /^var\(--[\w-]+(,\s*inherit)?\)$/.test(value) ||
   value === 'inherit' ||

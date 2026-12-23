@@ -11,9 +11,11 @@ import { ModelCatalogService } from './model-catalog.service';
 
 const CATALOG_CACHE_CONTROL = 'private, max-age=300';
 
-/* `@Header()` would also stamp error responses, letting a browser keep a
+/*
+ * `@Header()` would also stamp error responses, letting a browser keep a
  * transient 404/503 for the full max-age, so the header is set only once the
- * catalog has resolved. */
+ * catalog has resolved.
+ */
 const setCatalogCacheControl = (res: HttpResponse): void => {
   setResponseHeader(res, 'Cache-Control', CATALOG_CACHE_CONTROL);
 };

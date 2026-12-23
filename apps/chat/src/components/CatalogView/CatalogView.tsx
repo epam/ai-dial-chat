@@ -90,6 +90,8 @@ interface Props {
    * model/agent picker.
    */
   visibleTypes?: ReadonlySet<CatalogEntityType>;
+  /** Restricts deployments in selector mode before items, favorites and filter choices are built. */
+  deploymentFilter?: (deployment: DeploymentItemDto) => boolean;
   /**
    * Whether the dialog's `Suspense` fallback (`CatalogViewSkeleton`) was
    * drawn before this catalog mounted. Only then does the catalog draw its own
@@ -112,6 +114,7 @@ const CatalogView: FC<Props> = ({
   onClose,
   onSelect,
   visibleTypes = PICKER_VISIBLE_TYPES,
+  deploymentFilter,
   isFullWidth = false,
   isFallbackSkeletonDrawn = false,
 }) => {
@@ -154,7 +157,7 @@ const CatalogView: FC<Props> = ({
   const dialCoreExternalUrl = config.dialCoreExternalUrl;
   const themesBaseUrl = config.themesBaseUrl;
   const {
-    items: deployments,
+    items: allDeployments,
     selectedItemId,
     isLoading: isDeploymentsLoading,
     schemas,
@@ -163,6 +166,13 @@ const CatalogView: FC<Props> = ({
     refetchToolsets,
     refetchDeployments,
   } = useDeployments();
+  const deployments = useMemo(
+    () =>
+      isSelectorMode && deploymentFilter
+        ? allDeployments.filter((deployment) => deploymentFilter(deployment))
+        : allDeployments,
+    [allDeployments, isSelectorMode, deploymentFilter],
+  );
   const {
     favoriteIds,
     isLoading: isFavoritesLoading,
@@ -253,8 +263,10 @@ const CatalogView: FC<Props> = ({
     (isPromptsLoading && isPromptsListShown);
   const isLoading = isItemsLoading || isFavoritesLoading;
 
-  /* Labelled like the items' own folder paths, so an item's first segment
-     matches its root. Personal is dropped while owned items are hidden. */
+  /*
+   * Labelled like the items' own folder paths, so an item's first segment
+   * matches its root. Personal is dropped while owned items are hidden.
+   */
   const folderRoots = useMemo<CatalogFolderRoot[]>(() => {
     const labels = buildDeploymentFolderLabels(t);
     const roots: CatalogFolderRoot[] = [
@@ -538,8 +550,10 @@ const CatalogView: FC<Props> = ({
         isShareVisible={isShareVisible}
         styles={CATALOG_STYLES}
         titles={titles}
-        /* The Limits tab lists only the model's own limits, so it points to
-           the page with the user's full picture — unless a host hides it. */
+        /*
+         * The Limits tab lists only the model's own limits, so it points to
+         * the page with the user's full picture — unless a host hides it.
+         */
         detailsLimitsFooterNote={detailsLimitsFooterNote}
         detailsTexts={detailsTexts}
       />

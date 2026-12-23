@@ -32,8 +32,10 @@ describe('getUiLanguage — X-Lang forwarding', () => {
 
     const { i18n, getUiLanguage } = await loadI18n();
 
-    /* The UI renders English (only `en` is registered), but the header must
-       still carry the user's actual locale, not the rendered fallback. */
+    /*
+     * The UI renders English (only `en` is registered), but the header must
+     * still carry the user's actual locale, not the rendered fallback.
+     */
     expect(i18n.resolvedLanguage).toBe('en');
     expect(getUiLanguage()).toBe('uk');
   });

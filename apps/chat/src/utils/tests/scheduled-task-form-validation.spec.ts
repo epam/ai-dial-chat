@@ -13,9 +13,11 @@ const t = ((key: string) => key) as Parameters<
   typeof validateScheduledTaskForm
 >[1];
 
-/* `validateScheduledTaskForm` reads the real clock, so window boundaries are
-   built runtime-relative — a hardcoded date becomes a past date the day after
-   it is written. */
+/*
+ * `validateScheduledTaskForm` reads the real clock, so window boundaries are
+ * built runtime-relative — a hardcoded date becomes a past date the day after
+ * it is written.
+ */
 const localDateOnly = (offsetDays: number): string => {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);

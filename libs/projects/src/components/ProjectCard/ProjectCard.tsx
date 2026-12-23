@@ -53,8 +53,10 @@ const getFolderSegments = (sourceLabel: string, parentPath?: string) => [
   ...(parentPath ?? '').split('/').filter((segment) => segment.length > 0),
 ];
 
-/* A modified or non-primary click keeps the browser's own behaviour (new
- * tab, new window, download), so only a plain primary click is routed. */
+/*
+ * A modified or non-primary click keeps the browser's own behaviour (new
+ * tab, new window, download), so only a plain primary click is routed.
+ */
 const isPlainPrimaryClick = (event: MouseEvent<HTMLAnchorElement>): boolean =>
   event.button === 0 &&
   !event.metaKey &&
@@ -111,9 +113,11 @@ export const ProjectCard: FC<ProjectCardProps> = ({
     onOpen(project.id);
   };
 
-  /* The folder path sits above the stretched link for its tooltips, so its
+  /*
+   * The folder path sits above the stretched link for its tooltips, so its
    * clicks are replayed on the link, modifiers included: a plain click opens
-   * the project, a modified one keeps the browser's own behaviour. */
+   * the project, a modified one keeps the browser's own behaviour.
+   */
   const handlePathClick = (event: MouseEvent<HTMLDivElement>) => {
     linkRef.current?.dispatchEvent(
       new window.MouseEvent('click', {
@@ -172,9 +176,11 @@ export const ProjectCard: FC<ProjectCardProps> = ({
             <div className="min-w-0 flex-1">{name}</div>
           )}
           {onTogglePin != null ? (
-            /* Drawn in the card's top inline-end corner over the stretched
+            /*
+             * Drawn in the card's top inline-end corner over the stretched
              * link, so it takes its own clicks; unpinned, it shows on hover
-             * or focus only where the pointer can hover. */
+             * or focus only where the pointer can hover.
+             */
             <GhostIconButton
               size={ElementSize.Small}
               icon={
@@ -199,8 +205,10 @@ export const ProjectCard: FC<ProjectCardProps> = ({
             />
           ) : (
             project.isPinned && (
-              /* Read after the name, drawn in the card's top inline-end corner
-               * (the shell's 20px padding); the first row keeps clear of it. */
+              /*
+               * Read after the name, drawn in the card's top inline-end corner
+               * (the shell's 20px padding); the first row keeps clear of it.
+               */
               <span
                 className={mergeClasses(
                   'absolute inset-e-5 top-5 flex',

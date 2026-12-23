@@ -171,9 +171,11 @@ export const resolveHeaderActionVisibility = ({
       : undefined;
   const shouldShowCredentialsAction =
     !isReadonly && credentialsUiState != null && (!!onLogin || !!onLogout);
-  /* Toolsets have no "Use in chat" primary action, so the credentials
+  /*
+   * Toolsets have no "Use in chat" primary action, so the credentials
    * button (Log in / Log out / manage) takes over as their primary,
-   * leading action instead. */
+   * leading action instead.
+   */
   const isCredentialsActionPrimary =
     item.type === CatalogEntityType.Toolset && shouldShowCredentialsAction;
 
@@ -251,9 +253,11 @@ export const resolveHeaderActionVisibility = ({
     !!onRepair &&
     authenticationType === ToolsetAuthenticationType.OAuth &&
     item.credentials?.isRepairable === true;
-  /* Once a personal API key is on file, the trigger drops from the
+  /*
+   * Once a personal API key is on file, the trigger drops from the
    * call-to-action (primary) look to the same low-emphasis style as Share —
-   * matching the design's "Change API key" state. */
+   * matching the design's "Change API key" state.
+   */
   const isApiKeyConfigured =
     authenticationType === ToolsetAuthenticationType.ApiKey &&
     credentialsUiState === CredentialsUiState.LogOut;

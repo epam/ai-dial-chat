@@ -31,8 +31,10 @@ export interface HalloweenSpiderDrop {
  */
 export const buildHalloweenSpiderDrop = (): HalloweenSpiderDrop[] =>
   Array.from({ length: HALLOWEEN_SPIDER_COUNT }, (_, index) => {
-    /* One spider per column, jittered inside it, so nine threads spread
-       across the viewport instead of clumping wherever chance puts them. */
+    /*
+     * One spider per column, jittered inside it, so nine threads spread
+     * across the viewport instead of clumping wherever chance puts them.
+     */
     const columnWidth = 92 / HALLOWEEN_SPIDER_COUNT;
 
     return {
@@ -77,11 +79,15 @@ export const buildHalloweenGhostFlight = (): HalloweenGhostFlight[] =>
     const fromX = isEnteringFromLeft ? between(-40, -22) : between(112, 130);
     const toX = isEnteringFromLeft ? between(112, 130) : between(-40, -22);
     const fromY = between(6, 82);
-    /* Clamped so a ghost that drifts up still crosses the viewport rather
-       than skimming above it. */
+    /*
+     * Clamped so a ghost that drifts up still crosses the viewport rather
+     * than skimming above it.
+     */
     const toY = Math.min(Math.max(fromY + between(-34, 22), -8), 88);
-    /* Pulling the midpoint above the straight line turns the flight into an
-       arc — the difference between drifting and sliding. */
+    /*
+     * Pulling the midpoint above the straight line turns the flight into an
+     * arc — the difference between drifting and sliding.
+     */
     const midY = (fromY + toY) / 2 - between(8, 24);
     const scale = between(0.55, 1.15);
 

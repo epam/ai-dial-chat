@@ -116,9 +116,11 @@ export const ToolsChips: FC<ToolsChipsProps> = ({
   );
 
   const renderLabel = (item: ToolMenuItem) => (
-    /* Baseline, not center: the label (14/24) and the state (12/16) have
-       different line boxes, so centering them leaves the caps-only state
-       sitting above the label's baseline. */
+    /*
+     * Baseline, not center: the label (14/24) and the state (12/16) have
+     * different line boxes, so centering them leaves the caps-only state
+     * sitting above the label's baseline.
+     */
     <span className="flex min-w-0 items-baseline">
       <span
         className={mergeClasses(
@@ -149,9 +151,11 @@ export const ToolsChips: FC<ToolsChipsProps> = ({
     <div className="flex flex-wrap items-center gap-2" style={cssVars}>
       {items.map((item) => {
         if (!canRemove) {
-          /* The kit chip owns the toggle semantics. The module classes keep the
-             `colors` contract, and the geometry overrides match the removable
-             chip below, so the row looks the same in either mode. */
+          /*
+           * The kit chip owns the toggle semantics. The module classes keep the
+           * `colors` contract, and the geometry overrides match the removable
+           * chip below, so the row looks the same in either mode.
+           */
           return (
             <ToggleChip
               key={item.id}
@@ -168,8 +172,10 @@ export const ToolsChips: FC<ToolsChipsProps> = ({
           );
         }
 
-        /* `ToggleChip` has no remove control, so a removable chip stays
-           hand-rolled: the toggle and the × are two sibling buttons. */
+        /*
+         * `ToggleChip` has no remove control, so a removable chip stays
+         * hand-rolled: the toggle and the × are two sibling buttons.
+         */
         return (
           <div
             key={item.id}

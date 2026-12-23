@@ -5,8 +5,10 @@ import { PromptParametersPopup } from '../../../index';
 
 // Exercise the public root export without a host Suspense boundary.
 describe('PromptParametersPopup root export', () => {
-  // Compile the lazy UI before the interaction timeout; the packed fixture
-  // separately verifies that consumers load it through a dynamic chunk.
+  /*
+   * Compile the lazy UI before the interaction timeout; the packed fixture
+   * separately verifies that consumers load it through a dynamic chunk.
+   */
   beforeAll(async () => {
     await import('../../../entry-points/parameters-popup');
   }, 30000);

@@ -42,8 +42,10 @@ interface NavigationState {
   refresh?: boolean;
 }
 
-/* The page header: a 40px title row over a
-   small-text description, as on the other pages. */
+/*
+ * The page header: a 40px title row over a
+ * small-text description, as on the other pages.
+ */
 const PAGE_STYLES: ScheduledTasksStyles = {
   typography: {
     titleClassName: 'dial-h1-text flex min-h-10 items-center',
@@ -196,7 +198,8 @@ const ScheduledTasksPage: FC = () => {
     return <NotFoundPage />;
   }
 
-  /* No banner has visible content (the connected/checking/error gate
+  /*
+   * No banner has visible content (the connected/checking/error gate
    * states): the login banner would render only its sr-only status span,
    * and passing it into the banner slot keeps that slot as an in-flow flex
    * child that adds a gap between the toolbar and the content, so the
@@ -205,7 +208,8 @@ const ScheduledTasksPage: FC = () => {
    * aria-live region carries the announcements. The page-level span stays
    * mounted (empty while the banner owns announcements) because a live
    * region that mounts in the same render as its text is announced
-   * unreliably. */
+   * unreliably.
+   */
   const isBannerSlotEmpty = !isLimitedAccess && bannerState == null;
 
   const banner = isBannerSlotEmpty ? undefined : (

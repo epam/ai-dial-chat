@@ -136,9 +136,11 @@ const unpublishContent = ({
     loadingStatusLabel: isChosenDirect
       ? (texts?.unpublishingDirectStatusLabel ?? 'Unpublishing…')
       : (texts?.unpublishingStatusLabel ?? 'Requesting unpublish'),
-    /* Everyone loses access to the published copy and the owner must
+    /*
+     * Everyone loses access to the published copy and the owner must
      * publish again to restore it — the same reasoning as revoke, with
-     * the same caveat that the source item is untouched. */
+     * the same caveat that the source item is untouched.
+     */
     variant: ConfirmationPopupVariant.Danger,
   };
 };
@@ -192,8 +194,10 @@ export const CONFIRMATIONS: Record<DetailsConfirmationKind, ConfirmationEntry> =
             texts?.unshareConfirmConsequences ?? DEFAULT_UNSHARE_CONSEQUENCES,
           confirmLabel: unshareLabel,
           loadingStatusLabel: texts?.unsharingStatusLabel ?? 'Removing',
-          /* Removal only revokes the caller's own access and is recoverable
-           * with a new invitation, so it is not framed as destructive. */
+          /*
+           * Removal only revokes the caller's own access and is recoverable
+           * with a new invitation, so it is not framed as destructive.
+           */
           variant: ConfirmationPopupVariant.Info,
         };
       },
@@ -219,9 +223,11 @@ export const CONFIRMATIONS: Record<DetailsConfirmationKind, ConfirmationEntry> =
           confirmLabel: revokeShareLabel,
           loadingStatusLabel:
             texts?.revokingShareStatusLabel ?? 'Revoking access',
-          /* Other people irreversibly lose access and the owner must re-share
+          /*
+           * Other people irreversibly lose access and the owner must re-share
            * to restore it, so this is framed as destructive — even though the
-           * item itself survives untouched for its owner. */
+           * item itself survives untouched for its owner.
+           */
           variant: ConfirmationPopupVariant.Danger,
         };
       },
@@ -233,9 +239,11 @@ export const CONFIRMATIONS: Record<DetailsConfirmationKind, ConfirmationEntry> =
         publishedFolders,
         selectedUnpublishFolder,
       }) => {
-        /* With one published folder there is nothing to choose, so it is
+        /*
+         * With one published folder there is nothing to choose, so it is
          * confirmed directly; with several the footer stays disabled until
-         * the user picks one. */
+         * the user picks one.
+         */
         const chosen = resolveUnpublishFolder(
           publishedFolders,
           selectedUnpublishFolder,
@@ -288,8 +296,10 @@ export const CONFIRMATIONS: Record<DetailsConfirmationKind, ConfirmationEntry> =
           confirmLabel: deleteLabel,
           loadingStatusLabel: texts?.deletingStatusLabel ?? 'Deleting',
           variant: ConfirmationPopupVariant.Danger,
-          /* Removing one credential doesn't warrant a red toolset card — the
-           * item itself is unaffected, only the confirm button stays danger. */
+          /*
+           * Removing one credential doesn't warrant a red toolset card — the
+           * item itself is unaffected, only the confirm button stays danger.
+           */
           cardVariant: ConfirmationPopupVariant.Info,
         };
       },
@@ -301,8 +311,10 @@ export const CONFIRMATIONS: Record<DetailsConfirmationKind, ConfirmationEntry> =
       },
       content: ({ item, texts }) => {
         const repairLabel = texts?.repairActionLabel ?? 'Repair';
-        /* Only on an item the user owns are they the one signing in again;
-         * otherwise every user of the item has to sign in again. */
+        /*
+         * Only on an item the user owns are they the one signing in again;
+         * otherwise every user of the item has to sign in again.
+         */
         const message = item.isMyApp
           ? (texts?.repairConfirmMessage ??
             'Repair will re-register this toolset with the Authorization Server. Continue?')

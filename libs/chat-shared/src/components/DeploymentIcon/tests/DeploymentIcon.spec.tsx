@@ -65,8 +65,10 @@ describe('DeploymentIcon', () => {
       src: 'https://example.com/icon.png',
       initialsName: 'My App',
     });
-    // The image has alt="" (decorative), so it has role "presentation" and
-    // must be queried with { hidden: true }.
+    /*
+     * The image has alt="" (decorative), so it has role "presentation" and
+     * must be queried with { hidden: true }.
+     */
     const img = screen.getByRole('presentation', { hidden: true });
     expect(img.getAttribute('src')).toBe('https://example.com/icon.png');
   });

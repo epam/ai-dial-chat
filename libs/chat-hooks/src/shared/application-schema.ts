@@ -1,7 +1,4 @@
-/*
- * Mirrors `apps/chat/src/constants/application-schema.ts`'s `CUSTOM_APP_SCHEMA_ID`
- * literal — a stable DIAL Core schema id, not app-owned configuration.
- */
+/* A stable DIAL Core schema id, not app-owned configuration. */
 const CUSTOM_APP_SCHEMA_ID = 'custom_app';
 
 /** Shape of an application schema sufficient to classify it. */

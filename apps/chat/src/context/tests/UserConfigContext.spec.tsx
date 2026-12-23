@@ -218,9 +218,11 @@ describe('UserConfigContext', () => {
         </UserConfigProvider>,
       );
 
-      // While the identity-triggered refetch is in flight, UserConfigProvider
-      // shows its loading spinner (per the existing "loading spinner"
-      // requirement) instead of rendering the previous identity's data.
+      /*
+       * While the identity-triggered refetch is in flight, UserConfigProvider
+       * shows its loading spinner (per the existing "loading spinner"
+       * requirement) instead of rendering the previous identity's data.
+       */
       expect(mockGetUserConfig).toHaveBeenCalledTimes(2);
       expect(screen.getByTestId('dial-spinner')).toBeTruthy();
       expect(screen.queryByTestId('child')).toBeNull();

@@ -146,8 +146,10 @@ describe('Card — favorite visibility', () => {
   });
 
   it('reserves the star button height in the footer row whether or not the star renders', () => {
-    // Without the star the row would shrink to the folder path's line height
-    // and the divider would sit lower than on cards that keep the star.
+    /*
+     * Without the star the row would shrink to the folder path's line height
+     * and the divider would sit lower than on cards that keep the star.
+     */
     const { unmount } = render(<Card item={makeItem()} />);
     expect(screen.getByRole('article', { hidden: true }).innerHTML).toContain(
       'min-h-6',
@@ -172,8 +174,10 @@ describe('Card — favorite revert', () => {
       screen.getByRole('button', { name: 'Remove from favorites' }),
     ).toBeTruthy();
 
-    // Parent's favoriteIds optimistically flips to starred, then the update
-    // request fails and it reverts.
+    /*
+     * Parent's favoriteIds optimistically flips to starred, then the update
+     * request fails and it reverts.
+     */
     rerender(<Card item={item} initialIsStarred />);
     rerender(<Card item={item} initialIsStarred={false} />);
 
@@ -333,6 +337,13 @@ describe('Card — description rendering', () => {
 
     expect(getClampClassName()).toContain('line-clamp-2');
     expect(getClampClassName()).toContain('min-h-[2lh]');
+  });
+
+  /* `overflow: hidden` lets focus on a clamped-away link scroll the box (#10434). */
+  it('clips the clamped description so focus cannot scroll it', () => {
+    render(<Card item={makeItem()} />);
+
+    expect(getClampClassName()).toContain('overflow-clip');
   });
 
   it('renders a plain-text description unchanged', () => {

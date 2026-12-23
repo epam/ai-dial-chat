@@ -100,8 +100,10 @@ describe('TopicTag', () => {
     });
 
     it('uses a custom overflowAriaLabel when provided', () => {
-      // Fits Alpha (right edge 60) and Beta (right edge 128) but not Gamma
-      // (right edge 196) — one visible tag, two collapsed into the badge.
+      /*
+       * Fits Alpha (right edge 60) and Beta (right edge 128) but not Gamma
+       * (right edge 196) — one visible tag, two collapsed into the badge.
+       */
       widthConfig = { container: 150, child: 60, gap: 8 };
       render(
         <TopicsLine
@@ -122,8 +124,10 @@ describe('TopicTag', () => {
     it('never wraps to a second row (single-line container classes)', () => {
       widthConfig = { container: 400, child: 60, gap: 8 };
       const { container } = render(<TopicsLine topics={['Alpha']} />);
-      // Root is an unlabelled layout div; asserting its class list is a
-      // CSS-level check with no semantic query available.
+      /*
+       * Root is an unlabelled layout div; asserting its class list is a
+       * CSS-level check with no semantic query available.
+       */
       // eslint-disable-next-line testing-library/no-node-access
       const root = container.firstElementChild as HTMLElement;
       expect(root.className).toContain('flex-nowrap');

@@ -169,8 +169,10 @@ describe('attach-generation-backpressure', () => {
           String(chunk).includes('"type":"done"'),
         ),
       ).toBe(true);
-      // The detached slow subscriber never received the terminal event — its
-      // listener was removed before `complete()` emitted it.
+      /*
+       * The detached slow subscriber never received the terminal event — its
+       * listener was removed before `complete()` emitted it.
+       */
       expect(
         slowRes.write.mock.calls.some(([chunk]) =>
           String(chunk).includes('"type":"done"'),
@@ -270,8 +272,10 @@ describe('attach-generation-backpressure', () => {
       await new Promise((resolve) => setImmediate(resolve));
       expect(slowRes.end).toHaveBeenCalledOnce();
 
-      // A late disconnect, then the generation's terminal event: both route
-      // through the same `cleanup()`, which must stay a no-op after the first.
+      /*
+       * A late disconnect, then the generation's terminal event: both route
+       * through the same `cleanup()`, which must stay a no-op after the first.
+       */
       slowRes.emit('close');
       generationService.complete(lease);
       await new Promise((resolve) => setImmediate(resolve));

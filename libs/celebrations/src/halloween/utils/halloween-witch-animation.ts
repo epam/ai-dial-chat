@@ -87,8 +87,10 @@ export const animateWitches = (
       stop();
       return;
     }
-    /* A body-level toast mutation only justifies one geometry revalidation,
-       never unconditional cancellation or a per-frame measurement loop. */
+    /*
+     * A body-level toast mutation only justifies one geometry revalidation,
+     * never unconditional cancellation or a per-frame measurement loop.
+     */
     if (
       relevant.some(
         (record) =>

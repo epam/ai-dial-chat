@@ -61,15 +61,19 @@ const Header: FC<Props> = ({ onMenuToggle, isMenuOpen = false, onNewChat }) => {
     isConversationRoute &&
     !isConversationInvitation;
 
-  /* `show-header-logo` keeps the brand visible on mobile even when the host
-     turns the header off: the row then carries only the logo. */
+  /*
+   * `show-header-logo` keeps the brand visible on mobile even when the host
+   * turns the header off: the row then carries only the logo.
+   */
   if (!isHeaderEnabled && !isHeaderLogoShown) {
     return null;
   }
 
-  /* Opaque on the page background: on the root route the header overlays the
-     welcome screen, which scrolls beneath it when its content is tall
-     ([#9036](https://github.com/epam/ai-dial-chat/issues/9036)). */
+  /*
+   * Opaque on the page background: on the root route the header overlays the
+   * welcome screen, which scrolls beneath it when its content is tall
+   * ([#9036](https://github.com/epam/ai-dial-chat/issues/9036)).
+   */
   return (
     <header
       className={mergeClasses(

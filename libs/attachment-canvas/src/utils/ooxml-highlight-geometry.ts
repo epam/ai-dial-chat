@@ -550,9 +550,11 @@ export const resolveDocxRects = ({
   for (const { pageIndex, runs, pageBox } of pages) {
     pageBoxByIndex.set(pageIndex, pageBox);
     for (const run of runs) {
-      /* A run with no `source` or no `sourceRunIndex` is synthesized — a page
+      /*
+       * A run with no `source` or no `sourceRunIndex` is synthesized — a page
        * number, a field result, a list bullet — so it is neither highlightable
-       * nor part of the source text the selector's offsets address. */
+       * nor part of the source text the selector's offsets address.
+       */
       if (run.source == null || run.sourceRunIndex == null) continue;
       if (run.source.story !== location.story) continue;
       if (!isSameNumberPath(run.source.path, location.path)) continue;
@@ -647,8 +649,10 @@ export const resolvePptxRects = ({
   for (const run of runs) {
     if (run.shapeId == null) continue;
     if (String(run.shapeId) !== location.shapeId) continue;
-    /* `origin` names where the element came from; master and layout text is
-     * template chrome rather than the slide's own cited content. */
+    /*
+     * `origin` names where the element came from; master and layout text is
+     * template chrome rather than the slide's own cited content.
+     */
     if (run.origin === 'master' || run.origin === 'layout') continue;
 
     spans.push({
@@ -694,9 +698,11 @@ export const resolveXlsxSheetIndex = (
   sheet: string,
   sheetNames: readonly string[],
 ): number | null => {
-  /* Exact match only. A case-insensitive or trimmed fallback could resolve to a
+  /*
+   * Exact match only. A case-insensitive or trimmed fallback could resolve to a
    * different sheet than the citation meant, and two sheets may differ only in
-   * case. */
+   * case.
+   */
   const index = sheetNames.indexOf(sheet);
   return index === -1 ? null : index;
 };
@@ -738,9 +744,11 @@ export const resolveXlsxRects = ({
   const merged = mergeSameLineRects(rects);
   if (viewportWidth == null || merged.length !== 1) return merged;
 
-  /* A range wider than the grid viewport stays anchored at its starting cell —
+  /*
+   * A range wider than the grid viewport stays anchored at its starting cell —
    * the cited cell is the one that must remain visible — and is clipped rather
-   * than re-centred on the range's midpoint. */
+   * than re-centred on the range's midpoint.
+   */
   const [rect] = merged;
   const visibleWidth = Math.min(rect.width, viewportWidth - rect.left);
   if (visibleWidth >= rect.width) return merged;

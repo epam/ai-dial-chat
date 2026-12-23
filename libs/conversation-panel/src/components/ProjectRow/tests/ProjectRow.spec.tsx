@@ -1,10 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedProjectGroup } from '../../../models/pinned-projects';
 import { ProjectRow } from '../ProjectRow';
-import { ProjectSeeAllRow } from '../ProjectSeeAllRow';
 
 vi.mock('@epam/ai-dial-ui-kit', () => ({
   DIAL_KIT_ICON_STROKE: 1.5,
@@ -177,7 +175,6 @@ const project: PinnedProjectGroup = {
   name: 'Support',
   href: '/projects/p1',
   conversations: [{ id: 'c1', title: 'Weekly summary' }],
-  hasMore: true,
 };
 
 const actions = () => [
@@ -476,111 +473,6 @@ describe('ProjectRow — collapse toggle', () => {
     });
 
     expect(screen.queryByText('Unread')).toBeNull();
-  });
-});
-
-describe('ProjectSeeAllRow', () => {
-  const onSeeAll = vi.fn();
-  const position = {
-    posInSet: 2,
-    setSize: 2,
-    isFirstNested: false,
-    isLastNested: true,
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  const renderRow = (
-    props: Partial<React.ComponentProps<typeof ProjectSeeAllRow>> = {},
-  ) =>
-    render(
-      <ProjectSeeAllRow
-        project={project}
-        position={position}
-        onSeeAll={onSeeAll}
-        {...props}
-      />,
-    );
-
-  it('shows the visible label first and names the row after the project', () => {
-    renderRow();
-
-    expect(screen.getByText('See all')).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'See all chats in Support' }),
-    ).toBeTruthy();
-  });
-
-  it('uses the host labels', () => {
-    renderRow({
-      label: 'Tout voir',
-      ariaLabel: (name) => `Tout voir dans ${name}`,
-    });
-
-    expect(screen.getByText('Tout voir')).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'Tout voir dans Support' }),
-    ).toBeTruthy();
-  });
-
-  it('exposes its level and position', () => {
-    renderRow();
-
-    const row = screen.getByRole('listitem');
-    expect(row.getAttribute('aria-level')).toBe('2');
-    expect(row.getAttribute('aria-posinset')).toBe('2');
-    expect(row.getAttribute('aria-setsize')).toBe('2');
-  });
-
-  it('is indented and closes the guide line', () => {
-    renderRow();
-
-    const row = screen.getByRole('listitem');
-    expect(row.className).toContain('ps-7');
-    expect(row.className).toMatch(/guideLine/);
-    expect(row.className).toMatch(/guideLineLast/);
-    expect(row.className).not.toMatch(/guideLineFirst/);
-  });
-
-  it('renders the text in the secondary color class', () => {
-    renderRow();
-
-    expect(screen.getByText('See all').className).toMatch(/seeAllText/);
-  });
-
-  it('calls onSeeAll on activation', () => {
-    renderRow();
-
-    fireEvent.click(
-      screen.getByRole('link', { name: 'See all chats in Support' }),
-    );
-
-    expect(onSeeAll).toHaveBeenCalledExactlyOnceWith('p1');
-  });
-
-  it('renders no actions trigger or menu', () => {
-    renderRow();
-
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
-    expect(screen.queryByRole('list', { name: 'menu items' })).toBeNull();
-  });
-
-  it('is reachable by Tab and opens the project from the keyboard', async () => {
-    const user = userEvent.setup();
-    renderRow();
-
-    await user.tab();
-    await user.keyboard('{Enter}');
-
-    expect(onSeeAll).toHaveBeenCalledExactlyOnceWith('p1');
-  });
-
-  it('starts its text at the inline start', () => {
-    renderRow();
-
-    expect(screen.getByText('See all').className).toContain('text-start');
   });
 });
 

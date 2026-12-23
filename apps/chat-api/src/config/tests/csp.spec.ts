@@ -126,6 +126,21 @@ describe('Helmet security headers', () => {
     );
   });
 
+  it('drops the bare https: from img-src when allowAnyHttpsImages is false', async () => {
+    const origins = ['https://img.example.com'];
+    app = await createTestApp([], true, {
+      allowedImageOrigins: origins,
+      allowAnyHttpsImages: false,
+    });
+    const response = await request(app.getHttpServer())
+      .get('/ping')
+      .expect(200);
+
+    expect(response.headers['content-security-policy'].split(';')).toContain(
+      "img-src 'self' data: blob: https://img.example.com",
+    );
+  });
+
   it('appends markdown image origins to img-src only', async () => {
     const origins = ['https://img.example.com', 'https://*.cdn.example.org'];
     app = await createTestApp([], true, { allowedImageOrigins: origins });

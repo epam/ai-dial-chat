@@ -202,7 +202,6 @@ describe('FavoriteApplicationsContext', () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    /* Call toggleFavorite and expect it to reject */
     await expect(
       act(async () => {
         await result.current.toggleFavorite('new-app', true);

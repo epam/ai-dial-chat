@@ -3873,11 +3873,11 @@ export interface CreateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.
-   * @type {string}
+   * DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
+   * @type {ScheduledTaskDialDto}
    * @memberof CreateScheduledTaskBodyDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
 }
 /**
  *
@@ -4158,11 +4158,11 @@ export interface CreatedScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {string}
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
    * @memberof CreatedScheduledTaskDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -9952,6 +9952,19 @@ export interface ScheduledTaskBudgetListDto {
 /**
  *
  * @export
+ * @interface ScheduledTaskDialDto
+ */
+export interface ScheduledTaskDialDto {
+  /**
+   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget, which in a request body must be one the caller holds. Required whenever `dial` is present.
+   * @type {string}
+   * @memberof ScheduledTaskDialDto
+   */
+  budget: string | null;
+}
+/**
+ *
+ * @export
  * @interface ScheduledTaskDto
  */
 export interface ScheduledTaskDto {
@@ -10058,11 +10071,11 @@ export interface ScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {string}
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
    * @memberof ScheduledTaskDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -12347,11 +12360,11 @@ export interface UpdateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget the caller holds. On create an omitted value means `null`; on update an omitted value keeps the budget the task already holds.
-   * @type {string}
+   * DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
+   * @type {ScheduledTaskDialDto}
    * @memberof UpdateScheduledTaskBodyDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
 }
 /**
  *
@@ -12500,11 +12513,11 @@ export interface UpdatedScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {string}
+   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskDialDto}
    * @memberof UpdatedScheduledTaskDto
    */
-  budget?: string | null;
+  dial?: ScheduledTaskDialDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -13578,7 +13591,7 @@ export interface UserUsageSessionsResponseDto {
    */
   currency?: string;
   /**
-   * Present only when `available` is `true` on a first page (a request without `cursor`). Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn.
+   * Present only when `available` is `true` on a first page (a request without `cursor`). Every session of the window. Counted rows are the caller's model calls of the window at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics: calls with a `deployment_price` or a budget outcome, and chat-completions, Messages, Responses or embedding calls that failed outside an application, the rule of the `user_sessions_daily` rollup. Narrowed to a budget, the calls that budget paid for, failed ones included. Application, router, MCP, route and token-count rows are not model calls and are not counted. Every figure comes from the `user_sessions_daily` rollup when the caller's DIAL Analytics schema of it lists the request's columns, and from the usage log otherwise. The rollup does not count a priced call without a budget outcome whose `event_kind` is neither `llm_call` nor `embedding` (Messages and Responses calls ingested before DIAL Analytics 0.24.0) as a request or a turn. When the caller's schema of the usage log does not list `event_kind`, `success`, `deployment` or `budget_outcome`, the usage log counts no failed call without a price, nor, without `budget_outcome`, a refused one.
    * @type {UsageSessionsTotalsDto}
    * @memberof UserUsageSessionsResponseDto
    */

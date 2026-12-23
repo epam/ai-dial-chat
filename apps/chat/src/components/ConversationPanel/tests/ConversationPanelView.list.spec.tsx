@@ -478,8 +478,10 @@ describe('ConversationPanelView', () => {
       expect(rowFor('run-c')).toBeTruthy();
 
       mockContextList([oldest, older]);
-      /* A fresh callback defeats the view's `memo`, standing in for the
-       re-render a real context update would trigger. */
+      /*
+       * A fresh callback defeats the view's `memo`, standing in for the
+       * re-render a real context update would trigger.
+       */
       rerender(
         <ConversationPanelView
           {...defaultProps}

@@ -47,8 +47,10 @@ const OverlayLoginGate: FC = () => {
       providers !== null &&
       providers.length === 0);
 
-  /* StateScreen draws the named `section`, the `h1` and the description; the
-     busy flag sits on the action block because StateScreen takes no aria-busy. */
+  /*
+   * StateScreen draws the named `section`, the `h1` and the description; the
+   * busy flag sits on the action block because StateScreen takes no aria-busy.
+   */
   return (
     <StateScreen
       className="min-h-dvh bg-layer-raised px-6 py-8 text-center"

@@ -106,8 +106,10 @@ describe('NameCellRenderer — density', () => {
     const { container } = render(
       <NameCellRenderer {...makeParams(makeItem({ description: 'desc' }))} />,
     );
-    // A bare <p> carries no role; checking that none exists at all has no
-    // semantic-query equivalent.
+    /*
+     * A bare <p> carries no role; checking that none exists at all has no
+     * semantic-query equivalent.
+     */
     // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
     expect(container.querySelector('p')).toBeNull();
     expect(screen.queryByText('desc')).toBeNull();
