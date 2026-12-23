@@ -31,7 +31,7 @@ import { SSE_KEEPALIVE_INTERVAL_MS } from './streaming/conversation-completions.
 /**
  * Relays DIAL Core resource events for one conversation as SSE. A sibling of
  * `ConversationController` on the same `conversations` v1 path, split out by
- * route group (see `openspec/changes/split-conversation-controller/design.md` D1).
+ * route group (see `openspec/changes/archive/2026-11-04-split-conversation-controller/design.md` D1).
  */
 @ApiTags('conversations')
 @Controller({ path: 'conversations', version: '1' })

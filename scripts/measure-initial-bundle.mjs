@@ -4,7 +4,7 @@
  * it references, and prints raw + gzip byte sizes plus JS/CSS/total subtotals.
  *
  * Used as the repeatable measurement tool for this change's before/after
- * bundle tables (see openspec/changes/optimize-chat-cold-load-performance).
+ * bundle tables (see openspec/changes/archive/2026-09-03-optimize-chat-cold-load-performance).
  *
  * Usage: node scripts/measure-initial-bundle.mjs [path/to/dist/index.html]
  */

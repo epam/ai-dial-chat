@@ -90,7 +90,7 @@ const describeError = (err: unknown): string =>
  * not at all. Core's `412` (typically a conversation write in between)
  * re-reads the snapshot and, while `contentVersion` is unchanged, rebuilds
  * and writes again, up to `PROJECT_WRITE_ATTEMPTS` writes. A rename is a Core move that follows the write, because Core's
- * move takes no ETag (`openspec/changes/add-project-view-page/design.md` D5).
+ * move takes no ETag (`openspec/changes/archive/2026-10-28-add-project-view-page/design.md` D5).
  * Access comes from `ProjectAccessService`, matching `canEdit` and
  * `canManage`: a rename is owner-only and refused before any Core call,
  * because Core's move needs `ALL` on the source and a share link grants

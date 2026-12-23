@@ -213,7 +213,7 @@ const readZipEntry = async (
  * Reads a project as one consistent snapshot. DIAL Core's project metadata
  * carries no file sizes, so the archive — whose `ETag` names exactly the
  * version it contains — is the only read that yields sizes, the manifest and
- * a matching ETag together (`openspec/changes/add-project-view-page/design.md`
+ * a matching ETag together (`openspec/changes/archive/2026-10-28-add-project-view-page/design.md`
  * D2). The archive is buffered under a byte cap and only its central
  * directory and `PROJECT.md` are inflated; other entries are inflated lazily
  * by `readEntry`. At most `PROJECT_ARCHIVE_READ_CONCURRENCY` archives are
