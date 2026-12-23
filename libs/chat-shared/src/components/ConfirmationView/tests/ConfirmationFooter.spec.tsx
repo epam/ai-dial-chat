@@ -61,8 +61,10 @@ describe('ConfirmationFooter', () => {
   it('announces the in-flight status to assistive tech', () => {
     renderFooter({ isLoading: true, loadingStatusLabel: 'Deleting' });
 
-    /* The in-flight spinner is a status region of its own, so the
-     * announcement is located by its text rather than by role. */
+    /*
+     * The in-flight spinner is a status region of its own, so the
+     * announcement is located by its text rather than by role.
+     */
     expect(screen.getByText('Deleting').getAttribute('aria-live')).toBe(
       'polite',
     );

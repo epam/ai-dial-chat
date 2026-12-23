@@ -11,8 +11,10 @@ import { ScheduledTaskRunAtField } from '../ScheduledTaskRunAtField';
  * a mock; the two files must stay separate because vi.mock is file-wide.
  */
 
-/* Matches the kit Calendar's DEFAULT_CALENDAR_LOCALE ('en-GB'), which
-   drives the day buttons' aria-labels. */
+/*
+ * Matches the kit Calendar's DEFAULT_CALENDAR_LOCALE ('en-GB'), which
+ * drives the day buttons' aria-labels.
+ */
 const dayAriaLabel = (date: Date) =>
   date.toLocaleDateString('en-GB', {
     weekday: 'long',
@@ -42,16 +44,20 @@ describe('ScheduledTaskRunAtField — real Calendar', () => {
       screen.getByRole('button', { name: /Date and time/ }),
     );
 
-    /* The initial month view always contains yesterday (previous-month
-       tail) and tomorrow (next-month head) inside its six-week window. */
+    /*
+     * The initial month view always contains yesterday (previous-month
+     * tail) and tomorrow (next-month head) inside its six-week window.
+     */
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const pastDay = screen.getByRole('button', {
       name: dayAriaLabel(yesterday),
     }) as HTMLButtonElement;
     expect(pastDay.disabled).toBe(true);
-    /* fireEvent, not userEvent: real users cannot click a disabled button,
-       and userEvent refuses to — the no-op is proven at the event level. */
+    /*
+     * fireEvent, not userEvent: real users cannot click a disabled button,
+     * and userEvent refuses to — the no-op is proven at the event level.
+     */
     fireEvent.click(pastDay);
     expect(onChange).not.toHaveBeenCalled();
 
@@ -64,17 +70,21 @@ describe('ScheduledTaskRunAtField — real Calendar', () => {
     await userEvent.click(futureDay);
 
     expect(onChange).toHaveBeenCalledOnce();
-    /* A picked day reports back as a datetime-local string (local midnight
-       when no time was set yet). */
+    /*
+     * A picked day reports back as a datetime-local string (local midnight
+     * when no time was set yet).
+     */
     expect(onChange.mock.calls[0][0]).toMatch(
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/,
     );
   });
 
   it('marks the pre-picked day as selected and keeps its time when re-picked', async () => {
-    /* A future day (anything before today is unselectable because of the
-       today), built runtime-relative so the test holds on any run date;
-       local and timezone-suffix-free, so it parses identically anywhere. */
+    /*
+     * A future day (anything before today is unselectable because of the
+     * today), built runtime-relative so the test holds on any run date;
+     * local and timezone-suffix-free, so it parses identically anywhere.
+     */
     const pickedDate = new Date();
     pickedDate.setDate(pickedDate.getDate() + 1);
     const pad = (value: number) => String(value).padStart(2, '0');

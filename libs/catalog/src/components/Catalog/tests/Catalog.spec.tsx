@@ -550,8 +550,10 @@ describe('Catalog', () => {
 
     await userEvent.hover(screen.getByRole('button', { name: 'List view' }));
     const list = screen.getByLabelText('catalog list');
-    /* The mock grid has no view wrapper of its own; assert that preparation
-       cannot expose its controls before the user selects the list. */
+    /*
+     * The mock grid has no view wrapper of its own; assert that preparation
+     * cannot expose its controls before the user selects the list.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     const preparedWrapper = list.closest('[inert]');
     expect(preparedWrapper?.className).toContain('invisible');
@@ -586,8 +588,10 @@ describe('Catalog', () => {
     rerender(
       <Catalog items={[makeItem('1', 'Claude')]} favorites={[]} isLoading />,
     );
-    /* Loading replaces the toolbar's content area; the toggle may or may not
-       be present, so only assert that nothing was prepared. */
+    /*
+     * Loading replaces the toolbar's content area; the toggle may or may not
+     * be present, so only assert that nothing was prepared.
+     */
     expect(screen.queryByLabelText('catalog list')).toBeNull();
   });
 
@@ -605,8 +609,10 @@ describe('Catalog', () => {
 
   it('caps the browse content column by default', () => {
     render(<Catalog items={[makeItem('1', 'Claude')]} favorites={[]} />);
-    /* The cap sits on the unlabeled results slot around the padded results,
-       which has no accessible role or text to query. */
+    /*
+     * The cap sits on the unlabeled results slot around the padded results,
+     * which has no accessible role or text to query.
+     */
     const content = screen.getByRole('grid').parentElement?.parentElement; // eslint-disable-line testing-library/no-node-access
     const slot = content?.parentElement; // eslint-disable-line testing-library/no-node-access
     expect(slot?.className).toContain('max-w-[1180px]');
@@ -617,8 +623,10 @@ describe('Catalog', () => {
     render(
       <Catalog items={[makeItem('1', 'Claude')]} favorites={[]} isFullWidth />,
     );
-    /* Same unlabeled results slot; the centered cap is gone while the padded
-       results inside it keep their side padding. */
+    /*
+     * Same unlabeled results slot; the centered cap is gone while the padded
+     * results inside it keep their side padding.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     const content = screen.getByRole('grid').parentElement?.parentElement;
     // eslint-disable-next-line testing-library/no-node-access
@@ -2766,8 +2774,10 @@ describe('Catalog loading layout', () => {
     const { rerender } = render(
       <Catalog items={[favorite]} favorites={[]} isFavoritesLoading />,
     );
-    /* The slot wrapper has no role or name; its node identity is what proves
-       it never unmounted between the placeholder and the strip. */
+    /*
+     * The slot wrapper has no role or name; its node identity is what proves
+     * it never unmounted between the placeholder and the strip.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     const section = screen.getByText('Your favorites').closest('section');
     // eslint-disable-next-line testing-library/no-node-access

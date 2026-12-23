@@ -561,10 +561,12 @@ export class FilesController {
       }
     });
 
-    /* pipeResponseBody (a pipeline, not .pipe()) so a stream error also
+    /*
+     * pipeResponseBody (a pipeline, not .pipe()) so a stream error also
      * destroys the response, matching the downloadFile route below instead
      * of leaving the client connection hanging on an archive-generation
-     * failure. */
+     * failure.
+     */
     await pipeResponseBody(res, stream);
   }
 
@@ -777,8 +779,10 @@ export class FilesController {
      * it's loaded (the preview iframe's own `sandbox` attribute is
      * additional defense-in-depth, not the primary control).
      */
-    /* DIAL Core forwards `Content-Disposition: attachment` verbatim even for
-     * HTML files; `applyHtmlPreviewHeaders` rewrites it to `inline`. */
+    /*
+     * DIAL Core forwards `Content-Disposition: attachment` verbatim even for
+     * HTML files; `applyHtmlPreviewHeaders` rewrites it to `inline`.
+     */
     if (isHtmlContentType(headers['content-type'])) {
       applyHtmlPreviewHeaders(
         res,
@@ -786,9 +790,11 @@ export class FilesController {
       );
     }
 
-    /* An SVG or XHTML file is an active document: without its own `sandbox`
+    /*
+     * An SVG or XHTML file is an active document: without its own `sandbox`
      * policy a script inside an uploaded one runs on the chat origin when the
-     * link is opened. */
+     * link is opened.
+     */
     if (isActiveXmlContentType(headers['content-type'])) {
       applyXmlSandboxHeaders(res);
     }

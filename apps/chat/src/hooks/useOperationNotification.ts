@@ -65,8 +65,10 @@ export const useOperationNotification = (): UseOperationNotificationResult => {
 
       const { titleKey, messageKey } = keys;
 
-      /* The title is interpolated too: a plural pair (e.g. a multi-file download)
-       * needs `count` to pick between its `_one` and `_other` variants. */
+      /*
+       * The title is interpolated too: a plural pair (e.g. a multi-file download)
+       * needs `count` to pick between its `_one` and `_other` variants.
+       */
       showSuccessNotification({
         title: t(titleKey, { ...params }),
         message: t(messageKey, { ...params }),

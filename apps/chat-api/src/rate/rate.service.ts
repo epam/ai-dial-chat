@@ -37,8 +37,10 @@ export class RateService {
     );
 
     try {
-      /* modelId selects the URL path and conversationId is sent in the header.
-       * Preserve the optional comment in the body for DIAL Core analytics. */
+      /*
+       * modelId selects the URL path and conversationId is sent in the header.
+       * Preserve the optional comment in the body for DIAL Core analytics.
+       */
       const body = {
         responseId: dto.responseId,
         rate: dto.rate === MessageRating.Like,

@@ -85,8 +85,10 @@ describe('OfflineCredentialsService', () => {
 
       const call = service.getOfflineCredentialsStatus('token');
 
-      /* The consent read is in flight while the status call is still
-       * pending — the two Core round-trips run in parallel. */
+      /*
+       * The consent read is in flight while the status call is still
+       * pending — the two Core round-trips run in parallel.
+       */
       expect(
         schedulerConsent.getSchedulerServiceConsent,
       ).toHaveBeenCalledOnce();

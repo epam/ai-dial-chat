@@ -14,9 +14,11 @@ describe('Input — skill mention highlighting', () => {
       />,
     );
 
-    /* The textarea is aria-hidden while a mention is active — the mirror's
-       un-hidden ChatSkill chip carries the accessible name instead — so the
-       role query must opt into hidden elements here. */
+    /*
+     * The textarea is aria-hidden while a mention is active — the mirror's
+     * un-hidden ChatSkill chip carries the accessible name instead — so the
+     * role query must opt into hidden elements here.
+     */
     const textarea = screen.getByRole('textbox', {
       hidden: true,
     }) as HTMLTextAreaElement;
@@ -25,8 +27,10 @@ describe('Input — skill mention highlighting', () => {
 
     const highlighted = screen.getAllByText('/report');
     expect(highlighted).toHaveLength(2);
-    /* The mirror is a non-interactive, aria-hidden sibling — the real text
-       lives only in the textarea's own value. */
+    /*
+     * The mirror is a non-interactive, aria-hidden sibling — the real text
+     * lives only in the textarea's own value.
+     */
     highlighted.forEach((node) => {
       // eslint-disable-next-line testing-library/no-node-access -- confirming the highlighted run sits inside the aria-hidden mirror has no semantic query.
       expect(node.closest('[aria-hidden="true"]')).toBeTruthy();

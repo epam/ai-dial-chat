@@ -212,9 +212,11 @@ export class ConversationLifecycleService {
       bucket,
     );
 
-    /* Conditional, so a rename never restores a pending background message over a final
-       answer saved between its read and its write. Without a pending message, persistent
-       conflicts end in the previous last-writer-wins save. */
+    /*
+     * Conditional, so a rename never restores a pending background message over a final
+     * answer saved between its read and its write. Without a pending message, persistent
+     * conflicts end in the previous last-writer-wins save.
+     */
     let isRead = false;
     let result: ConditionalUpdateResult;
     try {

@@ -295,9 +295,11 @@ class FakeCookieStrategy implements AuthStrategy {
     ) as FakeCookiePayload;
 
     if (refreshed) {
-      /* Simulates CookieSessionStrategy writing a renewed session cookie
+      /*
+       * Simulates CookieSessionStrategy writing a renewed session cookie
        * during transparent refresh — a BFF-owned header the custom API
-       * surface must never strip or overwrite. */
+       * surface must never strip or overwrite.
+       */
       setResponseHeader(
         res,
         'Set-Cookie',

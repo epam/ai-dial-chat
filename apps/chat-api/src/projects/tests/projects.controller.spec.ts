@@ -170,8 +170,10 @@ describe('ProjectsController (integration)', () => {
   });
 
   it('gates the whole controller behind FeatureGuard and projectsEnabled', () => {
-    /* The HTTP tests override FeatureGuard, so this reflection check is what
-     * fails if the class-level guard or its feature key is dropped. */
+    /*
+     * The HTTP tests override FeatureGuard, so this reflection check is what
+     * fails if the class-level guard or its feature key is dropped.
+     */
     expect(Reflect.getMetadata(GUARDS_METADATA, ProjectsController)).toEqual([
       FeatureGuard,
     ]);
@@ -776,9 +778,11 @@ describe('ProjectsController (integration)', () => {
       );
     });
 
-    /* A bare `..` never reaches the route: WHATWG URL parsing resolves it,
+    /*
+     * A bare `..` never reaches the route: WHATWG URL parsing resolves it,
      * `%2E%2E` included, to the parent path. `ProjectArtifactParamDto`'s unit
-     * test covers it. */
+     * test covers it.
+     */
     it.each([
       encodeURIComponent('../context/tickets.csv'),
       encodeURIComponent('run-1/../x'),

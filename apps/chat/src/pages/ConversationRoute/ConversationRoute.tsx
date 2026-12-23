@@ -396,8 +396,10 @@ const ConversationRoute: FC = () => {
       attachments: Attachment[],
       chatSettingsValues: NewConversationChatSettings,
     ) => {
-      /* A disabled input still sends an already-populated message; a Custom
-       * Viewer creates its own conversations, so the chat never does. */
+      /*
+       * A disabled input still sends an already-populated message; a Custom
+       * Viewer creates its own conversations, so the chat never does.
+       */
       if (!selectedItemId || customViewer) return;
       const attachmentDtos = attachmentsToDtos(attachments || []);
       const hasToolConfig = hasActiveToolConfig(toolConfigurationValue);

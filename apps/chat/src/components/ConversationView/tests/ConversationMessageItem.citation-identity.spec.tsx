@@ -151,10 +151,12 @@ describe('ConversationMessageItem', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
 
       expect(mockOpenCanvas).toHaveBeenCalledOnce();
-      /* `annotationToPdfCanvasContent` resolves the group via
-       `groups.find((g) => g.annotations.includes(annotation))` (F9) — a
-       cloned annotation would fail this lookup and `page` would be
-       `undefined`. */
+      /*
+       * `annotationToPdfCanvasContent` resolves the group via
+       * `groups.find((g) => g.annotations.includes(annotation))` (F9) — a
+       * cloned annotation would fail this lookup and `page` would be
+       * `undefined`.
+       */
       expect(mockOpenCanvas).toHaveBeenCalledWith(
         expect.objectContaining({
           url: 'https://example.com/report.pdf',
@@ -481,8 +483,10 @@ describe('ConversationMessageItem', () => {
         expect(markers).toHaveLength(4);
 
         const marker = markers[markerIndex];
-        /* A single-citation file marker opens the canvas directly; the file is
-         downloaded from the canvas, so the card's Download is not offered. */
+        /*
+         * A single-citation file marker opens the canvas directly; the file is
+         * downloaded from the canvas, so the card's Download is not offered.
+         */
         await userEvent.click(marker);
         expect(mockOpenCanvas).toHaveBeenCalledOnce();
         expect(screen.queryByRole('dialog')).toBeNull();

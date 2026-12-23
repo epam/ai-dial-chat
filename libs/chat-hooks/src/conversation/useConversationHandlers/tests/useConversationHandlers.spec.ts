@@ -918,8 +918,10 @@ describe('useConversationHandlers', () => {
       const { result } = renderHook(() =>
         useHarness({ conversation }, { keepRefInSync: false }),
       );
-      /* startStream seeds its live-message buffer from the ref, so the edit has
-         to be visible there by the time it runs. */
+      /*
+       * startStream seeds its live-message buffer from the ref, so the edit has
+       * to be visible there by the time it runs.
+       */
       const refMessagesAtStreamStart: unknown[] = [];
       result.current.startStream.mockImplementation(() => {
         refMessagesAtStreamStart.push(

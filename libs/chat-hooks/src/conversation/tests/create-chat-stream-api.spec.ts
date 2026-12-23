@@ -122,8 +122,10 @@ describe('createChatStreamApi', () => {
       });
     });
 
-  /* A second browser tab submitting into a conversation that is already
-   * generating gets a 409 from the completion endpoint ([#8688](https://github.com/epam/ai-dial-chat/issues/8688)). */
+  /*
+   * A second browser tab submitting into a conversation that is already
+   * generating gets a 409 from the completion endpoint ([#8688](https://github.com/epam/ai-dial-chat/issues/8688)).
+   */
   it('reports a 409 completion response as a GenerationConflictError', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 409 }));
 
@@ -133,8 +135,10 @@ describe('createChatStreamApi', () => {
     expect(error.message).toBe(DEFAULT_GENERATION_CONFLICT_MESSAGE);
   });
 
-  /* An agent that was unpublished or deleted makes the backend answer the
-   * completion with 404. */
+  /*
+   * An agent that was unpublished or deleted makes the backend answer the
+   * completion with 404.
+   */
   it('reports a 404 completion response as a DeploymentUnavailableError', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
 

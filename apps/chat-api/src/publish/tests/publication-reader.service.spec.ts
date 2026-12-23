@@ -209,8 +209,10 @@ describe('PublicationReaderService', () => {
       ]);
     });
 
-    /* History is the surface a re-publish is judged from, so it must name the
-       author the publisher chose, not the account Core recorded ([#8727](https://github.com/epam/ai-dial-chat/issues/8727)). */
+    /*
+     * History is the surface a re-publish is judged from, so it must name the
+     * author the publisher chose, not the account Core recorded ([#8727](https://github.com/epam/ai-dial-chat/issues/8727)).
+     */
     it('reports each publication submitted display author', async () => {
       const { service, dialClient, cacheManager } = makeService();
       cacheManager.get.mockResolvedValue(undefined);

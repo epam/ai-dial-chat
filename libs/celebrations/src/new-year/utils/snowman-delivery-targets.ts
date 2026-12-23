@@ -419,8 +419,10 @@ export const getSnowmanDeliveryTargets = (
       for (const card of nextRow) {
         const cardTop = castTop(sledOf(card));
         for (const dir of directions) {
-          /* Only the borrowed card may share the band with the cast; a
-             longer list than the bounded scan counts as crowded. */
+          /*
+           * Only the borrowed card may share the band with the cast; a
+           * longer list than the bounded scan counts as crowded.
+           */
           const buttons = starters.element.getElementsByTagName('button');
           const isRimClear = (candidate: Layout) => {
             const band = castBand(candidate, floor, cardTop, scale, cap);

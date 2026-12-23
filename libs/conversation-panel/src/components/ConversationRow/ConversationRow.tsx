@@ -114,8 +114,10 @@ const ConversationRowComponent: FC<ConversationRowProps> = ({
   onDragLeave,
   onDrop,
 }) => {
-  /* A host's new `getActions` (e.g. a landed revoke-count lookup) still
-     refreshes an open menu. */
+  /*
+   * A host's new `getActions` (e.g. a landed revoke-count lookup) still
+   * refreshes an open menu.
+   */
   const {
     menuItems,
     hasActions,

@@ -628,8 +628,10 @@ describe('DialFileManagerPage', () => {
     it('makes the shell surface transparent at every width so the card is the surface', () => {
       render(<DialFileManagerPage />);
 
-      /* The surface is a CSS variable set on the wrapper around the shell; neither
-       has a role, so it is found two levels above the manager region. */
+      /*
+       * The surface is a CSS variable set on the wrapper around the shell; neither
+       * has a role, so it is found two levels above the manager region.
+       */
       /* eslint-disable testing-library/no-node-access */
       const wrapper = screen.getByRole('region', { name: 'file manager' })
         .parentElement?.parentElement;

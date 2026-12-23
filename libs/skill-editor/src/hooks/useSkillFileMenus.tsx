@@ -175,10 +175,12 @@ export const useSkillFileMenus = ({
         name: item.name,
         kind: SkillFileNodeKind.Folder,
       };
-      /* A folder lists its add entries directly, so uploading into it takes
-         one click instead of an extra "Add child" submenu. There is no "Add
-         sibling": the parent folder's own menu and the header Add already
-         cover it (issue #9301). */
+      /*
+       * A folder lists its add entries directly, so uploading into it takes
+       * one click instead of an extra "Add child" submenu. There is no "Add
+       * sibling": the parent folder's own menu and the header Add already
+       * cover it (issue #9301).
+       */
       const items = buildAddMenuItems(
         resolveAddTarget(SkillAddSource.Child, node),
         pane,

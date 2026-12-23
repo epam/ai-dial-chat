@@ -193,8 +193,10 @@ export const getPenguinStarTargets = (
       item.rect.right > castLeft,
   );
   if (blocked) {
-    /* When greeting or starters occupy the rim, keep the story on a snow
-       patch below the composer instead of obscuring host content. */
+    /*
+     * When greeting or starters occupy the rim, keep the story on a snow
+     * patch below the composer instead of obscuring host content.
+     */
     targets.source = null;
     targets.box.top = Math.min(
       stage.height - 28,

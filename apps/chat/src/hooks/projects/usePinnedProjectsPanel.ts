@@ -141,9 +141,11 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     (pageMatch ? parseProjectRouteParams(pageMatch.params) : null) ?? undefined;
   const routeProjectId = chatRoute?.projectId ?? activeProjectId;
 
-  /* A project deleted by someone else keeps its pin in the user config, so
-     the unpin is written; when that fails it is mirrored locally only, so a
-     rolled-back pin cannot reload and report the project again. */
+  /*
+   * A project deleted by someone else keeps its pin in the user config, so
+   * the unpin is written; when that fails it is mirrored locally only, so a
+   * rolled-back pin cannot reload and report the project again.
+   */
   const handleProjectDeleted = useCallback(
     async (projectId: string) => {
       try {
@@ -167,14 +169,16 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     expandedProjectIds,
   });
 
-  /* Only the first load of the trees holds the Pinned section's placeholder
-     rows (`pinnedProjects.isLoading`); the rest of the list never waits for
-     them. A project pinned later loads into a section the user is already
-     reading, so the hook's `isLoading` turning true again for it must not
-     replace the section's trees with placeholders.
-     `projectsEnabled` reads `false` while the app config loads, and so does
-     `isLoading`: the latch waits for the config, or the trees the flag then
-     starts would load with no placeholder and pop in above the list. */
+  /*
+   * Only the first load of the trees holds the Pinned section's placeholder
+   * rows (`pinnedProjects.isLoading`); the rest of the list never waits for
+   * them. A project pinned later loads into a section the user is already
+   * reading, so the hook's `isLoading` turning true again for it must not
+   * replace the section's trees with placeholders.
+   * `projectsEnabled` reads `false` while the app config loads, and so does
+   * `isLoading`: the latch waits for the config, or the trees the flag then
+   * starts would load with no placeholder and pop in above the list.
+   */
   const [haveTreesLoaded, setHaveTreesLoaded] = useState(false);
   if (
     !haveTreesLoaded &&

@@ -37,8 +37,10 @@ export const SkillFileDropOverlay: FC<SkillFileDropOverlayProps> = ({
   const subtitle =
     t.dropOverlaySubtitle ?? 'Drop files here to add them to this skill';
 
-  /* The status region stays mounted while the overlay is hidden, so its text
-     change is announced reliably when a drag starts. */
+  /*
+   * The status region stays mounted while the overlay is hidden, so its text
+   * change is announced reliably when a drag starts.
+   */
   const statusRegion = (
     <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
       {isVisible ? `${title}. ${subtitle}` : ''}

@@ -356,8 +356,10 @@ describe('ConversationInput — model menu styles', () => {
 
     await user.click(screen.getByRole('button', { name: /Select model/ }));
 
-    /* The panel carries no role of its own, so the row is found by role and
-       walked up to it. */
+    /*
+     * The panel carries no role of its own, so the row is found by role and
+     * walked up to it.
+     */
     expect(
       screen
         .getByRole('menuitemradio', { name: 'GPT-4o' })

@@ -485,8 +485,10 @@ describe('EnvConfigProvider', () => {
       },
     );
 
-    /* An explicit value, so it wins over a published event; the client
-     * mapping turns `none` into `null`. */
+    /*
+     * An explicit value, so it wins over a published event; the client
+     * mapping turns `none` into `null`.
+     */
     it('returns an explicit UI_EVENT=none unchanged', async () => {
       const { provider } = makeProvider({ UI_EVENT: 'none' });
       expect(await provider.resolve('ui.activeEventId', ctx)).toBe('none');
@@ -633,9 +635,11 @@ describe('EnvConfigProvider', () => {
       expect(await provider.resolve('announcement.items', ctx)).toBeUndefined();
     });
 
-    /* Regression: the generic env path returns the raw string for a 'json'
+    /*
+     * Regression: the generic env path returns the raw string for a 'json'
      * valueType, which reached the service as a string and silently resolved
-     * to an empty list. */
+     * to an empty list.
+     */
     it('parses a JSON array into an array rather than passing the string through', async () => {
       const { provider } = makeProvider({
         ANNOUNCEMENTS: JSON.stringify([ENTRY]),

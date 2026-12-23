@@ -1475,8 +1475,10 @@ describe('ENV resolution characterization', () => {
           expect(initialized[variable]).toEqual(definition.defaultValue);
           return;
         }
-        /* The provider owns the default here: it must resolve the
-         * initializer as unset so the registry default applies. */
+        /*
+         * The provider owns the default here: it must resolve the
+         * initializer as unset so the registry default applies.
+         */
         const { provider } = buildResolutionStack({});
         expect(
           await provider.resolve(definition.key, { appId: 'ai-dial-chat' }),

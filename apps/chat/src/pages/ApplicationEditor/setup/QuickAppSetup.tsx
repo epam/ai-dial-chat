@@ -91,8 +91,10 @@ const QuickAppSetup: FC<Props> = ({
     onReadyChange(isReady);
   }, [isReady, onReadyChange]);
 
-  /* A new iframe load needs a fresh deadline even if the previous one never
-   * became ready. Save failures remain independent of this loading state. */
+  /*
+   * A new iframe load needs a fresh deadline even if the previous one never
+   * became ready. Save failures remain independent of this loading state.
+   */
   const handleLoadStart = useCallback(() => {
     setIsEditorReady(false);
     setIsEditorValid(true);

@@ -32,8 +32,10 @@ export class ServerEnv {
     const raw = (obj as Record<string, unknown>)[key];
     if (raw == null) return undefined;
     if (typeof raw === 'boolean') return raw;
-    /* Fail closed: this flag relaxes the CSP, so only an explicit truthy value
-     * turns it on. */
+    /*
+     * Fail closed: this flag relaxes the CSP, so only an explicit truthy value
+     * turns it on.
+     */
     return ['true', '1', 'yes'].includes(String(raw).trim().toLowerCase());
   })
   @IsBoolean()

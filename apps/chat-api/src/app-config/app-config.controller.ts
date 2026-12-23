@@ -26,11 +26,13 @@ export class AppConfigController {
 
   @Get()
   @Public()
-  /* The response carries role-restricted values and operator copy that changes
-     on redeploy, so it must never be reused from a browser or intermediary
-     cache: a stale hit keeps serving the previous deployment's announcements
-     and feature flags. Freshness is bounded by the service's own per-user
-     cache instead. */
+  /*
+   * The response carries role-restricted values and operator copy that changes
+   * on redeploy, so it must never be reused from a browser or intermediary
+   * cache: a stale hit keeps serving the previous deployment's announcements
+   * and feature flags. Freshness is bounded by the service's own per-user
+   * cache instead.
+   */
   @Header('Cache-Control', 'private, no-store')
   @UseGuards(OptionalSessionGuard)
   @ApiOperation({

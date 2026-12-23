@@ -23,8 +23,10 @@ const BAD_GATEWAY_DESCRIPTION =
 const UNAVAILABLE_DESCRIPTION =
   'THEMES_CONFIG_URL is not configured, or the themes host is unreachable or timed out';
 
-/* The index and manifests are small and served per response, so they are
- * compressed at a cheaper Brotli quality than the immutable assets. */
+/*
+ * The index and manifests are small and served per response, so they are
+ * compressed at a cheaper Brotli quality than the immutable assets.
+ */
 const jsonBody = (value: unknown, cacheControl: string) => {
   const body = Buffer.from(JSON.stringify(value));
   return {

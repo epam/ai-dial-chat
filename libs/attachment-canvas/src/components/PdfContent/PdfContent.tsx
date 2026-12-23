@@ -229,8 +229,10 @@ export const PdfContent: FC<PdfContentProps> = ({
   );
   const [preparationRetryKey, setPreparationRetryKey] = useState(0);
 
-  /* Must stay referentially stable per loader: `DocumentPreview` re-fetches
-   * the document whenever its `loadFileCb` changes. */
+  /*
+   * Must stay referentially stable per loader: `DocumentPreview` re-fetches
+   * the document whenever its `loadFileCb` changes.
+   */
   const loadPdfFile = useCallback(
     async (fileUrl: string) => {
       try {
@@ -579,14 +581,18 @@ export const PdfContent: FC<PdfContentProps> = ({
     viewerApiRef.current?.navigateToPage(pageNum);
   }, []);
 
-  /* Keeps the page indicator and thumbnail highlight in sync while the reader
-   * scrolls the document, not only on explicit page selection. */
+  /*
+   * Keeps the page indicator and thumbnail highlight in sync while the reader
+   * scrolls the document, not only on explicit page selection.
+   */
   const handleCurrentPageChange = useCallback((page: number) => {
     setSelectedPage(page);
   }, []);
 
-  /* Current-page input state, kept separate from `selectedPage` so the user
-   * can freely edit/clear the field before committing a valid page number. */
+  /*
+   * Current-page input state, kept separate from `selectedPage` so the user
+   * can freely edit/clear the field before committing a valid page number.
+   */
   const [pageInputValue, setPageInputValue] = useState(() =>
     String(selectedPage),
   );
@@ -680,9 +686,11 @@ export const PdfContent: FC<PdfContentProps> = ({
             />
           </div>
           {isThumbnailsOpen && (
-            /* A column beside the viewer, not an overlay: the page shifts
+            /*
+             * A column beside the viewer, not an overlay: the page shifts
              * aside instead of being covered. The top inset keeps the
-             * toggle button above the page field. */
+             * toggle button above the page field.
+             */
             <div className="flex h-full w-36 shrink-0 flex-col pt-16">
               {/* An 80px field plus the 4px padding on each side. */}
               <div className="w-[88px] shrink-0 p-1">

@@ -2,8 +2,10 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useScheduledTaskTimezone } from '../useScheduledTaskTimezone';
 
-/* Worker threads share the process time zone, so stubbing `TZ` inside a spec
- * does not move it; the viewer's zone is stubbed at its source instead. */
+/*
+ * Worker threads share the process time zone, so stubbing `TZ` inside a spec
+ * does not move it; the viewer's zone is stubbed at its source instead.
+ */
 const mocks = vi.hoisted(() => ({
   browserTimezone: undefined as string | undefined,
 }));

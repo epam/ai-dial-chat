@@ -8,8 +8,10 @@ import type {
   SendOnEnterPreferenceStore,
 } from '../models';
 
-/* Same-tab listeners per store, so two hosts or two stores never cross-talk.
- * Hosts create the store once at module scope, so identity is stable. */
+/*
+ * Same-tab listeners per store, so two hosts or two stores never cross-talk.
+ * Hosts create the store once at module scope, so identity is stable.
+ */
 const storeListeners = new WeakMap<
   SendOnEnterPreferenceStore,
   Set<() => void>

@@ -162,8 +162,10 @@ describe('useSkillArchiveImport (host adapter)', () => {
   });
 
   it('shows a mapped failure inline in the still-open dialog, without a toast or refetch', async () => {
-    /* Mirrors the shape of a generated-client `ResponseError`, which
-     * `getApiErrorStatus` reads via `error.response.status`. */
+    /*
+     * Mirrors the shape of a generated-client `ResponseError`, which
+     * `getApiErrorStatus` reads via `error.response.status`.
+     */
     mockImportSkillArchive.mockRejectedValue({
       response: new Response(null, { status: 409 }),
     });

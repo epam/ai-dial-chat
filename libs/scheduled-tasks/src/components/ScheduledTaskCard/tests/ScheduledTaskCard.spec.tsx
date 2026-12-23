@@ -174,8 +174,10 @@ describe('ScheduledTaskCard', () => {
     expect(screen.getByText('a'.repeat(600)).className).toContain(
       'line-clamp-3',
     );
-    /* A flex-grown box is taller than its clamped lines, and the lines past
-     * the ellipsis would show through — the clamp needs the auto height. */
+    /*
+     * A flex-grown box is taller than its clamped lines, and the lines past
+     * the ellipsis would show through — the clamp needs the auto height.
+     */
     expect(screen.getByText('a'.repeat(600)).className).not.toContain('flex-1');
   });
 
@@ -215,11 +217,13 @@ describe('ScheduledTaskCard', () => {
       />,
     );
 
-    /* The preview is the raw textarea description — preserved blank lines
+    /*
+     * The preview is the raw textarea description — preserved blank lines
      * would spend the clamp budget before any text (unlike the detail
      * view, which pre-wraps the full description). getByText matches
      * against the whitespace-collapsed text — the same collapse the card
-     * applies without pre-wrap. */
+     * applies without pre-wrap.
+     */
     const description = screen.getByText('Summarize the daily inbox by sender');
     expect(description.className).not.toContain('whitespace-pre-wrap');
   });

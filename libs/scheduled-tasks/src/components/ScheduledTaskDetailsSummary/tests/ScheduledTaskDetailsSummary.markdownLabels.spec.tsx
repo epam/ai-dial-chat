@@ -2,8 +2,10 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ScheduledTaskDetailsSummary } from '../ScheduledTaskDetailsSummary';
 
-/* jsdom has no layout; report every table as wider than its scroll container
- * so `MarkdownTable` exposes its labelled scroll region. */
+/*
+ * jsdom has no layout; report every table as wider than its scroll container
+ * so `MarkdownTable` exposes its labelled scroll region.
+ */
 const mockOverflowingTables = () => {
   vi.spyOn(HTMLDivElement.prototype, 'scrollWidth', 'get').mockReturnValue(400);
   vi.spyOn(HTMLDivElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
@@ -16,8 +18,10 @@ const mockOverflowingTables = () => {
   );
 };
 
-/* Uses the real `MDMessageViewer` (the main spec mocks it) so the assertions
- * cover the built-in fallback viewer down to the rendered elements. */
+/*
+ * Uses the real `MDMessageViewer` (the main spec mocks it) so the assertions
+ * cover the built-in fallback viewer down to the rendered elements.
+ */
 describe('ScheduledTaskDetailsSummary — built-in markdown viewer labels', () => {
   afterEach(() => {
     vi.restoreAllMocks();

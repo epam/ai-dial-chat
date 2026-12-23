@@ -83,8 +83,10 @@ export const useProjectDraft = (
     string | null
   >(null);
 
-  /* The edit draft is seeded once per loaded version, so a reload after a
-   * conflict replaces it and a re-render never does. */
+  /*
+   * The edit draft is seeded once per loaded version, so a reload after a
+   * conflict replaces it and a re-render never does.
+   */
   useEffect(() => {
     if (
       !isEdit ||

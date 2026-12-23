@@ -285,8 +285,10 @@ describe('ApiDetails', () => {
     });
   });
 
-  /* ApiDetails has no JS width branch and jsdom does no CSS layout, so only the
-   * document direction is varied here; layout parity is a manual check. */
+  /*
+   * ApiDetails has no JS width branch and jsdom does no CSS layout, so only the
+   * document direction is varied here; layout parity is a manual check.
+   */
   it.each(['ltr', 'rtl'])(
     'keeps Messages selection and copy available in %s',
     async (direction) => {

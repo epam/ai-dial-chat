@@ -273,10 +273,12 @@ export const mapDeploymentFeatures = (
       raw,
       'assistant_attachments_in_request',
     ),
-    /* The OpenAI flags come only from Core's explicit `features`: the
+    /*
+     * The OpenAI flags come only from Core's explicit `features`: the
      * completion path routes on `responsesApi`, so a declaration fallback here
      * would move generations to the Responses API. Declarations supply only
-     * `anthropicMessages`. */
+     * `anthropicMessages`.
+     */
     chatCompletion: getBoolean(raw, 'chat_completion'),
     responsesApi: getBoolean(raw, 'responses_api'),
     ...(declaredInterfaces != null && {

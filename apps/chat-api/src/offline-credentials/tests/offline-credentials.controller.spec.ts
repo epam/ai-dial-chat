@@ -340,9 +340,11 @@ describe('OfflineCredentialsController (integration)', () => {
 
     it('returns idempotent success when Core reports 404 (no grant stored)', async () => {
       app = await buildApp(service);
-      /* The service absorbs a Core 404 (no grant left to revoke) by
-         resolving — this pins that the HTTP layer never surfaces such an
-         outcome as an error, matching the endpoint's advertised contract. */
+      /*
+       * The service absorbs a Core 404 (no grant left to revoke) by
+       * resolving — this pins that the HTTP layer never surfaces such an
+       * outcome as an error, matching the endpoint's advertised contract.
+       */
       service.signOut.mockResolvedValue(undefined);
 
       const res = await request(app.getHttpServer()).post(

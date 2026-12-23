@@ -537,9 +537,11 @@ describe('ScheduledTasksPage', () => {
       });
       renderScheduledTasksPage();
 
-      /* No in-flow banner child renders between the toolbar and the
+      /*
+       * No in-flow banner child renders between the toolbar and the
        * content (no extra gap); only the page-level sr-only live region
-       * renders, outside the lib's layout. */
+       * renders, outside the lib's layout.
+       */
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.queryByText('bannerSlot')).toBeNull();
       expect(screen.getByRole('status')).toBeTruthy();
@@ -736,8 +738,10 @@ describe('ScheduledTasksPage', () => {
       });
       const view = renderScheduledTasksPage();
 
-      /* The logout surface lives in the Settings Extensions section now —
-         no gate state on this page offers a revoke. */
+      /*
+       * The logout surface lives in the Settings Extensions section now —
+       * no gate state on this page offers a revoke.
+       */
       expect(
         screen.queryByRole('button', { name: 'buttons.logOut' }),
       ).toBeNull();

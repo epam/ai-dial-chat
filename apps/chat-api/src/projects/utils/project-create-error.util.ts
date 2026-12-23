@@ -72,8 +72,10 @@ export const requireSingleIfMatch = (ifMatch: string | undefined): string => {
   return etag;
 };
 
-/* The project changed since the caller read it: Core's `412` on a write
- * conditioned on the caller's ETag. */
+/*
+ * The project changed since the caller read it: Core's `412` on a write
+ * conditioned on the caller's ETag.
+ */
 export const projectChanged = (): ConflictException =>
   projectConflict(
     ProjectCreateErrorCode.ProjectChanged,

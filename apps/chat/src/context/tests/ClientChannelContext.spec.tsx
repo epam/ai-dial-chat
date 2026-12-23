@@ -1354,8 +1354,10 @@ describe('ClientChannelProvider', () => {
         });
         expect(result.current.channel.pendingEvents).toHaveLength(1);
 
-        /* Core ends the completion while it waits for the report, so the
-         * generation settles with the event still on screen. */
+        /*
+         * Core ends the completion while it waits for the report, so the
+         * generation settles with the event still on screen.
+         */
         act(() => {
           result.current.generation.startGeneration('path-a', 'gen-1');
           result.current.generation.completeGeneration('path-a', 'gen-1');

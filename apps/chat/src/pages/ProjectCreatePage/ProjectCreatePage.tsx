@@ -75,9 +75,11 @@ const ProjectCreatePage: FC = () => {
     newFiles,
   } = useProjectDraft({ mode: ProjectDraftMode.Create });
 
-  /* The page owns the unsaved-changes guard, as `ScheduledTaskCreatePage`
+  /*
+   * The page owns the unsaved-changes guard, as `ScheduledTaskCreatePage`
    * does: in-app navigation asks for confirmation and `beforeunload` is armed
-   * while anything was entered. */
+   * while anything was entered.
+   */
   const { allowNextNavigation } = useBuilderLeaveGuard({ isDirty });
 
   /* Opens a context file in the canvas the way the conversation opens an attachment. */

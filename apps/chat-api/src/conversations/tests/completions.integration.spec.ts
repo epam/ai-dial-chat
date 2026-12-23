@@ -212,9 +212,11 @@ describe('POST /conversations/completions (integration)', () => {
     acquire.mockRestore();
   });
 
-  /* Firefox keeps the fetch() promise pending until the first body byte
+  /*
+   * Firefox keeps the fetch() promise pending until the first body byte
    * arrives, so the stream has to open with a comment rather than waiting for
-   * the model's first token — see [#8587](https://github.com/epam/ai-dial-chat/issues/8587). */
+   * the model's first token — see [#8587](https://github.com/epam/ai-dial-chat/issues/8587).
+   */
   it('opens the stream with the init comment before the first model chunk', async () => {
     mockService.streamCompletion.mockImplementation(async function* (
       ...args: unknown[]

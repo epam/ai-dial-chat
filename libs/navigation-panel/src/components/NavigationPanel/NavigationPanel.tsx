@@ -112,8 +112,10 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
               className="flex h-16 w-full shrink-0 items-center justify-center"
             >
               <span
-                /* Quoted: an inlined SVG data URL carries `'` characters,
-                   which invalidate an unquoted `url()`. */
+                /*
+                 * Quoted: an inlined SVG data URL carries `'` characters,
+                 * which invalidate an unquoted `url()`.
+                 */
                 style={{ backgroundImage: `url("${logo.iconUrl}")` }}
                 className="h-6 w-6 bg-contain bg-center bg-no-repeat"
               />
@@ -127,9 +129,11 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
             )}
           >
             {items.map((item) => {
-              /* An active item is always filled: with the dedicated
-                 `activeIcon` glyph when the host supplies one, otherwise by
-                 filling the outline `icon` in place. */
+              /*
+               * An active item is always filled: with the dedicated
+               * `activeIcon` glyph when the host supplies one, otherwise by
+               * filling the outline `icon` in place.
+               */
               const hasActiveGlyph = !!item.isActive && !!item.activeIcon;
               const Icon = (hasActiveGlyph && item.activeIcon) || item.icon;
 

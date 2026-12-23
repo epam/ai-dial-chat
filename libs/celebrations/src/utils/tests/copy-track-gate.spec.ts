@@ -1,7 +1,9 @@
-/* The S7 batch 1 gate on data (design D10): both SnowmanDelivery variants
-   prepared by the adapter against synthetic hosts, in every section, with the
-   prepared properties evaluated at the marker frames, and the stage choice
-   compared with the compiled solver on the same hosts. There is no browser run. */
+/*
+ * The S7 batch 1 gate on data (design D10): both SnowmanDelivery variants
+ * prepared by the adapter against synthetic hosts, in every section, with the
+ * prepared properties evaluated at the marker frames, and the stage choice
+ * compared with the compiled solver on the same hosts. There is no browser run.
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CelebrationAnchors } from '../../models/celebration';
 import type {
@@ -408,10 +410,12 @@ const COMPILED_STAGE: Record<string, SnowmanStage> = {
   [CopyTrackSectionKind.Rim]: SnowmanStage.RimSled,
   [CopyTrackSectionKind.Platform]: SnowmanStage.Platform,
 };
-/* Mobile card sections start at a 140 px span, where the head flight is still
-   proportional to it (delta V10, issue owner 2026-11-23). On narrower phones a
-   card host plays the drawn-sled rim or the poster where the compiled scene
-   borrows the card. */
+/*
+ * Mobile card sections start at a 140 px span, where the head flight is still
+ * proportional to it (delta V10, issue owner 2026-11-23). On narrower phones a
+ * card host plays the drawn-sled rim or the poster where the compiled scene
+ * borrows the card.
+ */
 const STAGE_EXCEPTIONS: {
   variant: string;
   widths: number[];

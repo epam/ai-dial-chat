@@ -149,8 +149,10 @@ describe('SchedulerConsentService', () => {
   });
 
   it('throws ServiceUnavailableException when SCHEDULER_APP_ID is unset', async () => {
-    /* Constructed inline: `makeService`'s default parameter would substitute
-     * `APP_ID` for an explicitly passed `undefined`. */
+    /*
+     * Constructed inline: `makeService`'s default parameter would substitute
+     * `APP_ID` for an explicitly passed `undefined`.
+     */
     const externalServices = makeExternalServices();
     const service = new SchedulerConsentService(
       externalServices as never,

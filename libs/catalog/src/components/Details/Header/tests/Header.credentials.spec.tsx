@@ -103,8 +103,10 @@ describe('Header', () => {
       );
       const logoutButton = screen.getByRole('button', { name: 'Log out' });
       expect(logoutButton.dataset.variant).toBe('neutral');
-      /* The fixed width this action used to carry moved to the credentials
-         sub-view's rows, where two stacked buttons need to line up. */
+      /*
+       * The fixed width this action used to carry moved to the credentials
+       * sub-view's rows, where two stacked buttons need to line up.
+       */
       expect(logoutButton.className ?? '').not.toContain('w-28');
     });
 

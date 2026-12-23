@@ -22,8 +22,10 @@ import { ManagedSnapshotReader } from './managed-runtime/snapshot-reader';
   imports: [AuthModule],
   controllers: [AppConfigController],
   providers: [
-    /* Which variables the operator set, captured by validate() before class
-     * defaults applied; EnvConfigProvider ignores the rest. */
+    /*
+     * Which variables the operator set, captured by validate() before class
+     * defaults applied; EnvConfigProvider ignores the rest.
+     */
     {
       provide: ExplicitEnvironment,
       inject: [ConfigService],
@@ -41,9 +43,11 @@ import { ManagedSnapshotReader } from './managed-runtime/snapshot-reader';
     FeatureFlagsService,
     FeatureGuard,
   ],
-  /* Nest instantiates `@UseGuards(FeatureGuard)` in each consumer module's
+  /*
+   * Nest instantiates `@UseGuards(FeatureGuard)` in each consumer module's
    * injector, so the guard's own dependencies — including AuthModule's
-   * `UserRolesService` — must be visible there too. */
+   * `UserRolesService` — must be visible there too.
+   */
   exports: [AppConfigService, FeatureFlagsService, FeatureGuard, AuthModule],
 })
 export class AppConfigModule {}

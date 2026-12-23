@@ -53,8 +53,10 @@ import {
 } from '../utils/catalog-creation';
 import { useUser } from './auth/UserContext';
 
-/* `config` fields the context holds in a shape of its own. Every other field
- * is typed by the generated `ClientConfigDto`. */
+/*
+ * `config` fields the context holds in a shape of its own. Every other field
+ * is typed by the generated `ClientConfigDto`.
+ */
 interface AppConfigOverrides {
   aiTextRefinementAvailable?: boolean;
   iconGenerationAvailable?: boolean;
@@ -74,8 +76,10 @@ interface AppConfigOverrides {
   accountMenuSections: AccountMenuLinkSection[];
 }
 
-/* Response fields the context does not expose: the provider state holds the
- * permissions apart, and no caller reads the other two. */
+/*
+ * Response fields the context does not expose: the provider state holds the
+ * permissions apart, and no caller reads the other two.
+ */
 type HiddenConfigFields =
   'catalogCreationPermissions' | 'customVariables' | 'modelCatalogAvailable';
 
@@ -85,8 +89,10 @@ export type AppConfigValues = Required<
 > &
   AppConfigOverrides;
 
-/* Every `config` default, used before the response arrives and for each field
- * the response leaves `null` or out. A DTO field missing here fails to compile. */
+/*
+ * Every `config` default, used before the response arrives and for each field
+ * the response leaves `null` or out. A DTO field missing here fails to compile.
+ */
 const DEFAULT_APP_CONFIG: AppConfigValues = {
   activeEventId: null,
   aiTextRefinementAvailable: false,
@@ -135,8 +141,10 @@ const DEFAULT_APP_CONFIG: AppConfigValues = {
   accountMenuSections: [],
 };
 
-/* `config` fields the response sends in a shape of its own, so `toProviderState`
- * derives them itself instead of passing them through `withDefaults`. */
+/*
+ * `config` fields the response sends in a shape of its own, so `toProviderState`
+ * derives them itself instead of passing them through `withDefaults`.
+ */
 type DerivedConfigField =
   | 'announcements'
   | 'spendingLimitsMode'
@@ -148,10 +156,12 @@ type DerivedConfigField =
 /* The `config` fields copied from the response as they are. */
 type PassThroughConfig = Omit<AppConfigValues, DerivedConfigField>;
 
-/* Each field of `defaults` as `source[field] ?? defaults[field]`: `null` and a
+/*
+ * Each field of `defaults` as `source[field] ?? defaults[field]`: `null` and a
  * missing field fall back, `0`, `false` and `''` pass through. `source` is
  * typed per field, so tsc checks every response field against the context
- * type at the call site. */
+ * type at the call site.
+ */
 const withDefaults = <T extends object>(
   defaults: T,
   source: { [K in keyof T]?: T[K] | null } | undefined,
@@ -373,8 +383,10 @@ const AppConfigProvider: FC<Props> = ({ children }) => {
 
   useEffect(() => {
     if (authStatus === AuthStatus.Loading) return;
-    /* A reload makes the previous permissions unusable until its own
-     * response is accepted; unrelated config keeps its current values. */
+    /*
+     * A reload makes the previous permissions unusable until its own
+     * response is accepted; unrelated config keeps its current values.
+     */
     setState((prev) => ({
       ...prev,
       catalogCreationStatus: UserConfigStatus.Loading,
@@ -412,9 +424,11 @@ const AppConfigProvider: FC<Props> = ({ children }) => {
     getLastLoadStartedAt,
   });
 
-  /* Rejects permissions owned by another identity during render, so a
+  /*
+   * Rejects permissions owned by another identity during render, so a
    * switched user never sees them — not even before the reload effect runs —
-   * and withholds them while authentication itself is being resolved. */
+   * and withholds them while authentication itself is being resolved.
+   */
   const value = useMemo<AppConfigState>(() => {
     const {
       catalogCreationOwner,

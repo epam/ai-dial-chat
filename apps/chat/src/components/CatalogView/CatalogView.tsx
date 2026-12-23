@@ -263,8 +263,10 @@ const CatalogView: FC<Props> = ({
     (isPromptsLoading && isPromptsListShown);
   const isLoading = isItemsLoading || isFavoritesLoading;
 
-  /* Labelled like the items' own folder paths, so an item's first segment
-     matches its root. Personal is dropped while owned items are hidden. */
+  /*
+   * Labelled like the items' own folder paths, so an item's first segment
+   * matches its root. Personal is dropped while owned items are hidden.
+   */
   const folderRoots = useMemo<CatalogFolderRoot[]>(() => {
     const labels = buildDeploymentFolderLabels(t);
     const roots: CatalogFolderRoot[] = [
@@ -548,8 +550,10 @@ const CatalogView: FC<Props> = ({
         isShareVisible={isShareVisible}
         styles={CATALOG_STYLES}
         titles={titles}
-        /* The Limits tab lists only the model's own limits, so it points to
-           the page with the user's full picture — unless a host hides it. */
+        /*
+         * The Limits tab lists only the model's own limits, so it points to
+         * the page with the user's full picture — unless a host hides it.
+         */
         detailsLimitsFooterNote={detailsLimitsFooterNote}
         detailsTexts={detailsTexts}
       />

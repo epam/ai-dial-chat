@@ -88,8 +88,10 @@ const ScheduledTaskCreatePage: FC = () => {
     useState<ScheduledTaskCreateFormValues>(startValues);
   const [errors, setErrors] = useState<ScheduledTaskCreateFormErrors>({});
   const isSkillsSupported = useScheduledTaskSkillSupport(values?.modelId);
-  /* A capability change invalidates a prior server rejection. Local validation
-   * below continues to block a selected skill until support is confirmed. */
+  /*
+   * A capability change invalidates a prior server rejection. Local validation
+   * below continues to block a selected skill until support is confirmed.
+   */
   useEffect(() => {
     setErrors((previous) =>
       previous.skillUrls ? { ...previous, skillUrls: undefined } : previous,
@@ -106,8 +108,10 @@ const ScheduledTaskCreatePage: FC = () => {
 
   const returnUrl = ROUTES.ScheduledTasks;
 
-  /* The page owns the unsaved-changes guard, so the form gets no
-   * `initialValues` and shows no dialog of its own. */
+  /*
+   * The page owns the unsaved-changes guard, so the form gets no
+   * `initialValues` and shows no dialog of its own.
+   */
   const { allowNextNavigation } = useBuilderLeaveGuard({
     isDirty: hasScheduledTaskFormChanges(values, startValues),
   });

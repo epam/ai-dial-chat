@@ -1156,8 +1156,10 @@ describe('Conversation', () => {
       render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
       await screen.findByText('conversation-view');
 
-      /* The sync publishes from an effect once the loaded conversation is in
-       * state, which can be a commit after the view first renders. */
+      /*
+       * The sync publishes from an effect once the loaded conversation is in
+       * state, which can be a commit after the view first renders.
+       */
       await waitFor(() =>
         expect(sourcesSidebarMocks.setMessages).toHaveBeenLastCalledWith(
           conversation.messages,
@@ -1247,8 +1249,10 @@ describe('Conversation', () => {
         wrapper: ConversationDataSourceProvider,
       });
       await screen.findByText('conversation-view');
-      /* The watch starts in a passive effect, which can run after the view is
-       * already in the DOM; on a busy CI runner the assertion would beat it. */
+      /*
+       * The watch starts in a passive effect, which can run after the view is
+       * already in the DOM; on a busy CI runner the assertion would beat it.
+       */
       await waitFor(() => expect(watch).toHaveBeenCalledOnce());
 
       const finishLoad = await switchRouteWithPendingLoad(rerender, OTHER_ID);
@@ -1325,8 +1329,10 @@ describe('Conversation', () => {
         wrapper: ConversationDataSourceProvider,
       });
       await screen.findByText('conversation-view');
-      /* The notice fires from an effect once the load settles, which can be a
-       * commit after the view first renders. */
+      /*
+       * The notice fires from an effect once the load settles, which can be a
+       * commit after the view first renders.
+       */
       await waitFor(() =>
         expect(notifyConversationLoaded).toHaveBeenCalledOnce(),
       );
@@ -1729,8 +1735,10 @@ describe('Conversation', () => {
       await waitFor(() =>
         expect(restoreSelectedItemId).toHaveBeenCalledWith('toggle_button_2'),
       );
-      /* The batched selection change lands in the same update as the restore;
-       * the schema is hidden until the fetch resolves. */
+      /*
+       * The batched selection change lands in the same update as the restore;
+       * the schema is hidden until the fetch resolves.
+       */
       rerender(<ConversationPage />);
       /* The app's schema arrives for the now-selected catalog id. */
       vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
@@ -1754,8 +1762,10 @@ describe('Conversation', () => {
         expect(chip().getAttribute('aria-pressed')).toBe('true'),
       );
 
-      /* Chat B on the same deployment, no saved configuration: the page is
-       * not remounted, the load restore must replace, not merge. */
+      /*
+       * Chat B on the same deployment, no saved configuration: the page is
+       * not remounted, the load restore must replace, not merge.
+       */
       routerMocks.conversationId = chatBId;
       loadWith([userTurn(), assistantTurn('plain')]);
       rerender(<ConversationPage />);

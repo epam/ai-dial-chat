@@ -106,14 +106,18 @@ interface SkillSaveRequest {
   name: string;
 }
 
-/* Stands in for the skill path while creating a skill that has none yet, so a
- * create-mode preview is still scoped to its own resource. */
+/*
+ * Stands in for the skill path while creating a skill that has none yet, so a
+ * create-mode preview is still scoped to its own resource.
+ */
 const NEW_SKILL_CANVAS_SCOPE = '<new>';
 
-/* Separates the resource scope from the file's relative path in a canvas key.
+/*
+ * Separates the resource scope from the file's relative path in a canvas key.
  * The key is only ever compared for equality, never parsed back, so an
  * ambiguous split point costs nothing; a collision would need one skill's path
- * to end with this character and absorb the next key's leading path segment. */
+ * to end with this character and absorb the next key's leading path segment.
+ */
 const CANVAS_SCOPE_SEPARATOR = '#';
 
 const SKILL_NOTIFICATIONS =
@@ -294,8 +298,10 @@ const SkillEditorPage: FC = () => {
   const [isSavePanelOpen, setIsSavePanelOpen] = useState(false);
   const handleSaveRequest = useCallback(
     (adapter: ResourceSaveAdapter, values: SkillEditorValues) => {
-      /* The adapter keeps the client it was built with, so a permission lost
-       * while the panel is open is re-checked on its Save. */
+      /*
+       * The adapter keeps the client it was built with, so a permission lost
+       * while the panel is open is re-checked on its Save.
+       */
       setSaveRequest({
         adapter: withResourceCreateGuard(adapter, getCreationBlockedMessage),
         name: values.name.trim(),
@@ -489,8 +495,10 @@ const SkillEditorPage: FC = () => {
     navigate(returnUrl);
   }, [navigate, returnUrl]);
 
-  /* The form may have opened under a permission the current config no
-   * longer grants; nothing is created then. */
+  /*
+   * The form may have opened under a permission the current config no
+   * longer grants; nothing is created then.
+   */
   const handleFormSubmit = useCallback(
     (values: SkillEditorValues) => {
       if (isSkillSaveBlocked) {

@@ -11,9 +11,11 @@ import {
   OoxmlFileType,
 } from '../types/attachment-canvas';
 
-/* `content.url` for `Ooxml` is a blob URL created while resolving the preview
+/*
+ * `content.url` for `Ooxml` is a blob URL created while resolving the preview
  * (see `resolveOoxmlCanvasContent`), so it never carries the original file's
- * extension. Fall back to the MIME type implied by `content.format`. */
+ * extension. Fall back to the MIME type implied by `content.format`.
+ */
 const RENDERER_MIME_TYPES: Record<OoxmlFileType, string> = {
   [OoxmlFileType.Docx]: MIMEType.DOCX,
   [OoxmlFileType.Xlsx]: MIMEType.XLSX,
@@ -126,8 +128,10 @@ const DOWNLOAD_STRATEGIES: {
   [AttachmentContentType.McpApp]: NOT_DOWNLOADABLE,
 };
 
-/* TypeScript cannot correlate a union key with its own mapped entry, so the
- * lookup is widened once here; each entry is typed against its own content. */
+/*
+ * TypeScript cannot correlate a union key with its own mapped entry, so the
+ * lookup is widened once here; each entry is typed against its own content.
+ */
 const strategyFor = (
   content: AttachmentCanvasContent,
 ): DownloadStrategy<AttachmentCanvasContent> =>

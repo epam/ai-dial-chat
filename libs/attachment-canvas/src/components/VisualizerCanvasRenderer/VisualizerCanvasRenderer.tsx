@@ -103,8 +103,10 @@ export const VisualizerCanvasRenderer: FC<VisualizerCanvasRendererProps> = ({
 
     let isActive = true;
 
-    /* Always subscribed, so the host turning the callback on or off never
-     * remounts the iframe; without a callback the message is dropped. */
+    /*
+     * Always subscribed, so the host turning the callback on or off never
+     * remounts the iframe; without a callback the message is dropped.
+     */
     const unsubscribeSendMessage = connector.subscribe(
       `${visualizerName}/${VisualizerConnectorEvents.SendMessage}`,
       (payload) => {

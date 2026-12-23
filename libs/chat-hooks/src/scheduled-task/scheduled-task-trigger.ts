@@ -268,9 +268,11 @@ const parseCronFields = (
       dayOfMonth?: string;
     }
   | { ok: false } => {
-  /* DIAL Scheduler always returns every cron field key, using `null` for
+  /*
+   * DIAL Scheduler always returns every cron field key, using `null` for
    * ones that aren't set — so presence-of-key checks (`in`/Object.keys)
-   * must be replaced with presence-of-value checks. */
+   * must be replaced with presence-of-value checks.
+   */
   const presentKeys = new Set(
     Object.entries(fields)
       .filter(([, value]) => value != null)

@@ -177,8 +177,10 @@ const props = {
 };
 
 describe('ConversationView', () => {
-  /* As on a conversation route, where app.tsx preloads it, the message
-   * renderer is already loaded when the view renders. */
+  /*
+   * As on a conversation route, where app.tsx preloads it, the message
+   * renderer is already loaded when the view renders.
+   */
   beforeAll(async () => {
     await loadConversationMessageItem();
   });

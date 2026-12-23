@@ -103,8 +103,10 @@ const HalloweenSpiderTheft: FC = () => {
     if (reducedMotion || typeof hostRef.current?.animate !== 'function') return;
     let disposed = false;
     const prepare = async () => {
-      /* Measure after this commit: a disposed StrictMode rehearsal or an
-         early interaction must never read layout. */
+      /*
+       * Measure after this commit: a disposed StrictMode rehearsal or an
+       * early interaction must never read layout.
+       */
       await Promise.resolve();
       if (disposed) return;
       /* Without borrowable targets the decorative drop stays available. */

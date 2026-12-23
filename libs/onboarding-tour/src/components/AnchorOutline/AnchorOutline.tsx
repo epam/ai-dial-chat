@@ -57,8 +57,10 @@ export const AnchorOutline: FC<AnchorOutlineProps> = ({
   }
 
   const rect = middlewareData[TARGET_RECT_MIDDLEWARE] as TargetRect | undefined;
-  /* An anchor clipped by a scroll container or covered by a drawer or dialog
-   * gets no outline, so outlines never spill over the layer in front. */
+  /*
+   * An anchor clipped by a scroll container or covered by a drawer or dialog
+   * gets no outline, so outlines never spill over the layer in front.
+   */
   const isHidden =
     !isPositioned ||
     middlewareData.hide?.referenceHidden ||

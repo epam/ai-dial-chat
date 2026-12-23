@@ -249,10 +249,12 @@ export class SkillsListingService {
       token = page.nextToken;
       if (token != null) {
         if (visitedTokens.has(token)) {
-          /* A cursor that repeats would loop forever: the upstream listing is
+          /*
+           * A cursor that repeats would loop forever: the upstream listing is
            * invalid, so this is a bad-gateway failure, not an internal error.
            * Only the namespace kind and page count are logged — never the
-           * opaque cursor or the caller's bucket. */
+           * opaque cursor or the caller's bucket.
+           */
           this.logger.error(
             `DIAL Core returned a repeated skill page token (namespace=${bucket === PUBLIC_BUCKET ? 'public' : 'personal'}, pages=${visitedTokens.size + 1})`,
           );

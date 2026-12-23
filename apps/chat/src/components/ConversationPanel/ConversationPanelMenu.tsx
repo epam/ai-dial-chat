@@ -151,8 +151,10 @@ const ConversationPanelMenu: FC<Props> = ({
           navigate(ROUTES.Root);
         }
 
-        /* A partial failure reports only the error; "All conversations
-         * deleted" would contradict it. */
+        /*
+         * A partial failure reports only the error; "All conversations
+         * deleted" would contradict it.
+         */
         if (deletionResult.failed.length > 0) {
           showErrorNotification({
             message: t(ConversationPanelI18nKeys.DeleteAllPartialError),

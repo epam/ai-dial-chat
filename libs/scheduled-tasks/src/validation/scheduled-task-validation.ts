@@ -228,8 +228,10 @@ export const validateScheduledTaskFormValues = (
     errors.time = ScheduledTaskValidationErrorCode.TimeInvalid;
   }
 
-  /* Weekly picks one day in the weekday Calendar; Custom picks several in
-   * the day button row — both use the APScheduler-convention day string. */
+  /*
+   * Weekly picks one day in the weekday Calendar; Custom picks several in
+   * the day button row — both use the APScheduler-convention day string.
+   */
   if (
     values.repeat === ScheduledTaskRepeat.Weekly &&
     !WEEKDAY_PATTERN.test(values.dayOfWeek ?? '')

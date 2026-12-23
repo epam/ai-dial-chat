@@ -36,8 +36,10 @@ vi.mock('../../../server-api/skills.api', () => ({
   getSkillMetadata: vi.fn(),
 }));
 
-/* A sparse context entry, mirroring a shared skill whose catalog listing
- * carries no provenance (the regression this change fixes). */
+/*
+ * A sparse context entry, mirroring a shared skill whose catalog listing
+ * carries no provenance (the regression this change fixes).
+ */
 const SPARSE_SHARED_SKILL: SkillMetadataItemDto = {
   name: 'docs-helper',
   path: 'team-a/docs-helper',

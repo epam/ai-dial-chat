@@ -7,8 +7,10 @@ import { defaultClientConditions } from 'vite';
 const getAbsolutePath = (value: string): string =>
   dirname(fileURLToPath(import.meta.resolve(`${value}/package.json`)));
 
-/* The library build appends Tailwind utilities to dist/index.css and emits
-   declarations; Storybook compiles its own utilities through preview.css. */
+/*
+ * The library build appends Tailwind utilities to dist/index.css and emits
+ * declarations; Storybook compiles its own utilities through preview.css.
+ */
 const LIBRARY_ONLY_PLUGINS = new Set(['vite:dts', 'lib-tailwind-utilities']);
 
 const config: StorybookConfig = {
@@ -22,12 +24,16 @@ const config: StorybookConfig = {
       },
     },
   },
-  /* The library's own build mode and declaration emit do not belong in a
-     Storybook bundle, which is an application. */
+  /*
+   * The library's own build mode and declaration emit do not belong in a
+   * Storybook bundle, which is an application.
+   */
   viteFinal: (viteConfig) => ({
     ...viteConfig,
-    /* Workspace peers resolve from source, as in the library's tests: a clean
-       checkout has no built dist for them. */
+    /*
+     * Workspace peers resolve from source, as in the library's tests: a clean
+     * checkout has no built dist for them.
+     */
     resolve: {
       ...viteConfig.resolve,
       conditions: ['@epam/source', ...defaultClientConditions],
@@ -37,8 +43,10 @@ const config: StorybookConfig = {
           dirname(fileURLToPath(import.meta.url)),
           '../../chat-shared/src/index.ts',
         ),
-        /* Story-only: the borrowing scenes measure the real composer and
-           starters (`ConversationInputHostPage`); the library never imports them. */
+        /*
+         * Story-only: the borrowing scenes measure the real composer and
+         * starters (`ConversationInputHostPage`); the library never imports them.
+         */
         '@epam/ai-dial-conversation-input': resolve(
           dirname(fileURLToPath(import.meta.url)),
           '../../conversation-input/src/index.ts',

@@ -410,8 +410,10 @@ describe('ConversationMessageItem', () => {
     });
 
     it('opens the canvas with only the selected table and a localized title when Open in Canvas is activated', () => {
-      /* The action button's Tooltip mounts via floating-ui, which requires
-       * IntersectionObserver — absent by default in jsdom. */
+      /*
+       * The action button's Tooltip mounts via floating-ui, which requires
+       * IntersectionObserver — absent by default in jsdom.
+       */
       vi.stubGlobal(
         'IntersectionObserver',
         class {

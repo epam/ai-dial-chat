@@ -1,5 +1,7 @@
-/* An element counts only when it has a box and sits outside an inert subtree,
- * so a closed mobile drawer or a `display: none` desktop control is skipped. */
+/*
+ * An element counts only when it has a box and sits outside an inert subtree,
+ * so a closed mobile drawer or a `display: none` desktop control is skipped.
+ */
 /** Returns whether `element` is an `HTMLElement` with a box, outside an `inert` subtree and not `visibility: hidden`. */
 export const isOnScreen = (element: Element): element is HTMLElement =>
   element instanceof HTMLElement &&
@@ -29,8 +31,10 @@ export const firstOnScreen = (
 export const lastOnScreen = (elements: Element[]): HTMLElement | null =>
   firstOnScreen([...elements].reverse());
 
-/* The name assistive technology reads: aria-labelledby, then aria-label, then
- * the visible text. */
+/*
+ * The name assistive technology reads: aria-labelledby, then aria-label, then
+ * the visible text.
+ */
 /** Returns the name assistive technology reads for `element`: `aria-labelledby`, else `aria-label`, else its text. */
 export const accessibleName = (element: Element): string => {
   const labelledBy = element.getAttribute('aria-labelledby');
@@ -68,9 +72,11 @@ export const queryAll = (
 
 const CONTROL_SELECTOR = 'button, a[href], [role="button"]';
 
-/* A link or button inside `scopes` whose accessible name passes `matches`.
+/*
+ * A link or button inside `scopes` whose accessible name passes `matches`.
  * Names are compared as strings rather than built into a selector, so a
- * translated label never needs CSS escaping. */
+ * translated label never needs CSS escaping.
+ */
 /** Returns the first on-screen button or link inside `scopes` whose accessible name passes `matches`, or `null`. */
 export const findControlBy = (
   scopes: Iterable<ParentNode>,
@@ -122,8 +128,10 @@ export const firstNamed = (
   name: string,
 ): HTMLElement | null => firstOnScreen(named(scopes, selector, name));
 
-/* A search field named `name`: its `role="search"` wrapper when it has one,
- * otherwise the input itself. */
+/*
+ * A search field named `name`: its `role="search"` wrapper when it has one,
+ * otherwise the input itself.
+ */
 /** Returns the search field named `name` inside `scopes` — its `role="search"` wrapper when it has one, else the input — or `null`. */
 export const findSearch = (
   scopes: Iterable<ParentNode>,
