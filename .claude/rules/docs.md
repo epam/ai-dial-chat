@@ -44,8 +44,8 @@ that no document repeats its H1 or a `##` heading (the sign of a file
 spliced into itself by an unescaped `` $` `` in a `replace` call), and that
 every repository path a source comment names exists (see "Comment
 references" below).
-`npm run lint:check` covers none of this; the PR workflow's
-`validate_agent_docs` job runs it, so a failure here blocks the merge.
+`npm run lint:check` covers none of this, and no CI job runs it: run it
+locally before a PR.
 
 ## Update the doc in the same change
 
