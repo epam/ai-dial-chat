@@ -323,7 +323,7 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
       }),
       ...extraCssVars,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- every value read here comes from `stylesProp`
     [stylesProp],
   );
 

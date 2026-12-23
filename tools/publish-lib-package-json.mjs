@@ -116,7 +116,6 @@ export const preparePublishPackageJson = (
     );
   }
 
-  // Set publish version
   json.version = version;
 
   // Remove "private" so npm allows publishing

@@ -480,7 +480,7 @@ export const OoxmlContent: FC<OoxmlContentProps> = ({
       surfaceRef.current = undefined;
       container.replaceChildren();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloads for a new document only; highlights are read through `highlightsRef`
   }, [content.format, content.url, hasHighlights]);
 
   /* Re-measures rectangles against the already-open surface whenever the

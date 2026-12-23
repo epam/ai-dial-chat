@@ -228,7 +228,7 @@ export const ConversationsProvider = ({
 
   useEffect(() => {
     overlay?.notifyConversationsUpdated();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- notifies when the list changes, not when the overlay object does
   }, [conversations]);
 
   useLayoutEffect(() => {
