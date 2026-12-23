@@ -371,9 +371,9 @@ The Projects lib and page SHALL meet the layout, RTL, accessibility and memoisat
 
 **Layout:**
 
-- The lib layout SHALL be mobile-first. Cards use one column with a 16px gap by default and, under the `desktop:` variant from `tools/tailwind/theme.css`, three columns with a 20px gap in a centred grid at most 1116px wide.
+- The lib layout SHALL be mobile-first. The heading, the toolbar and the cards SHALL share one centred column at most 1600px wide, as on the catalog page. The card grid SHALL fit as many columns of at least 372px as the column holds (`repeat(auto-fill, minmax(min(100%, 372px), 1fr))`), with a 16px gap by default and a 20px gap under the `desktop:` variant from `tools/tailwind/theme.css`; below 372px one column takes the whole width. At a 1920px viewport that is three columns.
 - Under `desktop:`, the header, the toolbar and the content area have 32px inline padding; the header has 16px padding above and none below (the toolbar supplies the gap), the toolbar 16px above and 20px below, and the content area 24px above. On mobile, the header has 16px inline padding and 16px above, the toolbar has 16px padding on every side, the content area 16px inline padding and none above, and 80px below so the floating **New project** button never covers the last card.
-- On mobile, the toolbar keeps the search and the sort button on one row with an 8px gap. The search uses `ElementSize.Standard` (40 px high with an 8 px radius), and the sort button uses its default size and icon size. Under `desktop:`, the gap is 12px, the search uses `ElementSize.Large` with a 48 px height and a 12 px radius, and the sort button keeps its default size and icon. The sort glyph's colour is `ProjectsColors.sortButtonText`, passed to `SortMenuButton` as `colors.icon` (fallback `--text-secondary`). The component branches with `useIsMobile` from `@epam/ai-dial-chat-shared`.
+- On mobile, the toolbar keeps the search and the sort button on one row with an 8px gap: the search at `ElementSize.Standard` and the sort button at its default size and icon size, the same as Scheduled tasks. Under `desktop:`, the gap is 12px, the search is `ElementSize.Large`, and the sort button keeps the same default size and icon. The sort glyph's colour is `ProjectsColors.sortButtonText`, passed to `SortMenuButton` as `colors.icon` (fallback `--text-secondary`). The component branches with `useIsMobile` from `@epam/ai-dial-chat-shared`.
 - No `sm:`/`md:`/`lg:`/`xl:` prefixes are used.
 - Long names truncate to one line with a tooltip, and the folder path collapses or truncates inside the card, so the page never scrolls horizontally at a 320 px viewport.
 
@@ -461,4 +461,3 @@ When `onCreateProject` is omitted, neither button renders.
 
 - **WHEN** `Projects` renders without `onCreateProject`
 - **THEN** no button named "New project" is rendered
-

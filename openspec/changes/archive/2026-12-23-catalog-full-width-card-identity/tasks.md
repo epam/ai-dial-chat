@@ -36,4 +36,4 @@ Slicing strategy: one vertical slice — lib layout, then the app route, then do
 - [x] 5.3 READMEs and delta specs (`projects-page-ui`, `scheduled-tasks-page-ui`).
   - Verification: `npm exec nx run-many -t test,typecheck,lint -p @epam/ai-dial-projects @epam/ai-dial-scheduled-tasks`; browser at 1920 and 2560 px.
 
-- [ ] 3.3 Slice check: `npm run verify:changed`
+- [x] 3.3 Slice check: `npm run verify:changed`
