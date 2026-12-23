@@ -133,6 +133,12 @@ const Outer: FC<OuterProps> = ({
 
 Props with non-trivial defaults that are also needed locally must still be destructured with their defaults; pass them explicitly to the inner component before `{...innerProps}` so that caller-supplied values in the spread override the defaults correctly. Derived or locally-managed props (e.g. state, computed values) go after `{...innerProps}` so they always take precedence.
 
+## Typography: the kit scale only
+
+Every font size, weight, line height and letter spacing comes from a kit `dial-*-text` class, in `apps/*` and `libs/*` alike: in JSX, in a lib's `*ClassName` default, and in every value an app passes to a lib. Look the name up with the `@epam/ai-dial-ui-kit` MCP `getEntityDetails("typography")`; never write one from memory. A raw utility (`text-sm`, `font-semibold`, `leading-*`, `tracking-*`) carries no line height from the scale; `font-mono` → `dial-code-text`. `*-lead-*` classes uppercase and track themselves, so they take no `uppercase`, `tracking-*` or `.toUpperCase()`.
+
+`scripts/validate-kit-typography.mjs` checks this in `apps/chat` lint (`npm run validate:kit-typography`). In a stylesheet it allows only a caller-driven var with no fallback (or an `inherit` one), plain `inherit`, and an `em` size; that var channel is allowed only when the lib also exposes a `*ClassName` prop defaulting to a scale class (`.claude/rules/libs.md`). The 404 numeral, the light welcome greeting in `NewConversationComposer` and `libs/celebrations` are exempt in the script. Any other deliberate exception takes `kit-typography-ignore: <why>` on the line or the line above; one with no reason, or one that hides nothing, fails the check.
+
 ## Tabler icon stroke
 
 Tabler renders every outline icon at `stroke={2}`, and the 2.0 design scale
