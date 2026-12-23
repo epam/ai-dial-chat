@@ -64,6 +64,10 @@
     "validate:lib-duplicates": "node scripts/validate-lib-duplicates.mjs",
     "validate:i18n": "node scripts/validate-i18n.mjs --check",
     "validate:i18n:test": "node --test scripts/validate-i18n.spec.mjs",
+    "validate:kit-typography": "node scripts/validate-kit-typography.mjs --check",
+    "validate:kit-typography:test": "node --test scripts/validate-kit-typography.spec.mjs",
+    "validate:lib-theming": "node scripts/validate-lib-theming.mjs --check",
+    "validate:lib-theming:test": "node --test scripts/validate-lib-theming.spec.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "docs:install-matrix": "node scripts/generate-install-matrix.mjs",
     "docs:onboarding-anchors": "node scripts/generate-onboarding-anchors.mjs"

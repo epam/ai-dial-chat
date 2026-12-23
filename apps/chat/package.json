@@ -29,7 +29,11 @@
         "dependsOn": [
           "typecheck",
           "validate-i18n-test",
-          "validate-i18n"
+          "validate-i18n",
+          "validate-kit-typography-test",
+          "validate-kit-typography",
+          "validate-lib-theming-test",
+          "validate-lib-theming"
         ]
       },
       "test-oauth-browser": {
@@ -77,6 +81,66 @@
         "outputs": [],
         "options": {
           "command": "node --test scripts/validate-i18n.spec.mjs"
+        }
+      },
+      "validate-kit-typography": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-kit-typography.mjs",
+          "{workspaceRoot}/apps/*/src/**/*",
+          "{workspaceRoot}/libs/*/src/**/*",
+          {
+            "externalDependencies": [
+              "@epam/ai-dial-ui-kit"
+            ]
+          }
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node scripts/validate-kit-typography.mjs --check"
+        }
+      },
+      "validate-kit-typography-test": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-kit-typography.mjs",
+          "{workspaceRoot}/scripts/validate-kit-typography.spec.mjs"
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node --test scripts/validate-kit-typography.spec.mjs"
+        }
+      },
+      "validate-lib-theming": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-lib-theming.mjs",
+          "{workspaceRoot}/libs/*/src/**/*",
+          "{workspaceRoot}/tools/tailwind/theme.css",
+          {
+            "externalDependencies": [
+              "@epam/ai-dial-ui-kit"
+            ]
+          }
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node scripts/validate-lib-theming.mjs --check"
+        }
+      },
+      "validate-lib-theming-test": {
+        "executor": "nx:run-commands",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/scripts/validate-lib-theming.mjs",
+          "{workspaceRoot}/scripts/validate-lib-theming.spec.mjs"
+        ],
+        "outputs": [],
+        "options": {
+          "command": "node --test scripts/validate-lib-theming.spec.mjs"
         }
       }
     },

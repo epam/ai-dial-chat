@@ -5,4 +5,4 @@
  * border of its own.
  */
 /** `listClassName` hosts pass to kit `Select` inside `SettingsFieldGroup` so the open list keeps a visible edge. */
-export const SETTINGS_SELECT_LIST_CLASS_NAME = 'border border-tertiary';
+export const SETTINGS_SELECT_LIST_CLASS_NAME = 'border border-tertiary'; // lib-theming-ignore: kit Select list edge workaround, see above
