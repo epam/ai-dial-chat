@@ -39,6 +39,24 @@ export class ServerEnv {
   @IsBoolean()
   CSP_ALLOW_STYLE_ATTRIBUTES?: boolean = false;
 
+  /*
+   * Keeps the bare `https:` source in `img-src`. Unset or empty (as Helm
+   * renders an unset value) keeps it; otherwise only `true` and `false` are
+   * accepted, so a typo fails at boot instead of silently keeping it.
+   */
+  @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = (obj as Record<string, unknown>)[key];
+    if (raw == null || raw === '') return true;
+    if (typeof raw === 'boolean') return raw;
+    const normalized = String(raw).trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
+    return raw;
+  })
+  @IsBoolean()
+  CSP_IMG_SRC_ALLOW_HTTPS?: boolean = true;
+
   @IsOptional()
   @IsUrl({
     require_tld: false,

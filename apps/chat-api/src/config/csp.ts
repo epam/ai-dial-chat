@@ -11,6 +11,8 @@ interface CspOptions {
   allowedConnectOrigins?: string[];
   /** Markdown image origins (`MARKDOWN_IMAGE_ALLOWED_ORIGINS`) appended to `img-src`. */
   allowedImageOrigins?: string[];
+  /** Keeps the bare `https:` source in `img-src` (`CSP_IMG_SRC_ALLOW_HTTPS`). */
+  allowAnyHttpsImages?: boolean;
   nonce?: string;
   /** Hash sources (`sha256-<base64>`) of the inline scripts the served HTML carries. */
   scriptHashes?: string[];
@@ -143,6 +145,7 @@ export const createHelmetOptions = (
   {
     allowedConnectOrigins = [],
     allowedImageOrigins = [],
+    allowAnyHttpsImages = true,
     nonce,
     scriptHashes = [],
     allowWasm = false,
@@ -188,7 +191,15 @@ export const createHelmetOptions = (
       ],
       scriptSrcAttr: ["'none'"],
       workerSrc: ["'self'", 'blob:'],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https:', ...allowedImageOrigins],
+      /* `https:` admits absolute catalog and model icons and OIDC pictures;
+       * a deployment without them drops it (`CSP_IMG_SRC_ALLOW_HTTPS=false`). */
+      imgSrc: [
+        "'self'",
+        'data:',
+        'blob:',
+        ...(allowAnyHttpsImages ? ['https:'] : []),
+        ...allowedImageOrigins,
+      ],
       mediaSrc: ["'self'", 'blob:'],
       connectSrc: ["'self'", 'blob:', ...allowedConnectOrigins],
       frameSrc: buildFrameSrcDirective(allowedIframeOrigins),
