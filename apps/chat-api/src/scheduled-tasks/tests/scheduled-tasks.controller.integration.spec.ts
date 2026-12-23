@@ -124,7 +124,7 @@ describe('scheduled task routes: task budget (integration)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/scheduled-tasks')
       .set('X-DIAL-BUDGET', 'ORG/personal')
-      .send({ ...TASK, dial: { budget: 'PRJ/team-a' } })
+      .send({ ...TASK, properties: { dial: { budget: 'PRJ/team-a' } } })
       .expect(201);
 
     const { body, headers } = upstreamCall('POST');
@@ -155,7 +155,7 @@ describe('scheduled task routes: task budget (integration)', () => {
   it('writes Default on create for a null or omitted budget without reading DIAL Core budgets', async () => {
     await request(app.getHttpServer())
       .post('/api/v1/scheduled-tasks')
-      .send({ ...TASK, dial: { budget: null } })
+      .send({ ...TASK, properties: { dial: { budget: null } } })
       .expect(201);
     await request(app.getHttpServer())
       .post('/api/v1/scheduled-tasks')
@@ -181,7 +181,7 @@ describe('scheduled task routes: task budget (integration)', () => {
     await request(app.getHttpServer())
       .put('/api/v1/scheduled-tasks/sched_123')
       .set('X-DIAL-BUDGET', 'ORG/personal')
-      .send({ ...TASK, dial: { budget: 'PRJ/team-b' } })
+      .send({ ...TASK, properties: { dial: { budget: 'PRJ/team-b' } } })
       .expect(200);
 
     const { body } = upstreamCall('PUT');
@@ -217,7 +217,7 @@ describe('scheduled task routes: task budget (integration)', () => {
       for (const budget of ['a/b/c', 7, '%/x', 'a'.repeat(257)]) {
         await request(app.getHttpServer())
           [method](url)
-          .send({ ...TASK, dial: { budget } })
+          .send({ ...TASK, properties: { dial: { budget } } })
           .expect(400);
       }
 
@@ -230,13 +230,16 @@ describe('scheduled task routes: task budget (integration)', () => {
     ['create', 'post', '/api/v1/scheduled-tasks'],
     ['update', 'put', '/api/v1/scheduled-tasks/sched_123'],
   ] as const)(
-    'returns 400 on %s for a top-level budget, a non-object dial or a dial without budget before any upstream call',
+    'returns 400 on %s for a top-level budget or dial, or properties without dial.budget, before any upstream call',
     async (_name, method, url) => {
       for (const extra of [
         { budget: 'PRJ/team-a' },
-        { dial: null },
-        { dial: 'PRJ/team-a' },
-        { dial: {} },
+        { dial: { budget: 'PRJ/team-a' } },
+        { properties: null },
+        { properties: 'PRJ/team-a' },
+        { properties: {} },
+        { properties: { dial: null } },
+        { properties: { dial: {} } },
       ]) {
         await request(app.getHttpServer())
           [method](url)
@@ -248,25 +251,28 @@ describe('scheduled task routes: task budget (integration)', () => {
     },
   );
 
-  it('returns the stored budget under dial', async () => {
+  it('returns the stored budget under properties.dial', async () => {
     const response = await request(app.getHttpServer())
       .put('/api/v1/scheduled-tasks/sched_123')
       .send(TASK)
       .expect(200);
 
-    expect(response.body.dial).toEqual({ budget: 'PRJ/team-a' });
+    expect(response.body.properties).toEqual({
+      dial: { budget: 'PRJ/team-a' },
+    });
+    expect(response.body).not.toHaveProperty('dial');
     expect(response.body).not.toHaveProperty('budget');
   });
 
   it('returns 400 budgetNotHeld on create for a budget the caller does not hold', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/scheduled-tasks')
-      .send({ ...TASK, dial: { budget: 'PRJ/other' } })
+      .send({ ...TASK, properties: { dial: { budget: 'PRJ/other' } } })
       .expect(400);
 
     expect(response.body).toMatchObject({
       code: 'budgetNotHeld',
-      field: 'dial.budget',
+      field: 'properties.dial.budget',
     });
     expect(fetchCore).not.toHaveBeenCalled();
   });
@@ -281,7 +287,7 @@ describe('scheduled task routes: task budget (integration)', () => {
       await request(app.getHttpServer())
         .post('/api/v1/scheduled-tasks')
         .set('X-DIAL-BUDGET', 'PRJ/team-a')
-        .send({ ...TASK, dial: { budget: 'ORG/personal' } })
+        .send({ ...TASK, properties: { dial: { budget: 'ORG/personal' } } })
         .expect(201);
 
       const { body, headers } = upstreamCall('POST');
@@ -323,7 +329,7 @@ describe('scheduled task routes: task budget (integration)', () => {
     it('keeps the stored header on update without the request header', async () => {
       await request(app.getHttpServer())
         .put('/api/v1/scheduled-tasks/sched_123')
-        .send({ ...TASK, dial: { budget: 'PRJ/team-b' } })
+        .send({ ...TASK, properties: { dial: { budget: 'PRJ/team-b' } } })
         .expect(200);
 
       const { body } = upstreamCall('PUT');

@@ -3873,11 +3873,11 @@ export interface CreateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
-   * @type {ScheduledTaskDialDto}
+   * Schedule properties of the task; `properties.dial.budget` is its budget. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
+   * @type {ScheduledTaskPropertiesDto}
    * @memberof CreateScheduledTaskBodyDto
    */
-  dial?: ScheduledTaskDialDto;
+  properties?: ScheduledTaskPropertiesDto;
 }
 /**
  *
@@ -4158,11 +4158,11 @@ export interface CreatedScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {ScheduledTaskDialDto}
+   * The task's schedule properties: `dial.budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskPropertiesDto}
    * @memberof CreatedScheduledTaskDto
    */
-  dial?: ScheduledTaskDialDto;
+  properties?: ScheduledTaskPropertiesDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -10071,11 +10071,11 @@ export interface ScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {ScheduledTaskDialDto}
+   * The task's schedule properties: `dial.budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskPropertiesDto}
    * @memberof ScheduledTaskDto
    */
-  dial?: ScheduledTaskDialDto;
+  properties?: ScheduledTaskPropertiesDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}
@@ -10109,6 +10109,19 @@ export const ScheduledTaskErrorCode = {
 export type ScheduledTaskErrorCode =
   (typeof ScheduledTaskErrorCode)[keyof typeof ScheduledTaskErrorCode];
 
+/**
+ *
+ * @export
+ * @interface ScheduledTaskPropertiesDto
+ */
+export interface ScheduledTaskPropertiesDto {
+  /**
+   * DIAL settings of the task (`properties.dial` of the schedule). Required whenever `properties` is present.
+   * @type {ScheduledTaskDialDto}
+   * @memberof ScheduledTaskPropertiesDto
+   */
+  dial: ScheduledTaskDialDto;
+}
 /**
  *
  * @export
@@ -12360,11 +12373,11 @@ export interface UpdateScheduledTaskBodyDto {
    */
   description?: string;
   /**
-   * DIAL settings of the task. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
-   * @type {ScheduledTaskDialDto}
+   * Schedule properties of the task; `properties.dial.budget` is its budget. Omitted on create, the task follows the Scheduled tasks default; omitted on update, the task keeps its budget.
+   * @type {ScheduledTaskPropertiesDto}
    * @memberof UpdateScheduledTaskBodyDto
    */
-  dial?: ScheduledTaskDialDto;
+  properties?: ScheduledTaskPropertiesDto;
 }
 /**
  *
@@ -12513,11 +12526,11 @@ export interface UpdatedScheduledTaskDto {
    */
   skillUrls?: Array<string>;
   /**
-   * The task's DIAL settings: `budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
-   * @type {ScheduledTaskDialDto}
+   * The task's schedule properties: `dial.budget` is the task's explicit budget, or `null` when it follows the Scheduled tasks default. Absent on list items, which carry no stored properties.
+   * @type {ScheduledTaskPropertiesDto}
    * @memberof UpdatedScheduledTaskDto
    */
-  dial?: ScheduledTaskDialDto;
+  properties?: ScheduledTaskPropertiesDto;
   /**
    * Set to true only on an update response when the task was paused before the update and the BFF could not pause it again, so it is active.
    * @type {boolean}

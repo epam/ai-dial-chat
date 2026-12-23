@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ValidateIf } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsDefined,
+  IsObject,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
 import {
   BUDGET_MAX_LENGTH,
   BUDGET_PATTERN,
@@ -8,8 +14,8 @@ import { IsBudgetId } from '../../common/validators/budget-id.validator';
 
 /**
  * DIAL settings of a scheduled task, kept by DIAL Scheduler under `properties.dial`.
- * `budget` is required whenever `dial` is present, so the presence of `dial` alone
- * says whether a body sets the budget.
+ * `budget` is required whenever `dial` is present, so the presence of `properties`
+ * alone says whether a body sets the budget.
  */
 export class ScheduledTaskDialDto {
   @ApiProperty({
@@ -25,4 +31,18 @@ export class ScheduledTaskDialDto {
   @ValidateIf((_object, value) => value !== null)
   @IsBudgetId()
   budget!: string | null;
+}
+
+/** Schedule properties a scheduled task exposes, in the shape DIAL Scheduler stores them. */
+export class ScheduledTaskPropertiesDto {
+  @ApiProperty({
+    type: ScheduledTaskDialDto,
+    description:
+      'DIAL settings of the task (`properties.dial` of the schedule). Required whenever `properties` is present.',
+  })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ScheduledTaskDialDto)
+  dial!: ScheduledTaskDialDto;
 }

@@ -60,7 +60,7 @@ link instead.
 
 A host turns this behaviour on with one deployment flag (`SCHEDULED_TASK_BUDGETS_ENABLED` in `apps/chat-api`, exposed as
 `features.scheduledTaskBudgetsEnabled`, off by default): only for a DIAL Scheduler that resolves task budgets. With it off
-the app shows no Budget field, row or per-task view, sends no `dial`, and the BFF stores the request's `X-DIAL-BUDGET`
+the app shows no Budget field, row or per-task view, sends no `properties`, and the BFF stores the request's `X-DIAL-BUDGET`
 header in the task's `extra_headers` as it did before. With it on, a task runs on one budget: an explicit budget id, or Default, which follows the Scheduled tasks default. The BFF
 stores an explicit budget in the schedule's `properties.dial.budget` and `extra_headers["X-DIAL-BUDGET"]`, and Default
 as `properties.dial.budget = null` with no header; it reads a legacy schedule (no `properties.dial`) with a header as
@@ -76,11 +76,13 @@ choose the budget:
 - names the Default option with `resolveTasksDefaultBudget` (`scheduler.budget` of the user config while held, else
   DIAL Core's default budget while held, else no name), computed from data the host already holds (user config and the
   budget list); no request is made for it;
-- sends `dial: { budget }` in the create body (`budget: null` for Default) and in the update body only when the user
-  changed it, because an update without `dial` keeps the stored budget. `mapFormValuesToCreateBody` includes `dial`
-  whenever the form value is not `undefined`, and `mapScheduledTaskDtoToFormValues` hydrates it from the DTO's
-  `dial.budget` (`null` follows Default). `budget` is required whenever `dial` is present, so the BFF refuses
-  `dial: {}` and a top-level `budget` with `400`. The global `X-DIAL-BUDGET` header is ignored on these routes;
+- sends `properties: { dial: { budget } }` in the create body (`budget: null` for Default) and in the update body
+  only when the user changed it, because an update without `properties` keeps the stored budget.
+  `mapFormValuesToCreateBody` includes `properties` whenever the form value is not `undefined`, and
+  `mapScheduledTaskDtoToFormValues` hydrates it from the DTO's `properties.dial.budget` (`null` follows Default).
+  `dial` and `budget` are required whenever `properties` is present, so the BFF refuses `properties: {}`,
+  `properties: { dial: {} }` and a top-level `budget` or `dial` with `400`. The global `X-DIAL-BUDGET` header is
+  ignored on these routes;
 - maps the `budgetNotHeld` error code to `errors.budget`;
 - passes the detail view's `budget` display and shows a warning when an update answers `repauseFailed: true`.
 

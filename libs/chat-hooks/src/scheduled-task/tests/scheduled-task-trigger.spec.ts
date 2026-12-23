@@ -636,52 +636,56 @@ describe('scheduled-task budget mapping', () => {
   });
 
   it('hydrates Default for a task that follows Default', () => {
-    expect(mapValues(oneTimeDto({ dial: { budget: null } })).budget).toBeNull();
+    expect(
+      mapValues(oneTimeDto({ properties: { dial: { budget: null } } })).budget,
+    ).toBeNull();
   });
 
   it('hydrates the budget id of an explicit task', () => {
     expect(
-      mapValues(oneTimeDto({ dial: { budget: 'ORG/personal' } })).budget,
+      mapValues(
+        oneTimeDto({ properties: { dial: { budget: 'ORG/personal' } } }),
+      ).budget,
     ).toBe('ORG/personal');
   });
 
-  it('leaves the budget unset for a DTO without dial', () => {
+  it('leaves the budget unset for a DTO without properties', () => {
     expect(mapValues(oneTimeDto({}))).not.toHaveProperty('budget');
   });
 
-  it('sends a null budget (Default) and a budget id under dial in the create body', () => {
+  it('sends a null budget (Default) and a budget id under properties.dial in the create body', () => {
     expect(
       mapFormValuesToCreateBody({
         ...baseValues,
         runAt: '2027-01-01T09:00',
         budget: null,
-      }).dial,
-    ).toEqual({ budget: null });
+      }).properties,
+    ).toEqual({ dial: { budget: null } });
     expect(
       mapFormValuesToCreateBody({
         ...baseValues,
         runAt: '2027-01-01T09:00',
         budget: 'ORG/personal',
-      }).dial,
-    ).toEqual({ budget: 'ORG/personal' });
+      }).properties,
+    ).toEqual({ dial: { budget: 'ORG/personal' } });
   });
 
-  it('sends no top-level budget field', () => {
-    expect(
-      mapFormValuesToCreateBody({
-        ...baseValues,
-        runAt: '2027-01-01T09:00',
-        budget: 'ORG/personal',
-      }),
-    ).not.toHaveProperty('budget');
+  it('sends no top-level budget or dial field', () => {
+    const body = mapFormValuesToCreateBody({
+      ...baseValues,
+      runAt: '2027-01-01T09:00',
+      budget: 'ORG/personal',
+    });
+    expect(body).not.toHaveProperty('budget');
+    expect(body).not.toHaveProperty('dial');
   });
 
-  it('omits dial from the body while the form value is unset', () => {
+  it('omits properties from the body while the form value is unset', () => {
     expect(
       mapFormValuesToCreateBody({ ...baseValues, runAt: '2027-01-01T09:00' }),
-    ).not.toHaveProperty('dial');
+    ).not.toHaveProperty('properties');
     expect(
       mapFormValuesToUpdateBody({ ...baseValues, runAt: '2027-01-01T09:00' }),
-    ).not.toHaveProperty('dial');
+    ).not.toHaveProperty('properties');
   });
 });
