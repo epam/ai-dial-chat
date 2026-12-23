@@ -21,16 +21,18 @@ await Promise.all(
       const path = join(generatedApisRoot, file);
       const source = await readFile(path, 'utf8');
 
-      // Add explicit type args to JSONApiResponse so TypeScript does not
-      // infer T = any from the identity default transformer.
-      // The Raw method is always annotated with the return type on the line
-      // immediately before `return new runtime.JSONApiResponse(response);`.
-      // Example:
-      //   ): Promise<runtime.ApiResponse<FooDto>> {   ← captures FooDto
-      //       ...
-      //       return new runtime.JSONApiResponse(response);
-      //
-      // We walk the lines and substitute using the last seen ApiResponse type.
+      /*
+       * Add explicit type args to JSONApiResponse so TypeScript does not
+       * infer T = any from the identity default transformer.
+       * The Raw method is always annotated with the return type on the line
+       * immediately before `return new runtime.JSONApiResponse(response);`.
+       * Example:
+       *   ): Promise<runtime.ApiResponse<FooDto>> {   ← captures FooDto
+       *       ...
+       *       return new runtime.JSONApiResponse(response);
+       *
+       * We walk the lines and substitute using the last seen ApiResponse type.
+       */
       const lines = source.split('\n');
       let lastApiResponseType = '';
       const patched = lines

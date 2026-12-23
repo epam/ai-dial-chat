@@ -89,9 +89,7 @@ const fail = (message) => {
   exitCode = 1;
 };
 
-// ---------------------------------------------------------------------------
 // 1. Static scan of the emitted dist/ output.
-// ---------------------------------------------------------------------------
 
 const distDir = path.join(workspaceRoot, ROOT_PROJECT_ROOT, 'dist');
 if (!existsSync(distDir)) {
@@ -122,9 +120,7 @@ if (exitCode === 0) {
   );
 }
 
-// ---------------------------------------------------------------------------
 // 2. Isolated install, typecheck, and bundle.
-// ---------------------------------------------------------------------------
 
 const tmpRoot = createTmpRoot('usage-dashboard-consumer-fixture-');
 const dir = createFixtureDir(tmpRoot, 'consumer');

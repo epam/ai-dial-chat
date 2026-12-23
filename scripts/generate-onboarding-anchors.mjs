@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-//
-// Generates docs/onboarding-anchors.md — the catalog of elements an
-// ONBOARDING_HINTS entry can point at through its `target`.
-//
-// The catalog data lives in
-// apps/chat/src/components/OnboardingHints/onboarding-anchors.json, next to the
-// resolvers that find each element. A unit test keeps that file in step with
-// the OnboardingHintTarget enum chat-api accepts; `--check` keeps this document
-// in step with the file.
-//
-// Usage:
-//   node scripts/generate-onboarding-anchors.mjs          # write the doc
-//   node scripts/generate-onboarding-anchors.mjs --check  # fail if it is stale
+/*
+ * Generates docs/onboarding-anchors.md — the catalog of elements an
+ * ONBOARDING_HINTS entry can point at through its `target`.
+ *
+ * The catalog data lives in
+ * apps/chat/src/components/OnboardingHints/onboarding-anchors.json, next to the
+ * resolvers that find each element. A unit test keeps that file in step with
+ * the OnboardingHintTarget enum chat-api accepts; `--check` keeps this document
+ * in step with the file.
+ *
+ * Usage:
+ *   node scripts/generate-onboarding-anchors.mjs          # write the doc
+ *   node scripts/generate-onboarding-anchors.mjs --check  # fail if it is stale
+ */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import prettier from 'prettier';
