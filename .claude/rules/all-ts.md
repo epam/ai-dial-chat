@@ -22,7 +22,7 @@ function formatDate(date: Date): string { ... }
 - Use the `void` operator before Promise-returning calls only for intentional fire-and-forget work where errors are handled internally. Do not add it as a routine prefix for local async helpers.
 - Prefer `value == null` over `value === null || value === undefined`, and `value != null` over `value !== null && value !== undefined`, unless you must distinguish `null` from `undefined` explicitly.
 
-- Use block comments (`/* ... */`) for explanatory comments that span multiple lines. Keep `//` comments for short, single-line notes only.
+- Use block comments (`/* ... */`) for explanatory comments that span multiple lines, with `/*` and `*/` on their own lines and a `*` at the start of every line in between. Keep `//` comments for short, single-line notes only. `@stylistic/multiline-comment-style` (`starred-block`) enforces this in `.ts`/`.tsx`/`.js`/`.jsx`, and `nx lint --fix` rewrites a violation.
 
 ## Module specifiers
 

@@ -198,6 +198,8 @@ export default [
 
       // Layout rules Prettier leaves alone
       'one-var': ['error', 'never'],
+      // A multi-line comment is a starred block comment (all-ts.md)
+      '@stylistic/multiline-comment-style': ['error', 'starred-block'],
       '@stylistic/padding-line-between-statements': [
         'error',
         { blankLine: 'always', prev: 'import', next: '*' },
