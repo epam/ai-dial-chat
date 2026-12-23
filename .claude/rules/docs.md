@@ -40,10 +40,12 @@ manifest, that `docs/host-install-matrix.md` still matches the manifests it is
 generated from, that every relative markdown link resolves, that every
 name a lib README imports from its own package is actually exported, that
 a lib's public `dial-*` class names and its README agree in both directions,
-and that no document repeats its H1 or a `##` heading (the sign of a file
-spliced into itself by an unescaped `` $` `` in a `replace` call).
-`npm run lint:check` covers none of this; the PR workflow's
-`validate_agent_docs` job runs it, so a failure here blocks the merge.
+that no document repeats its H1 or a `##` heading (the sign of a file
+spliced into itself by an unescaped `` $` `` in a `replace` call), and that
+every repository path a source comment names exists (see "Comment
+references" below).
+`npm run lint:check` covers none of this, and no CI job runs it: run it
+locally before a PR.
 
 ## Update the doc in the same change
 
@@ -134,6 +136,31 @@ Never leave Nx scaffold text ("This library was generated with Nx") in place.
 `package.json` must carry `description` (a plain sentence, not the package name)
 and `license: "Apache-2.0"` at the head of the manifest, next to `name` and `version` — see
 [`libs-manifest.md`](libs-manifest.md).
+
+## Comment references
+
+A comment that points at a moved or deleted file sends the reader nowhere,
+and the compiler never notices. `npm run validate:comments` (also the last
+step of `validate:docs`) reads every comment in the tracked sources under
+`apps/`, `libs/`, `tools/` and `scripts/` through the TypeScript AST and
+fails on a path under `apps/`, `libs/`, `tools/`, `scripts/`, `docs/`,
+`openspec/` or `.github/` that does not exist. It normalizes paths the way
+`validate:specs` does: globs, placeholders, trailing `/`, extensionless
+module specifiers and `:line` suffixes are fine.
+
+- **Skipped:** a sentence with a historical word (the list under "Spec
+  references" below), two extensionless segments (`tools/list` is an MCP
+  method), a path relative to a folder above the file (a fixture's
+  `node scripts/run.mjs`), a path git ignores, and the generated
+  `libs/chat-api-client/src/generated`.
+- **Archived OpenSpec changes:** cite `openspec/changes/archive/<date>-<name>/`;
+  `openspec/changes/<name>/` stops existing when the change is archived.
+- **Allowlist:** an example path that is not a file here goes in
+  `scripts/comment-references.allow.json` as
+  `{ "reference": "<path or * pattern>", "file": "<source or * pattern>", "reason": "<why>" }`.
+  `reason` is required; an entry that matches nothing is reported.
+
+Tests: `npm run validate:comments:test`.
 
 ## Spec references
 
