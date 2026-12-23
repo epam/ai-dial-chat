@@ -2,14 +2,17 @@
 /*
  * Fails when a source comment names a repository path that does not exist.
  *
- * A comment that points at `apps/chat/src/constants/publication.ts` after the
- * file moved sends the next reader to nothing, and nothing else notices: the
- * compiler ignores comments. Four such references had to be removed by hand
- * before this check existed.
+ * A comment that still pointed at `apps/chat/src/constants/publication.ts`
+ * after that file was removed sent the next reader to nothing, and nothing
+ * else noticed: the compiler ignores comments. Four such references were
+ * removed by hand before this check existed.
  *
  * Every comment in the tracked TypeScript and JavaScript sources under apps/,
- * libs/, tools/ and scripts/ is read through the TypeScript AST, so `//`
- * inside strings, template literals and JSX text is never mistaken for one.
+ * libs/, tools/ and scripts/ is read from the trivia before and after each
+ * token of the TypeScript syntax tree, so `//` inside strings, template
+ * literals and JSX text is never mistaken for one, while a comment before a
+ * closing `}` and a JSX `{/* … *\/}` comment are still read. Consecutive
+ * `//` lines are read as one comment, so a sentence may span them.
  * A path under apps/, libs/, tools/, scripts/, docs/, openspec/ or .github/
  * found in a comment must exist. Path normalization and existence rules are
  * the ones validate-spec-references.mjs applies to specs: globs, placeholders
@@ -34,9 +37,10 @@
  *           "reason": "an example path in a usage comment" } ] }
  *
  *     `reference` matches the normalized path and `file` the source file
- *     (`*` is a wildcard; `file` is optional); `reason` is required.
+ *     (`*` is a wildcard; `file` is optional); `reason` is required. A
+ *     malformed allowlist and an entry that matches nothing are findings.
  *
- * Usage: node scripts/validate-comment-references.mjs [--json] [file...]
+ * Usage: node scripts/validate-comment-references.mjs [--json]
  * Tests: node --test scripts/validate-comment-references.spec.mjs
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -50,6 +54,7 @@ import {
   isBuildOutputPath,
   normalizePath,
   pathExists,
+  wildcardToRegExp,
 } from './validate-spec-references.mjs';
 
 export const SOURCE_ROOTS = ['apps', 'libs', 'tools', 'scripts'];
@@ -90,24 +95,47 @@ export const extractComments = (source, fileName) => {
   const collect = (found) => {
     for (const range of found ?? []) ranges.set(range.pos, range);
   };
+  /*
+   * getChildren includes tokens, so the trivia before a closing `}`, `]` or
+   * `)` is read too; forEachChild visits nodes only and would skip it.
+   * JSDoc children sit inside a comment, so their positions are not trivia.
+   */
   const visit = (node) => {
+    if (
+      node.kind >= ts.SyntaxKind.FirstJSDocNode &&
+      node.kind <= ts.SyntaxKind.LastJSDocNode
+    )
+      return;
     if (node.kind === ts.SyntaxKind.JsxText) jsxText.push([node.pos, node.end]);
     collect(ts.getLeadingCommentRanges(source, node.pos));
     collect(ts.getTrailingCommentRanges(source, node.end));
-    ts.forEachChild(node, visit);
+    node.getChildren(sourceFile).forEach(visit);
   };
   visit(sourceFile);
-  collect(ts.getLeadingCommentRanges(source, sourceFile.endOfFileToken.pos));
-  return [...ranges.values()]
+  const sorted = [...ranges.values()]
     .filter(
       (range) =>
         !jsxText.some(([start, end]) => range.pos >= start && range.pos < end),
     )
-    .sort((a, b) => a.pos - b.pos)
-    .map((range) => ({
-      text: source.slice(range.pos, range.end),
-      line: sourceFile.getLineAndCharacterOfPosition(range.pos).line + 1,
-    }));
+    .sort((a, b) => a.pos - b.pos);
+  /* Consecutive `//` lines form one comment, so a sentence can span them. */
+  const merged = [];
+  for (const range of sorted) {
+    const last = merged.at(-1);
+    if (
+      last?.kind === ts.SyntaxKind.SingleLineCommentTrivia &&
+      range.kind === ts.SyntaxKind.SingleLineCommentTrivia &&
+      /^[ \t]*\r?\n[ \t]*$/.test(source.slice(last.end, range.pos))
+    ) {
+      last.end = range.end;
+      continue;
+    }
+    merged.push({ pos: range.pos, end: range.end, kind: range.kind });
+  }
+  return merged.map((range) => ({
+    text: source.slice(range.pos, range.end),
+    line: sourceFile.getLineAndCharacterOfPosition(range.pos).line + 1,
+  }));
 };
 
 /*
@@ -174,32 +202,56 @@ export const commentPathReferences = (commentText) => {
   return references;
 };
 
-const wildcard = (pattern) =>
-  new RegExp(
-    `^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`,
-  );
-
+/* Returns { entries, errors } for parsed allowlist JSON; each entry gains a `used` flag. */
 export const parseAllowlist = (json, file = ALLOWLIST_FILE) => {
-  const entries = JSON.parse(json).entries ?? [];
-  entries.forEach((entry, index) => {
-    if (!entry.reference || !entry.reason)
-      throw new Error(
-        `${file}: entry ${index} needs both "reference" and "reason"`,
+  const raw = Array.isArray(json?.entries) ? json.entries : null;
+  if (!raw)
+    return { entries: [], errors: [`${file}: expected { "entries": [...] }`] };
+  const errors = [];
+  const entries = [];
+  raw.forEach((entry, index) => {
+    if (typeof entry?.reference !== 'string' || !entry.reference) {
+      errors.push(`${file}: entries[${index}] needs a "reference" string`);
+      return;
+    }
+    if (typeof entry.reason !== 'string' || !entry.reason.trim()) {
+      errors.push(
+        `${file}: entries[${index}] (${entry.reference}) needs a "reason"`,
       );
+      return;
+    }
+    if (
+      entry.file !== undefined &&
+      (typeof entry.file !== 'string' || !entry.file)
+    ) {
+      errors.push(
+        `${file}: entries[${index}] (${entry.reference}) "file" must be a non-empty string`,
+      );
+      return;
+    }
+    entries.push({
+      ...entry,
+      referenceMatcher: wildcardToRegExp(entry.reference),
+      fileMatcher:
+        entry.file === undefined ? null : wildcardToRegExp(entry.file),
+      used: false,
+    });
   });
-  return entries;
+  return { entries, errors };
 };
 
 export const isAllowed = (entries, file, path) =>
   entries.find(
     (entry) =>
-      wildcard(entry.reference).test(path) &&
-      (entry.file == null || wildcard(entry.file).test(file)),
+      entry.referenceMatcher.test(path) &&
+      (entry.fileMatcher == null || entry.fileMatcher.test(file)),
   );
 
 /* Findings for one file: { file, line, token, message }. */
 export const checkFile = ({ file, source }, { repoRoot, allowlist = [] }) => {
   const findings = [];
+  /* Most files name no path at all; skip parsing them. */
+  if (!new RegExp(PATH_IN_TEXT.source).test(source)) return findings;
   for (const comment of extractComments(source, file)) {
     for (const { token, normalized, lineOffset } of commentPathReferences(
       comment.text,
@@ -231,14 +283,32 @@ export const listSourceFiles = (repoRoot) =>
     .split('\0')
     .filter((file) => SOURCE_FILE.test(file) && !EXCLUDED_SOURCE.test(file));
 
-export const run = ({ repoRoot, files }) => {
+const configFinding = (message) => ({
+  file: ALLOWLIST_FILE,
+  line: 0,
+  token: '',
+  message,
+});
+
+export const run = ({ repoRoot }) => {
   const allowlistPath = join(repoRoot, ALLOWLIST_FILE);
-  const allowlist = existsSync(allowlistPath)
-    ? parseAllowlist(readFileSync(allowlistPath, 'utf8'))
-    : [];
+  const configErrors = [];
+  let allowlist = [];
+  if (existsSync(allowlistPath)) {
+    try {
+      const parsed = parseAllowlist(
+        JSON.parse(readFileSync(allowlistPath, 'utf8')),
+      );
+      allowlist = parsed.entries;
+      configErrors.push(...parsed.errors);
+    } catch (e) {
+      configErrors.push(`${ALLOWLIST_FILE}: invalid JSON: ${e.message}`);
+    }
+  }
   const findings = [];
-  for (const file of files ?? listSourceFiles(repoRoot)) {
+  for (const file of listSourceFiles(repoRoot)) {
     const absolute = join(repoRoot, file);
+    /* A tracked file deleted in the working tree has nothing to read. */
     if (!existsSync(absolute)) continue;
     findings.push(
       ...checkFile(
@@ -251,17 +321,15 @@ export const run = ({ repoRoot, files }) => {
     ...new Set(findings.map((f) => f.path)),
   ]);
   const kept = findings.filter((f) => !ignored.has(f.path));
-  const unused = files
-    ? []
-    : allowlist
-        .filter((entry) => !entry.used)
-        .map((entry) => ({
-          file: ALLOWLIST_FILE,
-          line: 0,
-          token: entry.reference,
-          message: `allowlist entry \`${entry.reference}\` matches nothing; remove it`,
-        }));
-  return [...kept, ...unused];
+  const unused = allowlist
+    .filter((entry) => !entry.used)
+    .map((entry) => ({
+      file: ALLOWLIST_FILE,
+      line: 0,
+      token: entry.reference,
+      message: `allowlist entry \`${entry.reference}\` matches nothing; remove it`,
+    }));
+  return [...configErrors.map(configFinding), ...kept, ...unused];
 };
 
 const isMain =
@@ -270,13 +338,8 @@ const isMain =
 
 if (isMain) {
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const args = process.argv.slice(2);
-  const asJson = args.includes('--json');
-  const files = args.filter((arg) => !arg.startsWith('--'));
-  const findings = run({
-    repoRoot,
-    files: files.length ? files.map((f) => f.replace(/\\/g, '/')) : undefined,
-  });
+  const asJson = process.argv.includes('--json');
+  const findings = run({ repoRoot });
   if (asJson) {
     console.log(JSON.stringify(findings, null, 2));
   } else {

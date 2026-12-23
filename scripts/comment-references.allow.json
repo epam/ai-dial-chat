@@ -13,7 +13,7 @@
     {
       "reference": "scripts/.agent-docs-fixtures*",
       "file": "scripts/validate-agent-docs.spec.mjs",
-      "reason": "temporary fixture folders the test creates and removes; git ignores them"
+      "reason": "temporary fixture folders the test creates under scripts/ and removes; not tracked"
     },
     {
       "reference": "scripts/lib-duplicates.allow.json",
@@ -22,8 +22,8 @@
     },
     {
       "reference": "apps/chat/src/types/foo.ts",
-      "file": "scripts/validate-lib-duplicates.mjs",
-      "reason": "an example entry in the allowlist format the script documents"
+      "file": "scripts/validate-*.mjs",
+      "reason": "an example entry in the allowlist format that validate-lib-duplicates.mjs and validate-comment-references.mjs document"
     }
   ]
 }

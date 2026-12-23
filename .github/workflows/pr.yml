@@ -89,6 +89,13 @@ jobs:
         run: npm run validate:agent-docs:test
       - name: Validate agent configuration
         run: npm run validate:agent-docs
+      - name: Test comment-reference validator
+        if: ${{ !cancelled() }}
+        run: npm run validate:comments:test
+      # README/manifest consistency, generated docs and comment references.
+      - name: Validate docs
+        if: ${{ !cancelled() }}
+        run: npm run validate:docs
       # Lives here rather than with lint so a docs-only PR, which skips the
       # lint job, still has its Markdown format-checked.
       - name: Format check (prettier)
