@@ -65,8 +65,10 @@ describe('useConversationStream', () => {
 
       expect(result.current.stream.isStreaming).toBe(true);
       await waitFor(() => expect(transport.getConversation).toHaveBeenCalled());
-      // attachToGeneration is tried first; the default mock rejects, falling
-      // back to watchConversation for this test's terminal-check.
+      /*
+       * attachToGeneration is tried first; the default mock rejects, falling
+       * back to watchConversation for this test's terminal-check.
+       */
       expect(transport.attachToGeneration).toHaveBeenCalledWith(
         'conv',
         expect.any(AbortSignal),
@@ -325,8 +327,10 @@ describe('useConversationStream', () => {
         );
       });
 
-      // A multi-stage generation (e.g. Deep Research) can easily run past
-      // the old resume-watch timeout constant — attach must not abandon it.
+      /*
+       * A multi-stage generation (e.g. Deep Research) can easily run past
+       * the old resume-watch timeout constant — attach must not abandon it.
+       */
       await act(async () => {
         await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
       });

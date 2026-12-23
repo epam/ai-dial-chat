@@ -141,9 +141,11 @@ export class ChatOverlay {
     this.root.appendChild(this.loader);
     this.root.appendChild(this.iframe);
     window.addEventListener('message', this.messageListener);
-    // Guarantees the gate is always "handled" even if destroy() rejects it
-    // before a caller ever calls ready(); callers still observe rejection
-    // independently through their own ready().then/.catch.
+    /*
+     * Guarantees the gate is always "handled" even if destroy() rejects it
+     * before a caller ever calls ready(); callers still observe rejection
+     * independently through their own ready().then/.catch.
+     */
     this.readyGate.promise.catch(() => undefined);
   }
 

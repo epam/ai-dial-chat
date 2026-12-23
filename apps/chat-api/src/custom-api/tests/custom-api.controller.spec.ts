@@ -448,8 +448,10 @@ describe('CustomApiController (real guards, integration)', () => {
       .set('x-test-cookie-user', headerUser(user))
       .expect(200);
 
-    // POST: mutating method, no CSRF — real CsrfGuard rejects before the
-    // controller's own method-rejection logic ever runs.
+    /*
+     * POST: mutating method, no CSRF — real CsrfGuard rejects before the
+     * controller's own method-rejection logic ever runs.
+     */
     await request(app.getHttpServer())
       .post(PATH)
       .set('x-test-cookie-user', headerUser(user))

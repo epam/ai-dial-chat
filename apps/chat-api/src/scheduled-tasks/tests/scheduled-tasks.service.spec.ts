@@ -273,8 +273,10 @@ describe('ScheduledTasksService', () => {
             {
               id: 'sched_123',
               display_name: 'Daily summary',
-              // a future one-time schedule: neither candidate-gate arm fires, so
-              // no completed-state runs check distracts from the caching assertions
+              /*
+               * a future one-time schedule: neither candidate-gate arm fires, so
+               * no completed-state runs check distracts from the caching assertions
+               */
               trigger: { date: '2030-07-24T09:00:00.000Z' },
               next_run_time: '2030-07-24T09:00:00.000Z',
             },

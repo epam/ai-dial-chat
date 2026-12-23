@@ -474,8 +474,10 @@ const SkillEditorPage: FC = () => {
     });
   }, [loadState, loadedValues, handleValuesChange]);
 
-  // Reset selection and close any open preview when switching between
-  // resources (create <-> edit, or editing a different skill).
+  /*
+   * Reset selection and close any open preview when switching between
+   * resources (create <-> edit, or editing a different skill).
+   */
   useEffect(() => {
     setSelectedPath(SKILL_MANIFEST_FILE);
     setHasReturnedToManifest(false);

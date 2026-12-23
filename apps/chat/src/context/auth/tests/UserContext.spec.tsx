@@ -261,9 +261,11 @@ describe('UserContext', () => {
       });
 
       await waitFor(() => expect(result.current.user).toEqual(secondProfile));
-      // The browser session is already validly authenticated as the new
-      // identity — no forced logout/login screen, and the protected tree is
-      // never unmounted for this path.
+      /*
+       * The browser session is already validly authenticated as the new
+       * identity — no forced logout/login screen, and the protected tree is
+       * never unmounted for this path.
+       */
       expect(result.current.status).toBe(AuthStatus.Authenticated);
       expect(getCsrfToken()).toBeNull();
       expectCatalogFilterPreferencesUntouched();
@@ -462,11 +464,13 @@ describe('UserContext', () => {
         expect(result.current.status).toBe(AuthStatus.Authenticated),
       );
 
-      // Simulates a duplicated tab's bootstrap racing the original tab's
-      // refresh and losing — the backend/pod-level race is out of scope
-      // here, only the frontend's reaction to the resulting 401 is under
-      // test — followed by the browser cookie having already caught up by
-      // the time this probe fires.
+      /*
+       * Simulates a duplicated tab's bootstrap racing the original tab's
+       * refresh and losing — the backend/pod-level race is out of scope
+       * here, only the frontend's reaction to the resulting 401 is under
+       * test — followed by the browser cookie having already caught up by
+       * the time this probe fires.
+       */
       getMeSpy.mockResolvedValueOnce(mockProfile);
 
       await act(async () => {

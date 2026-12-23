@@ -146,8 +146,10 @@ describe('Card — favorite visibility', () => {
   });
 
   it('reserves the star button height in the footer row whether or not the star renders', () => {
-    // Without the star the row would shrink to the folder path's line height
-    // and the divider would sit lower than on cards that keep the star.
+    /*
+     * Without the star the row would shrink to the folder path's line height
+     * and the divider would sit lower than on cards that keep the star.
+     */
     const { unmount } = render(<Card item={makeItem()} />);
     expect(screen.getByRole('article', { hidden: true }).innerHTML).toContain(
       'min-h-6',
@@ -172,8 +174,10 @@ describe('Card — favorite revert', () => {
       screen.getByRole('button', { name: 'Remove from favorites' }),
     ).toBeTruthy();
 
-    // Parent's favoriteIds optimistically flips to starred, then the update
-    // request fails and it reverts.
+    /*
+     * Parent's favoriteIds optimistically flips to starred, then the update
+     * request fails and it reverts.
+     */
     rerender(<Card item={item} initialIsStarred />);
     rerender(<Card item={item} initialIsStarred={false} />);
 

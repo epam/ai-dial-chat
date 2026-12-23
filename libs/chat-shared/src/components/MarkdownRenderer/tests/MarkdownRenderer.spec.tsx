@@ -194,8 +194,10 @@ describe('MarkdownRenderer', () => {
   it('detects a section row (single non-empty cell) without misdetecting normal rows', () => {
     render(<MarkdownRenderer content={SECTION_ROW_MARKDOWN} />);
 
-    // Rows carry the implicit "row" role, so each row under test is found
-    // by its text content rather than by traversing up from a cell.
+    /*
+     * Rows carry the implicit "row" role, so each row under test is found
+     * by its text content rather than by traversing up from a cell.
+     */
     const findRow = (text: string) =>
       screen.getAllByRole('row').find((row) => row.textContent?.includes(text));
 
@@ -294,8 +296,10 @@ describe('MarkdownRenderer', () => {
 
     const codeEl = screen.getByText('const');
     expect(codeEl.tagName).toBe('CODE');
-    // No sticky-positioned header ancestor exists for inline code, and there
-    // is no semantic role to assert that absence with.
+    /*
+     * No sticky-positioned header ancestor exists for inline code, and there
+     * is no semantic role to assert that absence with.
+     */
     // eslint-disable-next-line testing-library/no-node-access
     expect(codeEl.closest('[class*="sticky"]')).toBeNull();
   });

@@ -421,8 +421,10 @@ export class ProjectsService {
           {
             headers: {
               ...getBearerAuthHeaders(accessToken),
-              // Undeclared in the pinned SDK's operation type — the same
-              // verified schema gap `SkillsUploadService.createSkill` casts.
+              /*
+               * Undeclared in the pinned SDK's operation type — the same
+               * verified schema gap `SkillsUploadService.createSkill` casts.
+               */
               'If-None-Match': '*',
             } as Record<string, string>,
             body: formData as unknown as { file: string },

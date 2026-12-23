@@ -327,9 +327,11 @@ describe('SSE subscription metrics', () => {
         await activeSubscriptions(SseSubscriptionKind.GenerationAttach),
       ).toBe(1);
 
-      // The terminal event's own write is what pushes buffered bytes over
-      // the limit, so `writeEvent`'s internal backpressure check and
-      // `onTerminal`'s own explicit cleanup call both fire in this one tick.
+      /*
+       * The terminal event's own write is what pushes buffered bytes over
+       * the limit, so `writeEvent`'s internal backpressure check and
+       * `onTerminal`'s own explicit cleanup call both fire in this one tick.
+       */
       response.writableLength = SSE_ATTACH_MAX_BUFFERED_BYTES + 1;
       emitter.emit('terminal', { type: 'done' });
 

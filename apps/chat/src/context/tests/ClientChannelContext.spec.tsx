@@ -1561,8 +1561,10 @@ describe('ClientChannelProvider', () => {
           result.current.ensureConnected();
         });
 
-        // The first one settles — releasing only its own token — while the
-        // second's is still outstanding (it has not settled).
+        /*
+         * The first one settles — releasing only its own token — while the
+         * second's is still outstanding (it has not settled).
+         */
         act(() => {
           result.current.notifyGenerationSettled();
         });
@@ -1730,10 +1732,12 @@ describe('ClientChannelProvider', () => {
       createDemand(result.current);
       await waitFor(() => expect(result.current.channelId).toBe('channel-1'));
 
-      // Whether StrictMode's synthetic unmount/remount produced one or two
-      // subscribe calls, the surviving connection is consistent and no
-      // duplicate stays live: exactly one unsubscribe (if any) matches the
-      // teardown of a discarded mount, and the current state is coherent.
+      /*
+       * Whether StrictMode's synthetic unmount/remount produced one or two
+       * subscribe calls, the surviving connection is consistent and no
+       * duplicate stays live: exactly one unsubscribe (if any) matches the
+       * teardown of a discarded mount, and the current state is coherent.
+       */
       expect(mockSubscribe.mock.calls.length).toBeGreaterThanOrEqual(1);
       expect(result.current.channelId).toBe('channel-1');
     });
@@ -1982,8 +1986,10 @@ describe('ClientChannelProvider', () => {
         });
         expect(result.current.channelId).toBe('ch-1');
 
-        // No generation was ever started, so notifyGenerationSettled() never
-        // fires and no idle timer is ever armed — the channel just stays up.
+        /*
+         * No generation was ever started, so notifyGenerationSettled() never
+         * fires and no idle timer is ever armed — the channel just stays up.
+         */
         await act(async () => {
           await vi.advanceTimersByTimeAsync(10_000);
         });
@@ -2013,8 +2019,10 @@ describe('ClientChannelProvider', () => {
       expect(mockUnsubscribe).toHaveBeenCalledOnce();
 
       expect(() => unmount()).not.toThrow();
-      // Unmount's own unconditional teardown must be inert given nothing is
-      // connected any more — no second unsubscribe call.
+      /*
+       * Unmount's own unconditional teardown must be inert given nothing is
+       * connected any more — no second unsubscribe call.
+       */
       expect(mockUnsubscribe).toHaveBeenCalledOnce();
     });
   });

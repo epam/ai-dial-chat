@@ -170,9 +170,11 @@ describe('PdfContent', () => {
   beforeEach(() => {
     documentPreviewState.props = undefined;
     vi.useFakeTimers();
-    // Run rAF callbacks synchronously so a scroll's setScrollTop lands
-    // before the test's next assertion, without depending on whether this
-    // vitest version's fake-timer clock also drives requestAnimationFrame.
+    /*
+     * Run rAF callbacks synchronously so a scroll's setScrollTop lands
+     * before the test's next assertion, without depending on whether this
+     * vitest version's fake-timer clock also drives requestAnimationFrame.
+     */
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
       cb(0);
       return 0;
@@ -212,8 +214,10 @@ describe('PdfContent', () => {
       setTotalPages(50);
       openThumbnailsPanel();
 
-      // itemHeight/panelHeight fall back to 172/400 until measured in jsdom
-      // (no real layout), so the initial window covers pages 1-10.
+      /*
+       * itemHeight/panelHeight fall back to 172/400 until measured in jsdom
+       * (no real layout), so the initial window covers pages 1-10.
+       */
       expect(screen.getByText(/^loading-1$/)).toBeTruthy();
       expect(screen.getByText(/^loading-10$/)).toBeTruthy();
       expect(screen.queryByText(/^loading-11$/)).toBeNull();
@@ -282,8 +286,10 @@ describe('PdfContent', () => {
       setTotalPages(50);
       openThumbnailsPanel();
 
-      // itemHeight fallback = 172, jsdom clientHeight = 0:
-      // top = (5 - 1) * 172 - 0 / 2 + 172 / 2 = 774
+      /*
+       * itemHeight fallback = 172, jsdom clientHeight = 0:
+       * top = (5 - 1) * 172 - 0 / 2 + 172 / 2 = 774
+       */
       const panel = screen.getByRole('region', { name: 'Thumbnails' });
       expect(panel.scrollTop).toBe(774);
     });
@@ -293,8 +299,10 @@ describe('PdfContent', () => {
       setTotalPages(50);
       openThumbnailsPanel();
 
-      // itemHeight fallback = 172, jsdom clientHeight = 0:
-      // top = (1 - 1) * 172 - 0 / 2 + 172 / 2 = 86
+      /*
+       * itemHeight fallback = 172, jsdom clientHeight = 0:
+       * top = (1 - 1) * 172 - 0 / 2 + 172 / 2 = 86
+       */
       const panel = screen.getByRole('region', { name: 'Thumbnails' });
       expect(panel.scrollTop).toBe(86);
     });
@@ -419,8 +427,10 @@ describe('PdfContent', () => {
       fireEvent.keyDown(input, { key: 'Enter' });
 
       expect(input.value).toBe('12');
-      // Commits the same way a thumbnail click does: scrolls the panel to
-      // the newly selected page — top = (12 - 1) * 172 + 172 / 2 = 1978.
+      /*
+       * Commits the same way a thumbnail click does: scrolls the panel to
+       * the newly selected page — top = (12 - 1) * 172 + 172 / 2 = 1978.
+       */
       const panel = screen.getByRole('region', { name: 'Thumbnails' });
       expect(panel.scrollTop).toBe(1978);
     });
@@ -463,9 +473,11 @@ describe('PdfContent', () => {
   });
 
   describe('configurePdfWorker', () => {
-    // `preparationPromise` is module-scoped state; reset the module before
-    // each test in this block so none of them inherit an already-resolved
-    // (or already-rejected) preparation from an earlier test.
+    /*
+     * `preparationPromise` is module-scoped state; reset the module before
+     * each test in this block so none of them inherit an already-resolved
+     * (or already-rejected) preparation from an earlier test.
+     */
     const importIsolatedPdfContent = async () => {
       vi.resetModules();
       return (await import('../PdfContent')).PdfContent;
