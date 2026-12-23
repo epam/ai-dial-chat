@@ -26,8 +26,10 @@
  *                           getDefault*ClassName function
  *   unused-ignore           a lib-theming-ignore comment that hides nothing
  *
- * A hit that must stay (a workaround for a kit bug) takes a comment on its own
- * line or the line above: `lib-theming-ignore: <why>`. The reason is required.
+ * A hit that must stay (a workaround for a kit bug, or a var a parent sets
+ * through a computed key: `computed key set in <file>`) takes
+ * `lib-theming-ignore: <why>`, trailing the line or on a line of its own above
+ * it. The reason is required.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -196,25 +198,39 @@ const isInJsxClassAttribute = (lineText, className) =>
     `\\b(?:[a-z]\\w*)?[cC]lassName=(?:"[^"]*|\\{\\s*['"\`][^'"\`]*)\\b${className}\\b`,
   ).test(lineText);
 
-/* Two top-level blocks count as defaults as a whole, up to their closing `};`
-   or `}`: a constant typed as a `*ClassNames` map (`DEFAULT_MARKDOWN_CLASS_NAMES:
-   MarkdownRendererClassNames = {…}`), the default or a preset of that map prop,
-   and a `getDefault*ClassName` function that picks a prop's default by variant
-   (`nameClassName ?? getDefaultNameClassName(…)`). */
+/* Two blocks count as defaults as a whole: a constant typed as a `*ClassNames`
+   map (`DEFAULT_MARKDOWN_CLASS_NAMES: MarkdownRendererClassNames = {…}`), the
+   default or a preset of that map prop, and a `getDefault*ClassName` function
+   that picks a prop's default by variant (`nameClassName ?? getDefaultNameClassName(…)`).
+   A block ends where its braces balance again, or, when it opens none (a
+   one-line or parenthesised arrow), on the first line that ends with `;`,
+   wherever it is indented. */
 const DEFAULT_BLOCK_OPEN_RE =
   /\bconst\s+\w+\s*:\s*\w*ClassNames\b[^=]*=\s*\{|\bconst\s+getDefault\w*ClassNames?\s*=|\bfunction\s+getDefault\w*ClassNames?\b/;
 
+const countChar = (text, char) => text.split(char).length - 1;
+
 const scanTsx = (file, text, findings, kitColorClasses) => {
   const lines = stripComments(text).split('\n');
-  let isInDefaultBlock = false;
+  /* `null` outside a default block; inside, the open brace depth so far. */
+  let blockDepth = null;
+  let hasBlockBrace = false;
   lines.forEach((lineText, index) => {
-    if (DEFAULT_BLOCK_OPEN_RE.test(lineText)) isInDefaultBlock = true;
+    if (blockDepth === null && DEFAULT_BLOCK_OPEN_RE.test(lineText)) {
+      blockDepth = 0;
+      hasBlockBrace = false;
+    }
+    const isInDefaultBlock = blockDepth !== null;
     const isDefault =
       isInDefaultBlock ||
       DEFAULT_CONTEXT_RE.test(lineText) ||
       DEFAULT_OPENER_RE.test(lines[index - 1] ?? '');
-    if (isInDefaultBlock && /^\};?\s*$/.test(lineText)) {
-      isInDefaultBlock = false;
+    if (isInDefaultBlock) {
+      const opened = countChar(lineText, '{');
+      blockDepth += opened - countChar(lineText, '}');
+      hasBlockBrace ||= opened > 0;
+      const isClosed = hasBlockBrace ? blockDepth <= 0 : /;\s*$/.test(lineText);
+      if (isClosed) blockDepth = null;
     }
     for (const raw of lineText.split(/[\s'"`{},;]+/)) {
       const token = raw.replace(/[)>]+$/, '');
@@ -243,16 +259,14 @@ const scanStyles = (file, text, findings, readVars) => {
     c.replace(/[^\n]/g, ' '),
   );
   /* A var the stylesheet declares itself (`--fade-bg: var(--cp-fade-bg, …)`)
-     is an alias: a read of it is a read of the var it starts with. */
+     is an alias: a read of it is a read of the var it starts with. One name
+     may be declared in several rules, so every target is kept. */
   const aliases = new Map();
   for (const match of clean.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+);/g)) {
     const target = firstVarName(match[2]);
-    if (target && target !== match[1]) aliases.set(match[1], target);
+    if (!target || target === match[1]) continue;
+    aliases.set(match[1], (aliases.get(match[1]) ?? new Set()).add(target));
   }
-  const resolve = (name, seen = new Set()) =>
-    aliases.has(name) && !seen.has(name)
-      ? resolve(aliases.get(name), seen.add(name))
-      : name;
 
   for (const match of clean.matchAll(/(^|[;{\s])([a-z-]+)\s*:\s*([^;{}]+);/g)) {
     const property = match[2];
@@ -261,7 +275,7 @@ const scanStyles = (file, text, findings, readVars) => {
     const line = lineOf(clean, match.index + match[1].length);
     const outerVar = firstVarName(value);
     if (outerVar) {
-      readVars.push({ file, line, name: resolve(outerVar), shown: outerVar });
+      readVars.push({ file, line, name: outerVar, aliases });
       continue;
     }
     /* No var at all: a literal color, possibly inside a shorthand or gradient. */
@@ -288,8 +302,9 @@ const collectSetVars = (text) => {
   return names;
 };
 
-/* Lines an ignore comment covers: its own and the next one. A comment with no
-   reason after the colon covers nothing and is reported. */
+/* The one line an ignore comment covers: its own when it trails code, the next
+   one when it stands on a line of its own. A comment with no reason after the
+   colon covers nothing and is reported. */
 const collectIgnores = (file, text, findings) => {
   const ignores = [];
   text.split('\n').forEach((lineText, index) => {
@@ -304,7 +319,12 @@ const collectIgnores = (file, text, findings) => {
       });
       return;
     }
-    ignores.push({ line: index + 1, used: false });
+    const isStandalone = /^\s*(\/\/|\/\*|\*|\{\s*\/\*)/.test(lineText);
+    ignores.push({
+      line: index + 1,
+      covers: isStandalone ? index + 2 : index + 1,
+      used: false,
+    });
   });
   return ignores;
 };
@@ -350,14 +370,24 @@ export const findThemingFindings = (root, { libs = [], base = null } = {}) => {
       }
     }
 
-    /* An outer var no TS in the lib ever sets is a theme token, not a prop. */
+    /* An outer var no TS in the lib ever sets is a theme token, not a prop.
+       An alias passes only when every declaration of it leads to a set var. */
+    const isSetFromProps = (name, aliases, seen = new Set()) => {
+      if (setVars.has(name)) return true;
+      const targets = aliases.get(name);
+      if (!targets || seen.has(name)) return false;
+      seen.add(name);
+      return [...targets].every((target) =>
+        isSetFromProps(target, aliases, new Set(seen)),
+      );
+    };
     for (const read of readVars) {
-      if (!setVars.has(read.name)) {
+      if (!isSetFromProps(read.name, read.aliases)) {
         findings.push({
           file: read.file,
           line: read.line,
           signal: 'var-not-set-from-props',
-          detail: read.shown,
+          detail: read.name,
         });
       }
     }
@@ -366,9 +396,7 @@ export const findThemingFindings = (root, { libs = [], base = null } = {}) => {
       if (finding.signal === 'unused-ignore') return true;
       const ignore = ignoresByFile
         .get(finding.file)
-        ?.find(
-          ({ line }) => line === finding.line || line === finding.line - 1,
-        );
+        ?.find(({ covers }) => covers === finding.line);
       if (!ignore) return true;
       ignore.used = true;
       return false;
@@ -405,8 +433,9 @@ const HOW_TO_FIX = `How to fix (.claude/rules/libs.md "Typography and color util
     var(--<prefix>-<role>, var(--<theme-token>, #hex)).
   - typography: add a <element>ClassName prop whose default is the class that was
     hardcoded, applied with mergeClasses.
-  - a workaround for a kit bug that must stay: a comment on the line or the line
-    above, "lib-theming-ignore: <why>".`;
+  - a workaround for a kit bug, or a var a parent sets through a computed key,
+    that must stay: "lib-theming-ignore: <why>" trailing the line or on a line
+    of its own above it.`;
 
 const main = () => {
   const args = process.argv.slice(2);

@@ -68,7 +68,7 @@ Fail the pipeline for:
 - Security, authz, secret exposure, data loss, or broken public contract risks.
 - `npm run validate:docs` failure, or a lib's public API changing without its README, when the diff touches `libs/*/src/index.ts`, any README, or `docs/**`.
 
-The three scanners (`scripts/validate-lib-theming.mjs`, `i18n-strings`, `ui-kit-review` `scan-diff.mjs`) need `node`. When the environment does not allow it, for example the CI `code-review` agent, whose Bash allows only `git diff`, `git log` and `git show`, check the diff by hand against each skill's signal list instead, and list every scanner that did not run as skipped in `verification`. A finding confirmed by hand fails the pipeline like a scanner hit; a skipped scanner with no confirmed finding gives at most `verdict: "warn"`, never `"pass"`.
+The three scanners (`scripts/validate-lib-theming.mjs`, `i18n-strings`, `ui-kit-review` `scan-diff.mjs`) need `node`. When the environment does not allow it, for example the CI `code-review` agent, whose Bash allows only `git diff`, `git log` and `git show`, check the diff by hand against each scanner's signal list instead (for theming, the `Signals` header of `scripts/validate-lib-theming.mjs` and `.claude/rules/libs.md` "Typography and color utility classes as props"; for the other two, their skills), and list every scanner that did not run as skipped in `verification`. A finding confirmed by hand fails the pipeline like a scanner hit; a skipped scanner with no confirmed finding gives at most `verdict: "warn"`, never `"pass"`.
 
 Do not fail the pipeline for `nit`, `optional`, or `fyi` findings. Use `warning` for non-blocking risk, missing non-critical evidence, or human-follow-up items.
 

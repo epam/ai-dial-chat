@@ -89,6 +89,41 @@ write(
     "export const C = 'bg-red-500'; // lib-theming-ignore:",
     '// lib-theming-ignore: nothing here to hide',
     'export const D = 1;',
+    "export const E = 'bg-red-500'; // lib-theming-ignore: this line only",
+    "export const F = 'bg-red-500';",
+    '',
+  ].join('\n'),
+);
+
+write(
+  'libs/demo/src/Helpers.tsx',
+  [
+    "const getDefaultTitleClassName = (isLarge) => (isLarge ? 'dial-h2-text' : 'dial-h3-text');",
+    "const TITLE_CLASS = 'dial-h1-text';",
+    'export const A = () => (',
+    "  <p className={mergeClasses('dial-body-text', x)}>a</p>",
+    ');',
+    'export const B = () => {',
+    '  const getDefaultNameClassName = (isCompact) => {',
+    "    if (isCompact) return 'dial-tiny-text';",
+    "    return 'dial-small-text';",
+    '  };',
+    "  const LABEL = 'dial-small-semi-text';",
+    '  return <p className={LABEL}>b</p>;',
+    '};',
+    '',
+  ].join('\n'),
+);
+write(
+  'libs/demo/src/Alias.module.scss',
+  [
+    '.alt {',
+    '  --tone: var(--text-primary, #000);',
+    '}',
+    '.root {',
+    '  --tone: var(--demo-text, #111);',
+    '  color: var(--tone);',
+    '}',
     '',
   ].join('\n'),
 );
@@ -126,6 +161,21 @@ describe('validate-lib-theming', () => {
       '4 unused-ignore lib-theming-ignore needs a reason after the colon',
       '4 tailwind-color-class bg-red-500',
       '5 unused-ignore lib-theming-ignore hides no finding; remove it',
+      '8 tailwind-color-class bg-red-500',
+    ]);
+  });
+
+  it('closes a default helper where it ends, also a one-line or indented one', () => {
+    assert.deepEqual(at('Helpers.tsx'), [
+      '2 hardcoded-typography dial-h1-text',
+      '4 hardcoded-typography dial-body-text',
+      '11 hardcoded-typography dial-small-semi-text',
+    ]);
+  });
+
+  it('reports an alias read unless every declaration of it leads to a set var', () => {
+    assert.deepEqual(at('Alias.module.scss'), [
+      '6 var-not-set-from-props --tone',
     ]);
   });
 
