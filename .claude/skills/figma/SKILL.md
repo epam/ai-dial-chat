@@ -21,7 +21,7 @@ This needs the `figma` MCP server. If it is not connected or not authorized, say
 
 - **Buttons, inputs, popups, menus, tabs, …** — a kit 2.0 component, found with the kit MCP tools `searchEntity` / `getEntityDetails`.
 - **Icons** — `@tabler/icons-react` with `stroke={DIAL_KIT_ICON_STROKE}`.
-- **Colors** — never a hex from Figma. In `apps/*` a theme utility (`bg-layer-*`, `text-primary`, `text-secondary`, `border-primary`, …); in `libs/*` a `*Colors` field (`lib-theming` skill). No matching token → ask.
+- **Colors** — never a hex from Figma. In `apps/*` a theme utility (`bg-layer-*`, `text-primary`, `text-secondary`, `border-primary`, …); in `libs/*` a `*Colors` field (`.claude/rules/libs.md`). No matching token → ask.
 - **Typography** — never a font size from Figma. A kit `dial-*-text` class (`getEntityDetails("typography")`); in `libs/*` the default of a `*ClassName` prop.
 - **Layout and spacing** — Tailwind flex/grid and spacing utilities with logical properties; absolute positioning only when flex/grid cannot express the design.
 - **Existing patterns** — search `libs/` and `apps/chat/src/components` before building a new component.

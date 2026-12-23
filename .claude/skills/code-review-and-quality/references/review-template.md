@@ -25,7 +25,7 @@ Part of the `code-review-and-quality` skill. Use it as a literal template when w
 
 - [ ] Fits monorepo boundaries and patterns
 - [ ] Hand-authored `libs/*` remain isolated from host/external integration details
-- [ ] Every lib color added in the diff comes from a `*Colors` prop as `var(--<prefix>-x, fallback)` and every lib typography class from a `*ClassName` prop default (`lib-theming` scanner run, or checked by hand and reported as skipped; hits verified), and all typography added in the diff stays on the kit `dial-*-text` scale (`ui-kit-review` `scan-diff.mjs` run, or checked by hand and reported as skipped; typography hits verified)
+- [ ] Every lib color added in the diff comes from a `*Colors` prop as `var(--<prefix>-x, fallback)` and every lib typography class from a `*ClassName` prop default (`scripts/validate-lib-theming.mjs` run, or checked by hand and reported as skipped; hits verified), and all typography added in the diff stays on the kit `dial-*-text` scale (`ui-kit-review` `scan-diff.mjs` run, or checked by hand and reported as skipped; typography hits verified)
 - [ ] Every user-visible string added in the diff is translated (`validate-i18n` run, or checked by hand and reported as skipped; hits verified)
 - [ ] Every surface added or changed in the diff that renders server data has its loading skeleton (`ui-kit-review` loading signals run, or checked by hand and reported as skipped; hits verified)
 - [ ] `libs/chat-api-client` changes, if any, are generated OpenAPI client changes
