@@ -4,10 +4,11 @@ import type {
   StreamChunk,
 } from '@epam/ai-dial-chat-shared';
 import { BUDGET_HEADER } from '../api-transport/create-budget-header-middleware';
-import type { CreateUnauthorizedMiddlewareDeps } from '../api-transport/create-unauthorized-middleware';
 import {
+  CsrfReplayStatus,
   readResponseBody,
   replayWithFreshCsrfToken,
+  type CsrfRecoveryCallbacks,
 } from '../api-transport/csrf-replay';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -158,13 +159,7 @@ export interface ChatStreamCompletionOptions {
  * Host callbacks that let a completion or stop request recover from a stale CSRF token — the
  * same four `createUnauthorizedMiddleware` takes for generated-client calls.
  */
-export type ChatStreamCsrfRecovery = Pick<
-  CreateUnauthorizedMiddlewareDeps,
-  | 'refreshCsrfToken'
-  | 'isInvalidCsrfErrorBody'
-  | 'notifyUnauthorized'
-  | 'createUnauthorizedError'
->;
+export type ChatStreamCsrfRecovery = CsrfRecoveryCallbacks;
 
 /** Host capabilities {@link createChatStreamApi} needs to stream and stop completions. */
 export interface CreateChatStreamApiDeps {
@@ -405,8 +400,16 @@ export const createChatStreamApi = (
       return response;
     }
 
+    /* Forwarded through closures so a class-based `recovery` keeps its prototype methods and receiver. */
     const replay = await replayWithFreshCsrfToken(
-      { ...recovery, getCsrfToken: deps.getCsrfToken },
+      {
+        getCsrfToken: () => deps.getCsrfToken(),
+        refreshCsrfToken: () => recovery.refreshCsrfToken(),
+        notifyUnauthorized: (failedUrl) =>
+          recovery.notifyUnauthorized(failedUrl),
+        createUnauthorizedError: (failedUrl) =>
+          recovery.createUnauthorizedError(failedUrl),
+      },
       {
         url,
         sentToken,
@@ -417,7 +420,7 @@ export const createChatStreamApi = (
         },
       },
     );
-    if (replay.status !== 'replayed') return response;
+    if (replay.status !== CsrfReplayStatus.Replayed) return response;
 
     /* A refreshed token that is still rejected means the session is unusable. */
     const { response: retryResponse } = replay;

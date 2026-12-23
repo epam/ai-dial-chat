@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CsrfRefreshOutcome } from '../../api-transport/csrf-replay';
 import {
+  type ChatStreamCsrfRecovery,
   createChatStreamApi,
   DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE,
   DEFAULT_GENERATION_CONFLICT_MESSAGE,
@@ -459,6 +461,66 @@ describe('createChatStreamApi', () => {
 
       expect(fetchMock).toHaveBeenCalledOnce();
       expect(error.message).toBe('Stream request failed with status 403');
+    });
+
+    describe('with a class-based recovery dependency', () => {
+      /* Prototype methods that read `this`: a spread copy would drop them and their receiver. */
+      class ClassRecovery implements ChatStreamCsrfRecovery {
+        readonly unauthorizedUrls: string[] = [];
+
+        constructor(private readonly outcome: CsrfRefreshOutcome) {}
+
+        async refreshCsrfToken(): Promise<CsrfRefreshOutcome> {
+          return this.outcome;
+        }
+
+        isInvalidCsrfErrorBody(body: string): boolean {
+          return body.includes('CSRF_INVALID');
+        }
+
+        notifyUnauthorized(url: string): void {
+          this.unauthorizedUrls.push(url);
+        }
+
+        createUnauthorizedError(url: string) {
+          return createUnauthorizedError(url);
+        }
+      }
+
+      const stopWith = (recovery: ClassRecovery) =>
+        createChatStreamApi({
+          getCsrfToken,
+          setCsrfToken,
+          completionsBasePath: '/api/v1/conversations',
+          fetchImpl: fetchMock,
+          csrfRecovery: recovery,
+        }).stopCompletion({
+          generationId: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+          path: 'gpt-4o__Hello__uuid',
+        });
+
+      it('refreshes and replays a stop request through its prototype methods', async () => {
+        fetchMock
+          .mockResolvedValueOnce(invalidCsrfResponse())
+          .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+        await stopWith(new ClassRecovery({ status: 'ok', token: 'fresh' }));
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(sentToken(1)).toBe('fresh');
+      });
+
+      it('signs out on the instance itself when the session is gone', async () => {
+        fetchMock.mockResolvedValue(invalidCsrfResponse());
+        const recovery = new ClassRecovery({ status: 'unauthorized' });
+
+        const error = await stopWith(recovery).catch((err: unknown) => err);
+
+        expect((error as Error & { status?: number }).status).toBe(401);
+        expect(recovery.unauthorizedUrls).toEqual([
+          '/api/v1/conversations/completions/stop',
+        ]);
+      });
     });
   });
 

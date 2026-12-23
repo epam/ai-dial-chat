@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  CsrfReplayStatus,
   readResponseBody,
   replayWithFreshCsrfToken,
   type CsrfReplayDeps,
@@ -35,7 +36,7 @@ describe('replayWithFreshCsrfToken', () => {
       send,
     });
 
-    expect(result).toEqual({ status: 'replayed', response });
+    expect(result).toEqual({ status: CsrfReplayStatus.Replayed, response });
     expect(deps.refreshCsrfToken).toHaveBeenCalledOnce();
     expect(send).toHaveBeenCalledOnce();
     expect(send).toHaveBeenCalledWith('fresh');
@@ -95,7 +96,7 @@ describe('replayWithFreshCsrfToken', () => {
       send,
     });
 
-    expect(result).toEqual({ status: 'refresh-failed' });
+    expect(result).toEqual({ status: CsrfReplayStatus.RefreshFailed });
     expect(send).not.toHaveBeenCalled();
     expect(deps.notifyUnauthorized).not.toHaveBeenCalled();
   });

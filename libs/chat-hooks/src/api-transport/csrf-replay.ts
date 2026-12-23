@@ -1,17 +1,46 @@
-import type { CreateUnauthorizedMiddlewareDeps } from './create-unauthorized-middleware';
+/** Outcome of a CSRF-token refresh attempt, reported back by the host. */
+export type CsrfRefreshOutcome =
+  { status: 'ok'; token: string } | { status: 'unauthorized' | 'failed' };
 
-/** Host capabilities {@link replayWithFreshCsrfToken} needs; the same ones the unauthorized middleware takes. */
-export type CsrfReplayDeps = Pick<
-  CreateUnauthorizedMiddlewareDeps,
-  | 'getCsrfToken'
-  | 'refreshCsrfToken'
-  | 'notifyUnauthorized'
-  | 'createUnauthorizedError'
->;
+/** An error thrown to indicate the caller is unauthenticated. */
+export interface UnauthorizedErrorLike extends Error {
+  readonly status: 401;
+  readonly url: string;
+}
+
+/** Host callbacks every transport that recovers from a stale CSRF token takes. */
+export interface CsrfRecoveryCallbacks {
+  /** Notifies the host that a request was unauthorized (also expected to clear any held CSRF token). */
+  notifyUnauthorized: (url: string) => void;
+  /** Attempts to refresh the CSRF token, de-duplicating concurrent calls. */
+  refreshCsrfToken: () => Promise<CsrfRefreshOutcome>;
+  /** Classifies a response body as an invalid-CSRF error. */
+  isInvalidCsrfErrorBody: (body: string) => boolean;
+  /** Constructs the error thrown to signal an unauthorized request. */
+  createUnauthorizedError: (url: string) => UnauthorizedErrorLike;
+}
+
+/** Host capabilities {@link replayWithFreshCsrfToken} needs. */
+export interface CsrfReplayDeps extends Omit<
+  CsrfRecoveryCallbacks,
+  'isInvalidCsrfErrorBody'
+> {
+  /** Returns the currently held CSRF token, or `null` when none is set. */
+  getCsrfToken: () => string | null;
+}
+
+/** Status of one {@link replayWithFreshCsrfToken} attempt. */
+export enum CsrfReplayStatus {
+  /** The request was sent again; its response is attached. */
+  Replayed = 'replayed',
+  /** The token refresh failed, so the request was not sent again. */
+  RefreshFailed = 'refresh-failed',
+}
 
 /** What one {@link replayWithFreshCsrfToken} attempt produced. */
 export type CsrfReplayResult =
-  { status: 'replayed'; response: Response } | { status: 'refresh-failed' };
+  | { status: CsrfReplayStatus.Replayed; response: Response }
+  | { status: CsrfReplayStatus.RefreshFailed };
 
 /** One request the backend rejected as invalid-CSRF, described so it can be sent again. */
 export interface CsrfReplayRequest {
@@ -50,7 +79,10 @@ export const replayWithFreshCsrfToken = async (
 ): Promise<CsrfReplayResult> => {
   const currentToken = deps.getCsrfToken();
   if (currentToken !== null && currentToken !== sentToken) {
-    return { status: 'replayed', response: await send(currentToken) };
+    return {
+      status: CsrfReplayStatus.Replayed,
+      response: await send(currentToken),
+    };
   }
 
   const refreshed = await deps.refreshCsrfToken();
@@ -58,7 +90,11 @@ export const replayWithFreshCsrfToken = async (
     deps.notifyUnauthorized(url);
     throw deps.createUnauthorizedError(url);
   }
-  if (refreshed.status !== 'ok') return { status: 'refresh-failed' };
+  if (refreshed.status !== 'ok')
+    return { status: CsrfReplayStatus.RefreshFailed };
 
-  return { status: 'replayed', response: await send(refreshed.token) };
+  return {
+    status: CsrfReplayStatus.Replayed,
+    response: await send(refreshed.token),
+  };
 };
