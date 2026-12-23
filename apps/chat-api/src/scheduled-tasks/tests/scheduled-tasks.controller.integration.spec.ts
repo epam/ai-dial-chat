@@ -230,12 +230,13 @@ describe('scheduled task routes: task budget (integration)', () => {
     ['create', 'post', '/api/v1/scheduled-tasks'],
     ['update', 'put', '/api/v1/scheduled-tasks/sched_123'],
   ] as const)(
-    'returns 400 on %s for a top-level budget or a non-object dial before any upstream call',
+    'returns 400 on %s for a top-level budget, a non-object dial or a dial without budget before any upstream call',
     async (_name, method, url) => {
       for (const extra of [
         { budget: 'PRJ/team-a' },
         { dial: null },
         { dial: 'PRJ/team-a' },
+        { dial: {} },
       ]) {
         await request(app.getHttpServer())
           [method](url)

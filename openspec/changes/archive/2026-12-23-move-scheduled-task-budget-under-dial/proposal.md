@@ -4,7 +4,7 @@ The scheduled-task create and update bodies carry the task budget as a top-level
 
 ## What Changes
 
-- **BREAKING** `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` take `dial: { budget }` instead of a top-level `budget`. A top-level `budget`, `dial: null` or a non-object `dial` is refused with `400`. Omission keeps its meaning: Default on create, the stored budget on update.
+- **BREAKING** `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` take `dial: { budget }` instead of a top-level `budget`. `dial.budget` is required and nullable whenever `dial` is present, so the presence of `dial` alone says whether the budget is set. A top-level `budget`, `dial: null`, `dial: {}` or a non-object `dial` is refused with `400`. Omitting `dial` keeps its meaning: Default on create, the stored budget on update.
 - **BREAKING** `ScheduledTaskDto` (get, create and update responses) returns `dial: { budget }` instead of a top-level `budget`; list items still carry neither.
 - A `budgetNotHeld` refusal of create or update names the field `dial.budget`.
 - The generated client gains `ScheduledTaskDialDto`. `mapFormValuesToCreateBody` and `mapScheduledTaskDtoToFormValues` (`libs/chat-hooks`) and the detail page's Budget row read and write `dial.budget`. The form value in `libs/scheduled-tasks` stays `budget`.

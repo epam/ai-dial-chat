@@ -9956,11 +9956,11 @@ export interface ScheduledTaskBudgetListDto {
  */
 export interface ScheduledTaskDialDto {
   /**
-   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget. In a create body an omitted value means `null`; in an update body an omitted value keeps the budget the task already holds; a body budget id must be one the caller holds.
+   * Budget the task runs are paid from. `null` makes the task follow the Scheduled tasks default; a budget id pins the task to a budget, which in a request body must be one the caller holds. Required whenever `dial` is present.
    * @type {string}
    * @memberof ScheduledTaskDialDto
    */
-  budget?: string | null;
+  budget: string | null;
 }
 /**
  *

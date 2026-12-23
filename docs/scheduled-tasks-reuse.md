@@ -79,8 +79,8 @@ choose the budget:
 - sends `dial: { budget }` in the create body (`budget: null` for Default) and in the update body only when the user
   changed it, because an update without `dial` keeps the stored budget. `mapFormValuesToCreateBody` includes `dial`
   whenever the form value is not `undefined`, and `mapScheduledTaskDtoToFormValues` hydrates it from the DTO's
-  `dial.budget` (`null` follows Default). The body has no top-level `budget`; the BFF refuses one with `400`. The
-  global `X-DIAL-BUDGET` header is ignored on these routes;
+  `dial.budget` (`null` follows Default). `budget` is required whenever `dial` is present, so the BFF refuses
+  `dial: {}` and a top-level `budget` with `400`. The global `X-DIAL-BUDGET` header is ignored on these routes;
 - maps the `budgetNotHeld` error code to `errors.budget`;
 - passes the detail view's `budget` display and shows a warning when an update answers `repauseFailed: true`.
 

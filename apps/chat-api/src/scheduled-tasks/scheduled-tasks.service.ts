@@ -269,7 +269,7 @@ export class ScheduledTasksService {
   }
 
   /**
-   * Picks the budget an update writes. With the flag on, a body without `dial.budget` keeps the budget the
+   * Picks the budget an update writes. With the flag on, a body without `dial` keeps the budget the
    * task holds (no DIAL Core read, so a Core outage does not block an edit). With it off, the request
    * header wins and an update without it keeps the stored header, because the client sends none while
    * its budget list is not loaded.
@@ -289,8 +289,7 @@ export class ScheduledTasksService {
         null
       );
     }
-    const bodyBudget = body.dial?.budget;
-    return bodyBudget === undefined ? readTaskBudget(saved) : bodyBudget;
+    return body.dial === undefined ? readTaskBudget(saved) : body.dial.budget;
   }
 
   /**

@@ -100,9 +100,14 @@ describe('scheduled-task timezone', () => {
 });
 
 describe('scheduled-task dial budget', () => {
-  it('accepts a body without dial or with an empty dial', async () => {
+  it('accepts a body without dial', async () => {
     expect(await invalidProperties(BASE_BODY)).toEqual([]);
-    expect(await invalidProperties({ ...BASE_BODY, dial: {} })).toEqual([]);
+  });
+
+  it('rejects a dial without budget, so dial alone says whether the budget is set', async () => {
+    expect(await invalidProperties({ ...BASE_BODY, dial: {} })).toEqual([
+      'dial',
+    ]);
   });
 
   it.each([null, 'PRJ/team-a', 'ORG/personal', 'A.b-c/d_e:f@1'])(
