@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CsrfRefreshOutcome } from '../../api-transport/csrf-replay';
 import {
+  type ChatStreamCsrfRecovery,
   createChatStreamApi,
   DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE,
   DEFAULT_GENERATION_CONFLICT_MESSAGE,
@@ -150,6 +152,376 @@ describe('createChatStreamApi', () => {
 
     expect(error).not.toBeInstanceOf(DeploymentUnavailableError);
     expect(error.message).toBe('Stream request failed with status 403');
+  });
+
+  describe('stale CSRF token recovery', () => {
+    const invalidCsrfBody = JSON.stringify({
+      code: 'CSRF_INVALID',
+      error: 'Forbidden',
+      message: 'Invalid CSRF token',
+      statusCode: 403,
+    });
+    const invalidCsrfResponse = () =>
+      new Response(invalidCsrfBody, { status: 403 });
+    const okStreamResponse = () => new Response(emptyStream(), { status: 200 });
+
+    const refreshCsrfToken = vi.fn();
+    const notifyUnauthorized = vi.fn();
+    const createUnauthorizedError = (url: string) =>
+      Object.assign(new Error(`Unauthorized: ${url}`), {
+        status: 401 as const,
+        url,
+      });
+
+    const makeRecoveringApi = () =>
+      createChatStreamApi({
+        getCsrfToken,
+        setCsrfToken,
+        completionsBasePath: '/api/v1/conversations',
+        fetchImpl: fetchMock,
+        csrfRecovery: {
+          refreshCsrfToken,
+          isInvalidCsrfErrorBody: (body) => body.includes('CSRF_INVALID'),
+          notifyUnauthorized,
+          createUnauthorizedError,
+        },
+      });
+
+    const runStream = (
+      overrides: { signal?: AbortSignal } = {},
+    ): Promise<{ error?: Error; completed: boolean }> =>
+      new Promise((resolve) => {
+        makeRecoveringApi().streamCompletion(
+          'gpt-4o__Hello__uuid',
+          'hello',
+          'gpt-4o',
+          {
+            onChunk: vi.fn(),
+            onComplete: () => resolve({ completed: true }),
+            onError: (error) => resolve({ error, completed: false }),
+            ...overrides,
+          },
+          undefined,
+          'generation-1',
+        );
+      });
+
+    const sentToken = (callIndex: number): string | undefined =>
+      (
+        fetchMock.mock.calls[callIndex][1] as {
+          headers: Record<string, string>;
+        }
+      ).headers['X-CSRF-Token'];
+
+    beforeEach(() => {
+      refreshCsrfToken.mockReset();
+      notifyUnauthorized.mockReset();
+      csrfToken = 'stale';
+    });
+
+    it('refreshes the token and replays the completion once with it', async () => {
+      refreshCsrfToken.mockResolvedValue({ status: 'ok', token: 'fresh' });
+      fetchMock
+        .mockResolvedValueOnce(invalidCsrfResponse())
+        .mockResolvedValueOnce(okStreamResponse());
+
+      const result = await runStream();
+
+      expect(result.completed).toBe(true);
+      expect(refreshCsrfToken).toHaveBeenCalledOnce();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(sentToken(0)).toBe('stale');
+      expect(sentToken(1)).toBe('fresh');
+      expect(fetchMock.mock.calls[1][1].body).toBe(
+        fetchMock.mock.calls[0][1].body,
+      );
+    });
+
+    it('reuses a token a concurrent request already refreshed', async () => {
+      fetchMock
+        .mockImplementationOnce(async () => {
+          csrfToken = 'rotated-elsewhere';
+          return invalidCsrfResponse();
+        })
+        .mockResolvedValueOnce(okStreamResponse());
+
+      const result = await runStream();
+
+      expect(result.completed).toBe(true);
+      expect(refreshCsrfToken).not.toHaveBeenCalled();
+      expect(sentToken(1)).toBe('rotated-elsewhere');
+    });
+
+    it('signs out instead of replaying again when the refreshed token is still rejected', async () => {
+      refreshCsrfToken.mockResolvedValue({ status: 'ok', token: 'fresh' });
+      fetchMock.mockImplementation(async () => invalidCsrfResponse());
+
+      const result = await runStream();
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(refreshCsrfToken).toHaveBeenCalledOnce();
+      expect(notifyUnauthorized).toHaveBeenCalledWith(
+        '/api/v1/conversations/completions',
+      );
+      expect((result.error as Error & { status?: number }).status).toBe(401);
+    });
+
+    it('signs out when the replayed request is answered 401', async () => {
+      refreshCsrfToken.mockResolvedValue({ status: 'ok', token: 'fresh' });
+      fetchMock
+        .mockResolvedValueOnce(invalidCsrfResponse())
+        .mockResolvedValueOnce(new Response(null, { status: 401 }));
+
+      const result = await runStream();
+
+      expect(notifyUnauthorized).toHaveBeenCalledOnce();
+      expect((result.error as Error & { status?: number }).status).toBe(401);
+    });
+
+    it('does not replay a 403 that is not an invalid-CSRF answer', async () => {
+      fetchMock.mockResolvedValue(
+        new Response(JSON.stringify({ message: 'Origin check failed' }), {
+          status: 403,
+        }),
+      );
+
+      const result = await runStream();
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(refreshCsrfToken).not.toHaveBeenCalled();
+      expect(result.error?.message).toBe(
+        'Stream request failed with status 403',
+      );
+    });
+
+    it('reports the original failure when the token cannot be refreshed', async () => {
+      refreshCsrfToken.mockResolvedValue({ status: 'failed' });
+      fetchMock.mockResolvedValue(invalidCsrfResponse());
+
+      const result = await runStream();
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(result.error?.message).toBe(
+        'Stream request failed with status 403',
+      );
+    });
+
+    it('signals sign-in and reports an unauthorized error when the session is gone', async () => {
+      refreshCsrfToken.mockResolvedValue({ status: 'unauthorized' });
+      fetchMock.mockResolvedValue(invalidCsrfResponse());
+
+      const result = await runStream();
+
+      expect(notifyUnauthorized).toHaveBeenCalledWith(
+        '/api/v1/conversations/completions',
+      );
+      expect(result.error).not.toBeInstanceOf(StreamInterruptedError);
+      expect((result.error as Error & { status?: number }).status).toBe(401);
+    });
+
+    it.each([
+      { status: 'ok', token: 'fresh' },
+      { status: 'failed' },
+      { status: 'unauthorized' },
+    ])(
+      'reports nothing when the caller aborts while the token refresh ends $status',
+      async (outcome) => {
+        const abort = new AbortController();
+        refreshCsrfToken.mockImplementation(async () => {
+          abort.abort();
+          return outcome;
+        });
+        fetchMock.mockImplementation(
+          async (_url: string, init: RequestInit) => {
+            if (init.signal?.aborted) {
+              throw new DOMException('Aborted', 'AbortError');
+            }
+            return invalidCsrfResponse();
+          },
+        );
+        const onError = vi.fn();
+        const onComplete = vi.fn();
+
+        makeRecoveringApi().streamCompletion(
+          'gpt-4o__Hello__uuid',
+          'hello',
+          'gpt-4o',
+          { onChunk: vi.fn(), onComplete, onError, signal: abort.signal },
+        );
+        await vi.waitFor(() => expect(refreshCsrfToken).toHaveBeenCalledOnce());
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(onError).not.toHaveBeenCalled();
+        expect(onComplete).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reports nothing when the caller aborts before the rejected response is handled', async () => {
+      const abort = new AbortController();
+      refreshCsrfToken.mockResolvedValue({ status: 'failed' });
+      fetchMock.mockImplementation(async () => {
+        abort.abort();
+        return invalidCsrfResponse();
+      });
+      const onError = vi.fn();
+
+      makeRecoveringApi().streamCompletion(
+        'gpt-4o__Hello__uuid',
+        'hello',
+        'gpt-4o',
+        {
+          onChunk: vi.fn(),
+          onComplete: vi.fn(),
+          onError,
+          signal: abort.signal,
+        },
+      );
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('signs out when the first attempt is answered 401', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+
+      const result = await runStream();
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(refreshCsrfToken).not.toHaveBeenCalled();
+      expect(notifyUnauthorized).toHaveBeenCalledWith(
+        '/api/v1/conversations/completions',
+      );
+      expect(result.error).not.toBeInstanceOf(StreamInterruptedError);
+      expect((result.error as Error & { status?: number }).status).toBe(401);
+    });
+
+    it('rejects a stop request with the unauthorized error when the first attempt is answered 401', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+
+      const error = await makeRecoveringApi()
+        .stopCompletion({
+          generationId: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+          path: 'gpt-4o__Hello__uuid',
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).not.toBeInstanceOf(StopCompletionError);
+      expect((error as Error & { status?: number }).status).toBe(401);
+      expect(notifyUnauthorized).toHaveBeenCalledWith(
+        '/api/v1/conversations/completions/stop',
+      );
+    });
+
+    it('keeps a 401 completion a generic failure when no recovery is configured', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+
+      const error = await failStreamRequest();
+
+      expect(error.message).toBe('Stream request failed with status 401');
+    });
+
+    it('replays a stop request once with the refreshed token', async () => {
+      refreshCsrfToken.mockResolvedValue({ status: 'ok', token: 'fresh' });
+      fetchMock
+        .mockResolvedValueOnce(invalidCsrfResponse())
+        .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+      await makeRecoveringApi().stopCompletion({
+        generationId: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+        path: 'gpt-4o__Hello__uuid',
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(sentToken(1)).toBe('fresh');
+    });
+
+    it('rejects a stop request with the unauthorized error when the session is gone', async () => {
+      refreshCsrfToken.mockResolvedValue({ status: 'unauthorized' });
+      fetchMock.mockResolvedValue(invalidCsrfResponse());
+
+      const error = await makeRecoveringApi()
+        .stopCompletion({
+          generationId: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+          path: 'gpt-4o__Hello__uuid',
+        })
+        .catch((err: unknown) => err);
+
+      expect(error).not.toBeInstanceOf(StopCompletionError);
+      expect((error as Error & { status?: number }).status).toBe(401);
+      expect(notifyUnauthorized).toHaveBeenCalledWith(
+        '/api/v1/conversations/completions/stop',
+      );
+    });
+
+    it('keeps a 403 completion a generic failure when no recovery is configured', async () => {
+      fetchMock.mockResolvedValue(invalidCsrfResponse());
+
+      const error = await failStreamRequest();
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(error.message).toBe('Stream request failed with status 403');
+    });
+
+    describe('with a class-based recovery dependency', () => {
+      /* Prototype methods that read `this`: a spread copy would drop them and their receiver. */
+      class ClassRecovery implements ChatStreamCsrfRecovery {
+        readonly unauthorizedUrls: string[] = [];
+
+        constructor(private readonly outcome: CsrfRefreshOutcome) {}
+
+        async refreshCsrfToken(): Promise<CsrfRefreshOutcome> {
+          return this.outcome;
+        }
+
+        isInvalidCsrfErrorBody(body: string): boolean {
+          return body.includes('CSRF_INVALID');
+        }
+
+        notifyUnauthorized(url: string): void {
+          this.unauthorizedUrls.push(url);
+        }
+
+        createUnauthorizedError(url: string) {
+          return createUnauthorizedError(url);
+        }
+      }
+
+      const stopWith = (recovery: ClassRecovery) =>
+        createChatStreamApi({
+          getCsrfToken,
+          setCsrfToken,
+          completionsBasePath: '/api/v1/conversations',
+          fetchImpl: fetchMock,
+          csrfRecovery: recovery,
+        }).stopCompletion({
+          generationId: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+          path: 'gpt-4o__Hello__uuid',
+        });
+
+      it('refreshes and replays a stop request through its prototype methods', async () => {
+        fetchMock
+          .mockResolvedValueOnce(invalidCsrfResponse())
+          .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+        await stopWith(new ClassRecovery({ status: 'ok', token: 'fresh' }));
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(sentToken(1)).toBe('fresh');
+      });
+
+      it('signs out on the instance itself when the session is gone', async () => {
+        fetchMock.mockResolvedValue(invalidCsrfResponse());
+        const recovery = new ClassRecovery({ status: 'unauthorized' });
+
+        const error = await stopWith(recovery).catch((err: unknown) => err);
+
+        expect((error as Error & { status?: number }).status).toBe(401);
+        expect(recovery.unauthorizedUrls).toEqual([
+          '/api/v1/conversations/completions/stop',
+        ]);
+      });
+    });
   });
 
   it('reports persistence failure after upstream DONE without completing successfully or exposing raw error text', async () => {

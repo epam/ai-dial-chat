@@ -7,6 +7,7 @@ import {
 import { ProjectsI18nKeys } from '../../constants/translation-keys';
 import {
   ApiEndpoints,
+  chatStreamCsrfRecovery,
   getCsrfToken,
   setCsrfToken,
 } from '../../server-api/base';
@@ -33,6 +34,7 @@ export const createProjectConversationDataSource = ({
       getCsrfToken,
       setCsrfToken,
       getBudget: getSelectedBudget,
+      csrfRecovery: chatStreamCsrfRecovery,
       completionsBasePath: `${ApiEndpoints.PROJECTS}/${encodeURIComponent(projectId)}/conversations`,
     },
     routes: {
